@@ -747,12 +747,10 @@ class SimulatedRobot:
             return
         self.session = None
         if self.floor is not None:
-            record = (
-                session.session_wire,
-                session.history_value(
-                    self.floor, _now(), completed=completed, unreachable=unreachable
-                ),
+            history = session.history_value(
+                self.floor, _now(), completed=completed, unreachable=unreachable
             )
+            record = (session.session_wire, history)
             if self.hold_history_updates:
                 self._pending_history.append(record)
             else:

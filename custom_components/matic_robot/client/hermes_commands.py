@@ -64,11 +64,8 @@ from .exceptions import (
 )
 from .floor_plan import room_name_key
 from .hermes_reads import HermesReads
-from .models import (
-    FloorPlan,
-    RobotOperationalState,
-    Room,
-)
+from .mixed_bootstrap import MixedCoverageBootstrap
+from .models import FloorPlan, Room
 from .telemetry import (
     decode_binary_state,
     decode_deep_mop_state,
@@ -84,7 +81,6 @@ _WIFI_SCAN_RESULT_TIMEOUT_SECONDS = 8.0
 _WIFI_SCAN_RESULT_INTERVAL_SECONDS = 1.0
 _WIFI_SCAN_SETTLE_READS = 2
 _COVERAGE_START_READBACK_TIMEOUT = 30.0
-_MIXED_COVERAGE_HISTORY_PROBE_SECONDS = 3.0
 _MIXED_COVERAGE_READBACK_TIMEOUT = 8.0
 _MIXED_COVERAGE_READBACK_INTERVAL = 0.5
 _MIXED_READBACK_DELTA_LIMIT = 32
@@ -414,62 +410,18 @@ class HermesCommands(HermesReads):
         expected_goals = Counter(coverage_command_goal_signatures(commands.update))
         require_current()
         baseline_identity = await self._async_require_idle_native_session()
+        bootstrap = MixedCoverageBootstrap(
+            self, commands.session_id, baseline_identity, require_current
+        )
         require_current()
         if checkpoint_initial_session is not None:
-            await checkpoint_initial_session(
-                hashlib.sha256(commands.session_id.encode("ascii")).hexdigest()
-            )
+            await checkpoint_initial_session(bootstrap.session_hash)
             # Durable persistence can yield to an external native start. Revoke
             # this transaction before sending any bytes if ownership changed.
             if await self._async_require_idle_native_session() != baseline_identity:
                 raise CoverageGuardError(CoverageGuardReason.IDENTITY_CHANGED)
         await self._async_check_idle_session_revision(expected_idle_revision)
         require_current()
-        owned_identity: bytes | None = None
-        polled = False
-        session_hash = hashlib.sha256(commands.session_id.encode("ascii")).hexdigest()
-
-        async def observe_bootstrap(
-            identity: bytes | None, state: RobotOperationalState
-        ) -> None:
-            nonlocal owned_identity, polled
-            seen_state = polled
-            polled = True
-            if identity and identity != baseline_identity:
-                if uuid_string(identity) != commands.session_id:
-                    raise MaticError("Native mission changed before coverage update")
-                owned_identity = identity
-            elif identity and state.cleaning:
-                # A retained completed identity cannot establish ownership.
-                raise MaticError("Native mission changed before coverage update")
-            if identity == b"" and owned_identity is not None:
-                require_current()
-                raise MixedCoverageBootstrapEnded(owned_identity, session_hash)
-            if identity is None or identity not in (b"", owned_identity):
-                return
-            active = state.native_session_activity()
-            if not state.returning and not (seen_state and active is False):
-                return
-            # A retained identity can also be a refill or recharge stop.
-            # Require this session's terminal history before calling it ended.
-            try:
-                async with asyncio.timeout(_MIXED_COVERAGE_HISTORY_PROBE_SECONDS):
-                    records = await self.async_get_cleaning_session_records(
-                        strict=True, session_hash=session_hash
-                    )
-            except MaticError, TimeoutError:
-                return
-            if (
-                len(records) == 1
-                and native_session_hash(records[0].key) == session_hash
-                and records[0].session.ended_at
-            ):
-                current = await self.async_get_cleaning_session_identity()
-                require_current()
-                if current in (identity, b""):
-                    raise MixedCoverageBootstrapEnded(identity, session_hash)
-                if current is not None:
-                    raise MaticError("Native mission changed before coverage update")
 
         try:
             await self._connection._async_send_user_payload(
@@ -480,7 +432,7 @@ class HermesCommands(HermesReads):
                     require_current()
                     identity = await self.async_get_cleaning_session_identity()
                     state = await self.async_get_state()
-                    await observe_bootstrap(identity, state)
+                    await bootstrap.async_observe(identity, state)
                     if (
                         identity
                         and identity != baseline_identity
@@ -499,12 +451,12 @@ class HermesCommands(HermesReads):
                 current = await self.async_get_cleaning_session_identity()
                 if current == b"":
                     require_current()
-                    raise MixedCoverageBootstrapEnded(identity, session_hash)
+                    raise MixedCoverageBootstrapEnded(identity, bootstrap.session_hash)
                 if current != identity:
                     raise MaticError("Native mission changed before coverage update")
                 state = await self.async_get_state()
                 current = await self.async_get_cleaning_session_identity()
-                await observe_bootstrap(current, state)
+                await bootstrap.async_observe(current, state)
                 if current != identity:
                     raise MaticError("Native mission changed before coverage update")
                 if state.activity.value != "cleaning" or room_name_key(
