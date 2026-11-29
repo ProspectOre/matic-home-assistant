@@ -20,6 +20,7 @@ from .client import (
     CoverageSetting,
     FloorPlan,
     MaticError,
+    MixedCoverageBootstrapEnded,
     Room,
 )
 from .const import DOMAIN, MAX_ROOM_SEQUENCE_SIZE
@@ -455,6 +456,8 @@ class RobotCommands:
             raise validation_error(
                 coverage_guard_message(err), err.reason_code
             ) from err
+        except MixedCoverageBootstrapEnded:
+            raise
         except (MaticError, TimeoutError) as err:
             raise HomeAssistantError(
                 "Mixed coverage dispatch could not be verified",

@@ -318,7 +318,13 @@ class _LegRun:
             self.announce(self.active_room, "started")
         try:
             await self.async_dispatch()
-            if await self.async_start():
+            assert self.dispatch is not None
+            if self.dispatch.bootstrap_ended:
+                if not await self.async_verify_end(mission_ended=True):
+                    raise NativeTaskEndedError(
+                        "The first room ended without a verified native result"
+                    )
+            elif await self.async_start():
                 await self.async_watch()
         except (TimeoutError, HomeAssistantError, MaticError) as err:
             await self.async_end_failed(err)
@@ -352,11 +358,14 @@ class _LegRun:
                 cancel_event=self.cancel_event,
                 on_dispatching=self.on_dispatching,
             )
-        else:
-            if self.dispatch.rooms != tuple(self.leg):
-                raise ValueError("prepared leg dispatch does not match the leg")
-            self.dispatch_attempted = True
-            self.bind_native_identity(self.dispatch.native_identity)
+        expected_rooms = self.leg[:1] if self.dispatch.bootstrap_ended else self.leg
+        if self.dispatch.rooms != tuple(expected_rooms):
+            raise ValueError("prepared leg dispatch does not match the leg")
+        if self.dispatch.bootstrap_ended:
+            self.leg = expected_rooms
+            self.record = _OneRoomRecord()
+        self.dispatch_attempted = not self.dispatch.bootstrap_ended
+        self.bind_native_identity(self.dispatch.native_identity)
         await self.checkpoint_dispatch(self.dispatch)
 
     async def async_start(self) -> bool:

@@ -20,6 +20,7 @@ from . import managed_observation as observation
 from . import managed_run
 from .client import (
     MaticError,
+    MixedCoverageBootstrapEnded,
     NativeHistoryIncompleteError,
     UserCommand,
     uuid_string,
@@ -207,8 +208,26 @@ async def async_dispatch_leg_command(
         _require_current_floor(floor_is_current)
     if on_dispatch is not None:
         on_dispatch()
+    session_hash = hashlib.sha256(str(managed_session_id).encode()).hexdigest()
+    bootstrap_ended = False
+    identity: bytes | None
     try:
         await robot.start(command)
+    except MixedCoverageBootstrapEnded as ended:
+        if (
+            not isinstance(command, CleanRooms)
+            or command.room_modes is None
+            or ended.session_hash != session_hash
+            or (
+                ended.identity
+                and not _identity_matches_session(ended.identity, managed_session_id)
+            )
+        ):
+            raise
+        # Before UPDATE, only the first room was sent.
+        leg = leg[:1]
+        identity = ended.identity
+        bootstrap_ended = True
     except asyncio.CancelledError:
         try:
             identity, _ = await _async_recover_managed_dispatch_identity(
@@ -236,9 +255,10 @@ async def async_dispatch_leg_command(
         if identity is not None and on_identity is not None:
             on_identity(identity)
         raise
-    identity = await _async_read_back_dispatch(
-        robot.session_identity, managed_session_id, identity_baseline
-    )
+    else:
+        identity = await _async_read_back_dispatch(
+            robot.session_identity, managed_session_id, identity_baseline
+        )
     if on_identity is not None:
         on_identity(identity)
     return PreparedRoomDispatch(
@@ -247,7 +267,8 @@ async def async_dispatch_leg_command(
         dispatched_at,
         identity_baseline,
         identity,
-        session_hash=hashlib.sha256(str(managed_session_id).encode()).hexdigest(),
+        session_hash=session_hash,
+        bootstrap_ended=bootstrap_ended,
     )
 
 

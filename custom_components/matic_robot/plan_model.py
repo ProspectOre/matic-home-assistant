@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import struct
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import accumulate
 from typing import Any, Final, Literal, TypedDict, cast
@@ -382,6 +382,7 @@ def plan_legs(
     entries: object,
     *,
     single_room_missions: bool = False,
+    room_leg_breaks: Collection[str] = (),
 ) -> list[PlanLeg]:
     """Split a run into its native missions, in entry order.
 
@@ -390,7 +391,13 @@ def plan_legs(
     room entries must name ``rooms`` in the same order.
     """
     if entries is None:
-        return list(leg_groups(rooms, single_room_missions=single_room_missions))
+        return list(
+            leg_groups(
+                rooms,
+                single_room_missions=single_room_missions,
+                room_leg_breaks=room_leg_breaks,
+            )
+        )
     if not isinstance(entries, list):
         raise ValueError("run entries are invalid")
     legs: list[PlanLeg] = []
@@ -398,7 +405,13 @@ def plan_legs(
     position = 0
 
     def close_rooms() -> None:
-        legs.extend(leg_groups(pending, single_room_missions=single_room_missions))
+        legs.extend(
+            leg_groups(
+                pending,
+                single_room_missions=single_room_missions,
+                room_leg_breaks=room_leg_breaks,
+            )
+        )
         pending.clear()
 
     for entry in entries:
@@ -509,7 +522,10 @@ def plan_floor_token(floor_plan: FloorPlan) -> str:
 
 
 def leg_groups(
-    rooms: Sequence[CleaningRoom], *, single_room_missions: bool = False
+    rooms: Sequence[CleaningRoom],
+    *,
+    single_room_missions: bool = False,
+    room_leg_breaks: Collection[str] = (),
 ) -> list[list[CleaningRoom]]:
     """Group rooms into native missions.
 
@@ -519,7 +535,16 @@ def leg_groups(
     """
     if single_room_missions:
         return [[room] for room in rooms]
-    return [list(rooms)] if rooms else []
+    groups: list[list[CleaningRoom]] = []
+    group: list[CleaningRoom] = []
+    for room in rooms:
+        group.append(room)
+        if room.room_id in room_leg_breaks:
+            groups.append(group)
+            group = []
+    if group:
+        groups.append(group)
+    return groups
 
 
 @dataclass(frozen=True, slots=True)

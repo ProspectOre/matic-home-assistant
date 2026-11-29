@@ -11,6 +11,15 @@ class NativeHistoryIncompleteError(MaticError):
     """A strict history read found an entry without a native session identity."""
 
 
+class MixedCoverageBootstrapEnded(MaticError):
+    """The owned first-room mission ended before the remaining rooms were sent."""
+
+    def __init__(self, identity: bytes, session_hash: str) -> None:
+        self.identity = identity
+        self.session_hash = session_hash
+        super().__init__("The first room's native mission ended before coverage update")
+
+
 class CoverageGuardReason(StrEnum):
     """Safe, stable reason codes for managed coverage preflight guards."""
 

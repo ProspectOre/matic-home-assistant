@@ -57,16 +57,15 @@ from .exceptions import (
     CoverageGuardError,
     CoverageGuardReason,
     MaticError,
+    MixedCoverageBootstrapEnded,
     RequestTimeoutError,
     SinkLocationUnavailableError,
     TransportError,
 )
 from .floor_plan import room_name_key
 from .hermes_reads import HermesReads
-from .models import (
-    FloorPlan,
-    Room,
-)
+from .mixed_bootstrap import MixedCoverageBootstrap
+from .models import FloorPlan, Room
 from .telemetry import (
     decode_binary_state,
     decode_deep_mop_state,
@@ -411,17 +410,19 @@ class HermesCommands(HermesReads):
         expected_goals = Counter(coverage_command_goal_signatures(commands.update))
         require_current()
         baseline_identity = await self._async_require_idle_native_session()
+        bootstrap = MixedCoverageBootstrap(
+            self, commands.session_id, baseline_identity, require_current
+        )
         require_current()
         if checkpoint_initial_session is not None:
-            await checkpoint_initial_session(
-                hashlib.sha256(commands.session_id.encode("ascii")).hexdigest()
-            )
+            await checkpoint_initial_session(bootstrap.session_hash)
             # Durable persistence can yield to an external native start. Revoke
             # this transaction before sending any bytes if ownership changed.
             if await self._async_require_idle_native_session() != baseline_identity:
                 raise CoverageGuardError(CoverageGuardReason.IDENTITY_CHANGED)
         await self._async_check_idle_session_revision(expected_idle_revision)
         require_current()
+
         try:
             await self._connection._async_send_user_payload(
                 commands.initial, command_name="START_COVERAGE"
@@ -431,18 +432,7 @@ class HermesCommands(HermesReads):
                     require_current()
                     identity = await self.async_get_cleaning_session_identity()
                     state = await self.async_get_state()
-                    if identity and identity != baseline_identity:
-                        if uuid_string(identity) != commands.session_id:
-                            raise MaticError(
-                                "Native mission changed before coverage update"
-                            )
-                    elif identity and identity == baseline_identity and state.cleaning:
-                        # A retained completed identity is allowed at dispatch,
-                        # but it cannot establish ownership of a newly active
-                        # task. Fail closed if cleaning resumes under that key.
-                        raise MaticError(
-                            "Native mission changed before coverage update"
-                        )
+                    await bootstrap.async_observe(identity, state)
                     if (
                         identity
                         and identity != baseline_identity
@@ -458,10 +448,16 @@ class HermesCommands(HermesReads):
                     floor_plan
                 ):
                     raise MaticError("Room map changed before coverage update")
-                if await self.async_get_cleaning_session_identity() != identity:
+                current = await self.async_get_cleaning_session_identity()
+                if current == b"":
+                    require_current()
+                    raise MixedCoverageBootstrapEnded(identity, bootstrap.session_hash)
+                if current != identity:
                     raise MaticError("Native mission changed before coverage update")
                 state = await self.async_get_state()
-                if await self.async_get_cleaning_session_identity() != identity:
+                current = await self.async_get_cleaning_session_identity()
+                await bootstrap.async_observe(current, state)
+                if current != identity:
                     raise MaticError("Native mission changed before coverage update")
                 if state.activity.value != "cleaning" or room_name_key(
                     state.current_area
@@ -481,6 +477,8 @@ class HermesCommands(HermesReads):
                     floor_plan=floor_plan,
                     expected_session_id=commands.session_id,
                 )
+        except MixedCoverageBootstrapEnded:
+            raise
         except Exception, asyncio.CancelledError:
             # Reconnection/read failure must not turn into an unowned STOP.
             try:

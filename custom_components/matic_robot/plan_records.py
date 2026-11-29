@@ -148,6 +148,8 @@ class RecoveryCheckpoint:
     stop_policy: tuple[bool, int] | None
     completed_room_ids: frozenset[str]
     settled_room_ids: frozenset[str]
+    # A first-room mission ended before UPDATE sent the remaining rooms.
+    room_leg_breaks: frozenset[str]
     finished_area_legs: frozenset[int]
     # None until the run starts a room, then the rooms it started, in order.
     started_room_ids: tuple[str, ...] | None
@@ -198,6 +200,7 @@ class RecoveryCheckpoint:
             stop_policy=_stop_policy(record),
             completed_room_ids=_ids(record, "completed_room_ids"),
             settled_room_ids=_ids(record, "settled_room_ids"),
+            room_leg_breaks=_ids(record, "room_leg_breaks"),
             finished_area_legs=frozenset(item for item in legs if isinstance(item, int))
             if isinstance(legs, list)
             else frozenset(),
@@ -230,11 +233,12 @@ class RecoveryCheckpoint:
             self.cleaning_rooms(),
             self.entries,
             single_room_missions=self.single_room_missions,
+            room_leg_breaks=self.room_leg_breaks,
         )
 
     def dispatching_room_leg(self) -> bool:
         """Whether the current leg is rooms, the only mixed dispatch."""
-        if self.entries is None:
+        if self.entries is None and not self.room_leg_breaks:
             # Without areas every room shares the one mixed first leg.
             return self.leg_index == 0
         try:

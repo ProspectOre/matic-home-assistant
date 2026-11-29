@@ -248,6 +248,35 @@ def test_a_restarted_run_resumes_only_from_a_resumable_phase(record, resumed) ->
     )
 
 
+def test_a_restarted_mixed_handoff_keeps_only_the_unsent_suffix_pending() -> None:
+    record = _stored(
+        "handoff",
+        1,
+        single_room_missions=False,
+        completed_room_ids=[],
+        settled_room_ids=["kitchen"],
+        room_leg_breaks=["kitchen"],
+        native_identity_hash=None,
+        session_hash=_hash(b"history session"),
+    ) | {"completed_room_count": 0}
+    stored = LastRun.parse(record)
+    assert stored.checkpoint is not None
+    assert stored.checkpoint.dispatching_room_leg()
+    assert [[room.room_id for room in leg] for leg in stored.checkpoint.legs()] == [
+        ["kitchen"],
+        ["office"],
+    ]
+    resumed, _ = transition(Run(), Restarted(stored))
+    assert resumed == Run(RunPhase.HANDOFF, 1, settled_room_ids=frozenset({"kitchen"}))
+    # An existing break at the end never creates a new empty mission.
+    assert (
+        stored.checkpoint.parse(
+            stored.checkpoint.stored() | {"room_leg_breaks": ["kitchen", "office"]}
+        ).legs()
+        == stored.checkpoint.legs()
+    )
+
+
 @pytest.mark.parametrize(
     ("record", "reason"),
     [

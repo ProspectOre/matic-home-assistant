@@ -66,6 +66,7 @@ class PreparedRoomDispatch:
     completion_deadline: datetime | None = None
     # The fingerprint of the session ID the robot echoed for this mission.
     session_hash: str | None = None
+    bootstrap_ended: bool = False
 
 
 def remaining_completion_time(dispatch: PreparedRoomDispatch, timeout: int) -> float:

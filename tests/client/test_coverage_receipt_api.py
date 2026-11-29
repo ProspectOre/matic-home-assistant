@@ -25,6 +25,7 @@ from custom_components.matic_robot.client.exceptions import (
 from custom_components.matic_robot.client.models import (
     FloorPlan,
     HermesCollectionEntry,
+    RobotOperationalState,
     Room,
 )
 from tests.client.test_coverage_receipts import (
@@ -35,6 +36,19 @@ from tests.client.test_coverage_receipts import (
     receipt_plan,
 )
 from tests.wire_builders import _field, _varint_field
+
+CLEANING_ROOM_A = RobotOperationalState(
+    battery_percentage=80,
+    state_codes=(),
+    error_codes=(),
+    charging_idle=False,
+    charging=False,
+    low_charge=False,
+    paused=False,
+    cleaning=True,
+    returning=False,
+    current_area="Room A",
+)
 
 FLOOR = FloorPlan(
     42,
@@ -185,9 +199,7 @@ async def test_mixed_start_returns_receipt_for_observed_update(monkeypatch):
     client.async_get_cleaning_session_identity = AsyncMock(
         side_effect=[ACTIVE_IDENTITY] * 10
     )
-    client.async_get_state = AsyncMock(
-        return_value=Mock(activity=Mock(value="cleaning"), current_area="Room A")
-    )
+    client.async_get_state = AsyncMock(return_value=CLEANING_ROOM_A)
     client.async_get_floor_plan = AsyncMock(return_value=MIXED_FLOOR)
     client.async_get_active_cleaning_session_state = AsyncMock(return_value=True)
     client.async_get_property = AsyncMock(return_value=plan)
@@ -251,9 +263,7 @@ async def test_mixed_start_returns_receipt_when_deep_mop_plan_converges(monkeypa
     client.async_get_cleaning_session_identity = AsyncMock(
         side_effect=[ACTIVE_IDENTITY] * 10
     )
-    client.async_get_state = AsyncMock(
-        return_value=Mock(activity=Mock(value="cleaning"), current_area="Room A")
-    )
+    client.async_get_state = AsyncMock(return_value=CLEANING_ROOM_A)
     client.async_get_floor_plan = AsyncMock(return_value=MIXED_FLOOR)
     client.async_get_active_cleaning_session_state = AsyncMock(return_value=True)
     client.async_get_property = AsyncMock(

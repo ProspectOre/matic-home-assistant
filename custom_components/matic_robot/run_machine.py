@@ -112,6 +112,8 @@ class DispatchRecorded:
     native_identity: bytes | None
     history_baseline: frozenset[bytes] | None
     session_hash: str | None
+    room_leg_breaks: frozenset[str] = frozenset()
+    verification_deadline: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,6 +223,9 @@ def transition(run: Run, event: RunEvent) -> tuple[Run, CheckpointWrite]:
                 if event.completion_deadline is None
                 else RunPhase.ACCEPTED
             )
+            verification_deadline = event.verification_deadline
+            if verification_deadline is not None:
+                phase = RunPhase.VERIFYING
             return replace(run, phase=phase), CheckpointWrite(
                 {
                     "phase": phase.value,
@@ -233,6 +238,14 @@ def transition(run: Run, event: RunEvent) -> tuple[Run, CheckpointWrite]:
                     else None,
                     "session_hash": event.session_hash,
                     "history_baseline": _digests(event.history_baseline),
+                    **(
+                        {
+                            "room_leg_breaks": sorted(event.room_leg_breaks),
+                            "verification_deadline": verification_deadline.isoformat(),
+                        }
+                        if verification_deadline is not None
+                        else {}
+                    ),
                 }
             )
         case RoomVerified(counted):
@@ -411,10 +424,17 @@ def _restarted(record: LastRun) -> Run:
         # An area is its own mission: it is never verified from history and
         # never part of a mixed room dispatch.
         return unverified
-    if not is_sha256_hex(
+    fingerprint = (
         checkpoint.mixed_initial_session_hash
         if mixed_dispatch
         else checkpoint.native_identity_hash
+    )
+    if not is_sha256_hex(fingerprint) and (
+        not (verifying or handoff)
+        or not isinstance(ended_leg := legs[leg_index - int(handoff)], list)
+        or len(ended_leg) != 1
+        or ended_leg[0].room_id not in checkpoint.room_leg_breaks
+        or not is_sha256_hex(checkpoint.session_hash)
     ):
         return unverified
     if not mixed_dispatch and not handoff:

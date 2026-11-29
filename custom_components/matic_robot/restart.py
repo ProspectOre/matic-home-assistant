@@ -327,6 +327,24 @@ class _Recovery:
             and room_completion_names_are_current(floor, self.rooms)
         )
 
+    async def async_ended_identity_is_current(self, identity: bytes | None) -> bool:
+        """A verified mixed first leg can retain its own inactive identity."""
+        if identity == b"":
+            return True
+        if (
+            not identity
+            or not isinstance(self.leg, list)
+            or len(self.leg) != 1
+            or self.leg[0].room_id not in self.checkpoint.room_leg_breaks
+            or hashlib.sha256(identity).hexdigest() != self.expected_hash
+        ):
+            return False
+        client = self.runtime.client
+        state = await client.async_get_state()
+        if not (state.returning or state.native_session_activity() is False):
+            return False
+        return await client.async_get_cleaning_session_identity() in (identity, b"")
+
 
 @dataclass(frozen=True, slots=True)
 class _Rejoined:
@@ -539,7 +557,7 @@ async def _async_resume(recovery: _Recovery, identity: bytes) -> str:
     same_mission = bool(identity) and hashlib.sha256(identity).hexdigest() == expected
     ended = identity == b""
     if not (
-        ended
+        await recovery.async_ended_identity_is_current(identity)
         if phase is RunPhase.VERIFYING
         else same_mission or (phase is RunPhase.HANDOFF and ended)
     ):
@@ -717,7 +735,9 @@ async def _async_verify_ended_leg(
         if (
             recovery.lost_ownership()
             or not recovery.completion_is_current()
-            or await runtime.client.async_get_cleaning_session_identity() != b""
+            or not await recovery.async_ended_identity_is_current(
+                await runtime.client.async_get_cleaning_session_identity()
+            )
         ):
             raise HomeAssistantError(
                 "Completion recovery was superseded",
