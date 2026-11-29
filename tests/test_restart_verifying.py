@@ -1,8 +1,9 @@
 """An observed native end survives restart without authorizing new motion."""
 
 import asyncio
+import hashlib
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -18,6 +19,7 @@ from custom_components.matic_robot.client.models import (
 )
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.restart import async_recover_managed_run
+from tests.client.test_coverage_receipts import active_key, history_key
 from tests.plans.fakes import recovery_record
 from tests.session_fakes import take_robot_after_room_completed, verifying_write
 
@@ -67,6 +69,65 @@ async def test_verification_recovers_real_history_without_motion(hass, recovery_
     assert events[0].data["provenance"] == "automation"
     assert events[0].data["room"] == "Kitchen"
     assert run["run_id"] == "run"
+    client.async_send_user_command.assert_not_awaited()
+
+
+@pytest.mark.parametrize("observed", ["ended", "active", "other", "replaced_on_read"])
+async def test_restart_requires_the_exact_ended_bootstrap(
+    hass, recovery_state, observed
+):
+    manager, entry, checkpoint, _ = recovery_state
+    checkpoint["rooms"].append(asdict(CleaningRoom("hall", "Hall", "vacuum", "quick")))
+    manager.repository.robot("serial")["last_run"]["room_count"] = 2
+    identity, key = active_key(), history_key()
+    checkpoint.update(
+        room_leg_breaks=["kitchen"],
+        native_identity_hash=hashlib.sha256(identity).hexdigest(),
+        session_hash=native_session_hash(key),
+        history_baseline=None,
+    )
+    await manager.recovery.async_set_recovery_checkpoint("serial", "run", checkpoint)
+
+    client = entry.runtime_data.client
+    client.async_get_cleaning_session_identity.return_value = (
+        b"other" if observed == "other" else identity
+    )
+    state = entry.robot.state.value.operational
+    assert state is not None
+    client.async_get_state.return_value = (
+        replace(state, charging_idle=False, cleaning=True)
+        if observed == "active"
+        else state
+    )
+    if observed == "replaced_on_read":
+        client.async_get_cleaning_session_identity.side_effect = [identity, b"other"]
+    session = replace(
+        completed_record().session,
+        completed=False,
+        completed_rooms=(),
+        mode_results=(CleaningModeResult("Kitchen", "vacuum", "unattempted", 0),),
+        stop_reason="finished",
+    )
+    client.async_get_cleaning_session_records.return_value = (
+        CleaningSessionRecord(key, session),
+    )
+    skipped = []
+    hass.bus.async_listen("matic_robot_room_skipped", skipped.append)
+
+    await async_recover_managed_run(hass, entry, "serial")
+    await hass.async_block_till_done()
+
+    run = manager.history.snapshot("serial")["last_run"]
+    assert run["completed_room_count"] == 0
+    assert run["reason_code"] == (
+        "partial_native_result"
+        if observed == "ended"
+        else "restart_native_mission_changed_or_ended"
+    )
+    assert [event.data["reason_code"] for event in skipped] == (
+        ["room_unreachable"] if observed == "ended" else []
+    )
+    assert not entry.robot.started
     client.async_send_user_command.assert_not_awaited()
 
 

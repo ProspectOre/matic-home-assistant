@@ -77,6 +77,7 @@ def _configure_client(monkeypatch, identities, states, records=()):
     client.async_get_cleaning_session_identity = AsyncMock(side_effect=identities)
     client.async_get_state = AsyncMock(side_effect=states)
     client.async_get_cleaning_session_records = AsyncMock(return_value=records)
+    client.async_get_floor_plan = AsyncMock(return_value=FLOOR)
     client.async_send_user_command = AsyncMock()
     monkeypatch.setattr(
         "custom_components.matic_robot.client.hermes_commands.asyncio.sleep",
@@ -152,6 +153,55 @@ async def test_terminal_history_can_arrive_before_the_first_identity_read(monkey
     client.async_send_user_command.assert_not_awaited()
 
 
+async def test_missing_identity_read_does_not_discard_a_later_owned_start(monkeypatch):
+    client, writes = _configure_client(
+        monkeypatch,
+        [None, SESSION_IDENTITY, b""],
+        [
+            _state(returning=True),
+            _state(cleaning=True, room="Hallway"),
+            _state(returning=True),
+        ],
+    )
+
+    with pytest.raises(MixedCoverageBootstrapEnded) as raised:
+        await _start(client)
+
+    assert raised.value.identity == SESSION_IDENTITY
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+
+
+async def test_old_baseline_identity_does_not_claim_the_new_dispatch(monkeypatch):
+    client, writes = _configure_client(
+        monkeypatch,
+        [b"baseline", REPLACEMENT_IDENTITY, REPLACEMENT_IDENTITY],
+        [
+            _state(),
+            _state(cleaning=True, room="Laundry Room"),
+        ],
+    )
+
+    with pytest.raises(MaticError, match="mission changed before coverage update"):
+        await _start(client)
+
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+    client.async_send_user_command.assert_not_awaited()
+
+
+async def test_cleaning_baseline_identity_fails_closed_before_ownership(monkeypatch):
+    client, writes = _configure_client(
+        monkeypatch,
+        [b"baseline", b"baseline"],
+        [_state(cleaning=True, room="Laundry Room")],
+    )
+
+    with pytest.raises(MaticError, match="mission changed before coverage update"):
+        await _start(client)
+
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+    client.async_send_user_command.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     "state",
     [
@@ -177,6 +227,126 @@ async def test_retained_identity_without_terminal_history_does_not_claim_end(
     client.async_send_user_command.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    "history_error", [MaticError("history unavailable"), TimeoutError()]
+)
+async def test_retained_identity_without_readable_terminal_history_fails_closed(
+    monkeypatch, history_error
+):
+    client, writes = _configure_client(
+        monkeypatch,
+        [
+            SESSION_IDENTITY,
+            SESSION_IDENTITY,
+            REPLACEMENT_IDENTITY,
+            REPLACEMENT_IDENTITY,
+        ],
+        [
+            _state(returning=True),
+            _state(returning=True),
+            _state(cleaning=True, room="Kitchen"),
+        ],
+    )
+    client.async_get_cleaning_session_records.side_effect = history_error
+
+    with pytest.raises(MaticError, match="mission changed before coverage update"):
+        await _start(client)
+
+    assert client.async_get_cleaning_session_records.await_count >= 1
+    client.async_get_cleaning_session_records.assert_awaited_with(
+        strict=True, session_hash=SESSION_HASH
+    )
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+    client.async_send_user_command.assert_not_awaited()
+
+
+async def test_cleared_identity_after_terminal_history_still_proves_owned_end(
+    monkeypatch,
+):
+    client, writes = _configure_client(
+        monkeypatch,
+        [SESSION_IDENTITY, SESSION_IDENTITY, b""],
+        [_state(returning=True), _state(returning=True)],
+        (_ended_record(),),
+    )
+
+    with pytest.raises(MixedCoverageBootstrapEnded) as raised:
+        await _start(client)
+
+    assert raised.value.identity == SESSION_IDENTITY
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+    client.async_send_user_command.assert_not_awaited()
+
+
+async def test_identity_change_during_terminal_history_fails_closed(monkeypatch):
+    client, writes = _configure_client(
+        monkeypatch,
+        [SESSION_IDENTITY, REPLACEMENT_IDENTITY, REPLACEMENT_IDENTITY],
+        [_state(returning=True)],
+        (_ended_record(),),
+    )
+
+    with pytest.raises(MaticError, match="mission changed before coverage update"):
+        await _start(client)
+
+    client.async_get_cleaning_session_records.assert_awaited_once_with(
+        strict=True, session_hash=SESSION_HASH
+    )
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+    client.async_send_user_command.assert_not_awaited()
+
+
+async def test_unknown_identity_during_history_probe_then_clear_proves_end(
+    monkeypatch,
+):
+    client, writes = _configure_client(
+        monkeypatch,
+        [SESSION_IDENTITY, None, b""],
+        [_state(returning=True), _state(returning=True)],
+        (_ended_record(),),
+    )
+
+    with pytest.raises(MixedCoverageBootstrapEnded) as raised:
+        await _start(client)
+
+    assert raised.value.identity == SESSION_IDENTITY
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+    client.async_send_user_command.assert_not_awaited()
+
+
+async def test_unknown_identity_after_pre_update_state_fails_closed(monkeypatch):
+    client, writes = _configure_client(
+        monkeypatch,
+        [SESSION_IDENTITY, SESSION_IDENTITY, None, b""],
+        [
+            _state(cleaning=True, room="Laundry Room"),
+            _state(cleaning=True, room="Laundry Room"),
+        ],
+    )
+
+    with pytest.raises(MaticError, match="mission changed before coverage update"):
+        await _start(client)
+
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+    client.async_send_user_command.assert_not_awaited()
+
+
+async def test_owned_identity_unchanged_at_pre_update_gate_allows_update(monkeypatch):
+    client, writes = _configure_client(
+        monkeypatch,
+        [SESSION_IDENTITY] * 4,
+        [
+            _state(cleaning=True, room="Laundry Room"),
+            _state(cleaning=True, room="Laundry Room"),
+        ],
+    )
+    client._async_wait_for_mixed_coverage_readback = AsyncMock(return_value=None)
+
+    await _start(client)
+
+    assert [name for _, name in writes] == ["START_COVERAGE", "UPDATE_COVERAGE"]
+
+
 async def test_replacement_during_bootstrap_is_not_reported_as_owned_end(monkeypatch):
     client, writes = _configure_client(
         monkeypatch,
@@ -187,5 +357,42 @@ async def test_replacement_during_bootstrap_is_not_reported_as_owned_end(monkeyp
     with pytest.raises(MaticError, match="mission changed before coverage update"):
         await _start(client)
 
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+    client.async_send_user_command.assert_not_awaited()
+
+
+async def test_owned_session_cleared_between_arrival_and_update_is_terminal(
+    monkeypatch,
+):
+    client, writes = _configure_client(
+        monkeypatch,
+        [SESSION_IDENTITY, b""],
+        [_state(cleaning=True, room="Laundry Room")],
+    )
+
+    with pytest.raises(MixedCoverageBootstrapEnded) as raised:
+        await _start(client)
+
+    assert raised.value.identity == SESSION_IDENTITY
+    assert [name for _, name in writes] == ["START_COVERAGE"]
+    client.async_send_user_command.assert_not_awaited()
+
+
+async def test_owned_session_ending_between_pre_update_reads_never_sends_update(
+    monkeypatch,
+):
+    client, writes = _configure_client(
+        monkeypatch,
+        [SESSION_IDENTITY, SESSION_IDENTITY, b""],
+        [
+            _state(cleaning=True, room="Laundry Room"),
+            _state(returning=True),
+        ],
+    )
+
+    with pytest.raises(MixedCoverageBootstrapEnded) as raised:
+        await _start(client)
+
+    assert raised.value.identity == SESSION_IDENTITY
     assert [name for _, name in writes] == ["START_COVERAGE"]
     client.async_send_user_command.assert_not_awaited()

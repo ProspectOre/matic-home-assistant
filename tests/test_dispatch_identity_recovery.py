@@ -4,6 +4,7 @@ Recovery adopts only the session the command carried, and the run stops only
 that session.
 """
 
+import hashlib
 from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -14,10 +15,13 @@ from homeassistant.core import ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.matic_robot.client.commands import UserCommand
-from custom_components.matic_robot.client.exceptions import MaticError
+from custom_components.matic_robot.client.exceptions import (
+    MaticError,
+    MixedCoverageBootstrapEnded,
+)
 from custom_components.matic_robot.managed_dispatch import async_dispatch_leg_command
 from custom_components.matic_robot.managed_leg import async_run_room_leg
-from custom_components.matic_robot.plan_model import CleaningRoom
+from custom_components.matic_robot.plan_model import AreaLeg, CleaningRoom
 from tests.session_fakes import FakeRobot, run_step
 from tests.wire_builders import _session_identity
 
@@ -38,6 +42,38 @@ def fast_identity_polls(monkeypatch):
     monkeypatch.setattr(
         "custom_components.matic_robot.managed_run.RECONNECT_SECONDS", 0.05
     )
+
+
+@pytest.mark.parametrize("case", ["valid", "single_room", "area", "hash", "identity"])
+async def test_only_the_exact_mixed_bootstrap_can_return_an_ended_dispatch(case):
+    robot = FakeRobot()
+
+    async def ended(command):
+        fingerprint = hashlib.sha256(str(command.session_id).encode()).hexdigest()
+        identity = _session_identity(command.session_id)
+        raise MixedCoverageBootstrapEnded(
+            b"unrelated identity" if case == "identity" else identity,
+            "unrelated hash" if case == "hash" else fingerprint,
+        )
+
+    robot.on_start = ended
+    other = CleaningRoom("room-study", "Study", "vacuum", "quick")
+    leg = (
+        AreaLeg("area", "Area", "vacuum", "standard", "a" * 64)
+        if case == "area"
+        else [ROOM]
+        if case == "single_room"
+        else [ROOM, other]
+    )
+    request = async_dispatch_leg_command(robot.port(), leg, 7, floor_token="floor")
+    if case != "valid":
+        with pytest.raises(MixedCoverageBootstrapEnded):
+            await request
+        return
+    result = await request
+    assert result.bootstrap_ended
+    assert result.rooms == (ROOM,)
+    assert result.native_identity == _session_identity(robot.started[0].session_id)
 
 
 @pytest.mark.parametrize(
