@@ -28,10 +28,10 @@ export const wifiKernel = (distance: number): number =>
 const DAY_SECONDS = 86_400;
 
 /**
- * How much a cell counts, from 0.1 to 1: a cell read once counts 0.4 and one
+ * How much a cell counts, up to 1. A cell read once counts 0.4 and one
  * read five times or more counts fully; the weight halves every 30 days
- * since its newest reading, down to a quarter.
+ * since its newest reading.
  */
 export const wifiConfidence = (cell: WifiSignalCell, nowSeconds: number): number =>
   (0.4 + 0.6 * Math.min(1, (cell.samples - 1) / 4))
-  * Math.max(0.25, 0.5 ** (Math.max(0, nowSeconds - cell.updatedAt) / DAY_SECONDS / 30));
+  * 0.5 ** (Math.max(0, nowSeconds - cell.updatedAt) / DAY_SECONDS / 30);

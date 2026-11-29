@@ -116,7 +116,7 @@ async function loadRenderer(page) {
     const ring = (x, y, width, height) => [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
     const cells = [];
     for (let x = 0; x < 8; x += 1) for (let y = 0; y < 5; y += 1) {
-      cells.push({ x: 4.6 + x * 0.5, y: 3.9 + y * 0.5, dbm: -45 - x * 4 - y * 3, samples: 5, updatedAt: Date.now() / 1000 });
+      cells.push({ x: 4.6 + x * 0.5, y: 3.9 + y * 0.5, size: 0.3048, dbm: -45 - x * 4 - y * 3, samples: 5, updatedAt: Date.now() / 1000 });
     }
     const state = {
       ...base, pageActive: true, optionalUiReady: true, labelsVisible: true, appearance: "photo", quality: "maximum",

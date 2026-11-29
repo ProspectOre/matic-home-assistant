@@ -38,9 +38,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   custom area that overlaps one says so.
 - **Wi-Fi signal.** Turn on the robot's **Wi-Fi survey** switch, and the robot
   scans Wi-Fi every 30 seconds while it's away from the dock. In **Map
-  options**, turn on **Wi-Fi signal** to see the signal in four bands, from
-  Strong to Dead zone. Blank areas are unmeasured. **Clear Wi-Fi survey** starts
-  over, for example after you move your router.
+  options**, turn on **Wi-Fi signal** to see surveyed cells in four bands,
+  from Strong to Very weak. Tap a spot for its reading or a labeled nearby
+  estimate. **Clear Wi-Fi survey** starts over, for example after you move
+  your router.
 - **Carpet and vents.** In **Map options**, turn on **Carpet and vents** to see
   the rugs and floor vents the robot has found: carpet in brown, vents in blue.
 - **Photos.** Browse the robot's photos by tour, star, download and compare
