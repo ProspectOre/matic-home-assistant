@@ -7,6 +7,7 @@ import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field
+from datetime import timedelta
 from functools import partial
 from typing import Any, NamedTuple
 from uuid import uuid4
@@ -172,6 +173,13 @@ class _PlanRun:
         }
 
     async def save_dispatch(self, dispatch: PreparedRoomDispatch) -> None:
+        breaks = self.progress.checkpoint.room_leg_breaks
+        verification_deadline = None
+        if dispatch.bootstrap_ended:
+            breaks |= {dispatch.rooms[0].room_id}
+            verification_deadline = dt_util.utcnow() + timedelta(
+                seconds=observation.SESSION_HISTORY_TIMEOUT_SECONDS
+            )
         await self.progress.advance(
             DispatchRecorded(
                 dispatch.dispatched_at,
@@ -179,8 +187,13 @@ class _PlanRun:
                 dispatch.native_identity,
                 dispatch.history_baseline,
                 dispatch.session_hash,
+                room_leg_breaks=breaks,
+                verification_deadline=verification_deadline,
             )
         )
+        if dispatch.bootstrap_ended:
+            # Keep the loop's current index and put the unsent suffix next.
+            self.legs[:] = self.progress.checkpoint.legs()
         if self.on_started is not None:
             self.on_started(self.run_id)
 
@@ -230,6 +243,7 @@ class _PlanRun:
             # A Smart Stop run 0.5 started ran each room as its own mission;
             # a recovered one keeps that grouping.
             single_room_missions=recovered and checkpoint.single_room_missions,
+            room_leg_breaks=checkpoint.room_leg_breaks,
         )
         if not recovered:
             self.run_started = True

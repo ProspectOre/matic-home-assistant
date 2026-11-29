@@ -24,6 +24,7 @@ from .client import (
     UserCommand,
     uuid_string,
 )
+from .client.exceptions import MixedCoverageBootstrapEnded
 from .managed_run import (
     NativeHistoryBaselineUnavailableError,
     NativeHistoryIncompleteBaselineError,
@@ -207,8 +208,33 @@ async def async_dispatch_leg_command(
         _require_current_floor(floor_is_current)
     if on_dispatch is not None:
         on_dispatch()
+    session_hash = hashlib.sha256(str(managed_session_id).encode()).hexdigest()
     try:
         await robot.start(command)
+    except MixedCoverageBootstrapEnded as ended:
+        if (
+            not isinstance(command, CleanRooms)
+            or command.room_modes is None
+            or ended.session_hash != session_hash
+            or (
+                ended.identity
+                and not _identity_matches_session(ended.identity, managed_session_id)
+            )
+        ):
+            raise
+        if on_identity is not None:
+            on_identity(ended.identity)
+        # Until UPDATE, only the first room was sent. The run can continue
+        # only after history settles this mission and the normal handoff.
+        return PreparedRoomDispatch(
+            leg[:1],
+            history_baseline,
+            dispatched_at,
+            identity_baseline,
+            ended.identity,
+            session_hash=session_hash,
+            bootstrap_ended=True,
+        )
     except asyncio.CancelledError:
         try:
             identity, _ = await _async_recover_managed_dispatch_identity(
@@ -247,7 +273,7 @@ async def async_dispatch_leg_command(
         dispatched_at,
         identity_baseline,
         identity,
-        session_hash=hashlib.sha256(str(managed_session_id).encode()).hexdigest(),
+        session_hash=session_hash,
     )
 
 

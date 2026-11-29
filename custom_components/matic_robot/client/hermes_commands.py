@@ -57,6 +57,7 @@ from .exceptions import (
     CoverageGuardError,
     CoverageGuardReason,
     MaticError,
+    MixedCoverageBootstrapEnded,
     RequestTimeoutError,
     SinkLocationUnavailableError,
     TransportError,
@@ -65,6 +66,7 @@ from .floor_plan import room_name_key
 from .hermes_reads import HermesReads
 from .models import (
     FloorPlan,
+    RobotOperationalState,
     Room,
 )
 from .telemetry import (
@@ -82,6 +84,7 @@ _WIFI_SCAN_RESULT_TIMEOUT_SECONDS = 8.0
 _WIFI_SCAN_RESULT_INTERVAL_SECONDS = 1.0
 _WIFI_SCAN_SETTLE_READS = 2
 _COVERAGE_START_READBACK_TIMEOUT = 30.0
+_MIXED_COVERAGE_HISTORY_PROBE_SECONDS = 3.0
 _MIXED_COVERAGE_READBACK_TIMEOUT = 8.0
 _MIXED_COVERAGE_READBACK_INTERVAL = 0.5
 _MIXED_READBACK_DELTA_LIMIT = 32
@@ -422,6 +425,52 @@ class HermesCommands(HermesReads):
                 raise CoverageGuardError(CoverageGuardReason.IDENTITY_CHANGED)
         await self._async_check_idle_session_revision(expected_idle_revision)
         require_current()
+        owned_identity: bytes | None = None
+        polled = False
+        session_hash = hashlib.sha256(commands.session_id.encode("ascii")).hexdigest()
+
+        async def observe_bootstrap(
+            identity: bytes | None, state: RobotOperationalState
+        ) -> None:
+            nonlocal owned_identity, polled
+            seen_state = polled
+            polled = True
+            if identity and identity != baseline_identity:
+                if uuid_string(identity) != commands.session_id:
+                    raise MaticError("Native mission changed before coverage update")
+                owned_identity = identity
+            elif identity and state.cleaning:
+                # A retained completed identity cannot establish ownership.
+                raise MaticError("Native mission changed before coverage update")
+            if identity == b"" and owned_identity is not None:
+                require_current()
+                raise MixedCoverageBootstrapEnded(owned_identity, session_hash)
+            if identity is None or identity not in (b"", owned_identity):
+                return
+            active = state.native_session_activity()
+            if not state.returning and not (seen_state and active is False):
+                return
+            # A retained identity can also be a refill or recharge stop.
+            # Require this session's terminal history before calling it ended.
+            try:
+                async with asyncio.timeout(_MIXED_COVERAGE_HISTORY_PROBE_SECONDS):
+                    records = await self.async_get_cleaning_session_records(
+                        strict=True, session_hash=session_hash
+                    )
+            except MaticError, TimeoutError:
+                return
+            if (
+                len(records) == 1
+                and native_session_hash(records[0].key) == session_hash
+                and records[0].session.ended_at
+            ):
+                current = await self.async_get_cleaning_session_identity()
+                require_current()
+                if current in (identity, b""):
+                    raise MixedCoverageBootstrapEnded(identity, session_hash)
+                if current is not None:
+                    raise MaticError("Native mission changed before coverage update")
+
         try:
             await self._connection._async_send_user_payload(
                 commands.initial, command_name="START_COVERAGE"
@@ -431,18 +480,7 @@ class HermesCommands(HermesReads):
                     require_current()
                     identity = await self.async_get_cleaning_session_identity()
                     state = await self.async_get_state()
-                    if identity and identity != baseline_identity:
-                        if uuid_string(identity) != commands.session_id:
-                            raise MaticError(
-                                "Native mission changed before coverage update"
-                            )
-                    elif identity and identity == baseline_identity and state.cleaning:
-                        # A retained completed identity is allowed at dispatch,
-                        # but it cannot establish ownership of a newly active
-                        # task. Fail closed if cleaning resumes under that key.
-                        raise MaticError(
-                            "Native mission changed before coverage update"
-                        )
+                    await observe_bootstrap(identity, state)
                     if (
                         identity
                         and identity != baseline_identity
@@ -458,10 +496,16 @@ class HermesCommands(HermesReads):
                     floor_plan
                 ):
                     raise MaticError("Room map changed before coverage update")
-                if await self.async_get_cleaning_session_identity() != identity:
+                current = await self.async_get_cleaning_session_identity()
+                if current == b"":
+                    require_current()
+                    raise MixedCoverageBootstrapEnded(identity, session_hash)
+                if current != identity:
                     raise MaticError("Native mission changed before coverage update")
                 state = await self.async_get_state()
-                if await self.async_get_cleaning_session_identity() != identity:
+                current = await self.async_get_cleaning_session_identity()
+                await observe_bootstrap(current, state)
+                if current != identity:
                     raise MaticError("Native mission changed before coverage update")
                 if state.activity.value != "cleaning" or room_name_key(
                     state.current_area
@@ -481,6 +525,8 @@ class HermesCommands(HermesReads):
                     floor_plan=floor_plan,
                     expected_session_id=commands.session_id,
                 )
+        except MixedCoverageBootstrapEnded:
+            raise
         except Exception, asyncio.CancelledError:
             # Reconnection/read failure must not turn into an unowned STOP.
             try:

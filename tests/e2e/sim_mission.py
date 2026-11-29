@@ -20,6 +20,7 @@ IDLE_SESSION_KEY = bytes(16)
 
 ROOM_STATUS_COMPLETED = 2
 ROOM_STATUS_PARTIAL = 1
+ROOM_STATUS_UNATTEMPTED = 0
 
 
 def varint(value: int) -> bytes:
@@ -411,7 +412,12 @@ class CoverageSession:
         )
 
     def history_value(
-        self, floor: SimFloor, ended_at: int, *, completed: bool
+        self,
+        floor: SimFloor,
+        ended_at: int,
+        *,
+        completed: bool,
+        unreachable: bool = False,
     ) -> bytes:
         """The ``coverage_session_history`` value written when the task ends.
 
@@ -424,6 +430,8 @@ class CoverageSession:
             + bytes_field(4, _timestamp(ended_at))
             + varint_field(5, 0 if completed else 1)
         )
+        if unreachable:
+            summary += bytes_field(10, bytes_field(5, b""))
         for group, mode in ((6, 0), (7, 1)):
             entries = b""
             for room_id in self.rooms:
@@ -435,12 +443,11 @@ class CoverageSession:
                 if not visits:
                     continue
                 seconds = 300 * sum(visit.finished_at is not None for visit in visits)
+                status = ROOM_STATUS_UNATTEMPTED if unreachable else ROOM_STATUS_PARTIAL
                 details = (
                     bytes_field(3, floor.room(room_id).name.encode())
                     + bytes_field(4, varint_field(1, seconds))
-                    + varint_field(
-                        5, ROOM_STATUS_COMPLETED if seconds else ROOM_STATUS_PARTIAL
-                    )
+                    + varint_field(5, ROOM_STATUS_COMPLETED if seconds else status)
                 )
                 entries += bytes_field(
                     1, bytes_field(1, room_id.bytes) + bytes_field(2, details)

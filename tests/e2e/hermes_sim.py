@@ -345,9 +345,9 @@ class SimulatedRobot:
         self._refresh_state()
         self._refresh_pose()
 
-    def finish_session(self) -> None:
-        """End the task after its last room, write history, head home."""
-        self._end_session(completed=True)
+    def finish_session(self, *, unreachable: bool = False) -> None:
+        """End the task, write its room results and head home."""
+        self._end_session(completed=True, unreachable=unreachable)
         self.current_area = None
         self.position = None
         self._refresh_pose()
@@ -741,7 +741,7 @@ class SimulatedRobot:
             self._refresh_state()
         self._refresh_pose()
 
-    def _end_session(self, *, completed: bool) -> None:
+    def _end_session(self, *, completed: bool, unreachable: bool = False) -> None:
         session = self.session
         if session is None:
             return
@@ -749,7 +749,9 @@ class SimulatedRobot:
         if self.floor is not None:
             record = (
                 session.session_wire,
-                session.history_value(self.floor, _now(), completed=completed),
+                session.history_value(
+                    self.floor, _now(), completed=completed, unreachable=unreachable
+                ),
             )
             if self.hold_history_updates:
                 self._pending_history.append(record)
