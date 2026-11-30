@@ -1,4 +1,3 @@
-import { FOCUSABLE } from "./shell-focus";
 import { SheetController } from "./sheet-controller";
 import { LitElement, adoptStyles, nothing } from "lit";
 import { shellStyles } from "./shell-styles";
@@ -448,6 +447,10 @@ export class MaticMapShellV4 extends LitElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     this.#focusRoomCandidates();
+    // The dialog can render a render after the state that asks for it (its
+    // copy comes from the lazy views); showModal() then focuses its [autofocus].
+    const modal = this.renderRoot.querySelector<HTMLDialogElement>("dialog.ms-modal");
+    if (modal && !modal.open) modal.showModal();
     if (changed.has("scheme") && changed.get("scheme") !== undefined) this.#resolveTheme();
     this.#sheet.afterRender();
     if (this.#optionsPending && this.#options.status !== "loading") {
@@ -521,10 +524,6 @@ export class MaticMapShellV4 extends LitElement {
         }
         const active = deepActiveElement(this.shadowRoot || document);
         if (active?.hasAttribute("data-dialog-launcher")) this.#dialogLauncher = active;
-        void this.updateComplete.then(() => {
-          (this.renderRoot.querySelector<HTMLElement>(".dialog [data-dialog-initial-focus]")
-            ?? this.renderRoot.querySelector<HTMLElement>(".dialog button"))?.focus();
-        });
       } else if (previous?.dialog && !this.state.dialog) {
         if (previous.dialog === "discardDraft") {
           // Browser Back dismisses the dialog through the layer controller,
@@ -928,28 +927,14 @@ export class MaticMapShellV4 extends LitElement {
       this.#closeHelp(true);
       return;
     }
-    if (this.state.dialog === "discardDraft") {
-      this.#keepDraft();
-      return;
-    }
-    this.#intent({ type: "dismiss-top-layer" });
+    this.#cancelTopLayer();
   }
 
-  #dialogKeyboard(event: KeyboardEvent): void {
-    if (event.key !== "Tab") return;
-    const dialog = event.currentTarget as HTMLElement;
-    const focusables = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    const first = focusables[0];
-    const last = focusables.at(-1);
-    if (!first || !last) return;
-    const active = this.shadowRoot?.activeElement;
-    if (event.shiftKey && active === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
+  // Escape and the dialog's own cancel event end here, so the reducer keeps
+  // the draft rules; the native close is always prevented.
+  #cancelTopLayer(): void {
+    if (this.state.dialog === "discardDraft") this.#keepDraft();
+    else this.#intent({ type: "dismiss-top-layer" });
   }
 
   #skipToMap(): void {
@@ -1474,7 +1459,7 @@ export class MaticMapShellV4 extends LitElement {
       <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} ?data-dock=${!narrow && state.workflow === "draw"} @keydown=${this.#keyboard}>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToMap}>${this.#t("v4_skip_to_map", "Skip to the map")}</button>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToWorkspace}>${this.#t("v4_skip_to_workspace", "Skip to the panel")}</button>
-        <div class="app" ?inert=${Boolean(dialog)}>
+        <div class="app">
           <header class="app-bar">
             <button
               class="nav nav--menu ms-btn ms-btn--icon"
@@ -1659,7 +1644,6 @@ export class MaticMapShellV4 extends LitElement {
           data-tone=${toast?.tone ?? nothing}
           style=${sheetOffset}
           ?hidden=${!toast}
-          ?inert=${Boolean(dialog)}
           @pointerenter=${this.#holdToast}
           @focusin=${this.#holdToast}
           @pointerleave=${this.#releaseToast}
@@ -1670,53 +1654,49 @@ export class MaticMapShellV4 extends LitElement {
         <div class="sr-only" role="alert" aria-atomic="true">${this._alert}</div>
 
         ${dialog ? html`
-          <div class="dialog-backdrop">
-            <section
-              class="dialog ms-surface ms-surface--overlay"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="dialog-title"
-              aria-describedby="dialog-detail"
-              @keydown=${this.#dialogKeyboard}
-            >
-              <h2 id="dialog-title">${discard ? html`<bdi dir="auto">${dialog.title}</bdi>` : dialog.title}</h2>
-              <div id="dialog-detail">
-                <p>${dialog.detail}</p>
-                ${dialog.consequence ? html`<p>${dialog.consequence}</p>` : nothing}
-                ${busy ? html`<p id="dialog-saving" role="status">${this.#t("v4_notice_saving", "Saving…")}</p>` : nothing}
-              </div>
-              <div class="dialog-actions">
-                <button
-                  class=${discard ? "ms-btn" : "ms-btn ms-btn--secondary"}
-                  type="button"
-                  data-dialog-initial-focus
-                  aria-disabled=${busy ? "true" : nothing}
-                  aria-describedby=${busy ? "dialog-saving" : nothing}
-                  @click=${discard ? this.#keepDraft : this.#dismissDialog}
-                >${dialog.cancelLabel}</button>
-                ${save ? html`<button
-                  class="ms-btn ms-btn--secondary"
-                  type="button"
-                  aria-disabled=${busy ? "true" : nothing}
-                  aria-describedby=${busy ? "dialog-saving" : nothing}
-                  @click=${() => {
-                    if (busy) return;
-                    const token = {};
-                    this.#dialogSave = token;
-                    this.requestUpdate();
-                    this.#dispatchAction(save, (saved) => this.#dialogSaveSettled(token, saved));
-                  }}
-                >${this.#t("v4_save", "Save")}</button>` : nothing}
-                <button
-                  class="discard ms-btn ms-btn--primary ms-btn--danger"
-                  type="button"
-                  aria-disabled=${busy ? "true" : nothing}
-                  aria-describedby=${busy ? "dialog-saving" : nothing}
-                  @click=${() => { if (!busy) this.#confirmDialog(dialog); }}
-                >${dialog.confirmLabel}</button>
-              </div>
-            </section>
-          </div>
+          <dialog
+            class="ms-modal"
+            aria-labelledby="dialog-title"
+            aria-describedby="dialog-detail"
+            @cancel=${(event: Event) => { event.preventDefault(); this.#cancelTopLayer(); }}
+          >
+            <h2 id="dialog-title" class="ms-modal__title">${discard ? html`<bdi dir="auto">${dialog.title}</bdi>` : dialog.title}</h2>
+            <div id="dialog-detail" class="ms-modal__body">
+              <p>${dialog.detail}</p>
+              ${dialog.consequence ? html`<p>${dialog.consequence}</p>` : nothing}
+              ${busy ? html`<p id="dialog-saving" role="status">${this.#t("v4_notice_saving", "Saving…")}</p>` : nothing}
+            </div>
+            <div class="ms-modal__actions">
+              <button
+                class=${discard ? "ms-btn" : "ms-btn ms-btn--secondary"}
+                type="button"
+                autofocus
+                aria-disabled=${busy ? "true" : nothing}
+                aria-describedby=${busy ? "dialog-saving" : nothing}
+                @click=${discard ? this.#keepDraft : this.#dismissDialog}
+              >${dialog.cancelLabel}</button>
+              ${save ? html`<button
+                class="ms-btn ms-btn--secondary"
+                type="button"
+                aria-disabled=${busy ? "true" : nothing}
+                aria-describedby=${busy ? "dialog-saving" : nothing}
+                @click=${() => {
+                  if (busy) return;
+                  const token = {};
+                  this.#dialogSave = token;
+                  this.requestUpdate();
+                  this.#dispatchAction(save, (saved) => this.#dialogSaveSettled(token, saved));
+                }}
+              >${this.#t("v4_save", "Save")}</button>` : nothing}
+              <button
+                class="discard ms-btn ms-btn--primary ms-btn--danger"
+                type="button"
+                aria-disabled=${busy ? "true" : nothing}
+                aria-describedby=${busy ? "dialog-saving" : nothing}
+                @click=${() => { if (!busy) this.#confirmDialog(dialog); }}
+              >${dialog.confirmLabel}</button>
+            </div>
+          </dialog>
         ` : nothing}
       </div>
     `;

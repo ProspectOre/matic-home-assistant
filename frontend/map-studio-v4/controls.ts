@@ -116,6 +116,13 @@ background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
 .ms-surface { --ms-local: var(--ms-surface-card); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); background: var(--ms-local); }
 .ms-surface--floating { box-shadow: var(--ms-shadow-2); }
 .ms-surface--overlay { border-radius: var(--ms-radius-md); box-shadow: var(--ms-shadow-3); }
+.ms-modal { --ms-local: var(--ms-surface-card); box-sizing: border-box; inline-size: min(24rem, calc(100% - var(--ms-space-4) * 2)); max-block-size: calc(100% - var(--ms-space-4) * 2); margin: auto; padding: var(--ms-space-5); overflow-y: auto; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-3); opacity: 0; translate: 0 var(--ms-space-2); transition: opacity var(--ms-d2) var(--ms-ease-out), translate var(--ms-d2) var(--ms-ease-out); }
+.ms-modal[open] { opacity: 1; translate: 0; }
+@starting-style { .ms-modal[open] { opacity: 0; translate: 0 var(--ms-space-2); } }
+.ms-modal::backdrop { background: var(--ms-scrim); }
+.ms-modal__title { margin: 0; font: var(--ms-t-head); }
+.ms-modal__body p { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.ms-modal__actions { display: flex; justify-content: flex-end; gap: var(--ms-space-2); }
 /* Child combinator, not descendant: .ms-field wraps a label and ITS
    control. A descendant selector at (0,1,1) also matched inputs nested
    inside composite controls -- precision-controls' .stepper > .number >
@@ -137,7 +144,7 @@ font: var(--ms-t-meta);
 .ms-field > input:focus-visible, .ms-field > select:focus-visible, .ms-select:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 1px; border-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-field > input:disabled, .ms-field > select:disabled, .ms-select:disabled { color: var(--ms-text-disabled); cursor: default; }
 @media (forced-colors: active) {
-.ms-btn, .ms-row, .ms-surface, .ms-field > input, .ms-field > select, .ms-select { border-color: ButtonBorder; }
+.ms-btn, .ms-row, .ms-surface, .ms-modal, .ms-field > input, .ms-field > select, .ms-select { border-color: ButtonBorder; }
 .ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-btn[aria-checked="true"], .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
 .ms-btn:disabled, .ms-row:disabled, .ms-btn[aria-disabled="true"], .ms-row[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
 }

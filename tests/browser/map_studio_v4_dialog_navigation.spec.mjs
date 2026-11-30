@@ -47,6 +47,33 @@ async function sendIntent(page, tag, detail) {
 }
 
 test.describe("UX2 discard dialog navigation", () => {
+  test("the discard prompt is a native modal", async ({ page }) => {
+    const { panel } = await setup(page);
+    const name = panel.getByRole("textbox", { name: "Plan name" });
+    await name.fill("Daily, renamed");
+    await back(page);
+    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveClass(/ms-modal/);
+    expect(await dialog.evaluate((element) => element.matches("dialog:modal"))).toBe(true);
+    await expect(dialog.locator("[autofocus]")).toBeFocused();
+    // Past its last button, Tab may leave the page for the browser's own
+    // controls, but it can never land on the inert page behind the dialog.
+    const landed = [];
+    for (let tab = 0; tab < 5; tab += 1) {
+      await page.keyboard.press("Tab");
+      landed.push(await dialog.evaluate((element) => {
+        let active = document.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+        return !active || active === document.body || element.contains(active);
+      }));
+    }
+    expect(landed).toEqual([true, true, true, true, true]);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(name).toHaveValue("Daily, renamed");
+  });
+
   test("save after Cancel leaves no stale layer that eats Back", async ({ page }) => {
     const { panel } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");

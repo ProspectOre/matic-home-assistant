@@ -1893,10 +1893,10 @@ test.describe("Codex review", () => {
     await patchState(gallery, { dialog: "discardDraft" });
     const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
     await expect(dialog).toBeVisible();
-    expect(await shown(".dialog [data-dialog-initial-focus]")).toEqual({ inside: true, hit: true });
-    await expect(dialog.locator("[data-dialog-initial-focus]")).toBeFocused();
+    expect(await shown("dialog.ms-modal [autofocus]")).toEqual({ inside: true, hit: true });
+    await expect(dialog.locator("[autofocus]")).toBeFocused();
     // The browser may take Escape to leave full screen, so close by the button.
-    await dialog.locator("[data-dialog-initial-focus]").click();
+    await dialog.locator("[autofocus]").click();
     await expect(dialog).toHaveCount(0);
     expect((await snapshot(page)).fullMap).toBe(true);
   });

@@ -44,7 +44,6 @@ export const shellStyles = [tokens, base, controls, css`
       block-size: 100%;
       background: var(--ms-surface-app);
     }
-    .app[inert] { filter: none; }
     .app-bar {
       color: var(--ms-bar-text);
       --ms-local: var(--ms-surface-bar);
@@ -257,31 +256,6 @@ export const shellStyles = [tokens, base, controls, css`
     .sheet-scrim { display: none; }
     .sheet-grip, .sheet-tools, .sheet-status { display: none; }
 
-    .dialog-backdrop {
-      position: fixed;
-      z-index: 30;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      padding: max(var(--ms-space-4), var(--ms-safe-top)) max(var(--ms-space-4), var(--ms-safe-right)) max(var(--ms-space-4), var(--ms-safe-bottom)) max(var(--ms-space-4), var(--ms-safe-left));
-      background: var(--ms-scrim);
-    }
-
-    .dialog {
-      --ms-local: var(--ms-surface-card);
-      inline-size: min(24rem, 100%);
-      min-block-size: 0;
-      max-block-size: 100%;
-      overflow-y: auto;
-      padding: var(--ms-space-5);
-      color: var(--ms-text);
-      background: var(--ms-local);
-    }
-
-    .dialog h2 { margin: 0; font: var(--ms-t-head); }
-    .dialog p { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-    .dialog-actions { display: flex; justify-content: flex-end; gap: var(--ms-space-2); }
-
     /* Programmatic focus after a workflow change is for assistive tech; a ring on a heading reads as a control. */
     h2[tabindex="-1"]:focus { outline: 0; }
     .narrow .app { grid-template-rows: calc(3.35rem + var(--ms-safe-top)) minmax(0, 1fr); }
@@ -371,7 +345,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .sheet-scrim:focus-visible { outline: 3px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -3px; }
 
     @media (forced-colors: active) {
-      .dialog, .full-map-hud, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
+      .full-map-hud, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
       .quick-actions .ms-row--featured:not([aria-disabled="true"]) { border-color: CanvasText; }
       .sheet-handle { background: CanvasText; }
     }

@@ -837,11 +837,14 @@ for (const way of ["Escape", "Cancel", "outside"]) {
     await expect(dialog, "the dialog stays over the problem box").toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" }), "the problem box shows behind the dialog").toBeVisible();
     if (way === "outside") {
-      await page.evaluate(() => {
+      // A modal dialog keeps the page behind it inert, so focus moves outside
+      // in the frame between the dialog leaving and the hand-off running.
+      await page.evaluate(async () => {
         const button = Object.assign(document.createElement("button"), { textContent: "Outside the studio" });
         document.body.prepend(button);
-        button.focus();
         window.__ux0Fix10.store.dispatch({ type: "dismiss-top-layer" });
+        await window.__ux0Fix10.shell.updateComplete;
+        button.focus();
       });
     } else if (way === "Escape") await page.keyboard.press("Escape");
     else await dialog.getByRole("button", { name: "Cancel" }).click();

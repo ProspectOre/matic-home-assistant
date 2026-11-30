@@ -296,6 +296,17 @@ def test_workflow_dialog_launch_and_confirm_ship_with_their_copy() -> None:
         assert marker in modules["dialog-copy.ts"]
 
 
+def test_one_modal_primitive() -> None:
+    """Every modal is a native dialog: no hand-made trap, backdrop or aria-modal."""
+    modules = shipped_modules()
+    assert "aria-modal" not in modules["shell.ts"]
+    assert "#dialogKeyboard" not in modules["shell.ts"]
+    assert "data-dialog-initial-focus" not in modules["shell.ts"]
+    assert ".ms-modal {" in modules["controls.ts"]
+    for name, source in modules.items():
+        assert ".dialog-backdrop" not in source, name
+
+
 def test_the_chip_ships_once_as_a_shared_control() -> None:
     """The shell's plan heading holds the chip, so it is shared."""
     modules = shipped_modules()
