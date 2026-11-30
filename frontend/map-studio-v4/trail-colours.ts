@@ -1,6 +1,10 @@
 import type { TrailPoint } from "./run-history-data";
 import type { Channel } from "./theme-probe";
 
+export const TRAIL_WIDTH = 6;
+export const TRAIL_EDGE = [17, 24, 39] as const;
+export const TRAIL_ARROW_SPACING = 1.2;
+
 /** Earlier travel starts in violet and gets brighter toward the end. */
 export const TRAIL_COLOURS: readonly Channel[] = [
   [104, 81, 212],

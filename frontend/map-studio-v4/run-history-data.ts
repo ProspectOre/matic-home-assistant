@@ -8,7 +8,7 @@ import type * as wire from "./backend-schema";
 import type { RobotActivity, WorkspaceNotice } from "./contracts";
 import type { WorkspaceStore } from "./state";
 import type { LastSeenDuringRun } from "./contracts";
-import { TRAIL_STEP_METERS, startsSegment, thinSegments, wentUnseen } from "./trail-path";
+import { keepTrailPoint, startsSegment, thinSegments, wentUnseen } from "./trail-path";
 
 type RunEnding =
   | "running" | "finished" | "stopped" | "smart_stop" | "replaced" | "low_battery"
@@ -52,7 +52,7 @@ export interface RunHistory {
  * Map metres, then the robot's own time of that pose in epoch seconds
  * (run_history.py). Trails saved before times were kept have none.
  */
-export type TrailPoint = readonly [x: number, y: number, at?: number];
+export type TrailPoint = readonly [x: number, y: number, at?: number | null, heading?: number];
 
 export interface RunTrail {
   readonly id: string;
@@ -130,6 +130,12 @@ export const parseRunHistory = (value: unknown): RunHistory => {
 const coordinate = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 10_000 ? value : fail("invalid-trail");
 
+const pointHeading = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= Math.PI ? value : null;
+
+const trailPoint = (x: number, y: number, at: number | null, heading: number | null): TrailPoint =>
+  heading !== null ? [x, y, at, heading] : at === null ? [x, y] : [x, y, at];
+
 export const parseRunTrail = (value: unknown): RunTrail => {
   const payload: Unchecked<wire.RunTrail> = record(value, "invalid-trail");
   const segments = payload.segments;
@@ -137,16 +143,21 @@ export const parseRunTrail = (value: unknown): RunTrail => {
     || segments.reduce((total, segment) => total + (Array.isArray(segment) ? segment.length : 0), 0) > MAX_POINTS) {
     return fail("invalid-trail");
   }
+  const headings = "headings" in payload && Array.isArray(payload.headings) && payload.headings.length === segments.length
+    ? payload.headings : [];
   return {
     id: text(payload.trail, 64, "invalid-trail"),
     mapSessionKey: text(payload.map_session_key, 128, "invalid-trail"),
-    segments: segments.map((segment) => {
+    segments: segments.map((segment, segmentIndex) => {
       if (!Array.isArray(segment)) return fail("invalid-trail");
-      return segment.map((point): TrailPoint => {
+      const group: unknown = headings[segmentIndex];
+      const aligned = Array.isArray(group) && group.length === segment.length ? group : [];
+      return segment.map((point, index): TrailPoint => {
         if (!Array.isArray(point) || (point.length !== 2 && point.length !== 3)) return fail("invalid-trail");
         const [x, y, at] = point as unknown[];
-        if (point.length === 2) return [coordinate(x), coordinate(y)];
-        return typeof at === "number" && at > 0 && at < 4_102_444_800 ? [coordinate(x), coordinate(y), at] : fail("invalid-trail");
+        const time = point.length === 2 ? null
+          : typeof at === "number" && at > 0 && at < 4_102_444_800 ? at : fail("invalid-trail");
+        return trailPoint(coordinate(x), coordinate(y), time, pointHeading(aligned[index]));
       });
     }),
   };
@@ -244,13 +255,14 @@ export const extendLiveTrail = (store: WorkspaceStore, pose: PoseModel): void =>
   const lastSeen = trailSeen.has(trail) ? trailSeen.get(trail)! : last?.[2] ?? null;
   const seen = pose.observedAt;
   const [x, y] = pose.position;
+  const heading = pointHeading(pose.heading);
+  const point = trailPoint(Math.round(x * 100) / 100, Math.round(y * 100) / 100,
+    seen ? Math.round(seen) : null, heading);
   // A pose after a gap starts the next segment however close it is.
-  if (last && Math.hypot(x - last[0], y - last[1]) < TRAIL_STEP_METERS && !wentUnseen(lastSeen, seen ?? null)) {
+  if (last && !keepTrailPoint(last, x, y, heading) && !wentUnseen(lastSeen, seen ?? null)) {
     trailSeen.set(trail, seen ?? lastSeen);
     return;
   }
-  // Whole seconds, as the server keeps them.
-  const point: TrailPoint = seen ? [x, y, Math.round(seen)] : [x, y];
   let segments: (readonly TrailPoint[])[] = !last || startsSegment(last, lastSeen, point, seen)
     ? [...trail.segments.filter((segment) => segment.length), [point]]
     : [...trail.segments.slice(0, -1), [...trail.segments.at(-1)!, point]];

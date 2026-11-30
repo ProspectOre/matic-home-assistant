@@ -41,11 +41,17 @@ class MaticRunHistoryView(HomeAssistantView):
                 return web.Response(
                     status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
                 )
+            headings = trails.headings(trail_id, map_key)
+            has_heading = headings is not None and any(
+                heading is not None for segment in headings for heading in segment
+            )
             trail: RunTrail = {
                 "trail": trail_id,
                 "map_session_key": map_key,
                 "segments": [list(segment) for segment in segments],
             }
+            if has_heading and headings is not None:
+                trail["headings"] = headings
             return self.json(trail, headers=PRIVATE_NO_STORE_HEADERS)
         native: tuple[CleaningSessionRecord, ...] = ()
         robot_history = True

@@ -153,6 +153,7 @@ export interface RunTrail {
   readonly trail: string;
   readonly map_session_key: string | null;
   readonly segments: readonly (readonly TrailPoint[])[];
+  readonly headings?: readonly (readonly (number | null)[])[];
 }
 
 export type TrailPoint = readonly [number, number] | readonly [number, number, number];

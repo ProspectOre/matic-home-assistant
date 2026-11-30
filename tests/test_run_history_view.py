@@ -60,10 +60,14 @@ async def test_history_view_lists_runs_with_trails_on_this_map(
     key = _browser_session_key(runtime)
     trails = RunTrails(hass, "entry")
     for point in ((0, 0), (1, 0), (2, 0)):
-        trails.observe(run_id=None, native_active=True, map_key=key, point=point)
+        trails.observe(
+            run_id=None, native_active=True, map_key=key, point=point, heading=0.5
+        )
     trails.observe(run_id=None, native_active=False, map_key=key, point=None)
     for point in ((0, 1), (1, 1)):
-        trails.observe(run_id="run-2", native_active=True, map_key=key, point=point)
+        trails.observe(
+            run_id="run-2", native_active=True, map_key=key, point=point, heading=0.5
+        )
     runtime.run_trails = trails
     robot_run = CleaningSessionRecord(
         b"robot", _session("2020-01-01T00:00:00+00:00", None)
@@ -115,11 +119,30 @@ async def test_history_view_lists_runs_with_trails_on_this_map(
         "trail": stored["id"],
         "map_session_key": key,
         "segments": [[[0, 0], [1, 0], [2, 0]]],
+        "headings": [[0.5, 0.5, 0.5]],
     }
     live = await MaticRunHistoryView().get(_query(hass_stub, "?trail=live"), "entry")
     assert json.loads(live.body)["segments"] == [[[0, 1], [1, 1]]]
+    assert json.loads(live.body)["headings"] == [[0.5, 0.5]]
     missing = await MaticRunHistoryView().get(_query(hass_stub, "?trail=gone"), "entry")
     assert missing.status == HTTPStatus.NOT_FOUND
+
+
+async def test_history_view_omits_an_empty_heading_sidecar(hass: HomeAssistant) -> None:
+    runtime = _runtime()
+    key = _browser_session_key(runtime)
+    trails = RunTrails(hass, "entry")
+    trails.observe(run_id="run-1", native_active=True, map_key=key, point=(0, 0))
+    trails.observe(run_id="run-1", native_active=True, map_key=key, point=(0.1, 0))
+    runtime.run_trails = trails
+
+    response = await MaticRunHistoryView().get(
+        _query(_hass(_entry(runtime)), "?trail=live"), "entry"
+    )
+
+    payload = json.loads(response.body)
+    assert payload["segments"] == [[[0, 0], [0.1, 0]]]
+    assert "headings" not in payload
 
 
 async def test_history_view_still_lists_runs_when_robot_history_fails(
@@ -154,6 +177,7 @@ def test_each_pose_on_the_current_map_feeds_the_trail_recorder() -> None:
         map_key=_browser_session_key(runtime),
         point=(0.1, 0.2),
         observed_at=runtime.session.pose_on(runtime.session.floor.value).observed_at,
+        heading=runtime.session.pose_on(runtime.session.floor.value).heading,
     )
 
     runtime.slam_map.mission_identity = None
@@ -164,6 +188,7 @@ def test_each_pose_on_the_current_map_feeds_the_trail_recorder() -> None:
         "map_key": None,
         "point": None,
         "observed_at": None,
+        "heading": None,
     }
 
     without_pose = _runtime(pose=False)

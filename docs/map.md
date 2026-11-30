@@ -65,8 +65,10 @@ The card's actions match what the robot is doing:
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
   along the path, which a ring marks. The trail goes from violet for earlier
-  travel to gold for later travel. Arrows show the direction and gaps mark
-  where positions were missing. Trails recorded by an earlier version have no
+  travel to gold for later travel. The arrows inside the line show direction.
+  A stripe down the middle marks backing up when the robot's reported heading
+  and position agree. The trail keeps closer samples around turns and leaves
+  gaps where positions were missing. Trails recorded by an earlier version have no
   times. The robot doesn't report its cleaning mode with its position, so the trail can't
   show vacuuming and mopping apart.
 

@@ -152,20 +152,21 @@ test("the GPU uses the same trail segments for the outline, colours and arrows",
   ] };
   const shapes = overlayShapes(scene(), state({ trail }), PALETTE, true);
   assert.deepEqual(shapes.map(({ kind, colour, width, closed, dashed }) => ({ kind, colour, width, closed, dashed })), [
+    { kind: "stroke", colour: [17, 24, 39], width: 9, closed: false, dashed: false },
     { kind: "stroke", colour: [17, 24, 39], width: 6, closed: false, dashed: false },
-    { kind: "stroke", colour: [255, 255, 255], width: 3, closed: false, dashed: false },
   ]);
   assert.equal(shapes[0].rings, shapes[1].rings, "both strokes share one set of segments");
-  assert.deepEqual(shapes[1].trail, { pathCount: 4, length: 1.5, coloured: true });
-  assert.deepEqual(shapes[0].rings.map((ring) => ring.length / 2), [3, 2, 1, 1, 3]);
+  assert.deepEqual(shapes[1].trail, { length: 1.5, coloured: true, backing: null });
+  assert.deepEqual(shapes[0].rings.map((ring) => ring.length / 2), [3, 2, 1, 1]);
   assert.deepEqual(overlayShapes(scene(), state({ trail: { ...trail, mapSessionKey: "other" } }), PALETTE), [],
     "a trail from another map session is not drawn");
   assert.deepEqual(overlayShapes(scene(), state({ trail: { ...trail, id: "run-1" } }), PALETTE), [],
     "a past run's trail waits for Cleaning history");
   assert.equal(overlayShapes(scene(), state({ trail: { ...trail, id: "run-1" }, workflow: "runs" }), PALETTE, true).length, 2);
   const forced = overlayShapes(scene(), state({ trail }), { ...PALETTE, forced: true });
-  assert.deepEqual(forced.map(({ colour }) => colour), [PALETTE.plate, PALETTE.text]);
-  assert.equal(forced[0].rings, forced[1].rings, "the entire path and arrows remain visible without hue");
+  assert.deepEqual(forced.map(({ colour }) => colour), [PALETTE.plate, PALETTE.text, PALETTE.plate]);
+  assert.equal(forced[0].rings, forced[1].rings, "the entire path remains visible without hue");
+  assert.equal(forced[2].insetArrows, true);
 });
 
 test("trail colours follow travel westward across separate sets of observations", () => {

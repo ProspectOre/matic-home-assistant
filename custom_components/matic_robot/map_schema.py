@@ -178,6 +178,7 @@ class RunTrail(TypedDict):
     trail: str
     map_session_key: str | None
     segments: list[list[TrailPoint]]
+    headings: NotRequired[list[list[float | None]]]
 
 
 class MapRoom(TypedDict):

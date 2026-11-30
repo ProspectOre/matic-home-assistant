@@ -12,7 +12,7 @@ import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from hashlib import sha256
-from typing import Any, override
+from typing import Any, TypeGuard, override
 from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
@@ -24,10 +24,12 @@ from .const import DOMAIN
 from .map_schema import RunEntry, RunItem, RunOutcome, TrailPoint
 from .plan_records import LastRun, stored_last_run
 from .trail_path import (
-    TRAIL_STEP_METERS,
+    TRAIL_STRAIGHT_STEP_METERS,
+    TRAIL_TURN_ANGLE_RADIANS,
+    TRAIL_TURN_STEP_METERS,
     is_jump,
     starts_segment,
-    thin_segments,
+    thin_segments_with_headings,
     went_unseen,
 )
 
@@ -447,6 +449,7 @@ class _LiveTrail:
     map_key: str
     started_at: str
     segments: list[list[TrailPoint]] = field(default_factory=list)
+    headings: list[list[float | None]] = field(default_factory=list)
     # The robot's time of the newest pose, kept or not: a gap is measured from it.
     seen: float | None = None
 
@@ -485,17 +488,29 @@ def _split_jumps(trail: Any) -> Any:
     if not isinstance(trail, dict) or not isinstance(trail.get("segments"), list):
         return trail
     segments: list[list[Any]] = []
-    for segment in trail["segments"]:
+    has_headings = "headings" in trail
+    headings = _aligned_headings(trail["segments"], trail.get("headings"))
+    split_headings: list[list[float | None]] = []
+    for segment_index, segment in enumerate(trail["segments"]):
         if not isinstance(segment, list) or not all(map(_valid_point, segment)):
             return trail
         piece: list[Any] = []
-        for point in segment:
+        heading_piece: list[float | None] = []
+        for point_index, point in enumerate(segment):
             if piece and is_jump(piece[-1], point):
                 segments.append(piece)
+                split_headings.append(heading_piece)
                 piece = []
+                heading_piece = []
             piece.append(point)
+            heading_piece.append(headings[segment_index][point_index])
         segments.append(piece)
-    return {**trail, "segments": segments}
+        split_headings.append(heading_piece)
+    return {
+        **trail,
+        "segments": segments,
+        **({"headings": split_headings} if has_headings else {}),
+    }
 
 
 class RunTrails:
@@ -534,19 +549,25 @@ class RunTrails:
             and _valid_trail(live)
             and isinstance(live.get("key"), str)
         ):
-            segments = [
-                [tuple(point) for point in segment]
-                for segment in live["segments"]
-                if segment
-            ]
+            sidecar = _aligned_headings(live["segments"], live.get("headings"))
+            segments = []
+            headings = []
+            for segment, values in zip(live["segments"], sidecar, strict=True):
+                if segment:
+                    segments.append([tuple(point) for point in segment])
+                    headings.append(values)
             last = segments[-1][-1] if segments else ()
+            last_seen = live.get("seen")
+            if not _valid_time(last_seen):
+                last_seen = last[2] if len(last) == 3 else None
             self._live = _LiveTrail(
-                live["key"],
-                live["run_id"],
-                live["map_key"],
-                live["started_at"],
-                segments,
-                last[2] if len(last) == 3 else None,
+                key=live["key"],
+                run_id=live["run_id"],
+                map_key=live["map_key"],
+                started_at=live["started_at"],
+                segments=segments,
+                headings=headings,
+                seen=last_seen if isinstance(last_seen, float | int) else None,
             )
 
     async def async_shutdown(self) -> None:
@@ -571,6 +592,7 @@ class RunTrails:
         map_key: str | None,
         point: tuple[float, float] | None,
         observed_at: float | None = None,
+        heading: float | None = None,
     ) -> None:
         """Track run boundaries and add one verified position and its time."""
         key = f"run:{run_id}" if run_id else "robot" if native_active else None
@@ -592,24 +614,38 @@ class RunTrails:
             if observed_at is not None and _valid_time(observed_at)
             else None
         )
+        heading = float(heading) if _valid_heading(heading) else None
         last = live.segments[-1][-1] if live.segments else None
+        gap = went_unseen(live.seen, seen)
+        last_heading = (
+            live.headings[-1][-1] if live.headings and live.headings[-1] else None
+        )
+        turning = (
+            last_heading is not None
+            and heading is not None
+            and abs(math.remainder(heading - last_heading, math.tau))
+            >= TRAIL_TURN_ANGLE_RADIANS
+        )
+        step = TRAIL_TURN_STEP_METERS if turning else TRAIL_STRAIGHT_STEP_METERS
         # A pose after a gap starts the next segment however close it is.
-        if (
-            last is not None
-            and math.dist(last[:2], point) < TRAIL_STEP_METERS
-            and not went_unseen(live.seen, seen)
-        ):
+        if last is not None and math.dist(last[:2], point) < step and not gap:
             live.seen = seen if seen is not None else live.seen
             return
         x, y = round(point[0], 2), round(point[1], 2)
         kept: TrailPoint = (x, y, round(seen)) if seen is not None else (x, y)
         if last is None or starts_segment(last, live.seen, kept, seen):
             live.segments.append([])
+            live.headings.append([])
         live.segments[-1].append(kept)
+        live.headings[-1].append(heading)
         live.seen = seen if seen is not None else live.seen
         if live.point_count() > MAX_LIVE_TRAIL_POINTS:
             # Half the points, the most shape-defining, and the newest.
-            live.segments = thin_segments(live.segments, MAX_LIVE_TRAIL_POINTS // 2 + 1)
+            live.segments, live.headings = thin_segments_with_headings(
+                live.segments,
+                live.headings,
+                MAX_LIVE_TRAIL_POINTS // 2 + 1,
+            )
         self._schedule_save()
 
     def live(self, map_key: str | None) -> list[list[TrailPoint]] | None:
@@ -675,6 +711,20 @@ class RunTrails:
             return None
         return [[tuple(point) for point in segment] for segment in trail["segments"]]
 
+    def headings(
+        self, trail_id: str, map_key: str | None
+    ) -> list[list[float | None]] | None:
+        """Return headings aligned with the trail's legacy point tuples."""
+        if trail_id == LIVE_TRAIL_ID:
+            live = self._live
+            if live is None or map_key is None or live.map_key != map_key:
+                return None
+            return [list(segment) for segment in live.headings]
+        trail = next((item for item in self._trails if item["id"] == trail_id), None)
+        if trail is None or map_key is None or trail["map_key"] != map_key:
+            return None
+        return _aligned_headings(trail["segments"], trail.get("headings"))
+
     def _finish(self, live: _LiveTrail) -> None:
         """Save a finished trail; one too short to show is dropped."""
         if live.point_count() < MIN_SAVED_TRAIL_POINTS:
@@ -692,25 +742,33 @@ class RunTrails:
             None,
         )
         if existing is not None:
-            self._trails.remove(existing)
-            existing.update(
-                {
-                    "ended_at": ended_at,
-                    "segments": thin_segments(
-                        [*existing["segments"], *live.segments],
-                        MAX_SAVED_TRAIL_POINTS,
-                    ),
-                }
+            combined_segments, combined_headings = thin_segments_with_headings(
+                [*existing["segments"], *live.segments],
+                [
+                    *_aligned_headings(existing["segments"], existing.get("headings")),
+                    *live.headings,
+                ],
+                MAX_SAVED_TRAIL_POINTS,
             )
-            trail = existing
+            trail = {
+                **existing,
+                "ended_at": ended_at,
+                "segments": combined_segments,
+                "headings": combined_headings,
+            }
+            self._trails = [item for item in self._trails if item is not existing]
         else:
+            segments, headings = thin_segments_with_headings(
+                live.segments, live.headings, MAX_SAVED_TRAIL_POINTS
+            )
             trail = {
                 "id": uuid4().hex,
                 "run_id": live.run_id,
                 "map_key": live.map_key,
                 "started_at": live.started_at,
                 "ended_at": ended_at,
-                "segments": thin_segments(live.segments, MAX_SAVED_TRAIL_POINTS),
+                "segments": segments,
+                "headings": headings,
             }
         self._trails = [*self._trails, trail][-MAX_TRAILS:]
         self._schedule_save()
@@ -740,7 +798,9 @@ class RunTrails:
                     "map_key": live.map_key,
                     "started_at": live.started_at,
                     "ended_at": live.started_at,
-                    "segments": live.segments,
+                    "segments": [list(segment) for segment in live.segments],
+                    "headings": [list(segment) for segment in live.headings],
+                    "seen": live.seen,
                 }
                 if live is not None
                 else None
@@ -755,6 +815,41 @@ def _valid_time(value: object) -> bool:
         and math.isfinite(value)
         and 0 < value < MAX_TRAIL_TIME
     )
+
+
+def _valid_heading(value: object) -> TypeGuard[int | float]:
+    """Validate a radians heading in the same range the pose wire accepts."""
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and abs(value) <= math.pi + 0.001
+    )
+
+
+def _aligned_headings(segments: object, value: object) -> list[list[float | None]]:
+    """Read a parallel heading sidecar, defaulting malformed shapes to none."""
+    if not isinstance(segments, list):
+        return []
+    empty: list[list[float | None]] = [
+        [None] * len(segment) if isinstance(segment, list) else []
+        for segment in segments
+    ]
+    if (
+        not isinstance(value, list)
+        or len(value) != len(segments)
+        or any(
+            not isinstance(segment, list)
+            or not isinstance(headings, list)
+            or len(headings) != len(segment)
+            for segment, headings in zip(segments, value, strict=True)
+        )
+    ):
+        return empty
+    return [
+        [float(heading) if _valid_heading(heading) else None for heading in headings]
+        for headings in value
+    ]
 
 
 def _valid_point(point: object) -> bool:

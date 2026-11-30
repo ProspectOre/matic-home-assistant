@@ -1,10 +1,11 @@
 // Where the live trail breaks and which of its points it keeps: the rules of
 // trail_path.py, so the trail this browser grows matches the one a reload
 // returns. Both are held to tests/fixtures/trail_path_v1.json.
-import type { TrailPoint } from "./run-history-data";
+import type { RunTrail, TrailPoint } from "./run-history-data";
 
-/** A pose closer than this to the last kept point adds nothing to the path. */
-export const TRAIL_STEP_METERS = 0.15;
+const TRAIL_STEP_METERS = 0.06;
+const TRAIL_TURN_STEP_METERS = 0.02;
+const TURN = Math.PI / 12;
 const TRAIL_JUMP_METERS = 1;
 const TRAIL_GAP_SECONDS = 8;
 
@@ -16,6 +17,35 @@ export const startsSegment = (last: TrailPoint, lastSeen: number | null, point: 
 export const wentUnseen = (lastSeen: number | null, seen: number | null): boolean =>
   lastSeen !== null && seen !== null && seen - lastSeen > TRAIL_GAP_SECONDS;
 
+/** Keep finer position detail when the robot turns. */
+export const keepTrailPoint = (last: TrailPoint, x: number, y: number, heading: number | null): boolean => {
+  const delta = last[3] !== undefined && heading !== null ? Math.abs(last[3] - heading) : 0;
+  const turned = Math.min(delta, 2 * Math.PI - delta) >= TURN;
+  return Math.hypot(x - last[0], y - last[1]) >= (turned ? TRAIL_TURN_STEP_METERS : TRAIL_STEP_METERS);
+};
+
+/** Two timed, near-adjacent poses must both face against travel to mark backing. */
+export const backingUp = (from: TrailPoint, to: TrailPoint): boolean => {
+  if (typeof from[2] !== "number" || typeof to[2] !== "number" || from[3] === undefined || to[3] === undefined) return false;
+  const elapsed = to[2] - from[2];
+  const dx = to[0] - from[0], dy = to[1] - from[1];
+  const length = Math.hypot(dx, dy);
+  if (elapsed < 0 || elapsed > 2 || length < 0.025 || length > 0.3 || Math.cos(to[3] - from[3]) < 0.9) return false;
+  const opposite = (heading: number) => dx * Math.cos(heading) + dy * Math.sin(heading) <= -0.75 * length;
+  return opposite(from[3]) && opposite(to[3]);
+};
+
+const trailBacking = new WeakMap<RunTrail, readonly (readonly boolean[])[] | null>();
+
+/** Flags each edge independently, leaving gaps and ambiguous headings unmarked. */
+export const backingLinks = (trail: RunTrail): readonly (readonly boolean[])[] | null => {
+  if (trailBacking.has(trail)) return trailBacking.get(trail)!;
+  const links = trail.segments.map((segment) => segment.slice(1).map((point, index) => backingUp(segment[index]!, point)));
+  const result = links.some((segment) => segment.includes(true)) ? links : null;
+  trailBacking.set(trail, result);
+  return result;
+};
+
 /** Squared distance from a point to the segment between its kept neighbours. */
 const weight = (point: TrailPoint, first: TrailPoint, last: TrailPoint): number => {
   const dx = last[0] - first[0], dy = last[1] - first[1];
@@ -26,10 +56,10 @@ const weight = (point: TrailPoint, first: TrailPoint, last: TrailPoint): number 
   return ex * ex + ey * ey;
 };
 
-// [weight, index, previous, following], ordered as Python orders the tuple.
-type Entry = readonly [number, number, number, number];
+// [backing priority, weight, index, previous, following], as in trail_path.py.
+type Entry = readonly [number, number, number, number, number];
 const before = (a: Entry, b: Entry): boolean => {
-  for (let field = 0; field < 4; field += 1) if (a[field] !== b[field]) return a[field]! < b[field]!;
+  for (let field = 0; field < a.length; field += 1) if (a[field] !== b[field]) return a[field]! < b[field]!;
   return false;
 };
 
@@ -68,9 +98,8 @@ class Heap {
 
 /**
  * Keeps at most `limit` points, removing the least shape-defining first, as
- * trail_path.thin_segments does: each segment keeps its ends, equal weights
- * go oldest first, and the oldest segments go whole when the ends alone
- * exceed the budget.
+ * trail_path.thin_segments does: keep each segment's ends, then favour points
+ * that prove backing. Among points with equal weight, remove the oldest first.
  */
 export const thinSegments = (segments: readonly (readonly TrailPoint[])[], limit: number): TrailPoint[][] => {
   let paths = segments.filter((segment) => segment.length > 0);
@@ -92,15 +121,17 @@ export const thinSegments = (segments: readonly (readonly TrailPoint[])[], limit
     for (let index = start + 1; index < start + path.length - 1; index += 1) candidate[index] = true;
     start += path.length;
   }
+  const backing = candidate.map((interior, index) => Number(interior
+    && (backingUp(points[index - 1]!, points[index]!) || backingUp(points[index]!, points[index + 1]!))));
   const removed = new Array<boolean>(points.length).fill(false);
   const weighed = (index: number): Entry => {
     const [p, f] = [previous[index]!, following[index]!];
-    return [weight(points[index]!, points[p]!, points[f]!), index, p, f];
+    return [backing[index]!, weight(points[index]!, points[p]!, points[f]!), index, p, f];
   };
   const heap = new Heap();
   candidate.forEach((interior, index) => { if (interior) heap.push(weighed(index)); });
   while (remaining > limit) {
-    const [, index, p, f] = heap.pop();
+    const [, , index, p, f] = heap.pop();
     if (removed[index] || previous[index] !== p || following[index] !== f) continue;
     removed[index] = true;
     remaining -= 1;

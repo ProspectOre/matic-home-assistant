@@ -4,7 +4,7 @@ import { overlayShapes, type OverlayShape, type Ring } from "./overlay-shapes";
 import type { MapPoint } from "./renderer-camera";
 import { roomColours, trailVisible } from "./renderer-overlays";
 import { rgba, type CanvasPalette } from "./theme-probe";
-import { TRAIL_COLOURS } from "./trail-colours";
+import { TRAIL_ARROW_SPACING, TRAIL_COLOURS } from "./trail-colours";
 import { WIFI_BANDS, wifiBand } from "./wifi-scale";
 
 const HEAD = `#version 300 es
@@ -35,13 +35,16 @@ flat out vec2 vStart;
 flat out vec2 vEnd;
 flat out vec2 vNext;
 flat out vec2 vArc;
+flat out int vBacking;
 vec2 screen(vec4 point) { return (point.xy / point.w * 0.5 + 0.5) * uViewport; }
 void main() {
   vec4 previous = project(aPreviousStart.xy);
   vec4 start = project(aPreviousStart.zw);
   vec4 end = project(aEndNext.xy);
   vec4 next = project(aEndNext.zw);
-  vArc = aArc;
+  vBacking = aArc.x < 0.0 ? 1 : 0;
+  vec2 arc = vBacking == 1 ? -aArc - 1.0 : aArc;
+  vArc = arc;
   if (start.w < 0.02 && end.w < 0.02) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
@@ -49,13 +52,13 @@ void main() {
   if (start.w < 0.02) {
     float cut = (0.02 - start.w) / (end.w - start.w);
     start = mix(start, end, cut);
-    vArc.x = mix(aArc.x, aArc.y, cut);
+    vArc.x = mix(arc.x, arc.y, cut);
     previous = start;
   }
   if (end.w < 0.02) {
     float cut = (0.02 - end.w) / (start.w - end.w);
     end = mix(end, start, cut);
-    vArc.y = mix(aArc.y, aArc.x, cut);
+    vArc.y = mix(arc.y, arc.x, cut);
     next = end;
   }
   if (previous.w < 0.02) previous = start;
@@ -77,6 +80,7 @@ flat in vec2 vStart;
 flat in vec2 vEnd;
 flat in vec2 vNext;
 flat in vec2 vArc;
+flat in int vBacking;
 uniform vec4 uColor;
 uniform float uHalfWidth;
 uniform vec4 uDash;
@@ -105,10 +109,25 @@ void main() {
     || (vPrevious != vStart && distanceTo(point, vPrevious, vStart) <= distance)
     || distanceTo(point, vEnd, vNext) < distance : alpha < 1.0) discard;
   vec3 colour = uColor.rgb;
-  if (uDash.w > 0.0 && vArc.x >= 0.0) {
-    float progress = mix(vArc.x, vArc.y, along(point, vStart, vEnd)) * uDash.w;
-    int band = min(int(progress * float(TRAIL_BANDS)), TRAIL_BANDS - 1);
+  if (uDash.w > 0.0) {
+    float arc = mix(vArc.x, vArc.y, along(point, vStart, vEnd));
+    int band = min(int(arc * uDash.w * float(TRAIL_BANDS)), TRAIL_BANDS - 1);
     colour = TRAIL_COLOURS[band];
+    // Keep the chevrons inside the ribbon at every zoom. Skip repeated
+    // chevrons when their screen-space spacing would make them illegible.
+    vec2 line = vEnd - vStart;
+    float span = length(line);
+    float metres = vArc.y - vArc.x;
+    if (span > 0.001 && metres > 0.001) {
+      float spacing = ${TRAIL_ARROW_SPACING.toFixed(1)} *
+        max(1.0, ceil(14.0 / max(0.001, uDash.z) / ${TRAIL_ARROW_SPACING.toFixed(1)}));
+      float alongPx = (mod(arc, spacing) - spacing * 0.5) * span / metres;
+      float across = abs(dot(vec2(-line.y, line.x), point - vStart)) / span;
+      float glyph = clamp(uHalfWidth * 0.32 + 0.5 - abs(alongPx + across * 1.8), 0.0, 1.0)
+        * clamp(uHalfWidth * 0.65 - across + 0.25, 0.0, 1.0);
+      float centre = vBacking == 1 ? clamp(uHalfWidth * 0.30 + 0.5 - across, 0.0, 1.0) : 0.0;
+      colour = mix(colour, uColor.rgb, max(glyph, centre));
+    }
   }
   outColor = vec4(colour, uColor.a * alpha);
 }`;
@@ -134,8 +153,8 @@ void main() {
 const TILE = 32;
 
 const STROKE_FLOATS = 10;
-// The stencil keeps the first opaque segment at a crossing. For the trail,
-// draw chevrons and newer travel first so they remain visible where paths meet.
+// The stencil keeps the first opaque segment at a crossing. Draw newer travel
+// first, so people can follow the most recent pass where two paths meet.
 const newestStrokeFirst = (strokes: number[], first: number): void => {
   for (let from = first, to = strokes.length - STROKE_FLOATS; from < to; from += STROKE_FLOATS, to -= STROKE_FLOATS) {
     for (let index = 0; index < STROKE_FLOATS; index += 1) {
@@ -294,19 +313,20 @@ export class OverlayGeometry {
           const points = ring.length / 2;
           const at = (index: number): number =>
             (shape.closed ? (index + points) % points : Math.max(0, Math.min(points - 1, index))) * 2;
-          // Use negative distance for chevrons so they keep their solid colour.
-          const arrow = shape.trail && ringIndex >= shape.trail.pathCount;
-          let arc = shape.trail ? arrow ? -1 : shape.trail.length ? travelled : 1 : 0;
+          let arc = shape.trail ? shape.trail.length ? travelled : 1 : 0;
           // A lone point is one segment of no length, drawn as a dot.
           for (let index = 0; index < Math.max(1, points - (shape.closed ? 0 : 1)); index += 1) {
             const [previous, start, end, next] = [at(index - 1), at(index), at(index + 1), at(index + 2)];
             const length = Math.hypot(ring[end]! - ring[start]!, ring[end + 1]! - ring[start + 1]!);
-            const endArc = arrow ? -1 : arc + length;
+            const endArc = arc + length;
+            // A signed arc flags a confirmed backing segment without adding a vertex attribute.
+            const backing = shape.trail?.backing?.[ringIndex]?.[index];
             strokes.push(ring[previous]!, ring[previous + 1]!, ring[start]!, ring[start + 1]!,
-              ring[end]!, ring[end + 1]!, ring[next]!, ring[next + 1]!, arc, endArc);
+              ring[end]!, ring[end + 1]!, ring[next]!, ring[next + 1]!,
+              backing ? -1 - arc : arc, backing ? -1 - endArc : endArc);
             arc = endArc;
           }
-          if (!arrow) travelled = arc;
+          travelled = arc;
         }
         if (shape.trail) newestStrokeFirst(strokes, first * STROKE_FLOATS);
         range = { first, count: strokes.length / STROKE_FLOATS - first };
@@ -419,6 +439,13 @@ export class OverlayGeometry {
       const closed = shape.kind === "fill" || shape.closed;
       context.beginPath();
       for (const ring of shape.rings) {
+        if (shape.kind === "stroke" && shape.insetArrows) {
+          const first = project(ring[0]!, shape.height, ring[1]!);
+          const tip = project(ring[2]!, shape.height, ring[3]!);
+          const last = project(ring[4]!, shape.height, ring[5]!);
+          if (first && tip && last) insetArrow(context, first, tip, last);
+          continue;
+        }
         let started = false;
         for (let offset = 0; offset < ring.length; offset += 2) {
           const point = project(ring[offset]!, shape.height, ring[offset + 1]!);
@@ -459,6 +486,19 @@ export class OverlayGeometry {
     this.#image = null;
   }
 }
+
+/** A CSS-sized chevron that fits inside the trail. */
+const insetArrow = (context: CanvasRenderingContext2D, first: MapPoint, tip: MapPoint, last: MapPoint): void => {
+  const dx = (first.x + last.x) / 2 - tip.x;
+  const dy = (first.y + last.y) / 2 - tip.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 0.1) return;
+  const x = dx / length;
+  const y = dy / length;
+  context.moveTo(tip.x + x * 2.6 - y * 1.35, tip.y + y * 2.6 + x * 1.35);
+  context.lineTo(tip.x, tip.y);
+  context.lineTo(tip.x + x * 2.6 + y * 1.35, tip.y + y * 2.6 - x * 1.35);
+};
 
 /** The surface as a canvas the 2D painter can draw from, with its tiles that hold any colour. */
 const paintable = (shapes: readonly OverlayShape[]): { canvas: HTMLCanvasElement; tiles: [number, number][] } | null => {
