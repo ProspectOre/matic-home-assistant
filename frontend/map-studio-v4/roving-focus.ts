@@ -51,7 +51,7 @@ export class RovingFocusController implements ReactiveController {
   // The enabled items. A held radio group keeps its tab stop: with `focusable`,
   // a `selectOnMove` group keeps its aria-disabled radios, which only arrow
   // selection skips.
-  #items(focusable = false): HTMLElement[] {
+  #items(focusable?: boolean): HTMLElement[] {
     const container = this.#container;
     if (!container) return [];
     const disabled = focusable && this.#options.selectOnMove ? ":disabled" : ":disabled, [aria-disabled='true']";
@@ -62,8 +62,8 @@ export class RovingFocusController implements ReactiveController {
     const items = this.#items(true);
     const checked = items.find((item) => item.matches("[aria-pressed='true'], [aria-checked='true']"));
     // A selectOnMove group's tab stop is its checked radio, else the last focused item.
-    const keep = this.#current && items.includes(this.#current) && !(this.#options.selectOnMove && checked);
-    const active = (keep ? this.#current : checked) ?? items[0] ?? null;
+    const active = (this.#options.selectOnMove && checked)
+      || (this.#current && items.includes(this.#current) ? this.#current : checked ?? items[0] ?? null);
     this.#current = active;
     const all = this.#container?.querySelectorAll<HTMLElement>(this.#options.items) ?? [];
     for (const item of all) item.tabIndex = item === active ? 0 : -1;
