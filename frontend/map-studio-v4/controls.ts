@@ -17,10 +17,6 @@ import { css } from "lit";
 // 3. Native <button> already gives keyboard activation, :focus-visible,
 //    disabled semantics and form participation.
 //
-// Selected rows (aria-pressed, aria-current) mark themselves with a 3px bar at the
-// start edge, drawn over the padding so it moves no text; data-selected rows carry
-// a checkbox or check icon instead (WCAG 1.4.1).
-//
 // Every rule that paints a background sets --ms-local alongside it, so the
 // surface-relative mixes below resolve against the surface actually behind
 // them. See tokens.ts for why that cannot be a token.
@@ -118,6 +114,7 @@ background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
 .ms-row:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 7%, var(--ms-local)); }
 }
 .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
+/* Not colour alone (WCAG 1.4.1): a 3px inset bar at the start edge takes no space, so the text does not move. data-selected rows carry a checkbox or check icon instead. */
 .ms-row:is([aria-pressed="true"], [aria-current="true"]) { box-shadow: inset 3px 0 0 var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-row:is([aria-pressed="true"], [aria-current="true"]):dir(rtl) { box-shadow: inset -3px 0 0 var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-chip { display: inline-flex; align-items: center; block-size: 1.5rem; padding-inline: var(--ms-space-2); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-pill); background: var(--ms-surface-sunken); color: var(--ms-text); font: var(--ms-t-meta); letter-spacing: normal; vertical-align: middle; }
