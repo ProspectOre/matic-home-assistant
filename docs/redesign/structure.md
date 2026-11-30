@@ -1,0 +1,97 @@
+# Structure
+
+[Redesign](README.md) · [Cleaning](cleaning.md) · [Map](map.md) ·
+[Activity](activity.md)
+
+## Three spaces
+
+| Space | Answers | Holds |
+| --- | --- | --- |
+| **Home** | What is the robot doing, and what should it do now? | The live map, the Now bar, the Clean bar, shortcuts, the next scheduled run, the last clean's result. While cleaning: the live queue. |
+| **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
+| **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
+
+Robot settings sit behind the robot's name in the top bar: robot-wide
+cleaning settings, map storage, photo privacy, Wi-Fi survey, map details and
+setup links. They are settings, not places to visit.
+
+The ten current workflows map onto these: `none`, `rooms` and the live queue
+→ Home; `plans`, `plan`, `areas`, `draw`, `areaReview` → Plans; `runs`,
+`photos`, `history` and comparison → Activity; `support` and the archive's
+storage tools → robot settings.
+
+## Layout
+
+**Phone, narrow and short screens.** The map fills the screen. One sheet
+with three detents:
+
+- **Peek** (always visible): the Now bar. It is never hidden, so Stop is
+  always one tap away.
+- **Half**: the current space's summary (Home: Clean bar, shortcuts, next
+  run; while cleaning: the queue).
+- **Full**: lists and forms.
+
+A three-item tab bar (Home, Plans, Activity) sits at the bottom of the sheet
+at half and full, where a thumb rests. Picking a room on the map collapses the
+sheet to half so the map stays in view.
+
+**Tablet and desktop (≥ 1024 px, or landscape ≥ 768 px).** Map on the left,
+a 380 px inspector on the right with the Now bar at its top and the three
+tabs under it. Detail views push within the inspector; the map stays.
+
+**Full map** hides the inspector or sheet but keeps the Now bar as a floating
+pill with Stop.
+
+## The Now bar
+
+One line of status, one optional detail and at most two buttons, always in
+the same place:
+
+| Robot | Status | Detail | Buttons |
+| --- | --- | --- | --- |
+| Docked, idle | Ready | 92% · last clean 2 h ago | none |
+| Cleaning | Cleaning Kitchen | 3 of 6 rooms · 24 min left | Pause, Stop |
+| Paused | Paused in Kitchen | Resumes where it stopped | Resume, Stop |
+| Returning | Returning to the dock | Low battery | Stop |
+| Problem | Needs help | Bag is full | Fix (opens the Repair) |
+| Offline | Can't reach the robot | Last seen 10 min ago | none |
+
+Status comes from the existing `statusCopy` truth model; the bar only lays
+it out. Tapping the bar opens what explains it: the queue while cleaning, the
+run detail after a clean, the Repair for a problem. Pause and Resume are new
+in the panel (the vacuum entity already supports them).
+
+## The primary action
+
+Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
+
+- The Now bar owns Stop, Pause and Resume. No screen replaces its own action
+  with Stop any more.
+- Each space owns at most one primary button, labeled with its outcome:
+  "Clean 3 rooms", "Run Daily clean", "Save plan".
+- A blocked action shows one reason under the button and, when a room
+  causes it, a link to that room. Blocked choices are removed from view
+  rather than disabled when the household can't act on them (for example,
+  editing controls for someone without access).
+
+## Navigation
+
+- Tabs switch spaces and keep each space's place.
+- Inside a space, details push and Back pops. Back is a chevron with the
+  parent's name ("Plans", "Activity"). There's one rule for Back, Esc and
+  browser Back: return to the parent; if a draft has unsaved changes, ask
+  once ("Discard changes?" with Discard and Keep editing).
+- Forms (Edit plan, Draw area) are full-height on phones with Cancel and
+  Save in the header, so the sticky action bar is never doubled.
+- A saved map is a detail of Activity. Leaving it always returns the map to
+  live; there's no separate global "saved map mode".
+- Deep links: `#home`, `#plans/{id}`, `#activity/{run id}`, `#room/{id}`.
+  Repairs and the device page use them.
+
+## Empty, offline and access states
+
+Each space has one empty state with a single action: no robot → Open
+integration; no map yet → "Start a clean in the Matic app to map your home";
+no plans → Create a plan; no activity → "Your cleans and photos appear here."
+Offline and access states keep the last known map, dated, and hide actions
+the household can't take, with the reason in the Now bar only.

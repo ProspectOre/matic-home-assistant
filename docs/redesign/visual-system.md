@@ -1,0 +1,84 @@
+# Visual system
+
+[Redesign](README.md) · [Structure](structure.md) · [Build plan](build-plan.md)
+
+Keep the token architecture: Home Assistant theme variables first, one
+`--ms-local` surface rule, forced colors and reduced motion at the token
+level, logical properties for RTL. Change what the tokens express.
+
+## Type
+
+Five sizes with a real range, each with one weight:
+
+| Token | Size / line | Weight | Use |
+| --- | --- | --- | --- |
+| `--ms-t-title` | 22 / 28 | 600 | Space and detail titles |
+| `--ms-t-head` | 17 / 22 | 600 | Now bar status, group titles |
+| `--ms-t-body` | 15 / 20 | 400 | Rows, buttons |
+| `--ms-t-meta` | 13 / 18 | 400 | Row details, captions |
+| `--ms-t-mono` | 13 / 18 tabular | 500 | Times, durations, percentages |
+
+Bold is for titles and the Now bar only. Numbers use tabular figures so the
+queue and timers don't jitter.
+
+## Grouping instead of boxes
+
+- Lists are inset groups: one rounded surface per group, hairline
+  separators between rows inset from the leading icon, no per-row borders.
+- Cards are used for three things only: the Now bar, shortcut tiles and the
+  inspect card. Each uses one elevation level from the existing scale.
+- Group titles are small (`--ms-t-meta`, secondary color) above the group,
+  not inside it.
+
+## Components
+
+One of each; delete the rest:
+
+| Component | Replaces |
+| --- | --- |
+| Row (title, one detail, trailing value, switch or chevron) | `.ms-row` and about eight bespoke rows |
+| Chip (neutral, selected, attention) | Five chip and badge variants |
+| Switch row | Three or four switch layouts |
+| Select row (opens a sheet on phones, a menu on wide screens) | Three select styles |
+| Segmented control | Two segmented styles |
+| Sheet / dialog | The shell dialog and the photo viewer's `<dialog>` become one modal primitive on native `<dialog>` |
+| Toast | Notices that repeat the status line |
+
+Room colors, trail colors and Wi-Fi bands keep their current validated
+palettes.
+
+## Motion
+
+Three durations: 120 ms (press, toggle), 220 ms (sheet detents, pushes,
+cards), 320 ms (map camera moves for task changes). One ease-out curve for
+entering, one ease-in for leaving. Under reduced motion everything is 0 ms
+and the camera cuts. Sheets follow the finger and settle on release; queue
+rows animate when the robot confirms a change.
+
+## Copy budget
+
+| Element | Limit |
+| --- | --- |
+| Button | 1–3 words, outcome first ("Clean 3 rooms") |
+| Now bar status | 8 words |
+| Row title / detail | 4 words / 60 characters |
+| Disabled reason | One sentence, ≤ 90 characters, cause and fix |
+| Empty state | One sentence and one button |
+
+Today about ten normal-state strings run 170 to 220 characters; each gets
+rewritten or replaced by something visible. Vocabulary and the denylist stay
+as [copy style](../copy-style.md) defines them.
+
+## Icons
+
+Material Design Icons through Home Assistant, as now; one icon per concept,
+always paired with text in rows and buttons. Map buttons that are icon-only
+get visible labels on wide screens and accessible names everywhere.
+
+## Accessibility bar
+
+Everything in the current bar stays: 44 px targets, one focus ring, live
+regions, skip links, focus return, forced colors, 200 and 400% zoom. Add:
+the Now bar is a live region that announces only changes of state, not
+progress ticks; the queue is a list with position ("2 of 6") in each row's
+accessible name.
