@@ -133,11 +133,11 @@ test("each robot keeps its own layers, and a robot with none saved starts with t
 });
 
 test("a late layer read for one robot never replaces the next robot's layers @household", async ({ page }) => {
-  const cell = (dbm) => ({ enabled: true, cell_size: 0.3048, cells: [{ x: 0.152, y: 0.152, dbm, samples: 1, updated_at: 1 }] });
+  const cell = (dbm) => ({ enabled: true, cell_size: 0.3048, cells: [{ x: 0.152, y: 0.152, size: 0.3048, dbm, samples: 1, updated_at: Math.floor(Date.now() / 1000) }] });
   const layers = (key) => ({ wifi_heatmap_url: `/api/matic_robot/wifi_heatmap/${key}`, floor_layers_url: `/api/matic_robot/floor_layers/${key}` });
   await page.addInitScript(() => {
     window.__layerReplies = {
-      "/api/matic_robot/wifi_heatmap/a": { enabled: true, cell_size: 0.3048, cells: [{ x: 0.152, y: 0.152, dbm: -48, samples: 1, updated_at: 1 }] },
+      "/api/matic_robot/wifi_heatmap/a": { enabled: true, cell_size: 0.3048, cells: [{ x: 0.152, y: 0.152, size: 0.3048, dbm: -48, samples: 1, updated_at: Math.floor(Date.now() / 1000) }] },
       "/api/matic_robot/floor_layers/a": { entry_id: "a", page_count: 1, truncated: false, layers: { carpet: [[[0.3, 0.3], [1.2, 0.3], [1.2, 0.9]]], vent: [] } },
     };
   });

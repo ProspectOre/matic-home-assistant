@@ -1,11 +1,11 @@
 import type { SceneModel } from "./backend-contracts";
 import type { WifiSignalCell } from "./contracts";
 import { pointInPolygon } from "./renderer-math";
-import { WIFI_REACH_METERS, wifiConfidence, wifiKernel } from "./wifi-scale";
+import { wifiConfidence, wifiKernel } from "./wifi-scale";
 
 type Metadata = SceneModel["metadata"];
 
-/** The estimate drawn over the floor, in map metres. */
+/** The measured-cell footprint drawn over the floor, in map metres. */
 interface WifiSurface {
   /** The outer corner of texel (0, 0) and the side of a texel. */
   readonly x: number;
@@ -26,21 +26,22 @@ export interface WifiReading {
   readonly dbm: number;
   readonly samples: number;
   readonly updatedAt: number;
+  readonly measured: boolean;
+  readonly distance: number;
 }
 
 const TEXEL_METERS = 0.1;
 const MAX_TEXELS = 512;
-const MAX_ALPHA = 0.75;
+const MAX_ALPHA = 0.48;
 // The dead band is outlined only where readings carry this much weight.
-const OUTLINE_WEIGHT = 0.25;
+const OUTLINE_WEIGHT = 0.14;
 // Readings below this round down into the dead band.
 const DEAD_EDGE = -80.5;
 
 /**
- * Interpolates the cells once into a texture: each texel is the weighted mean
- * of the readings within reach in the same room, and its opacity follows
- * their total weight, so sparse, old and distant readings fade. Nothing is
- * drawn outside the room outlines; without rooms nothing is clipped.
+ * Paints source-sized robot readings from cleaning. Missing cells stay transparent.
+ * Room clipping prevents cells from painting through known room boundaries.
+ * Without polygons, only source-sized cells are drawn.
  */
 export const wifiSurface = (cells: readonly WifiSignalCell[], metadata: Metadata, nowSeconds: number): WifiSurface | null => {
   if (!cells.length) return null;
@@ -48,42 +49,44 @@ export const wifiSurface = (cells: readonly WifiSignalCell[], metadata: Metadata
   for (const { x, y } of cells) {
     [minX, minY, maxX, maxY] = [Math.min(minX, x), Math.min(minY, y), Math.max(maxX, x), Math.max(maxY, y)];
   }
-  // One texel of margin past the reach keeps the border uncovered for the outlines.
-  const texel = Math.max(TEXEL_METERS, (Math.max(maxX - minX, maxY - minY) + 2 * WIFI_REACH_METERS) / (MAX_TEXELS - 2));
-  const x0 = minX - WIFI_REACH_METERS - texel;
-  const y0 = minY - WIFI_REACH_METERS - texel;
-  const width = Math.ceil((maxX + WIFI_REACH_METERS + texel - x0) / texel);
-  const height = Math.ceil((maxY + WIFI_REACH_METERS + texel - y0) / texel);
+  // The OEM/backend cells are 0.3048 m across. Keep the grid at this detail;
+  // coarsen only when a pathological survey would exceed the texture bound.
+  const maxSize = Math.max(...cells.map(({ size }) => size));
+  const extent = Math.max(maxSize, maxX - minX + maxSize, maxY - minY + maxSize);
+  // A transparent outer texel closes weak-signal outlines at the edge.
+  const texel = Math.max(TEXEL_METERS, extent / (MAX_TEXELS - 2));
+  const x0 = minX - maxSize / 2 - texel;
+  const y0 = minY - maxSize / 2 - texel;
+  const width = Math.ceil((maxX - minX + maxSize) / texel) + 2;
+  const height = Math.ceil((maxY - minY + maxSize) / texel) + 2;
   const room = roomMask(metadata, x0, y0, texel, width, height);
-  const weight = new Float32Array(width * height);
-  const sum = new Float32Array(width * height);
-  const reach = Math.ceil(WIFI_REACH_METERS / texel);
-  for (const cell of cells) {
-    const column = Math.floor((cell.x - x0) / texel);
-    const row = Math.floor((cell.y - y0) / texel);
-    // The reading's own room, not its texel's: a texel centre can lie across a wall.
-    const home = roomAt(metadata, cell.x, cell.y);
-    if (!home) continue;
-    const confidence = wifiConfidence(cell, nowSeconds);
-    for (let j = Math.max(0, row - reach); j <= Math.min(height - 1, row + reach); j += 1) {
-      for (let i = Math.max(0, column - reach); i <= Math.min(width - 1, column + reach); i += 1) {
-        const index = j * width + i;
-        const k = room[index] === home
-          ? wifiKernel(Math.hypot(x0 + (i + 0.5) * texel - cell.x, y0 + (j + 0.5) * texel - cell.y)) * confidence : 0;
-        weight[index] = weight[index]! + k;
-        sum[index] = sum[index]! + k * cell.dbm;
-      }
-    }
-  }
   const values = new Float32Array(width * height * 2);
-  // The mean where readings carry enough weight to outline; NaN elsewhere.
   const outlined = new Float32Array(width * height).fill(NaN);
-  for (let index = 0; index < weight.length; index += 1) {
-    if (!weight[index]) continue;
-    const dbm = sum[index]! / weight[index]!;
-    const alpha = Math.min(1, weight[index]!) * MAX_ALPHA;
-    values.set([dbm * alpha, alpha], index * 2);
-    if (weight[index]! >= OUTLINE_WEIGHT) outlined[index] = dbm;
+  for (const cell of cells) {
+    const left = cell.x - cell.size / 2;
+    const bottom = cell.y - cell.size / 2;
+    const firstColumn = Math.max(0, Math.floor((left - x0) / texel));
+    const lastColumn = Math.min(width - 1, Math.ceil((left + cell.size - x0) / texel) - 1);
+    const firstRow = Math.max(0, Math.floor((bottom - y0) / texel));
+    const lastRow = Math.min(height - 1, Math.ceil((bottom + cell.size - y0) / texel) - 1);
+    const home = roomAt(metadata, cell.x, cell.y);
+    if (!home || firstColumn > lastColumn || firstRow > lastRow) continue;
+    const opacity = MAX_ALPHA * wifiConfidence(cell, nowSeconds);
+    for (let row = firstRow; row <= lastRow; row += 1) for (let column = firstColumn; column <= lastColumn; column += 1) {
+      const index = row * width + column;
+      if (room[index] !== home) continue;
+      const texelLeft = x0 + column * texel;
+      const texelBottom = y0 + row * texel;
+      const horizontal = Math.min(left + cell.size, texelLeft + texel) - Math.max(left, texelLeft);
+      const vertical = Math.min(bottom + cell.size, texelBottom + texel) - Math.max(bottom, texelBottom);
+      if (horizontal <= 0 || vertical <= 0) continue;
+      const alpha = opacity * horizontal * vertical / (texel * texel);
+      const previousAlpha = values[index * 2 + 1]!;
+      const combinedAlpha = Math.min(MAX_ALPHA, previousAlpha + alpha);
+      const dbm = previousAlpha ? (values[index * 2]! + cell.dbm * alpha) / (previousAlpha + alpha) : cell.dbm;
+      values.set([dbm * combinedAlpha, combinedAlpha], index * 2);
+      if (combinedAlpha >= OUTLINE_WEIGHT) outlined[index] = dbm;
+    }
   }
   const deadZones = outlines(outlined, width, height)
     .map((ring) => ring.map(([i, j]) => [x0 + (i + 0.5) * texel, y0 + (j + 0.5) * texel] as const));
@@ -95,17 +98,25 @@ export const wifiReadingAt = (cells: readonly WifiSignalCell[], metadata: Metada
   nowSeconds: number): WifiReading | null => {
   const home = roomAt(metadata, point.x, point.y);
   if (!home) return null;
+  const measured = cells.find((cell) => roomAt(metadata, cell.x, cell.y) === home
+    && Math.abs(cell.x - point.x) <= cell.size / 2 && Math.abs(cell.y - point.y) <= cell.size / 2);
+  if (measured) return { dbm: measured.dbm, samples: measured.samples, updatedAt: measured.updatedAt,
+    measured: true, distance: 0 };
   let weight = 0, sum = 0, samples = 0, updatedAt = 0;
+  let nearest = Infinity;
   for (const cell of cells) {
-    const reach = wifiKernel(Math.hypot(cell.x - point.x, cell.y - point.y));
+    const distance = Math.hypot(cell.x - point.x, cell.y - point.y);
+    const reach = wifiKernel(distance);
     if (!reach || roomAt(metadata, cell.x, cell.y) !== home) continue;
+    nearest = Math.min(nearest, distance);
     const k = reach * wifiConfidence(cell, nowSeconds);
     weight += k;
     sum += k * cell.dbm;
     samples += cell.samples;
     updatedAt = Math.max(updatedAt, cell.updatedAt);
   }
-  return weight ? { dbm: sum / weight, samples, updatedAt } : null;
+  if (!weight) return null;
+  return { dbm: sum / weight, samples, updatedAt, measured: false, distance: nearest };
 };
 
 /** The room at a map point, numbered as in the mask. */

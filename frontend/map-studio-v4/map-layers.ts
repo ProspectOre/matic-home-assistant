@@ -76,7 +76,7 @@ export const mapLegends = (context: MapLegendsContext) => {
   const key = mapKey(context);
   const wifi = scene && state.dataMode === "live" && !state.floor.readOnly && state.selection.floorId === "current"
     && state.wifiSignal?.status === "ready"
-    ? wifiLegend({ layer: state.wifiSignal, scene, spot, locale: state.locale, t }) : nothing;
+    ? wifiLegend({ layer: state.wifiSignal, scene, spot, locale: state.locale, imperial: state.imperial, t }) : nothing;
   if (key === nothing && wifi === nothing && inspect === nothing) return nothing;
   return html`
     <style>

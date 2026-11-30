@@ -5,19 +5,14 @@ import { MenuController } from "./menu-controller";
 import { canFollowRobot, topView } from "./state";
 import { switchStyles } from "./switch-styles";
 import { MapZoom } from "./map-zoom";
-import { WIFI_REACH_METERS } from "./wifi-scale";
 
-// The row's second line explains an empty or failed layer and how far estimates reach.
-const wifiNote = ({ wifiSignal: layer, imperial, locale }: WorkspaceState, t: MapOptionsContext["t"]) => {
+// The row's second line explains an empty or failed layer and the source coverage.
+const wifiNote = ({ wifiSignal: layer }: WorkspaceState, t: MapOptionsContext["t"]) => {
   if (!layer || layer.status === "loading") return nothing;
   const note = layer.status === "failed"
     ? t("v4_wifi_signal_failed", "Couldn't load the survey")
     : layer.cells.length
-      ? t("v4_wifi_samples_note", "Estimates within {distance} of a reading. Blank areas are unmeasured.", {
-        distance: new Intl.NumberFormat(locale, imperial
-          ? { style: "unit", unit: "foot", maximumFractionDigits: 0 }
-          : { style: "unit", unit: "meter", maximumFractionDigits: 1 })
-          .format(imperial ? WIFI_REACH_METERS / 0.3048 : WIFI_REACH_METERS) })
+      ? t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.")
       : layer.surveying
         ? t("v4_wifi_signal_waiting", "No samples yet · they arrive during cleaning")
         : t("v4_wifi_signal_off", "Turn on Wi-Fi survey in the robot's settings");

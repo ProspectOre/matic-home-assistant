@@ -13,6 +13,7 @@ interface WifiLegendContext {
   /** The map point the user last tapped, if any. */
   readonly spot: MapPoint | null;
   readonly locale: string;
+  readonly imperial: boolean;
   readonly t: Translate;
 }
 
@@ -20,7 +21,7 @@ const bandName = (band: WifiBand, t: Translate): string => ({
   strong: t("v4_wifi_band_strong", "Strong"),
   good: t("v4_wifi_band_good", "Good"),
   weak: t("v4_wifi_band_weak", "Weak"),
-  dead: t("v4_wifi_band_dead", "Dead zone"),
+  dead: t("v4_wifi_band_dead", "Very weak"),
 })[band];
 
 const bandRange = (index: number, t: Translate): string => {
@@ -38,29 +39,34 @@ const age = (seconds: number, locale: string): string => {
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-Math.round(value), unit);
 };
 
-// The reading under the last tap, kept while the layer and spot are unchanged.
-let cached: { readonly layer: WifiSignalLayer; readonly spot: MapPoint; readonly reading: WifiReading | null } | null = null;
+// A changed room outline can put the same tap in a different room.
+let cached: { readonly layer: WifiSignalLayer; readonly metadata: SceneModel["metadata"];
+  readonly spot: MapPoint; readonly reading: WifiReading | null } | null = null;
 
 /**
- * The Wi-Fi legend on the map: the four bands, the weakest room, the reading
- * under the last tap and every room's summary. map-layers.ts places it.
+ * The Wi-Fi legend distinguishes surveyed values from places without data.
+ * map-layers.ts places it.
  */
-export const wifiLegend = ({ layer, scene, spot, locale, t }: WifiLegendContext) => {
+export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLegendContext) => {
   if (!layer.cells.length) return nothing;
   const dbm = (value: number): string => t("v4_wifi_dbm", "{dbm} dBm", { dbm: Math.round(value) });
   const band = (value: number) => {
     const { band: name } = wifiBand(value);
     return html`<span class="wifi-band" data-band=${name}>${bandName(name, t)}</span>`;
   };
-  if (spot && (cached?.layer !== layer || cached.spot !== spot)) {
-    cached = { layer, spot, reading: wifiReadingAt(layer.cells, scene.metadata, spot, Date.now() / 1000) };
+  if (spot && (cached?.layer !== layer || cached.metadata !== scene.metadata || cached.spot !== spot)) {
+    cached = { layer, metadata: scene.metadata, spot,
+      reading: wifiReadingAt(layer.cells, scene.metadata, spot, Date.now() / 1000) };
   }
   const reading = spot ? cached!.reading : null;
-  const [weakest] = layer.rooms;
   const count = reading?.samples ?? 0;
+  const nearest = reading && !reading.measured
+    ? new Intl.NumberFormat(locale, { style: "unit", unit: imperial ? "foot" : "meter", maximumFractionDigits: 1 })
+      .format(imperial ? reading.distance / 0.3048 : reading.distance)
+    : null;
   return html`
     <style>
-      .wifi-legend { inline-size: 100%; padding: var(--ms-space-2) var(--ms-space-3); font-size: var(--ms-t-sm); }
+      .wifi-legend { inline-size: 100%; max-inline-size: 19rem; padding: var(--ms-space-2) var(--ms-space-3); font-size: var(--ms-t-sm); }
       .wifi-legend:not([open]) { inline-size: fit-content; }
       .wifi-legend > * + * { margin-block-start: var(--ms-space-2); }
       .wifi-legend > summary + * { margin-block-start: var(--ms-space-1); }
@@ -81,21 +87,23 @@ export const wifiLegend = ({ layer, scene, spot, locale, t }: WifiLegendContext)
     </style>
     <details class="wifi-legend ms-surface ms-surface--floating" open>
       <summary>${t("v4_wifi_signal", "Wi-Fi signal")}</summary>
+      <p class="wifi-quiet" data-wifi-coverage>${t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.")}</p>
       <ul class="wifi-bands">${WIFI_BANDS.map(({ band: name, colour }, index) => html`
         <li><span class="wifi-swatch" data-band=${name} style=${`--swatch: rgb(${colour.join(" ")})`}></span>
           <span>${bandName(name, t)}</span><small>${bandRange(index, t)}</small></li>`)}
       </ul>
-      ${weakest ? html`<p class="wifi-row" data-weakest-room><span>${t("v4_wifi_weakest_room", "Weakest room")}</span>
-        <bdi>${weakest.name}</bdi><span>${dbm(weakest.dbm)}</span>${band(weakest.dbm)}</p>` : nothing}
       <p class="wifi-row" data-wifi-spot aria-live="polite">${!spot
         ? html`<span class="wifi-quiet">${t("v4_wifi_tap_hint", "Tap or click a spot on the map to read it.")}</span>`
-        : reading ? html`<span>${t("v4_wifi_spot", "Selected spot")}</span><span>${dbm(reading.dbm)}</span>${band(reading.dbm)}
+        : reading ? html`<span>${t("v4_wifi_spot", "Selected spot")}</span><span>${reading.measured
+          ? t("v4_wifi_measured", "Measured") : t("v4_wifi_estimated", "Estimated")}</span><span>${dbm(reading.dbm)}</span>${band(reading.dbm)}
           <span class="wifi-quiet">${count === 1 ? t("v4_wifi_readings_one", "{count} reading", { count })
             : t("v4_wifi_readings_other", "{count} readings", { count })}</span>
+          ${nearest === null ? nothing : html`<span class="wifi-quiet">${t("v4_wifi_estimate_source",
+            "Nearest reading {distance} away", { distance: nearest })}</span>`}
           <span class="wifi-quiet">${age(reading.updatedAt, locale)}</span>`
         : html`<span class="wifi-quiet">${t("v4_wifi_spot_empty", "No readings near this spot.")}</span>`}</p>
-      ${layer.rooms.length > 1 ? html`<details>
-        <summary>${t("v4_wifi_every_room", "Every room")}</summary>
+      ${layer.rooms.length ? html`<details>
+        <summary>${t("v4_wifi_room_summaries", "Room summaries")}</summary>
         <table>${layer.rooms.map((room) => html`<tr><td><bdi>${room.name}</bdi></td><td>${dbm(room.dbm)}</td><td>${band(room.dbm)}</td></tr>`)}</table>
       </details>` : nothing}
     </details>

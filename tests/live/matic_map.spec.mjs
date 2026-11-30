@@ -583,7 +583,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await updatedWifi.click();
   await updatedWifi.click();
   await expect(updatedWifi).toHaveAttribute("aria-checked", "true");
-  await expect(updatedWifi).toContainText("Estimates within 1.5 m of a reading. Blank areas are unmeasured.");
+  await expect(updatedWifi).toContainText("Color shows surveyed cells.");
   expect((await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
 
   await step(robot, "finish_room");
