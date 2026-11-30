@@ -363,7 +363,7 @@ test.describe("home by state", () => {
       await expect(map.locator(".map-message")).toHaveCount(0);
       await expect(map.getByRole("button", { name: "Fit the whole map on screen" })).toBeVisible();
       await expect(map.getByRole("button", { name: "How to move the map" })).toBeVisible();
-      await map.getByRole("button", { name: "2D", exact: true }).click();
+      await map.getByRole("radio", { name: "2D", exact: true }).click();
       expect((await snapshot(page)).view).toBe("top");
       expect(await actions(page)).toEqual([]);
       await gallery.evaluate(element => element.replaceWorkspaceState(element.__beforeRecovery));
@@ -916,8 +916,8 @@ test.describe("Map options and the rail", () => {
     await expect(wideMenu.getByRole("group", { name: "Map display" })).toHaveCount(0);
     await expect.poll(() => focusedText(page)).toBe("button Robot trail");
     await page.keyboard.press("Escape");
-    const style = wide.getByRole("group", { name: "Map style" });
-    await expect(style.getByRole("button")).toHaveText(["Photo", "Room colors"]);
+    const style = wide.getByRole("radiogroup", { name: "Map style" });
+    await expect(style.getByRole("radio")).toHaveText(["Photo", "Room colors"]);
     await expect(wide.getByRole("button", { name: "Room names", exact: true })).toBeVisible();
   });
 

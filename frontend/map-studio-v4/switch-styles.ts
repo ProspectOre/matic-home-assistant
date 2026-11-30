@@ -1,7 +1,19 @@
 import { css } from "lit";
 
-/** Shared switch rules used by lazy map options and workflow forms. */
+/** The switch and the switch row: a label whose whole area is the hit target. Lazy map options and workflow forms carry it. */
 export const switchStyles = css`
+.ms-switch-row {
+display: flex;
+align-items: center;
+gap: var(--ms-space-3);
+min-block-size: var(--ms-control);
+color: var(--ms-text);
+font: var(--ms-t-body);
+cursor: pointer;
+}
+.ms-switch-row .ms-row__body { display: grid; gap: 0.125rem; overflow-wrap: anywhere; }
+.ms-switch-row .ms-meta { margin: 0; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local, var(--ms-surface-card))); font: var(--ms-t-meta); }
+.ms-switch-row input[type="radio"] { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); cursor: pointer; }
 .ms-switch {
 position: relative;
 flex: none;

@@ -3629,7 +3629,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // This test covers meter-to-scene projection. Keep the camera top-down so
     // the marker's rendered 3 m height in the 3D overview does not move its
     // screen centroid away from the map center.
-    await gallery.getByRole("button", { name: "2D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "2D", exact: true }).click();
     const overlay = gallery.locator("matic-map-canvas-v4 .overlay-canvas");
 
     // Report the measured centroid instead of a bare boolean. "The marker was
@@ -3689,7 +3689,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.route("**/geometry-fit-contract.js", route => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
     await page.goto("/");
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     const map = gallery.locator("matic-map-canvas-v4");
     const window = gallery.locator("matic-map-canvas-v4 .scene-window");
 
@@ -4745,8 +4745,8 @@ test.describe("Map Studio v0.4 foundation", () => {
       });
     }, GALLERY_TAG);
 
-    await gallery.getByRole("button", { name: "2D", exact: true }).click();
-    await gallery.getByRole("button", { name: "Room colors", exact: true }).click();
+    await gallery.getByRole("radio", { name: "2D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "Room colors", exact: true }).click();
     await gallery.getByRole("button", { name: "Room names", exact: true }).click();
     // Double-click the scene itself: the map root now also hosts the control
     // rail and dock, so its centre is not guaranteed to be bare map.
@@ -4955,7 +4955,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       "Saved read-only map for Shed. Live robot position is hidden.",
     );
     await expect(gallery.getByRole("combobox", { name: "Choose floor" })).toHaveValue("saved-1");
-    await expect(gallery.locator(".floor-switcher option:checked")).toContainText("Shed");
+    await expect(gallery.getByRole("combobox", { name: "Choose floor" }).locator("option:checked")).toContainText("Shed");
     await expect(gallery.getByText("The current private map is not available.", { exact: true })).toHaveCount(0);
 
     await page.evaluate((tag) => {
@@ -5259,7 +5259,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("separates trackpad pan, mouse-wheel zoom, pinch zoom, and pitch", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     const map = gallery.locator(".map-root");
     await map.focus();
 
@@ -5292,7 +5292,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   // A plain drag moves the map; Shift-drag rotates.
   test("supports a plain-drag move, a Shift-drag orbit, double-click zoom, and keyboard flight", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     const beforeGesture = (await snapshot(page)).cameras.three;
     const map = gallery.locator(".map-root");
     const bounds = await map.boundingBox();
@@ -5342,7 +5342,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("makes every navigation model discoverable without covering the map permanently", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     // Help is a non-modal dialog anchored to the rail, not a second
     // complementary landmark: the workspace aside is the only one.
     await expect(gallery.getByRole("complementary")).toHaveCount(1);
@@ -5555,7 +5555,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByText("When a run ends", { exact: true }).click();
     const controls = [
       gallery.getByRole("textbox", { name: "Plan name" }),
-      gallery.getByRole("group", { name: "Cleaning order" }).getByRole("button", { name: "Smart Order", exact: true }),
+      gallery.getByRole("radiogroup", { name: "Cleaning order" }).getByRole("radio", { name: "Smart Order", exact: true }),
       rooms.getByRole("checkbox", { name: "Include Kitchen", exact: true }),
       rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }),
       rooms.getByRole("button", { name: "Move Kitchen later", exact: true }),
@@ -6036,12 +6036,12 @@ test.describe("Map Studio v0.4 foundation", () => {
 
     await gallery.getByRole("complementary", { name: "Cleaning panel" })
       .getByRole("button", { name: /^Clean rooms Pick rooms and clean them now\./ }).click();
-    await gallery.getByRole("button", { name: "2D", exact: true }).click();
-    const appearance = gallery.getByRole("group", { name: "Map style" });
-    await expect(appearance.getByRole("button")).toHaveText(["Photo", "Room colors"]);
-    await appearance.getByRole("button", { name: "Room colors", exact: true }).click();
+    await gallery.getByRole("radio", { name: "2D", exact: true }).click();
+    const appearance = gallery.getByRole("radiogroup", { name: "Map style" });
+    await expect(appearance.getByRole("radio")).toHaveText(["Photo", "Room colors"]);
+    await appearance.getByRole("radio", { name: "Room colors", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).appearance).toBe("rooms");
-    await expect(appearance.getByRole("button", { name: "Room colors" })).toHaveAttribute("aria-pressed", "true");
+    await expect(appearance.getByRole("radio", { name: "Room colors" })).toHaveAttribute("aria-checked", "true");
 
     const options = gallery.getByRole("button", { name: "Map options" });
     await expect(options).toHaveAttribute("aria-controls", "map-options");
@@ -6059,9 +6059,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(menu).toHaveCount(0);
     await expect(options).toBeFocused();
 
-    await expect(gallery.getByRole("button", { name: "3D", exact: true })).toBeDisabled();
+    await expect(gallery.getByRole("radio", { name: "3D", exact: true })).toBeDisabled();
     await gallery.locator("matic-map-shell-v4").evaluate(shell => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "none" }, bubbles: true, composed: true })));
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     await gallery.getByRole("button", { name: "Rotate right" }).click();
     await expect.poll(async () => (await snapshot(page)).cameras.three?.yaw ?? null)
       .not.toBeNull();
@@ -6303,7 +6303,8 @@ test.describe("Map Studio v0.4 foundation", () => {
       `,
     });
 
-    const contrastRatios = async (selector) => gallery.locator(selector).evaluateAll((elements) => {
+    const asLocator = (target) => (typeof target === "string" ? gallery.locator(target) : target);
+    const contrastRatios = async (selector) => asLocator(selector).evaluateAll((elements) => {
       const channel = (value) => {
         const normalized = value / 255;
         return normalized <= 0.04045
@@ -6343,7 +6344,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // evaluateAll does not wait, and the Draw list renders in the lazily
     // loaded workflow chunk, so wait for the rows before measuring them.
     const expectContrast = async (selector) => {
-      await gallery.locator(selector).first().waitFor();
+      await asLocator(selector).first().waitFor();
       const ratios = await contrastRatios(selector);
       expect(ratios.length, `${selector} rendered`).toBeGreaterThan(0);
       expect(Math.min(...ratios), `${selector} contrast ${JSON.stringify(ratios)}`).toBeGreaterThanOrEqual(4.5);
@@ -6351,7 +6352,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const sweep = async () => {
       await gallery.evaluate((element) => element.setScenario("ready"));
       await expectContrast(".quick-actions .ms-row__body small");
-      await expectContrast(".floor-switcher");
+      await expectContrast(gallery.getByRole("combobox", { name: "Choose floor" }));
       await gallery.evaluate((element) => {
         element.replaceWorkspaceState(window.__contrastGalleryStates.preview);
       });
@@ -7941,7 +7942,7 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
 
   test("selects a room on a tap under 7px and ignores a 20px drag", async ({ page }) => {
     const gallery = await loadPhone(page, { scenario: "rooms" });
-    await gallery.getByRole("button", { name: "2D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "2D", exact: true }).click();
     await gallery.getByRole("button", { name: "Fit the whole map on screen" }).click();
     const root = gallery.locator(".map-root");
     const { x, y, roomId } = await findRoomPoint(page, gallery);
@@ -8245,13 +8246,13 @@ for (const ordered of [false, true]) {
         ...state.planDraft, runBehavior: ordered ? "intelligent" : "ordered",
       } });
     }, { tag: GALLERY_TAG, ordered });
-    const order = gallery.getByRole("group", { name: "Cleaning order" });
-    const choice = order.getByRole("button", { name: ordered ? "Saved order" : "Smart Order", exact: true });
+    const order = gallery.getByRole("radiogroup", { name: "Cleaning order" });
+    const choice = order.getByRole("radio", { name: ordered ? "Saved order" : "Smart Order", exact: true });
     await choice.click();
-    await expect(choice).toHaveAttribute("aria-pressed", "true");
-    await expect(order.getByRole("button", { name: ordered ? "Smart Order" : "Saved order", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(choice).toBeChecked();
+    await expect(order.getByRole("radio", { name: ordered ? "Smart Order" : "Saved order", exact: true })).not.toBeChecked();
     // The hint under the segment says what the order means.
-    await expect(order.getByText(ordered ? "Top to bottom, as listed" : "Longest-waiting first", { exact: true })).toBeVisible();
+    await expect(gallery.getByText(ordered ? "Top to bottom, as listed" : "Longest-waiting first", { exact: true })).toBeVisible();
     expect((await snapshot(page)).planDraft.runBehavior).toBe(ordered ? "ordered" : "intelligent");
     const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
     await expect(rooms.getByRole("button", { name: /^Move .* (earlier|later)$/ })).toHaveCount(ordered ? 6 : 0);
@@ -8267,9 +8268,9 @@ for (const width of [320, 390, 820, 1280]) {
     await expect(floor).toHaveCount(1);
     await floor.locator('option[value="current"]').evaluate((option) => { option.textContent = "An exceptionally long saved floor display name"; });
     const fit = gallery.getByRole("button", { name: "Fit the whole map on screen" });
-    const view = gallery.getByRole("group", { name: "Map view", exact: true });
+    const view = gallery.getByRole("radiogroup", { name: "Map view", exact: true });
     const camera = gallery.getByRole("toolbar", { name: "Map camera controls" });
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     const check = async () => expect(async () => {
       const [f, v, fitBox, c, map] = await Promise.all([floor.boundingBox(), view.boundingBox(), fit.boundingBox(), camera.boundingBox(), gallery.locator(".map-root").boundingBox()]);
       for (const box of [f, v, fitBox, c]) expect(box).not.toBeNull();
@@ -8325,7 +8326,7 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   const footer = await gallery.locator(".action-bar").boundingBox();
   expect(footer.y + footer.height).toBeLessThanOrEqual(568);
   const body = await sheet.boundingBox();
-  const view = await gallery.getByRole("group", { name: "Map view", exact: true }).boundingBox();
+  const view = await gallery.getByRole("radiogroup", { name: "Map view", exact: true }).boundingBox();
   expect(body.y).toBeGreaterThan(view.y + view.height);
 });
 
@@ -8340,8 +8341,8 @@ for (const width of [1024, 1100]) {
     });
     const chip = gallery.locator(".selection-chip");
     await expect(chip).toBeVisible();
-    await expect(gallery.getByRole("button", { name: "2D", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(gallery.getByRole("button", { name: "3D", exact: true })).toBeDisabled();
+    await expect(gallery.getByRole("radio", { name: "2D", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(gallery.getByRole("radio", { name: "3D", exact: true })).toBeDisabled();
     await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
     const chipBox = await chip.boundingBox();
     for (const selector of [".map-context", ".map-tools", ".appearance-switch", ".map-extras"]) {
@@ -8387,7 +8388,7 @@ for (const width of [1024, 1100]) {
           }
           expect(helpBox.height).toBeGreaterThan(44);
           if (!three) {
-            await gallery.getByRole("button", { name: "Room colors", exact: true }).click();
+            await gallery.getByRole("radio", { name: "Room colors", exact: true }).click();
             await expect.poll(async () => (await snapshot(page)).appearance).toBe("rooms");
           } else {
             await gallery.getByRole("button", { name: "Rotate right" }).click();
@@ -8426,9 +8427,9 @@ for (const width of [320, 390]) {
       await floor.click();
       await page.keyboard.press("Enter");
       await expect(floor).toHaveAttribute("data-clicked", "true");
-      await gallery.getByRole("button", { name: "2D", exact: true }).click();
+      await gallery.getByRole("radio", { name: "2D", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).view).toBe("top");
-      await gallery.getByRole("button", { name: "3D", exact: true }).click();
+      await gallery.getByRole("radio", { name: "3D", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).view).toBe("three");
       await gallery.getByRole("button", { name: "Fit the whole map on screen" }).click();
       const yaw = (await snapshot(page)).cameras.three?.yaw ?? null;
@@ -10941,8 +10942,9 @@ test.describe("Map Studio resolved theme colours", () => {
     await gallery.evaluate((element) => element.setScenario("plan-new"));
     await settleWorkspace(gallery);
     await expect.poll(() => style(gallery.getByRole("checkbox", { name: /^Include / }).first(), "accentColor"), "plan room").toBe(indicator);
-    const saved = gallery.getByRole("group", { name: "Cleaning order" }).locator('[aria-pressed="true"]');
-    await expect.poll(() => style(saved, "borderTopColor"), "pressed order").toBe(indicator);
+    const saved = gallery.getByRole("radiogroup", { name: "Cleaning order" }).locator('[aria-checked="true"]');
+    // A checked segment is the raised card on the sunken track, not an outlined button.
+    await expect.poll(() => style(saved, "boxShadow"), "checked order").not.toBe("none");
 
     // The Room names switch row sits in the phone's Map options menu.
     await page.setViewportSize({ width: 390, height: 844 });

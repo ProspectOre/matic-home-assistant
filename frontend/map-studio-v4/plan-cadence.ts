@@ -696,10 +696,10 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       aria-describedby=${gate.described}
       @click=${() => patch(withoutLegacyCoverage(policy))}
     >${t("v4_cadence_clear_room_coverage", "Turn off")}</button>` : nothing}
-    ${next ? html`<div class="switch-row">
-      <span class="switch-copy">
+    ${next ? html`<label class="ms-switch-row">
+      <span class="ms-row__body">
         <span id="sched-next-label">${next.label}</span>
-        <small id="sched-next-hint">${t("v4_cadence_next_hint", "Do it once on the next clean, then resume the usual pattern.")}</small>
+        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Do it once on the next clean, then resume the usual pattern.")}</small>
       </span>
       <button
         class="ms-switch"
@@ -711,7 +711,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         aria-disabled=${held || model.joinPending || next.blocked ? "true" : nothing}
         @click=${() => { if (!next.blocked) patch(withNextClean(input, !next.on)); }}
       ></button>
-    </div>` : nothing}
+    </label>` : nothing}
     ${model.joinPending ? html`<p class="schedule-note" id="sched-join">${withRoom(t("v4_cadence_join_pending", "Uses {room}'s shared schedule; change it after you save, or choose \"In this plan only\" under Advanced.", { room: ROOM_MARK }), name)}</p>` : nothing}
     ${model.explanation ? html`<p class="schedule-note">${withRoom(model.explanation, name)}</p>` : nothing}
     <details class="advanced">
@@ -720,7 +720,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         <legend>${t("v4_cadence_scope", "Count completed cleans")}</legend>
         ${([["shared", t("v4_cadence_shared", "Across all plans (recommended)")], ["plan", t("v4_cadence_this_plan", "In this plan only")]] as const).map(([scope, label]) => {
           const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
-          return html`<label class="scope-row"><input
+          return html`<label class="ms-switch-row"><span class="ms-row__body">${label}</span><input
             type="radio"
             name="sched-scope"
             value=${scope}
@@ -733,7 +733,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
               if (next) patch(next);
               else (event.currentTarget as HTMLElement).closest("fieldset")?.querySelectorAll<HTMLInputElement>("input").forEach((radio) => { radio.checked = radio.value === model.scope; });
             }}
-          ><span>${label}</span></label>`;
+          ></label>`;
         })}
         ${model.sharedReason ? reasonLine("sched-scope-reason", model.sharedReason, "p") : nothing}
       </fieldset>

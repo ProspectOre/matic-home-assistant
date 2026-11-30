@@ -14,7 +14,7 @@ async function loadGallery(page) {
     document.body.append(gallery);
   }, GALLERY_TAG);
   const gallery = page.locator(GALLERY_TAG);
-  await gallery.getByRole("button", { name: "3D", exact: true }).click();
+  await gallery.getByRole("radio", { name: "3D", exact: true }).click();
   return gallery;
 }
 

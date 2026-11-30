@@ -33,7 +33,7 @@ for (const scenario of SCENARIOS) {
       const doc = document.scrollingElement;
       const fit = canvasEl?.shadowRoot?.querySelector(".fit");
       const viewSwitch = canvasEl?.shadowRoot?.querySelector(".view-switch");
-      const floor = q(".floor-switcher");
+      const floor = q('select[aria-label="Choose floor"]');
       const toggle = q(".workspace-toggle");
       const overflow = q(".overflow");
       const tools = [...root.querySelectorAll(".sheet-tools .draw-tools button, .sheet-tools button[data-tool]")];

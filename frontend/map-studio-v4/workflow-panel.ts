@@ -129,7 +129,7 @@ export const queueControls = ({ state, roomId, localize, dates, setRoom, current
     <section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
       <label class="ms-field">${t("v4_queue_room", "Room")}
-        <select name="queue-room" .value=${room.roomId}
+        <select class="ms-select" name="queue-room" .value=${room.roomId}
           @change=${(event: Event) => setRoom((event.currentTarget as HTMLSelectElement).value)}
         >${rooms.map((candidate) => html`<option value=${candidate.roomId} ?selected=${candidate.roomId === room.roomId}>${candidate.name}</option>`)}</select>
       </label>
@@ -210,9 +210,7 @@ font: var(--ms-t-meta);
 .empty-card h3 { margin: 0; font: var(--ms-t-body); }
 .empty-card p { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-body); }
 .empty-card .ms-btn { justify-self: start; }
-.switch-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); }
-.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font: var(--ms-t-body); }
-.switch-copy small, .reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 `];
 
   state: WorkspaceState = initialWorkspaceState();
@@ -480,13 +478,13 @@ font: var(--ms-t-meta);
         </label>
         <div class="split">
           <label class="field ms-field">${this.#t("v4_cleaning_system", "Cleaning mode")}
-            <select .value=${draft.cleaningMode} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
+            <select class="ms-select" .value=${draft.cleaningMode} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
               if (held) { (event.currentTarget as HTMLSelectElement).value = draft.cleaningMode; return; }
               this.#intent({ type: "patch-area-draft", patch: { cleaningMode: eventValue(event) as CleaningMode } });
             }}>${MODES.map((mode) => html`<option value=${mode} ?selected=${mode === draft.cleaningMode}>${this.#modeLabel(mode)}</option>`)}</select>
           </label>
           ${draft.cleaningMode === "mop" ? nothing : html`<label class="field ms-field">${this.#t("vacuum_coverage", "Vacuum coverage")}
-            <select .value=${draft.coverageSetting} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
+            <select class="ms-select" .value=${draft.coverageSetting} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
               if (held) { (event.currentTarget as HTMLSelectElement).value = draft.coverageSetting; return; }
               this.#intent({ type: "patch-area-draft", patch: { coverageSetting: eventValue(event) as CoverageSetting } });
             }}>${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === draft.coverageSetting}>${this.#coverageLabel(option)}</option>`)}</select>

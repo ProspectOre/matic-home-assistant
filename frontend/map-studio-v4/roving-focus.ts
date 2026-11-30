@@ -1,7 +1,10 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 // Roving tabindex for toolbars and radio-style groups: exactly one item is in
-// the tab order, arrow keys move focus between items. Every handled key calls
+// the tab order, arrow keys move focus between items. A `.ms-segmented`
+// radiogroup passes `selectOnMove`: the checked radio is the one tab stop, and
+// an arrow key checks the radio it lands on, as the WAI-ARIA radio group
+// pattern asks. Every handled key calls
 // preventDefault() -- the map's GestureController listens on an ancestor and
 // orbits the camera on arrows, bailing only when `defaultPrevented` is set.
 
@@ -9,6 +12,7 @@ interface RovingFocusOptions {
   readonly container: () => HTMLElement | null;
   readonly items: string;
   readonly orientation?: "horizontal" | "vertical" | "both";
+  readonly selectOnMove?: boolean;
 }
 
 const isDisabled = (item: HTMLElement): boolean =>
@@ -56,8 +60,10 @@ export class RovingFocusController implements ReactiveController {
 
   #sync(): void {
     const items = this.#items();
-    const active = (this.#current && items.includes(this.#current) ? this.#current : null)
-      ?? items.find((item) => item.matches("[aria-pressed='true'], [aria-checked='true']"))
+    const checked = items.find((item) => item.matches("[aria-pressed='true'], [aria-checked='true']"));
+    const active = (this.#options.selectOnMove ? checked : null)
+      ?? (this.#current && items.includes(this.#current) ? this.#current : null)
+      ?? checked
       ?? items[0]
       ?? null;
     this.#current = active;
@@ -99,7 +105,8 @@ export class RovingFocusController implements ReactiveController {
     const target = items[(next + items.length) % items.length];
     if (!target) return;
     this.#current = target;
-    this.#sync();
     target.focus();
+    if (this.#options.selectOnMove && target !== items[index]) target.click();
+    this.#sync();
   };
 }

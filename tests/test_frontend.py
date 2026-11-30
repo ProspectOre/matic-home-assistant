@@ -314,6 +314,37 @@ def test_the_chip_ships_once_as_a_shared_control() -> None:
     assert ".ms-chip" not in modules["workflow-panel.ts"]
 
 
+def test_one_switch_row_one_select_one_segmented() -> None:
+    """A switch row, a select and a segmented control are each skinned once."""
+    modules = shipped_modules()
+    sources = {name: without_comments(source) for name, source in modules.items()}
+    for retired in (
+        ".switch-row",
+        ".switch-copy",
+        ".mop-setting",
+        ".scope-row",
+        ".context-switcher",
+        ".floor-switcher",
+        ".robot-switcher",
+        ".ms-segment {",
+        ".ms-segment ",
+    ):
+        assert not [n for n, source in sources.items() if retired in source], retired
+    joined = "\n".join(sources.values())
+    assert joined.count(".ms-switch-row {") == 1
+    assert "\n.ms-switch-row {" in sources["switch-styles.ts"]
+    assert joined.count(".ms-segmented {") == 1
+    assert ".ms-segmented {" in sources["controls.ts"]
+    # One chevron: a single select skin, no gradient pair per component.
+    assert joined.count("select.ms-select {") == 1
+    assert " linear-gradient(45deg, transparent 50%, currentColor 50%)" not in joined
+    assert joined.count("conic-gradient(") == 1
+    assert "select.ms-select:dir(rtl) {" in sources["controls.ts"]
+    # The switch row is lazy: the startup modules do not carry it.
+    for startup in ("shell.ts", "shell-styles.ts", "map-canvas.ts", "controls.ts"):
+        assert ".ms-switch-row" not in sources[startup], startup
+
+
 def test_toast_has_one_placement_rule() -> None:
     """The toast places itself from one offset: a base rule and [hidden]."""
     styles = shipped_modules()["shell-styles.ts"]

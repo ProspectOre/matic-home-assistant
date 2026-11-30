@@ -151,7 +151,7 @@ test("entry change hides the previous entry choices until the new owner's pins s
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.evaluate(() => { window.__pinPanel = window.__panelFixture.createPanel(); document.body.append(window.__pinPanel); });
   const panel = page.locator(fixture.panelTag);
-  const selector = panel.locator("select.robot-switcher");
+  const selector = panel.getByRole("combobox", { name: "Choose robot" });
   await expect.poll(() => page.evaluate(() => {
     const state = window.__pinPanel.getWorkspaceSnapshot();
     return state.selection.entryId === "synthetic-entry" && state.homePins.status === "ready"

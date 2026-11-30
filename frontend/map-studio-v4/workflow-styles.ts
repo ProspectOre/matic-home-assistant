@@ -68,6 +68,7 @@ export const shellWorkflowStyles = css`
     }
 
     /* Draw controls arrive with the workflow and draw-tool chunks. */
+    .draw-tools { display: flex; gap: var(--ms-space-1); padding: var(--ms-space-1); }
     .narrow .draw-tools--grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--ms-space-1); padding: 0; }
     .narrow .draw-tools--grid[data-zone="true"] { grid-template-columns: repeat(12, minmax(0, 1fr)); }
     .narrow .draw-tools--grid .ms-btn {

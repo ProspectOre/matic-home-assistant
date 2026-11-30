@@ -1,14 +1,10 @@
 import { css } from "lit";
 import { switchStyles } from "./switch-styles";
 
-// The switch and the labelled field: workflow controls,
-// so the lazy views carry them and startup does not. The select and the
-// field's input share one rule in controls.ts, which the shell's switchers
-// need too.
+// The switch row and the labelled field: workflow controls, so the lazy
+// views carry them and startup does not. The select skin lives in controls.ts
+// because the shell's robot and floor selects need it at startup.
 export const formControls = css`
-.mop-setting { display: flex; align-items: center; gap: var(--ms-space-3); min-block-size: var(--ms-control); color: var(--ms-text); font: var(--ms-t-meta); }
-.mop-setting-copy { display: grid; flex: 1; min-inline-size: 0; gap: var(--ms-space-1); overflow-wrap: anywhere; }
-.mop-setting-copy small { color: var(--ms-text); font: var(--ms-t-meta); }
 ${switchStyles}
 .ms-field { display: grid; gap: var(--ms-space-1); color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 /* .ms-range: 44 px tall, no UA margin (MS-RESP-09), the indicator colour. */

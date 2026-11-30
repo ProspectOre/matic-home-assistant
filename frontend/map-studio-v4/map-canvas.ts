@@ -137,7 +137,7 @@ export class MaticMapCanvasV4 extends LitElement {
     slot[name="scrim"] { display: contents; pointer-events: none; }
     ::slotted(.sheet-scrim) { pointer-events: auto; }
     .map-context { position: absolute; inset-block-start: 0; inset-inline-start: 0; display: flex; gap: var(--ms-space-2); align-items: center; max-inline-size: calc(100% - 60px); }
-    ::slotted(.floor-switcher) { min-inline-size: 0; inline-size: 9rem; min-block-size: 44px; background-color: var(--ms-surface-card); color: var(--ms-text); }
+    ::slotted(select) { min-inline-size: 0; }
     .view-switch { flex: none; }
     .map-tools { position: absolute; inset-block-start: 0; inset-inline-end: 0; flex-direction: column; }
     .map-extras { position: absolute; inset-block-end: calc(var(--map-sheet-offset, 0px) + 52px); inset-inline-end: 0; display: flex; }
@@ -146,7 +146,6 @@ export class MaticMapCanvasV4 extends LitElement {
     .map-root:has(.selection-chip) .camera-steps { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem); }
     .map-root:has(.selection-chip) .map-extras { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem + 52px); }
     :host([narrow]) .map-context { max-inline-size: calc(100% - 52px); gap: var(--ms-space-1); }
-    :host([narrow]) ::slotted(.floor-switcher) { inline-size: 7rem; }
     :host([narrow]) .fit { min-inline-size: 44px; padding-inline: var(--ms-space-2); }
     :host([narrow]) .fit .ms-btn__label { display: none; }
     /* Phone: the full detent leaves two rows, so "?" takes the bottom-left;
@@ -163,7 +162,7 @@ export class MaticMapCanvasV4 extends LitElement {
     /* A phone's full sheet leaves no room under Fit for the layer toggles; Map options keeps them. */
     :host([data-sheet-full]) [data-quick-layer] { display: none; }
 
-    .map-tools, .view-switch, .appearance-switch, .camera-steps { display: flex; }
+    .map-tools, .map-extras, .camera-steps { display: flex; gap: var(--ms-space-1); padding: var(--ms-space-1); }
 
     .map-dock, .map-scale, .map-message { position: absolute; z-index: 4; }
     /* The saved-map chip sits top centre under the rail's first row; the
@@ -315,6 +314,14 @@ export class MaticMapCanvasV4 extends LitElement {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
       items: "button",
     });
+    for (const group of [".view-switch", ".appearance-switch"]) {
+      new RovingFocusController(this, {
+        container: () => this.renderRoot?.querySelector<HTMLElement>(group) ?? null,
+        items: "[role='radio']",
+        orientation: "both",
+        selectOnMove: true,
+      });
+    }
   }
 
   #t(key: string, fallback: string, placeholders?: NoticePlaceholders): string {
@@ -720,43 +727,43 @@ export class MaticMapCanvasV4 extends LitElement {
         ` : nothing}
         <div class="map-context"><slot name="floor"></slot>
         ${showView ? html`
-          <div class="view-switch ms-surface ms-surface--floating ms-segment" role="group" aria-label=${this.#t("map_view_label", "Map view")}>
+          <div class="view-switch ms-segmented ms-surface--floating" role="radiogroup" aria-label=${this.#t("map_view_label", "Map view")}>
             <button
-              class="ms-btn"
               type="button"
-              aria-pressed=${String(view === "three")}
+              role="radio"
+              aria-checked=${String(view === "three")}
               ?disabled=${taskView}
               title=${taskView ? this.#t("v4_task_view_2d", "This task uses 2D. Return to Home to view the map in 3D.") : nothing}
               @click=${() => this.#intent({ type: "set-view", view: "three" })}
             >${this.#t("map_view_3d", "3D")}</button>
             <button
-              class="ms-btn"
               type="button"
-              aria-pressed=${String(view === "top")}
+              role="radio"
+              aria-checked=${String(view === "top")}
               @click=${() => this.#intent({ type: "set-view", view: "top" })}
             >${this.#t("map_view_top", "2D")}</button>
           </div>
         ` : nothing}
         </div>
         ${showAppearance ? html`
-          <div class="appearance-switch ms-surface ms-surface--floating ms-segment" role="group" aria-label=${this.#t("map_style_label", "Map style")}>
+          <div class="appearance-switch ms-segmented ms-surface--floating" role="radiogroup" aria-label=${this.#t("map_style_label", "Map style")}>
             <button
-              class="ms-btn"
               type="button"
-              aria-pressed=${String(state.appearance === "photo")}
+              role="radio"
+              aria-checked=${String(state.appearance === "photo")}
               @click=${() => this.#intent({ type: "set-appearance", appearance: "photo" })}
             >${this.#t("map_style_photo", "Photo")}</button>
             <button
-              class="ms-btn"
               type="button"
-              aria-pressed=${String(state.appearance === "rooms")}
+              role="radio"
+              aria-checked=${String(state.appearance === "rooms")}
               @click=${() => this.#intent({ type: "set-appearance", appearance: "rooms" })}
             >${this.#t("v4_room_colours", "Room colors")}</button>
           </div>
         ` : nothing}
 
         ${showCamera ? html`
-          <div class="camera-steps ms-surface ms-surface--floating ms-segment" role="toolbar" aria-orientation="horizontal" aria-label=${this.#t("map_camera_controls", "Map camera controls")}>
+          <div class="camera-steps ms-surface ms-surface--floating" role="toolbar" aria-orientation="horizontal" aria-label=${this.#t("map_camera_controls", "Map camera controls")}>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_rotate_left", "Rotate left")} aria-keyshortcuts="[" @click=${() => this.#orbit(-52, 0)}>${icon(iconOrbitLeft)}</button>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_tilt_down", "Lower viewing angle")} aria-keyshortcuts="PageDown" @click=${() => this.#orbit(0, 30)}>${icon(iconTiltDown)}</button>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_tilt_up", "Raise viewing angle")} aria-keyshortcuts="PageUp" @click=${() => this.#orbit(0, -30)}>${icon(iconTiltUp)}</button>
@@ -764,7 +771,7 @@ export class MaticMapCanvasV4 extends LitElement {
           </div>
         ` : nothing}
 
-        <div ?hidden=${this.comparisonMode} class="map-tools ms-surface ms-surface--floating ms-segment" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
+        <div ?hidden=${this.comparisonMode} class="map-tools ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
               <button
                 class="fit ms-btn"
                 type="button"
@@ -779,7 +786,7 @@ export class MaticMapCanvasV4 extends LitElement {
               ${showView ? this.#renderer?.layers?.layerToggles({ state, intent: (intent) => this.#intent(intent),
                 t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders) }) ?? nothing : nothing}
           </div>
-        <div ?hidden=${this.comparisonMode} class="map-extras ms-surface ms-surface--floating ms-segment" role="group" aria-label=${this.#t("v4_map_display", "Map display")}>
+        <div ?hidden=${this.comparisonMode} class="map-extras ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_map_display", "Map display")}>
               ${showLabels ? html`
               <button
                 class="labels ms-btn"

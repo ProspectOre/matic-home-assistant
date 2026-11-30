@@ -114,10 +114,10 @@ test.describe("help", () => {
     const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
     await helpButton(gallery).tap();
     await expect(helpDialog(gallery)).toBeVisible();
-    const topView = canvasOf(gallery).getByRole("button", { name: "2D", exact: true });
+    const topView = canvasOf(gallery).getByRole("radio", { name: "2D", exact: true });
     await topView.tap();
     await expect(helpDialog(gallery)).toHaveCount(0);
-    await expect(topView).toHaveAttribute("aria-pressed", "true");
+    await expect(topView).toHaveAttribute("aria-checked", "true");
   });
 
   test("Help dismisses outside without stealing focus or toggling back open", async ({ page }) => {
@@ -403,7 +403,7 @@ test.describe("help", () => {
   test("a plain drag moves the map and Shift-, right- or middle-drag rotates in 3D (D1)", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     const bounds = await gallery.locator(".map-root").boundingBox();
     const from = { x: bounds.x + bounds.width * 0.45, y: bounds.y + bounds.height * 0.48 };
     const to = { x: from.x + 90, y: from.y + 45 };
@@ -434,7 +434,7 @@ test.describe("help", () => {
     await drag(page, from, to);
     expect(moved(afterMiddle, await three())).toBeGreaterThan(0.01);
 
-    await gallery.getByRole("button", { name: "2D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "2D", exact: true }).click();
     await drag(page, from, to, { button: "right" });
     await expect.poll(async () => Boolean((await snapshot(page)).cameras.top)).toBe(true);
     const top = (await snapshot(page)).cameras.top;
@@ -589,7 +589,7 @@ test.describe("Full map", () => {
 
   test("a fitted map stays fitted across the toggle and a moved one keeps its target (framed bounds)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     const fit = gallery.getByRole("button", { name: "Fit the whole map on screen" });
     await fit.click();
     const three = async () => (await snapshot(page)).cameras.three;
@@ -1586,12 +1586,42 @@ test.describe("Final review", () => {
     await expect(hud.getByRole("button")).toHaveText([/^Resume/, /Stop/, "Exit full map"]);
   });
 
+  test("the map view control is one radio group", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
+    const group = gallery.getByRole("radiogroup", { name: /view/i });
+    const three = group.getByRole("radio", { name: "3D", exact: true });
+    const top = group.getByRole("radio", { name: "2D", exact: true });
+    await expect(group.getByRole("radio")).toHaveCount(2);
+    await expect(three).toHaveAttribute("aria-checked", "true");
+    // Only the checked radio is a tab stop.
+    await expect(three).toHaveAttribute("tabindex", "0");
+    await expect(top).toHaveAttribute("tabindex", "-1");
+    await three.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(top).toBeFocused();
+    await expect(top).toHaveAttribute("aria-checked", "true");
+    await expect(three).toHaveAttribute("aria-checked", "false");
+    await expect(top).toHaveAttribute("tabindex", "0");
+    await expect(three).toHaveAttribute("tabindex", "-1");
+    // Arrow keys wrap, and Left and Down and Up move the same way.
+    await page.keyboard.press("ArrowRight");
+    await expect(three).toBeFocused();
+    await expect(three).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ArrowLeft");
+    await expect(top).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(three).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(top).toHaveAttribute("aria-checked", "true");
+    expect((await snapshot(page)).view, "the 2D view is chosen").toBe("top");
+  });
+
   test("the area review hides the 3D/2D and map style switches it cannot honour", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-saved", viewport: { width: 1024, height: 768 } });
     await expect(helpButton(gallery)).toBeVisible();
-    await expect(gallery.getByRole("group", { name: "Map view" })).toHaveCount(0);
-    await expect(gallery.getByRole("group", { name: "Map style" })).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: "3D", exact: true })).toHaveCount(0);
+    await expect(gallery.getByRole("radiogroup", { name: "Map view" })).toHaveCount(0);
+    await expect(gallery.getByRole("radiogroup", { name: "Map style" })).toHaveCount(0);
+    await expect(gallery.getByRole("radio", { name: "3D", exact: true })).toHaveCount(0);
   });
 
   test("Points keeps one hint, in the panel, and its handles never cover the rail's ? on a phone @mobile", async ({ page }) => {
@@ -1712,7 +1742,7 @@ test.describe("Final review", () => {
     const gallery = await loadGallery(page, { scenario: "history", viewport: { width: 1024, height: 768 } });
     await patchState(gallery, { view: "top" });
     const chip = chipOf(gallery);
-    const style = gallery.getByRole("group", { name: "Map style" });
+    const style = gallery.getByRole("radiogroup", { name: "Map style" });
     await expect(style).toBeVisible();
     expect(intersects(await chip.boundingBox(), await style.boundingBox())).toBe(false);
     const fit = gallery.getByRole("button", { name: "Fit the whole map on screen", exact: true });

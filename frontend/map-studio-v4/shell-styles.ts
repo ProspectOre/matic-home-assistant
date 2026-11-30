@@ -63,9 +63,7 @@ export const shellStyles = [tokens, base, controls, css`
     .app-bar > .ms-btn, .app-bar > .overflow-wrap > .ms-btn { color: var(--ms-bar-text); }
     .app-bar > .ms-btn:focus-visible, .app-bar > .overflow-wrap > .ms-btn:focus-visible { outline-color: var(--ms-bar-text); }
 
-    .context-switcher { max-inline-size: 9rem; inline-size: auto; min-block-size: var(--ms-control); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .floor-switcher, .robot-switcher { appearance: none; block-size: 44px; padding-inline-end: 1.8rem; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
-    .floor-switcher:dir(rtl), .robot-switcher:dir(rtl) { background-position: 10px 50%, 15px 50%; }
+    .app-bar .ms-select, .ms-select[slot="floor"] { inline-size: auto; max-inline-size: 9rem; white-space: nowrap; }
 
 
     /* The title keeps its own width: a robot select beside it takes
@@ -316,8 +314,8 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .sheet-body { flex: 1; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
     .narrow .title { font: var(--ms-t-body); }
-    .narrow .context-switcher { max-inline-size: 7rem; }
-    .narrow .robot-switcher { flex: 1 1 auto; min-inline-size: var(--ms-control); max-inline-size: none; }
+    .narrow .ms-select[slot="floor"] { max-inline-size: 7rem; }
+    .narrow .app-bar .ms-select { flex: 1 1 auto; min-inline-size: var(--ms-control); max-inline-size: none; }
     .narrow .full-map-hud { inset-inline-start: var(--ms-space-3); inset-block-end: max(var(--ms-space-3), var(--ms-safe-bottom)); inline-size: auto; max-inline-size: none; }
     .narrow .hud-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
     .narrow .hud-exit .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }

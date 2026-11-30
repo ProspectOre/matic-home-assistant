@@ -112,7 +112,7 @@ test.describe("plan Edit with custom areas", () => {
     await expect(list.getByRole("button", { name: /^Settings for / })).toHaveText([
       /^\s*Kitchen/u, /^\s*Entryway/u, /^\s*Living room/u, /^\s*Office/u, /^\s*Under the dining table/u,
     ]);
-    await gallery.getByRole("button", { name: "Saved order", exact: true }).click();
+    await gallery.getByRole("radio", { name: "Saved order", exact: true }).click();
     await expect(gallery.getByText(/Rooms and custom areas rotate together/u)).toHaveCount(0);
     await expect(list.locator(".pos-badge")).toHaveCount(5);
   });

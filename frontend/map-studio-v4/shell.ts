@@ -795,9 +795,9 @@ export class MaticMapShellV4 extends LitElement {
 
   #restoreSelectors(): void {
     void this.updateComplete.then(() => {
-      const floor = this.renderRoot.querySelector<HTMLSelectElement>(".floor-switcher");
+      const floor = this.renderRoot.querySelector<HTMLSelectElement>("select[name=map-floor]");
       if (floor) floor.value = this.state.selection.floorId;
-      const robot = this.renderRoot.querySelector<HTMLSelectElement>(".robot-switcher");
+      const robot = this.renderRoot.querySelector<HTMLSelectElement>("select[name=matic-robot]");
       if (robot) robot.value = this.state.selection.entryId ?? "";
     });
   }
@@ -1079,7 +1079,7 @@ export class MaticMapShellV4 extends LitElement {
       : [{ id: state.selection.floorId, label: state.floor.displayName, disabled: false }];
     return html`
       <select
-        class="ms-select context-switcher floor-switcher"
+        class="ms-select"
         slot="floor"
         data-map-control
         name="map-floor"
@@ -1504,7 +1504,7 @@ export class MaticMapShellV4 extends LitElement {
             <h1 class="title">${this.#t("map_studio_title", "Matic Map")}</h1>
             ${state.robots.length > 1 || selectedRobotUnavailable ? html`
               <select
-                class="ms-select context-switcher robot-switcher"
+                class="ms-select"
                 name="matic-robot"
                 aria-label=${this.#t("v4_choose_robot", "Choose robot")}
                 .value=${state.selection.entryId || ""}

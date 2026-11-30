@@ -3,6 +3,7 @@ import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { controls } from "./controls";
 import { formControls } from "./form-controls";
+import { RovingFocusController } from "./roving-focus";
 import { mopControl } from "./mop-control";
 import { icon, iconChevronRight, iconDue, iconMoveDown, iconMoveUp, iconNoticeWarning, iconPlus } from "./icons";
 import { base, tokens } from "./tokens";
@@ -37,6 +38,16 @@ const BLOCKING: readonly CadenceReason[] = [
  * load with the workflow views, since only the plan workflows show them.
  */
 export class MaticPlanViewsV4 extends LitElement {
+  constructor() {
+    super();
+    new RovingFocusController(this, {
+      container: () => this.renderRoot?.querySelector<HTMLElement>(".order .ms-segmented") ?? null,
+      items: "[role='radio']",
+      orientation: "both",
+      selectOnMove: true,
+    });
+  }
+
   static override styles = [tokens, base, controls, formControls, stepperStyles, css`
 :host { display: block; }
 .plain { display: grid; gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
@@ -70,17 +81,13 @@ export class MaticPlanViewsV4 extends LitElement {
 .row-lines .ms-chip { justify-self: start; }
 .pos-badge { display: grid; flex: none; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); font-variant-numeric: tabular-nums; }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
-.switch-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); }
 .pin-setting { margin-block-start: var(--ms-space-3); }
 .pin-setting:empty { display: none; }
-.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font: var(--ms-t-body); }
-.switch-copy small, .reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .sr-only { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
 /* Edit. */
 .edit { display: grid; gap: var(--ms-space-3); }
 .order { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
-.order .ms-segment { padding: 0; }
-.order .ms-btn { flex: 1; }
 .list-header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ms-space-2); }
 .list-header .heading { margin: 0; }
 .list-header small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
@@ -140,8 +147,6 @@ export class MaticPlanViewsV4 extends LitElement {
 .advanced > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; border-radius: var(--ms-radius-xs); }
 .scope { display: grid; margin: 0 0 var(--ms-space-2); padding: 0; border: 0; }
 .scope legend { padding: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
-.scope-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); font: var(--ms-t-body); cursor: pointer; }
-.scope-row input { flex: none; inline-size: 1.2rem; block-size: 1.2rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .schedule-note { margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 /* A selected row is Highlight in forced colors; its open settings return to
    the system's own colours so their text stays readable. */
@@ -260,10 +265,10 @@ export class MaticPlanViewsV4 extends LitElement {
     const enabled = this.state.planDraft.enabled;
     const reason = this.#switchReason();
     return html`
-      <div class="switch-row">
-        <span class="switch-copy">
+      <label class="ms-switch-row">
+        <span class="ms-row__body">
           <span id="enabled-label">${this.#t("v4_plan_can_run", "Plan enabled")}</span>
-          <small id="enabled-hint">${this.#t("v4_plan_can_run_on", "When it's on, this plan can run from here, from automations and from Home Assistant actions.")}</small>
+          <small class="ms-meta" id="enabled-hint">${this.#t("v4_plan_can_run_on", "When it's on, this plan can run from here, from automations and from Home Assistant actions.")}</small>
         </span>
         <button
           class="ms-switch"
@@ -275,7 +280,7 @@ export class MaticPlanViewsV4 extends LitElement {
           aria-disabled=${reason ? "true" : nothing}
           @click=${() => { if (!reason) this.#intent({ type: "set-plan-enabled", enabled: !enabled }); }}
         ></button>
-      </div>
+      </label>
       ${reason ? html`<p class="reason" id="enabled-reason">${reason}</p>` : nothing}
     `;
   }
@@ -577,6 +582,7 @@ export class MaticPlanViewsV4 extends LitElement {
         <div class="split">
           <label class="field ms-field">${this.#t("v4_cleaning_system", "Cleaning mode")}
             <select
+              class="ms-select"
               aria-label=${this.#t("v4_room_cleaning_system_named", "Cleaning mode for {room}", { room: name })}
               aria-disabled=${gate.disabled}
               aria-describedby=${[held, modeLocked ? "mode-reason" : null].filter(Boolean).join(" ") || nothing}
@@ -590,6 +596,7 @@ export class MaticPlanViewsV4 extends LitElement {
           </label>
           ${room.cleaningMode === "mop" ? nothing : html`<label class="field ms-field">${this.#t("vacuum_coverage", "Vacuum coverage")}
             <select
+              class="ms-select"
               aria-label=${this.#t("v4_room_vacuum_coverage_named", "Vacuum coverage for {room}", { room: name })}
               aria-disabled=${gate.disabled}
               aria-describedby=${gate.described}
@@ -624,10 +631,10 @@ export class MaticPlanViewsV4 extends LitElement {
   /** A run-end switch. */
   #endSwitch(id: string, label: string, hint: string | null, on: boolean, held: string | null, change: (on: boolean) => void) {
     const described = [hint ? `${id}-hint` : "", held ?? ""].filter(Boolean).join(" ");
-    return html`<div class="switch-row">
-      <span class="switch-copy">
+    return html`<label class="ms-switch-row">
+      <span class="ms-row__body">
         <span id=${`${id}-label`}>${label}</span>
-        ${hint ? html`<small id=${`${id}-hint`}>${hint}</small>` : nothing}
+        ${hint ? html`<small class="ms-meta" id=${`${id}-hint`}>${hint}</small>` : nothing}
       </span>
       <button
         class="ms-switch"
@@ -639,7 +646,7 @@ export class MaticPlanViewsV4 extends LitElement {
         aria-disabled=${held ? "true" : nothing}
         @click=${() => { if (!held) change(!on); }}
       ></button>
-    </div>`;
+    </label>`;
   }
 
   #overlapsNoGo(kind: "room" | "area", id: string): boolean {
@@ -740,6 +747,7 @@ export class MaticPlanViewsV4 extends LitElement {
         <div class="split">
           <label class="field ms-field">${this.#t("v4_cleaning_system", "Cleaning mode")}
             <select
+              class="ms-select"
               aria-label=${this.#t("v4_area_cleaning_mode_named", "Cleaning mode for {area}", { area: name })}
               aria-disabled=${gate.disabled}
               aria-describedby=${gate.described}
@@ -753,6 +761,7 @@ export class MaticPlanViewsV4 extends LitElement {
           </label>
           ${area.cleaningMode === "mop" ? nothing : html`<label class="field ms-field">${this.#t("vacuum_coverage", "Vacuum coverage")}
             <select
+              class="ms-select"
               aria-label=${this.#t("v4_area_vacuum_coverage_named", "Vacuum coverage for {area}", { area: name })}
               aria-disabled=${gate.disabled}
               aria-describedby=${gate.described}
@@ -835,9 +844,9 @@ export class MaticPlanViewsV4 extends LitElement {
     const threshold = draft.finishCurrentRoomThreshold;
     const percent = this.#count(threshold);
     const order = (value: "intelligent" | "ordered", label: string) => html`<button
-      class="ms-btn"
       type="button"
-      aria-pressed=${String(draft.runBehavior === value)}
+      role="radio"
+      aria-checked=${String(draft.runBehavior === value)}
       aria-disabled=${gate.disabled}
       aria-describedby=${gate.described}
       @click=${() => this.#patch({ runBehavior: value })}
@@ -855,9 +864,9 @@ export class MaticPlanViewsV4 extends LitElement {
           @input=${(event: Event) => this.#patch({ name: (event.currentTarget as HTMLInputElement).value })}
         >
       </label>
-      <div class="order" role="group" aria-labelledby="order-label">
+      <div class="order">
         <span id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
-        <div class="ms-segment">
+        <div class="ms-segmented" role="radiogroup" aria-labelledby="order-label">
           ${order("intelligent", this.#t("plan_intelligent", "Smart Order"))}
           ${order("ordered", this.#t("plan_ordered", "Saved order"))}
         </div>

@@ -131,9 +131,6 @@ export class MaticRoomsViewV4 extends LitElement {
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-2); }
 @media (max-width: 25rem) { .split { grid-template-columns: 1fr; } }
 .hint { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.switch-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); }
-.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font: var(--ms-t-body); }
-.switch-copy small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 /* Check lines: the glyph carries the tone, the text keeps its colour. */
 .check-lines { display: grid; gap: var(--ms-space-2); }
 .line { display: flex; gap: var(--ms-space-2); align-items: flex-start; margin: 0; font: var(--ms-t-meta); }
@@ -290,8 +287,8 @@ export class MaticRoomsViewV4 extends LitElement {
             </div>
             ${mopControl(t, state, preview?.some((room) => room.cleaningMode !== "vacuum") ? "vacuum_and_mop" : mode, "clean")}
             ${anyDue ? html`
-              <div class="switch-row">
-                <span class="switch-copy">
+              <label class="ms-switch-row">
+                <span class="ms-row__body">
                   <span id="due-label">${t("v4_include_due_schedule", "Use room schedules")}</span>
                 </span>
                 <button
@@ -304,7 +301,7 @@ export class MaticRoomsViewV4 extends LitElement {
                   aria-disabled=${locked ? "true" : nothing}
                   @click=${() => { if (!locked) this.#intent({ type: "set-use-room-schedule", value: !state.selection.useRoomSchedule }); }}
                 ></button>
-              </div>
+              </label>
             ` : nothing}
           </div>
         ` : nothing}
