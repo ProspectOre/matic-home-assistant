@@ -1329,7 +1329,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect(gallery.locator("ol.run-list")).toHaveCount(0);
       const rows = gallery.locator("ul.run-list > li");
       await expect(rows).toHaveText(["Kitchen Vacuum · Optimal", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
-      await expect(rows.locator(".pos-badge")).toHaveCount(0);
+      await expect(rows.locator(".ms-chip.ms-num")).toHaveCount(0);
       const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
       await expect(enabled).toHaveAttribute("aria-checked", "true");
       await expect(enabled).toHaveAccessibleDescription("When it's on, this plan can run from here, from automations and from Home Assistant actions.");
@@ -5461,7 +5461,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect.poll(async () => (await snapshot(page)).planDraft.rooms.map((room) => room.roomId)).toEqual([before[1], before[0], before[2]]);
     // Focus stays on the arrow, now in the second row, and the move is said once.
     await expect(rooms.getByRole("button", { name: `Move ${first} later`, exact: true })).toBeFocused();
-    await expect(rooms.locator(".pos-badge")).toHaveText(["1", "2", "3"]);
+    await expect(rooms.locator(".ms-chip.ms-num")).toHaveText(["1", "2", "3"]);
     await expect(rooms.getByRole("button", { name: /^Settings for / }).first()).toHaveAccessibleName(`Settings for ${second}`);
     await expect(gallery.getByRole("status").filter({ hasText: `${first} moved to position 2` })).toHaveCount(1);
   });
@@ -8267,7 +8267,7 @@ for (const ordered of [false, true]) {
     expect((await snapshot(page)).planDraft.runBehavior).toBe(ordered ? "ordered" : "intelligent");
     const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
     await expect(rooms.getByRole("button", { name: /^Move .* (earlier|later)$/ })).toHaveCount(ordered ? 6 : 0);
-    await expect(rooms.locator(".pos-badge")).toHaveText(ordered ? ["1", "2", "3"] : []);
+    await expect(rooms.locator(".ms-chip.ms-num")).toHaveText(ordered ? ["1", "2", "3"] : []);
   });
 }
 
@@ -8350,7 +8350,7 @@ for (const width of [1024, 1100]) {
       element.replaceWorkspaceState({ ...state,
         selection: { ...state.selection, roomIds: ["room-a", "room-b"] } });
     });
-    const chip = gallery.locator(".selection-chip");
+    const chip = gallery.locator("matic-map-canvas-v4 .map-dock");
     await expect(chip).toBeVisible();
     await expect(gallery.getByRole("radio", { name: "2D", exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(gallery.getByRole("radio", { name: "3D", exact: true })).toBeDisabled();
@@ -8389,7 +8389,7 @@ for (const width of [1024, 1100]) {
           const help = gallery.getByRole("dialog", { name: "How to move the map", exact: true });
           await expect(help).toBeVisible();
           const helpBox = await help.boundingBox();
-          for (const selector of [".map-context", ".map-tools", ".appearance-switch", ".camera-steps", ".map-extras", ".selection-chip"]) {
+          for (const selector of [".map-context", ".map-tools", ".appearance-switch", ".camera-steps", ".map-extras", ".map-dock"]) {
             const controls = gallery.locator(selector);
             if (!await controls.count()) continue;
             const box = await controls.boundingBox();

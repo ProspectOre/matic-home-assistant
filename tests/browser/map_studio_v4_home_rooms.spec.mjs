@@ -1437,7 +1437,7 @@ test.describe("map parity and announcements", () => {
     await expect(polite(gallery)).toHaveText("Kitchen removed");
     await roomBox(gallery, "Living room").click();
     await expect(roomBox(gallery, "Living room")).toBeChecked();
-    await expect(gallery.locator(".selection-chip")).toContainText("1 selected");
+    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText("1 selected");
     expect(await spoken(gallery)).toEqual(["Kitchen added", "Kitchen removed"]);
   });
 
@@ -1505,7 +1505,7 @@ test.describe("map parity and announcements", () => {
 
   test("the chip keeps the count but drops Clear while the selection is held (R17, Task 6 ruling)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-busy", viewport: { width: 1024, height: 768 } });
-    const chip = gallery.locator(".selection-chip");
+    const chip = gallery.locator("matic-map-canvas-v4 .map-dock");
     const clear = chip.getByRole("button", { name: "Clear" });
     await expect(chip).toContainText("4 selected");
     await expect(clear).toHaveCount(0);
@@ -1521,7 +1521,7 @@ test.describe("map parity and announcements", () => {
   test("@mobile both Clear buttons are 44 px under a coarse pointer", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
     expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
-    for (const clear of [listHeader(gallery).getByRole("button", { name: "Clear" }), gallery.locator(".selection-chip").getByRole("button", { name: "Clear" })]) {
+    for (const clear of [listHeader(gallery).getByRole("button", { name: "Clear" }), gallery.locator("matic-map-canvas-v4 .map-dock").getByRole("button", { name: "Clear" })]) {
       const box = await clear.boundingBox();
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
@@ -1539,7 +1539,7 @@ test.describe("map parity and announcements", () => {
     const four = await numberFormat(page, "ar", 4);
     const two = await numberFormat(page, "ar", 2);
     await expect(listHeader(gallery).locator("small")).toHaveText(`${four} selected`);
-    await expect(gallery.locator(".selection-chip")).toContainText(`${four} selected`);
+    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText(`${four} selected`);
     await expect(gallery.locator(".action-summary")).toContainText(`${two} more`);
     await expect(gallery.locator(".room-row bdi", { hasText: "مطبخ" })).toBeVisible();
   });

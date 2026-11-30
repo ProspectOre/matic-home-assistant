@@ -113,10 +113,10 @@ export const renderMapHelp = ({ state, coarse, t, close }: MapHelpContext) => {
     <style>
       .map-rail { --help-top: var(--row); --help-bottom: 116px; }
       .map-rail:has(.appearance-switch) { --help-top: calc(2 * var(--row)); }
-      .map-root:has(.selection-chip) .map-rail { --help-bottom: calc(116px + 4rem); }
+      .map-root:has(.ms-chip--selected) .map-rail { --help-bottom: calc(116px + 4rem); }
       :host([narrow]) .map-rail { --help-bottom: calc(var(--map-sheet-offset, 0px) + 44px + var(--ms-space-2)); }
-      .map-rail:has(.map-chip) { --help-top: calc(2 * var(--row)); }
-      .map-rail:has(.map-chip):has(.appearance-switch) { --help-top: calc(3 * var(--row)); }
+      .map-rail:has(> .ms-chip) { --help-top: calc(2 * var(--row)); }
+      .map-rail:has(> .ms-chip):has(.appearance-switch) { --help-top: calc(3 * var(--row)); }
       /* Below the layer toggles stacked under Fit map: n buttons, their gaps and the group's padding. */
       :host(:not([data-sheet-full])) .map-rail:has(.map-tools > :nth-child(2)) { --tools-top: calc(2 * var(--ms-control) + 3 * var(--ms-space-1) + var(--ms-space-2)); }
       :host(:not([data-sheet-full])) .map-rail:has(.map-tools > :nth-child(3)) { --tools-top: calc(3 * var(--ms-control) + 4 * var(--ms-space-1) + var(--ms-space-2)); }

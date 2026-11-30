@@ -1241,7 +1241,7 @@ test.describe("Area review", () => {
 const formatted = (page, iso, dates = null) => page.evaluate(({ iso, dates }) =>
   new Intl.DateTimeFormat(dates?.language, { dateStyle: "medium", timeStyle: "short", timeZone: dates?.timeZone }).format(new Date(iso)), { iso, dates });
 const SAVED_ONE = "2026-08-28T11:30:00Z";
-const chipOf = (gallery) => canvasOf(gallery).locator(".map-chip");
+const chipOf = (gallery) => canvasOf(gallery).locator(".ms-chip");
 const floorSnapshots = async (page, floorId) => (await snapshot(page)).resources.history.value.floors.find((floor) => floor.id === floorId).snapshots;
 
 test.describe("History", () => {
@@ -1280,13 +1280,26 @@ test.describe("History", () => {
     const gallery = await loadGallery(page, { scenario: "history" });
     const probe = await page.evaluate(() => {
       const element = document.createElement("span");
-      element.style.color = "CanvasText";
+      element.style.color = "ButtonBorder";
       document.body.append(element);
       return getComputedStyle(element).color;
     });
     const chip = chipOf(gallery);
     expect(await chip.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe("solid");
     expect(await chip.evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(probe);
+  });
+
+  test("an attention chip keeps its meaning in forced colors", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    const gallery = await loadGallery(page, { scenario: "plan-run-blocked" });
+    // The held room sits in the plan's run list; its chip says why by icon and by word.
+    const rows = gallery.locator("ul.run-list > li");
+    await expect(rows).toHaveCount(3, { timeout: 20000 });
+    const chip = rows.nth(1).locator(".ms-chip");
+    await expect(chip).toBeVisible();
+    await expect(chip.locator("svg")).toHaveCount(1);
+    await expect(chip).toHaveText("Needs attention");
+    expect(await chip.evaluate((element) => getComputedStyle(element).color)).not.toBe("rgba(0, 0, 0, 0)");
   });
 
   test("the body says it once, lists floors with Live or Saved map trails and offers no row back", async ({ page }) => {

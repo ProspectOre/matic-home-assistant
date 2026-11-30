@@ -56,8 +56,6 @@ export class MaticPlanViewsV4 extends LitElement {
 .plan-row .plan-title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; }
 .plan-row .plan-title bdi { overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; }
 .plan-row .plan-title .ms-chip { flex: none; }
-.chip-default { border-color: transparent; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); }
-.chip-attention { border-color: transparent; background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); }
 /* Line 3 keeps the text colour; the glyph carries the tone. */
 .lines { display: grid; gap: 0.125rem; margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; margin: 0; color: var(--ms-text); }
@@ -79,7 +77,6 @@ export class MaticPlanViewsV4 extends LitElement {
 .row-lines bdi { font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
 .row-lines small { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local, var(--ms-surface-card))); font: var(--ms-t-meta); }
 .row-lines .ms-chip { justify-self: start; }
-.pos-badge { display: grid; flex: none; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); font-variant-numeric: tabular-nums; }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
 .pin-setting { margin-block-start: var(--ms-space-3); }
 .pin-setting:empty { display: none; }
@@ -179,6 +176,10 @@ export class MaticPlanViewsV4 extends LitElement {
     this.dispatchEvent(new CustomEvent(WORKSPACE_INTENT_EVENT, { detail: intent, bubbles: true, composed: true }));
   }
 
+  #attention() {
+    return html`<span class="ms-chip ms-chip--attention">${icon(iconNoticeWarning)}${this.#t("v4_needs_attention", "Needs attention")}</span>`;
+  }
+
   #count(value: number): string {
     return formatNumber(this.state.locale, value);
   }
@@ -211,7 +212,7 @@ export class MaticPlanViewsV4 extends LitElement {
       >
         <span class="ms-row__body">
           <strong class="plan-title"><bdi>${plan.name}</bdi>${isDefault
-            ? html`<span class="ms-chip chip-default" title=${hint}>${this.#t("v4_plan_default", "Default")}</span>`
+            ? html`<span class="ms-chip ms-chip--selected" title=${hint}>${this.#t("v4_plan_default", "Default")}</span>`
             : nothing}${plan.enabled ? nothing : html`<span class="ms-chip">${this.#t("v4_paused", "Paused")}</span>`}</strong>
           <small><bdi dir="auto">${line2}</bdi></small>
           ${line3}
@@ -289,12 +290,12 @@ export class MaticPlanViewsV4 extends LitElement {
   #runRow(name: string, setting: string, position: number | null, options: { readonly part?: number; readonly blocked?: boolean; readonly problem?: string | null } = {}) {
     return html`<li class="run-row" ?data-break=${options.part !== undefined}>
       ${options.part === undefined ? nothing : html`<span class="sr-only">${this.#t("v4_part_break", "Part {number} starts here; the robot may stop at the dock first", { number: this.#count(options.part) })}</span>`}
-      ${position === null ? nothing : html`<span class="pos-badge" aria-hidden="true">${this.#count(position)}</span>`}
+      ${position === null ? nothing : html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position)}</span>`}
       <span class="row-lines">
         <bdi>${name}</bdi>
         <small>${setting}</small>
         ${options.problem ? html`<small class="problem">${options.problem}</small>` : nothing}
-        ${options.blocked ? html`<span class="ms-chip chip-attention">${this.#t("v4_needs_attention", "Needs attention")}</span>` : nothing}
+        ${options.blocked ? this.#attention() : nothing}
       </span>
     </li>`;
   }
@@ -557,13 +558,13 @@ export class MaticPlanViewsV4 extends LitElement {
           aria-describedby=${gate.described}
           @click=${() => { if (!held) this.#intent({ type: "set-plan-view", view: "edit", roomId: open ? null : roomId }); }}
         >
-          ${ordered ? html`<span class="pos-badge" aria-hidden="true">${this.#count(position + 1)}</span>` : nothing}
+          ${ordered ? html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position + 1)}</span>` : nothing}
           <span class="row-lines">
             <bdi>${name}</bdi>
             <small>${settingLabel(this.#t, room)}</small>
             ${schedule ? html`<small>${schedule}</small>` : nothing}
             ${this.#overlapsNoGo("room", roomId) ? html`<small data-zone-overlap>${this.#t("v4_zone_overlap", "Overlaps a no-go zone · Matic skips that part")}</small>` : nothing}
-            ${blocked ? html`<span class="ms-chip chip-attention">${this.#t("v4_needs_attention", "Needs attention")}</span>` : nothing}
+            ${blocked ? this.#attention() : nothing}
           </span>
           ${icon(iconChevronRight)}
         </button>` : html`<span class="edit-name"><bdi>${name}</bdi></span>`}
@@ -728,12 +729,12 @@ export class MaticPlanViewsV4 extends LitElement {
         aria-describedby=${described}
         @click=${() => { if (!held) this.#intent({ type: "set-plan-view", view: "edit", roomId: open ? null : key }); }}
       >
-        ${ordered ? html`<span class="pos-badge" aria-hidden="true">${this.#count(position + 1)}</span>` : nothing}
+        ${ordered ? html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position + 1)}</span>` : nothing}
         <span class="row-lines">
           <bdi>${name}</bdi>
           <small>${settingLabel(this.#t, area)}</small>
           <small>${this.#t("v4_plan_area_every_run", "Custom area · Every run")}</small>
-          ${problem ? html`<span class="ms-chip chip-attention">${this.#t("v4_needs_attention", "Needs attention")}</span>
+          ${problem ? html`${this.#attention()}
             <small id=${problemId}>${problem}</small>` : nothing}
           ${this.#overlapsNoGo("area", area.areaId) ? html`<small data-zone-overlap>${this.#t("v4_zone_overlap", "Overlaps a no-go zone · Matic skips that part")}</small>` : nothing}
         </span>

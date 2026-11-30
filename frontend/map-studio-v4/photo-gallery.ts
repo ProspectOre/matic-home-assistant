@@ -80,7 +80,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .pair figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--ms-space-1); margin: 0; min-block-size: 0; }
 .pair figcaption { font: var(--ms-t-meta); text-align: center; }
 .shot { position: relative; }
-.shot .badge { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); color: #f5c518; font: var(--ms-t-body); line-height: 1; text-shadow: 0 0 2px rgb(0 0 0 / 0.8); }
+.shot .ms-chip { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); }
 @starting-style { .viewer { translate: 0; } }
 .viewer::backdrop { background: rgb(0 0 0 / 0.6); }
 .viewer header, .viewer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
@@ -383,7 +383,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           ? this.#t("v4_photos_starred_caption", "{caption}, starred", { caption: this.#caption(photo) }) : this.#caption(photo)}
           @click=${(event: Event) => void this.#show(photo, event.currentTarget as HTMLElement)}>
           ${this._previews[photo.id] ? html`<img src=${this._previews[photo.id]} alt="">` : nothing}
-          ${photo.starred ? html`<span class="badge" aria-hidden="true">★</span>` : nothing}
+          ${photo.starred ? html`<span class="ms-chip" aria-hidden="true">★</span>` : nothing}
         </button></li>`)}</ul>
     </section>`;
   }

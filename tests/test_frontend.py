@@ -312,6 +312,12 @@ def test_the_chip_ships_once_as_a_shared_control() -> None:
     modules = shipped_modules()
     assert ".ms-chip {" in modules["controls.ts"]
     assert ".ms-chip" not in modules["workflow-panel.ts"]
+    for name, source in modules.items():
+        for retired in ("chip-default", "chip-attention", "pos-badge", "map-chip", "selection-chip"):
+            assert retired not in source, (name, retired)
+    assert 'class="badge"' not in modules["photo-gallery.ts"]
+    assert ".ms-chip--selected" in modules["controls.ts"]
+    assert ".ms-chip--attention" in modules["controls.ts"]
 
 
 def test_one_switch_row_one_select_one_segmented() -> None:
