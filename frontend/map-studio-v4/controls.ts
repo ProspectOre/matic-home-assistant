@@ -151,8 +151,8 @@ font: var(--ms-t-meta);
 .ms-field > input:disabled, .ms-select:disabled { color: var(--ms-text-disabled); cursor: default; }
 /* One chevron, drawn as a single gradient in the text colour so it follows the
    theme; it sits at the end edge and moves to the start edge under RTL. */
-select.ms-select { appearance: none; padding-inline-end: 2rem; background-image: conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0); background-repeat: no-repeat; background-size: 0.625rem 0.625rem; background-position: calc(100% - var(--ms-space-3)) 50%; text-overflow: ellipsis; }
-select.ms-select:dir(rtl) { background-position: var(--ms-space-3) 50%; }
+.ms-select { appearance: none; padding-inline-end: 2rem; background-image: conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0); background-repeat: no-repeat; background-size: 0.625rem 0.625rem; background-position: calc(100% - var(--ms-space-3)) 50%; text-overflow: ellipsis; }
+.ms-select:dir(rtl) { background-position: var(--ms-space-3) 50%; }
 @media (forced-colors: active) {
 .ms-btn, .ms-row, .ms-chip, .ms-surface, .ms-modal, .ms-segmented, .ms-field > input, .ms-select { border-color: ButtonBorder; }
 .ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > [aria-checked="true"], .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }

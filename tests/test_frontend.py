@@ -416,10 +416,10 @@ def test_one_switch_row_one_select_one_segmented() -> None:
     assert joined.count(".ms-segmented {") == 1
     assert ".ms-segmented {" in sources["controls.ts"]
     # One chevron: a single select skin, no gradient pair per component.
-    assert joined.count("select.ms-select {") == 1
+    assert joined.count("\n.ms-select {") == 1
     assert " linear-gradient(45deg, transparent 50%, currentColor 50%)" not in joined
     assert joined.count("conic-gradient(") == 1
-    assert "select.ms-select:dir(rtl) {" in sources["controls.ts"]
+    assert "\n.ms-select:dir(rtl) {" in sources["controls.ts"]
     # The switch row is lazy: the startup modules do not carry it.
     for startup in ("shell.ts", "shell-styles.ts", "map-canvas.ts", "controls.ts"):
         assert ".ms-switch-row" not in sources[startup], startup
