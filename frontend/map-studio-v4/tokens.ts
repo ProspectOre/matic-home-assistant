@@ -110,7 +110,6 @@ button, input, select, textarea { font: inherit; }
 .ms-icon { display: block; flex: none; inline-size: var(--ms-icon); block-size: var(--ms-icon); }
 .ms-icon--dir:dir(rtl) { scale: -1 1; }
 .ms-sr-only, .skip-link:not(:focus) { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
-.ms-num { font-variant-numeric: tabular-nums; }
 h1, h2, h3, h4, h5, h6, th { font-weight: inherit; }
 strong, b { font-weight: var(--ms-w-medium); }
 `;

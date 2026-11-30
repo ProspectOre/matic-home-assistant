@@ -51,6 +51,7 @@ export class MaticPlanViewsV4 extends LitElement {
 
   static override styles = [tokens, base, controls, formControls, listStyles, stepperStyles, css`
 :host { display: block; }
+.ms-num { font-variant-numeric: tabular-nums; }
 .ms-chip--attention { gap: var(--ms-space-1); background: color-mix(in srgb, var(--ms-warning) 14%, var(--ms-surface-sunken)); }
 .ms-chip--attention .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
 /* Line 3 keeps the text colour; the glyph carries the tone. */
