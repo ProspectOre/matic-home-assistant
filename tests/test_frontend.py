@@ -416,13 +416,37 @@ def test_one_switch_row_one_select_one_segmented() -> None:
     assert joined.count(".ms-segmented {") == 1
     assert ".ms-segmented {" in sources["controls.ts"]
     # One chevron: a single select skin, no gradient pair per component.
-    assert joined.count("\n.ms-select {") == 1
+    assert len(re.findall(r"^\s*(?:select)?\.ms-select \{", joined, re.M)) == 1
     assert " linear-gradient(45deg, transparent 50%, currentColor 50%)" not in joined
     assert joined.count("conic-gradient(") == 1
-    assert "\n.ms-select:dir(rtl) {" in sources["controls.ts"]
+    assert len(re.findall(r"^\s*(?:select)?\.ms-select:dir\(rtl\) \{", sources["controls.ts"], re.M)) == 1
     # The switch row is lazy: the startup modules do not carry it.
     for startup in ("shell.ts", "shell-styles.ts", "map-canvas.ts", "controls.ts"):
         assert ".ms-switch-row" not in sources[startup], startup
+
+
+def test_tabular_numbers_load_with_the_plan_views() -> None:
+    """Only the lazy plan views render .ms-num, so the startup styles do not carry it."""
+    sources = _studio_sources()
+    assert ".ms-num {" in sources["plan-views.ts"]
+    for startup in ("tokens.ts", "controls.ts", "shell-styles.ts"):
+        assert ".ms-num {" not in sources[startup], startup
+
+
+def test_the_shell_root_renders_one_dialog() -> None:
+    """shell.ts finds its modal with querySelector("dialog"), so its root holds one.
+
+    Lazy views return templates that render into the shell's root, so every
+    module counts except the photo gallery, whose viewer dialog is in its own
+    shadow root.
+    """
+    sites = {
+        name: len(re.findall(r"<dialog\b", text))
+        for name, text in _studio_sources().items()
+        if name != "photo-gallery.ts" and "<dialog" in text
+    }
+    assert sites == {"shell.ts": 1}
+    assert 'querySelector("dialog")' in _studio_sources()["shell.ts"]
 
 
 def test_toast_has_one_placement_rule() -> None:

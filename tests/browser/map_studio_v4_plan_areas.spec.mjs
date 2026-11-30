@@ -81,6 +81,10 @@ test.describe("plan Edit with custom areas", () => {
     ]);
     // The rooms left out follow, as before; the areas are all in the plan.
     await expect(list.getByRole("checkbox", { name: "Include Bedroom", exact: true })).not.toBeChecked();
+    // Position numbers keep one width as they change: the order chips use tabular figures.
+    const chip = list.getByRole("button", { name: /^Settings for Kitchen/u }).locator(".ms-chip.ms-num");
+    await expect(chip).toHaveText("1");
+    await expect(chip).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(gallery.getByRole("heading", { name: "Custom areas", level: 3, exact: true })).toBeVisible();
     await expect(gallery.getByText("No other custom areas are ready to add. Draw or redraw one in Your areas.", { exact: true })).toBeVisible();
     // The note that areas couldn't be edited here is gone.
@@ -295,6 +299,7 @@ test.describe("Run and home with custom areas", () => {
     const gallery = await loadGallery(page, { scenario: "plan-run-areas" });
     await expect(gallery.getByText("3 rooms · 2 custom areas", { exact: true })).toBeVisible();
     await expect(runList(gallery).locator("bdi")).toHaveText(["Kitchen", "Entryway", "Living room", "Office", "Under the dining table"]);
+    await expect(runList(gallery).getByRole("listitem").filter({ hasText: "Kitchen" }).locator(".ms-chip.ms-num")).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(partBreaks(gallery)).toHaveCount(3);
     await expect(gallery.getByText("The robot cleans in 4 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
   });
