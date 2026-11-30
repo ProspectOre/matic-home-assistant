@@ -79,7 +79,7 @@ import {
   selectGlobalPrimaryAction,
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
-import { homeState, homeWorkflowCopy, readyPlans, statusCopy, type StatusPresentation } from "./shell-presentation";
+import { homeState, homeWorkflowCopy, readyPlans, shouldToast, statusCopy, type StatusPresentation } from "./shell-presentation";
 
 type LoadedWorkflowModule = typeof import("./workflow-panel") & typeof import("./workflow-actions");
 
@@ -393,6 +393,16 @@ export class MaticMapShellV4 extends LitElement {
       this.#toastFocus = Boolean(toast?.contains(this.shadowRoot?.activeElement ?? null));
       this.#armToast();
     });
+  }
+
+  // The toast's bottom edge: the sheet's top edge on narrow screens, the map's
+  // bottom edge (above the Draw dock) on wide ones, above the HUD in Full map.
+  #toastOffset(): string {
+    const { fullMap, workflow, narrowHint } = this.state;
+    const narrow = this.#sheet.narrow ?? narrowHint;
+    const dock = !narrow && workflow === "draw";
+    if (fullMap) return `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + ${narrow ? "52px" : dock ? "5.25rem" : "var(--ms-space-3)"})`;
+    return narrow ? `calc(${this.#sheet.offset}px + var(--ms-space-2))` : dock ? "5.25rem" : "calc(var(--ms-space-3) + 3.5rem + var(--ms-space-2))";
   }
 
   #armToast(): void {
@@ -1471,17 +1481,16 @@ export class MaticMapShellV4 extends LitElement {
       && this.#drawTools.status === "ready"
       && (!state.map.available || this.#drawOverlayStatus === "ready");
     const precisionOpen = drawReady && state.precisionOpen && state.workflow === "draw";
-    // Success and error always toast; info and warning only while the slot is
-    // off-screen (sheet at peek, or Full map).
     // A modal dialog makes everything outside it inert, which would silence
     // the regions, so they render inside the open dialog instead (once).
     const moving = Boolean(dialog) !== this.#liveInDialog;
     const live = html`<div class="sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : this._polite}</div>
         <div class="sr-only" role="alert" aria-atomic="true">${moving ? "" : this._alert}</div>`;
-    const toast = this._toast && (this._toast.tone === "success" || this._toast.tone === "error"
-      || state.fullMap || (narrow && this.#sheet.detent === "peek")) ? this._toast : null;
+    const slotVisible = !state.fullMap && !(narrow && this.#sheet.detent === "peek");
+    const toast = this._toast && shouldToast(this._toast, statusCopy(state, this.localize), slotVisible,
+      this.#t(this._toast.key, this._toast.fallback, this._toast.placeholders)) ? this._toast : null;
     return html`
-      <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} ?data-dock=${!narrow && state.workflow === "draw"} @keydown=${this.#keyboard}>
+      <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} @keydown=${this.#keyboard}>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToMap}>${this.#t("v4_skip_to_map", "Skip to the map")}</button>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToWorkspace}>${this.#t("v4_skip_to_workspace", "Skip to the panel")}</button>
         <div class="app">
@@ -1574,6 +1583,19 @@ export class MaticMapShellV4 extends LitElement {
               ${state.roomCandidates.length ? html`<div style="position:absolute;inset-block-start:4rem;inset-inline-start:.75rem;max-inline-size:calc(100% - 1.5rem);z-index:6"
                 @keydown=${(event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); this.#intent({ type: "show-room-candidates", roomIds: [] }); } }}
               >${(this.#candidates.request(), this.#candidates.value?.renderRoomCandidates(state, this.#intent, this.#t)) ?? nothing}</div>` : nothing}
+              <div
+                class="notice notice-toast"
+                data-notice-toast
+                role="region"
+                aria-label=${this.#t("v4_notifications", "Notifications")}
+                data-tone=${toast?.tone ?? nothing}
+                style=${`--ms-toast-offset:${this.#toastOffset()}`}
+                ?hidden=${!toast}
+                @pointerenter=${this.#holdToast}
+                @focusin=${this.#holdToast}
+                @pointerleave=${this.#releaseToast}
+                @focusout=${this.#releaseToast}
+              >${toast ? this.#noticeBody(toast, this.#closeToast, this.#t("v4_hide_notification", "Hide notification")) : nothing}</div>
             </div>
 
             <aside
@@ -1660,20 +1682,6 @@ export class MaticMapShellV4 extends LitElement {
             ` : nothing}
           </main>
         </div>
-
-        <div
-          class="notice notice-toast"
-          data-notice-toast
-          role="region"
-          aria-label=${this.#t("v4_notifications", "Notifications")}
-          data-tone=${toast?.tone ?? nothing}
-          style=${sheetOffset}
-          ?hidden=${!toast}
-          @pointerenter=${this.#holdToast}
-          @focusin=${this.#holdToast}
-          @pointerleave=${this.#releaseToast}
-          @focusout=${this.#releaseToast}
-        >${toast ? this.#noticeBody(toast, this.#closeToast, this.#t("v4_hide_notification", "Hide notification")) : nothing}</div>
 
         ${dialog ? nothing : live}
 

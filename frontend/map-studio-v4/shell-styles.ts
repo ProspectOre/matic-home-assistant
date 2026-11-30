@@ -178,28 +178,18 @@ export const shellStyles = [tokens, base, controls, css`
     .notice > .ms-btn { flex: none; }
     .notice-text { flex: 1; min-inline-size: 0; padding-block: var(--ms-space-2); }
     [data-notice-slot] { margin-block-start: var(--ms-space-3); }
-    /* Wide: bottom centre of the canvas, above the dock. */
+    /* One placement: centred in the map canvas, --ms-toast-offset up. */
     .notice-toast {
       position: absolute;
       z-index: 10;
-      inset-inline: 0 var(--ms-inspector);
-      inset-block-end: calc(var(--ms-space-3) + 3.5rem + var(--ms-space-2));
+      inset-inline: 0;
+      inset-block-end: var(--ms-toast-offset);
       inline-size: fit-content;
-      max-inline-size: min(28rem, calc(100% - var(--ms-inspector) - 2 * var(--ms-space-3)));
+      max-inline-size: min(28rem, calc(100% - 2 * var(--ms-space-3)));
       margin-inline: auto;
       box-shadow: var(--ms-shadow-2);
     }
     .notice-toast[hidden] { display: none; }
-    /* Narrow: the sheet's top edge. */
-    .narrow > .notice-toast { inset-inline: 0; inset-block-end: calc(var(--map-sheet-offset, 0px) + var(--ms-space-2)); max-inline-size: calc(100% - 2 * var(--ms-space-3)); }
-    /* Full map: above the HUD band and the Draw dock, clear of "?". */
-    .root:has(.full-map-hud) > .notice-toast {
-      inset-inline: auto var(--ms-space-3);
-      inset-block-end: calc(var(--map-sheet-offset, 0px) + max(var(--ms-space-3), var(--ms-safe-bottom)));
-      max-inline-size: min(24rem, calc(100% - 1.5rem));
-    }
-    .narrow:has(.full-map-hud) > .notice-toast { inset-inline: 0; max-inline-size: calc(100% - 7.5rem); }
-    .root[data-dock] > .notice-toast { inset-block-end: calc(var(--map-sheet-offset, 0px) + 5.25rem); }
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions, .shelf { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }

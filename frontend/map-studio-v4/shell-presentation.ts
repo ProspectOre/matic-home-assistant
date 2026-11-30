@@ -1,4 +1,4 @@
-import type { DateFormat, Localize, NoticePlaceholders, WorkspaceState } from "./contracts";
+import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { iconCharging, iconCleaning, iconHistory, iconOffline, iconPaused, iconPlan, iconRobot } from "./icons";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-retry";
@@ -16,6 +16,11 @@ export interface StatusPresentation {
   /** True for the last-run row, which links to Cleaning history. */
   readonly history?: boolean;
 }
+
+// Success and error always toast. Info and warning toast only when the inline
+// slot is out of view and the status line does not already say the same.
+export const shouldToast = (notice: WorkspaceNotice, status: StatusPresentation, slotVisible: boolean, text = notice.fallback): boolean =>
+  notice.tone === "success" || notice.tone === "error" || (!slotVisible && text !== status.title && text !== status.detail);
 
 // How managed_executor.py matches a firmware room phrase to a room's ID or
 // name: case, spacing and a leading "the" aside.

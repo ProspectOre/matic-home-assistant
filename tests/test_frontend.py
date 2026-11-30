@@ -314,6 +314,17 @@ def test_the_chip_ships_once_as_a_shared_control() -> None:
     assert ".ms-chip" not in modules["workflow-panel.ts"]
 
 
+def test_toast_has_one_placement_rule() -> None:
+    """The toast places itself from one offset: a base rule and [hidden]."""
+    styles = shipped_modules()["shell-styles.ts"]
+    heads = re.findall(r"([^{}\n]*\.notice-toast[^{}]*)\{", styles)
+    assert len(heads) <= 2, heads
+    assert "var(--ms-toast-offset)" in styles
+    assert "--map-sheet-offset" not in "".join(
+        re.findall(r"\.notice-toast[^}]*\}", styles)
+    )
+
+
 def test_style_comments_stay_in_the_sources_and_out_of_the_bundle() -> None:
     """Developer notes sit beside their CSS rules; the build drops them."""
     notes = [

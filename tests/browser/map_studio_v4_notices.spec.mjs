@@ -252,7 +252,7 @@ test("the notice slot sits directly under the workflow heading in every workflow
       const root = element.getRootNode();
       const heading = root.querySelector("h2");
       // The body region: Run and Edit have no description.
-      const body = root.querySelector("[role=region]");
+      const body = root.querySelector("[role=region]:not([data-notice-toast])");
       const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       return {
         afterHeading: follows(heading, element),

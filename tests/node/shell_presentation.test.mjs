@@ -4,11 +4,11 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({
-  stdin: { contents: 'export { statusCopy } from "./shell-presentation"; export { createGalleryState } from "../map-studio-v4-review/gallery-state";',
+  stdin: { contents: 'export { statusCopy, shouldToast } from "./shell-presentation"; export { createGalleryState } from "../map-studio-v4-review/gallery-state";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)), loader: "ts" },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { statusCopy, createGalleryState } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
+const { statusCopy, shouldToast, createGalleryState } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 test("comparison status is read-only and authorization/connectivity gates retain priority", () => {
   const ready = createGalleryState("ready");
@@ -50,4 +50,22 @@ test("comparison keeps current robot work visible", () => {
     }
     assert.equal(statusCopy({ ...comparing, activity: "idle" }).title, "Comparing saved maps");
   }
+});
+
+test("shouldToast skips a notice that repeats the status line", () => {
+  const status = { title: "Robot offline", detail: "Reconnect it to clean.", icon: "", notable: true };
+  const notice = (tone, fallback) => ({ tone, key: "v4_notice_sample", fallback });
+  assert.equal(shouldToast(notice("success", "Plan saved"), status, true), true);
+  assert.equal(shouldToast(notice("success", "Plan saved"), status, false), true);
+  assert.equal(shouldToast(notice("error", "Save failed"), status, true), true);
+  assert.equal(shouldToast(notice("error", "Save failed"), status, false), true);
+  // slotVisible is the third argument: false means the inline slot is hidden.
+  assert.equal(shouldToast(notice("info", "Robot offline"), status, false), false);
+  assert.equal(shouldToast(notice("warning", "Reconnect it to clean."), status, false), false);
+  assert.equal(shouldToast(notice("warning", "Plan changed"), status, true), false);
+  assert.equal(shouldToast(notice("warning", "Plan changed"), status, false), true);
+  assert.equal(shouldToast(notice("info", "Plan changed"), status, false), true);
+  assert.equal(shouldToast(notice("info", "Plan changed"), status, true), false);
+  assert.equal(shouldToast(notice("warning", "Plan changed"), status, false, "Plan geändert"), true);
+  assert.equal(shouldToast(notice("warning", "Plan changed"), status, false, "Robot offline"), false);
 });
