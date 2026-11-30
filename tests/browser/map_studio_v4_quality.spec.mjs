@@ -1115,8 +1115,8 @@ for (const width of [320, 390, 820, 1280]) {
             .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
           return r * .2126 + g * .7152 + b * .0722;
         };
-        const background = luminance(getComputedStyle(element).backgroundColor);
-        const contrast = [...element.querySelectorAll("strong, small, .ms-row__trail")].map(label => {
+        const background = luminance(getComputedStyle(element.closest(".ms-group")).backgroundColor);
+        const contrast = [...element.querySelectorAll(".ms-row__title, .ms-row__detail, .ms-row__trail")].map(label => {
           const foreground = luminance(getComputedStyle(label).color);
           return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
         });

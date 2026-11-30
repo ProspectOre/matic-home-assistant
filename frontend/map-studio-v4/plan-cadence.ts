@@ -631,8 +631,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   const row = (kind: ScheduleKind, data: ScheduleRow, level: unknown) => {
     const id = `sched-${kind}`;
     const lineId = data.reason || data.status ? `${id}-status` : null;
-    return html`<div class="sched-row">
-      <label class="sched-label" id=${`${id}-label`} for=${id}>${data.label}</label>
+    return html`<div class="ms-row"><div class="ms-row__body sched-body">
+      <label class="ms-row__title" id=${`${id}-label`} for=${id}>${data.label}</label>
       <div class="sched-controls">
         ${level}
         ${stepper({
@@ -654,7 +654,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         : t("v4_cadence_mop_smart_hint", "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum + mop above.")}</small>` : nothing}
       ${data.unverified && draft.id ? html`${resetButton(kind, "ms-btn ms-btn--secondary", `${id}-reset-reason`)}
         ${block ? reasonLine(`${id}-reset-reason`, block, "p") : nothing}` : nothing}
-    </div>`;
+    </div></div>`;
   };
   const levelHeld = held ?? (model.coverage.blocked ? "sched-coverage-status" : null);
   const level = model.joinPending ? nothing : html`<select
@@ -686,8 +686,10 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     ${model.sharedHint ? html`<p class="schedule-note">${withRoom(input.catalogRoom?.sharedCadence?.mopEveryN === 1
       ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. New smart cleaning stays in this plan; use Advanced to join the existing setting.", { room: ROOM_MARK })
       : t("v4_cadence_shared_available", "{room} has a shared schedule, and turning on a row uses it.", { room: ROOM_MARK }), name)}</p>` : nothing}
-    ${row("mop", model.mop, nothing)}
-    ${row("coverage", model.coverage, level)}
+    <div class="ms-group">
+      ${row("mop", model.mop, nothing)}
+      ${row("coverage", model.coverage, level)}
+    </div>
     ${model.legacyCoverage ? html`<button
       type="button"
       class="ms-btn ms-btn--secondary sched-off"

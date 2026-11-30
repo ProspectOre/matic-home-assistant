@@ -3,6 +3,7 @@ import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { controls } from "./controls";
 import { formControls } from "./form-controls";
+import { listStyles } from "./list-styles";
 import { RovingFocusController } from "./roving-focus";
 import { mopControl } from "./mop-control";
 import { icon, iconChevronRight, iconDue, iconMoveDown, iconMoveUp, iconNoticeWarning, iconPlus } from "./icons";
@@ -48,14 +49,8 @@ export class MaticPlanViewsV4 extends LitElement {
     });
   }
 
-  static override styles = [tokens, base, controls, formControls, stepperStyles, css`
+  static override styles = [tokens, base, controls, formControls, listStyles, stepperStyles, css`
 :host { display: block; }
-.plain { display: grid; gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
-.plan-row .ms-row__body { display: grid; gap: 0.125rem; }
-/* Beats controls' .ms-row__body strong; a long name ellipsizes and its chips stay on line 1. */
-.plan-row .plan-title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; }
-.plan-row .plan-title bdi { overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; }
-.plan-row .plan-title .ms-chip { flex: none; }
 .ms-chip--attention { gap: var(--ms-space-1); background: color-mix(in srgb, var(--ms-warning) 14%, var(--ms-surface-sunken)); }
 .ms-chip--attention .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
 /* Line 3 keeps the text colour; the glyph carries the tone. */
@@ -63,63 +58,39 @@ export class MaticPlanViewsV4 extends LitElement {
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; margin: 0; color: var(--ms-text); }
 .line .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
-.plan-row .ms-row__trail:dir(rtl) .ms-icon { scale: -1 1; }
-.empty-card { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-.empty-card h3 { margin: 0; font: var(--ms-t-body); }
-.empty-card p { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-body); }
-.empty-card .ms-btn { justify-self: start; }
 .quiet { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.heading { margin: var(--ms-space-4) 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
-.run-list { display: grid; margin: 0 0 var(--ms-space-3); padding: 0; list-style: none; }
-.run-row { display: flex; gap: var(--ms-space-3); align-items: flex-start; padding-block: var(--ms-space-2); border-block-end: 1px solid var(--ms-line); }
-.run-row:last-child { border-block-end: 0; }
-.run-row[data-break] { margin-block-start: var(--ms-space-3); padding-block-start: var(--ms-space-3); border-block-start: 2px dashed var(--ms-line-strong); }
-.row-lines { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; }
-.row-lines bdi { font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
-.row-lines small { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local, var(--ms-surface-card))); font: var(--ms-t-meta); }
-.row-lines .ms-chip { justify-self: start; }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
 .pin-setting { margin-block-start: var(--ms-space-3); }
 .pin-setting:empty { display: none; }
 .reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.sr-only { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
 /* Edit. */
 .edit { display: grid; gap: var(--ms-space-3); }
 .order { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
 .list-header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ms-space-2); }
-.list-header .heading { margin: 0; }
+.list-header .ms-group-title { margin: 0; }
 .list-header small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.edit-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 0; }
-.edit-row:not([data-selected]) { --ms-local: var(--ms-surface-card); }
-.edit-check { display: grid; place-items: center; inline-size: var(--ms-control); block-size: var(--ms-control); cursor: pointer; }
-.edit-check input { inline-size: 1.2rem; block-size: 1.2rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); cursor: pointer; }
-.edit-disclosure { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
+.edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 .edit-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-d1) var(--ms-ease-out); }
 .edit-disclosure[aria-expanded="true"] > .ms-icon { rotate: 90deg; }
 .edit-disclosure:dir(rtl) > .ms-icon { scale: -1 1; }
 /* scale applies before rotate, so the mirrored chevron turns the other way to point down. */
 .edit-disclosure[aria-expanded="true"]:dir(rtl) > .ms-icon { rotate: -90deg; }
-.edit-name { display: grid; gap: 0.125rem; min-inline-size: 0; padding-inline: var(--ms-space-1); }
-.edit-name small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .edit-moves { display: flex; }
-.relink { display: grid; grid-column: 1 / -1; gap: var(--ms-space-1); padding: 0 var(--ms-space-3) var(--ms-space-3); justify-items: start; }
-.row-expanded { display: grid; grid-column: 1 / -1; gap: var(--ms-space-2); padding: var(--ms-space-3); border-block-start: 1px solid var(--ms-line); }
+.relink { display: grid; flex: 1 0 100%; gap: var(--ms-space-1); padding-block-end: var(--ms-space-3); padding-inline-start: var(--ms-space-4); justify-items: start; }
 .run-end { display: grid; gap: var(--ms-space-2); }
 .run-end > summary { min-block-size: var(--ms-control); align-content: center; font-weight: var(--ms-w-medium); cursor: pointer; }
 .threshold { display: grid; gap: var(--ms-space-1); font: var(--ms-t-body); }
 .threshold input { inline-size: 100%; min-block-size: var(--ms-control-sm); accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .subtle { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-2); }
 /* The Schedule block: the room card is its only border; groups are separated
    by space and a heading. */
 .schedule { display: grid; gap: var(--ms-space-3); min-inline-size: 0; margin-block-start: var(--ms-space-2); }
 .schedule-head { display: flex; align-items: center; gap: var(--ms-space-2); }
 .schedule-head h3 { flex: 1; margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 /* Each row is a label line, a control line and a status line. */
-.sched-row { display: grid; gap: var(--ms-space-1); justify-items: start; min-inline-size: 0; }
-.sched-label { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.sched-body { display: grid; gap: var(--ms-space-1); justify-items: start; min-inline-size: 0; }
 /* Row 2's level select (9 rem) leads and the stepper (170 px) follows on the
    same line when the content is at least 326 px wide, else it wraps below. */
 .sched-controls { display: flex; flex-wrap: wrap; gap: var(--ms-space-3); align-items: center; }
@@ -128,7 +99,7 @@ export class MaticPlanViewsV4 extends LitElement {
 /* Reasons keep the text colour; the glyph carries the tone. */
 .sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
 .sched-reason .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
-.sched-off, .sched-row > .ms-btn { justify-self: start; }
+.sched-off { justify-self: start; }
 /* "More for {room}": the plan tools' menu, anchored to the heading's end. */
 .room-more { position: relative; }
 .room-more .menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 14rem; padding: var(--ms-space-1); }
@@ -149,8 +120,7 @@ export class MaticPlanViewsV4 extends LitElement {
 .schedule-note { margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 /* A selected row is Highlight in forced colors; its open settings return to
    the system's own colours so their text stays readable. */
-@media (forced-colors: active) { .problem { border: 1px solid CanvasText; } .row-expanded { forced-color-adjust: auto; color: CanvasText; background: Canvas; } .edit-row .row-lines small { color: inherit; } }
-@media (max-width: 25rem) { .split { grid-template-columns: 1fr; } }
+@media (forced-colors: active) { .problem { border: 1px solid CanvasText; } }
 `];
 
   static override properties = {
@@ -206,22 +176,22 @@ export class MaticPlanViewsV4 extends LitElement {
     const hint = this.#t("v4_plan_default_hint", "Home Assistant's plan button and plan select run this plan.");
     return html`<li>
       <button
-        class="ms-row ms-row--card plan-row"
+        class="ms-row"
         type="button"
         data-plan-row=${plan.id}
         aria-describedby=${isDefault ? "default-hint" : nothing}
         @click=${() => this.#intent({ type: "select-plan", planId: plan.id })}
       >
         <span class="ms-row__body">
-          <strong class="plan-title"><bdi>${plan.name}</bdi>${isDefault
+          <span class="ms-row__title"><bdi>${plan.name}</bdi>${isDefault
             ? html`<span class="ms-chip ms-chip--selected" title=${hint}>${this.#t("v4_plan_default", "Default")}</span>`
-            : nothing}${plan.enabled ? nothing : html`<span class="ms-chip">${this.#t("v4_paused", "Paused")}</span>`}</strong>
-          <small><bdi dir="auto">${line2}</bdi></small>
+            : nothing}${plan.enabled ? nothing : html`<span class="ms-chip">${this.#t("v4_paused", "Paused")}</span>`}</span>
+          <span class="ms-row__detail"><bdi dir="auto">${line2}</bdi></span>
           ${line3}
         </span>
-        <span class="ms-row__trail">${icon(iconChevronRight)}</span>
+        <span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>
       </button>
-      ${isDefault ? html`<span class="sr-only" id="default-hint">${hint}</span>` : nothing}
+      ${isDefault ? html`<span class="ms-sr-only" id="default-hint">${hint}</span>` : nothing}
     </li>`;
   }
 
@@ -229,19 +199,18 @@ export class MaticPlanViewsV4 extends LitElement {
     const catalog = this.state.resources.plans.value;
     const create = this.#t("v4_create_plan", "Create a plan");
     if (!catalog?.plans.length) {
-      return html`<div class="empty-card">
-        <h3>${this.#t("v4_no_plans", "No plans yet")}</h3>
+      return html`<div class="ms-empty">
         <p>${this.#t("v4_no_plans_hint", "Save a plan to repeat a set of rooms.")}</p>
         <button class="ms-btn ms-btn--primary" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>${create}</button>
       </div>`;
     }
     // The default plan first, then the catalog's order.
     const plans = [...catalog.plans].sort((a, b) => Number(b.id === catalog.selectedPlan) - Number(a.id === catalog.selectedPlan));
-    return html`<ul class="plain">
+    return html`<ul class="ms-group">
       ${plans.map((plan) => this.#planRow(plan, plan.id === catalog.selectedPlan))}
-      <li><button class="ms-row ms-row--card" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>
+      <li><button class="ms-row" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>
         <span class="ms-row__lead">${icon(iconPlus)}</span>
-        <span class="ms-row__body"><strong>${create}</strong></span>
+        <span class="ms-row__body"><span class="ms-row__title">${create}</span></span>
       </button></li>
     </ul>`;
   }
@@ -290,12 +259,12 @@ export class MaticPlanViewsV4 extends LitElement {
 
   /** One Run row: the position in Saved order, the name, its setting, and "Needs attention" on the blocking room. */
   #runRow(name: string, setting: string, position: number | null, options: { readonly part?: number; readonly blocked?: boolean; readonly problem?: string | null } = {}) {
-    return html`<li class="run-row" ?data-break=${options.part !== undefined}>
-      ${options.part === undefined ? nothing : html`<span class="sr-only">${this.#t("v4_part_break", "Part {number} starts here; the robot may stop at the dock first", { number: this.#count(options.part) })}</span>`}
+    return html`<li class="ms-row" ?data-break=${options.part !== undefined}>
+      ${options.part === undefined ? nothing : html`<span class="ms-sr-only">${this.#t("v4_part_break", "Part {number} starts here; the robot may stop at the dock first", { number: this.#count(options.part) })}</span>`}
       ${position === null ? nothing : html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position)}</span>`}
-      <span class="row-lines">
-        <bdi>${name}</bdi>
-        <small>${setting}</small>
+      <span class="ms-row__body">
+        <span class="ms-row__title"><bdi>${name}</bdi></span>
+        <span class="ms-row__detail">${setting}</span>
         ${options.problem ? html`<small class="problem">${options.problem}</small>` : nothing}
         ${options.blocked ? this.#attention() : nothing}
       </span>
@@ -359,7 +328,7 @@ export class MaticPlanViewsV4 extends LitElement {
     return html`
       <p class="summary"><bdi dir="auto">${summary}</bdi></p>
       ${this.#lines(dueLines(this.#t, state.locale, steps))}
-      <h3 class="heading">${paused
+      <h3 class="ms-group-title">${paused
         ? this.#t("v4_plan_rooms_heading", "In this plan")
         : state.resources.entry?.planRunning
           ? this.#t("v4_next_run_after_active", "After this run")
@@ -386,7 +355,7 @@ export class MaticPlanViewsV4 extends LitElement {
           : blocker === "room_missing"
             ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: null })}>${this.#t("v4_edit", "Edit")}</button>`
             : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
-      ${ready && ordered ? html`<ol class="run-list" role="list">${rows}</ol>` : html`<ul class="run-list" role="list">${rows}</ul>`}
+      ${ready && ordered ? html`<ol class="ms-group" role="list">${rows}</ol>` : html`<ul class="ms-group" role="list">${rows}</ul>`}
       ${this.#switch()}
       ${end ? html`<p class="quiet">${end}</p>` : nothing}
       <div class="pin-setting">${homePinSwitch(this.#t, state, { kind: "plan", id: plan.id }, (intent) => this.#intent(intent))}</div>
@@ -516,7 +485,7 @@ export class MaticPlanViewsV4 extends LitElement {
         aria-describedby=${reason ?? nothing}
         @click=${() => { if (!end) this.#move(index, delta, moved, id); }}
       >${icon(delta < 0 ? iconMoveUp : iconMoveDown)}</button>
-      ${end ? html`<span class="sr-only" id=${`${id}-end`}>${at}</span>` : nothing}`;
+      ${end ? html`<span class="ms-sr-only" id=${`${id}-end`}>${at}</span>` : nothing}`;
   }
 
   /**
@@ -535,8 +504,8 @@ export class MaticPlanViewsV4 extends LitElement {
     const relink = missing ? this.#relinkTarget(roomId) : null;
     // While the mop schedule is on, the mode stays Vacuum.
     const modeLocked = Boolean(room?.cadence?.mopEveryN);
-    return html`<li class="ms-row edit-row" data-selected=${room ? "true" : nothing}>
-      <label class="edit-check"><input
+    return html`<li class="ms-row" data-selected=${room ? "true" : nothing}>
+      <label class="ms-check"><input
         type="checkbox"
         .checked=${room !== null}
         aria-label=${this.#t("v4_room_include_named", "Include {room}", { room: name })}
@@ -545,9 +514,9 @@ export class MaticPlanViewsV4 extends LitElement {
         @click=${(event: Event) => { if (held || limited) event.preventDefault(); }}
         @change=${() => this.#intent({ type: "toggle-room", roomId })}
       ></label>
-      ${room && missing ? html`<span class="edit-name row-lines" data-room-missing-row=${roomId}>
-          <bdi>${name}</bdi>
-          <small>${settingLabel(this.#t, room)}</small>
+      ${room && missing ? html`<span class="ms-row__body" data-room-missing-row=${roomId}>
+          <span class="ms-row__title"><bdi>${name}</bdi></span>
+          <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
           <small class="problem" data-room-missing>${this.#missingRoomProblem()}</small>
           ${schedule ? html`<small>${schedule}</small>` : nothing}
         </span>` : room ? html`<button
@@ -561,19 +530,19 @@ export class MaticPlanViewsV4 extends LitElement {
           @click=${() => { if (!held) this.#intent({ type: "set-plan-view", view: "edit", roomId: open ? null : roomId }); }}
         >
           ${ordered ? html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position + 1)}</span>` : nothing}
-          <span class="row-lines">
-            <bdi>${name}</bdi>
-            <small>${settingLabel(this.#t, room)}</small>
+          <span class="ms-row__body">
+            <span class="ms-row__title"><bdi>${name}</bdi></span>
+            <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
             ${schedule ? html`<small>${schedule}</small>` : nothing}
             ${this.#overlapsNoGo("room", roomId) ? html`<small data-zone-overlap>${this.#t("v4_zone_overlap", "Overlaps a no-go zone · Matic skips that part")}</small>` : nothing}
             ${blocked ? this.#attention() : nothing}
           </span>
           ${icon(iconChevronRight)}
-        </button>` : html`<span class="edit-name"><bdi>${name}</bdi></span>`}
+        </button>` : html`<span class="ms-row__body"><span class="ms-row__title"><bdi>${name}</bdi></span></span>`}
       ${room && ordered ? html`<span class="edit-moves">
         ${this.#arrow(roomId, position, name, -1, position === 0, held)}
         ${this.#arrow(roomId, position, name, 1, position === last, held)}
-      </span>` : html`<span></span>`}
+      </span>` : nothing}
       ${relink ? html`<div class="relink">
         <button class="ms-btn ms-btn--secondary" type="button" data-room-relink=${roomId}
           aria-disabled=${gate.disabled} aria-describedby=${gate.described}
@@ -581,8 +550,8 @@ export class MaticPlanViewsV4 extends LitElement {
         >${this.#t("v4_plan_room_relink", "Use the new {room}", { room: relink.name })}</button>
         <small>${this.#t("v4_plan_room_relink_note", "Keeps its settings and schedule. Schedule progress starts over. If its occupancy sensor comes from an area, map the new room to that area in the vacuum's settings.")}</small>
       </div>` : nothing}
-      ${open && room ? html`<div class="row-expanded">
-        <div class="split">
+      ${open && room ? html`<div class="ms-row--expanded">
+        <div class="ms-split">
           <label class="field ms-field">${this.#t("v4_cleaning_system", "Cleaning mode")}
             <select
               class="ms-select"
@@ -710,8 +679,8 @@ export class MaticPlanViewsV4 extends LitElement {
     const problem = this.#areaProblem(area.areaId);
     const problemId = `${key}-problem`;
     const described = [held, problem ? problemId : null].filter(Boolean).join(" ") || nothing;
-    return html`<li class="ms-row edit-row" data-selected="true" data-plan-area=${area.areaId}>
-      <label class="edit-check"><input
+    return html`<li class="ms-row" data-selected="true" data-plan-area=${area.areaId}>
+      <label class="ms-check"><input
         type="checkbox"
         data-area-check=${area.areaId}
         .checked=${true}
@@ -732,9 +701,9 @@ export class MaticPlanViewsV4 extends LitElement {
         @click=${() => { if (!held) this.#intent({ type: "set-plan-view", view: "edit", roomId: open ? null : key }); }}
       >
         ${ordered ? html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position + 1)}</span>` : nothing}
-        <span class="row-lines">
-          <bdi>${name}</bdi>
-          <small>${settingLabel(this.#t, area)}</small>
+        <span class="ms-row__body">
+          <span class="ms-row__title"><bdi>${name}</bdi></span>
+          <span class="ms-row__detail">${settingLabel(this.#t, area)}</span>
           <small>${this.#t("v4_plan_area_every_run", "Custom area · Every run")}</small>
           ${problem ? html`${this.#attention()}
             <small id=${problemId}>${problem}</small>` : nothing}
@@ -745,9 +714,9 @@ export class MaticPlanViewsV4 extends LitElement {
       ${ordered ? html`<span class="edit-moves">
         ${this.#arrow(key, position, name, -1, position === 0, held, true)}
         ${this.#arrow(key, position, name, 1, position === last, held, true)}
-      </span>` : html`<span></span>`}
-      ${open ? html`<div class="row-expanded">
-        <div class="split">
+      </span>` : nothing}
+      ${open ? html`<div class="ms-row--expanded">
+        <div class="ms-split">
           <label class="field ms-field">${this.#t("v4_cleaning_system", "Cleaning mode")}
             <select
               class="ms-select"
@@ -795,16 +764,16 @@ export class MaticPlanViewsV4 extends LitElement {
       && !draft.areas.some((candidate) => candidate.areaId === area.id));
     const atLimit = draft.areas.length >= MAX_PLAN_AREAS;
     return html`
-      <h3 class="heading" id="edit-areas">${this.#t("v4_plan_areas_heading", "Custom areas")}</h3>
+      <h3 class="ms-group-title" id="edit-areas">${this.#t("v4_plan_areas_heading", "Custom areas")}</h3>
       <p class="quiet">${choices.length
         ? this.#t("v4_plan_areas_add_hint", "Choose a custom area to clean it every time this plan runs.")
         : this.#t("v4_plan_areas_none", "No other custom areas are ready to add. Draw or redraw one in Your areas.")}</p>
       ${atLimit ? html`<p class="reason" id="area-limit">${this.#t("v4_plan_area_limit", "Can't add more custom areas until you remove one; a plan holds up to {limit}.", {
         limit: this.#count(MAX_PLAN_AREAS),
       })}</p>` : nothing}
-      ${choices.length ? html`<ul class="plain" role="list" aria-labelledby="edit-areas">
-        ${repeat(choices, (area) => area.id, (area) => html`<li class="ms-row edit-row">
-          <label class="edit-check"><input
+      ${choices.length ? html`<ul class="ms-group" role="list" aria-labelledby="edit-areas">
+        ${repeat(choices, (area) => area.id, (area) => html`<li class="ms-row">
+          <label class="ms-check"><input
             type="checkbox"
             data-area-add=${area.id}
             .checked=${false}
@@ -814,8 +783,10 @@ export class MaticPlanViewsV4 extends LitElement {
             @click=${(event: Event) => { if (held || atLimit) event.preventDefault(); }}
             @change=${() => this.#toggleArea(area.id, area)}
           ></label>
-          <span class="edit-name"><bdi>${area.name}</bdi><small>${settingLabel(this.#t, area)}</small></span>
-          <span></span>
+          <span class="ms-row__body">
+            <span class="ms-row__title"><bdi>${area.name}</bdi></span>
+            <span class="ms-row__detail">${settingLabel(this.#t, area)}</span>
+          </span>
         </li>`)}
       </ul>` : nothing}
     `;
@@ -883,7 +854,7 @@ export class MaticPlanViewsV4 extends LitElement {
         this.#t("v4_plan_hold_occupied_hint", "Leave out a room while an occupancy or presence sensor in its Home Assistant area is on. It stays first in line for the next run."),
         draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
       <div class="list-header">
-        <h3 class="heading" id="edit-rooms">${areas
+        <h3 class="ms-group-title" id="edit-rooms">${areas
           ? this.#t("v4_plan_steps_heading", "Rooms and custom areas")
           : this.#t("v4_rooms_heading", "Rooms")}</h3>
         <small><bdi dir="auto">${areas
@@ -896,13 +867,13 @@ export class MaticPlanViewsV4 extends LitElement {
       ${atLimit ? html`<p class="reason" id="room-limit">${this.#t("v4_plan_room_limit", "Can't add more rooms until you remove one; a plan holds up to {limit}.", {
         limit: this.#count(MAX_ROOM_SEQUENCE_SIZE),
       })}</p>` : nothing}
-      <ul class="plain" role="list" aria-labelledby="edit-rooms">
+      <ul class="ms-group" role="list" aria-labelledby="edit-rooms">
         ${repeat(rows, (row) => row.key, (row) => row.area
           ? this.#areaRow(row.area, row.position, last, ordered, held)
           : this.#editRow(row.key, nameOf(row.key), row.room, row.index, row.position, last, ordered, atLimit, held))}
       </ul>
       ${this.#areaChoices(held)}
-      <span class="sr-only" role="status">${this._moved}</span>
+      <span class="ms-sr-only" role="status">${this._moved}</span>
       <details class="run-end">
         <summary>${this.#t("v4_run_end_options", "When a run ends")}</summary>
         ${this.#endSwitch("return-dock", this.#t("v4_plan_return_to_dock", "Return to the dock when finished"), null, draft.returnToBase, held,

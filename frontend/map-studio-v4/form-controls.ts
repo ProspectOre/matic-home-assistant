@@ -1,12 +1,17 @@
 import { css } from "lit";
 import { switchStyles } from "./switch-styles";
 
-// The switch row and the labelled field: workflow controls, so the lazy
+// The switch row, the checkbox and the labelled field: workflow controls, so the lazy
 // views carry them and startup does not. The select skin lives in controls.ts
 // because the shell's robot and floor selects need it at startup.
 export const formControls = css`
 ${switchStyles}
 .ms-field { display: grid; gap: var(--ms-space-1); color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
+.ms-check { display: flex; gap: var(--ms-space-3); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-3); cursor: pointer; }
+.ms-check input { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); cursor: pointer; }
+.ms-check input[aria-disabled="true"] { cursor: not-allowed; }
+/* A held row reads in the disabled colour, as a demoted card does. */
+.ms-check:has(input[aria-disabled="true"]) :is(bdi, small) { color: var(--ms-text-disabled); }
 /* .ms-range: 44 px tall, no UA margin (MS-RESP-09), the indicator colour. */
 .ms-range { display: block; inline-size: 100%; min-block-size: var(--ms-control); margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-range:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }

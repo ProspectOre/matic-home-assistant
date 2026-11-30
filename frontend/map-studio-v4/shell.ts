@@ -1349,7 +1349,7 @@ export class MaticMapShellV4 extends LitElement {
       : "";
     return html`
       ${description ? html`<p class="panel-description" id=${state.workflow === "none" ? "home-reason" : nothing}>${description}</p>` : nothing}
-      ${heldReason ? html`<span class="sr-only" id="home-reason">${heldReason}</span>` : nothing}
+      ${heldReason ? html`<span class="ms-sr-only" id="home-reason">${heldReason}</span>` : nothing}
       ${this.#workflowBody(state, narrow)}
     `;
   }
@@ -1484,8 +1484,8 @@ export class MaticMapShellV4 extends LitElement {
     // A modal dialog makes everything outside it inert, which would silence
     // the regions, so they render inside the open dialog instead (once).
     const moving = Boolean(dialog) !== this.#liveInDialog;
-    const live = html`<div class="sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : this._polite}</div>
-        <div class="sr-only" role="alert" aria-atomic="true">${moving ? "" : this._alert}</div>`;
+    const live = html`<div class="ms-sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : this._polite}</div>
+        <div class="ms-sr-only" role="alert" aria-atomic="true">${moving ? "" : this._alert}</div>`;
     const toast = this._toast && shouldToast(this._toast, status, !state.fullMap && !(narrow && this.#sheet.detent === "peek"),
       this.#t(this._toast.key, this._toast.fallback, this._toast.placeholders)) ? this._toast : null;
     return html`

@@ -1,0 +1,36 @@
+import { css } from "lit";
+
+// Inset groups and the one list row. Startup renders only the Home shortcut
+// tiles (.ms-row--card, controls.ts), so the group, the row's slots and the
+// empty state ship with the lazy views that adopt them.
+export const listStyles = css`
+.ms-group { --ms-local: var(--ms-surface-card); margin: 0; padding: 0; list-style: none; border-radius: var(--ms-radius-md); background: var(--ms-local); }
+.ms-group > * { --ms-row-inset: var(--ms-space-4); position: relative; }
+.ms-group > :has(.ms-row__lead, .ms-check) { --ms-row-inset: calc(var(--ms-icon) + var(--ms-space-4) * 2); }
+.ms-group > * + *::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: var(--ms-row-inset) 0; border-block-start: 1px solid var(--ms-line); pointer-events: none; }
+.ms-group > [data-break]::before { inset-inline-start: 0; border-block-start: 2px dashed var(--ms-line-strong); }
+.ms-group > .ms-row, .ms-group > li > .ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); }
+.ms-group > .ms-row { flex-wrap: wrap; }
+.ms-group > .ms-row:not(button) { cursor: default; }
+.ms-group > .ms-row:has(> .ms-check) { padding-inline-start: 0; }
+.ms-group-title { margin: var(--ms-space-4) var(--ms-space-3) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.ms-row .ms-chip { flex: none; }
+.ms-row__title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.ms-row__title bdi { overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; }
+.edit-disclosure .ms-row__title bdi { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.ms-row__detail { overflow: hidden; margin-block-start: 0.125rem; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font: var(--ms-t-meta); text-overflow: ellipsis; white-space: nowrap; }
+.ms-row__body > .ms-chip { margin-block-start: var(--ms-space-1); }
+.ms-row__value { flex: none; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.ms-row--expanded { display: grid; flex: 1 0 100%; gap: var(--ms-space-2); min-inline-size: 0; margin-inline-end: calc(var(--ms-space-4) * -1); padding: var(--ms-space-2) var(--ms-space-2) var(--ms-space-3); }
+.ms-row--expanded .ms-group { --ms-local: var(--ms-surface-sunken); }
+.ms-row--expanded .ms-group > .ms-row { padding-inline: var(--ms-space-2); }
+.ms-empty { display: grid; gap: var(--ms-space-3); justify-items: start; }
+.ms-empty p { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-body); }
+.ms-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-2); }
+@media (max-width: 25rem) { .ms-split { grid-template-columns: 1fr; } }
+@media (forced-colors: active) {
+.ms-group > * + *::before { border-block-start-color: ButtonBorder; }
+.ms-row--expanded { forced-color-adjust: auto; color: CanvasText; background: Canvas; }
+.ms-group [data-selected] .ms-row__detail { color: inherit; }
+}
+`;

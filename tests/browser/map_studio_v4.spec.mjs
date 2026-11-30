@@ -830,7 +830,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     // Run: server order, one setting string per row, due lines
     // above, `v4_room_parts` and a named divider at each boundary.
-    const rows = gallery.locator(".run-list > li");
+    const rows = gallery.locator(".ms-group > li");
     await expect(rows).toHaveText([
       "Living room Vacuum + mop · Heavy duty",
       "Part 2 starts here; the robot may stop at the dock first Rug Vacuum · Quick",
@@ -1189,24 +1189,24 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(rows).toHaveCount(3);
     expect(await rows.evaluateAll((items) => items.map((item) => item.dataset.planRow))).toEqual(["daily", "weekend", "guest"]);
     const daily = gallery.getByRole("button", { name: /^Daily clean/ });
-    await expect(daily.locator("strong bdi")).toHaveText("Daily clean");
-    await expect(daily.locator("strong .ms-chip")).toHaveText("Default");
-    await expect(daily.locator("strong .ms-chip")).toHaveAttribute("title", "Home Assistant's plan button and plan select run this plan.");
+    await expect(daily.locator(".ms-row__title bdi")).toHaveText("Daily clean");
+    await expect(daily.locator(".ms-row__title .ms-chip")).toHaveText("Default");
+    await expect(daily.locator(".ms-row__title .ms-chip")).toHaveAttribute("title", "Home Assistant's plan button and plan select run this plan.");
     await expect(daily).toHaveAccessibleDescription("Home Assistant's plan button and plan select run this plan.");
-    await expect(daily.locator("small")).toHaveText("3 rooms · Smart Order");
+    await expect(daily.locator(".ms-row__detail")).toHaveText("3 rooms · Smart Order");
     // Intl.ListFormat joins the rooms that share a due kind.
     await expect(daily.locator(".line")).toHaveText(["Mop due in Kitchen and Living room", "Optimal vacuum due in Kitchen"]);
     const weekend = gallery.getByRole("button", { name: /^Weekend refresh/ });
     await expect(weekend.locator(".ms-chip")).toHaveCount(0);
-    await expect(weekend.locator("small")).toHaveText("2 rooms · Top to bottom, as listed");
+    await expect(weekend.locator(".ms-row__detail")).toHaveText("2 rooms · Top to bottom, as listed");
     await expect(weekend.locator(".line")).toHaveText("Needs attention before it can run");
     // Line 3 is one size whatever it says (--ms-t-meta).
     const size = (row) => row.locator(".line").first().evaluate((element) => getComputedStyle(element).fontSize);
     expect(await size(weekend)).toBe(await size(daily));
     await expect(weekend).toHaveAccessibleDescription("");
     const paused = gallery.getByRole("button", { name: /^Guest prep/ });
-    await expect(paused.locator("strong .ms-chip")).toHaveText("Paused");
-    await expect(paused.locator("small")).toHaveText("1 room · Smart Order");
+    await expect(paused.locator(".ms-row__title .ms-chip")).toHaveText("Paused");
+    await expect(paused.locator(".ms-row__detail")).toHaveText("1 room · Smart Order");
     await expect(paused.locator(".line")).toHaveCount(0);
     const items = gallery.locator("matic-map-plan-views-v4 li");
     await expect(items.last().getByRole("button")).toHaveText("Create a plan");
@@ -1225,10 +1225,10 @@ test.describe("Map Studio v0.4 foundation", () => {
         element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...value, plans } } } });
       });
       const row = gallery.locator('[data-plan-row="daily"]');
-      await expect(row.locator(".plan-title bdi")).toHaveText(/^A very long plan name/);
+      await expect(row.locator(".ms-row__title bdi")).toHaveText(/^A very long plan name/);
       const layout = await row.evaluate((button) => {
-        const bdi = button.querySelector(".plan-title bdi");
-        const chip = button.querySelector(".plan-title .ms-chip");
+        const bdi = button.querySelector(".ms-row__title bdi");
+        const chip = button.querySelector(".ms-row__title .ms-chip");
         const body = button.querySelector(".ms-row__body").getBoundingClientRect();
         const name = bdi.getBoundingClientRect();
         const chipBox = chip.getBoundingClientRect();
@@ -1267,7 +1267,6 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans,
         value: { ...state.resources.plans.value, plans: [], selectedPlan: null } } } });
     });
-    await expect(gallery.getByRole("heading", { level: 3, name: "No plans yet" })).toBeVisible();
     await expect(gallery.getByText("Save a plan to repeat a set of rooms.", { exact: true })).toBeVisible();
     // The card stands alone: no "Tap a plan" description above it.
     await expect(gallery.getByText("Tap a plan to see its next run.")).toHaveCount(0);
@@ -1326,8 +1325,8 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect(gallery.getByRole("heading", { name: "Next run", level: 3 })).toBeVisible();
       await expect(gallery.getByText("Smart Order cleans the rooms and areas that have waited longest first, checking again each time.", { exact: true })).toBeVisible();
       // Smart Order: an unnumbered list, one setting string per row.
-      await expect(gallery.locator("ol.run-list")).toHaveCount(0);
-      const rows = gallery.locator("ul.run-list > li");
+      await expect(gallery.locator("ol.ms-group")).toHaveCount(0);
+      const rows = gallery.locator("ul.ms-group > li");
       await expect(rows).toHaveText(["Kitchen Vacuum · Optimal", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
       await expect(rows.locator(".ms-chip.ms-num")).toHaveCount(0);
       const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
@@ -1341,14 +1340,14 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("Run numbers Saved order and marks each part break", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-ordered" });
-    await expect(gallery.locator("ol.run-list > li")).toHaveText(["1 Office Vacuum · Optimal", "2 Kitchen Vacuum · Optimal", "3 Living room Vacuum · Optimal"]);
+    await expect(gallery.locator("ol.ms-group > li")).toHaveText(["1 Office Vacuum · Optimal", "2 Kitchen Vacuum · Optimal", "3 Living room Vacuum · Optimal"]);
     await expect(gallery.getByText("Smart Order cleans the rooms and areas that have waited longest first, checking again each time.")).toHaveCount(0);
 
     await gallery.evaluate((element) => element.setScenario("plan-run-areas"));
     await settleWorkspace(gallery);
     await expect(gallery.getByText("The robot cleans in 4 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
     await expect(gallery.getByText("Mop due in Kitchen", { exact: true })).toBeVisible();
-    const rows = gallery.locator("ol.run-list > li");
+    const rows = gallery.locator("ol.ms-group > li");
     await expect(rows).toHaveText([
       "1 Kitchen Vacuum + mop · Optimal",
       "Part 2 starts here; the robot may stop at the dock first 2 Entryway Vacuum · Optimal",
@@ -1356,7 +1355,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       "4 Office Vacuum · Optimal",
       "Part 4 starts here; the robot may stop at the dock first 5 Under the dining table Mop",
     ]);
-    await expect(gallery.locator(".run-row[data-break]")).toHaveCount(3);
+    await expect(gallery.locator(".ms-group > [data-break]")).toHaveCount(3);
   });
 
   test("Run lists custom areas in their place and counts them apart from rooms", async ({ page }) => {
@@ -1374,7 +1373,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
     await preview([rug, kitchen, hall], [1, 2]);
     // Boundaries count every step, so each switch between a room and an area starts a part.
-    await expect(gallery.locator("ol.run-list > li")).toHaveText([
+    await expect(gallery.locator("ol.ms-group > li")).toHaveText([
       "1 Rug Mop",
       "Part 2 starts here; the robot may stop at the dock first 2 Kitchen Vacuum · Optimal",
       "Part 3 starts here; the robot may stop at the dock first 3 Hall runner Vacuum · Optimal",
@@ -1385,7 +1384,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toBeEnabled();
 
     await preview([rug], []);
-    await expect(gallery.locator("ol.run-list > li")).toHaveText(["1 Rug Mop"]);
+    await expect(gallery.locator("ol.ms-group > li")).toHaveText(["1 Rug Mop"]);
     await expect(gallery.getByText("1 custom area", { exact: true })).toBeVisible();
     await expect(gallery.getByText("0 rooms", { exact: true })).toHaveCount(0);
   });
@@ -1394,7 +1393,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "plan-run-paused" });
     await expect(gallery.getByText("3 rooms", { exact: true })).toBeVisible();
     await expect(gallery.getByRole("heading", { name: "In this plan", level: 3 })).toBeVisible();
-    await expect(gallery.locator("ul.run-list > li")).toHaveText(["Kitchen Vacuum · Optimal", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
+    await expect(gallery.locator("ul.ms-group > li")).toHaveText(["Kitchen Vacuum · Optimal", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
     await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveAttribute("aria-checked", "false");
     await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
     await expect(gallery.locator(".problem")).toHaveCount(0);
@@ -1418,7 +1417,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
     await expect(gallery.getByText("3 rooms · 1 custom area", { exact: true })).toBeVisible();
     // An area Map Studio can't read is left out rather than shown wrong.
-    await expect(gallery.locator("ul.run-list > li")).toHaveText(["Kitchen Vacuum · Optimal", "Rug Mop", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
+    await expect(gallery.locator("ul.ms-group > li")).toHaveText(["Kitchen Vacuum · Optimal", "Rug Mop", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
     await gallery.getByRole("button", { name: /^Edit / }).click();
     // Edit lists the area in its place among the rooms, and leaves out the one it can't read.
     await expect(gallery.getByRole("list", { name: "Rooms and custom areas", exact: true }).getByRole("button", { name: /^Settings for / }))
@@ -1430,7 +1429,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("a room that blocks the run says Needs attention, and Review opens it in Edit", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-run-blocked" });
-    const rows = gallery.locator("ul.run-list > li");
+    const rows = gallery.locator("ul.ms-group > li");
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(1)).toContainText("Needs attention");
     await expect(gallery.getByText("Needs attention", { exact: true })).toHaveCount(1);
@@ -1593,7 +1592,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         areas: { ...state.resources.areas, value: { ...state.resources.areas.value, areas } },
       } });
     });
-    const affected = gallery.locator(".run-row").filter({ hasText: "Entryway" });
+    const affected = gallery.getByRole("listitem").filter({ hasText: "Entryway" });
     await expect(affected).toContainText("Map changed · Check it before cleaning");
     await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true })).toBeDisabled();
     await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
@@ -1605,7 +1604,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         command: phase === "saving" ? "pending" : "idle",
         pendingAction: phase === "saving" ? "save-plan" : null,
       }), { state: blockedState, phase });
-      await expect(gallery.locator(".run-row .problem"), phase).toHaveCount(0);
+      await expect(gallery.getByRole("listitem").locator(".problem"), phase).toHaveCount(0);
     }
     await gallery.evaluate((element, state) => element.replaceWorkspaceState(state), blockedState);
     await expect(affected).toContainText("Map changed · Check it before cleaning");
@@ -2551,9 +2550,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect(visibleGallery.locator(".status-copy strong")).toHaveText("Locating");
       if (!retained) {
         await expect(visibleGallery.locator("[data-notice-slot]")).toContainText("Showing the saved map from");
-        await expect(visibleGallery.locator(".root > .sr-only[aria-live=polite]")).toContainText("Showing the saved map from");
+        await expect(visibleGallery.locator(".root > .ms-sr-only[aria-live=polite]")).toContainText("Showing the saved map from");
       } else {
-        await expect(visibleGallery.locator(".root > .sr-only[aria-live=polite]")).toContainText("Locating");
+        await expect(visibleGallery.locator(".root > .ms-sr-only[aria-live=polite]")).toContainText("Locating");
       }
       await expect(visibleGallery.locator("matic-map-canvas-v4 .scene-window")).toHaveAttribute("aria-label", /Saved read-only map/);
 
@@ -5024,7 +5023,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // ends, plus a live region that announces the detent that was reached.
     const showMore = gallery.getByRole("button", { name: "Expand panel" });
     const showLess = gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true });
-    const live = gallery.locator(".root > .sr-only[aria-live=polite]");
+    const live = gallery.locator(".root > .ms-sr-only[aria-live=polite]");
 
     await expect(sheet).toHaveAttribute("data-detent", "half");
     await expect(gallery.getByRole("banner").getByText("Docked", { exact: true })).toHaveCount(0);
@@ -5511,7 +5510,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       expect(rooms).toBe(3);
       const settings = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
       await expect(settings.getByText(line, { exact: true })).toBeVisible();
-      await expect(gallery.getByRole("button", { name: /^Settings for / }).nth(1).locator("small")).toHaveCount(1);
+      await expect(gallery.getByRole("button", { name: /^Settings for / }).nth(1).locator(".ms-row__detail")).toHaveCount(1);
     });
   }
 
@@ -5665,7 +5664,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       // Every control sits inside the room card, at least 44 px, with no sideways scroll.
       const layout = await cadence.evaluate((settings) => {
         const bounds = settings.getBoundingClientRect();
-        const fields = [...settings.querySelectorAll(".ms-stepper button, .ms-stepper input, .sched-row select")].map((control) => {
+        const fields = [...settings.querySelectorAll(".ms-stepper button, .ms-stepper input, .sched-body select")].map((control) => {
           const rect = control.getBoundingClientRect();
           return { width: rect.width, height: rect.height, left: rect.left, right: rect.right };
         });
@@ -6405,7 +6404,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // The canvas chip carries no live role; the shell's polite region announces
     // the status title change.
     await expect(gallery.locator("matic-map-canvas-v4 .map-message")).toContainText("Locating");
-    await expect(gallery.locator(".root > .sr-only[aria-live=polite]")).toHaveText("Locating");
+    await expect(gallery.locator(".root > .ms-sr-only[aria-live=polite]")).toHaveText("Locating");
     // Locating has no footer button; the sheet body gives
     // the reason once, under the heading, and the held cards point at it.
     await expect(gallery.getByRole("button", { name: "Finding the map" })).toHaveCount(0);
@@ -6753,7 +6752,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   for (const translated of [false, true]) {
     for (const [scenario, selector, dialog] of [
       ["home-shortcuts", '[data-launcher^="run:plan:"] small'],
-      ["plans", "[data-plan-row] small"],
+      ["plans", "[data-plan-row] .ms-row__detail"],
       ["plan-saved-intelligent", ".summary"],
       ["plan-edit-ordered", ".list-header small"],
       ["plan-dirty", "#dialog-title", "discardDraft"],

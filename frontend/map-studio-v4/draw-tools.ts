@@ -83,7 +83,7 @@ export const renderDrawTools = (
         title=${handlers.t("v4_brush_button", "Brush width, {brush}. Opens brush settings.", { brush })}
         @click=${handlers.openBrush}
       >${icon(iconBrush)}<span class="ms-btn__label">${handlers.t("v4_brush", "Brush · {brush}", { brush })}</span></button>` : nothing}
-      ${held ? html`<p class="sr-only" id="draw-held-reason">${held}</p>` : nothing}
+      ${held ? html`<p class="ms-sr-only" id="draw-held-reason">${held}</p>` : nothing}
     </div>
   `;
 };

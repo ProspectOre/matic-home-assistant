@@ -556,7 +556,7 @@ test("@safety errors announce through the alert region and other tones through t
       alert: alert && {
         live: alert.getAttribute("aria-live"),
         atomic: alert.getAttribute("aria-atomic"),
-        srOnly: alert.classList.contains("sr-only"),
+        srOnly: alert.classList.contains("ms-sr-only"),
       },
     };
   }, GALLERY_TAG);

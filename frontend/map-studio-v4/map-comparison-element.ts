@@ -411,7 +411,7 @@ export class MaticMapComparisonV4 extends LitElement {
         </div>
         <p>${this.#t("v4_comparison_unknown_explainer", "Only map cells observed in both saved maps are counted. Unknown cells may have changed.")}</p>
       </section>` : nothing}
-      ${this.#pairRecords ? html`<p class="sr-only">${this.#t("v4_comparison_compared_with", "{first} compared with {second}", {
+      ${this.#pairRecords ? html`<p class="ms-sr-only">${this.#t("v4_comparison_compared_with", "{first} compared with {second}", {
         first: labels[0]!, second: labels[1]!,
       })}</p>` : nothing}
     </section>`;

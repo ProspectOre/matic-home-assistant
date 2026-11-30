@@ -262,7 +262,7 @@ test.describe("plan Edit with custom areas", () => {
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).planView).toBe("run");
     expect(await runOrder(page)).toEqual(["room-a", "area:entryway", "room-b", "room-c", "area:dining"]);
-    await expect(gallery.locator("ol.run-list > li")).toHaveCount(5);
+    await expect(gallery.locator("ol.ms-group > li")).toHaveCount(5);
   });
 
   for (const [scenario, open] of [["plan-edit-areas", "Entryway"], ["plan-edit-area-stale", "Porch mat"], ["plan-edit-ordered", null]]) {
@@ -288,8 +288,8 @@ test.describe("Run and home with custom areas", () => {
   test("Run lists rooms and areas in their places, a part each", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-run-areas" });
     await expect(gallery.getByText("3 rooms · 2 custom areas", { exact: true })).toBeVisible();
-    await expect(gallery.locator("ol.run-list > li bdi")).toHaveText(["Kitchen", "Entryway", "Living room", "Office", "Under the dining table"]);
-    await expect(gallery.locator("ol.run-list > li[data-break]")).toHaveCount(3);
+    await expect(gallery.locator("ol.ms-group > li bdi")).toHaveText(["Kitchen", "Entryway", "Living room", "Office", "Under the dining table"]);
+    await expect(gallery.locator("ol.ms-group > li[data-break]")).toHaveCount(3);
     await expect(gallery.getByText("The robot cleans in 4 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
   });
 
@@ -315,9 +315,9 @@ test.describe("Run and home with custom areas", () => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-areas-rotation" });
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), planView: "run" }));
     await settleWorkspace(gallery);
-    await expect(gallery.locator("ul.run-list > li bdi")).toHaveText(["Under the dining table", "Office", "Entryway", "Living room", "Kitchen"]);
+    await expect(gallery.locator("ul.ms-group > li bdi")).toHaveText(["Under the dining table", "Office", "Entryway", "Living room", "Kitchen"]);
     await expect(gallery.getByText("Smart Order cleans the rooms and areas that have waited longest first, checking again each time.", { exact: true })).toBeVisible();
-    await expect(gallery.locator("ul.run-list > li[data-break]")).toHaveCount(3);
+    await expect(gallery.locator("ul.ms-group > li[data-break]")).toHaveCount(3);
   });
 
   test("a plan of areas alone lists them and no rooms", async ({ page }) => {
@@ -325,7 +325,7 @@ test.describe("Run and home with custom areas", () => {
     await expect(gallery.getByText("2 custom areas", { exact: true })).toBeVisible();
     await expect(gallery.getByText("0 rooms", { exact: true })).toHaveCount(0);
     await expect(gallery.getByText("The robot cleans in 2 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
-    await expect(gallery.locator("ol.run-list > li bdi")).toHaveText(["Entryway", "Under the dining table"]);
+    await expect(gallery.locator("ol.ms-group > li bdi")).toHaveText(["Entryway", "Under the dining table"]);
   });
 
   test("a home shortcut for a plan with areas counts them", async ({ page }) => {

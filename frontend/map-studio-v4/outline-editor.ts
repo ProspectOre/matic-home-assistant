@@ -307,7 +307,7 @@ export class OutlineEditor {
             @click=${() => this.#insert(i)}>+</button>` : nothing;
         })}
         <div class="zone-help" data-map-control>
-          <span id="zone-handle-help" class="sr-only">${this.#t("v4_zone_point_help", "Drag or edit the X and Y fields to move. Arrow keys adjust; Delete removes.")}</span>
+          <span id="zone-handle-help" class="ms-sr-only">${this.#t("v4_zone_point_help", "Drag or edit the X and Y fields to move. Arrow keys adjust; Delete removes.")}</span>
           ${selected !== null ? html`
             <div class="zone-point-actions ms-surface" role="group" aria-label=${this.#t("v4_zone_point_number", "Point {number}", { number: selected + 1 })}>
               <span class="zone-selection">${this.#t("v4_zone_point_number", "Point {number}", { number: selected + 1 })}</span>

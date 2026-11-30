@@ -237,18 +237,7 @@ export class MaticMapCanvasV4 extends LitElement {
     .renderer-status .problem .ms-btn { justify-self: start; text-decoration: none; }
 
 
-    .sr-only {
-      position: absolute;
-      overflow: hidden;
-      inline-size: 1px;
-      block-size: 1px;
-      margin: -1px;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
-    }
-
-/* Four labelled buttons span most of the map at desktop width; icons with tooltips keep the rail a narrow column. */
-.map-tools .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
+/* The rail shows icons with tooltips; the labels stay for screen readers (.ms-sr-only). */
 @container (max-width: 29rem) {
 .map-tools button { padding-inline: 0; inline-size: var(--ms-control); }
 }
@@ -713,7 +702,7 @@ export class MaticMapCanvasV4 extends LitElement {
       <div class="map-rail" data-map-control>
         ${saved ? html`
           <div class="ms-chip ms-surface--floating">
-            <span class="sr-only">${this.#t("v4_history_chip_label", "Saved map, read only, {date}, {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
+            <span class="ms-sr-only">${this.#t("v4_history_chip_label", "Saved map, read only, {date}, {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
             <span aria-hidden="true">${this.#t("v4_saved_map", "Saved map")} · ${this.#t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
           </div>
         ` : nothing}
@@ -778,7 +767,7 @@ export class MaticMapCanvasV4 extends LitElement {
                   this.#intent({ type: "fit-map" });
                 }}
                 title=${this.#t("v4_fit_map", "Fit map")}
-              >${icon(iconFit)}<span class="ms-btn__label">${this.#t("v4_fit_map", "Fit map")}</span></button>
+              >${icon(iconFit)}<span class="ms-btn__label ms-sr-only">${this.#t("v4_fit_map", "Fit map")}</span></button>
               ${showView ? this.#renderer?.layers?.layerToggles({ state, intent: (intent) => this.#intent(intent),
                 t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders) }) ?? nothing : nothing}
           </div>
@@ -790,7 +779,7 @@ export class MaticMapCanvasV4 extends LitElement {
                 aria-pressed=${String(state.labelsVisible)}
                 @click=${() => this.#intent({ type: "toggle-labels" })}
                 title=${this.#t("v4_room_names", "Room names")}
-              >${icon(iconRoomNames)}<span class="ms-btn__label">${this.#t("v4_room_names", "Room names")}</span></button>
+              >${icon(iconRoomNames)}<span class="ms-btn__label ms-sr-only">${this.#t("v4_room_names", "Room names")}</span></button>
               ` : nothing}
               <button
                 class="ms-btn ms-btn--icon"
@@ -891,7 +880,7 @@ export class MaticMapCanvasV4 extends LitElement {
           <div class="map-message ms-surface ms-surface--floating"><strong>${message}</strong></div>
         ` : nothing}
         ${this.#rendererStatus(showScene)}
-        <div class="sr-only" aria-live="polite" aria-atomic="true">
+        <div class="ms-sr-only" aria-live="polite" aria-atomic="true">
           ${description}
         </div>
       </section>

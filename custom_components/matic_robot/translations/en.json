@@ -413,7 +413,6 @@
     "v4_back_to_plans": "Back to plans",
     "v4_back_to_area": "Back to {name}",
     "v4_create_plan": "Create a plan",
-    "v4_no_plans": "No plans yet",
     "v4_plan_row_rotation": "{count} rooms · Smart Order",
     "v4_plan_row_rotation_one": "1 room · Smart Order",
     "v4_plan_row_ordered": "{count} rooms · Top to bottom, as listed",

@@ -142,11 +142,6 @@ export class MaticRoomsViewV4 extends LitElement {
 .room-list { display: grid; gap: var(--ms-space-2); }
 .room-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 0; --ms-local: var(--ms-surface-card); }
 .room-row:has(.ms-check :checked) { --ms-local: color-mix(in srgb, var(--ms-accent) 10%, var(--ms-surface-sunken)); border-color: var(--ms-resolved-indicator, var(--ms-accent)); }
-.ms-check { display: flex; gap: var(--ms-space-3); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-3); cursor: pointer; }
-.ms-check input { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); cursor: pointer; }
-.ms-check input[aria-disabled="true"] { cursor: not-allowed; }
-/* A held row reads in the disabled colour, as a demoted card does. */
-.ms-check:has(input[aria-disabled="true"]) :is(bdi, small) { color: var(--ms-text-disabled); }
 .row-lines { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; }
 .row-lines bdi { overflow: hidden; font-weight: var(--ms-w-medium); text-overflow: ellipsis; white-space: nowrap; }
 .row-lines small { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font: var(--ms-t-meta); }

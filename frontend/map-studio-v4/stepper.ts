@@ -105,7 +105,7 @@ export const stepper = (o: StepperOptions): TemplateResult => {
       aria-describedby=${[reason ? endId : null, o.heldBy].filter(Boolean).join(" ") || nothing}
       title=${reason ?? nothing}
       @click=${() => { if (!reason && !held) o.commit(stepInterval(value, delta, minimum)); }}
-    >${icon(delta < 0 ? iconMinus : iconPlus)}${reason ? html`<span class="sr-only" id=${endId}>${reason}</span>` : nothing}</button>`;
+    >${icon(delta < 0 ? iconMinus : iconPlus)}${reason ? html`<span class="ms-sr-only" id=${endId}>${reason}</span>` : nothing}</button>`;
   };
   return html`<span class="ms-stepper">${end(-1)}${field}${end(1)}</span>`;
 };

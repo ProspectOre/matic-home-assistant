@@ -48,7 +48,7 @@ const rows = async (dialog) => {
 
 test("screen-reader-only map text stays clipped and skip links reveal on focus", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "ready" });
-  const liveRegion = gallery.locator('.root > .sr-only[aria-live="polite"]');
+  const liveRegion = gallery.locator('.root > .ms-sr-only[aria-live="polite"]');
   await expect(liveRegion).toHaveAttribute("aria-atomic", "true");
   const clipped = await liveRegion.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -59,7 +59,7 @@ test("screen-reader-only map text stays clipped and skip links reveal on focus",
     clipPath: "inset(50%)", whiteSpace: "nowrap" });
   const shellClipped = await gallery.evaluate((element) => {
     const region = element.shadowRoot?.querySelector("matic-map-shell-v4")?.shadowRoot
-      ?.querySelector('.root > .sr-only[aria-live="polite"]');
+      ?.querySelector('.root > .ms-sr-only[aria-live="polite"]');
     if (!region) return null;
     const style = getComputedStyle(region);
     return { position: style.position, width: style.inlineSize, height: style.blockSize,
@@ -1256,7 +1256,7 @@ test.describe("History", () => {
     await expect(chip).toContainText("Saved map");
     await expect(chip).toContainText(`${date} · 1 of 1`);
     expect(await chip.evaluate((element) => [element.getAttribute("role"), element.getAttribute("aria-live")])).toEqual([null, null]);
-    await expect(chip.locator(".sr-only")).toHaveText(`Saved map, read only, ${date}, 1 of 1`);
+    await expect(chip.locator(".ms-sr-only")).toHaveText(`Saved map, read only, ${date}, 1 of 1`);
     const root = await canvasOf(gallery).locator(".map-root").boundingBox();
     const box = await chip.boundingBox();
     expect(Math.abs(box.x + box.width / 2 - (root.x + root.width / 2)), "top centre").toBeLessThan(2);
@@ -1293,7 +1293,7 @@ test.describe("History", () => {
     await page.emulateMedia({ forcedColors: "active" });
     const gallery = await loadGallery(page, { scenario: "plan-run-blocked" });
     // The held room sits in the plan's run list; its chip says why by icon and by word.
-    const rows = gallery.locator("ul.run-list > li");
+    const rows = gallery.locator("ul.ms-group > li");
     await expect(rows).toHaveCount(3, { timeout: 20000 });
     const chip = rows.nth(1).locator(".ms-chip");
     await expect(chip).toBeVisible();
@@ -1447,7 +1447,7 @@ test.describe("History", () => {
     expect(date).not.toBe(await formatted(page, SAVED_ONE));
     await expect(gallery.locator(".status-strip small")).toHaveText(`${date} · 1 of 1`);
     await expect(chipOf(gallery)).toContainText(`${date} · 1 of 1`);
-    await expect(chipOf(gallery).locator(".sr-only")).toHaveText(`Saved map, read only, ${date}, 1 of 1`);
+    await expect(chipOf(gallery).locator(".ms-sr-only")).toHaveText(`Saved map, read only, ${date}, 1 of 1`);
     await expect(panelOf(gallery).locator(".snapshot span").first()).toHaveText(date);
   });
 });
@@ -1535,7 +1535,7 @@ test.describe("Announcements", () => {
     window.__announced = [];
     const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
     shell.localize = (key) => templates[key.slice(prefix.length)] ?? key;
-    const region = shell.shadowRoot.querySelector('.root > .sr-only[aria-live="polite"]');
+    const region = shell.shadowRoot.querySelector('.root > .ms-sr-only[aria-live="polite"]');
     new MutationObserver(() => { if (region.textContent.trim()) window.__announced.push(region.textContent.trim()); })
       .observe(region, { childList: true, characterData: true, subtree: true });
   }, GERMAN);

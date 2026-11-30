@@ -85,13 +85,12 @@ gap: var(--ms-space-3);
 inline-size: 100%;
 min-block-size: var(--ms-control);
 padding: var(--ms-space-2) var(--ms-space-3);
-border-color: var(--ms-line);
 border-radius: var(--ms-radius-md);
 background: var(--ms-local);
 text-align: start;
 font: var(--ms-t-meta);
 }
-.ms-row--card { min-block-size: var(--ms-control-lg); padding: var(--ms-space-3); }
+.ms-row--card { min-block-size: var(--ms-control-lg); padding: var(--ms-space-3); border-color: var(--ms-line); }
 .ms-section-heading { margin: var(--ms-space-5) 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .ms-section-heading:first-child { margin-block-start: 0; }
 .ms-row--menu { --ms-local: var(--ms-surface-card); border-color: transparent; border-radius: var(--ms-radius-sm); }
@@ -112,9 +111,9 @@ background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
 .ms-row__trail { flex: none; color: var(--ms-text-quiet); }
 .ms-row:active:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 14%, var(--ms-local)); }
 @media (hover: hover) {
-.ms-row:hover:not(:disabled):not([aria-disabled="true"]) { border-color: color-mix(in srgb, var(--ms-accent) 45%, var(--ms-line)); background: color-mix(in srgb, var(--ms-text) 7%, var(--ms-local)); }
+.ms-row:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 7%, var(--ms-local)); }
 }
-.ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { border-color: var(--ms-resolved-indicator, var(--ms-accent)); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
+.ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
 .ms-chip { display: inline-flex; align-items: center; block-size: 1.5rem; padding-inline: var(--ms-space-2); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-pill); background: var(--ms-surface-sunken); color: var(--ms-text); font: var(--ms-t-meta); letter-spacing: normal; vertical-align: middle; }
 .ms-chip--selected { border-color: transparent; color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent)); background: var(--ms-resolved-accent-fill, var(--ms-accent)); }
 .ms-surface { --ms-local: var(--ms-surface-card); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); background: var(--ms-local); }

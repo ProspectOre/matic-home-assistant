@@ -1410,7 +1410,7 @@ test.describe("the Rooms view: RTL and forced colors", () => {
 
 // Task 6: the map and list stay in step, map taps are announced, the summary
 // names the run and the chip Clear shares the gate.
-const polite = (gallery) => gallery.locator(".root > .sr-only[aria-live=polite]");
+const polite = (gallery) => gallery.locator(".root > .ms-sr-only[aria-live=polite]");
 const mapTap = (gallery, roomId) => gallery.locator("matic-map-canvas-v4").evaluate((canvas, id) => {
   canvas.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: { type: "toggle-room", roomId: id }, bubbles: true, composed: true }));
 }, roomId);

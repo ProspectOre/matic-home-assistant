@@ -322,6 +322,36 @@ def test_the_chip_ships_once_as_a_shared_control() -> None:
     assert ".ms-chip--attention" not in modules["controls.ts"]
 
 
+def test_plan_views_use_the_shared_row_and_group() -> None:
+    """The plan lists are inset groups of one row; each local copy is gone."""
+    modules = shipped_modules()
+    sources = {name: without_comments(source) for name, source in modules.items()}
+    for name in ("plan-views.ts", "plan-cadence.ts"):
+        for retired in (
+            ".plan-row", ".run-row", ".edit-row", ".sched-row", ".row-lines",
+            ".row-expanded", ".empty-card", ".edit-check", ".sr-only {", ".split {",
+        ):
+            assert retired not in sources[name], (name, retired)
+    defined = [name for name, source in sources.items() if ".ms-group {" in source]
+    assert defined in (["controls.ts"], ["list-styles.ts"]), defined
+    # The group, its rows' slots and the empty state ship with the lazy lists,
+    # which only the plan and workflow views render.
+    assert "list-styles.ts" in sources
+    assert ".ms-row__title" not in sources["controls.ts"]
+    assert ".ms-check {" in sources["form-controls.ts"]
+
+
+def test_one_screen_reader_only_class_ships_in_base() -> None:
+    """The shell and the map render .ms-sr-only, so base defines it once."""
+    modules = shipped_modules()
+    sources = {name: without_comments(source) for name, source in modules.items()}
+    assert ".ms-sr-only" in sources["tokens.ts"]
+    for name in ("shell-styles.ts", "shell.ts", "map-canvas.ts", "draw-tools.ts", "draw-recipes.ts",
+                 "outline-editor.ts", "map-comparison-element.ts", "plan-views.ts", "plan-cadence.ts", "stepper.ts"):
+        assert 'class="sr-only' not in sources[name], name
+        assert ".sr-only" not in sources[name], name
+
+
 def test_one_switch_row_one_select_one_segmented() -> None:
     """A switch row, a select and a segmented control are each skinned once."""
     modules = shipped_modules()

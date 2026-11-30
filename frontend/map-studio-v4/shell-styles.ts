@@ -20,17 +20,7 @@ export const shellStyles = [tokens, base, controls, css`
     /* The compact inspector, 768 to 1023 px landscape. */
     @container (max-width: 1023px) { .root { --ms-inspector: 320px; } }
 
-    .sr-only, .skip-link:not(:focus) {
-      position: absolute;
-      overflow: hidden;
-      inline-size: 1px;
-      block-size: 1px;
-      margin: -1px;
-      padding: 0;
-      border: 0;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
+    .skip-link:not(:focus), .full-map-hud .action-reason, .narrow .hud-exit .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
     .skip-link:focus {
       position: absolute;
       z-index: 40;
@@ -198,7 +188,7 @@ export const shellStyles = [tokens, base, controls, css`
     .quick-actions .ms-row--featured .ms-row__body small { color: color-mix(in srgb, var(--ms-text-quiet) 70%, var(--ms-text)); }
     /* A demoted card drops its tint and reads in the disabled colour; it stays
        in place and focusable, described by the one home reason. */
-    .quick-actions .ms-row[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); border-color: var(--ms-line); }
+    .quick-actions .ms-row[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); }
     .quick-actions .ms-row[aria-disabled="true"] .ms-row__lead { color: var(--ms-text-disabled); background: color-mix(in srgb, var(--ms-text) 6%, var(--ms-local)); }
     .quick-actions .ms-row[aria-disabled="true"] :is(strong, small) { color: var(--ms-text-disabled); }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
@@ -239,7 +229,6 @@ export const shellStyles = [tokens, base, controls, css`
     .hud-copy strong { font: var(--ms-t-meta); }
     .hud-copy small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .full-map-hud .ms-btn { inline-size: auto; min-inline-size: 5rem; }
-    .full-map-hud .action-reason { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
 
     .sheet-scrim { display: none; }
     .sheet-grip, .sheet-tools, .sheet-status { display: none; }
@@ -318,7 +307,6 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .app-bar .ms-select { flex: 1 1 auto; min-inline-size: var(--ms-control); max-inline-size: none; }
     .narrow .full-map-hud { inset-inline-start: var(--ms-space-3); inset-block-end: max(var(--ms-space-3), var(--ms-safe-bottom)); inline-size: auto; max-inline-size: none; }
     .narrow .hud-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
-    .narrow .hud-exit .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
     .narrow .workspace.full-map .mobile-sheet { display: none; }
     .narrow .sheet-scrim {
       position: absolute;
