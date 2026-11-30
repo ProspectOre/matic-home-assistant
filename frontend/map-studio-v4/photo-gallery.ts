@@ -60,7 +60,6 @@ export class MaticPhotoGalleryV4 extends LitElement {
   static override styles = [tokens, base, controls, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
 .shot { display: block; inline-size: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; cursor: pointer; }
@@ -447,7 +446,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   };
 
   protected override render() {
-    if (this._load === "loading") return html`<p class="subtle" role="status">${this.#t("v4_photos_loading", "Loading photos…")}</p>`;
+    if (this._load === "loading") return html`<p class="ms-meta" role="status">${this.#t("v4_photos_loading", "Loading photos…")}</p>`;
     if (this._load === "failed" || !this._gallery) {
       return html`<div class="stack"><p role="alert">${this.#t("v4_photos_failed", "Couldn't load the photos.")}</p>
         <button class="ms-btn" type="button" @click=${() => void this.#read()}>${this.#t("v4_retry", "Try again")}</button></div>`;
@@ -456,7 +455,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     return html`<div class="stack">
       ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}
       ${albums.length ? this.#sections().map(({ album, photos }) => this.#album(album, photos))
-        : html`<p class="subtle">${this.#t("v4_photos_empty", "No photos yet. Press Take photo, or run a photo tour from an automation.")}</p>`}
+        : html`<p class="ms-meta">${this.#t("v4_photos_empty", "No photos yet. Press Take photo, or run a photo tour from an automation.")}</p>`}
       ${this.#photos().length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
       <matic-viewpoint-editor-v4 .backend=${this.backend} .entryId=${this.entryId} .localize=${this.localize} .dates=${this.dates}
         .emit=${this.emit} .viewpoints=${viewpoints} .marks=${this.marks} @viewpoints-changed=${this.#viewpointsChanged}></matic-viewpoint-editor-v4>

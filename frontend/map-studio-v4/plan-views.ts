@@ -58,7 +58,6 @@ export class MaticPlanViewsV4 extends LitElement {
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; margin: 0; color: var(--ms-text); }
 .line .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
-.quiet { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
 .pin-setting { margin-block-start: var(--ms-space-3); }
@@ -83,7 +82,6 @@ export class MaticPlanViewsV4 extends LitElement {
 .run-end > summary { min-block-size: var(--ms-control); align-content: center; font-weight: var(--ms-w-medium); cursor: pointer; }
 .threshold { display: grid; gap: var(--ms-space-1); font: var(--ms-t-body); }
 .threshold input { inline-size: 100%; min-block-size: var(--ms-control-sm); accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 /* The Schedule block: the room card is its only border; groups are separated
    by space and a heading. */
 .schedule { display: grid; gap: var(--ms-space-3); min-inline-size: 0; margin-block-start: var(--ms-space-2); }
@@ -333,20 +331,20 @@ export class MaticPlanViewsV4 extends LitElement {
         : state.resources.entry?.planRunning
           ? this.#t("v4_next_run_after_active", "After this run")
           : this.#t("v4_next_run_preview", "Next run")}</h3>
-      ${!paused && preview?.heldRooms?.length ? html`<p class="quiet" data-held-rooms>${this.#t("v4_plan_held_rooms", "Held while occupied: {rooms}. They stay first in line for the next run.", {
+      ${!paused && preview?.heldRooms?.length ? html`<p class="ms-meta" data-held-rooms>${this.#t("v4_plan_held_rooms", "Held while occupied: {rooms}. They stay first in line for the next run.", {
         rooms: formatList(state.locale, preview.heldRooms.map((room) => this.#t("v4_plan_held_room", "{room} ({sensor})", { room: room.name, sensor: room.sensor }))),
       })}</p>` : nothing}
-      ${!paused && ready && preview?.missingRooms?.length ? html`<p class="quiet" data-missing-rooms>${this.#t("v4_plan_missing_rooms", "Not on the map, so this run skips: {rooms}. Edit the plan to update them.", {
+      ${!paused && ready && preview?.missingRooms?.length ? html`<p class="ms-meta" data-missing-rooms>${this.#t("v4_plan_missing_rooms", "Not on the map, so this run skips: {rooms}. Edit the plan to update them.", {
         rooms: formatList(state.locale, preview.missingRooms.map((room) => room.name ?? this.#t("v4_plan_room_missing_name", "Room not on the map"))),
       })}</p>` : nothing}
-      ${!paused && preview?.dailyLimitHeldRooms?.length ? html`<p class="quiet" data-daily-limit-held>${dailyLimitHeldSummaryCopy(
+      ${!paused && preview?.dailyLimitHeldRooms?.length ? html`<p class="ms-meta" data-daily-limit-held>${dailyLimitHeldSummaryCopy(
         formatList(state.locale, preview.dailyLimitHeldRooms.map((room) => dailyLimitHeldRoomCopy(
           room, this.#t, (value) => this.#count(value),
         ))),
         this.#t,
       )}</p>` : nothing}
-      ${ready && !ordered ? html`<p class="quiet">${this.#t("v4_plan_rotation_settings", "Smart Order cleans the rooms and areas that have waited longest first, checking again each time.")}</p>` : nothing}
-      ${boundaries.length ? html`<p class="quiet">${this.#t("v4_room_parts", "The robot cleans in {count} parts and may stop at the dock between parts.", {
+      ${ready && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_rotation_settings", "Smart Order cleans the rooms and areas that have waited longest first, checking again each time.")}</p>` : nothing}
+      ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "The robot cleans in {count} parts and may stop at the dock between parts.", {
         count: this.#count(boundaries.length + 1),
       })}</p>` : nothing}
       ${problem ? html`<p class="problem">${this.#t(problem.reasonKey, problem.reason)}</p>
@@ -357,7 +355,7 @@ export class MaticPlanViewsV4 extends LitElement {
             : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
       ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ul>`}
       ${this.#switch()}
-      ${end ? html`<p class="quiet">${end}</p>` : nothing}
+      ${end ? html`<p class="ms-meta">${end}</p>` : nothing}
       <div class="pin-setting">${homePinSwitch(this.#t, state, { kind: "plan", id: plan.id }, (intent) => this.#intent(intent))}</div>
     `;
   }
@@ -765,7 +763,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const atLimit = draft.areas.length >= MAX_PLAN_AREAS;
     return html`
       <h3 class="ms-group-title" id="edit-areas">${this.#t("v4_plan_areas_heading", "Custom areas")}</h3>
-      <p class="quiet">${choices.length
+      <p class="ms-meta">${choices.length
         ? this.#t("v4_plan_areas_add_hint", "Choose a custom area to clean it every time this plan runs.")
         : this.#t("v4_plan_areas_none", "No other custom areas are ready to add. Draw or redraw one in Your areas.")}</p>
       ${atLimit ? html`<p class="reason" id="area-limit">${this.#t("v4_plan_area_limit", "Can't add more custom areas until you remove one; a plan holds up to {limit}.", {
@@ -845,10 +843,10 @@ export class MaticPlanViewsV4 extends LitElement {
           ${order("intelligent", this.#t("plan_intelligent", "Smart Order"))}
           ${order("ordered", this.#t("plan_ordered", "Saved order"))}
         </div>
-        <p class="quiet">${ordered
+        <p class="ms-meta">${ordered
           ? this.#t("v4_plan_order_ordered_hint", "Top to bottom, as listed")
           : this.#t("v4_plan_order_intelligent_hint", "Longest-waiting first")}</p>
-        ${areas && !ordered ? html`<p class="quiet">${this.#t("v4_plan_areas_rotation_hint", "Smart Order chooses the longest-waiting rooms and areas first. Saved order follows your list.")}</p>` : nothing}
+        ${areas && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_areas_rotation_hint", "Smart Order chooses the longest-waiting rooms and areas first. Saved order follows your list.")}</p>` : nothing}
       </div>
       ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Hold occupied rooms"),
         this.#t("v4_plan_hold_occupied_hint", "Leave out a room while an occupancy or presence sensor in its Home Assistant area is on. It stays first in line for the next run."),

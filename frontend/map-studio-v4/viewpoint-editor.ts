@@ -50,7 +50,6 @@ export class MaticViewpointEditorV4 extends LitElement {
 section { display: grid; gap: var(--ms-space-2); }
 h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 p { margin: 0; font: var(--ms-t-meta); }
-.subtle { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 ul { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; list-style: none; }
 li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); font: var(--ms-t-meta); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
@@ -221,11 +220,11 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
     return html`<section>
       <h3>${this.#t("v4_photos_viewpoints", "Saved viewpoints")}</h3>
       ${this.viewpoints.length ? html`<ul>${this.viewpoints.map((viewpoint) => this.#row(viewpoint))}</ul>`
-        : html`<p class="subtle">${this.#t("v4_viewpoint_none", "A viewpoint is a spot and direction a photo tour can stop at to take a photo.")}</p>`}
+        : html`<p class="ms-meta">${this.#t("v4_viewpoint_none", "A viewpoint is a spot and direction a photo tour can stop at to take a photo.")}</p>`}
       ${this._error && !placing ? html`<p role="alert">${this._error}</p>` : nothing}
       ${placing ? this.#draft()
         : this.marks ? html`<div><button class="ms-btn ms-btn--secondary add" type="button" @click=${() => this.#start()}>${this.#t("v4_viewpoint_add", "Add viewpoint")}</button></div>`
-        : html`<p class="subtle">${this.#t("v4_viewpoint_no_map", "Viewpoints can be added once the robot's current map is shown.")}</p>`}
+        : html`<p class="ms-meta">${this.#t("v4_viewpoint_no_map", "Viewpoints can be added once the robot's current map is shown.")}</p>`}
     </section>`;
   }
 }

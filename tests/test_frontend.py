@@ -358,6 +358,28 @@ def test_one_screen_reader_only_class_ships_in_base() -> None:
     assert ".skip-link:not(:focus)" not in sources["shell-styles.ts"]
 
 
+def test_one_row_one_group_one_meta() -> None:
+    """Rooms, workflow lists and the Wi-Fi readout use the shared row, group and secondary text."""
+    modules = shipped_modules()
+    sources = {name: without_comments(source) for name, source in modules.items()}
+    retired = (
+        "room-row", "settings-row", "area-row", "wifi-row", "wifi-quiet", "checkbox", "row-lines",
+        "row-expanded", "empty-card", "sr-only", "split", "subtle", "hint", "quiet",
+    )
+    # A selector (not a property access such as palette.quiet or ?.split) or a class token.
+    selector = re.compile(r"(?<![\w)\]?-])\." + "(?:" + "|".join(retired) + r")(?![\w-])")
+    token = re.compile(r'class="[^"]*(?<![\w-])(?:' + "|".join(retired) + r')(?![\w-])')
+    for name, source in sources.items():
+        assert not selector.search(source), (name, selector.search(source))
+        assert not token.search(source), (name, token.search(source))
+    meta = [name for name, source in sources.items() if ".ms-meta {" in source]
+    assert meta == ["controls.ts"], meta
+    # Startup renders secondary text (the Wi-Fi readout, the status strip and the full-map HUD).
+    assert ".ms-meta" not in sources["switch-styles.ts"]
+    for name in ("shell-styles.ts", "list-styles.ts"):
+        assert ".ms-meta {" not in sources[name], name
+
+
 def test_one_switch_row_one_select_one_segmented() -> None:
     """A switch row, a select and a segmented control are each skinned once."""
     modules = shipped_modules()

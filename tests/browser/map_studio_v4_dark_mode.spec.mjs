@@ -75,7 +75,7 @@ test("switching Home Assistant's theme switches the panel", async ({ page }) => 
   await app.getByRole("radio", { name: "2D", exact: true }).click();
   await app.getByRole("button", { name: /^Clean rooms/ }).click();
   const shell = page.locator("matic-map-shell-v4");
-  await shell.getByRole("group", { name: "Rooms to clean" }).getByRole("checkbox", { name: "Kitchen" }).check();
+  await shell.getByRole("list", { name: "Rooms to clean" }).getByRole("checkbox", { name: "Kitchen" }).check();
   // The contrast-resolved primary and Stop fills and the indicator, which
   // the canvas strokes and fills its accent with.
   const resolved = () => shell.evaluate((element) => Object.fromEntries(["accent-fill", "danger-fill", "indicator"]

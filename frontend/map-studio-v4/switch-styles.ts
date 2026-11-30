@@ -12,7 +12,6 @@ font: var(--ms-t-body);
 cursor: pointer;
 }
 .ms-switch-row .ms-row__body { display: grid; gap: 0.125rem; overflow-wrap: anywhere; }
-.ms-switch-row .ms-meta { margin: 0; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local, var(--ms-surface-card))); font: var(--ms-t-meta); }
 .ms-switch-row input[type="radio"] { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); cursor: pointer; }
 .ms-switch {
 position: relative;

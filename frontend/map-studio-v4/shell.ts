@@ -1413,7 +1413,7 @@ export class MaticMapShellV4 extends LitElement {
       ? state.activity !== "paused" && (state.smartStop?.phase === "finishing_room" || state.smartStop?.phase === "finishing_area")
         ? state.smartStop.target : null
       : status.detail;
-    const roomEstimate = status.estimate ? html`<small class="room-estimate">${status.estimate}</small>` : nothing;
+    const roomEstimate = status.estimate ? html`<small class="room-estimate ms-meta">${status.estimate}</small>` : nothing;
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
       ?? this.#views.value?.selectPrimaryAction(state)
@@ -1648,7 +1648,7 @@ export class MaticMapShellV4 extends LitElement {
               ` : html`
                 <div class="status-strip">
                   <span class="status-icon" aria-hidden="true">${icon(status.icon)}</span>
-                  <span class="status-copy"><strong>${status.title}</strong>${statusDetail ? html`<small>${statusDetail}</small>` : nothing}${roomEstimate}</span>
+                  <span class="status-copy"><strong>${status.title}</strong>${statusDetail ? html`<small class="ms-meta">${statusDetail}</small>` : nothing}${roomEstimate}</span>
                   ${statusAction
                     ? this.#actionButton(statusAction, "status-action ms-btn ms-btn--secondary", "status-reason")
                     : nothing}
@@ -1666,7 +1666,7 @@ export class MaticMapShellV4 extends LitElement {
                 class="full-map-hud ms-surface ms-surface--floating"
                 aria-label=${this.#t("v4_robot_status_and_action", "Robot status and action")}
               >
-                <span class="hud-copy"><strong>${status.title}</strong><small>${status.detail}</small>${roomEstimate}</span>
+                <span class="hud-copy"><strong>${status.title}</strong><small class="ms-meta">${status.detail}</small>${roomEstimate}</span>
                 ${locatingInFullMap && !["stop", "stop-now"].includes(primary.id) ? nothing : this.#actionButton(primary, "ms-btn ms-btn--lg ms-btn--primary", "hud-reason", true)}
                 ${secondary && ["stop", "stop-now"].includes(secondary.id)
                   ? this.#actionButton(secondary, "ms-btn ms-btn--lg ms-btn--secondary", "hud-secondary-reason", true)

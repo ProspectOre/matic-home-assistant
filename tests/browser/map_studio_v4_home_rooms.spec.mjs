@@ -979,7 +979,7 @@ test.describe("Map options and the rail", () => {
 });
 
 // The Rooms view: settings, due work, Clean, the selection gate and keyboard.
-const roomsGroup = (gallery) => gallery.getByRole("group", { name: "Rooms to clean" });
+const roomsGroup = (gallery) => gallery.getByRole("list", { name: "Rooms to clean" });
 const roomBox = (gallery, name) => roomsGroup(gallery).getByRole("checkbox", { name: new RegExp(`^${name}( |$)`) });
 const primary = (gallery) => panelOf(gallery).getByRole("button", { name: /^Clean( \d+)? rooms?$/ });
 const primaryReason = (gallery) => gallery.locator("#primary-reason");
@@ -1028,7 +1028,8 @@ for (const narrow of [true, false]) {
 
     test(`a tap on the name selects the room: the label is the 44 px target${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms", narrow });
-      const label = roomsGroup(gallery).locator("label.ms-check").first();
+      // A label has no role: it is the checkbox's own label, the whole tap target.
+      const label = roomBox(gallery, "Kitchen").locator("xpath=ancestor::label");
       expect((await label.boundingBox()).height).toBeGreaterThanOrEqual(44);
       await roomsGroup(gallery).getByText("Kitchen", { exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).selection.roomIds).toEqual(["room-a"]);
@@ -1325,7 +1326,7 @@ test.describe("the Rooms view: RTL and forced colors", () => {
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
     await kitchen.click();
     await expect(kitchen).toHaveAttribute("aria-expanded", "true");
-    const row = await kitchen.locator("xpath=ancestor::*[contains(@class, 'room-row')]").boundingBox();
+    const row = await kitchen.locator("xpath=ancestor::li").boundingBox();
     const button = await kitchen.boundingBox();
     expect(button.x).toBeGreaterThanOrEqual(row.x - 0.5);
     expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
@@ -1334,7 +1335,7 @@ test.describe("the Rooms view: RTL and forced colors", () => {
   test("a selected row takes the Highlight fill in forced colors", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
     const gallery = await loadGallery(page, { scenario: "rooms-ready" });
-    const row = roomsGroup(gallery).locator(".room-row").first();
+    const row = roomsGroup(gallery).getByRole("listitem").first();
     const highlight = await page.evaluate(() => {
       const probe = document.createElement("div");
       probe.style.cssText = "background: Highlight; forced-color-adjust: none";
@@ -1542,7 +1543,7 @@ test.describe("map parity and announcements", () => {
     await expect(listHeader(gallery).locator("small")).toHaveText(`${four} selected`);
     await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText(`${four} selected`);
     await expect(gallery.locator(".action-summary")).toContainText(`${two} more`);
-    await expect(gallery.locator(".room-row bdi", { hasText: "مطبخ" })).toBeVisible();
+    await expect(roomsGroup(gallery).getByText("مطبخ", { exact: true })).toBeVisible();
   });
 
   test("the summary and the tap announcement follow the preview and the gate", async ({ page }) => {

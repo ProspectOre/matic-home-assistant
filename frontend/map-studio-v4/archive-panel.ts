@@ -26,7 +26,6 @@ class MaticArchivePanelV4 extends LitElement {
     .summary, .record, .confirm { padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
     h2, h3, p { margin: 0; }
     .record { display: grid; gap: var(--ms-space-2); }
-    .quiet { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .name { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ms-space-2); }
     .name label { display: grid; flex: 1 1 10rem; gap: .25rem; }
     input[type=text] { inline-size: 100%; min-inline-size: 0; }
@@ -157,7 +156,7 @@ class MaticArchivePanelV4 extends LitElement {
     const trash = row.retention === "trash";
     return html`<article class="record">
       <label class="check"><input type="checkbox" .checked=${this._selected.includes(row.id)} ?disabled=${this.busy} @change=${(event: Event) => this.#select(row.id, (event.currentTarget as HTMLInputElement).checked)}>${this.#label(row)}</label>
-      <p class="quiet">${formatDateTime(row.createdAt, this.dates)} · ${this.#t("v4_archive_size", "{size} MiB compressed", { size: this.#size(row.compressedBytes) })} · ${row.retention === "kept" ? this.#t("v4_archive_kept", "Kept") : trash ? this.#t("v4_archive_trash", "Recently deleted") : this.#t("v4_archive_automatic", "Automatic")}${row.imported ? html` · ${this.#t("v4_archive_imported", "Imported")}` : nothing}</p>
+      <p class="ms-meta">${formatDateTime(row.createdAt, this.dates)} · ${this.#t("v4_archive_size", "{size} MiB compressed", { size: this.#size(row.compressedBytes) })} · ${row.retention === "kept" ? this.#t("v4_archive_kept", "Kept") : trash ? this.#t("v4_archive_trash", "Recently deleted") : this.#t("v4_archive_automatic", "Automatic")}${row.imported ? html` · ${this.#t("v4_archive_imported", "Imported")}` : nothing}</p>
       ${trash ? html`<p>${row.deletedUntil ? this.#t("v4_archive_restore_until", "Restore until {date}", { date: { date: row.deletedUntil } }) : this.#t("v4_archive_expiry_unknown", "Restore deadline unavailable")}</p>
         <div class="toolbar"><button type="button" ?disabled=${this.busy} @click=${() => this.#act("restore", [row.id])}>${this.#t("v4_archive_restore", "Restore")}</button><button type="button" ?disabled=${this.busy} @click=${(event: Event) => this.#confirm("permanent_delete", [row.id], event.currentTarget)}>${this.#t("v4_archive_permanent", "Delete permanently")}</button></div>`
         : html`<div class="name"><label>${this.#t("v4_archive_name", "Name")}<input type="text" maxlength="128" .value=${this._names[row.id] ?? row.name ?? ""} ?disabled=${this.busy} @input=${(event: Event) => { this._names = { ...this._names, [row.id]: (event.currentTarget as HTMLInputElement).value }; }}></label><button type="button" ?disabled=${this.busy || this._names[row.id] === undefined || this._names[row.id] === (row.name ?? "")} @click=${() => this.#act("rename", [row.id], this._names[row.id] ?? "")}>${this.#t("v4_archive_save_name", "Save name")}</button></div>
@@ -178,7 +177,7 @@ class MaticArchivePanelV4 extends LitElement {
     const rows = catalog?.records.filter((row) => this._filter === "trash" ? row.retention === "trash" : this._filter === "kept" ? row.retention === "kept" : row.retention !== "trash") ?? [];
     return html`<div class="stack" aria-busy=${String(this.busy)}>
       <h2>${this.#t("v4_archive_title", "Maps & storage")}</h2>
-      <p class="quiet">${this.#t("v4_archive_local_only", "Saved maps are local history. These controls do not change the robot’s working map, plans, areas, run records or camera photos.")}</p>
+      <p class="ms-meta">${this.#t("v4_archive_local_only", "Saved maps are local history. These controls do not change the robot’s working map, plans, areas, run records or camera photos.")}</p>
       ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
       <p role="status" aria-live="polite">${this.busy ? this.#t("v4_archive_pending", "Waiting for saved-map confirmation…") : this._notice || this.message}</p>
       <div class="toolbar"><button type="button" ?disabled=${this.busy} @click=${() => { if (!this.busy) this.onRefresh(); }}>${this.#t("v4_archive_refresh", "Refresh")}</button>
@@ -188,7 +187,7 @@ class MaticArchivePanelV4 extends LitElement {
         <p>${this.#t("v4_archive_counts", "Automatic: {automatic} · Kept: {kept} · Recently deleted: {trash}", { automatic: String(catalog.usage.automaticCount), kept: String(catalog.usage.keptCount), trash: String(catalog.usage.trashCount) })}</p>
         <p>${catalog.capturePaused ? this.#t("v4_archive_paused", "Automatic history is paused.") : this.#t("v4_archive_enabled", "Automatic history is on. Unkept maps may be replaced; Keep versions you need.")}</p>
         ${!catalog.capturePaused && catalog.capacityBlocked ? html`<p role="status">${this.#t("v4_archive_capacity_blocked", "Automatic history will resume when space is available.")}</p>` : nothing}
-        <p class="quiet">${this.#t("v4_archive_entry_quota", "The quota is shared across this robot’s floors, including kept and recently deleted maps. Disk usage is not measured here; compressed map size is not actual disk usage.")}</p>
+        <p class="ms-meta">${this.#t("v4_archive_entry_quota", "The quota is shared across this robot’s floors, including kept and recently deleted maps. Disk usage is not measured here; compressed map size is not actual disk usage.")}</p>
         ${catalog.usage.reservedCount || catalog.usage.reservedBytes ? html`<p>${this.#t("v4_archive_reserved", "Capture reservation: {count} slots, {size} MiB", { count: String(catalog.usage.reservedCount), size: this.#size(catalog.usage.reservedBytes) })}</p>` : nothing}
       </section>
       <label>${this.#t("v4_archive_show", "Show")} <select .value=${this._filter} ?disabled=${this.busy} @change=${(event: Event) => { this._filter = (event.currentTarget as HTMLSelectElement).value; this._selected = []; this._confirmation = null; }}><option value="active">${this.#t("v4_archive_active", "Active saved maps")}</option><option value="kept">${this.#t("v4_archive_kept", "Kept")}</option><option value="trash">${this.#t("v4_archive_trash", "Recently deleted")}</option></select></label>
@@ -202,7 +201,7 @@ class MaticArchivePanelV4 extends LitElement {
       </div>
       ${this.#confirmation()}
       <div class="records">${rows.length ? rows.map((row) => this.#row(row)) : html`<p>${this.#t("v4_archive_empty", "No saved maps in this view.")}</p>`}</div>
-      <section class="stack"><h3>${this.#t("v4_archive_import_title", "Import an archive")}</h3><p class="quiet">${this.#t("v4_archive_privacy", "Archives contain your home’s layout and imagery. Export downloads a local copy; it does not share or delete maps. Imported maps are historical only and cannot restore the robot’s navigation map.")}</p>
+      <section class="stack"><h3>${this.#t("v4_archive_import_title", "Import an archive")}</h3><p class="ms-meta">${this.#t("v4_archive_privacy", "Archives contain your home’s layout and imagery. Export downloads a local copy; it does not share or delete maps. Imported maps are historical only and cannot restore the robot’s navigation map.")}</p>
       <label>${this.#t("v4_archive_import_file", "Choose a map archive (maximum 68 MiB)")}<input type="file" accept="application/json,.json" ?disabled=${this.busy} @change=${(event: Event) => this.#import(event)}></label></section>`
         : html`<p>${this.#t("v4_archive_loading", "Saved-map information is not available yet. Refresh to try again.")}</p>`}
     </div>`;

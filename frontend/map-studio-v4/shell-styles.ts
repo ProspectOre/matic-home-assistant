@@ -118,11 +118,10 @@ export const shellStyles = [tokens, base, controls, css`
     }
 
     .status-copy { min-inline-size: 0; }
-    .room-estimate { display: block; overflow-wrap: anywhere; font: var(--ms-t-meta); }
+    .room-estimate { display: block; overflow-wrap: anywhere; }
     .status-strip strong, .status-strip small { display: block; overflow-wrap: anywhere; }
     .status-strip strong { font: var(--ms-t-meta); }
-    .status-strip small { margin-block-start: 0.125rem; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-    .status-strip .room-estimate { font: var(--ms-t-meta); }
+    .status-strip small { margin-block-start: 0.125rem; }
     .status-strip .action-reason { grid-column: 1 / -1; text-align: start; }
 
     .workflow {
@@ -226,7 +225,6 @@ export const shellStyles = [tokens, base, controls, css`
     .hud-copy { min-inline-size: 0; }
     .hud-copy strong, .hud-copy small { display: block; overflow-wrap: anywhere; }
     .hud-copy strong { font: var(--ms-t-meta); }
-    .hud-copy small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .full-map-hud .ms-btn { inline-size: auto; min-inline-size: 5rem; }
 
     .sheet-scrim { display: none; }

@@ -42,8 +42,6 @@ class MaticPrecisionControlsV4 extends LitElement {
 .controls { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
 .row > label { font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
-.hint { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.sr-only { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
 `];
 
   state: WorkspaceState = initialWorkspaceState();
@@ -98,7 +96,7 @@ class MaticPrecisionControlsV4 extends LitElement {
         aria-describedby=${reason ? endId : nothing}
         title=${reason ?? nothing}
         @click=${() => { if (!reason) this.#commit(stepBrush(cm, delta)); }}
-      >${icon(delta < 0 ? iconMinus : iconPlus)}${reason ? html`<span class="sr-only" id=${endId}>${reason}</span>` : nothing}</button>`;
+      >${icon(delta < 0 ? iconMinus : iconPlus)}${reason ? html`<span class="ms-sr-only" id=${endId}>${reason}</span>` : nothing}</button>`;
     };
     return html`
       <div class="controls" role="group" aria-label=${this.#t("v4_drawing_precision", "Drawing precision")}>
@@ -131,7 +129,7 @@ class MaticPrecisionControlsV4 extends LitElement {
           aria-label=${this.#t("v4_brush_width_slider", "Brush width slider")}
           aria-valuetext=${size(cm)}
         />
-        <p class="hint">${this.#t("v4_precision_hint", "Strokes follow the map's resolution. Zooming changes the view, not the area.")}</p>
+        <p class="ms-meta">${this.#t("v4_precision_hint", "Strokes follow the map's resolution. Zooming changes the view, not the area.")}</p>
       </div>
     `;
   }

@@ -74,11 +74,10 @@ export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLege
       .wifi-legend > summary { font-weight: var(--ms-w-medium); cursor: pointer; }
       .wifi-bands { display: grid; grid-template-columns: 1.25rem 1fr auto; align-items: center; gap: 0.125rem var(--ms-space-2); padding: 0; list-style: none; }
       .wifi-bands li { display: contents; }
-      .wifi-bands small, .wifi-quiet { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
       .wifi-swatch { block-size: 0.625rem; border-radius: 0.25rem; background: var(--swatch); }
       .wifi-swatch[data-band=dead] { outline: 1.5px solid var(--ms-text); outline-offset: -1.5px; }
-      .wifi-row { display: flex; flex-wrap: wrap; gap: 0 var(--ms-space-2); }
-      .wifi-row > :first-child { flex-basis: 100%; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+      [data-wifi-spot] { display: flex; flex-wrap: wrap; gap: 0 var(--ms-space-2); }
+      [data-wifi-spot] > :first-child { flex-basis: 100%; }
       .wifi-band { font-weight: var(--ms-w-medium); }
       .wifi-legend table { inline-size: 100%; border-collapse: collapse; }
       .wifi-legend td { padding-block: 0.125rem; }
@@ -87,21 +86,21 @@ export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLege
     </style>
     <details class="wifi-legend ms-surface ms-surface--floating" open>
       <summary>${t("v4_wifi_signal", "Wi-Fi signal")}</summary>
-      <p class="wifi-quiet" data-wifi-coverage>${t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.")}</p>
+      <p class="ms-meta" data-wifi-coverage>${t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.")}</p>
       <ul class="wifi-bands">${WIFI_BANDS.map(({ band: name, colour }, index) => html`
         <li><span class="wifi-swatch" data-band=${name} style=${`--swatch: rgb(${colour.join(" ")})`}></span>
-          <span>${bandName(name, t)}</span><small>${bandRange(index, t)}</small></li>`)}
+          <span>${bandName(name, t)}</span><small class="ms-meta">${bandRange(index, t)}</small></li>`)}
       </ul>
-      <p class="wifi-row" data-wifi-spot aria-live="polite">${!spot
-        ? html`<span class="wifi-quiet">${t("v4_wifi_tap_hint", "Tap or click a spot on the map to read it.")}</span>`
-        : reading ? html`<span>${t("v4_wifi_spot", "Selected spot")}</span><span>${reading.measured
+      <p data-wifi-spot aria-live="polite">${!spot
+        ? html`<span class="ms-meta">${t("v4_wifi_tap_hint", "Tap or click a spot on the map to read it.")}</span>`
+        : reading ? html`<span class="ms-meta">${t("v4_wifi_spot", "Selected spot")}</span><span>${reading.measured
           ? t("v4_wifi_measured", "Measured") : t("v4_wifi_estimated", "Estimated")}</span><span>${dbm(reading.dbm)}</span>${band(reading.dbm)}
-          <span class="wifi-quiet">${count === 1 ? t("v4_wifi_readings_one", "{count} reading", { count })
+          <span class="ms-meta">${count === 1 ? t("v4_wifi_readings_one", "{count} reading", { count })
             : t("v4_wifi_readings_other", "{count} readings", { count })}</span>
-          ${nearest === null ? nothing : html`<span class="wifi-quiet">${t("v4_wifi_estimate_source",
+          ${nearest === null ? nothing : html`<span class="ms-meta">${t("v4_wifi_estimate_source",
             "Nearest reading {distance} away", { distance: nearest })}</span>`}
-          <span class="wifi-quiet">${age(reading.updatedAt, locale)}</span>`
-        : html`<span class="wifi-quiet">${t("v4_wifi_spot_empty", "No readings near this spot.")}</span>`}</p>
+          <span class="ms-meta">${age(reading.updatedAt, locale)}</span>`
+        : html`<span class="ms-meta">${t("v4_wifi_spot_empty", "No readings near this spot.")}</span>`}</p>
       ${layer.rooms.length ? html`<details>
         <summary>${t("v4_wifi_room_summaries", "Room summaries")}</summary>
         <table>${layer.rooms.map((room) => html`<tr><td><bdi>${room.name}</bdi></td><td>${dbm(room.dbm)}</td><td>${band(room.dbm)}</td></tr>`)}</table>

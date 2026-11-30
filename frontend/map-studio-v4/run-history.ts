@@ -26,7 +26,6 @@ class MaticRunHistoryV4 extends LitElement {
   static override styles = [tokens, base, controls, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .run p { margin: 0; font: var(--ms-t-meta); }
@@ -139,9 +138,9 @@ class MaticRunHistoryV4 extends LitElement {
     return html`
       ${picture ? html`<img class="thumbnail" src=${picture} alt=${this.#t("v4_run_map_picture", "The robot's map of this clean")}>` : nothing}
       ${outcome ? html`<p><strong>${this.#outcome(run)}</strong></p>` : nothing}
-      ${run.source === "robot" ? html`<p class="subtle">${this.#t("v4_run_from_robot", "Started from the Matic app or the robot")}</p>` : nothing}
+      ${run.source === "robot" ? html`<p class="ms-meta">${this.#t("v4_run_from_robot", "Started from the Matic app or the robot")}</p>` : nothing}
       ${run.rooms.length || run.areas.length ? this.#items([...run.rooms, ...run.areas])
-        : html`<p class="subtle">${this.#t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}
+        : html`<p class="ms-meta">${this.#t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}
       ${next ? html`<p>${next}</p>` : nothing}
       ${run.trail && this.state.dataMode === "live" ? html`<div><button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(shown)}
         @click=${() => this.emit({ type: "show-trail", trail: shown ? null : run.trail })}
@@ -157,9 +156,9 @@ class MaticRunHistoryV4 extends LitElement {
       <section class="run next" aria-labelledby="next-schedule">
         <h3 id="next-schedule">${this.#t("v4_schedule_next", "Next scheduled clean")}</h3>
         <p><strong>${next.name}</strong></p>
-        <p class="subtle">${formatDateTime(next.startsAt, this.dates)}</p>
+        <p class="ms-meta">${formatDateTime(next.startsAt, this.dates)}</p>
         ${next.detail ? html`<p>${next.detail}</p>` : nothing}
-        <p class="subtle">${this.#t("v4_schedule_from_app", "Set in the Matic app")}</p>
+        <p class="ms-meta">${this.#t("v4_schedule_from_app", "Set in the Matic app")}</p>
       </section>
     `;
   }
@@ -171,17 +170,17 @@ class MaticRunHistoryV4 extends LitElement {
       return html`<div class="stack">${this.#next()}${resource.status === "error"
         ? html`<p>${this.#t("v4_runs_unavailable", "Cleaning history isn't available right now.")}</p>
           <div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "runs" })}>${this.#t("v4_retry", "Try again")}</button></div>`
-        : html`<p class="subtle" role="status">${this.#t("v4_runs_loading", "Loading cleaning history…")}</p>`}</div>`;
+        : html`<p class="ms-meta" role="status">${this.#t("v4_runs_loading", "Loading cleaning history…")}</p>`}</div>`;
     }
     const [last, ...earlier] = history.runs;
     return html`
       <div class="stack">
         ${this.#next()}
-        ${history.robotHistory ? nothing : html`<p class="subtle">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
+        ${history.robotHistory ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
         ${last ? html`
           <section class="run" aria-labelledby="last-run">
             <h3 id="last-run">${this.#title(last)}</h3>
-            <p class="subtle">${this.#when(last)}</p>
+            <p class="ms-meta">${this.#when(last)}</p>
             ${this.#details(last, true)}
           </section>
         ` : html`<p>${this.#t("v4_runs_empty", "No cleans yet. Each clean appears here once it starts.")}</p>`}

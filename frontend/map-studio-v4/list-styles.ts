@@ -9,6 +9,7 @@ export const listStyles = css`
 .ms-group > * { --ms-row-inset: calc(var(--ms-space-4) + 1px); position: relative; }
 .ms-group > :has(.ms-row__lead) { --ms-row-inset: calc(var(--ms-control-sm) + var(--ms-space-4) + var(--ms-space-3) + 1px); }
 .ms-group > :has(> .ms-check) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 3 + var(--ms-space-1) + 1px); }
+.ms-group > :has(> .ms-check .ms-row__body) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 2 + 1px); }
 .ms-row--expanded .ms-group > * { --ms-row-inset: calc(var(--ms-space-2) + 1px); }
 .ms-group > .ms-row:has(> .ms-check) > .ms-row__body { padding-inline-start: var(--ms-space-1); }
 .ms-group > * + *::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: var(--ms-row-inset) 0; border-block-start: 1px solid var(--ms-line); pointer-events: none; }
@@ -17,6 +18,7 @@ export const listStyles = css`
 .ms-group > .ms-row { flex-wrap: wrap; }
 .ms-group > .ms-row:not(button) { cursor: default; }
 .ms-group > .ms-row:has(> .ms-check) { padding-inline-start: 0; }
+.ms-group > .ms-row > .ms-check:has(.ms-row__body) { flex: 1; }
 .ms-group-title { margin: var(--ms-space-4) var(--ms-space-3) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .ms-row .ms-chip { flex: none; }
 .ms-row__title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
@@ -27,6 +29,8 @@ export const listStyles = css`
 .ms-row__value { flex: none; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .ms-row--expanded { display: grid; flex: 1 0 100%; gap: var(--ms-space-2); min-inline-size: 0; margin-inline-end: calc(var(--ms-space-4) * -1); padding: var(--ms-space-2) var(--ms-space-2) var(--ms-space-3); }
 .ms-row--expanded .ms-group { --ms-local: var(--ms-surface-sunken); }
+/* The tint of a selected row drops quiet text under AA; pull it towards the body colour. */
+.ms-row--expanded :is(.ms-field, .ms-meta) { color: color-mix(in srgb, var(--ms-text-quiet) 70%, var(--ms-text)); }
 .ms-row--expanded .ms-group > .ms-row { padding-inline: var(--ms-space-2); }
 .ms-empty { display: grid; gap: var(--ms-space-3); justify-items: start; }
 .ms-empty p { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-body); }

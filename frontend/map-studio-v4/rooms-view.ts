@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { controls } from "./controls";
 import { formControls } from "./form-controls";
+import { listStyles } from "./list-styles";
 import { mopControl } from "./mop-control";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconDue, iconNoticeWarning } from "./icons";
 import { base, tokens } from "./tokens";
@@ -103,19 +104,17 @@ export class MaticRoomsViewV4 extends LitElement {
     _open: { state: true },
   };
 
-  static override styles = [tokens, base, controls, formControls, css`
+  static override styles = [tokens, base, controls, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .description { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.sr-only { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
 .list-header { display: flex; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
 .list-header h3 { flex: 1; margin: 0; }
 .list-header small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .limit { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 @media (any-pointer: coarse) { .clear { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
 /* The settings row: a full-row disclosure, its body below. */
-.settings-row { display: grid; padding: 0; }
-.ms-disclosure { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-3); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); text-align: start; cursor: pointer; }
+.ms-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) 0; border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); text-align: start; cursor: pointer; }
 .ms-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 .ms-disclosure > span:first-child { flex: 1; }
 .ms-disclosure__value { overflow: hidden; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-overflow: ellipsis; white-space: nowrap; }
@@ -124,13 +123,6 @@ export class MaticRoomsViewV4 extends LitElement {
 .ms-disclosure:dir(rtl) > .ms-icon { scale: -1 1; }
 /* scale applies before rotate, so the mirrored chevron turns the other way to point down. */
 .ms-disclosure[aria-expanded="true"]:dir(rtl) > .ms-icon { rotate: -90deg; }
-.settings-body, .row-expanded { display: grid; gap: var(--ms-space-3); padding: var(--ms-space-3); border-block-start: 1px solid var(--ms-line); }
-/* Field labels sit on the selected (or hovered) row tint, which drops quiet
-   text under AA; pull them towards the body colour as the featured card does. */
-.settings-body .ms-field, .row-expanded .ms-field { color: color-mix(in srgb, var(--ms-text-quiet) 70%, var(--ms-text)); }
-.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-2); }
-@media (max-width: 25rem) { .split { grid-template-columns: 1fr; } }
-.hint { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 /* Check lines: the glyph carries the tone, the text keeps its colour. */
 .check-lines { display: grid; gap: var(--ms-space-2); }
 .line { display: flex; gap: var(--ms-space-2); align-items: flex-start; margin: 0; font: var(--ms-t-meta); }
@@ -139,21 +131,11 @@ export class MaticRoomsViewV4 extends LitElement {
 .line > span { flex: 1; }
 .line .ms-btn { flex: none; }
 /* Room rows: the label is the target up to the Settings button (§8 Targets). */
-.room-list { display: grid; gap: var(--ms-space-2); }
-.room-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 0; --ms-local: var(--ms-surface-card); }
-.room-row:has(.ms-check :checked) { --ms-local: color-mix(in srgb, var(--ms-accent) 10%, var(--ms-surface-sunken)); border-color: var(--ms-resolved-indicator, var(--ms-accent)); }
-.row-lines { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; }
-.row-lines bdi { overflow: hidden; font-weight: var(--ms-w-medium); text-overflow: ellipsis; white-space: nowrap; }
-.row-lines small { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font: var(--ms-t-meta); }
-.row-expanded .hint { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); }
 .problem-line { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
 .problem-line .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
-.room-settings { margin-inline-end: var(--ms-space-1); }
-.row-expanded { grid-column: 1 / -1; }
 @media (forced-colors: active) {
-  .room-row:has(.ms-check :checked) { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
-  .room-row:has(.ms-check :checked) .row-lines small { color: HighlightText; }
-  .room-row:has(.ms-check :checked) input, .room-row:has(.ms-check :checked) .room-settings { forced-color-adjust: auto; }
+  .ms-group > [data-selected] small { color: HighlightText; }
+  .ms-group > [data-selected] input, .ms-group > [data-selected] .room-settings { forced-color-adjust: auto; }
   .line .ms-icon, .problem-line .ms-icon { color: CanvasText; }
 }
 @media (prefers-reduced-motion: reduce) { .ms-disclosure > .ms-icon { transition: none; } }
@@ -189,7 +171,7 @@ export class MaticRoomsViewV4 extends LitElement {
   // An opened disclosure is brought into view: on a phone's half sheet its
   // controls would otherwise sit below the fold.
   protected override updated(changed: PropertyValues<this>): void {
-    if ((changed as Map<string, unknown>).has("_open") && this._open !== null) this.renderRoot.querySelector(".settings-body, .row-expanded")?.scrollIntoView({ block: "nearest" });
+    if ((changed as Map<string, unknown>).has("_open") && this._open !== null) this.renderRoot.querySelector(".ms-row--expanded")?.scrollIntoView({ block: "nearest" });
   }
 
   // Escape closes the open disclosure and returns to its button before the
@@ -249,7 +231,7 @@ export class MaticRoomsViewV4 extends LitElement {
     const mop = mode === "mop";
     const locked = held !== null;
     return html`
-      <div class="ms-row settings-row">
+      <div class="ms-group"><div class="ms-row">
         <button
           class="ms-disclosure"
           type="button"
@@ -259,8 +241,8 @@ export class MaticRoomsViewV4 extends LitElement {
           @click=${() => this.#toggle("settings")}
         ><span>${t("v4_clean_settings", "Cleaning settings")}</span><span class="ms-disclosure__value">${value}</span>${icon(iconChevronRight)}</button>
         ${open ? html`
-          <div id="clean-settings" class="settings-body">
-            <div class="split">
+          <div id="clean-settings" class="ms-row--expanded">
+            <div class="ms-split">
               <label class="ms-field">${t("v4_cleaning_system", "Cleaning mode")}
                 <select
                   class="ms-select"
@@ -300,7 +282,7 @@ export class MaticRoomsViewV4 extends LitElement {
             ` : nothing}
           </div>
         ` : nothing}
-      </div>
+      </div></div>
     `;
   }
 
@@ -353,7 +335,7 @@ export class MaticRoomsViewV4 extends LitElement {
     const bodyId = `room-settings-${index}`;
     const mop = settings.cleaningMode === "mop";
     return html`
-      <div class="ms-row room-row">
+      <li class="ms-row" data-selected=${checked ? "true" : nothing}>
         <label class="ms-check">
           <input
             type="checkbox"
@@ -363,9 +345,9 @@ export class MaticRoomsViewV4 extends LitElement {
             @click=${(event: Event) => { if (locked || limited) event.preventDefault(); }}
             @change=${() => this.#intent({ type: "toggle-room", roomId: room.roomId })}
           >
-          <span class="row-lines">
-            <bdi>${room.name}</bdi>
-            ${checked ? html`<small>${loading ? t("v4_room_preview_loading", "Checking settings…") : settingLabel(t, previewRoom ?? settings)}</small>` : nothing}
+          <span class="ms-row__body">
+            <span class="ms-row__title"><bdi>${room.name}</bdi></span>
+            ${checked ? html`<span class="ms-row__detail">${loading ? t("v4_room_preview_loading", "Checking settings…") : settingLabel(t, previewRoom ?? settings)}</span>` : nothing}
             ${problem ? html`<small class="problem-line">${icon(iconNoticeWarning)}<span>${problem}</span></small>` : nothing}
             ${dailyLimit?.reached ? html`<small class="problem-line" data-daily-limit-reached>${icon(iconNoticeWarning)}<span>${dailyLimitStatusCopy(
               dailyLimit, t, (value) => formatNumber(state.locale, value),
@@ -386,8 +368,8 @@ export class MaticRoomsViewV4 extends LitElement {
           >${icon(open ? iconChevronUp : iconChevronDown)}</button>
         ` : nothing}
         ${open ? html`
-          <div class="row-expanded" id=${bodyId}>
-            <div class="split">
+          <div class="ms-row--expanded" id=${bodyId}>
+            <div class="ms-split">
               <label class="ms-field">${t("v4_cleaning_system", "Cleaning mode")}
                 <select
                   class="ms-select"
@@ -429,14 +411,14 @@ export class MaticRoomsViewV4 extends LitElement {
                 ${Array.from({ length: 100 }, (_, i) => i + 1).map((limit) => html`<option value=${String(limit)} ?selected=${room.dailyLimit?.limit === limit}>${t("v4_daily_limit_per_day", "{count} per day", { count: formatNumber(state.locale, limit) })}</option>`)}
               </select>
             </label>
-            ${room.dailyLimit?.reached ? html`<p class="hint">${dailyLimitStatusCopy(
+            ${room.dailyLimit?.reached ? html`<p class="ms-meta">${dailyLimitStatusCopy(
               room.dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</p>` : room.dailyLimit?.limit !== null && room.dailyLimit?.limit !== undefined ? html`<p class="hint">${dailyLimitProgressCopy(
+            )}</p>` : room.dailyLimit?.limit !== null && room.dailyLimit?.limit !== undefined ? html`<p class="ms-meta">${dailyLimitProgressCopy(
               room.dailyLimit, t, (value) => formatNumber(state.locale, value),
             )}</p>` : nothing}
           </div>
         ` : nothing}
-      </div>
+      </li>
     `;
   }
 
@@ -466,7 +448,7 @@ export class MaticRoomsViewV4 extends LitElement {
     return html`
       <div class="stack">
         <p class="description" id="rooms-description">${description}</p>
-        ${locked && !busy ? html`<span class="sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
+        ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
             <h3 class="ms-section-heading" id="rooms-heading">${t("v4_rooms_to_clean", "Rooms to clean")}</h3>
@@ -484,9 +466,9 @@ export class MaticRoomsViewV4 extends LitElement {
           ${atLimit ? html`<p class="limit" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
           ${this.#settingsRow(state, held, anyDue, preview)}
           ${this.#checkLines(state, preview, admitted?.blocker ?? null)}
-          <div class="room-list" role="group" aria-labelledby="rooms-heading">
+          <ul class="ms-group" role="list" aria-labelledby="rooms-heading">
             ${rooms.map((room, index) => this.#row(state, room, index, held, atLimit, previewRoom(room.roomId)))}
-          </div>
+          </ul>
         `}
       </div>
     `;
