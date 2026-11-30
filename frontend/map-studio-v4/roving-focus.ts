@@ -15,12 +15,6 @@ interface RovingFocusOptions {
   readonly selectOnMove?: boolean;
 }
 
-const isDisabled = (item: HTMLElement): boolean =>
-  item.matches(":disabled, [aria-disabled='true']");
-// A held radio group keeps its tab stop: aria-disabled radios stay focusable,
-// and only arrow selection skips them.
-const isHeld = (item: HTMLElement): boolean => item.matches("[aria-disabled='true']");
-
 export class RovingFocusController implements ReactiveController {
   readonly #host: ReactiveControllerHost & HTMLElement;
   readonly #options: RovingFocusOptions;
@@ -54,21 +48,22 @@ export class RovingFocusController implements ReactiveController {
     this.#sync();
   }
 
-  #items(): HTMLElement[] {
+  // The enabled items. A held radio group keeps its tab stop: with `focusable`,
+  // a `selectOnMove` group keeps its aria-disabled radios, which only arrow
+  // selection skips.
+  #items(focusable = false): HTMLElement[] {
     const container = this.#container;
     if (!container) return [];
-    return [...container.querySelectorAll<HTMLElement>(this.#options.items)]
-      .filter((item) => this.#options.selectOnMove ? !item.matches(":disabled") : !isDisabled(item));
+    const disabled = focusable && this.#options.selectOnMove ? ":disabled" : ":disabled, [aria-disabled='true']";
+    return [...container.querySelectorAll<HTMLElement>(this.#options.items)].filter((item) => !item.matches(disabled));
   }
 
   #sync(): void {
-    const items = this.#items();
+    const items = this.#items(true);
     const checked = items.find((item) => item.matches("[aria-pressed='true'], [aria-checked='true']"));
-    const active = (this.#options.selectOnMove ? checked : null)
-      ?? (this.#current && items.includes(this.#current) ? this.#current : null)
-      ?? checked
-      ?? items[0]
-      ?? null;
+    // A selectOnMove group's tab stop is its checked radio, else the last focused item.
+    const keep = this.#current && items.includes(this.#current) && !(this.#options.selectOnMove && checked);
+    const active = (keep ? this.#current : checked) ?? items[0] ?? null;
     this.#current = active;
     const all = this.#container?.querySelectorAll<HTMLElement>(this.#options.items) ?? [];
     for (const item of all) item.tabIndex = item === active ? 0 : -1;
@@ -87,8 +82,7 @@ export class RovingFocusController implements ReactiveController {
     const orientation = this.#options.orientation ?? "horizontal";
     const horizontal = orientation !== "vertical";
     const vertical = orientation !== "horizontal";
-    const all = this.#items();
-    const items = this.#options.selectOnMove ? all.filter((item) => !isHeld(item)) : all;
+    const items = this.#items();
     if (!items.length) return;
     const origin = event.composedPath()[0];
     const index = Math.max(0, items.findIndex((item) => item === this.#current
