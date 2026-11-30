@@ -7,6 +7,7 @@ import logging
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from datetime import datetime
 from enum import StrEnum
+from functools import partial
 from time import monotonic
 from typing import Any
 
@@ -21,6 +22,7 @@ from .client import (
     RobotOperationalState,
     native_session_hash,
 )
+from .completion_ownership import async_read_owned_history
 from .managed_run import (
     NativeTaskEndedError,
     PlanCancelledError,
@@ -106,24 +108,15 @@ async def async_verify_leg_completion(
             else timeout_seconds
         ):
             for attempt in range(attempts):
-                _raise_if_completion_verification_was_replaced(
+                records = await async_read_owned_history(
+                    reader,
                     robot,
                     cancel_event,
                     allow_active_cleaning=allow_active_cleaning,
-                )
-                try:
-                    records = await async_unless_cancelled(
-                        reader(session_hash=session_hash), cancel_event
-                    )
-                except MaticError as err:
-                    _LOGGER.debug(
-                        "Native Matic leg evidence unavailable (%s)", type(err).__name__
-                    )
-                    records = ()
-                _raise_if_completion_verification_was_replaced(
-                    robot,
-                    cancel_event,
-                    allow_active_cleaning=allow_active_cleaning,
+                    session_hash=session_hash,
+                    read_identity=partial(
+                        async_read_session_identity, robot.session_identity
+                    ),
                 )
                 now = dt_util.utcnow()
                 matches: list[CleaningSessionRecord] = []
@@ -449,25 +442,15 @@ async def async_adjudicate_room_end(
     try:
         async with asyncio.timeout(SESSION_HISTORY_TIMEOUT_SECONDS):
             for attempt in range(attempts):
-                _raise_if_completion_verification_was_replaced(
+                records = await async_read_owned_history(
+                    reader,
                     robot,
                     cancel_event,
                     allow_active_cleaning=allow_active_cleaning,
-                )
-                try:
-                    records = await async_unless_cancelled(
-                        reader(session_hash=session_hash), cancel_event
-                    )
-                except MaticError as err:
-                    _LOGGER.debug(
-                        "Native Matic completion evidence unavailable (%s)",
-                        type(err).__name__,
-                    )
-                    records = ()
-                _raise_if_completion_verification_was_replaced(
-                    robot,
-                    cancel_event,
-                    allow_active_cleaning=allow_active_cleaning,
+                    session_hash=session_hash,
+                    read_identity=partial(
+                        async_read_session_identity, robot.session_identity
+                    ),
                 )
                 now = dt_util.utcnow()
                 matches = match_single_room_completions(
@@ -517,26 +500,6 @@ async def async_adjudicate_room_end(
     except TimeoutError:
         return NativeRoomVerdict.UNVERIFIED
     return NativeRoomVerdict.UNVERIFIED
-
-
-def _raise_if_completion_verification_was_replaced(
-    robot: RobotPort,
-    cancel_event: asyncio.Event | None,
-    *,
-    allow_active_cleaning: bool = False,
-) -> None:
-    """Abort history verification if cancellation or a new task takes over."""
-    if cancel_event is not None and cancel_event.is_set():
-        raise PlanCancelledError
-    state = robot.observed()
-    if (
-        not allow_active_cleaning
-        and state is not None
-        and state.activity in {RobotActivity.CLEANING, RobotActivity.PAUSED}
-    ):
-        raise RoomTakenOverError(
-            "Another cleaning task started while completion was being verified"
-        )
 
 
 async def async_wait_for_active_session_resolution(

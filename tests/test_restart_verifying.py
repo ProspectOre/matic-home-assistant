@@ -72,6 +72,44 @@ async def test_verification_recovers_real_history_without_motion(hass, recovery_
     client.async_send_user_command.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    ("identity", "credited"), [(b"", 1), (b"replacement", 0), (None, 0)]
+)
+async def test_verification_reads_the_robot_session_under_a_stale_pause(
+    hass, recovery_state, identity, credited
+):
+    """A pause the vacuum still shows after the mission ended is no takeover."""
+    manager, entry, checkpoint, _ = recovery_state
+    key = history_key()
+    checkpoint.update(session_hash=native_session_hash(key), history_baseline=None)
+    await manager.recovery.async_set_recovery_checkpoint("serial", "run", checkpoint)
+    client = entry.runtime_data.client
+    client.async_get_cleaning_session_records.return_value = (
+        CleaningSessionRecord(key, completed_record().session),
+    )
+    entry.robot.show("paused", current_area="Kitchen")
+    reads = 0
+
+    async def session_identity() -> bytes | None:
+        # Recovery itself needs the ended session; the guard sees ``identity``.
+        nonlocal reads
+        reads += 1
+        return b"" if reads == 1 else identity
+
+    client.async_get_cleaning_session_identity.side_effect = session_identity
+
+    with patch(
+        "custom_components.matic_robot.managed_observation.SESSION_HISTORY_RETRY_SECONDS",
+        0,
+    ):
+        await async_recover_managed_run(hass, entry, "serial")
+
+    assert manager.history.snapshot("serial")["last_run"]["completed_room_count"] == (
+        credited
+    )
+    client.async_send_user_command.assert_not_awaited()
+
+
 @pytest.mark.parametrize("observed", ["ended", "active", "other", "replaced_on_read"])
 async def test_restart_requires_the_exact_ended_bootstrap(
     hass, recovery_state, observed

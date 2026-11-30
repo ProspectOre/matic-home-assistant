@@ -762,6 +762,86 @@ async def test_leg_takeover_during_verification_interrupts(hass) -> None:
     manager.ledger.async_mark_interrupted.assert_awaited_once()
 
 
+@pytest.mark.parametrize("room_count", [1, 2])
+@pytest.mark.parametrize(
+    ("identity_after_history", "cancel_during_read"),
+    [(b"", False), (b"another-task", False), (None, False), (b"", True)],
+)
+async def test_leg_checks_native_identity_when_vacuum_still_shows_paused(
+    hass, room_count, identity_after_history, cancel_during_read
+) -> None:
+    """A pause the vacuum still shows after the native mission ended is no takeover.
+
+    Credit still needs the dispatched session's own record. A replacement
+    session, or an identity the robot cannot report, ends the leg as taken over.
+    """
+    robot = FakeRobot()
+    manager = leg_manager()
+    rooms = leg_rooms()[:room_count]
+    names = tuple(room.name for room in rooms)
+    cancel_event = asyncio.Event()
+    history_read = False
+    robot.on_start = kitchen_leg_ends(hass, robot)
+
+    async def identity() -> bytes | None:
+        if history_read:
+            if cancel_during_read:
+                cancel_event.set()
+            return identity_after_history
+        # The native session ends once the robot leaves the room for home.
+        if robot.state.value.operational.activity is RobotActivity.CLEANING:
+            return await robot.owned()
+        return b""
+
+    async def stale_pause(*_args, **_kwargs) -> None:
+        robot.show("paused", current_area="Kitchen")
+
+    async def history(**_kwargs) -> tuple[CleaningSessionRecord, ...]:
+        nonlocal history_read
+        history_read = True
+        return (leg_record(names, names, key=robot.history_key()),)
+
+    manager.ledger.async_mark_verifying = AsyncMock(side_effect=stale_pause)
+    if cancel_during_read:
+        expectation = pytest.raises(PlanCancelledError)
+    elif identity_after_history == b"":
+        expectation = nullcontext()
+    else:
+        expectation = pytest.raises(ServiceValidationError)
+
+    with expectation:
+        completed = await async_run_room_leg(
+            hass,
+            run_plan_call(hass),
+            manager,
+            "vacuum.matic",
+            "serial",
+            rooms,
+            robot.port(session_history=history, session_identity=identity),
+            7,
+            cancel_event=cancel_event,
+            floor_token="floor",
+            checkpoint_dispatch=AsyncMock(),
+            advance=run_step,
+        )
+        assert completed is True
+
+    assert history_read
+    credited = [
+        call.args[2].room_id
+        for call in manager.ledger.async_mark_completed.await_args_list
+    ]
+    if cancel_during_read:
+        assert credited == []
+        manager.ledger.async_mark_cancelled.assert_awaited_once()
+    elif identity_after_history == b"":
+        assert credited == [room.room_id for room in rooms]
+        manager.ledger.async_mark_interrupted.assert_not_awaited()
+    else:
+        assert credited == []
+        manager.ledger.async_mark_interrupted.assert_awaited_once()
+
+
 async def test_leg_without_history_reader_credits_nothing(hass) -> None:
     robot = FakeRobot()
     manager = leg_manager()
