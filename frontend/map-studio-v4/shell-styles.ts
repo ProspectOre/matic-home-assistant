@@ -120,7 +120,7 @@ export const shellStyles = [tokens, base, controls, css`
     .status-copy { min-inline-size: 0; }
     .room-estimate { display: block; overflow-wrap: anywhere; }
     .status-strip strong, .status-strip small { display: block; overflow-wrap: anywhere; }
-    .status-strip strong { font: var(--ms-t-meta); }
+    .status-strip strong, .hud-copy strong { font: var(--ms-t-meta); }
     .status-strip small { margin-block-start: 0.125rem; }
     .status-strip .action-reason { grid-column: 1 / -1; text-align: start; }
 
@@ -223,7 +223,6 @@ export const shellStyles = [tokens, base, controls, css`
     .hud-exit { gap: var(--ms-space-1); }
     .hud-copy { min-inline-size: 0; }
     .hud-copy strong, .hud-copy small { display: block; overflow-wrap: anywhere; }
-    .hud-copy strong { font: var(--ms-t-meta); }
     .full-map-hud .ms-btn { inline-size: auto; min-inline-size: 5rem; }
 
     .sheet-scrim { display: none; }
