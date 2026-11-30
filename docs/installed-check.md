@@ -11,6 +11,10 @@ was actually installed and loaded.
 Steps run in order and the first failure stops the run. Every step is recorded as passed, failed or
 skipped.
 
+For 0.6 candidates, the check lists entities the integration retired as `retired_legacy`.
+It matches the robot's exact registry IDs, including entries you renamed. The registry stays
+intact and all enabled current entities must still pass.
+
 Home Assistant requests and SSH file reads time out after 60 seconds; each assistant-tool request
 times out after 30 seconds. A stalled operation or connection failure produces a failed receipt.
 Timed-out local MCP and SSH subprocesses are stopped. Receipt filenames are unique, so repeated
@@ -24,7 +28,7 @@ Restart polling also has a ten-minute deadline; physical waits allow up to an ho
 | `install` | Downloads the tag through HACS, restarts Home Assistant and waits until it is running again. |
 | `served_assets` | The loaded manifest version matches the tag. The icon and Matic Map URLs are content-addressed, so a 200 with the tag's exact bytes shows the running process loaded these files. |
 | `installed_files` | With `--ssh`, hashes every installed file on the host and compares the set with the zip (missing, extra and changed files). |
-| `entities` | Exactly one Matic vacuum, and no enabled Matic entity is missing or unavailable, except Stop while the same robot's history confirms no plan is running. Expected idle unavailability is recorded in the receipt. |
+| `entities` | Exactly one Matic vacuum. Current enabled entities must be available, except verified idle Stop. Exact 0.6 retirements are listed as legacy residue. |
 | `actions` | The registered `matic_robot` actions are exactly the ones in `services.yaml` at the tag. |
 | `assistant_tools` | With `--aspenos`, calls each home-mcp `matic_get_*` tool through its stdio bridge. |
 | `physical` | With `--physical --room NAME`, vacuums one room on Quick, waits for the dock, then makes one sink trip. |
@@ -78,5 +82,6 @@ integration files plus the built Matic Map.
   answer stops the run before anything is sent. The sink trip waits for the owner to refill the robot and
   press Enter once it is docked again.
 - The script never restores a backup. The [upgrade drill](upgrade-drill.md) covers rollback on the simulator.
-- Receipts include entity counts and backup IDs, and the token is never written. Keep receipts out of
-  this repository. Each receipt names its tag when present, commit and Home Assistant version.
+- Receipts include enabled and checked entity counts, retired legacy entity keys, and backup IDs; the
+  token is never written. Keep receipts out of this repository. Each receipt names its tag when
+  present, commit and Home Assistant version.
