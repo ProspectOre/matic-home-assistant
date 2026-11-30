@@ -453,7 +453,7 @@ export class MaticMapShellV4 extends LitElement {
     this.#focusRoomCandidates();
     // The dialog can render a render after the state that asks for it (its
     // copy comes from the lazy views); showModal() then focuses its [autofocus].
-    const modal = this.renderRoot.querySelector<HTMLDialogElement>("dialog.ms-modal");
+    const modal = this.renderRoot.querySelector("dialog");
     if (modal && !modal.open) modal.showModal();
     if (Boolean(modal) !== this.#liveInDialog) {
       this.#liveInDialog = Boolean(modal);
