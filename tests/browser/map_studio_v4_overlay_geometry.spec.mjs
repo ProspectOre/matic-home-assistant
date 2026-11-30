@@ -162,23 +162,21 @@ test("direction chevrons stay inside the trail, and backing has a stripe down th
   }
 });
 
-test("the Wi-Fi surface fades from a reading to nothing at its reach and stops at the room's outline", async ({ page }) => {
+test("the Wi-Fi surface leaves unsurveyed gaps and stops at the room outline", async ({ page }) => {
   const rooms = [{ id: "room", roomId: "room", name: "Room", center: [20, 20], boundary: [[4, 4], [36, 4], [36, 36], [4, 36]] }];
   const now = Date.now() / 1000;
   const wifiSignal = { status: "ready", rooms: [], cells: [
-    { x: 1.5, y: 3, dbm: -50, samples: 5, updatedAt: now }, { x: 3.4, y: 0.6, dbm: -50, samples: 5, updatedAt: now },
+    { x: 1.5, y: 3, size: 0.3048, dbm: -50, samples: 5, updatedAt: now },
+    { x: 3.55, y: 0.6, size: 0.3048, dbm: -50, samples: 5, updatedAt: now },
   ] };
-  // The reach is 1.5 m, 75 px. The room ends at 3.6 m, 180 px, inside the half texel that filtering blends.
-  const offsets = [0, 10, 20, 30, 40, 50, 60, 70, 80];
+  // Each 0.3048 m reading spans about 15 px. The room ends at x = 180 px.
   const pixels = await sample(page, rooms, { wifiSignal },
-    [...offsets.map((offset) => [75 + offset, 150]), [176, 30], [184, 30]]);
+    [[75, 150], [95, 150], [115, 150], [176, 30], [190, 30]]);
   for (const path of ["webgl", "canvas"]) {
     const heat = pixels.map((pixel) => Math.hypot(...pixel[path].map((value, channel) => value - GREY[channel])));
-    expect(heat[0], `${path} reading`).toBeGreaterThan(60);
-    for (let index = 1; index < offsets.length; index += 1) {
-      expect(heat[index], `${path} fades at ${offsets[index]} px`).toBeLessThanOrEqual(heat[index - 1] + 1.5);
-    }
-    expect(heat[offsets.length - 1], `${path} past the reach`).toBe(0);
+    expect(heat[0], `${path} reading`).toBeGreaterThan(45);
+    expect(heat[1], `${path} outside the sampled cell`).toBe(0);
+    expect(heat[2], `${path} unsurveyed gap`).toBe(0);
     expect(heat.at(-2), `${path} just inside the outline`).toBeGreaterThan(20);
     expect(heat.at(-1), `${path} just outside the outline`).toBe(0);
   }

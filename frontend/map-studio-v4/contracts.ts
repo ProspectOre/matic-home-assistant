@@ -221,6 +221,7 @@ export type PlanView = "run" | "edit";
 export interface WifiSignalCell {
   readonly x: number;
   readonly y: number;
+  readonly size: number;
   readonly dbm: number;
   readonly samples: number;
   readonly updatedAt: number;

@@ -36,7 +36,8 @@ export const parseWifiSignal = (value: unknown): WifiSignalLayer => {
   }
   const cells = root.cells.map((candidate): WifiSignalCell => {
     const cell = record<wire.WifiCell>(candidate);
-    return { x: finite(cell.x), y: finite(cell.y), dbm: finite(cell.dbm, -120, 0),
+    const size = finite(cell.size, 0.01, 10);
+    return { x: finite(cell.x), y: finite(cell.y), size, dbm: finite(cell.dbm, -120, 0),
       samples: count(cell.samples), updatedAt: finite(cell.updated_at, 0, 1e11) };
   });
   const summaries = rooms.map((candidate): WifiRoomSignal => {

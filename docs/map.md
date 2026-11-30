@@ -77,14 +77,14 @@ The card's actions match what the robot is doing:
   need a live position, and Ride along needs the robot's heading. If the
   position drops out, the camera waits and carries on when it returns;
   switching robots turns both off. Neither shows video from the robot's camera.
-- **Wi-Fi signal** estimates the signal up to 1.5 m (5 ft) from each reading,
-  within the reading's own room, in four bands: strong (-55 dBm and up), good
-  (-67 to -56), weak (-80 to -68) and dead zone (below -80), which is also
-  outlined. Areas with few or old readings are fainter; blank areas are
-  unmeasured. The legend on the map names the weakest room and lists every
-  room; tap or click a spot to read its estimate, how many readings it rests
-  on and how old they are. Turn on the robot's **Wi-Fi survey** switch first:
-  the robot then scans every 30 seconds while it's away from the dock.
+- **Wi-Fi signal** colors the cells the robot surveyed in four bands: strong
+  (-55 dBm and up), good (-67 to -56), weak (-80 to -68) and very weak (below
+  -80). Cells with few or old readings are fainter. Tap or click a spot to see
+  its measured signal or a labeled estimate based on nearby readings in the
+  same room, when available. The readout shows the number and age of the
+  readings; the legend also lists summaries for surveyed rooms. Turn on the
+  robot's **Wi-Fi survey** switch first. The robot then scans every 30 seconds
+  while it's away from the dock.
   **Clear Wi-Fi survey** starts over, for example after you move your router.
 - **Carpet and vents** outlines the rugs and floor vents the robot has found,
   carpet in brown and vents in blue.

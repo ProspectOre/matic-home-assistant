@@ -312,21 +312,55 @@ export class SurfaceGeometry {
       ? Math.max(MIN_AUTO_VISIBLE_POINTS, Math.floor(Math.min(visible, initialCap ?? visible) * scale)) : null;
     const cap = adaptiveCap === null ? initialCap : Math.min(initialCap ?? adaptiveCap, adaptiveCap);
     let step = Math.max(frame.adaptiveQuality ? 1 : Math.ceil(1 / scale), cap ? Math.ceil(visible / cap) : 1);
+    const alignedCount = (items: Uint32Array, rangeCount: number, stride: number): number => {
+      let count = 0;
+      for (let index = 0; index < rangeCount; index += 1) {
+        const start = items[index * 2]!;
+        const end = items[index * 2 + 1]!;
+        const first = start + ((stride - (start % stride)) % stride);
+        if (first < end) count += Math.ceil((end - first) / stride);
+      }
+      return count;
+    };
+    let floorStep = step;
+    let surfaceStep = step;
+    let surfaceRangeCount = this.#surfaceRangeCount;
     if (cap) {
-      const alignedCount = (items: Uint32Array, rangeCount: number, stride: number): number => {
-        let count = 0;
-        for (let index = 0; index < rangeCount; index += 1) {
-          const start = items[index * 2]!;
-          const end = items[index * 2 + 1]!;
-          const first = start + ((stride - (start % stride)) % stride);
-          if (first < end) count += Math.ceil((end - first) / stride);
-        }
-        return count;
-      };
       while (alignedCount(this.#floorRanges, this.#floorRangeCount, step)
         + alignedCount(this.#surfaceRanges, this.#surfaceRangeCount, step) > cap) step += 1;
+      floorStep = step;
+      surfaceStep = step;
     }
-    this.#setDetail(scene.metadata.sampleStep > 1 ? "sampled" : step > 1 ? "limited" : "complete");
+    // In a top-down photo, a stride through densely packed floor cells creates
+    // visible, regular gaps. Preserve the complete measured floor when it fits
+    // the same quality budget, and spend only the remaining budget on surfaces.
+    if (frame.camera.orthographic && step > 1) {
+      const budget = cap ?? Math.max(1, Math.floor(visible / step));
+      const fullFloorCount = alignedCount(this.#floorRanges, this.#floorRangeCount, 1);
+      if (fullFloorCount <= budget) {
+        floorStep = 1;
+        const remaining = budget - fullFloorCount;
+        const fullSurfaceCount = alignedCount(this.#surfaceRanges, this.#surfaceRangeCount, 1);
+        if (fullSurfaceCount <= remaining) {
+          surfaceStep = 1;
+        } else if (remaining === 0) {
+          surfaceRangeCount = 0;
+        } else {
+          // Eight-byte records must keep the vertex attribute stride in range.
+          const maxStride = 31;
+          let candidate = Math.ceil(fullSurfaceCount / remaining);
+          while (candidate <= maxStride
+            && alignedCount(this.#surfaceRanges, this.#surfaceRangeCount, candidate) > remaining) candidate += 1;
+          if (candidate <= maxStride) {
+            surfaceStep = candidate;
+          } else {
+            surfaceRangeCount = 0;
+          }
+        }
+      }
+    }
+    const detailLimited = floorStep > 1 || surfaceStep > 1 || surfaceRangeCount < this.#surfaceRangeCount;
+    this.#setDetail(scene.metadata.sampleStep > 1 ? "sampled" : detailLimited ? "limited" : "complete");
     gl.useProgram(this.#program);
     gl.uniformMatrix4fv(this.#uniforms.matrix, false, frame.matrix);
     gl.uniform2f(this.#uniforms.center, (scene.metadata.span[0] - 1) / 2, (scene.metadata.span[1] - 1) / 2);
@@ -343,32 +377,32 @@ export class SurfaceGeometry {
     gl.uniform1i(this.#uniforms.ortho, camera.orthographic ? 1 : 0);
     gl.bindVertexArray(frame.vertexArray);
     let submitted = 0;
-    const drawRanges = (items: Uint32Array, rangeCount: number, floor: boolean): void => {
+    const drawRanges = (items: Uint32Array, rangeCount: number, floor: boolean, stride: number): void => {
       if (!rangeCount) return;
       gl.uniform1i(this.#uniforms.faces, floor ? FLOOR_FACES : SURFACE_FACES);
       for (let ordinal = 0; ordinal < rangeCount; ordinal += 1) {
         const start = items[ordinal * 2]!;
         const end = items[ordinal * 2 + 1]!;
-        const first = start + ((step - (start % step)) % step);
+        const first = start + ((stride - (start % stride)) % stride);
         if (first >= end) continue;
-        const count = Math.ceil((end - first) / step);
+        const count = Math.ceil((end - first) / stride);
         gl.bindBuffer(gl.ARRAY_BUFFER, frame.buffer);
         gl.enableVertexAttribArray(0);
-        gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_SHORT, 8 * step, first * 8);
+        gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_SHORT, 8 * stride, first * 8);
         gl.vertexAttribDivisor(0, 1);
         gl.enableVertexAttribArray(1);
-        gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_BYTE, 8 * step, first * 8 + 4);
+        gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_BYTE, 8 * stride, first * 8 + 4);
         gl.vertexAttribDivisor(1, 1);
         gl.enableVertexAttribArray(2);
-        gl.vertexAttribPointer(2, 3, gl.UNSIGNED_BYTE, true, 8 * step, first * 8 + 5);
+        gl.vertexAttribPointer(2, 3, gl.UNSIGNED_BYTE, true, 8 * stride, first * 8 + 5);
         gl.vertexAttribDivisor(2, 1);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, QUAD_VERTICES * (floor ? FLOOR_FACES : SURFACE_FACES), count);
         submitted += count;
       }
     };
     try {
-      drawRanges(this.#floorRanges, this.#floorRangeCount, true);
-      drawRanges(this.#surfaceRanges, this.#surfaceRangeCount, false);
+      drawRanges(this.#floorRanges, this.#floorRangeCount, true, floorStep);
+      drawRanges(this.#surfaceRanges, surfaceRangeCount, false, surfaceStep);
     } finally {
       for (let location = 0; location < 3; location += 1) gl.vertexAttribDivisor(location, 0);
       gl.bindVertexArray(null);

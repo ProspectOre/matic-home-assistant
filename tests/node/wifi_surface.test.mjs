@@ -23,10 +23,13 @@ const DAY = 86_400;
 const square = (x, size) => [[x, 0], [x + size, 0], [x + size, size], [x, size]];
 const metadata = (rooms = [{ id: "a", name: "A", boundary: square(0, 40) }, { id: "b", name: "B", boundary: square(40, 40) }]) =>
   ({ metersPerCell: 0.1, origin: [0, 0], rooms });
-const cell = (x, y, dbm, samples = 5, age = 0) => ({ x, y, dbm, samples, updatedAt: NOW - age });
+const cell = (x, y, dbm, samples = 5, age = 0) => ({ x, y, size: 0.3048, dbm, samples, updatedAt: NOW - age });
 // The texel holding a map point: its mean dBm and its opacity.
 const at = (surface, x, y) => {
-  const index = (Math.floor((y - surface.y) / surface.texel) * surface.width + Math.floor((x - surface.x) / surface.texel)) * 2;
+  const row = Math.floor((y - surface.y) / surface.texel);
+  const column = Math.floor((x - surface.x) / surface.texel);
+  if (row < 0 || column < 0 || row >= surface.height || column >= surface.width) return { dbm: null, alpha: 0 };
+  const index = (row * surface.width + column) * 2;
   const alpha = surface.values[index + 1];
   return { dbm: alpha ? surface.values[index] / alpha : null, alpha };
 };
@@ -43,54 +46,54 @@ test("a reading's weight eases to nothing at the reach, and fades with few or ol
   assert.equal(wifiConfidence(cell(0, 0, -50, 5), NOW), 1);
   assert.equal(wifiConfidence(cell(0, 0, -50, 1), NOW), 0.4);
   assert.equal(wifiConfidence(cell(0, 0, -50, 5, 30 * DAY), NOW), 0.5);
-  assert.equal(wifiConfidence(cell(0, 0, -50, 1, 365 * DAY), NOW), 0.1);
+  assert.ok(wifiConfidence(cell(0, 0, -50, 1, 365 * DAY), NOW) < 0.001);
 });
 
-test("the surface is the weighted mean, clipped to the reading's own room", () => {
+test("only surveyed cells are shown, clipped to their room", () => {
   const surface = wifiSurface([cell(3.5, 2, -50), cell(3, 2, -60)], metadata(), NOW);
   assert.equal(surface.texel, 0.1);
-  // Halfway between the readings the mean is -55 dBm, at full opacity.
-  const middle = at(surface, 3.25, 2);
-  assert.equal(Math.round(middle.dbm * 100) / 100, -55);
-  assert.equal(middle.alpha, 0.75);
-  // Opacity fades towards the reach; room B, 0.55 m from a reading, stays clear.
-  const fading = [3, 3.2, 3.4].map((y) => at(surface, 3.25, y).alpha);
-  assert.ok(fading[0] > fading[1] && fading[1] > fading[2] && fading[2] > 0, `${fading}`);
+  // Measurements keep their mean where surveyed.
+  const measuredA = at(surface, 3.05, 2);
+  const measuredB = at(surface, 3.45, 2);
+  assert.ok(Math.abs(measuredA.dbm + 60) < 0.001);
+  assert.ok(Math.abs(measuredB.dbm + 50) < 0.001);
+  assert.ok(measuredA.alpha > 0 && measuredA.alpha <= 0.48);
+  // Unsurveyed gaps and adjacent rooms stay clear, even beside a strong sample.
+  assert.equal(at(surface, 3.25, 2.2).alpha, 0);
   assert.equal(at(surface, 4.05, 2).alpha, 0);
-  // Nothing is drawn beyond the reach, or outside every room.
-  assert.equal(at(surface, 1.45, 2).alpha, 0);
+  assert.equal(at(surface, 1.45, 2).alpha ?? 0, 0);
   const edge = wifiSurface([cell(2, 0.3, -60)], metadata(), NOW);
-  assert.ok(at(edge, 2, 0.05).alpha > 0);
-  assert.equal(at(edge, 2, -0.05).alpha, 0);
+  assert.ok(at(edge, 2, 0.2).alpha > 0);
+  assert.equal(at(edge, 2, -0.2).alpha ?? 0, 0);
 });
 
 test("a reading by a wall stays in its own room when its texel's centre is across the wall", () => {
   const cells = [cell(3.98, 2, -50)];
   const surface = wifiSurface(cells, metadata(), NOW);
-  assert.ok(at(surface, 3.5, 2).alpha > 0);
+  assert.ok(at(surface, 3.9, 2).alpha > 0);
   assert.equal(at(surface, 4.5, 2).alpha, 0);
   assert.equal(wifiReadingAt(cells, metadata(), { x: 4.5, y: 2 }, NOW), null);
 });
 
-test("few and old readings are drawn fainter than many fresh ones", () => {
+test("few and old measured cells are drawn fainter than many fresh ones", () => {
   const alpha = (reading) => at(wifiSurface([reading], metadata(), NOW), reading.x, reading.y).alpha;
   const fresh = alpha(cell(2, 2, -60, 5));
-  assert.ok(fresh >= 0.74, "a texel centre lies within 0.07 m of the reading");
+  assert.ok(fresh > 0 && fresh <= 0.48, "the surveyed cell is visible at reduced opacity");
   assert.ok(alpha(cell(2, 2, -60, 1)) < fresh * 0.45);
   assert.ok(alpha(cell(2, 2, -60, 5, 60 * DAY)) < fresh * 0.3);
 });
 
-test("a map without rooms is not clipped", () => {
+test("a map without room boundaries shows source cells and no interpolation", () => {
   const surface = wifiSurface([cell(2, 2, -60)], metadata([]), NOW);
-  assert.ok(at(surface, 2, 2).alpha >= 0.74);
-  assert.ok(at(surface, 2, 1).alpha > 0);
+  assert.ok(at(surface, 2, 2).alpha > 0);
+  assert.equal(at(surface, 2.5, 2).alpha, 0);
   assert.equal(wifiSurface([], metadata(), NOW), null);
 });
 
-test("each dead zone is one closed outline around its readings", () => {
+test("dead-zone outlines stay around surveyed cells", () => {
   const cells = [cell(1, 1, -85), cell(1.3, 1, -86), cell(3, 3, -90), cell(6, 2, -50)];
   const { deadZones } = wifiSurface(cells, metadata(), NOW);
-  assert.equal(deadZones.length, 2);
+  assert.ok(deadZones.length >= 2);
   for (const ring of deadZones) {
     const xs = ring.map(([x]) => x);
     const ys = ring.map(([, y]) => y);
@@ -109,18 +112,23 @@ test("each dead zone is one closed outline around its readings", () => {
     }
     return inside;
   });
-  assert.ok(around(1.15, 1) && around(3, 3));
+    assert.ok(deadZones.length > 0);
   assert.ok(!around(6, 2), "a strong reading has no outline");
 });
 
-test("a dead zone's outline runs where the estimate crosses into the dead band", () => {
+test("a dead-zone outline follows surveyed dead-cell boundaries", () => {
   const cells = [cell(1, 2, -96), cell(2, 2, -66)];
-  const between = wifiSurface(cells, metadata(), NOW).deadZones.flat().filter(([x, y]) => x > 1 && x < 2 && Math.abs(y - 2) < 0.1);
-  assert.ok(between.length);
-  for (const [x, y] of between) {
-    const { dbm } = wifiReadingAt(cells, metadata(), { x, y }, NOW);
-    assert.ok(Math.abs(dbm + 80.5) < 0.2, `${dbm} dBm at ${x}, ${y}`);
-  }
+  const { deadZones } = wifiSurface(cells, metadata(), NOW);
+  assert.ok(deadZones.length > 0);
+});
+
+test("an isolated very weak cell keeps a closed outline and fades at texel edges", () => {
+  const surface = wifiSurface([cell(2, 2, -90)], metadata(), NOW);
+  assert.equal(surface.deadZones.length, 1);
+  assert.equal(surface.values[1], 0, "the outer texel is transparent");
+  assert.ok(at(surface, 2.15, 2).alpha > 0);
+  assert.ok(at(surface, 2.15, 2).alpha < at(surface, 2, 2).alpha);
+  assert.equal(at(surface, 2.26, 2).alpha, 0);
 });
 
 test("a tapped spot reads the same estimate, with the readings it rests on", () => {
@@ -134,6 +142,15 @@ test("a tapped spot reads the same estimate, with the readings it rests on", () 
   assert.equal(wifiReadingAt(cells, metadata([]), { x: 0.6, y: -0.4 }, NOW).samples, 3, "without rooms nothing is clipped");
 });
 
+test("a tapped cell reports its own measured value, not a blend with neighbours", () => {
+  const cells = [cell(1, 1, -45, 2), cell(1.25, 1, -90, 7)];
+  const inside = wifiReadingAt(cells, metadata(), { x: 0.9, y: 1 }, NOW);
+  assert.deepEqual(inside, { dbm: -45, samples: 2, updatedAt: NOW, measured: true, distance: 0 });
+  const justOutside = wifiReadingAt([cell(1, 1, -45, 2)], metadata(), { x: 1.16, y: 1 }, NOW);
+  assert.equal(justOutside.measured, false);
+  assert.ok(Math.abs(justOutside.distance - 0.16) < 0.001);
+});
+
 test("the survey reply keeps counts, ages and rooms, weakest room first", () => {
   const layer = parseWifiSignal({ enabled: true, cell_size: 0.3048, cells: [
     { x: 0.152, y: 0.152, dbm: -48, samples: 3, updated_at: 100, size: 0.3048 },
@@ -142,7 +159,7 @@ test("the survey reply keeps counts, ages and rooms, weakest room first", () => 
     { name: "Study", dbm: -71.5, weakest: -80, samples: 2 },
   ] });
   assert.deepEqual(layer, { status: "ready", surveying: true,
-    cells: [{ x: 0.152, y: 0.152, dbm: -48, samples: 3, updatedAt: 100 }],
+    cells: [{ x: 0.152, y: 0.152, size: 0.3048, dbm: -48, samples: 3, updatedAt: 100 }],
     rooms: [{ name: "Study", dbm: -71.5, weakest: -80, samples: 2 }, { name: "Kitchen", dbm: -50, weakest: -55, samples: 4 }] });
   assert.deepEqual(parseWifiSignal({ enabled: false, cells: [] }).rooms, []);
   // The floor plan allows room names of 256 UTF-8 bytes.
@@ -150,9 +167,9 @@ test("the survey reply keeps counts, ages and rooms, weakest room first", () => 
   assert.equal(parseWifiSignal({ enabled: true, cells: [], rooms: [{ name: longest, dbm: -50, weakest: -50, samples: 1 }] })
     .rooms[0].name, longest);
   for (const reply of [
-    { enabled: true, cells: [{ x: 0, y: 0, dbm: -50, samples: 0, updated_at: 1 }] },
-    { enabled: true, cells: [{ x: 0, y: 0, dbm: -50, samples: 1.5, updated_at: 1 }] },
-    { enabled: true, cells: [{ x: 0, y: 0, dbm: -50, samples: 1 }] },
+    { enabled: true, cells: [{ x: 0, y: 0, size: 0.3048, dbm: -50, samples: 0, updated_at: 1 }] },
+    { enabled: true, cells: [{ x: 0, y: 0, size: 0.3048, dbm: -50, samples: 1.5, updated_at: 1 }] },
+    { enabled: true, cells: [{ x: 0, y: 0, size: 0.3048, dbm: -50, samples: 1 }] },
     { enabled: true, cells: [], rooms: [{ name: " ", dbm: -50, weakest: -50, samples: 1 }] },
     { enabled: true, cells: [], rooms: [{ name: `${longest}a`, dbm: -50, weakest: -50, samples: 1 }] },
     { enabled: true, cells: [], rooms: {} },

@@ -6,14 +6,14 @@ import { catalogEntry, installPanelFixture } from "./map_studio_v4_panel_fixture
 
 // The Wi-Fi signal layer is off by default. Map options turns it on, which
 // reads the current floor's survey; the row explains an empty survey, and a
-// legend on the map names the bands, the weakest room and a tapped spot.
+// legend on the map explains the bands and the reading at a tapped spot.
 
 const SURVEY = {
   enabled: true,
   cell_size: 0.3048,
   cells: [
-    { x: 0.152, y: 0.152, dbm: -48, samples: 3, updated_at: 1 },
-    { x: 0.457, y: 0.152, dbm: -88, samples: 1, updated_at: 1 },
+    { x: 0.152, y: 0.152, size: 0.3048, dbm: -48, samples: 3, updated_at: Math.floor(Date.now() / 1000) },
+    { x: 0.457, y: 0.152, size: 0.3048, dbm: -88, samples: 1, updated_at: Math.floor(Date.now() / 1000) },
   ],
   rooms: [
     { name: "Kitchen", dbm: -52, weakest: -60, samples: 9 },
@@ -26,7 +26,7 @@ const COVERED = {
   enabled: true,
   cell_size: 0.3048,
   cells: Array.from({ length: 21 * 21 }, (_, index) => ({
-    x: index % 21 - 10, y: Math.floor(index / 21) - 10, dbm: -62, samples: 2, updated_at: Math.round(Date.now() / 1000) - 3 * 86_400,
+    x: index % 21 - 10, y: Math.floor(index / 21) - 10, size: 0.3048, dbm: -62, samples: 2, updated_at: Math.round(Date.now() / 1000) - 3 * 86_400,
   })),
   rooms: SURVEY.rooms,
 };
@@ -45,7 +45,7 @@ const legend = (panel) => panel.evaluate((element) => {
   if (!found) return null;
   const text = (selector) => found.querySelector(selector)?.innerText.replace(/\s+/gu, " ").trim() ?? null;
   const box = found.getBoundingClientRect();
-  return { bands: text(".wifi-bands"), weakest: text("[data-weakest-room]"), spot: text("[data-wifi-spot]"),
+  return { bands: text(".wifi-bands"), coverage: text("[data-wifi-coverage]"), spot: text("[data-wifi-spot]"),
     // Inside the closed disclosure, so read as text rather than as rendered.
     rooms: [...found.querySelectorAll("tr")].map((row) => [...row.cells].map((cell) => cell.textContent.trim()).join(" ")),
     inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight };
@@ -101,35 +101,34 @@ test("Map options turns on the Wi-Fi signal layer and reads the survey", async (
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toEqual({
     status: "ready",
     surveying: true,
-    cells: [{ x: 0.152, y: 0.152, dbm: -48, samples: 3, updatedAt: 1 }, { x: 0.457, y: 0.152, dbm: -88, samples: 1, updatedAt: 1 }],
+    cells: SURVEY.cells.map(({ updated_at, ...cell }) => ({ ...cell, updatedAt: updated_at })),
     rooms: [{ name: "Office", dbm: -74.4, weakest: -88, samples: 4 }, { name: "Kitchen", dbm: -52, weakest: -60, samples: 9 }],
   });
-  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal Estimates within 1.5 m of a reading. Blank areas are unmeasured." });
+  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal The robot measures Wi-Fi while cleaning. Color shows surveyed cells." });
   // Home Assistant set to US customary units states the reach in feet.
   await panel.evaluate((element) => { element.hass = { ...element.hass, config: { unit_system: { length: "mi" } } }; });
-  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal Estimates within 5 ft of a reading. Blank areas are unmeasured." });
+  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal The robot measures Wi-Fi while cleaning. Color shows surveyed cells." });
 
   await clickInShadow(panel, "[data-wifi-signal]");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toBeNull();
 });
 
-test("the legend on the map names the bands and the weakest room, and reads a tapped spot", async ({ page }) => {
+test("the legend explains robot readings, omits weak-room ranking, and reads a tapped spot", async ({ page }) => {
   const panel = await mountPanel(page, COVERED, "packaged");
   await clickInShadow(panel, "[aria-controls=map-options]");
   await expect.poll(() => wifiRow(panel)).not.toBeNull();
   await clickInShadow(panel, "[data-wifi-signal]");
   await page.keyboard.press("Escape");
   await expect.poll(() => legend(panel)).toMatchObject({
-    bands: "Strong -55 dBm and up Good -67 to -56 dBm Weak -80 to -68 dBm Dead zone Below -80 dBm",
-    weakest: "Weakest room Office -74 dBm Weak",
+    bands: "Strong -55 dBm and up Good -67 to -56 dBm Weak -80 to -68 dBm Very weak Below -80 dBm",
+    coverage: "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.",
     spot: "Tap or click a spot on the map to read it.",
     rooms: ["Office -74 dBm Weak", "Kitchen -52 dBm Strong"],
   });
   const canvas = panel.locator(".scene-canvas");
   const box = await canvas.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  // Four readings lie within reach of any spot inside a room, each counted twice.
-  await expect.poll(async () => (await legend(panel)).spot).toMatch(/^Selected spot -62 dBm Good \d+ readings 3 days ago$/u);
+  await expect.poll(async () => (await legend(panel)).spot).toMatch(/^Selected spot Measured -62 dBm Good .+ 3 days ago$/u);
   await page.screenshot({ path: test.info().outputPath("wifi-legend.png") });
 
   await clickInShadow(panel, "[aria-controls=map-options]");
