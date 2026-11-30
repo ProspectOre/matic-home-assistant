@@ -554,19 +554,19 @@ def _css_blocks(text: str) -> list[str]:
     return re.findall(r"\bcss`([^`]*)`", text)
 
 
-def test_type_tokens_are_the_five_roles() -> None:
-    """Text is one of five roles, each set through ``font: var(--ms-t-...)``."""
+def test_type_tokens_are_the_four_roles() -> None:
+    """Text is one of four roles, each set through ``font: var(--ms-t-...)``."""
     sources = _studio_sources()
     defined = set(re.findall(r"--(ms-t-\w+):", sources["tokens.ts"]))
-    assert defined == {"ms-t-title", "ms-t-head", "ms-t-body", "ms-t-meta", "ms-t-mono"}
+    assert defined == {"ms-t-title", "ms-t-head", "ms-t-body", "ms-t-meta"}
     retired = re.compile(r"--ms-t-(xs|sm|md|lg|xl)\b|--ms-lh-|--ms-track-tight")
     assert {name for name, text in sources.items() if retired.search(text)} == set()
 
 
-def test_motion_uses_three_durations() -> None:
-    """Motion has three durations and two eases, all reduced at the token level."""
+def test_motion_uses_two_durations() -> None:
+    """Motion has two durations and one ease, all reduced at the token level."""
     sources = _studio_sources()
-    for name in ("--ms-d1", "--ms-d2", "--ms-d3", "--ms-ease-out", "--ms-ease-in"):
+    for name in ("--ms-d1", "--ms-d2", "--ms-ease-out"):
         assert f"{name}:" in sources["tokens.ts"]
     old = re.compile(r"--ms-(fast|base|ease)(?![-\w])")
     assert {name for name, text in sources.items() if old.search(text)} == set()
