@@ -43,6 +43,7 @@ def _blobs(version: str = "0.6.0b1") -> dict[str, bytes]:
         "manifest.json": json.dumps(
             {"domain": "matic_robot", "version": version}
         ).encode(),
+        "migrations.py": (ROOT / INTEGRATION / "migrations.py").read_bytes(),
         "services.yaml": b"clean:\n  target: {}\ngo_to_room:\n  fields: {}\n",
         "matic_icons.js": b"icons",
         "map_studio_v4/index.js": b"studio",
@@ -51,7 +52,7 @@ def _blobs(version: str = "0.6.0b1") -> dict[str, bytes]:
 
 
 def _candidate(version: str = "0.6.0b1") -> Candidate:
-    return Candidate.from_blobs("v0.6.0b1", "c" * 40, _blobs(version))
+    return Candidate.from_blobs(f"v{version}", "c" * 40, _blobs(version))
 
 
 def test_served_paths_repeat_the_frontend_hashing() -> None:
@@ -86,7 +87,7 @@ def test_candidate_reads_the_tag_from_git(tmp_path: Path) -> None:
         return tmp_path / "matic_robot.zip"
 
     git("init", "-q")
-    for name in ("manifest.json", "services.yaml"):
+    for name in ("manifest.json", "migrations.py", "services.yaml"):
         path = tmp_path / INTEGRATION / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(_blobs()[name])
@@ -231,8 +232,16 @@ def _statuses(receipt: dict[str, Any]) -> dict[str, str]:
 class EntityCheckHomeAssistant:
     def __init__(self, sensor_state: str | None) -> None:
         self.registry = [
-            {"entity_id": entity_id, "platform": "matic_robot", "disabled_by": None}
-            for entity_id in (ROBOT, "sensor.battery")
+            {
+                "entity_id": entity_id,
+                "platform": "matic_robot",
+                "disabled_by": None,
+                "unique_id": unique_id,
+            }
+            for entity_id, unique_id in (
+                (ROBOT, "serial_vacuum"),
+                ("sensor.battery", "serial_battery"),
+            )
         ]
         self.states = [{"entity_id": ROBOT, "state": "docked"}]
         if sensor_state is not None:
@@ -244,7 +253,93 @@ class EntityCheckHomeAssistant:
 
 async def test_entities_count_enabled_entities_and_read_the_robot_state() -> None:
     check = InstalledCheck(EntityCheckHomeAssistant("87"), _candidate(), Options())  # type: ignore[arg-type]
-    assert await check.entities() == {"enabled": 2, "robot_state": "docked"}
+    assert await check.entities() == {
+        "enabled": 2,
+        "checked": 2,
+        "retired_legacy": [],
+        "robot_state": "docked",
+    }
+
+
+async def test_entities_report_user_renamed_legacy_entries_without_failing() -> None:
+    candidate = _candidate()
+    ha = EntityCheckHomeAssistant("87")
+    expected = []
+    for domain, key in candidate.retired_entities:
+        entity_id = f"{domain}.owner_name_{len(expected)}"
+        ha.registry.append(
+            {
+                "entity_id": entity_id,
+                "platform": "matic_robot",
+                "disabled_by": None,
+                "unique_id": f"serial_{key}",
+            }
+        )
+        expected.append(f"{domain}.{key}")
+        ha.states.append({"entity_id": entity_id, "state": "unavailable"})
+
+    check = InstalledCheck(ha, candidate, Options())  # type: ignore[arg-type]
+
+    result = await check.entities()
+
+    assert result["enabled"] == 2 + len(expected)
+    assert result["checked"] == 2
+    assert result["retired_legacy"] == sorted(expected)
+
+
+async def test_entities_do_not_exempt_legacy_ids_for_older_candidate() -> None:
+    candidate = _candidate("0.5.6")
+    ha = EntityCheckHomeAssistant("87")
+    ha.registry.append(
+        {
+            "entity_id": "sensor.owner_renamed_activity",
+            "platform": "matic_robot",
+            "disabled_by": None,
+            "unique_id": "serial_activity",
+        }
+    )
+
+    check = InstalledCheck(ha, candidate, Options())  # type: ignore[arg-type]
+
+    with pytest.raises(CheckFailed, match=r"sensor\.owner_renamed_activity"):
+        await check.entities()
+
+
+async def test_entities_do_not_exempt_legacy_key_for_another_robot() -> None:
+    ha = EntityCheckHomeAssistant("87")
+    ha.registry.append(
+        {
+            "entity_id": "sensor.paused",
+            "platform": "matic_robot",
+            "disabled_by": None,
+            "unique_id": "another_robot_paused",
+        }
+    )
+
+    check = InstalledCheck(ha, _candidate(), Options())  # type: ignore[arg-type]
+
+    with pytest.raises(CheckFailed, match=r"sensor\.paused"):
+        await check.entities()
+
+
+async def test_entities_keep_disabled_retired_entries_out_of_legacy_report() -> None:
+    ha = EntityCheckHomeAssistant("87")
+    ha.registry.append(
+        {
+            "entity_id": "binary_sensor.paused",
+            "platform": "matic_robot",
+            "disabled_by": "user",
+            "unique_id": "serial_paused",
+        }
+    )
+
+    check = InstalledCheck(ha, _candidate(), Options())  # type: ignore[arg-type]
+
+    result = await check.entities()
+
+    assert result["enabled"] == 2
+    assert result["checked"] == 2
+    assert result["retired_legacy"] == []
 
 
 @pytest.mark.parametrize("sensor_state", ["unavailable", None])
