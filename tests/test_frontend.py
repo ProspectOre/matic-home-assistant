@@ -350,6 +350,12 @@ def test_one_screen_reader_only_class_ships_in_base() -> None:
                  "outline-editor.ts", "map-comparison-element.ts", "plan-views.ts", "plan-cadence.ts", "stepper.ts"):
         assert 'class="sr-only' not in sources[name], name
         assert ".sr-only" not in sources[name], name
+    # No startup module re-declares the hidden-text block base already holds.
+    for name in ("controls.ts", "shell-styles.ts", "shell.ts", "panel.ts", "map-canvas.ts", "icons.ts",
+                 "shelf-row.ts", "shared-primitives.ts"):
+        assert "clip-path: inset(50%)" not in sources[name], name
+    assert ".skip-link:not(:focus)" in sources["tokens.ts"]
+    assert ".skip-link:not(:focus)" not in sources["shell-styles.ts"]
 
 
 def test_one_switch_row_one_select_one_segmented() -> None:

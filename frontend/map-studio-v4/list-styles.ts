@@ -5,12 +5,18 @@ import { css } from "lit";
 // empty state ship with the lazy views that adopt them.
 export const listStyles = css`
 .ms-group { --ms-local: var(--ms-surface-card); margin: 0; padding: 0; list-style: none; border-radius: var(--ms-radius-md); background: var(--ms-local); }
-.ms-group > * { --ms-row-inset: var(--ms-space-4); position: relative; }
-.ms-group > :has(.ms-row__lead, .ms-check) { --ms-row-inset: calc(var(--ms-icon) + var(--ms-space-4) * 2); }
+/* The separator starts where the row's text starts: the border, the padding, and the lead or checkbox with its gap. */
+.ms-group > * { --ms-row-inset: calc(var(--ms-space-4) + 1px); position: relative; }
+.ms-group > :has(.ms-row__lead) { --ms-row-inset: calc(var(--ms-control-sm) + var(--ms-space-4) + var(--ms-space-3) + 1px); }
+.ms-group > :has(> .ms-check) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 3 + var(--ms-space-1) + 1px); }
+.ms-row--expanded .ms-group > * { --ms-row-inset: calc(var(--ms-space-2) + 1px); }
+.ms-group > .ms-row:has(> .ms-check) > .ms-row__body { padding-inline-start: var(--ms-space-1); }
 .ms-group > * + *::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: var(--ms-row-inset) 0; border-block-start: 1px solid var(--ms-line); pointer-events: none; }
 .ms-group > [data-break]::before { inset-inline-start: 0; border-block-start: 2px dashed var(--ms-line-strong); }
 .ms-group > .ms-row, .ms-group > li > .ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); }
 .ms-group > .ms-row { flex-wrap: wrap; }
+/* A group row's checkbox marks it selected; the start bar would shift its text by 2px. */
+.ms-group > [data-selected] { border-inline-start: 1px solid transparent; }
 .ms-group > .ms-row:not(button) { cursor: default; }
 .ms-group > .ms-row:has(> .ms-check) { padding-inline-start: 0; }
 .ms-group-title { margin: var(--ms-space-4) var(--ms-space-3) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }

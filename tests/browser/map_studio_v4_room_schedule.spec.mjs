@@ -18,6 +18,10 @@ async function loadHarness(page) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
 }
 
+// A schedule's steppers and level select: two of each button pair and spinbutton, one combobox.
+const scheduleControls = (schedule) => schedule.getByRole("button", { name: /^(Decrease|Increase) / })
+  .or(schedule.getByRole("spinbutton")).or(schedule.getByRole("combobox"));
+
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 
 async function loadGallery(page, { scenario = "ready", narrow = false } = {}) {
@@ -666,7 +670,7 @@ test.describe("Schedule block", () => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     await patchState(page, `{ ...s, command: "pending", pendingAction: "save-plan" }`);
     const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
-    const controls = schedule.locator(".ms-stepper button, .ms-stepper input, .sched-body select");
+    const controls = scheduleControls(schedule);
     await expect(controls).toHaveCount(7);
     for (const control of await controls.all()) await expect(control).toHaveAttribute("aria-disabled", "true");
     const before = (await snapshot(page)).planDraft;
@@ -717,7 +721,7 @@ test.describe("Schedule block", () => {
     await loadGallery(page, { scenario: "plan-cadence-blocked" });
     await patchState(page, `{ ...s, command: "pending", pendingAction: "save-plan" }`);
     schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
-    const reset = schedule.locator(".sched-body").getByRole("button", { name: "Reset mopping progress for Kitchen" });
+    const reset = schedule.getByRole("button", { name: "Reset mopping progress for Kitchen" });
     await expect(reset).toHaveAttribute("aria-disabled", "true");
     await expect(reset).toHaveAccessibleDescription(saving);
     await reset.click({ force: true });
@@ -742,7 +746,7 @@ test.describe("Schedule block", () => {
       ]);
       if (shared) expect(Math.abs(stepper.y - select.y)).toBeLessThanOrEqual(2);
       else expect(stepper.y).toBeGreaterThanOrEqual(select.y + select.height);
-      for (const target of await schedule.locator(".ms-stepper button, .ms-stepper input, .sched-body select").all()) {
+      for (const target of await scheduleControls(schedule).all()) {
         const box = await target.boundingBox();
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -1137,7 +1141,7 @@ test.describe("room menu and Reset", () => {
     await expect(schedule.getByText("Can't run this plan until you fix Kitchen's schedule.", { exact: true })).toBeVisible();
     const mop = schedule.getByRole("spinbutton", { name: /^Mop/ });
     await expect(mop).toHaveAccessibleDescription("Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.");
-    const reset = schedule.locator(".sched-body").getByRole("button", { name: "Reset mopping progress for Kitchen" });
+    const reset = schedule.getByRole("button", { name: "Reset mopping progress for Kitchen" });
     await expect(reset).toHaveText("Reset mopping");
     await reset.click();
     const dialog = gallery.getByRole("dialog", { name: "Reset mopping progress?" });
@@ -1223,6 +1227,7 @@ test.describe("Schedule block appearance", () => {
       // Forced colors: the stepper's border and the open row's text are both
       // CanvasText, and the open row paints Canvas (WebKit doesn't expose
       // forced-color-adjust, so the colours themselves are compared).
+      // The open row is the schedule's ancestor panel; it has no role of its own.
       expect(await schedule.evaluate((element) => {
         const row = getComputedStyle(element.closest(".ms-row--expanded"));
         return getComputedStyle(element.querySelector(".ms-stepper")).borderTopColor === row.color && row.backgroundColor !== "rgba(0, 0, 0, 0)";

@@ -113,7 +113,7 @@ background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
 @media (hover: hover) {
 .ms-row:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 7%, var(--ms-local)); }
 }
-.ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
+.ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); border-inline-start: 3px solid var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-chip { display: inline-flex; align-items: center; block-size: 1.5rem; padding-inline: var(--ms-space-2); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-pill); background: var(--ms-surface-sunken); color: var(--ms-text); font: var(--ms-t-meta); letter-spacing: normal; vertical-align: middle; }
 .ms-chip--selected { border-color: transparent; color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent)); background: var(--ms-resolved-accent-fill, var(--ms-accent)); }
 .ms-surface { --ms-local: var(--ms-surface-card); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); background: var(--ms-local); }

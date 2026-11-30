@@ -116,7 +116,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await sendIntent(page, fixture.panelTag, {
       type: "set-notice", notice: { tone: "error", key: "v4_notice_status_refreshed", fallback: "Status refreshed" },
     });
-    await expect(panel.locator('.ms-sr-only[role="alert"]')).toHaveText("Status refreshed");
+    await expect(panel.getByRole("alert")).toHaveText("Status refreshed");
     await watchLiveInsertions(page, fixture.panelTag);
     await back(page);
     const dialog = panel.getByRole("dialog", { name: "Discard changes?" });

@@ -59,7 +59,7 @@ for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
     expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual({ width, height });
     await page.goto("about:blank");
     await openFrame(page, "steps=plan-edit-areas");
-    const name = page.locator(".ms-row__title bdi").filter({ hasText: "Under the dining table" });
+    const name = page.getByRole("button", { name: /^Settings for Under the dining table/ }).getByText("Under the dining table", { exact: true });
     await expect(name).toBeVisible();
     const bounds = await name.evaluate((element) => {
       const range = document.createRange();

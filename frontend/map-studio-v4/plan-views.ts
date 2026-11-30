@@ -328,7 +328,7 @@ export class MaticPlanViewsV4 extends LitElement {
     return html`
       <p class="summary"><bdi dir="auto">${summary}</bdi></p>
       ${this.#lines(dueLines(this.#t, state.locale, steps))}
-      <h3 class="ms-group-title">${paused
+      <h3 class="ms-group-title" id="run-heading">${paused
         ? this.#t("v4_plan_rooms_heading", "In this plan")
         : state.resources.entry?.planRunning
           ? this.#t("v4_next_run_after_active", "After this run")
@@ -355,7 +355,7 @@ export class MaticPlanViewsV4 extends LitElement {
           : blocker === "room_missing"
             ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: null })}>${this.#t("v4_edit", "Edit")}</button>`
             : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
-      ${ready && ordered ? html`<ol class="ms-group" role="list">${rows}</ol>` : html`<ul class="ms-group" role="list">${rows}</ul>`}
+      ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ul>`}
       ${this.#switch()}
       ${end ? html`<p class="quiet">${end}</p>` : nothing}
       <div class="pin-setting">${homePinSwitch(this.#t, state, { kind: "plan", id: plan.id }, (intent) => this.#intent(intent))}</div>

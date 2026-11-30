@@ -1004,7 +1004,7 @@ export class MaticMapShellV4 extends LitElement {
           : nothing}
         @click=${() => this.#action(action)}
       >${label}</button>
-      ${reason ? html`<p class="action-reason" id=${reasonId}>${reason}</p>` : nothing}
+      ${reason ? html`<p class="action-reason ${reasonId.startsWith("hud-") ? "ms-sr-only" : ""}" id=${reasonId}>${reason}</p>` : nothing}
     `;
   }
 
@@ -1676,7 +1676,7 @@ export class MaticMapShellV4 extends LitElement {
                   type="button"
                   title=${this.#t("v4_exit_full_map", "Exit full map")}
                   @click=${this.#exitFullMap}
-                >${icon(iconExitFullMap)}<span class="ms-btn__label">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>
+                >${icon(iconExitFullMap)}<span class="ms-btn__label ${narrow ? "ms-sr-only" : ""}">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>
               </section>
             ` : nothing}
           </main>

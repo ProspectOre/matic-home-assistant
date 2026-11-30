@@ -20,7 +20,6 @@ export const shellStyles = [tokens, base, controls, css`
     /* The compact inspector, 768 to 1023 px landscape. */
     @container (max-width: 1023px) { .root { --ms-inspector: 320px; } }
 
-    .skip-link:not(:focus), .full-map-hud .action-reason, .narrow .hud-exit .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
     .skip-link:focus {
       position: absolute;
       z-index: 40;
