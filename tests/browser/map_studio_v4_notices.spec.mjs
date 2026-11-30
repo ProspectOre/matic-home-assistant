@@ -1000,3 +1000,31 @@ test("the heading and notice slot stay put while the plan editor body scrolls", 
     expect({ heading: moved.heading, slot: moved.slot }, `pinned at ${width}`).toEqual({ heading: 0, slot: 0 });
   }
 });
+
+test("a notice that repeats the dated status detail stays out of the toast", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "history" });
+  // A host zone far from the browser's, so a date formatted without it differs.
+  await page.evaluate((tag) => {
+    document.querySelector(tag).shadowRoot.querySelector("matic-map-shell-v4").dates = { language: "en", timeZone: "Pacific/Kiritimati" };
+  }, GALLERY_TAG);
+  await galleryIntent(page, { type: "enter-full-map" });
+  const hud = gallery.getByRole("region", { name: "Robot status and action" });
+  const detail = await hud.locator(".hud-copy small").innerText();
+  expect(detail).toMatch(/\d.* · /u);
+  await setGalleryNotice(page, sampleNotice("info", detail));
+  await expect(gallery.locator("[data-notice-slot]")).toContainText(detail);
+  await expect(gallery.locator("[data-notice-toast]")).toBeHidden();
+});
+
+test("@mobile the full-map toast clears the HUD above a bottom safe-area inset", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
+  await page.evaluate(() => document.documentElement.style.setProperty("--safe-area-inset-bottom", "120px"));
+  await galleryIntent(page, { type: "enter-full-map" });
+  const hud = gallery.getByRole("region", { name: "Robot status and action" });
+  await expect(hud).toBeVisible();
+  await setGalleryNotice(page, sampleNotice("success", "Inset sample"));
+  const toast = gallery.locator("[data-notice-toast]");
+  await expect(toast).toBeVisible();
+  const [hudBox, toastBox] = [await hud.boundingBox(), await toast.boundingBox()];
+  expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(hudBox.y);
+});

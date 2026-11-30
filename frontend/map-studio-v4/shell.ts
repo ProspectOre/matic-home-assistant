@@ -401,8 +401,8 @@ export class MaticMapShellV4 extends LitElement {
     const { fullMap, workflow, narrowHint } = this.state;
     const narrow = this.#sheet.narrow ?? narrowHint;
     const dock = !narrow && workflow === "draw";
-    if (fullMap) return `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + ${narrow ? "52px" : dock ? "5.25rem" : "var(--ms-space-3)"})`;
-    return narrow ? `calc(${this.#sheet.offset}px + var(--ms-space-2))` : dock ? "5.25rem" : "calc(var(--ms-space-3) + 3.5rem + var(--ms-space-2))";
+    if (fullMap) return `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${narrow ? "52px" : dock ? "5.25rem" : "0px"})`;
+    return narrow ? `calc(${this.#sheet.offset}px + var(--ms-space-2))` : dock ? "5.25rem" : "4.75rem";
   }
 
   #armToast(): void {
@@ -1486,8 +1486,7 @@ export class MaticMapShellV4 extends LitElement {
     const moving = Boolean(dialog) !== this.#liveInDialog;
     const live = html`<div class="sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : this._polite}</div>
         <div class="sr-only" role="alert" aria-atomic="true">${moving ? "" : this._alert}</div>`;
-    const slotVisible = !state.fullMap && !(narrow && this.#sheet.detent === "peek");
-    const toast = this._toast && shouldToast(this._toast, statusCopy(state, this.localize), slotVisible,
+    const toast = this._toast && shouldToast(this._toast, status, !state.fullMap && !(narrow && this.#sheet.detent === "peek"),
       this.#t(this._toast.key, this._toast.fallback, this._toast.placeholders)) ? this._toast : null;
     return html`
       <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} @keydown=${this.#keyboard}>
