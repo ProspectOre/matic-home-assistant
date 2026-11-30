@@ -78,9 +78,7 @@ export const shellStyles = [tokens, base, controls, css`
       margin: 0;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: var(--ms-t-lg);
-      font-weight: var(--ms-w-bold);
-      letter-spacing: var(--ms-track-tight);
+      font: var(--ms-t-head);
     }
 
     .spacer { flex: 1; }
@@ -134,11 +132,11 @@ export const shellStyles = [tokens, base, controls, css`
     }
 
     .status-copy { min-inline-size: 0; }
-    .room-estimate { display: block; overflow-wrap: anywhere; font-size: var(--ms-t-sm); font-weight: var(--ms-w-regular); }
+    .room-estimate { display: block; overflow-wrap: anywhere; font: var(--ms-t-meta); }
     .status-strip strong, .status-strip small { display: block; overflow-wrap: anywhere; }
-    .status-strip strong { font-size: var(--ms-t-sm); }
-    .status-strip small { margin-block-start: 0.125rem; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); }
-    .status-strip .room-estimate { font-size: var(--ms-t-sm); }
+    .status-strip strong { font: var(--ms-t-meta); }
+    .status-strip small { margin-block-start: 0.125rem; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+    .status-strip .room-estimate { font: var(--ms-t-meta); }
     .status-strip .action-reason { grid-column: 1 / -1; text-align: start; }
 
     .workflow {
@@ -154,11 +152,11 @@ export const shellStyles = [tokens, base, controls, css`
     .workflow > .action-bar { flex: none; }
 
     .panel-heading { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
-    .panel-heading h2 { flex: 1; margin: 0; min-inline-size: 0; font-size: var(--ms-t-xl); letter-spacing: var(--ms-track-tight); }
+    .panel-heading h2 { flex: 1; margin: 0; min-inline-size: 0; font: var(--ms-t-title); }
     .panel-heading bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .panel-heading h2:focus { outline: none; }
     .panel-heading h2:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 4px; border-radius: var(--ms-radius-xs); }
-    .panel-description { margin: var(--ms-space-1) 0 var(--ms-space-4); color: var(--ms-text-quiet); font-size: var(--ms-t-sm); line-height: var(--ms-lh-normal); }
+    .panel-description { margin: var(--ms-space-1) 0 var(--ms-space-4); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
     /* Notice slot and toast: the
        text stays --ms-text on the tone's tint; the glyph carries the tone. */
@@ -172,8 +170,7 @@ export const shellStyles = [tokens, base, controls, css`
       border-radius: var(--ms-radius-md);
       background: var(--ms-local);
       color: var(--ms-text);
-      font-size: var(--ms-t-sm);
-      line-height: var(--ms-lh-snug);
+      font: var(--ms-t-meta);
     }
     .notice[data-tone="success"] { --notice-tone: var(--ms-success); }
     .notice[data-tone="warning"] { --notice-tone: var(--ms-warning); }
@@ -219,15 +216,15 @@ export const shellStyles = [tokens, base, controls, css`
     .quick-actions .ms-row[aria-disabled="true"] :is(strong, small) { color: var(--ms-text-disabled); }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
-    .queue .ms-field { display: grid; gap: var(--ms-space-1); font-size: var(--ms-t-sm); }
+    .queue .ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); }
     .queue-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
-    .queue-status { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-sm); }
+    .queue-status { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .problem { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-    .problem p, .loading { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-sm); line-height: var(--ms-lh-normal); }
+    .problem p, .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .problem .ms-btn { justify-self: start; text-decoration: none; }
 
     .action-bar { display: grid; gap: var(--ms-space-2); margin-block-start: auto; padding-block-start: var(--ms-space-4); }
-    .action-reason { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); text-align: center; }
+    .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }
     .paired { grid-template-columns: 1fr 1fr; align-items: center; }
     .paired .action-reason { grid-column: 1 / -1; order: 1; }
     .ms-btn--primary[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
@@ -252,8 +249,8 @@ export const shellStyles = [tokens, base, controls, css`
     .hud-exit { gap: var(--ms-space-1); }
     .hud-copy { min-inline-size: 0; }
     .hud-copy strong, .hud-copy small { display: block; overflow-wrap: anywhere; }
-    .hud-copy strong { font-size: var(--ms-t-sm); }
-    .hud-copy small { color: var(--ms-text-quiet); font-size: var(--ms-t-xs); }
+    .hud-copy strong { font: var(--ms-t-meta); }
+    .hud-copy small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .full-map-hud .ms-btn { inline-size: auto; min-inline-size: 5rem; }
     .full-map-hud .action-reason { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
 
@@ -281,8 +278,8 @@ export const shellStyles = [tokens, base, controls, css`
       background: var(--ms-local);
     }
 
-    .dialog h2 { margin: 0; font-size: var(--ms-t-lg); }
-    .dialog p { color: var(--ms-text-quiet); font-size: var(--ms-t-sm); line-height: var(--ms-lh-normal); }
+    .dialog h2 { margin: 0; font: var(--ms-t-head); }
+    .dialog p { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .dialog-actions { display: flex; justify-content: flex-end; gap: var(--ms-space-2); }
 
     /* Programmatic focus after a workflow change is for assistive tech; a ring on a heading reads as a control. */
@@ -304,7 +301,7 @@ export const shellStyles = [tokens, base, controls, css`
       border-start-end-radius: var(--ms-radius-lg);
       box-shadow: 0 -8px 26px rgb(0 0 0 / 14%);
       overflow: hidden;
-      transition: block-size var(--ms-base) var(--ms-ease);
+      transition: block-size var(--ms-d2) var(--ms-ease-out);
       will-change: transform;
     }
     .narrow .mobile-sheet[data-detent="half"] { block-size: min(48%, 26rem); }
@@ -343,8 +340,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .sheet-status {
       display: block;
       min-inline-size: 0;
-      font-size: var(--ms-t-md);
-      font-weight: var(--ms-w-bold);
+      font: var(--ms-t-body); font-weight: var(--ms-w-medium);
       overflow-wrap: anywhere;
       white-space: normal;
     }
@@ -355,7 +351,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .sheet-body { flex: 1; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
-    .narrow .title { font-size: var(--ms-t-md); }
+    .narrow .title { font: var(--ms-t-body); }
     .narrow .context-switcher { max-inline-size: 7rem; }
     .narrow .robot-switcher { flex: 1 1 auto; min-inline-size: var(--ms-control); max-inline-size: none; }
     .narrow .full-map-hud { inset-inline-start: var(--ms-space-3); inset-block-end: max(var(--ms-space-3), var(--ms-safe-bottom)); inline-size: auto; max-inline-size: none; }

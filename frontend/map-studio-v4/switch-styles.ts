@@ -23,7 +23,7 @@ translate: 0 -50%;
 border: 1px solid var(--ms-line-strong);
 border-radius: var(--ms-radius-pill);
 background: color-mix(in srgb, var(--ms-text) 14%, var(--ms-local));
-transition: background-color var(--ms-fast) var(--ms-ease), border-color var(--ms-fast) var(--ms-ease);
+transition: background-color var(--ms-d1) var(--ms-ease-out), border-color var(--ms-d1) var(--ms-ease-out);
 }
 .ms-switch::after {
 content: "";
@@ -36,7 +36,7 @@ translate: 0 -50%;
 border-radius: 50%;
 background: var(--ms-surface-card);
 box-shadow: var(--ms-shadow-1);
-transition: inset-inline-start var(--ms-fast) var(--ms-ease);
+transition: inset-inline-start var(--ms-d1) var(--ms-ease-out);
 }
 .ms-switch[aria-checked="true"]::before { border-color: var(--ms-resolved-indicator, var(--ms-accent)); background: var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-switch[aria-checked="true"]::after { inset-inline-start: calc(100% - 1.5625rem); background: var(--ms-resolved-on-indicator, var(--ms-on-accent)); }

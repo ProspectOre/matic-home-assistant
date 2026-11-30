@@ -30,7 +30,7 @@ class MaticPlanToolsV4 extends LitElement {
 /* It opens in Edit's place, under the pointer that just pressed Edit: a hover
    fade would still be running when the next press lands. */
 .more > .ms-btn { transition: none; }
-.reason { flex-basis: 100%; margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); text-align: end; }
+.reason { flex-basis: 100%; margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: end; }
 .menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 14rem; padding: var(--ms-space-1); }
 .menu .ms-row { justify-content: flex-start; inline-size: 100%; }
 .menu .reason { padding: var(--ms-space-1) var(--ms-space-3); text-align: start; }

@@ -263,13 +263,13 @@ export const inspectPanel = (context: InspectContext) => {
   if (!details) return nothing;
   return html`
     <style>
-      .inspect { padding: var(--ms-space-2) var(--ms-space-3); font-size: var(--ms-t-sm); }
+      .inspect { padding: var(--ms-space-2) var(--ms-space-3); font: var(--ms-t-meta); }
       .inspect header { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
-      .inspect h2 { margin: 0; font-size: var(--ms-t-sm); font-weight: var(--ms-w-bold); overflow-wrap: anywhere; }
+      .inspect h2 { margin: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
       .inspect dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.125rem var(--ms-space-2); margin: var(--ms-space-1) 0 0; }
       .inspect dt { color: var(--ms-text-quiet); }
       .inspect dd { margin: 0; overflow-wrap: anywhere; }
-      .inspect p { margin: var(--ms-space-1) 0 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); }
+      .inspect p { margin: var(--ms-space-1) 0 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
       .inspect-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-1); margin-block-start: var(--ms-space-2); }
       .inspect-actions:empty { display: none; }
     </style>

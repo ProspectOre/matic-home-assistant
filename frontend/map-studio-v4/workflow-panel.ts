@@ -173,14 +173,13 @@ export class MaticMapWorkflowV4 extends LitElement {
 .sr-only { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
 button, select, input[type="checkbox"] { cursor: pointer; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.subtle { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .loading, .empty, .problem, .notice {
 --ms-local: var(--ms-surface-sunken);
 padding: var(--ms-space-3);
 border-radius: var(--ms-radius-md);
 background: var(--ms-local);
-font-size: var(--ms-t-sm);
-line-height: var(--ms-lh-snug);
+font: var(--ms-t-meta);
 }
 /* As the shell's notices: the text keeps the primary colour on the tone tint. */
 .problem, .notice[data-tone="warning"] { --ms-local: color-mix(in srgb, var(--notice-tone) 12%, var(--ms-surface-card)); color: var(--ms-text); }
@@ -193,27 +192,27 @@ line-height: var(--ms-lh-snug);
 .problem p { margin: 0; }
 @media (forced-colors: active) { .problem, .notice { border: 1px solid CanvasText; } .floor[aria-current="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; } }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
-.checkbox { display: flex; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control); font-size: var(--ms-t-xs); font-weight: var(--ms-w-medium); }
+.checkbox { display: flex; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 .checkbox input { inline-size: 1.2rem; block-size: 1.2rem; }
 .floor small, .snapshot small, .list-button small { margin-inline-start: auto; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font-weight: var(--ms-w-regular); }
 .timeline { display: grid; gap: var(--ms-space-2); }
-.timeline-ends { display: flex; justify-content: space-between; margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.timeline-ends { display: flex; justify-content: space-between; margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 @media (max-width: 25rem) { .split { grid-template-columns: 1fr; } }
 /* Your areas mirrors the plan picker (plan-views.ts): name, setting, a tone line. */
 .area-row .ms-row__body { display: grid; gap: 0.125rem; }
 .area-row bdi { overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; }
 .area-row small { color: var(--ms-text-quiet); }
 .area-row .ms-row__trail:dir(rtl) .ms-icon { scale: -1 1; }
-.lines { display: grid; gap: 0.125rem; color: var(--ms-text); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.lines { display: grid; gap: 0.125rem; color: var(--ms-text); font: var(--ms-t-meta); }
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; }
 .line .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
 .empty-card { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-.empty-card h3 { margin: 0; font-size: var(--ms-t-md); }
-.empty-card p { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-md); line-height: var(--ms-lh-normal); }
+.empty-card h3 { margin: 0; font: var(--ms-t-body); }
+.empty-card p { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-body); }
 .empty-card .ms-btn { justify-self: start; }
 .switch-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); }
-.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font-size: var(--ms-t-md); }
-.switch-copy small, .reason { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font: var(--ms-t-body); }
+.switch-copy small, .reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 `];
 
   state: WorkspaceState = initialWorkspaceState();

@@ -48,13 +48,13 @@ export class MaticViewpointEditorV4 extends LitElement {
   static override styles = [tokens, base, controls, css`
 :host { display: block; }
 section { display: grid; gap: var(--ms-space-2); }
-h3 { margin: 0; font-size: var(--ms-t-md); font-weight: var(--ms-w-bold); }
-p { margin: 0; font-size: var(--ms-t-sm); line-height: var(--ms-lh-snug); }
-.subtle { color: var(--ms-text-quiet); font-size: var(--ms-t-xs); }
+h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+p { margin: 0; font: var(--ms-t-meta); }
+.subtle { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 ul { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; list-style: none; }
-li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); font-size: var(--ms-t-sm); }
+li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); font: var(--ms-t-meta); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
-.ms-field { display: grid; gap: var(--ms-space-1); font-size: var(--ms-t-sm); font-weight: var(--ms-w-bold); }
+.ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 .draft { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line-strong); border-radius: var(--ms-radius-md); }
 [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); }
 `];

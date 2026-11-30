@@ -412,6 +412,49 @@ def test_every_ms_custom_property_is_defined() -> None:
     assert used - defined == set(), f"--ms-* used but never defined: {used - defined}"
 
 
+def _studio_sources() -> dict[str, str]:
+    root = _REPOSITORY / "frontend" / "map-studio-v4"
+    return {path.name: path.read_text(encoding="utf-8") for path in root.glob("*.ts")}
+
+
+def _css_blocks(text: str) -> list[str]:
+    return re.findall(r"\bcss`([^`]*)`", text)
+
+
+def test_type_tokens_are_the_five_roles() -> None:
+    """Text is one of five roles, each set through ``font: var(--ms-t-...)``."""
+    sources = _studio_sources()
+    defined = set(re.findall(r"--(ms-t-\w+):", sources["tokens.ts"]))
+    assert defined == {"ms-t-title", "ms-t-head", "ms-t-body", "ms-t-meta", "ms-t-mono"}
+    retired = re.compile(r"--ms-t-(xs|sm|md|lg|xl)\b|--ms-lh-|--ms-track-tight")
+    assert {name for name, text in sources.items() if retired.search(text)} == set()
+
+
+def test_motion_uses_three_durations() -> None:
+    """Motion has three durations and two eases, all reduced at the token level."""
+    sources = _studio_sources()
+    for name in ("--ms-d1", "--ms-d2", "--ms-d3", "--ms-ease-out", "--ms-ease-in"):
+        assert f"{name}:" in sources["tokens.ts"]
+    old = re.compile(r"--ms-(fast|base|ease)(?![-\w])")
+    assert {name for name, text in sources.items() if old.search(text)} == set()
+    literal = re.compile(r"\d+ms\b")
+    assert {
+        name
+        for name, text in sources.items()
+        if name != "tokens.ts" and any(literal.search(b) for b in _css_blocks(text))
+    } == set()
+
+
+def test_bold_is_for_titles_and_the_now_bar() -> None:
+    """Weight 600 and up comes only from the title and head type roles."""
+    bold = re.compile(r"font-weight:\s*(600|700|bold)|var\(--ms-w-bold\)")
+    assert {
+        name
+        for name, text in _studio_sources().items()
+        if name != "tokens.ts" and any(bold.search(b) for b in _css_blocks(text))
+    } == set()
+
+
 def test_plan_row_lines_ship_without_schedule_lines() -> None:
     """Home plan shortcuts share the picker's line helpers, in the lazy views.
 

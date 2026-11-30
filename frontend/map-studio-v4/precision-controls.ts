@@ -41,8 +41,8 @@ class MaticPrecisionControlsV4 extends LitElement {
 :host { display: block; color: var(--ms-text); }
 .controls { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
-.row > label { font-size: var(--ms-t-sm); font-weight: var(--ms-w-medium); }
-.hint { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.row > label { font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
+.hint { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .sr-only { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
 `];
 

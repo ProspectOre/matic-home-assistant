@@ -168,7 +168,7 @@ export class MaticMapCanvasV4 extends LitElement {
     .map-dock, .map-scale, .map-message { position: absolute; z-index: 4; }
     /* The saved-map chip sits top centre under the rail's first row; the
        appearance switch steps down to make room. */
-    .map-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; padding: var(--ms-space-1) var(--ms-space-3); font-size: var(--ms-t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+    .map-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; padding: var(--ms-space-1) var(--ms-space-3); font: var(--ms-t-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
     .map-rail:has(.map-chip) .appearance-switch { inset-block-start: calc(2 * var(--row)); }
 
     .map-dock {
@@ -184,8 +184,7 @@ export class MaticMapCanvasV4 extends LitElement {
       align-items: center;
       gap: var(--ms-space-3);
       padding: var(--ms-space-1) var(--ms-space-1) var(--ms-space-1) var(--ms-space-3);
-      font-size: var(--ms-t-sm);
-      font-weight: var(--ms-w-bold);
+      font: var(--ms-t-meta); font-weight: var(--ms-w-medium);
       white-space: nowrap;
     }
 
@@ -221,7 +220,7 @@ export class MaticMapCanvasV4 extends LitElement {
       box-shadow: none;
       color: var(--ms-text-quiet);
       font-size: 0.7rem;
-      font-weight: 650;
+      font-weight: var(--ms-w-medium);
     }
 
     .scale-line {
@@ -242,7 +241,7 @@ export class MaticMapCanvasV4 extends LitElement {
     .renderer-status { position: absolute; z-index: 5; inset-inline: 0.75rem; inset-block-start: calc(0.75rem + 44px + var(--ms-space-2) + var(--ms-space-2)); display: grid; gap: var(--ms-space-2); max-inline-size: min(25rem, calc(100% - 1.5rem)); margin-inline: auto; }
     .renderer-status :is(.loading, .problem, .detail-notice) { margin: 0; padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface-card); box-shadow: 0 4px 16px rgb(0 0 0 / 16%); color: var(--ms-text); }
     .renderer-status .problem { display: grid; gap: var(--ms-space-2); }
-    .renderer-status .problem p, .renderer-status .loading, .renderer-status .detail-notice { font-size: var(--ms-t-sm); line-height: var(--ms-lh-normal); }
+    .renderer-status .problem p, .renderer-status .loading, .renderer-status .detail-notice { font: var(--ms-t-meta); }
     .renderer-status .problem .ms-btn { justify-self: start; text-decoration: none; }
 
 

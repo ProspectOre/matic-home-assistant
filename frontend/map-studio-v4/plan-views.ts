@@ -48,77 +48,77 @@ export class MaticPlanViewsV4 extends LitElement {
 .chip-default { border-color: transparent; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); }
 .chip-attention { border-color: transparent; background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); }
 /* Line 3 keeps the text colour; the glyph carries the tone. */
-.lines { display: grid; gap: 0.125rem; margin: 0; color: var(--ms-text); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.lines { display: grid; gap: 0.125rem; margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; margin: 0; color: var(--ms-text); }
 .line .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
 .plan-row .ms-row__trail:dir(rtl) .ms-icon { scale: -1 1; }
 .empty-card { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-.empty-card h3 { margin: 0; font-size: var(--ms-t-md); }
-.empty-card p { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-md); line-height: var(--ms-lh-normal); }
+.empty-card h3 { margin: 0; font: var(--ms-t-body); }
+.empty-card p { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-body); }
 .empty-card .ms-btn { justify-self: start; }
-.quiet { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
-.heading { margin: var(--ms-space-4) 0 var(--ms-space-2); color: var(--ms-text-quiet); font-size: var(--ms-t-md); font-weight: var(--ms-w-bold); line-height: var(--ms-lh-tight); }
-.summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font-size: var(--ms-t-md); line-height: var(--ms-lh-snug); }
+.quiet { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.heading { margin: var(--ms-space-4) 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
 .run-list { display: grid; margin: 0 0 var(--ms-space-3); padding: 0; list-style: none; }
 .run-row { display: flex; gap: var(--ms-space-3); align-items: flex-start; padding-block: var(--ms-space-2); border-block-end: 1px solid var(--ms-line); }
 .run-row:last-child { border-block-end: 0; }
 .run-row[data-break] { margin-block-start: var(--ms-space-3); padding-block-start: var(--ms-space-3); border-block-start: 2px dashed var(--ms-line-strong); }
 .row-lines { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; }
-.row-lines bdi { font-weight: var(--ms-w-bold); overflow-wrap: anywhere; }
-.row-lines small { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local, var(--ms-surface-card))); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.row-lines bdi { font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
+.row-lines small { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local, var(--ms-surface-card))); font: var(--ms-t-meta); }
 .row-lines .ms-chip { justify-self: start; }
-.pos-badge { display: grid; flex: none; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); font-size: var(--ms-t-xs); font-weight: var(--ms-w-bold); font-variant-numeric: tabular-nums; }
-.problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font-size: var(--ms-t-sm); line-height: var(--ms-lh-snug); }
+.pos-badge { display: grid; flex: none; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); font-variant-numeric: tabular-nums; }
+.problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
 .switch-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); }
 .pin-setting { margin-block-start: var(--ms-space-3); }
 .pin-setting:empty { display: none; }
-.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font-size: var(--ms-t-md); }
-.switch-copy small, .reason { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font: var(--ms-t-body); }
+.switch-copy small, .reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .sr-only { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
 /* Edit. */
 .edit { display: grid; gap: var(--ms-space-3); }
-.order { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; font-size: var(--ms-t-sm); }
+.order { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
 .order .ms-segment { padding: 0; }
 .order .ms-btn { flex: 1; }
 .list-header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ms-space-2); }
 .list-header .heading { margin: 0; }
-.list-header small { color: var(--ms-text-quiet); font-size: var(--ms-t-xs); }
+.list-header small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .edit-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 0; }
 .edit-row:not([data-selected]) { --ms-local: var(--ms-surface-card); }
 .edit-check { display: grid; place-items: center; inline-size: var(--ms-control); block-size: var(--ms-control); cursor: pointer; }
 .edit-check input { inline-size: 1.2rem; block-size: 1.2rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); cursor: pointer; }
 .edit-disclosure { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
-.edit-disclosure > .ms-icon { flex: none; transition: rotate 120ms; }
+.edit-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-d1) var(--ms-ease-out); }
 .edit-disclosure[aria-expanded="true"] > .ms-icon { rotate: 90deg; }
 .edit-disclosure:dir(rtl) > .ms-icon { scale: -1 1; }
 /* scale applies before rotate, so the mirrored chevron turns the other way to point down. */
 .edit-disclosure[aria-expanded="true"]:dir(rtl) > .ms-icon { rotate: -90deg; }
 .edit-name { display: grid; gap: 0.125rem; min-inline-size: 0; padding-inline: var(--ms-space-1); }
-.edit-name small { color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.edit-name small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .edit-moves { display: flex; }
 .relink { display: grid; grid-column: 1 / -1; gap: var(--ms-space-1); padding: 0 var(--ms-space-3) var(--ms-space-3); justify-items: start; }
 .row-expanded { display: grid; grid-column: 1 / -1; gap: var(--ms-space-2); padding: var(--ms-space-3); border-block-start: 1px solid var(--ms-line); }
 .run-end { display: grid; gap: var(--ms-space-2); }
-.run-end > summary { min-block-size: var(--ms-control); align-content: center; font-weight: var(--ms-w-bold); cursor: pointer; }
-.threshold { display: grid; gap: var(--ms-space-1); font-size: var(--ms-t-md); }
+.run-end > summary { min-block-size: var(--ms-control); align-content: center; font-weight: var(--ms-w-medium); cursor: pointer; }
+.threshold { display: grid; gap: var(--ms-space-1); font: var(--ms-t-body); }
 .threshold input { inline-size: 100%; min-block-size: var(--ms-control-sm); accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.subtle { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-2); }
 /* The Schedule block: the room card is its only border; groups are separated
    by space and a heading. */
 .schedule { display: grid; gap: var(--ms-space-3); min-inline-size: 0; margin-block-start: var(--ms-space-2); }
 .schedule-head { display: flex; align-items: center; gap: var(--ms-space-2); }
-.schedule-head h3 { flex: 1; margin: 0; font-size: var(--ms-t-md); font-weight: var(--ms-w-bold); }
+.schedule-head h3 { flex: 1; margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 /* Each row is a label line, a control line and a status line. */
 .sched-row { display: grid; gap: var(--ms-space-1); justify-items: start; min-inline-size: 0; }
-.sched-label { font-size: var(--ms-t-md); font-weight: var(--ms-w-medium); }
+.sched-label { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 /* Row 2's level select (9 rem) leads and the stepper (170 px) follows on the
    same line when the content is at least 326 px wide, else it wraps below. */
 .sched-controls { display: flex; flex-wrap: wrap; gap: var(--ms-space-3); align-items: center; }
-.sched-level { flex: none; inline-size: 9rem; block-size: var(--ms-control); font-size: var(--ms-t-md); }
-.sched-status { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.sched-level { flex: none; inline-size: 9rem; block-size: var(--ms-control); font: var(--ms-t-body); }
+.sched-status { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 /* Reasons keep the text colour; the glyph carries the tone. */
 .sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
 .sched-reason .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
@@ -139,10 +139,10 @@ export class MaticPlanViewsV4 extends LitElement {
 .advanced[open] > summary:dir(rtl) .ms-icon { rotate: -90deg; }
 .advanced > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; border-radius: var(--ms-radius-xs); }
 .scope { display: grid; margin: 0 0 var(--ms-space-2); padding: 0; border: 0; }
-.scope legend { padding: 0; font-size: var(--ms-t-sm); font-weight: var(--ms-w-bold); }
-.scope-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); font-size: var(--ms-t-md); cursor: pointer; }
+.scope legend { padding: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
+.scope-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); font: var(--ms-t-body); cursor: pointer; }
 .scope-row input { flex: none; inline-size: 1.2rem; block-size: 1.2rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
-.schedule-note { margin: 0; color: var(--ms-text); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.schedule-note { margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 /* A selected row is Highlight in forced colors; its open settings return to
    the system's own colours so their text stays readable. */
 @media (forced-colors: active) { .problem { border: 1px solid CanvasText; } .row-expanded { forced-color-adjust: auto; color: CanvasText; background: Canvas; } .edit-row .row-lines small { color: inherit; } }

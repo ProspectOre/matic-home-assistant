@@ -26,7 +26,7 @@ class MaticArchivePanelV4 extends LitElement {
     .summary, .record, .confirm { padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
     h2, h3, p { margin: 0; }
     .record { display: grid; gap: var(--ms-space-2); }
-    .quiet { color: var(--ms-text-quiet); font-size: var(--ms-t-sm); }
+    .quiet { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .name { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ms-space-2); }
     .name label { display: grid; flex: 1 1 10rem; gap: .25rem; }
     input[type=text] { inline-size: 100%; min-inline-size: 0; }

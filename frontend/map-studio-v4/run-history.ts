@@ -26,11 +26,11 @@ class MaticRunHistoryV4 extends LitElement {
   static override styles = [tokens, base, controls, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.subtle { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-.run h3 { margin: 0; font-size: var(--ms-t-md); font-weight: var(--ms-w-bold); }
-.run p { margin: 0; font-size: var(--ms-t-sm); line-height: var(--ms-lh-snug); }
-.items { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ms-space-1) var(--ms-space-3); margin: 0; font-size: var(--ms-t-xs); }
+.run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.run p { margin: 0; font: var(--ms-t-meta); }
+.items { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ms-space-1) var(--ms-space-3); margin: 0; font: var(--ms-t-meta); }
 .items dt { overflow-wrap: anywhere; }
 .items dd { margin: 0; color: var(--ms-text-quiet); }
 .items [data-done] { color: inherit; }

@@ -106,20 +106,20 @@ export class MaticRoomsViewV4 extends LitElement {
   static override styles = [tokens, base, controls, formControls, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.description { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-sm); line-height: var(--ms-lh-normal); }
+.description { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .sr-only { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
 .list-header { display: flex; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
 .list-header h3 { flex: 1; margin: 0; }
-.list-header small { color: var(--ms-text-quiet); font-size: var(--ms-t-xs); }
-.limit { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.list-header small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.limit { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 @media (any-pointer: coarse) { .clear { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
 /* The settings row: a full-row disclosure, its body below. */
 .settings-row { display: grid; padding: 0; }
-.ms-disclosure { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-3); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; font-size: var(--ms-t-md); font-weight: var(--ms-w-bold); text-align: start; cursor: pointer; }
+.ms-disclosure { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-3); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); text-align: start; cursor: pointer; }
 .ms-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 .ms-disclosure > span:first-child { flex: 1; }
-.ms-disclosure__value { overflow: hidden; color: var(--ms-text-quiet); font-weight: var(--ms-w-regular); font-size: var(--ms-t-sm); text-overflow: ellipsis; white-space: nowrap; }
-.ms-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-fast) var(--ms-ease); }
+.ms-disclosure__value { overflow: hidden; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-overflow: ellipsis; white-space: nowrap; }
+.ms-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-d1) var(--ms-ease-out); }
 .ms-disclosure[aria-expanded="true"] > .ms-icon { rotate: 90deg; }
 .ms-disclosure:dir(rtl) > .ms-icon { scale: -1 1; }
 /* scale applies before rotate, so the mirrored chevron turns the other way to point down. */
@@ -130,13 +130,13 @@ export class MaticRoomsViewV4 extends LitElement {
 .settings-body .ms-field, .row-expanded .ms-field { color: color-mix(in srgb, var(--ms-text-quiet) 70%, var(--ms-text)); }
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-2); }
 @media (max-width: 25rem) { .split { grid-template-columns: 1fr; } }
-.hint { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.hint { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .switch-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); }
-.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font-size: var(--ms-t-md); }
-.switch-copy small { color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font: var(--ms-t-body); }
+.switch-copy small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 /* Check lines: the glyph carries the tone, the text keeps its colour. */
 .check-lines { display: grid; gap: var(--ms-space-2); }
-.line { display: flex; gap: var(--ms-space-2); align-items: flex-start; margin: 0; font-size: var(--ms-t-sm); line-height: var(--ms-lh-snug); }
+.line { display: flex; gap: var(--ms-space-2); align-items: flex-start; margin: 0; font: var(--ms-t-meta); }
 .line .ms-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; margin-block-start: 0.0625rem; }
 .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
 .line > span { flex: 1; }
@@ -151,8 +151,8 @@ export class MaticRoomsViewV4 extends LitElement {
 /* A held row reads in the disabled colour, as a demoted card does. */
 .ms-check:has(input[aria-disabled="true"]) :is(bdi, small) { color: var(--ms-text-disabled); }
 .row-lines { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; }
-.row-lines bdi { overflow: hidden; font-weight: var(--ms-w-bold); text-overflow: ellipsis; white-space: nowrap; }
-.row-lines small { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.row-lines bdi { overflow: hidden; font-weight: var(--ms-w-medium); text-overflow: ellipsis; white-space: nowrap; }
+.row-lines small { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font: var(--ms-t-meta); }
 .row-expanded .hint { color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); }
 .problem-line { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
 .problem-line .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }

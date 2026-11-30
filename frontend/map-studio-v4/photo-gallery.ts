@@ -60,8 +60,8 @@ export class MaticPhotoGalleryV4 extends LitElement {
   static override styles = [tokens, base, controls, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
-h3 { margin: 0 0 var(--ms-space-2); font-size: var(--ms-t-md); font-weight: var(--ms-w-bold); }
+.subtle { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
 .shot { display: block; inline-size: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; cursor: pointer; }
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
@@ -78,12 +78,12 @@ h3 { margin: 0 0 var(--ms-space-2); font-size: var(--ms-t-md); font-weight: var(
 .viewer .tools [role="alert"] { flex-basis: 100%; text-align: center; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--ms-space-2); min-block-size: 0; }
 .pair figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--ms-space-1); margin: 0; min-block-size: 0; }
-.pair figcaption { font-size: var(--ms-t-sm); text-align: center; }
+.pair figcaption { font: var(--ms-t-meta); text-align: center; }
 .shot { position: relative; }
-.shot .badge { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); color: #f5c518; font-size: var(--ms-t-md); line-height: 1; text-shadow: 0 0 2px rgb(0 0 0 / 0.8); }
+.shot .badge { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); color: #f5c518; font: var(--ms-t-body); line-height: 1; text-shadow: 0 0 2px rgb(0 0 0 / 0.8); }
 .viewer::backdrop { background: rgb(0 0 0 / 0.6); }
 .viewer header, .viewer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
-.viewer p { margin: 0; font-size: var(--ms-t-sm); }
+.viewer p { margin: 0; font: var(--ms-t-meta); }
 .viewer .failed { display: grid; place-content: center; justify-items: center; gap: var(--ms-space-2); }
 .viewer img { inline-size: 100%; block-size: 100%; object-fit: contain; user-select: none; }
 `];

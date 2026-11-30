@@ -22,8 +22,7 @@ export const roomCandidateStyles: CSSResult = css`
     gap: var(--ms-space-2);
     min-block-size: var(--ms-control);
     margin: 0;
-    font-size: var(--ms-t-md);
-    font-weight: var(--ms-w-bold);
+    font: var(--ms-t-body); font-weight: var(--ms-w-medium);
   }
   .room-candidates__heading span { flex: 1; min-inline-size: 0; }
   .room-candidates__list {
@@ -37,8 +36,8 @@ export const roomCandidateStyles: CSSResult = css`
     overscroll-behavior: contain;
   }
   .room-candidates__list .ms-btn { justify-content: flex-start; inline-size: 100%; min-block-size: var(--ms-control); text-align: start; }
-  .room-candidates__identity-help { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
-  .room-candidates__fallback { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-sm); }
+  .room-candidates__identity-help { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+  .room-candidates__fallback { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
   @media (forced-colors: active) {
     .room-candidates { border: 1px solid CanvasText; }
     .room-candidates__list .ms-btn:focus-visible { outline: 2px solid Highlight; }

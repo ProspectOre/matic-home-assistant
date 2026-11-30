@@ -1200,7 +1200,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(weekend.locator(".ms-chip")).toHaveCount(0);
     await expect(weekend.locator("small")).toHaveText("2 rooms · Top to bottom, as listed");
     await expect(weekend.locator(".line")).toHaveText("Needs attention before it can run");
-    // Line 3 is one size whatever it says (--ms-t-xs).
+    // Line 3 is one size whatever it says (--ms-t-meta).
     const size = (row) => row.locator(".line").first().evaluate((element) => getComputedStyle(element).fontSize);
     expect(await size(weekend)).toBe(await size(daily));
     await expect(weekend).toHaveAccessibleDescription("");

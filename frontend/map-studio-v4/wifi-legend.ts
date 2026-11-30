@@ -66,20 +66,20 @@ export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLege
     : null;
   return html`
     <style>
-      .wifi-legend { inline-size: 100%; max-inline-size: 19rem; padding: var(--ms-space-2) var(--ms-space-3); font-size: var(--ms-t-sm); }
+      .wifi-legend { inline-size: 100%; max-inline-size: 19rem; padding: var(--ms-space-2) var(--ms-space-3); font: var(--ms-t-meta); }
       .wifi-legend:not([open]) { inline-size: fit-content; }
       .wifi-legend > * + * { margin-block-start: var(--ms-space-2); }
       .wifi-legend > summary + * { margin-block-start: var(--ms-space-1); }
       .wifi-legend :is(p, ul, table) { margin-inline: 0; margin-block-end: 0; }
-      .wifi-legend > summary { font-weight: var(--ms-w-bold); cursor: pointer; }
+      .wifi-legend > summary { font-weight: var(--ms-w-medium); cursor: pointer; }
       .wifi-bands { display: grid; grid-template-columns: 1.25rem 1fr auto; align-items: center; gap: 0.125rem var(--ms-space-2); padding: 0; list-style: none; }
       .wifi-bands li { display: contents; }
-      .wifi-bands small, .wifi-quiet { color: var(--ms-text-quiet); font-size: var(--ms-t-xs); }
+      .wifi-bands small, .wifi-quiet { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
       .wifi-swatch { block-size: 0.625rem; border-radius: 0.25rem; background: var(--swatch); }
       .wifi-swatch[data-band=dead] { outline: 1.5px solid var(--ms-text); outline-offset: -1.5px; }
       .wifi-row { display: flex; flex-wrap: wrap; gap: 0 var(--ms-space-2); }
-      .wifi-row > :first-child { flex-basis: 100%; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); }
-      .wifi-band { font-weight: var(--ms-w-bold); }
+      .wifi-row > :first-child { flex-basis: 100%; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+      .wifi-band { font-weight: var(--ms-w-medium); }
       .wifi-legend table { inline-size: 100%; border-collapse: collapse; }
       .wifi-legend td { padding-block: 0.125rem; }
       .wifi-legend td + td { text-align: end; white-space: nowrap; padding-inline-start: var(--ms-space-2); }

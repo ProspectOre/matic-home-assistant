@@ -21,12 +21,12 @@ export class MaticMapDiagnosticsV4 extends LitElement {
   static override styles = [tokens, base, controls, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
-.diagnostics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ms-space-2) var(--ms-space-3); margin: 0; font-size: var(--ms-t-xs); }
+.subtle { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.diagnostics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ms-space-2) var(--ms-space-3); margin: 0; font: var(--ms-t-meta); }
 .diagnostics dt { color: var(--ms-text-quiet); }
 .diagnostics dd { margin: 0; font-weight: var(--ms-w-medium); }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
-.copy-status { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.copy-status { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 `];
 
   state: WorkspaceState = initialWorkspaceState();
