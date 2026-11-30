@@ -68,8 +68,8 @@ const baseFloor = () => {
   return cells;
 };
 
-async function renderFixture(page, { floorCells, surfaceCells = [], quality = "maximum", slowDraws = 0 }) {
-  return page.evaluate(async ({ floorCells, surfaceCells, quality, slowDraws }) => {
+async function renderFixture(page, { floorCells, surfaceCells = [], quality = "maximum", slowDraws = 0, orthographic = false }) {
+  return page.evaluate(async ({ floorCells, surfaceCells, quality, slowDraws, orthographic }) => {
     const { RendererController, createGalleryState, parseSceneBuffer } = window.__surfaceGeometry;
     const makeScene = (floor, surface, revision) => ({
       ...parseSceneBuffer(encodeScene(floor, surface)),
@@ -130,8 +130,9 @@ async function renderFixture(page, { floorCells, surfaceCells = [], quality = "m
     renderer.setState(stateFor(base, scene));
     const centerX = (31.5 - (64 - 1) / 2) * -0.015;
     const centerZ = (18.5 - (32 - 1) / 2) * 0.015;
-    const camera = { yaw: -Math.PI / 4, pitch: 0.8148, distance: 0.46,
-      targetX: centerX, targetZ: centerZ, orthographic: false };
+    const camera = { yaw: orthographic ? 0 : -Math.PI / 4,
+      pitch: orthographic ? Math.PI / 2 - 0.018 : 0.8148, distance: 0.46,
+      targetX: centerX, targetZ: centerZ, orthographic };
     renderer.setCamera(camera, false);
     const gl = canvas.getContext("webgl2");
     for (let attempt = 0; attempt < 120; attempt += 1) {
@@ -154,8 +155,55 @@ async function renderFixture(page, { floorCells, surfaceCells = [], quality = "m
       get surfaceStatus() { return surfaceStatus; } };
     return { diagnostics: renderer.diagnostics(), surfaceStatus, visiblePixels, context: gl.getContextAttributes(),
       slowDrawsUsed: slowDraws - window.__slowSurfaceDrawsRemaining };
-  }, { floorCells, surfaceCells, quality, slowDraws });
+  }, { floorCells, surfaceCells, quality, slowDraws, orthographic });
 }
+
+test("@safety top-down photo preserves complete measured floor when the quality budget allows", async ({ page }) => {
+  const webgl2Available = await loadSurfaceRenderer(page);
+  test.skip(!webgl2Available, "WebGL2 is unavailable in this browser project");
+  const surfaceCells = [];
+  for (let x = 0; x < 15; x += 1) for (let y = 0; y < 30; y += 1) {
+    surfaceCells.push({ x, y, z: 1, color: [60, 80, 100] });
+  }
+  await renderFixture(page, { floorCells: baseFloor(), surfaceCells, quality: "balanced", orthographic: true });
+  const result = await page.evaluate(() => {
+    const { canvas, renderer } = window.__activeSurfaceFixture;
+    const gl = canvas.getContext("webgl2");
+    const sample = (x, y) => {
+      const screen = renderer.mapToScreen({ x: x * 0.015, y: y * 0.015 });
+      const rect = canvas.getBoundingClientRect();
+      const px = Math.floor(screen.x * canvas.width / rect.width);
+      const py = canvas.height - 1 - Math.floor(screen.y * canvas.height / rect.height);
+      const color = new Uint8Array(4);
+      gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, color);
+      return [...color];
+    };
+    const cells = [];
+    for (let x = 26; x < 38; x += 1) for (let y = 14; y < 24; y += 1) {
+      if (x !== 33 || y !== 18) cells.push(sample(x, y));
+    }
+    return { cells, hole: sample(33, 18), diagnostics: renderer.diagnostics() };
+  });
+  expect(result.diagnostics.renderedPoints).toBeLessThan(result.diagnostics.sourcePoints);
+  expect(result.cells.every((color) => color[3] > 80), "every recorded floor cell remains visible in 2D photo").toBe(true);
+  expect(result.hole[3], "a cell absent from the source remains a real hole").toBeLessThan(20);
+  await page.evaluate(() => window.__activeSurfaceFixture?.renderer.dispose());
+});
+
+test("@safety top-down photo keeps the floor when no supported stride fits the surface budget", async ({ page }) => {
+  const webgl2Available = await loadSurfaceRenderer(page);
+  test.skip(!webgl2Available, "WebGL2 is unavailable in this browser project");
+  const floorCells = baseFloor();
+  // Balanced quality leaves two of 225 points for surfaces. The GPU cannot
+  // stride the packed surface records widely enough to draw only two.
+  const surfaceCells = Array.from({ length: 227 }, (_, index) => ({
+    x: Math.floor(index / 30), y: index % 30, z: 1, color: [60, 80, 100],
+  }));
+  const result = await renderFixture(page, { floorCells, surfaceCells, quality: "balanced", orthographic: true });
+  expect(result.diagnostics.sourcePoints).toBe(450);
+  expect(result.diagnostics.renderedPoints).toBe(floorCells.length);
+  await page.evaluate(() => window.__activeSurfaceFixture?.renderer.dispose());
+});
 
 for (const quality of ["maximum", "auto"]) {
   test(`@safety close oblique floor cells fill their measured area across a tile seam at ${quality} quality`, async ({ page }) => {
