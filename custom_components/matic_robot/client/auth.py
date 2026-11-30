@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from base64 import b64decode, b64encode
 from binascii import Error as Base64Error
 from dataclasses import dataclass
@@ -26,7 +27,7 @@ class HermesCredential:
     def __post_init__(self) -> None:
         if not self.hashed_token or not self.user:
             raise ValueError("Hermes credential is incomplete")
-        if not is_valid_hermes_user_id(self.app_id):
+        if hermes_app_id(self.issued_user_id) is None:
             raise ValueError("Hermes credential has an invalid user identity")
 
     @classmethod
@@ -62,6 +63,12 @@ class HermesCredential:
     @property
     def app_id(self) -> str:
         """Return the app UUID nested in the robot-issued user wire value."""
+        # __post_init__ already rejected identities without one.
+        return cast(str, hermes_app_id(self.issued_user_id))
+
+    @property
+    def issued_user_id(self) -> str:
+        """Return the user ID exactly as the robot issued it."""
         try:
             request = TokenRequest.FromString(self.user)
         except DecodeError as err:
@@ -72,6 +79,28 @@ class HermesCredential:
 def new_hermes_user_id() -> str:
     """Return the UUID-v4 user identifier expected by Hermes pairing."""
     return str(uuid4())
+
+
+_ISSUED_SUFFIX = re.compile(r"[0-9A-Za-z]+")
+
+
+def hermes_app_id(issued_user_id: str) -> str | None:
+    """Return the app UUID inside a robot-issued user ID, or None.
+
+    Robots return the requested UUIDv4, or (firmware seen in November 2026)
+    that UUID followed by "-" and a short per-token suffix, for example
+    "40dd38c5-0492-49de-b333-41f16f67471e-1a2b3c4d".
+    """
+    if is_valid_hermes_user_id(issued_user_id):
+        return issued_user_id
+    app_id, separator, suffix = issued_user_id.rpartition("-")
+    if (
+        separator
+        and _ISSUED_SUFFIX.fullmatch(suffix)
+        and is_valid_hermes_user_id(app_id)
+    ):
+        return app_id
+    return None
 
 
 def is_valid_hermes_user_id(value: str) -> bool:
