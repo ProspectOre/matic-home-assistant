@@ -447,10 +447,21 @@ def test_motion_uses_three_durations() -> None:
 
 def test_bold_is_for_titles_and_the_now_bar() -> None:
     """Weight 600 and up comes only from the title and head type roles."""
-    bold = re.compile(r"font-weight:\s*(600|700|bold)|var\(--ms-w-bold\)")
+    bold = re.compile(
+        r"font-weight:\s*(600|700|800|900|bold)|var\(--ms-w-bold\)"
+        r"|font:\s*(?:(?:italic|oblique)\s+)?(?:600|700|800|900|bold)\b"
+    )
+    base = re.search(r"export const base = css`([^`]*)`", _studio_sources()["tokens.ts"])
+    assert base
+    # The user-agent's bold on headings and strong is reset once, for every root.
+    assert re.search(r"h1[^{]*\{[^}]*font-weight:\s*inherit", base.group(1))
+    assert re.search(r"strong[^{]*\{[^}]*font-weight:\s*var\(--ms-w-medium\)", base.group(1))
+    sources = _studio_sources()
+    # Every shadow root adopts the base, so none keeps the user agent's bold.
+    assert {n for n, t in sources.items() if "static override styles = css`" in t} == set()
     assert {
         name
-        for name, text in _studio_sources().items()
+        for name, text in sources.items()
         if name != "tokens.ts" and any(bold.search(b) for b in _css_blocks(text))
     } == set()
 
