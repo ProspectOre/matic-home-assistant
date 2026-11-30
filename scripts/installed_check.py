@@ -12,6 +12,7 @@ docs/installed-check.md.
 from __future__ import annotations
 
 import argparse
+import ast
 import asyncio
 import hashlib
 import io
@@ -69,6 +70,7 @@ class Candidate:
     files: dict[str, str]
     services: frozenset[str]
     served: dict[str, bytes]
+    retired_entities: tuple[tuple[str, str], ...]
 
     @classmethod
     def from_git(cls, repo: Path, tag: str, archive: Path) -> Candidate:
@@ -122,7 +124,45 @@ class Candidate:
             files={path: _sha256(data) for path, data in blobs.items()},
             services=frozenset(services),
             served=served_assets(version, blobs),
+            retired_entities=_retired_entities(version, blobs),
         )
+
+
+def _retired_entities(
+    version: str, blobs: Mapping[str, bytes]
+) -> tuple[tuple[str, str], ...]:
+    """Read the 0.6 retirement list without importing Home Assistant modules."""
+    if re.fullmatch(r"0\.6\.\d+(?:b\d+|rc\d+)?", version) is None:
+        return ()
+    source = blobs.get("migrations.py")
+    if source is None:
+        raise ValueError("0.6 candidates must include their migration contract")
+    try:
+        module = ast.parse(source)
+        value = next(
+            ast.literal_eval(node.value)
+            for node in module.body
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Name) and target.id == "REMOVED_IN_0_6"
+                for target in node.targets
+            )
+        )
+    except (SyntaxError, StopIteration, ValueError) as err:
+        raise ValueError("0.6 migration contract is not a literal entity list") from err
+    if (
+        not isinstance(value, tuple)
+        or any(
+            not isinstance(item, tuple)
+            or len(item) != 2
+            or not all(isinstance(part, str) and part for part in item)
+            or item[0] not in {"binary_sensor", "button", "sensor"}
+            for item in value
+        )
+        or len(set(value)) != len(value)
+    ):
+        raise ValueError("0.6 migration contract contains invalid entity keys")
+    return value
 
 
 def served_assets(version: str, blobs: Mapping[str, bytes]) -> dict[str, bytes]:
@@ -558,28 +598,59 @@ class InstalledCheck:
         return {"files": len(self.candidate.files)}
 
     async def entities(self) -> dict[str, Any]:
-        """Check that every enabled entity reports an available state."""
+        """Check current entities and report exact entries retired by 0.6."""
         registry = await self.ha.call("config/entity_registry/list")
         enabled = [
-            entry["entity_id"]
+            entry
             for entry in registry
             if entry["platform"] == DOMAIN and entry["disabled_by"] is None
         ]
-        vacuums = [entity for entity in enabled if entity.startswith("vacuum.")]
+        vacuums = [
+            entry for entry in enabled if entry["entity_id"].startswith("vacuum.")
+        ]
         if len(vacuums) != 1:
             raise CheckFailed(f"expected one Matic vacuum, found {len(vacuums)}")
-        self.robot = vacuums[0]
+        robot = vacuums[0]["entity_id"]
+        self.robot = robot
+        unique_id = vacuums[0].get("unique_id")
+        serial = (
+            unique_id.removesuffix("_vacuum")
+            if isinstance(unique_id, str) and unique_id.endswith("_vacuum")
+            else None
+        )
+        retired_keys = (
+            {
+                (domain, f"{serial}_{key}"): f"{domain}.{key}"
+                for domain, key in self.candidate.retired_entities
+            }
+            if serial
+            else {}
+        )
+        retired: list[str] = []
+        current: list[str] = []
+        for entry in enabled:
+            entity_id = entry["entity_id"]
+            domain = entity_id.partition(".")[0]
+            if key := retired_keys.get((domain, entry.get("unique_id"))):
+                retired.append(key)
+            else:
+                current.append(entity_id)
         states = {
             state["entity_id"]: state["state"]
             for state in await self.ha.call("get_states")
         }
-        missing = sorted(entity for entity in enabled if entity not in states)
+        missing = sorted(entity for entity in current if entity not in states)
         unavailable = sorted(
-            entity for entity in enabled if states.get(entity) == "unavailable"
+            entity for entity in current if states.get(entity) == "unavailable"
         )
         if missing or unavailable:
             raise CheckFailed(f"missing {missing}, unavailable {unavailable}")
-        return {"enabled": len(enabled), "robot_state": states[self.robot]}
+        return {
+            "enabled": len(enabled),
+            "checked": len(current),
+            "retired_legacy": sorted(retired),
+            "robot_state": states[robot],
+        }
 
     async def actions(self) -> dict[str, Any]:
         """Check the registered actions match services.yaml at the tag."""
