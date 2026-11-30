@@ -5,13 +5,13 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { chevrons, overlayShapes } from "./overlay-shapes";',
+    contents: 'export { chevrons, overlayShapes } from "./overlay-shapes"; export { TRAIL_COLOURS, trailColourRuns } from "./trail-colours";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { chevrons, overlayShapes } = await import(
+const { chevrons, overlayShapes, TRAIL_COLOURS, trailColourRuns } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
@@ -140,7 +140,7 @@ test("Wi-Fi readings become one texture on the floor plane, with dead zones outl
   assert.equal(overlayShapes(scene(), state({ wifiSignal: { status: "ready", cells: [], rooms: [] } }), PALETTE).length, 0);
 });
 
-test("the travel path draws each recorded segment whole and a lone observation as a dot", () => {
+test("the GPU uses the same trail segments for the outline, colours and arrows", () => {
   const trail = { id: "live", mapSessionKey: "session", segments: [
     [[1, 2], [1.5, 2], [2, 2]],
     [[4, 2], [4.5, 2]],
@@ -148,19 +148,34 @@ test("the travel path draws each recorded segment whole and a lone observation a
     [[8, 2]],
     [[3, 3]],
   ] };
-  const shapes = overlayShapes(scene(), state({ trail }), PALETTE);
+  const shapes = overlayShapes(scene(), state({ trail }), PALETTE, true);
   assert.deepEqual(shapes.map(({ kind, colour, width, closed, dashed }) => ({ kind, colour, width, closed, dashed })), [
-    { kind: "stroke", colour: PALETTE.onAccent, width: 4, closed: false, dashed: false },
-    { kind: "stroke", colour: PALETTE.accent, width: 2, closed: false, dashed: false },
+    { kind: "stroke", colour: [17, 24, 39], width: 9, closed: false, dashed: false },
+    { kind: "stroke", colour: [17, 24, 39], width: 6, closed: false, dashed: false },
   ]);
   assert.equal(shapes[0].rings, shapes[1].rings, "both strokes share one set of segments");
-  // The first run is a metre long, so it carries one chevron after its three points.
-  assert.deepEqual(shapes[0].rings.map((ring) => ring.length / 2), [3, 3, 2, 1, 1]);
+  assert.deepEqual(shapes[1].trail, { length: 1.5, coloured: true, backing: null });
+  assert.deepEqual(shapes[0].rings.map((ring) => ring.length / 2), [3, 2, 1, 1]);
   assert.deepEqual(overlayShapes(scene(), state({ trail: { ...trail, mapSessionKey: "other" } }), PALETTE), [],
     "a trail from another map session is not drawn");
   assert.deepEqual(overlayShapes(scene(), state({ trail: { ...trail, id: "run-1" } }), PALETTE), [],
     "a past run's trail waits for Cleaning history");
-  assert.equal(overlayShapes(scene(), state({ trail: { ...trail, id: "run-1" }, workflow: "runs" }), PALETTE).length, 2);
+  assert.equal(overlayShapes(scene(), state({ trail: { ...trail, id: "run-1" }, workflow: "runs" }), PALETTE, true).length, 2);
+  const forced = overlayShapes(scene(), state({ trail }), { ...PALETTE, forced: true });
+  assert.deepEqual(forced.map(({ colour }) => colour), [PALETTE.plate, PALETTE.text, PALETTE.plate]);
+  assert.equal(forced[0].rings, forced[1].rings, "the entire path remains visible without hue");
+  assert.equal(forced[2].insetArrows, true);
+});
+
+test("trail colours follow travel westward across separate sets of observations", () => {
+  const points = [[[6, 0], [3, 0]], [], [[-2, 0], [-5, 0]], [[20, 8]]];
+  const banded = trailColourRuns(points);
+  assert.deepEqual(banded.slice(0, -1).map((runs) => runs.map((run) => run[0][0])), [[6], [5], [4], [3, -2], [-3]]);
+  assert.deepEqual(banded.at(-1), [[[-4, 0], [-5, 0]], [[20, 8]]]);
+  assert.deepEqual(trailColourRuns([[[1, 2]]]).at(-1), [[[1, 2]]]);
+  const trail = { id: "live", mapSessionKey: "session", segments: points };
+  const [, ...paint] = overlayShapes(scene(), state({ trail }), PALETTE);
+  assert.deepEqual(paint.slice(0, -1).map(({ colour }) => colour), TRAIL_COLOURS);
 });
 
 test("trail chevrons sit every 1.2 m along the path and point the way it went", () => {
@@ -185,7 +200,7 @@ test("shapes come in paint order: rooms, floor types, Wi-Fi, zones, travel path"
     floorTypes: { status: "ready", carpet: [square(1, 2, 3)], vent: [] },
     wifiSignal: { status: "ready", cells: [{ x: 1, y: 2, size: 0.3048, dbm: -60, samples: 1, updatedAt: Date.now() / 1000 }], rooms: [] },
     trail: { id: "live", mapSessionKey: "session", segments: [[[1, 2], [1.5, 2]]] },
-  }), PALETTE);
+  }), PALETTE, true);
   assert.deepEqual(shapes.map(({ kind, height }) => [kind, Math.round(height * 1e3) / 1e3]), [
     ["fill", 0.02], ["stroke", 0.02], ["fill", 0.005], ["stroke", 0.005], ["surface", 0.01],
     ["fill", 0], ["stroke", 0], ["stroke", 0], ["stroke", 0],

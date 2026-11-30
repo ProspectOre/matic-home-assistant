@@ -10,7 +10,7 @@ const HARNESS = "/trail-path-test.js";
 test.beforeEach(async ({ page }) => {
   const bundle = await build({ stdin: { contents: `
     export { extendLiveTrail } from "./frontend/map-studio-v4/run-history-data";
-    export { chevrons, overlayShapes } from "./frontend/map-studio-v4/overlay-shapes";
+    export { overlayShapes } from "./frontend/map-studio-v4/overlay-shapes";
     export { WorkspaceStore } from "./frontend/map-studio-v4/state";
     export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";
   `, resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });
@@ -20,12 +20,12 @@ test.beforeEach(async ({ page }) => {
 
 // Feeds poses to a cleaning robot's live trail; returns its segments and the shapes drawn for them.
 const record = (page, poses, segments = [[]]) => page.evaluate(async ([harness, poses, segments]) => {
-  const { WorkspaceStore, createGalleryState, extendLiveTrail, chevrons, overlayShapes } = await import(harness);
+  const { WorkspaceStore, createGalleryState, extendLiveTrail, overlayShapes } = await import(harness);
   const ready = createGalleryState("ready");
   const key = ready.resources.entry.mapSessionKey;
   const store = new WorkspaceStore({ ...ready, activity: "cleaning", trail: { id: "live", mapSessionKey: key, segments } });
-  for (const [x, y, observedAt] of poses) {
-    extendLiveTrail(store, { ...ready.resources.pose.value, mapSessionKey: key, position: [x, y], observedAt });
+  for (const [x, y, observedAt, heading = null] of poses) {
+    extendLiveTrail(store, { ...ready.resources.pose.value, mapSessionKey: key, position: [x, y], observedAt, heading });
   }
   const scene = { metadata: { metersPerCell: 0.1, origin: [0, 0], span: [41, 41], rooms: [] } };
   const palette = { accent: [6, 120, 206], onAccent: [255, 255, 255], text: [38, 50, 56], quiet: [75, 92, 105],
@@ -34,8 +34,7 @@ const record = (page, poses, segments = [[]]) => page.evaluate(async ([harness, 
     dataMode: "live", selection: { ...store.value.selection, floorId: "current", roomIds: [] } }, palette);
   const recorded = store.value.trail.segments;
   return { segments: recorded, lines: stroke?.rings.map((ring) => ring.length / 2) ?? [],
-    // Each segment drawn whole: its points, then a three-point ring per chevron.
-    whole: recorded.filter((segment) => segment.length).flatMap((segment) => [segment.length, ...chevrons(segment).map(() => 3)]) };
+    whole: recorded.filter((segment) => segment.length).map((segment) => segment.length) };
 }, [HARNESS, poses, segments]);
 
 for (const { name, poses, segments } of FIXTURE.record) {
@@ -61,7 +60,7 @@ test("a full live trail thins to its shape and keeps the far end of a retraced p
 
 test("a straight stretch the trail thinned stays drawn, and segments stay apart", async ({ page }) => {
   const { lines, whole } = await record(page, [], [[[0, 0], [2.5, 0]], [[3.6, 0]]]);
-  // The 2.5 m line with its two chevrons, then the lone point as a dot.
-  expect(lines).toEqual([2, 3, 3, 1]);
+  // The outline uses the whole 2.5 m line and the lone point as a dot.
+  expect(lines).toEqual([2, 1]);
   expect(whole).toEqual(lines);
 });

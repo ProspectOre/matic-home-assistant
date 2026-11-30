@@ -8,6 +8,7 @@ import { roomAt } from "./renderer-hit-test";
 import { pointInPolygon } from "./renderer-math";
 import { trailVisible } from "./renderer-overlays";
 import type { TrailPoint } from "./run-history-data";
+import { backingLinks } from "./trail-path";
 import { statusCopy } from "./shell-presentation";
 import { canFollowRobot, canSelectRooms, canShowExactPose, selectGlobalPrimaryAction } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
@@ -77,10 +78,11 @@ export const inspectAt = (
  * thins; a reloaded trail closes the card.
  */
 const trailPlace = (state: WorkspaceState, inspected: Inspected) => {
-  if (inspected.kind !== "trail" || !trailVisible(state)) return null;
-  const points = state.trail!.segments.flat();
+  if (inspected.kind !== "trail" || !state.trail || !trailVisible(state)) return null;
+  const trail = state.trail;
+  const points = trail.segments.flat();
   const position = points.indexOf(inspected.point);
-  return position < 0 ? null : { points, position };
+  return position < 0 ? null : { points, position, trail };
 };
 
 /** The map point the inspect marker rings: a trail point only, since the rest name themselves. */
@@ -198,10 +200,14 @@ const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { k
   const { state, t, dates, inspect } = context;
   const place = trailPlace(state, inspected);
   if (!place) return null;
-  const { points, position } = place;
+  const { points, position, trail } = place;
+  const backing = backingLinks(trail)?.some((links, segmentIndex) => {
+    const index = trail.segments[segmentIndex]!.indexOf(inspected.point);
+    return index >= 0 && (links[index - 1] || links[index]);
+  });
   const at = inspected.point[2];
-  const first = points.find((candidate) => candidate[2] !== undefined)?.[2];
-  const time = at === undefined ? t("v4_inspect_time_unknown", "Not recorded")
+  const first = points.find((candidate) => typeof candidate[2] === "number")?.[2];
+  const time = typeof at !== "number" ? t("v4_inspect_time_unknown", "Not recorded")
     : new Intl.DateTimeFormat(dates?.language ?? state.locale, { dateStyle: "medium", timeStyle: "medium", timeZone: dates?.timeZone })
       .format(at * 1000);
   const step = (offset: number) => {
@@ -212,8 +218,9 @@ const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { k
     title: t("v4_inspect_trail_point", "Trail point"),
     rows: [
       [t("v4_inspect_time", "Robot here at"), time],
-      ...at !== undefined && first !== undefined && at > first
+      ...typeof at === "number" && typeof first === "number" && at > first
         ? [[t("v4_inspect_into_clean", "Into the clean"), formatDuration(state.locale, at - first)] as const] : [],
+      ...backing ? [[t("v4_inspect_movement", "Movement"), t("v4_key_backing", "Backing up")] as const] : [],
       [t("v4_inspect_point", "Point"), t("v4_inspect_point_of", "{number} of {count}", { number: position + 1, count: points.length })],
     ],
     note: t("v4_inspect_trail_note", "Times come from the robot. Arrows on the trail point the way it went."),

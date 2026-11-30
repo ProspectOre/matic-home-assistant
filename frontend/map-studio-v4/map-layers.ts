@@ -6,6 +6,8 @@ import { icon } from "./icons";
 import type { MapPoint } from "./renderer-camera";
 import { CARPET, VENT } from "./overlay-shapes";
 import { trailVisible } from "./renderer-overlays";
+import { TRAIL_COLOURS } from "./trail-colours";
+import { backingLinks } from "./trail-path";
 import { wifiLegend } from "./wifi-legend";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -40,19 +42,22 @@ export const layerToggles = ({ state, t, intent }: MapLayersContext & { readonly
 };
 
 const rgb = (colour: readonly number[], alpha = 1): string => `rgb(${colour.join(" ")} / ${alpha})`;
+const trailSwatch = `--trail-colours:${TRAIL_COLOURS.map((colour) => rgb(colour)).join(",")}`;
 
 /** Keys for what the live map draws besides rooms, in the overlay's colours (overlay-shapes.ts). */
 const mapKey = ({ state, t, marked }: MapKeyContext) => {
   if (state.dataMode !== "live" || state.selection.floorId !== "current") return nothing;
   const floorTypes = !state.floor.readOnly && state.floorTypes?.status === "ready" ? state.floorTypes : null;
   const zones = state.resources.areas.value?.zones ?? [];
+  const trail = trailVisible(state) ? state.trail : null;
   const rows = [
     floorTypes?.carpet.length ? ["carpet", `background:${rgb(CARPET, .35)};border:1.25px solid ${rgb(CARPET)}`, t("v4_key_carpet", "Carpet")] : null,
     floorTypes?.vent.length ? ["vent", `background:${rgb(VENT, .35)};border:1.25px solid ${rgb(VENT)}`, t("v4_key_vent", "Floor vent")] : null,
     zones.some(({ kind }) => kind === "no_go") ? ["no-go", "", t("v4_key_no_go", "No-go zone")] : null,
     zones.some(({ kind }) => kind !== "no_go") ? ["zone", "", t("v4_key_robot_zone", "Robot zone, purpose unknown")] : null,
-    trailVisible(state) ? ["trail", "", t("v4_robot_trail", "Robot trail")] : null,
-    trailVisible(state) ? ["direction", "", t("v4_key_direction", "Direction of travel")] : null,
+    trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Robot trail, earlier to later")] : null,
+    trail ? ["direction", "", t("v4_key_direction", "Direction of travel")] : null,
+    trail && backingLinks(trail) ? ["backing", "", t("v4_key_backing", "Backing up")] : null,
     marked ? ["marked", "", t("v4_key_marked", "Point you're inspecting")] : null,
   ].filter((row): row is string[] => row !== null);
   if (!rows.length) return nothing;
@@ -89,10 +94,16 @@ export const mapLegends = (context: MapLegendsContext) => {
       .key-swatch { flex: none; box-sizing: border-box; inline-size: 1.25rem; block-size: 0.625rem; border-radius: 0.125rem; }
       [data-key=no-go] .key-swatch { background: color-mix(in srgb, var(--ms-text) 22%, transparent); border: 1.5px solid var(--ms-text); }
       [data-key=zone] .key-swatch { border: 1.5px dashed var(--ms-text); }
-      [data-key=trail] .key-swatch { block-size: 0.25rem; border-radius: 0.125rem; background: var(--ms-resolved-indicator, var(--ms-accent)); box-shadow: 0 0 0 1px var(--ms-resolved-on-indicator, var(--ms-on-accent)); }
-      [data-key=direction] .key-swatch { inline-size: 0.625rem; margin-inline: 0.3125rem; border: solid var(--ms-resolved-indicator, var(--ms-accent)); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+      [data-key=trail] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(to right, var(--trail-colours)); box-shadow: 0 0 0 1px #111827; }
+      [data-key=trail] .key-swatch:dir(rtl) { background: linear-gradient(to left, var(--trail-colours)); }
+      [data-key=direction] .key-swatch { inline-size: 0.625rem; margin-inline: 0.3125rem; border: solid var(--ms-text); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+      [data-key=backing] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(var(--ms-accent) 0 33%, #111827 33% 67%, var(--ms-accent) 67%); }
       [data-key=marked] .key-swatch { inline-size: 0.875rem; block-size: 0.875rem; margin-inline: 0.1875rem; border: 2.5px solid var(--ms-text); border-radius: 50%; box-shadow: 0 0 0 1px var(--ms-surface-card, Canvas); }
-      @media (forced-colors: active) { .key-swatch { forced-color-adjust: none; } }
+      @media (forced-colors: active) {
+        .key-swatch { forced-color-adjust: none; }
+        [data-key=trail] .key-swatch:dir(ltr), [data-key=trail] .key-swatch:dir(rtl) { background: CanvasText; box-shadow: 0 0 0 1px Canvas; }
+        [data-key=backing] .key-swatch { background: linear-gradient(CanvasText 0 33%, Canvas 33% 67%, CanvasText 67%); }
+      }
     </style>
     <div class="map-legends">${inspect}${key}${wifi}</div>
   `;

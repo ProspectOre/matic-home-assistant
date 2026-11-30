@@ -479,6 +479,8 @@ async def test_trail_records_verified_points_per_run(hass: HomeAssistant) -> Non
     assert trails.trail_id(MAP, run_id="run-1") == LIVE_TRAIL_ID
     assert trails.trail_id(OTHER_MAP, run_id="run-1") is None
     assert trails.segments(LIVE_TRAIL_ID, MAP) == trails.live(MAP)
+    assert trails.headings(LIVE_TRAIL_ID, OTHER_MAP) is None
+    assert trails.headings(LIVE_TRAIL_ID, None) is None
 
     # Returning to the dock reports no task either way; the trail continues.
     trails.observe(run_id=None, native_active=None, map_key=MAP, point=(3.0, 1.0))
@@ -492,6 +494,10 @@ async def test_trail_records_verified_points_per_run(hass: HomeAssistant) -> Non
     assert trails.segments(trail_id, OTHER_MAP) is None
     assert trails.segments(trail_id, None) is None
     assert trails.segments("missing", MAP) is None
+    assert trails.headings(LIVE_TRAIL_ID, MAP) is None
+    assert trails.headings(trail_id, OTHER_MAP) is None
+    assert trails.headings(trail_id, None) is None
+    assert trails.headings("missing", MAP) is None
     assert trails.trail_id(None, run_id="run-1") is None
 
 
@@ -733,6 +739,57 @@ async def test_trail_shutdown_writes_now_so_removal_stays_removed(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=5))
     await hass.async_block_till_done()
     assert "matic_robot.run_trails.entry" not in hass_storage
+
+
+async def test_live_trail_headings_round_trip_and_bad_sidecars_fall_back(
+    hass: HomeAssistant, hass_storage
+) -> None:
+    trails = RunTrails(hass, "entry")
+    trails.observe(
+        run_id="run-1",
+        native_active=True,
+        map_key=MAP,
+        point=(0, 0),
+        observed_at=1_800_000_000,
+        heading=0.25,
+    )
+    trails.observe(
+        run_id="run-1",
+        native_active=True,
+        map_key=MAP,
+        point=(0.1, 0),
+        observed_at=1_800_000_001,
+        heading=None,
+    )
+    await trails.async_shutdown()
+    live_data = hass_storage["matic_robot.run_trails.entry"]["data"]["live"]
+    assert live_data["segments"] == [[[0, 0, 1_800_000_000], [0.1, 0, 1_800_000_001]]]
+    assert live_data["headings"] == [[0.25, None]]
+
+    live_data["segments"].insert(0, [])
+    live_data["headings"].insert(0, [])
+    reloaded = RunTrails(hass, "entry")
+    await reloaded.async_load()
+    assert reloaded.live(MAP) == [[(0, 0, 1_800_000_000), (0.1, 0, 1_800_000_001)]]
+    assert reloaded.headings(LIVE_TRAIL_ID, MAP) == [[0.25, None]]
+
+    saved = {
+        "id": "saved",
+        "run_id": "run-1",
+        "map_key": MAP,
+        "started_at": STARTED,
+        "ended_at": ENDED,
+        "segments": [[[0, 0], [1, 1]]],
+        "headings": "damaged sidecar",
+    }
+    hass_storage["matic_robot.run_trails.entry"]["data"] = {
+        "trails": [saved],
+        "live": None,
+    }
+    malformed = RunTrails(hass, "entry")
+    await malformed.async_load()
+    assert malformed.segments("saved", MAP) == [[(0, 0), (1, 1)]]
+    assert malformed.headings("saved", MAP) == [[None, None]]
 
 
 def test_late_completion_repairs_only_the_matching_saved_run() -> None:

@@ -123,24 +123,42 @@ test("a robot-made zone is outlined in dashes of five pixels with gaps of four",
   }
 });
 
-test("the travel path is the accent on a light edge, stops at a gap and marks a lone observation", async ({ page }) => {
+test("the travel path shows earlier and later colours, stops at a gap and marks a lone observation", async ({ page }) => {
   // The recorder starts a segment after a 2 m jump (trail-path.ts).
-  const trail = { id: "live", mapSessionKey: "session", segments: [[[0.4, 3], [1, 3]], [[3, 3]]] };
-  const [core, halo, gap, dot, dotHalo] = await sample(page, [], { trail },
-    [[35, 150], [35, 149], [100, 150], [150, 150], [150, 152]]);
+  const trail = { id: "live", mapSessionKey: "session", segments: [[[0.4, 3], [0.95, 3]], [[3, 3]]] };
+  const [earlier, later, halo, gap, dot] = await sample(page, [], { trail },
+    [[21, 150], [45, 150], [32, 146], [100, 150], [150, 150]]);
   for (const path of ["webgl", "canvas"]) {
-    expectColour(core[path], PALETTE.accent, 3, `${path} path`);
-    // The 2 px accent line covers half of the pixel beside its centre, over the light edge.
-    expectColour(halo[path], over(PALETTE.accent, 0.5, PALETTE.onAccent), 6, `${path} edge`);
+    expectColour(earlier[path], [104, 81, 212], 3, `${path} earlier travel`);
+    expectColour(later[path], [244, 204, 93], 3, `${path} later travel`);
+    expectColour(halo[path], [17, 24, 39], 6, `${path} edge`);
     expectColour(gap[path], GREY, 0, `${path} two metres with no observation`);
-    expectColour(dot[path], PALETTE.accent, 3, `${path} lone observation`);
-    // The light edge's outer circle crosses this pixel, which is about half covered. Engines
-    // antialias a curve differently: Chromium's 2D canvas covers half, WebKit's a quarter.
-    const [red, green, blue] = dotHalo[path];
-    expect(Math.max(red, green, blue) - Math.min(red, green, blue), `${path} lone observation's edge is untinted`)
-      .toBeLessThanOrEqual(3);
-    expect(red, `${path} lone observation's edge`).toBeGreaterThanOrEqual(over(PALETTE.onAccent, 0.2)[0]);
-    expect(red, `${path} lone observation's edge`).toBeLessThanOrEqual(over(PALETTE.onAccent, 0.6)[0]);
+    expectColour(dot[path], [244, 204, 93], 3, `${path} lone observation`);
+  }
+});
+
+test("the trail shows the latest pass at a crossing in both renderers", async ({ page }) => {
+  const trail = { id: "live", mapSessionKey: "session",
+    segments: [[[0.4, 3], [1.4, 3]], [[0.9, 2], [0.9, 3.2]]] };
+  const [crossing] = await sample(page, [], { trail }, [[45, 150]]);
+  for (const path of ["webgl", "canvas"]) {
+    expectColour(crossing[path], [244, 204, 93], 3, `${path} latest travel at a crossing`);
+  }
+});
+
+test("direction chevrons stay inside the trail, and backing has a stripe down the middle", async ({ page }) => {
+  const makeTrail = (segments) => ({ trail: { id: "live", mapSessionKey: "session", segments } });
+  const [glyph, run, outside] = await sample(page, [], makeTrail([[[0.5, 1], [3.5, 1]]]),
+    [[55, 50], [50, 50], [55, 44]]);
+  const seen = 1_800_000_000;
+  const [reverse, rail] = await sample(page, [], makeTrail([[
+    [2.1, 1.4, seen, 0], [1.9, 1.4, seen + 1, 0], [1.7, 1.4, seen + 2, 0],
+  ]]), [[100, 70], [100, 72]]);
+  for (const path of ["webgl", "canvas"]) {
+    expect(glyph[path][2], `${path} arrow inside the line`).toBeLessThan(run[path][2] - 60);
+    expectColour(outside[path], GREY, 0, `${path} outside the line`);
+    expect(reverse[path][2], `${path} centre stripe`).toBeLessThan(115);
+    expect(rail[path][2], `${path} coloured rail`).toBeGreaterThan(190);
   }
 });
 

@@ -112,10 +112,10 @@ test("a trail point shows the robot's time, steps along the path, and the key na
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([]);
   const start = 1_800_000_000;
   for (const [index, x] of [0.3, 0.5, 0.7].entries()) {
-    await page.evaluate(({ x, at }) => window.__panelFixture.pushPose([x, 0.9], { observed_at: at }), { x, at: start + index * 30 });
+    await page.evaluate(({ x, at }) => window.__panelFixture.pushPose([x, 0.9], { observed_at: at, heading: null }), { x, at: start + index * 30 });
   }
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([[0.3, 0.9, start], [0.5, 0.9, start + 30], [0.7, 0.9, start + 60]]);
-  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Robot trail", "Direction of travel"]);
+  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Robot trail, earlier to later", "Direction of travel"]);
 
   await tap(page, panel, 0.51, 0.91);
   await expect(card(panel).getByRole("heading", { name: "Trail point" })).toBeVisible();
@@ -126,7 +126,7 @@ test("a trail point shows the robot's time, steps along the path, and the key na
     .format(at * 1000), start + 30));
   await expect(card(panel)).toContainText("Times come from the robot.");
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts())
-    .toEqual(["No-go zone", "Robot trail", "Direction of travel", "Point you're inspecting"]);
+    .toEqual(["No-go zone", "Robot trail, earlier to later", "Direction of travel", "Point you're inspecting"]);
 
   await card(panel).getByRole("button", { name: "Later point" }).click();
   await expect(card(panel).locator("dd").last()).toHaveText("3 of 3");
@@ -147,6 +147,22 @@ test("while the robot cleans, its card offers the panel's Stop", async ({ page }
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
   await expect(card(panel).getByRole("button")).toHaveCount(1);
+});
+
+test("the map key and selected trail point identify a recorded backing maneuver", async ({ page }) => {
+  const panel = await mount(page, { initialRobotStates: CLEANING, posePosition: null });
+  await panel.locator("[data-quick-layer=trail]").click();
+  await expect.poll(async () => (await snapshot(panel)).trail).toEqual([]);
+  const seen = Math.floor(Date.now() / 1000) - 3;
+  for (const [index, x] of [0.74, 0.51, 0.28].entries()) {
+    await page.evaluate(({ x, at }) => window.__panelFixture.pushPose([x, 0.9], { observed_at: at, heading: 0 }),
+      { x, at: seen + index });
+    await expect.poll(async () => (await snapshot(panel)).trail?.length).toBe(index + 1);
+  }
+  await expect(panel.locator(".map-key")).toContainText("Backing up");
+  await tap(page, panel, 0.51, 0.91);
+  await expect(card(panel).getByRole("heading", { name: "Trail point" })).toBeVisible();
+  await expect(card(panel)).toContainText("Backing up");
 });
 
 test("the card fits a phone and opens from a tap @mobile", async ({ page }) => {

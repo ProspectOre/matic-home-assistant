@@ -68,6 +68,7 @@ def observe_trail(runtime: MaticRuntimeData) -> None:
         map_key=map_session_key(runtime),
         point=position[:2] if position is not None else None,
         observed_at=pose.observed_at if pose is not None else None,
+        heading=pose.heading if pose is not None else None,
     )
 
 

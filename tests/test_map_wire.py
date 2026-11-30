@@ -172,6 +172,7 @@ async def test_run_history_bytes() -> None:
     trails = SimpleNamespace(
         trail_id=MagicMock(side_effect=lambda key, run_id=None, window=None: run_id),
         segments=MagicMock(return_value=[[(0.0, 0.5), (1.25, 0.5, 1785000000)]]),
+        headings=MagicMock(return_value=None),
     )
     runtime.run_trails = trails
     session = CleaningSession(
