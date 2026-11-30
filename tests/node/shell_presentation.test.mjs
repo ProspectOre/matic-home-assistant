@@ -55,17 +55,19 @@ test("comparison keeps current robot work visible", () => {
 test("shouldToast skips a notice that repeats the status line", () => {
   const status = { title: "Robot offline", detail: "Reconnect it to clean.", icon: "", notable: true };
   const notice = (tone, fallback) => ({ tone, key: "v4_notice_sample", fallback });
-  assert.equal(shouldToast(notice("success", "Plan saved"), status, true), true);
-  assert.equal(shouldToast(notice("success", "Plan saved"), status, false), true);
-  assert.equal(shouldToast(notice("error", "Save failed"), status, true), true);
-  assert.equal(shouldToast(notice("error", "Save failed"), status, false), true);
+  // The shell passes the notice's translated text; untranslated, that is its fallback.
+  const toasts = (tone, fallback, slotVisible, text = fallback) => shouldToast(notice(tone, fallback), status, slotVisible, text);
+  assert.equal(toasts("success", "Plan saved", true), true);
+  assert.equal(toasts("success", "Plan saved", false), true);
+  assert.equal(toasts("error", "Save failed", true), true);
+  assert.equal(toasts("error", "Save failed", false), true);
   // slotVisible is the third argument: false means the inline slot is hidden.
-  assert.equal(shouldToast(notice("info", "Robot offline"), status, false), false);
-  assert.equal(shouldToast(notice("warning", "Reconnect it to clean."), status, false), false);
-  assert.equal(shouldToast(notice("warning", "Plan changed"), status, true), false);
-  assert.equal(shouldToast(notice("warning", "Plan changed"), status, false), true);
-  assert.equal(shouldToast(notice("info", "Plan changed"), status, false), true);
-  assert.equal(shouldToast(notice("info", "Plan changed"), status, true), false);
-  assert.equal(shouldToast(notice("warning", "Plan changed"), status, false, "Plan geändert"), true);
-  assert.equal(shouldToast(notice("warning", "Plan changed"), status, false, "Robot offline"), false);
+  assert.equal(toasts("info", "Robot offline", false), false);
+  assert.equal(toasts("warning", "Reconnect it to clean.", false), false);
+  assert.equal(toasts("warning", "Plan changed", true), false);
+  assert.equal(toasts("warning", "Plan changed", false), true);
+  assert.equal(toasts("info", "Plan changed", false), true);
+  assert.equal(toasts("info", "Plan changed", true), false);
+  assert.equal(toasts("warning", "Plan changed", false, "Plan geändert"), true);
+  assert.equal(toasts("warning", "Plan changed", false, "Robot offline"), false);
 });

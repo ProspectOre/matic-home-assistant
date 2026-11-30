@@ -19,7 +19,7 @@ export interface StatusPresentation {
 
 // Success and error always toast. Info and warning toast only when the inline
 // slot is out of view and the status line does not already say the same.
-export const shouldToast = (notice: WorkspaceNotice, status: StatusPresentation, slotVisible: boolean, text = notice.fallback): boolean =>
+export const shouldToast = (notice: WorkspaceNotice, status: StatusPresentation, slotVisible: boolean, text: string): boolean =>
   notice.tone === "success" || notice.tone === "error" || (!slotVisible && text !== status.title && text !== status.detail);
 
 // How managed_executor.py matches a firmware room phrase to a room's ID or
