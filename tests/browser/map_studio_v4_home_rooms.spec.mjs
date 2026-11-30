@@ -1881,7 +1881,7 @@ test.describe("cleaning history", () => {
       seen.push([store.value.trail.mapSessionKey, ...points()]);
       return seen;
     }, HARNESS);
-    expect(steps).toEqual([[0, 1], [0, 1], [3], [4], [4, 5], ["next-map", 6]]);
+    expect(steps).toEqual([[0, 1, 1.1], [0, 1, 1.1], [3], [4], [4, 5], ["next-map", 6]]);
   });
 
   test("an open history rereads when the run it reports changes", async ({ page }) => {

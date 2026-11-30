@@ -66,6 +66,9 @@ test("heading metadata keeps legacy points readable and supports backing only wi
   assert.equal(backingUp(backing[0], [0.05, 0, seen + 3, 0]), false, "sparse readings do not support backing");
   assert.equal(backingUp(backing[0], [0.05, 0, seen + 1]), false, "missing heading is unknown");
   assert.equal(backingUp(backing[0], [0.10, 0, seen + 1, 0]), false, "standing still is not backing");
+  const [westbound] = parseRunTrail({ ...old, headings: [[-3.1416, 3.1416], [null]] }).segments;
+  assert.deepEqual(westbound.map((point) => point[3]), [-3.1416, 3.1416]);
+  assert.equal(backingUp(...westbound), false, "rounding at the half turn preserves a westbound heading");
   assert.deepEqual(parseRunTrail({ ...old, headings: [[0], [8]] }).segments, old.segments);
 });
 

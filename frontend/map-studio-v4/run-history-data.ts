@@ -131,7 +131,7 @@ const coordinate = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 10_000 ? value : fail("invalid-trail");
 
 const pointHeading = (value: unknown): number | null =>
-  typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= Math.PI ? value : null;
+  typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= Math.PI + 0.001 ? value : null;
 
 const trailPoint = (x: number, y: number, at: number | null, heading: number | null): TrailPoint =>
   heading !== null ? [x, y, at, heading] : at === null ? [x, y] : [x, y, at];

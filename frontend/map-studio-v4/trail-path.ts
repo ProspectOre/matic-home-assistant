@@ -20,7 +20,7 @@ export const wentUnseen = (lastSeen: number | null, seen: number | null): boolea
 /** Keep finer position detail when the robot turns. */
 export const keepTrailPoint = (last: TrailPoint, x: number, y: number, heading: number | null): boolean => {
   const delta = last[3] !== undefined && heading !== null ? Math.abs(last[3] - heading) : 0;
-  const turned = Math.min(delta, 2 * Math.PI - delta) >= TURN;
+  const turned = Math.min(delta, Math.abs(2 * Math.PI - delta)) >= TURN;
   return Math.hypot(x - last[0], y - last[1]) >= (turned ? TRAIL_TURN_STEP_METERS : TRAIL_STEP_METERS);
 };
 

@@ -827,10 +827,8 @@ def _valid_heading(value: object) -> TypeGuard[int | float]:
     )
 
 
-def _aligned_headings(segments: object, value: object) -> list[list[float | None]]:
+def _aligned_headings(segments: list[Any], value: object) -> list[list[float | None]]:
     """Read a parallel heading sidecar, defaulting malformed shapes to none."""
-    if not isinstance(segments, list):
-        return []
     empty: list[list[float | None]] = [
         [None] * len(segment) if isinstance(segment, list) else []
         for segment in segments
