@@ -379,8 +379,10 @@ def test_one_row_one_group_one_meta() -> None:
     for name, source in sources.items():
         for match in restated.finditer(source):
             selector_text = match.group(1).strip()
-            # A modal's body text is paragraph text with its own spacing.
-            assert selector_text in (".ms-meta", ".ms-modal__body p"), (name, selector_text)
+            # A modal's body text is paragraph text with its own spacing. The shell's
+            # status rule is the only way to style the shared lazy-chunk template in the
+            # shell without adding startup bytes.
+            assert selector_text in (".ms-meta", ".ms-modal__body p", ".problem p, .loading"), (name, selector_text)
     # Grouped rows are square; only the first and last item round the group's corners.
     group = sources["list-styles.ts"]
     assert ".ms-group > .ms-row, .ms-group > li > .ms-row { border-radius: 0; }" in group

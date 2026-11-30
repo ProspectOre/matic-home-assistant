@@ -1113,7 +1113,7 @@ export class MaticMapShellV4 extends LitElement {
     const render = this.#views.value?.queueControls;
     if (render) {
       if (plansReady && state.queueControllerStatus !== "ready") {
-        if (state.queueControllerStatus === "error") return this.#queueLoading(this.#chunk("failed"));
+        if (state.queueControllerStatus === "error") return this.#queueLoading(chunkStatus("failed", this.localize, this.#retry));
         if (state.queueControllerStatus === "loading") return this.#queueLoading();
         return this.#queueHeld();
       }
@@ -1124,18 +1124,13 @@ export class MaticMapShellV4 extends LitElement {
         dispatch: (action) => this.#dispatchAction(action), retry: this.#retry });
     }
     if (this.#views.status === "failed") {
-      return this.#chunk(this.#views.status);
+      return chunkStatus(this.#views.status, this.localize, this.#retry);
     }
     if (this.#views.status === "idle") this.#views.request();
     return this.#queueLoading();
   }
 
-  /** The shell styles chunk status lines as secondary text (ms-meta). */
-  #chunk(status: ChunkStatus, copy?: ChunkStatusCopy) {
-    return chunkStatus(status, this.localize, this.#retry, { ...copy, meta: true });
-  }
-
-  #queueLoading(status: unknown = this.#chunk("loading")) {
+  #queueLoading(status: unknown = chunkStatus("loading", this.localize, this.#retry)) {
     return html`<section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${this.#t("v4_queue_heading", "Change this clean")}</h3>
       ${status}
@@ -1143,7 +1138,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   #queueHeld() {
-    return this.#queueLoading(html`<p class="loading ms-meta" role="status">${this.#t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
+    return this.#queueLoading(html`<p class="loading" role="status">${this.#t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
   }
 
   // Home: the heading and description come from homeCopy;
@@ -1280,7 +1275,7 @@ export class MaticMapShellV4 extends LitElement {
       // so they stay put when it goes.
       return narrow && state.workflow === "draw"
         ? nothing
-        : this.#chunk(tools, this.#workflowStatusCopy(state.workflow));
+        : chunkStatus(tools, this.localize, this.#retry, this.#workflowStatusCopy(state.workflow));
     }
     return html`<${workflowTag}
       .state=${state}
@@ -1481,7 +1476,7 @@ export class MaticMapShellV4 extends LitElement {
     const showDrawTools = narrow && state.workflow === "draw";
     const help = !this._helpOpen ? null : this.#mapHelpView.value
       ? this.#mapHelpView.value.renderMapHelp({ state, coarse: window.matchMedia("(any-pointer: coarse)").matches, t: this.#t, close: () => this.#closeHelp(true) })
-      : this.#chunk(this.#mapHelpView.status);
+      : chunkStatus(this.#mapHelpView.status, this.localize, this.#retry);
     const drawReady = this.#views.status === "ready" && this.#outline.status === "ready"
       && this.#drawTools.status === "ready"
       && (!state.map.available || this.#drawOverlayStatus === "ready");
@@ -1632,7 +1627,7 @@ export class MaticMapShellV4 extends LitElement {
                 </div>
                 ${showDrawTools ? html`
                   <div class="sheet-tools">
-                    ${this.#chunk(this.#tools("draw"), this.#workflowStatusCopy("draw"))}
+                    ${chunkStatus(this.#tools("draw"), this.localize, this.#retry, this.#workflowStatusCopy("draw"))}
                     ${sheetHint ? html`<p class="draw-hint sheet-hint">${sheetHint}</p>` : nothing}
                     ${precisionOpen ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
                     ${drawReady ? this.#drawTools.value?.renderDrawTools(state, { intent: this.#intent, openBrush: () => this.#intent({ type: "set-precision-open", value: !this.state.precisionOpen }), t: this.#t }, "grid") : nothing}
