@@ -378,7 +378,8 @@ test("a shared deletion whose write module fails to load keeps the schedule and 
   const panel = page.locator(fixture.panelTag);
   const { dialog } = await openSharedDeleteDialog(page, panel);
   await dialog.getByRole("button", { name: "Delete shared schedule", exact: true }).click();
-  await expect(panel.getByRole("alert")).toHaveText("The shared schedule wasn't deleted; reload plans, then try again.");
+  // The live region speaks it once, in the dialog, and is inserted empty when the dialog goes, so read the toast.
+  await expect(panel.getByRole("region", { name: "Notifications" })).toContainText("The shared schedule wasn't deleted; reload plans, then try again.");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   expect(await panel.evaluate(element => {
     const state = element.getWorkspaceSnapshot();

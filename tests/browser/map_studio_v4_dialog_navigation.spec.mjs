@@ -95,6 +95,58 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(panel.locator('[role="alert"][aria-atomic]'), "one region, not a copy outside the dialog").toHaveCount(1);
   });
 
+  // Records the text each live region holds the moment it enters the shell's DOM.
+  const watchLiveInsertions = (page, tag) => page.evaluate((tag) => {
+    const shell = document.querySelector(tag).shadowRoot.querySelector("matic-map-shell-v4");
+    window.__liveInserted = [];
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          for (const region of node.matches?.("[aria-atomic]") ? [node] : node.querySelectorAll?.("[aria-atomic]") ?? []) {
+            window.__liveInserted.push({ kind: region.getAttribute("role") ?? "polite", inDialog: Boolean(region.closest("dialog")), text: region.textContent });
+          }
+        }
+      }
+    }).observe(shell.shadowRoot, { childList: true, subtree: true });
+  }, tag);
+
+  test("a moved live region is inserted empty, so an announced alert is not read again", async ({ page }) => {
+    const { panel, fixture } = await setup(page);
+    await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
+    await sendIntent(page, fixture.panelTag, {
+      type: "set-notice", notice: { tone: "error", key: "v4_notice_status_refreshed", fallback: "Status refreshed" },
+    });
+    await expect(panel.locator('.sr-only[role="alert"]')).toHaveText("Status refreshed");
+    await watchLiveInsertions(page, fixture.panelTag);
+    await back(page);
+    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().dialog)).toBeNull();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const inserted = await page.evaluate(() => window.__liveInserted);
+    expect(inserted.filter((region) => region.inDialog).length, "the dialog got its own regions").toBe(2);
+    expect(inserted.filter((region) => !region.inDialog).length, "the shell got its regions back").toBe(2);
+    expect(inserted.map((region) => region.text)).toEqual(["", "", "", ""]);
+    await expect(panel.locator('[role="alert"][aria-atomic]')).toHaveCount(1);
+  });
+
+  test("an announcement made in the update that opens the dialog is set after its region is connected", async ({ page }) => {
+    const { panel, fixture } = await setup(page);
+    await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
+    await watchLiveInsertions(page, fixture.panelTag);
+    await page.evaluate((tag) => {
+      const shell = document.querySelector(tag).shadowRoot.querySelector("matic-map-shell-v4");
+      const send = (detail) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true }));
+      send({ type: "open-dialog", dialog: "discardDraft" });
+      send({ type: "set-notice", notice: { tone: "error", key: "v4_notice_status_refreshed", fallback: "Status refreshed" } });
+    }, fixture.panelTag);
+    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    await expect(dialog.locator('[role="alert"][aria-atomic]')).toHaveText("Status refreshed");
+    const inserted = await page.evaluate(() => window.__liveInserted.filter((region) => region.inDialog));
+    expect(inserted.map((region) => region.text)).toEqual(["", ""]);
+  });
+
   test("a native close of the discard prompt goes through the reducer and keeps the draft", async ({ page }) => {
     const { panel, dialog } = await openDiscard(page);
     await dialog.evaluate((element) => element.close());
@@ -289,9 +341,17 @@ test.describe("UX2 discard dialog navigation", () => {
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Kept draft");
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
     const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    await page.evaluate(() => {
+      const shell = document.querySelector("matic-map-panel-v0-4-0").shadowRoot.querySelector("matic-map-shell-v4");
+      window.__spoken = [];
+      new MutationObserver(() => { for (const r of shell.shadowRoot.querySelectorAll('[role="alert"][aria-atomic]')) if (r.textContent) window.__spoken.push(r.textContent); }).observe(shell.shadowRoot, { subtree: true, childList: true, characterData: true });
+    });
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(panel.getByRole("alert")).toContainText("can't confirm the plan was saved");
+    await expect(panel.getByRole("region", { name: "Notifications" })).toContainText("can't confirm the plan was saved");
+    // The alert region was set once, in whichever region was connected; a region
+    // that moves afterwards is inserted empty, so it holds no stale copy.
+    expect((await page.evaluate(() => window.__spoken)).some((text) => text.includes("can't confirm the plan was saved"))).toBe(true);
     await expect(panel.getByRole("textbox", { name: "Plan name" })).toHaveValue("Kept draft");
   });
 

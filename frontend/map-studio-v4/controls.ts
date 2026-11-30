@@ -116,9 +116,8 @@ background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
 .ms-surface { --ms-local: var(--ms-surface-card); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); background: var(--ms-local); }
 .ms-surface--floating { box-shadow: var(--ms-shadow-2); }
 .ms-surface--overlay { border-radius: var(--ms-radius-md); box-shadow: var(--ms-shadow-3); }
-.ms-modal { --ms-local: var(--ms-surface-card); box-sizing: border-box; inline-size: min(24rem, calc(100% - max(var(--ms-space-4), var(--ms-safe-left)) - max(var(--ms-space-4), var(--ms-safe-right)))); max-block-size: calc(100% - max(var(--ms-space-4), var(--ms-safe-top)) - max(var(--ms-space-4), var(--ms-safe-bottom))); inset-block: max(var(--ms-space-4), var(--ms-safe-top)) max(var(--ms-space-4), var(--ms-safe-bottom)); inset-inline: max(var(--ms-space-4), var(--ms-safe-left)) max(var(--ms-space-4), var(--ms-safe-right)); margin: auto; padding: var(--ms-space-5); overflow-y: auto; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-3); opacity: 0; translate: 0 var(--ms-space-2); transition: opacity var(--ms-d2) var(--ms-ease-out), translate var(--ms-d2) var(--ms-ease-out); }
-.ms-modal[open] { opacity: 1; translate: 0; }
-@starting-style { .ms-modal[open] { opacity: 0; translate: 0 var(--ms-space-2); } }
+.ms-modal { --ms-local: var(--ms-surface-card); inline-size: 24rem; max-block-size: calc(100% - max(var(--ms-space-4), var(--ms-safe-top)) - max(var(--ms-space-4), var(--ms-safe-bottom))); inset: max(var(--ms-space-4), var(--ms-safe-top)) max(var(--ms-space-4), var(--ms-safe-right)) max(var(--ms-space-4), var(--ms-safe-bottom)) max(var(--ms-space-4), var(--ms-safe-left)); margin: auto; padding: var(--ms-space-5); overflow-y: auto; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-3); transition: var(--ms-d2) var(--ms-ease-out); }
+@starting-style { .ms-modal { opacity: 0; translate: 0 var(--ms-space-2); } }
 .ms-modal::backdrop { background: var(--ms-scrim); }
 .ms-modal__title { margin: 0; font: var(--ms-t-head); }
 .ms-modal__body p { color: var(--ms-text-quiet); font: var(--ms-t-meta); }

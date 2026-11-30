@@ -179,6 +179,10 @@ export class MaticMapShellV4 extends LitElement {
   #statusRow: string | null = null;
   #drawOverlayStatus: ChunkStatus = "idle";
   #announced = new Set<"_polite" | "_alert">();
+  // Whether the live regions are in the dialog. A region that moves is inserted
+  // empty, so an old message is never read again; a message still in #announced
+  // (made in the moving update) is set once the region is connected.
+  #liveInDialog = false;
   protected _toast: WorkspaceNotice | null = null;
   // The room the Change this clean controls act on; "" follows the robot.
   protected _queueRoom = "";
@@ -451,6 +455,11 @@ export class MaticMapShellV4 extends LitElement {
     // copy comes from the lazy views); showModal() then focuses its [autofocus].
     const modal = this.renderRoot.querySelector<HTMLDialogElement>("dialog.ms-modal");
     if (modal && !modal.open) modal.showModal();
+    if (Boolean(modal) !== this.#liveInDialog) {
+      this.#liveInDialog = Boolean(modal);
+      for (const region of ["_polite", "_alert"] as const) if (!this.#announced.has(region)) this[region] = "";
+      this.requestUpdate();
+    }
     if (changed.has("scheme") && changed.get("scheme") !== undefined) this.#resolveTheme();
     this.#sheet.afterRender();
     if (this.#optionsPending && this.#options.status !== "loading") {
@@ -940,16 +949,13 @@ export class MaticMapShellV4 extends LitElement {
   // A native close that skipped cancel (Chrome limits repeated cancel
   // prevention; Android Back closes the dialog itself) still goes through the
   // reducer. Removing the element does not fire close, so this never doubles
-  // a dismissal the reducer already made.
-  readonly #dialogClosed = (event: Event): void => {
+  // a dismissal. A dialog the reducer keeps (a save in flight) is reopened by
+  // the next updated().
+  #dialogClosed(): void {
     if (!this.state.dialog) return;
     this.#cancelTopLayer();
-    const modal = event.currentTarget as HTMLDialogElement;
-    // A dialog the reducer keeps (a save in flight) stays open.
-    void this.updateComplete.then(() => {
-      if (this.state.dialog && modal.isConnected && !modal.open) modal.showModal();
-    });
-  };
+    this.requestUpdate();
+  }
 
   #skipToMap(): void {
     const canvas = this.renderRoot.querySelector<HTMLElement>(MAP_CANVAS_TAG);
@@ -1469,8 +1475,9 @@ export class MaticMapShellV4 extends LitElement {
     // off-screen (sheet at peek, or Full map).
     // A modal dialog makes everything outside it inert, which would silence
     // the regions, so they render inside the open dialog instead (once).
-    const live = html`<div class="sr-only" aria-live="polite" aria-atomic="true">${this._polite}</div>
-        <div class="sr-only" role="alert" aria-atomic="true">${this._alert}</div>`;
+    const moving = Boolean(dialog) !== this.#liveInDialog;
+    const live = html`<div class="sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : this._polite}</div>
+        <div class="sr-only" role="alert" aria-atomic="true">${moving ? "" : this._alert}</div>`;
     const toast = this._toast && (this._toast.tone === "success" || this._toast.tone === "error"
       || state.fullMap || (narrow && this.#sheet.detent === "peek")) ? this._toast : null;
     return html`
@@ -1708,7 +1715,7 @@ export class MaticMapShellV4 extends LitElement {
                 }}
               >${this.#t("v4_save", "Save")}</button>` : nothing}
               <button
-                class="discard ms-btn ms-btn--primary ms-btn--danger"
+                class="ms-btn ms-btn--primary ms-btn--danger"
                 type="button"
                 aria-disabled=${busy ? "true" : nothing}
                 aria-describedby=${busy ? "dialog-saving" : nothing}

@@ -66,8 +66,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .shot { display: block; inline-size: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; cursor: pointer; }
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
 .shot img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
-.viewer { box-sizing: border-box; inset: 0; inline-size: 100vw; max-inline-size: none; block-size: 100dvh; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; border-radius: 0; background: rgb(0 0 0 / 0.94); box-shadow: none; color: #fff; touch-action: pan-y; }
-.viewer[open] { translate: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--ms-space-2); }
+.viewer { inset: 0; inline-size: 100vw; max-inline-size: none; block-size: 100dvh; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; border-radius: 0; background: rgb(0 0 0 / 0.94); color: #fff; touch-action: pan-y; }
+.viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--ms-space-2); }
 /* Light controls on the dark viewer; the shared ones are drawn for the panel's surface. */
 .viewer .ms-btn { --ms-local: rgb(255 255 255 / 0.1); color: #fff; border-color: rgb(255 255 255 / 0.45); background: var(--ms-local); text-decoration: none; }
 .viewer .ms-btn:hover:not([aria-disabled="true"]) { background: rgb(255 255 255 / 0.2); }
@@ -81,7 +81,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .pair figcaption { font: var(--ms-t-meta); text-align: center; }
 .shot { position: relative; }
 .shot .badge { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); color: #f5c518; font: var(--ms-t-body); line-height: 1; text-shadow: 0 0 2px rgb(0 0 0 / 0.8); }
-@starting-style { .viewer[open] { translate: 0; } }
+@starting-style { .viewer { translate: 0; } }
 .viewer::backdrop { background: rgb(0 0 0 / 0.6); }
 .viewer header, .viewer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
 .viewer p { margin: 0; font: var(--ms-t-meta); }
