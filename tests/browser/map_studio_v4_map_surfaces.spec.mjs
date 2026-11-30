@@ -3,6 +3,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+// Screen-reader-only text is in the page but clipped to a 1px box; the visible copy beside it is a different element.
+async function expectScreenReaderCopy(copy) {
+  await expect(copy).toHaveCount(1);
+  const box = await copy.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { width: rect.width, height: rect.height, clip: getComputedStyle(element).clipPath };
+  });
+  expect(box).toEqual({ width: 1, height: 1, clip: "inset(50%)" });
+}
+
+
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 const CANVAS_TAG = "matic-map-canvas-v4";
 
@@ -1258,7 +1269,7 @@ test.describe("History", () => {
     await expect(chip).toContainText("Saved map");
     await expect(chip).toContainText(`${date} · 1 of 1`);
     expect(await chip.evaluate((element) => [element.getAttribute("role"), element.getAttribute("aria-live")])).toEqual([null, null]);
-    await expect(chip.getByText(`Saved map, read only, ${date}, 1 of 1`, { exact: true })).toHaveCount(1);
+    await expectScreenReaderCopy(chip.getByText(`Saved map, read only, ${date}, 1 of 1`, { exact: true }));
     const root = await canvasOf(gallery).locator(".map-root").boundingBox();
     const box = await chip.boundingBox();
     expect(Math.abs(box.x + box.width / 2 - (root.x + root.width / 2)), "top centre").toBeLessThan(2);
@@ -1449,7 +1460,7 @@ test.describe("History", () => {
     expect(date).not.toBe(await formatted(page, SAVED_ONE));
     await expect(gallery.locator(".status-strip small")).toHaveText(`${date} · 1 of 1`);
     await expect(chipOf(gallery)).toContainText(`${date} · 1 of 1`);
-    await expect(chipOf(gallery).getByText(`Saved map, read only, ${date}, 1 of 1`, { exact: true })).toHaveCount(1);
+    await expectScreenReaderCopy(chipOf(gallery).getByText(`Saved map, read only, ${date}, 1 of 1`, { exact: true }));
     await expect(panelOf(gallery).locator(".snapshot span").first()).toHaveText(date);
   });
 });

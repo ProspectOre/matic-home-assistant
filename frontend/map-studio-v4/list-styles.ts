@@ -15,8 +15,6 @@ export const listStyles = css`
 .ms-group > [data-break]::before { inset-inline-start: 0; border-block-start: 2px dashed var(--ms-line-strong); }
 .ms-group > .ms-row, .ms-group > li > .ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); }
 .ms-group > .ms-row { flex-wrap: wrap; }
-/* A group row's checkbox marks it selected; the start bar would shift its text by 2px. */
-.ms-group > [data-selected] { border-inline-start: 1px solid transparent; }
 .ms-group > .ms-row:not(button) { cursor: default; }
 .ms-group > .ms-row:has(> .ms-check) { padding-inline-start: 0; }
 .ms-group-title { margin: var(--ms-space-4) var(--ms-space-3) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }

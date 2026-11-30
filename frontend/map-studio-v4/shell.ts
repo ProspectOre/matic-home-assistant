@@ -980,7 +980,7 @@ export class MaticMapShellV4 extends LitElement {
 
   // ---- Templates ----------------------------------------------------------
 
-  #actionButton(action: PrimaryAction | NoButtonAction, classes: string, reasonId: string) {
+  #actionButton(action: PrimaryAction | NoButtonAction, classes: string, reasonId: string, hidden = false) {
     if (!("label" in action)) return nothing;
     const label = action.labelKey ? this.#t(action.labelKey, action.label, action.labelPlaceholders) : action.label;
     const reason = !action.enabled && action.reason
@@ -1004,7 +1004,7 @@ export class MaticMapShellV4 extends LitElement {
           : nothing}
         @click=${() => this.#action(action)}
       >${label}</button>
-      ${reason ? html`<p class="action-reason ${reasonId.startsWith("hud-") ? "ms-sr-only" : ""}" id=${reasonId}>${reason}</p>` : nothing}
+      ${reason ? html`<p class="action-reason${hidden ? " ms-sr-only" : ""}" id=${reasonId}>${reason}</p>` : nothing}
     `;
   }
 
@@ -1667,16 +1667,16 @@ export class MaticMapShellV4 extends LitElement {
                 aria-label=${this.#t("v4_robot_status_and_action", "Robot status and action")}
               >
                 <span class="hud-copy"><strong>${status.title}</strong><small>${status.detail}</small>${roomEstimate}</span>
-                ${locatingInFullMap && !["stop", "stop-now"].includes(primary.id) ? nothing : this.#actionButton(primary, "ms-btn ms-btn--lg ms-btn--primary", "hud-reason")}
+                ${locatingInFullMap && !["stop", "stop-now"].includes(primary.id) ? nothing : this.#actionButton(primary, "ms-btn ms-btn--lg ms-btn--primary", "hud-reason", true)}
                 ${secondary && ["stop", "stop-now"].includes(secondary.id)
-                  ? this.#actionButton(secondary, "ms-btn ms-btn--lg ms-btn--secondary", "hud-secondary-reason")
+                  ? this.#actionButton(secondary, "ms-btn ms-btn--lg ms-btn--secondary", "hud-secondary-reason", true)
                   : nothing}
                 <button
                   class="hud-exit ms-btn ms-btn--lg ms-btn--secondary"
                   type="button"
                   title=${this.#t("v4_exit_full_map", "Exit full map")}
                   @click=${this.#exitFullMap}
-                >${icon(iconExitFullMap)}<span class="ms-btn__label ${narrow ? "ms-sr-only" : ""}">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>
+                >${icon(iconExitFullMap)}<span class="ms-btn__label${narrow ? " ms-sr-only" : ""}">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>
               </section>
             ` : nothing}
           </main>

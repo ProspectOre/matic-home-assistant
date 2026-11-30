@@ -1357,7 +1357,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       "4 Office Vacuum · Optimal",
       "Part 4 starts here; the robot may stop at the dock first 5 Under the dining table Mop",
     ]);
-    await expect(rows.filter({ hasText: "starts here" })).toHaveCount(3);
+    await expect(runList(gallery).getByText(/^Part \d+ starts here; the robot may stop at the dock first$/)).toHaveCount(3);
   });
 
   test("Run lists custom areas in their place and counts them apart from rooms", async ({ page }) => {
@@ -6426,18 +6426,35 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("a selected saved-map row carries a thick start edge that follows the writing direction", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history" });
-    const rows = gallery.getByRole("button", { name: /\d+ of \d+$/ });
-    await expect(rows.first()).toBeVisible();
-    await rows.first().click();
-    await expect(rows.first()).toHaveAttribute("aria-current", "true");
-    // Colour alone does not mark selection (WCAG 1.4.1): a thick start edge does.
-    const edges = () => rows.first().evaluate((row) => {
-      const style = getComputedStyle(row);
-      return { left: style.borderLeftWidth, right: style.borderRightWidth, style: style.borderInlineStartStyle };
-    });
-    expect(await edges()).toEqual({ left: "3px", right: "1px", style: "solid" });
+    const row = gallery.getByRole("button", { name: /\d+ of \d+$/ }).first();
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute("aria-current", "true");
+    // Colour alone does not mark selection (WCAG 1.4.1): a thick start edge does, and it
+    // takes no space, so the text sits where the same row's text sits unselected.
+    const probe = (current) => row.evaluate((element, value) => {
+      element.setAttribute("aria-current", value);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) if (node.textContent.trim()) break;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      return { shadow: getComputedStyle(element).boxShadow, left: box.left, right: box.right, width: element.getBoundingClientRect().width };
+    }, current);
+    const both = async () => {
+      const plain = await probe("false");
+      return { plain, selected: await probe("true") };
+    };
+    const ltr = await both();
+    expect(ltr.plain.shadow).toBe("none");
+    expect(ltr.selected.shadow).toMatch(/ 3px 0px 0px 0px inset$/);
+    expect(Math.abs(ltr.selected.left - ltr.plain.left)).toBeLessThanOrEqual(0.5);
+    expect(ltr.selected.width).toBe(ltr.plain.width);
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });
-    await expect.poll(edges).toEqual({ left: "1px", right: "3px", style: "solid" });
+    await expect.poll(async () => (await both()).selected.shadow).toMatch(/ -3px 0px 0px 0px inset$/);
+    const rtl = await both();
+    expect(Math.abs(rtl.selected.right - rtl.plain.right)).toBeLessThanOrEqual(0.5);
+    expect(rtl.selected.width).toBe(rtl.plain.width);
   });
 
   test("a group's separator starts where the row's text starts", async ({ page }) => {
