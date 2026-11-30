@@ -74,6 +74,42 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(name).toHaveValue("Daily, renamed");
   });
 
+  async function openDiscard(page, beforeOpen) {
+    const { panel, fixture } = await setup(page);
+    await beforeOpen?.();
+    await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
+    await back(page);
+    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    await expect(dialog).toBeVisible();
+    return { panel, fixture, dialog };
+  }
+
+  test("announcements reach a live region that is not inert while the dialog is open", async ({ page }) => {
+    const { panel, fixture, dialog } = await openDiscard(page);
+    await sendIntent(page, fixture.panelTag, {
+      type: "set-notice", notice: { tone: "error", key: "v4_notice_status_refreshed", fallback: "Status refreshed" },
+    });
+    const region = dialog.locator('[role="alert"][aria-atomic]');
+    await expect(region).toHaveText("Status refreshed");
+    expect(await region.evaluate((element) => element.closest("[inert]") === null)).toBe(true);
+    await expect(panel.locator('[role="alert"][aria-atomic]'), "one region, not a copy outside the dialog").toHaveCount(1);
+  });
+
+  test("a native close of the discard prompt goes through the reducer and keeps the draft", async ({ page }) => {
+    const { panel, dialog } = await openDiscard(page);
+    await dialog.evaluate((element) => element.close());
+    // A closed native dialog leaves the accessibility tree at once, so read the state.
+    await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().dialog)).toBeNull();
+    await expect(dialog).toHaveCount(0);
+    await expect(panel.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily, renamed");
+  });
+
+  test("the dialog keeps clear of the safe-area insets", async ({ page }) => {
+    const { dialog } = await openDiscard(page, () => page.evaluate(() => document.documentElement.style.setProperty("--safe-area-inset-top", "40px")));
+    expect(await dialog.evaluate((element) => getComputedStyle(element).insetBlockStart)).toBe("40px");
+    expect((await dialog.boundingBox()).y).toBeGreaterThanOrEqual(40);
+  });
+
   test("save after Cancel leaves no stale layer that eats Back", async ({ page }) => {
     const { panel } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");

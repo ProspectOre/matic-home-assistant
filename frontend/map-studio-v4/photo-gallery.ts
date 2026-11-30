@@ -66,7 +66,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .shot { display: block; inline-size: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; cursor: pointer; }
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
 .shot img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
-.viewer { box-sizing: border-box; inline-size: 100vw; max-inline-size: none; block-size: 100dvh; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; border-radius: 0; background: rgb(0 0 0 / 0.94); box-shadow: none; color: #fff; touch-action: pan-y; }
+.viewer { box-sizing: border-box; inset: 0; inline-size: 100vw; max-inline-size: none; block-size: 100dvh; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; border-radius: 0; background: rgb(0 0 0 / 0.94); box-shadow: none; color: #fff; touch-action: pan-y; }
 .viewer[open] { translate: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--ms-space-2); }
 /* Light controls on the dark viewer; the shared ones are drawn for the panel's surface. */
 .viewer .ms-btn { --ms-local: rgb(255 255 255 / 0.1); color: #fff; border-color: rgb(255 255 255 / 0.45); background: var(--ms-local); text-decoration: none; }

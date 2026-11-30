@@ -937,6 +937,20 @@ export class MaticMapShellV4 extends LitElement {
     else this.#intent({ type: "dismiss-top-layer" });
   }
 
+  // A native close that skipped cancel (Chrome limits repeated cancel
+  // prevention; Android Back closes the dialog itself) still goes through the
+  // reducer. Removing the element does not fire close, so this never doubles
+  // a dismissal the reducer already made.
+  readonly #dialogClosed = (event: Event): void => {
+    if (!this.state.dialog) return;
+    this.#cancelTopLayer();
+    const modal = event.currentTarget as HTMLDialogElement;
+    // A dialog the reducer keeps (a save in flight) stays open.
+    void this.updateComplete.then(() => {
+      if (this.state.dialog && modal.isConnected && !modal.open) modal.showModal();
+    });
+  };
+
   #skipToMap(): void {
     const canvas = this.renderRoot.querySelector<HTMLElement>(MAP_CANVAS_TAG);
     const root = canvas?.shadowRoot?.querySelector<HTMLElement>(".map-root");
@@ -1453,6 +1467,10 @@ export class MaticMapShellV4 extends LitElement {
     const precisionOpen = drawReady && state.precisionOpen && state.workflow === "draw";
     // Success and error always toast; info and warning only while the slot is
     // off-screen (sheet at peek, or Full map).
+    // A modal dialog makes everything outside it inert, which would silence
+    // the regions, so they render inside the open dialog instead (once).
+    const live = html`<div class="sr-only" aria-live="polite" aria-atomic="true">${this._polite}</div>
+        <div class="sr-only" role="alert" aria-atomic="true">${this._alert}</div>`;
     const toast = this._toast && (this._toast.tone === "success" || this._toast.tone === "error"
       || state.fullMap || (narrow && this.#sheet.detent === "peek")) ? this._toast : null;
     return html`
@@ -1650,8 +1668,7 @@ export class MaticMapShellV4 extends LitElement {
           @focusout=${this.#releaseToast}
         >${toast ? this.#noticeBody(toast, this.#closeToast, this.#t("v4_hide_notification", "Hide notification")) : nothing}</div>
 
-        <div class="sr-only" aria-live="polite" aria-atomic="true">${this._polite}</div>
-        <div class="sr-only" role="alert" aria-atomic="true">${this._alert}</div>
+        ${dialog ? nothing : live}
 
         ${dialog ? html`
           <dialog
@@ -1659,6 +1676,7 @@ export class MaticMapShellV4 extends LitElement {
             aria-labelledby="dialog-title"
             aria-describedby="dialog-detail"
             @cancel=${(event: Event) => { event.preventDefault(); this.#cancelTopLayer(); }}
+            @close=${this.#dialogClosed}
           >
             <h2 id="dialog-title" class="ms-modal__title">${discard ? html`<bdi dir="auto">${dialog.title}</bdi>` : dialog.title}</h2>
             <div id="dialog-detail" class="ms-modal__body">
@@ -1666,6 +1684,7 @@ export class MaticMapShellV4 extends LitElement {
               ${dialog.consequence ? html`<p>${dialog.consequence}</p>` : nothing}
               ${busy ? html`<p id="dialog-saving" role="status">${this.#t("v4_notice_saving", "Saving…")}</p>` : nothing}
             </div>
+            ${live}
             <div class="ms-modal__actions">
               <button
                 class=${discard ? "ms-btn" : "ms-btn ms-btn--secondary"}
