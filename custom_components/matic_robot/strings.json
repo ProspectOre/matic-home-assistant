@@ -277,6 +277,7 @@
     "v4_inspect_status": "Status",
     "v4_inspect_close": "Close details",
     "v4_key_direction": "Direction of travel",
+    "v4_key_trail_progress": "Robot trail, earlier to later",
     "v4_key_marked": "Point you're inspecting",
     "v4_wifi_signal_failed": "Couldn't load the survey",
     "v4_wifi_samples_note": "Estimates within {distance} of a reading. Blank areas are unmeasured.",

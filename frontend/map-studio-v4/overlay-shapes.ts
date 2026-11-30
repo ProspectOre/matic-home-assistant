@@ -4,6 +4,8 @@ import type { CanvasPalette, Channel } from "./theme-probe";
 import { selectedRoomNames } from "./renderer-hit-test";
 import { roomColours, trailVisible } from "./renderer-overlays";
 import { ROOM_PALETTE, roomSlots } from "./room-palette";
+import type { TrailPoint } from "./run-history-data";
+import { TRAIL_COLOURS, trailColourRuns, trailDistance } from "./trail-colours";
 import { wifiSurface } from "./wifi-surface";
 
 /** Floor-plane vertices as world [x, z] pairs, in metres from the scene centre. */
@@ -28,6 +30,8 @@ interface StrokeShape extends Paint {
   /** CSS pixels, constant on screen at every zoom. */
   readonly width: number;
   readonly dashed: boolean;
+  /** Path rings carry distance along the run. Remaining rings are chevrons. */
+  readonly trail?: { readonly pathCount: number; readonly length: number; readonly coloured?: boolean };
 }
 
 /**
@@ -64,18 +68,15 @@ const hsl = (hue: number, saturation: number, lightness: number): Channel => {
 export const CARPET = hsl(28, .55, .42);
 export const VENT = hsl(205, .8, .5);
 
-/** A map point in metres; a trail point may carry its time third. */
-type MapMetres = readonly [number, number, number?];
-
 // Chevrons along the trail point the way the robot went: one every
 // CHEVRON_SPACING metres of path, with arms CHEVRON_ARM metres long.
 const CHEVRON_SPACING = 1.2;
-const CHEVRON_ARM = 0.16;
+const CHEVRON_ARM = 0.18;
 const CHEVRON_COS = Math.cos(Math.PI / 5);
 const CHEVRON_SIN = Math.sin(Math.PI / 5);
 
 /** Each chevron as [wing, tip, wing] in map metres, in travel order. */
-export const chevrons = (points: readonly MapMetres[]): [number, number][][] => {
+export const chevrons = (points: readonly TrailPoint[]): [number, number][][] => {
   const result: [number, number][][] = [];
   let next = CHEVRON_SPACING / 2;
   let travelled = 0;
@@ -103,7 +104,7 @@ export const chevrons = (points: readonly MapMetres[]): [number, number][][] => 
  * Everything drawn on the floor plane, in paint order: rooms, floor types,
  * Wi-Fi signal, zones, then the travel path.
  */
-export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette: CanvasPalette): OverlayShape[] => {
+export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette: CanvasPalette, batchTrail = false): OverlayShape[] => {
   const { metersPerCell: meters, origin, span } = scene.metadata;
   const worldX = (cell: number): number => -(cell - (span[0] - 1) / 2) * meters;
   const worldZ = (cell: number): number => (cell - (span[1] - 1) / 2) * meters;
@@ -115,7 +116,7 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
     }
     return ring;
   };
-  const fromMeters = (points: readonly MapMetres[]): Ring => {
+  const fromMeters = (points: readonly TrailPoint[]): Ring => {
     const ring = new Float32Array(points.length * 2);
     points.forEach(([x, y], index) => {
       ring[index * 2] = worldX(x / meters - origin[0]);
@@ -185,16 +186,28 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
 
   const trail = trailVisible(state) ? state.trail : null;
   if (trail) {
-    const rings: Ring[] = [];
     // The recorder breaks the path where the robot went unseen or jumped
-    // (trail-path.ts), so each segment is drawn whole; a lone point is a dot.
-    for (const segment of trail.segments) {
-      if (!segment.length) continue;
-      rings.push(fromMeters(segment));
-      for (const chevron of chevrons(segment)) rings.push(fromMeters(chevron));
-    }
-    for (const [colour, width] of [[palette.onAccent, 4], [palette.accent, 2]] as const) {
-      shapes.push({ kind: "stroke", rings, closed: false, colour, alpha: 1, width, dashed: false, height: 0 });
+    // (trail-path.ts). A lone point is a dot.
+    const paths = trail.segments.filter((segment) => segment.length).map(fromMeters);
+    const arrows = trail.segments.flatMap(chevrons).map(fromMeters);
+    const rings = [...paths, ...arrows];
+    const stroke = (rings: readonly Ring[], colour: Channel, width: number, trail?: StrokeShape["trail"]): void => {
+      if (rings.length) shapes.push({ kind: "stroke", rings, closed: false, colour, alpha: 1, width, dashed: false, height: 0,
+        ...(trail ? { trail } : {}) });
+    };
+    if (palette.forced) {
+      stroke(rings, palette.plate, 6);
+      stroke(rings, palette.text, 3);
+    } else if (batchTrail) {
+      const track = { pathCount: paths.length, length: trailDistance(trail.segments) };
+      stroke(rings, [17, 24, 39], 6, track);
+      stroke(rings, [255, 255, 255], 3, { ...track, coloured: true });
+    } else {
+      stroke(rings, [17, 24, 39], 6);
+      trailColourRuns(trail.segments).forEach((band, index) => {
+        stroke(band.map(fromMeters), TRAIL_COLOURS[index]!, 3);
+      });
+      stroke(arrows, [255, 255, 255], 3);
     }
   }
   return shapes;

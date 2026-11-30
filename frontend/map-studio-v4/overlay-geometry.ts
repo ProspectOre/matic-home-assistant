@@ -4,6 +4,7 @@ import { overlayShapes, type OverlayShape, type Ring } from "./overlay-shapes";
 import type { MapPoint } from "./renderer-camera";
 import { roomColours, trailVisible } from "./renderer-overlays";
 import { rgba, type CanvasPalette } from "./theme-probe";
+import { TRAIL_COLOURS } from "./trail-colours";
 import { WIFI_BANDS, wifiBand } from "./wifi-scale";
 
 const HEAD = `#version 300 es
@@ -78,9 +79,13 @@ flat in vec2 vNext;
 flat in vec2 vArc;
 uniform vec4 uColor;
 uniform float uHalfWidth;
-uniform vec3 uDash;
+uniform vec4 uDash;
 uniform bool uEdge;
 out vec4 outColor;
+const int TRAIL_BANDS = ${TRAIL_COLOURS.length};
+const vec3 TRAIL_COLOURS[TRAIL_BANDS] = vec3[](
+  ${TRAIL_COLOURS.map((colour) => `vec3(${colour.map((channel) => (channel / 255).toFixed(4)).join(", ")})`).join(", ")}
+);
 float along(vec2 point, vec2 start, vec2 end) {
   vec2 line = end - start;
   return clamp(dot(point - start, line) / max(dot(line, line), 0.00000001), 0.0, 1.0);
@@ -99,7 +104,13 @@ void main() {
   if (uEdge ? alpha <= 0.0 || alpha >= 1.0
     || (vPrevious != vStart && distanceTo(point, vPrevious, vStart) <= distance)
     || distanceTo(point, vEnd, vNext) < distance : alpha < 1.0) discard;
-  outColor = vec4(uColor.rgb, uColor.a * alpha);
+  vec3 colour = uColor.rgb;
+  if (uDash.w > 0.0 && vArc.x >= 0.0) {
+    float progress = mix(vArc.x, vArc.y, along(point, vStart, vEnd)) * uDash.w;
+    int band = min(int(progress * float(TRAIL_BANDS)), TRAIL_BANDS - 1);
+    colour = TRAIL_COLOURS[band];
+  }
+  outColor = vec4(colour, uColor.a * alpha);
 }`;
 const SURFACE_VERTEX = `${HEAD}${PROJECT}layout(location=0) in vec2 aPoint;
 out vec2 vTexel;
@@ -123,6 +134,17 @@ void main() {
 const TILE = 32;
 
 const STROKE_FLOATS = 10;
+// The stencil keeps the first opaque segment at a crossing. For the trail,
+// draw chevrons and newer travel first so they remain visible where paths meet.
+const newestStrokeFirst = (strokes: number[], first: number): void => {
+  for (let from = first, to = strokes.length - STROKE_FLOATS; from < to; from += STROKE_FLOATS, to -= STROKE_FLOATS) {
+    for (let index = 0; index < STROKE_FLOATS; index += 1) {
+      const older = strokes[from + index]!;
+      strokes[from + index] = strokes[to + index]!;
+      strokes[to + index] = older;
+    }
+  }
+};
 // Fills use the stencil's top bit for the even-odd rule; strokes number
 // themselves in the other seven.
 const FILL_BIT = 0x80;
@@ -234,7 +256,7 @@ export class OverlayGeometry {
     if (next.length === this.#inputs.length && next.every((value, index) => value === this.#inputs[index])) return;
     this.#next = this.#inputs;
     this.#inputs = next;
-    this.#shapes = overlayShapes(scene, state, palette);
+    this.#shapes = overlayShapes(scene, state, palette, Boolean(this.#gl));
     if (this.#gl) this.#upload(this.#gl);
     else this.#image = paintable(this.#shapes);
   }
@@ -267,20 +289,26 @@ export class OverlayGeometry {
       let range = stroked.get(shape.rings);
       if (!range) {
         const first = strokes.length / STROKE_FLOATS;
-        for (const ring of shape.rings) {
+        let travelled = 0;
+        for (const [ringIndex, ring] of shape.rings.entries()) {
           const points = ring.length / 2;
           const at = (index: number): number =>
             (shape.closed ? (index + points) % points : Math.max(0, Math.min(points - 1, index))) * 2;
-          let arc = 0;
+          // Use negative distance for chevrons so they keep their solid colour.
+          const arrow = shape.trail && ringIndex >= shape.trail.pathCount;
+          let arc = shape.trail ? arrow ? -1 : shape.trail.length ? travelled : 1 : 0;
           // A lone point is one segment of no length, drawn as a dot.
           for (let index = 0; index < Math.max(1, points - (shape.closed ? 0 : 1)); index += 1) {
             const [previous, start, end, next] = [at(index - 1), at(index), at(index + 1), at(index + 2)];
             const length = Math.hypot(ring[end]! - ring[start]!, ring[end + 1]! - ring[start + 1]!);
+            const endArc = arrow ? -1 : arc + length;
             strokes.push(ring[previous]!, ring[previous + 1]!, ring[start]!, ring[start + 1]!,
-              ring[end]!, ring[end + 1]!, ring[next]!, ring[next + 1]!, arc, arc + length);
-            arc += length;
+              ring[end]!, ring[end + 1]!, ring[next]!, ring[next + 1]!, arc, endArc);
+            arc = endArc;
           }
+          if (!arrow) travelled = arc;
         }
+        if (shape.trail) newestStrokeFirst(strokes, first * STROKE_FLOATS);
         range = { first, count: strokes.length / STROKE_FLOATS - first };
         stroked.set(shape.rings, range);
       }
@@ -347,7 +375,8 @@ export class OverlayGeometry {
       gl.uniform2f(program.uniform("uViewport"), width, height);
       gl.uniform1f(program.uniform("uHalfWidth"), halfWidth);
       gl.uniform1f(program.uniform("uReach"), halfWidth + 1);
-      gl.uniform3f(program.uniform("uDash"), 5 * ratio, shape.dashed ? 9 * ratio : 0, pixelsPerMeter);
+      const trailScale = shape.trail?.coloured ? 1 / (shape.trail.length || 1) : 0;
+      gl.uniform4f(program.uniform("uDash"), 5 * ratio, shape.dashed ? 9 * ratio : 0, pixelsPerMeter, trailScale);
       const offset = first * STROKE_FLOATS * 4;
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, STROKE_FLOATS * 4, offset);
       gl.vertexAttribPointer(1, 4, gl.FLOAT, false, STROKE_FLOATS * 4, offset + 16);

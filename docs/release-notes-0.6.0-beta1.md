@@ -26,8 +26,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   Smart Stop, low battery, a robot problem, or another task took over.
 - **Map of each clean.** Open a clean to see the robot's own map picture of it,
   for the recent cleans the robot still keeps.
-- **Robot trail.** **Show trail on map** draws the path the robot took. The
-  trail of a clean in progress grows as the robot moves.
+- **Robot trail.** **Show trail on map** draws the robot's path from violet
+  for earlier travel to gold for later travel. Arrows show the direction.
+  During a clean, the trail grows as the robot moves.
 - **3D robot.** The live robot is a 3D model that turns with its heading.
 - **Follow the robot.** Keeps the live robot centered. Moving the map yourself
   turns it off. **Ride along in 3D** also turns the view with the robot.
