@@ -624,8 +624,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           >${t("v4_delete_shared_schedule", "Delete shared schedule")}</button>
         ` : nothing}
       </div>
-      ${block ? html`<div class="ms-meta">${reasonLine("reset-reason", block, "p")}</div>` : nothing}
-      ${canDeleteShared && deleteBlock ? html`<div class="ms-meta">${reasonLine("delete-schedule-reason", deleteBlock, "p")}</div>` : nothing}
+      ${block ? html`<div class="room-more__reason">${reasonLine("reset-reason", block, "p")}</div>` : nothing}
+      ${canDeleteShared && deleteBlock ? html`<div class="room-more__reason">${reasonLine("delete-schedule-reason", deleteBlock, "p")}</div>` : nothing}
     </div>` : nothing}
   </div>` : nothing;
   const row = (kind: ScheduleKind, data: ScheduleRow, level: unknown) => {

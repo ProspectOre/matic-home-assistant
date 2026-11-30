@@ -6,6 +6,8 @@ export type ChunkStatus = "idle" | "loading" | "ready" | "failed";
 export interface ChunkStatusCopy {
   readonly loading?: { readonly key: string; readonly fallback: string };
   readonly failed?: { readonly key: string; readonly fallback: string };
+  /** The host styles its status lines as secondary text; other hosts keep their own rules. */
+  readonly meta?: boolean;
 }
 
 // docs/copy-style.md requires a loading line to time out with a recovery
@@ -127,10 +129,11 @@ export const chunkStatus = (
   copy: ChunkStatusCopy = {},
 ) => {
   const failed = copy.failed ?? { key: "v4_workflow_load_failed", fallback: "The cleaning tools didn't load. Reload the page to try again." };
+  const meta = copy.meta ? "ms-meta" : nothing;
   const loading = copy.loading ?? { key: "v4_workflow_loading", fallback: "Loading…" };
   return status === "ready"
   ? nothing
   : status === "failed"
-    ? html`<div class="problem" role="alert"><p class="ms-meta">${translate(localize, failed.key, failed.fallback)}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${translate(localize, "v4_retry", "Try again")}</button></div>`
-    : html`<p class="loading ms-meta" role="status">${translate(localize, loading.key, loading.fallback)}</p>`;
+    ? html`<div class="problem" role="alert"><p class=${meta}>${translate(localize, failed.key, failed.fallback)}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${translate(localize, "v4_retry", "Try again")}</button></div>`
+    : html`<p class=${meta ? "loading ms-meta" : "loading"} role="status">${translate(localize, loading.key, loading.fallback)}</p>`;
 };

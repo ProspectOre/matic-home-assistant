@@ -346,6 +346,20 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
   }
 
+  test("a run history chunk that fails keeps the problem's own text colour", async ({ page }) => {
+    await page.route("**/chunks/run-history-*.js", (route) => route.abort());
+    await page.goto("/map-studio-v4-audit");
+    const gallery = page.locator(GALLERY_TAG);
+    await gallery.evaluate((element) => {
+      element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "runs" });
+    });
+    const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+    await expect(failure).toHaveCount(1);
+    // The workflow panel keeps the primary colour on its danger tint, so the line inherits it.
+    const colours = await failure.evaluate((alert) => [getComputedStyle(alert).color, getComputedStyle(alert.querySelector("p")).color]);
+    expect(colours[1]).toBe(colours[0]);
+  });
+
   test("only Draw needs the outline editor", async ({ page }) => {
     const outlineRequests = [];
     page.on("request", (request) => {
