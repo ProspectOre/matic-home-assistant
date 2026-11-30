@@ -17,6 +17,9 @@ interface RovingFocusOptions {
 
 const isDisabled = (item: HTMLElement): boolean =>
   item.matches(":disabled, [aria-disabled='true']");
+// A held radio group keeps its tab stop: aria-disabled radios stay focusable,
+// and only arrow selection skips them.
+const isHeld = (item: HTMLElement): boolean => item.matches("[aria-disabled='true']");
 
 export class RovingFocusController implements ReactiveController {
   readonly #host: ReactiveControllerHost & HTMLElement;
@@ -55,7 +58,7 @@ export class RovingFocusController implements ReactiveController {
     const container = this.#container;
     if (!container) return [];
     return [...container.querySelectorAll<HTMLElement>(this.#options.items)]
-      .filter((item) => !isDisabled(item));
+      .filter((item) => this.#options.selectOnMove ? !item.matches(":disabled") : !isDisabled(item));
   }
 
   #sync(): void {
@@ -84,7 +87,8 @@ export class RovingFocusController implements ReactiveController {
     const orientation = this.#options.orientation ?? "horizontal";
     const horizontal = orientation !== "vertical";
     const vertical = orientation !== "horizontal";
-    const items = this.#items();
+    const all = this.#items();
+    const items = this.#options.selectOnMove ? all.filter((item) => !isHeld(item)) : all;
     if (!items.length) return;
     const origin = event.composedPath()[0];
     const index = Math.max(0, items.findIndex((item) => item === this.#current

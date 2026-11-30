@@ -1592,6 +1592,9 @@ test.describe("Final review", () => {
     const three = group.getByRole("radio", { name: "3D", exact: true });
     const top = group.getByRole("radio", { name: "2D", exact: true });
     await expect(group.getByRole("radio")).toHaveCount(2);
+    // The floating shadow and the sunken track do not fight: one border, one raised shadow.
+    const paint = await group.evaluate((element) => { const style = getComputedStyle(element); return [style.borderTopWidth, style.boxShadow !== "none"]; });
+    expect(paint).toEqual(["1px", true]);
     await expect(three).toHaveAttribute("aria-checked", "true");
     // Only the checked radio is a tab stop.
     await expect(three).toHaveAttribute("tabindex", "0");

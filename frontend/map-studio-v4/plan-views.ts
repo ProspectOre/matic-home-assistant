@@ -844,6 +844,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const threshold = draft.finishCurrentRoomThreshold;
     const percent = this.#count(threshold);
     const order = (value: "intelligent" | "ordered", label: string) => html`<button
+      class="ms-btn"
       type="button"
       role="radio"
       aria-checked=${String(draft.runBehavior === value)}
@@ -866,7 +867,7 @@ export class MaticPlanViewsV4 extends LitElement {
       </label>
       <div class="order">
         <span id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
-        <div class="ms-segmented" role="radiogroup" aria-labelledby="order-label">
+        <div class="ms-cluster ms-segmented" role="radiogroup" aria-labelledby="order-label">
           ${order("intelligent", this.#t("plan_intelligent", "Smart Order"))}
           ${order("ordered", this.#t("plan_ordered", "Saved order"))}
         </div>

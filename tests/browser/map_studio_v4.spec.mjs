@@ -5547,6 +5547,17 @@ test.describe("Map Studio v0.4 foundation", () => {
     expect((await snapshot(page)).planDraft.occupancyAware).toBe(true);
   });
 
+  test("a held Cleaning order keeps one tab stop, on the checked radio", async ({ page }) => {
+    const { gallery } = await editDaily(page, { runBehavior: "ordered", dirty: true },
+      { command: "pending", pendingAction: "save-plan" });
+    const radios = gallery.getByRole("radiogroup", { name: "Cleaning order" }).getByRole("radio");
+    await expect(radios).toHaveCount(2);
+    for (const radio of await radios.all()) await expect(radio).toHaveAttribute("aria-disabled", "true");
+    const stops = await radios.evaluateAll((items) => items.filter((item) => item.tabIndex === 0).map((item) => item.getAttribute("aria-checked")));
+    expect(stops, "one tab stop, on the checked radio").toEqual(["true"]);
+    await expect(radios.nth(1)).toHaveAttribute("aria-checked", "true");
+  });
+
   test("a save holds every Edit control with one shared reason", async ({ page }) => {
     const { gallery, rooms } = await editDaily(page, { runBehavior: "ordered", finishCurrentRoom: true, dirty: true },
       { command: "pending", pendingAction: "save-plan", expandedRoom: "room-a" });

@@ -62,7 +62,6 @@ const drawCanvasStyles = css`
     .map-root[data-workflow="draw"][data-draw-tool="erase"] { cursor: crosshair; }
     .map-root[data-workflow="draw"][data-draw-tool="pan"] { cursor: grab; }
     .map-root[data-workflow="draw"][data-draw-tool="pan"].navigating { cursor: grabbing; }
-    .map-dock .draw-tools { display: flex; gap: var(--ms-space-1); padding: var(--ms-space-1); }
     .map-dock .draw-tools button { padding-inline: var(--ms-space-2); }
     .map-root[data-draw-tool="outline"] .map-scale { inset-block-end: auto; inset-block-start: 76px; }
     .keyboard-aim { display: none; position: absolute; z-index: 3; inset: 50% auto auto 50%; inline-size: 20px; block-size: 20px; translate: -50% -50%; border: 2px solid #fff; outline: 2px solid #111; border-radius: 50%; pointer-events: none; }

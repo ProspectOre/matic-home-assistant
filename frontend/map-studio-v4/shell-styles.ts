@@ -63,7 +63,7 @@ export const shellStyles = [tokens, base, controls, css`
     .app-bar > .ms-btn, .app-bar > .overflow-wrap > .ms-btn { color: var(--ms-bar-text); }
     .app-bar > .ms-btn:focus-visible, .app-bar > .overflow-wrap > .ms-btn:focus-visible { outline-color: var(--ms-bar-text); }
 
-    .app-bar .ms-select, .ms-select[slot="floor"] { inline-size: auto; max-inline-size: 9rem; white-space: nowrap; }
+    .app-bar .ms-select, .ms-select[slot="floor"] { inline-size: auto; max-inline-size: 9rem; }
 
 
     /* The title keeps its own width: a robot select beside it takes

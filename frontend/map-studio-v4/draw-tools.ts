@@ -48,7 +48,7 @@ export const renderDrawTools = (
   >${icon(path, { directional })}<span class="ms-btn__label">${label}</span></button>`;
   return html`
     <div
-      class=${`draw-tools draw-tools--${layout}`}
+      class=${`draw-tools draw-tools--${layout} ms-cluster`}
       data-zone=${String(draw.tool === "outline")}
       role="toolbar"
       aria-label=${handlers.t("v4_draw_tools", "Draw area tools")}
