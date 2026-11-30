@@ -737,6 +737,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     const panel = await mountPanel(page, {});
     await panel.getByRole("button", { name: /^Clean custom area/ }).click();
     await expect(panel.getByText("Draw an area on the map to clean just that spot.", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "No custom areas yet" })).toHaveCount(0);
     await panel.getByRole("button", { name: "New area" }).click();
     await expect(panel.getByRole("heading", { level: 2, name: "Draw an area" })).toBeVisible();
     await page.evaluate(() => history.back());

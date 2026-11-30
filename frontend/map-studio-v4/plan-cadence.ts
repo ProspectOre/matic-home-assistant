@@ -538,8 +538,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   // Visible sentences carry a mark for the room, replaced by <bdi>{room}</bdi>.
   const model = scheduleModel(t, state.locale, { ...input, name: ROOM_MARK });
   const reasonLine = (id: string | null, text: unknown, tag: "small" | "p" = "small") => tag === "p"
-    ? html`<p class="sched-status sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></p>`
-    : html`<small class="sched-status sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></small>`;
+    ? html`<p class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></p>`
+    : html`<small class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></small>`;
   const { policy, next } = model;
   const sharedDeleteToken = /^[0-9a-f]{64}$/u.test(input.catalogRoom?.sharedDeleteToken ?? "")
     ? input.catalogRoom?.sharedDeleteToken ?? null
@@ -555,7 +555,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   const ids = (...list: (string | null)[]): string | null => list.filter(Boolean).join(" ") || null;
   const line = (id: string, row: ScheduleRow) => row.reason
     ? reasonLine(id, row.reason)
-    : row.status ? html`<small class="sched-status" id=${id}>${row.status}</small>` : nothing;
+    : row.status ? html`<small class="ms-meta" id=${id}>${row.status}</small>` : nothing;
   // Reset: a clean draft, an idle robot and a live map,
   // else held with its reason. No launcher mark: focus returns to the room.
   const block = resetBlock(t, state);
@@ -624,8 +624,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           >${t("v4_delete_shared_schedule", "Delete shared schedule")}</button>
         ` : nothing}
       </div>
-      ${block ? html`<div class="reason">${reasonLine("reset-reason", block, "p")}</div>` : nothing}
-      ${canDeleteShared && deleteBlock ? html`<div class="reason">${reasonLine("delete-schedule-reason", deleteBlock, "p")}</div>` : nothing}
+      ${block ? html`<div class="ms-meta">${reasonLine("reset-reason", block, "p")}</div>` : nothing}
+      ${canDeleteShared && deleteBlock ? html`<div class="ms-meta">${reasonLine("delete-schedule-reason", deleteBlock, "p")}</div>` : nothing}
     </div>` : nothing}
   </div>` : nothing;
   const row = (kind: ScheduleKind, data: ScheduleRow, level: unknown) => {
@@ -649,7 +649,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         })}
       </div>
       ${line(`${id}-status`, data)}
-      ${kind === "mop" ? html`<small class="sched-status" id="sched-mop-guide">${policy.mopEveryN === 1
+      ${kind === "mop" ? html`<small class="ms-meta" id="sched-mop-guide">${policy.mopEveryN === 1
         ? t("v4_cadence_mop_legacy_hint", "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum + mop above.")
         : t("v4_cadence_mop_smart_hint", "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum + mop above.")}</small>` : nothing}
       ${data.unverified && draft.id ? html`${resetButton(kind, "ms-btn ms-btn--secondary", `${id}-reset-reason`)}

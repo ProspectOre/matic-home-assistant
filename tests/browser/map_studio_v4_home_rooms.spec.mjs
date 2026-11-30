@@ -979,7 +979,7 @@ test.describe("Map options and the rail", () => {
 });
 
 // The Rooms view: settings, due work, Clean, the selection gate and keyboard.
-const roomsGroup = (gallery) => gallery.getByRole("list", { name: "Rooms to clean" });
+const roomsGroup = (gallery) => gallery.getByRole("list", { name: "Rooms to clean", exact: true });
 const roomBox = (gallery, name) => roomsGroup(gallery).getByRole("checkbox", { name: new RegExp(`^${name}( |$)`) });
 const primary = (gallery) => panelOf(gallery).getByRole("button", { name: /^Clean( \d+)? rooms?$/ });
 const primaryReason = (gallery) => gallery.locator("#primary-reason");
@@ -1326,10 +1326,30 @@ test.describe("the Rooms view: RTL and forced colors", () => {
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
     await kitchen.click();
     await expect(kitchen).toHaveAttribute("aria-expanded", "true");
+    // The row is a bare li with no role of its own: the listitem that holds the button.
     const row = await kitchen.locator("xpath=ancestor::li").boundingBox();
     const button = await kitchen.boundingBox();
     expect(button.x).toBeGreaterThanOrEqual(row.x - 0.5);
     expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+  });
+
+  test("adjacent selected rooms are one rounded surface: square rows, outer corners only", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "rooms-ready" });
+    const rows = roomsGroup(gallery).getByRole("listitem");
+    await expect(rows.nth(2)).toBeVisible();
+    const radii = (row) => row.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.borderStartStartRadius, style.borderStartEndRadius, style.borderEndStartRadius, style.borderEndEndRadius].map((value) => parseFloat(value));
+    });
+    for (const row of [rows.nth(0), rows.nth(1)]) await expect(row).toHaveAttribute("data-selected", "true");
+    const [first, second, last] = [await radii(rows.first()), await radii(rows.nth(1)), await radii(rows.last())];
+    expect(first[0]).toBeGreaterThan(0);
+    expect(first[1]).toBeGreaterThan(0);
+    expect(first.slice(2)).toEqual([0, 0]);
+    expect(second).toEqual([0, 0, 0, 0]);
+    expect(last.slice(0, 2)).toEqual([0, 0]);
+    expect(last[2]).toBeGreaterThan(0);
+    expect(last[3]).toBeGreaterThan(0);
   });
 
   test("a selected row takes the Highlight fill in forced colors", async ({ page }) => {

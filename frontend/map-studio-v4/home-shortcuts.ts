@@ -171,6 +171,6 @@ export const homePinSwitch = (t: Translate, state: WorkspaceState, pin: HomePin,
         @click=${() => { if (!reason) emit({ type: "set-home-pin", pin, pinned: !pinned }); }}
       ></button>
     </label>
-    ${reason ? html`<p class="reason" id="pin-reason">${reason}</p>` : nothing}
+    ${reason ? html`<p class="ms-meta" id="pin-reason">${reason}</p>` : nothing}
   `;
 };

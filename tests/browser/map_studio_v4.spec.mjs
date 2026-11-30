@@ -870,7 +870,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         },
       });
     }, GALLERY_TAG);
-    const rooms = gallery.getByRole("list", { name: "Rooms to clean" });
+    const rooms = gallery.getByRole("list", { name: "Rooms to clean", exact: true });
     const choices = rooms.locator('input[type="checkbox"]');
     await expect(choices).toHaveCount(101);
     await choices.nth(99).check();
@@ -1117,7 +1117,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...plans, rooms } } } });
     }, GALLERY_TAG);
     await gallery.getByRole("button", { name: /^Clean rooms/ }).click();
-    const roomList = gallery.getByRole("list", { name: "Rooms to clean" });
+    const roomList = gallery.getByRole("list", { name: "Rooms to clean", exact: true });
     // Due work: the shared schedule's due work puts the
     // "Use room schedules" switch in the settings row, on by
     // default; off sends the user's settings alone and keeps the switch.
@@ -1256,7 +1256,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }, GALLERY_TAG);
     // `v4_room_setting_*`: the whole string, not mode + coverage
     // text, as the selected row's second line.
-    const kitchen = gallery.getByRole("list", { name: "Rooms to clean" }).getByRole("checkbox", { name: /^Kitchen/ });
+    const kitchen = gallery.getByRole("list", { name: "Rooms to clean", exact: true }).getByRole("checkbox", { name: /^Kitchen/ });
     await expect(kitchen).toBeChecked();
     await expect(kitchen).toHaveAccessibleName("Kitchen Vacuum · Optimal");
   });
@@ -5602,7 +5602,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("Rooms' choices stay readable but don't change while the robot works", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms" });
     await settleWorkspace(gallery);
-    const group = gallery.getByRole("list", { name: "Rooms to clean" });
+    const group = gallery.getByRole("list", { name: "Rooms to clean", exact: true });
     const busy = "Can't change rooms until the robot finishes or stops.";
     await expect(gallery.getByText(busy, { exact: true })).toHaveCount(0);
     await expect(group.getByRole("checkbox").first()).not.toHaveAttribute("aria-disabled", "true");
@@ -5741,6 +5741,8 @@ test.describe("Map Studio v0.4 foundation", () => {
       });
     }, GALLERY_TAG);
     await expect(gallery.getByText("Draw an area on the map to clean just that spot.", { exact: true })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "New area", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("heading", { name: "No custom areas yet" })).toHaveCount(0);
 
     await page.evaluate((tag) => {
       const element = document.querySelector(tag);
@@ -10627,6 +10629,7 @@ test.describe("Map Studio accessibility baselines", () => {
       await gallery.getByRole("button", { name: "Expand panel" }).click();
       const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
       await expect(kitchen).toBeVisible();
+      // The row is a bare li with no role of its own: the listitem that holds the button.
       const row = await kitchen.locator("xpath=ancestor::li").boundingBox();
       const button = await kitchen.boundingBox();
       expect(button.x).toBeGreaterThanOrEqual(row.x - 0.5);

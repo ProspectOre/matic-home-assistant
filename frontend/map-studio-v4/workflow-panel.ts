@@ -140,7 +140,7 @@ export const queueControls = ({ state, roomId, localize, dates, setRoom, current
         ${button("clean_room_next", t("v4_queue_next", "Clean next"))}
         ${button("clean_room_again", t("v4_queue_again", "Clean again"))}
       </div>
-      ${state.queuePending ? html`<p class="queue-status" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
+      ${state.queuePending ? html`<p class="ms-meta" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">
         <p>${t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.")}</p>
         <button class="ms-btn ms-btn--secondary" type="button" @click=${() => dispatch({
@@ -196,7 +196,6 @@ font: var(--ms-t-meta);
 .lines { display: grid; gap: 0.125rem; color: var(--ms-text); font: var(--ms-t-meta); }
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; }
 .line .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
-.reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 `];
 
   state: WorkspaceState = initialWorkspaceState();

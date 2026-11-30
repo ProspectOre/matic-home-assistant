@@ -131,6 +131,6 @@ export const chunkStatus = (
   return status === "ready"
   ? nothing
   : status === "failed"
-    ? html`<div class="problem" role="alert"><p>${translate(localize, failed.key, failed.fallback)}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${translate(localize, "v4_retry", "Try again")}</button></div>`
-    : html`<p class="loading" role="status">${translate(localize, loading.key, loading.fallback)}</p>`;
+    ? html`<div class="problem" role="alert"><p class="ms-meta">${translate(localize, failed.key, failed.fallback)}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${translate(localize, "v4_retry", "Try again")}</button></div>`
+    : html`<p class="loading ms-meta" role="status">${translate(localize, loading.key, loading.fallback)}</p>`;
 };

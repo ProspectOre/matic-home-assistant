@@ -372,8 +372,20 @@ def test_one_row_one_group_one_meta() -> None:
     for name, source in sources.items():
         assert not selector.search(source), (name, selector.search(source))
         assert not token.search(source), (name, token.search(source))
-    meta = [name for name, source in sources.items() if ".ms-meta {" in source]
+    meta = [name for name, source in sources.items() if re.search(r"^\s*\.ms-meta \{", source, re.M)]
     assert meta == ["controls.ts"], meta
+    # No rule restates .ms-meta (quiet colour, meta font, optional zero margin) under another name.
+    restated = re.compile(r"([^{}\n]+)\{\s*(?:margin: 0;\s*)?color: var\(--ms-text-quiet\);\s*font: var\(--ms-t-meta\);?\s*\}")
+    for name, source in sources.items():
+        for match in restated.finditer(source):
+            selector_text = match.group(1).strip()
+            # A modal's body text is paragraph text with its own spacing.
+            assert selector_text in (".ms-meta", ".ms-modal__body p"), (name, selector_text)
+    # Grouped rows are square; only the first and last item round the group's corners.
+    group = sources["list-styles.ts"]
+    assert ".ms-group > .ms-row, .ms-group > li > .ms-row { border-radius: 0; }" in group
+    assert ".ms-group > :first-child, .ms-group > :first-child > .ms-row { border-start-start-radius" in group
+    assert ".ms-group > :last-child, .ms-group > :last-child > .ms-row { border-end-start-radius" in group
     # Startup renders secondary text (the Wi-Fi readout, the status strip and the full-map HUD).
     assert ".ms-meta" not in sources["switch-styles.ts"]
     for name in ("shell-styles.ts", "list-styles.ts"):

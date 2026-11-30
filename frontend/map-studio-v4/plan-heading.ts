@@ -30,7 +30,7 @@ class MaticPlanToolsV4 extends LitElement {
 /* It opens in Edit's place, under the pointer that just pressed Edit: a hover
    fade would still be running when the next press lands. */
 .more > .ms-btn { transition: none; }
-.reason { flex-basis: 100%; margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: end; }
+.reason { flex-basis: 100%; text-align: end; }
 .menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 14rem; padding: var(--ms-space-1); }
 .menu .ms-row { justify-content: flex-start; inline-size: 100%; }
 .menu .reason { padding: var(--ms-space-1) var(--ms-space-3); text-align: start; }
@@ -88,7 +88,7 @@ class MaticPlanToolsV4 extends LitElement {
           aria-describedby=${reason ? "edit-reason" : nothing}
           @click=${() => { if (!reason) this.#intent({ type: "set-plan-view", view: "edit" }); }}
         >${this.#t("v4_edit", "Edit")}</button>
-        ${reason ? html`<p class="reason" id="edit-reason">${reason}</p>` : nothing}
+        ${reason ? html`<p class="reason ms-meta" id="edit-reason">${reason}</p>` : nothing}
       `;
     }
     // Its one action is Delete, so it shows only while the catalog holds the plan.
@@ -116,7 +116,7 @@ class MaticPlanToolsV4 extends LitElement {
               aria-describedby=${held ? "delete-reason" : nothing}
               @click=${this.#delete}
             >${this.#t("plan_delete", "Delete")}</button></div>
-            ${held ? html`<p class="reason" id="delete-reason">${held}</p>` : nothing}
+            ${held ? html`<p class="reason ms-meta" id="delete-reason">${held}</p>` : nothing}
           </div>
         ` : nothing}
       </div>

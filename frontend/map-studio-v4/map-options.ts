@@ -16,7 +16,7 @@ const wifiNote = ({ wifiSignal: layer }: WorkspaceState, t: MapOptionsContext["t
       : layer.surveying
         ? t("v4_wifi_signal_waiting", "No samples yet · they arrive during cleaning")
         : t("v4_wifi_signal_off", "Turn on Wi-Fi survey in the robot's settings");
-  return html`<small class="menu-note">${note}</small>`;
+  return html`<small class="ms-meta">${note}</small>`;
 };
 
 const floorTypesNote = (layer: WorkspaceState["floorTypes"], t: MapOptionsContext["t"]) => {
@@ -26,7 +26,7 @@ const floorTypesNote = (layer: WorkspaceState["floorTypes"], t: MapOptionsContex
     : layer.carpet.length || layer.vent.length
       ? t("v4_floor_types_legend", "Brown is carpet, blue is a vent")
       : t("v4_floor_types_empty", "None mapped yet · the robot finds them while cleaning");
-  return html`<small class="menu-note">${note}</small>`;
+  return html`<small class="ms-meta">${note}</small>`;
 };
 
 type Host = ReactiveControllerHost & HTMLElement & { readonly renderRoot: ParentNode };
@@ -92,7 +92,6 @@ export class MapOptions {
     .overflow-menu [role="group"] { display: grid; gap: var(--ms-space-1); }
     .overflow-menu [role="group"] + * { border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-1); }
     .overflow-menu :is([data-wifi-signal], [data-floor-types], [data-robot-trail]) > span:first-child { display: grid; text-align: start; }
-    .menu-note { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .menu-heading { margin: 0; padding: var(--ms-space-2) var(--ms-space-3) var(--ms-space-1); color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 
       </style>
@@ -123,7 +122,7 @@ export class MapOptions {
           data-robot-trail
           tabindex="-1"
           @click=${() => intent({ type: "show-trail", trail: state.trail?.id === "live" ? null : "live" })}
-        ><span>${t("v4_robot_trail", "Robot trail")}${state.trail?.id === "live" ? html`<small class="menu-note">${t("v4_robot_trail_hint", "The sampled path can have gaps.")}</small>` : nothing}</span><span class="ms-switch" aria-checked=${String(state.trail?.id === "live")} aria-hidden="true"></span></button>` : nothing}
+        ><span>${t("v4_robot_trail", "Robot trail")}${state.trail?.id === "live" ? html`<small class="ms-meta">${t("v4_robot_trail_hint", "The sampled path can have gaps.")}</small>` : nothing}</span><span class="ms-switch" aria-checked=${String(state.trail?.id === "live")} aria-hidden="true"></span></button>` : nothing}
         ${state.resources.entry?.wifiHeatmapUrl ? html`
           <button
             class="ms-row ms-row--menu"
@@ -162,7 +161,7 @@ export class MapOptions {
             aria-disabled=${String(!rideReady && state.followMode !== "ride")}
             @click=${() => intent({ type: "set-follow-mode", mode: state.followMode === "ride" ? "off" : "ride" })}
           ><span>${t("v4_ride_along", "Ride along in 3D")}</span><span class="ms-switch" aria-checked=${String(state.followMode === "ride")} aria-hidden="true"></span></button>
-          ${!followReady || !rideReady ? html`<small class="menu-note">${t("v4_follow_needs_live_pose", "Following needs a live position; Ride along also needs the robot's heading.")}</small>` : nothing}
+          ${!followReady || !rideReady ? html`<small class="ms-meta">${t("v4_follow_needs_live_pose", "Following needs a live position; Ride along also needs the robot's heading.")}</small>` : nothing}
         ` : nothing}
         <div role="group" aria-labelledby="menu-detail">
           <p class="menu-heading" id="menu-detail" role="presentation">${t("map_quality_label", "Map detail")}</p>

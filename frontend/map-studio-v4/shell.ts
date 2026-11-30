@@ -1138,7 +1138,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   #queueHeld() {
-    return this.#queueLoading(html`<p class="loading" role="status">${this.#t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
+    return this.#queueLoading(html`<p class="loading ms-meta" role="status">${this.#t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
   }
 
   // Home: the heading and description come from homeCopy;

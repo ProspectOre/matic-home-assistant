@@ -107,11 +107,8 @@ export class MaticRoomsViewV4 extends LitElement {
   static override styles = [tokens, base, controls, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.description { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .list-header { display: flex; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
 .list-header h3 { flex: 1; margin: 0; }
-.list-header small { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.limit { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 @media (any-pointer: coarse) { .clear { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
 /* The settings row: a full-row disclosure, its body below. */
 .ms-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) 0; border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); text-align: start; cursor: pointer; }
@@ -447,13 +444,13 @@ export class MaticRoomsViewV4 extends LitElement {
         : t("v4_choose_rooms_detail", "Choose rooms on the map or in the list.");
     return html`
       <div class="stack">
-        <p class="description" id="rooms-description">${description}</p>
+        <p class="ms-meta" id="rooms-description">${description}</p>
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
             <h3 class="ms-section-heading" id="rooms-heading">${t("v4_rooms_to_clean", "Rooms to clean")}</h3>
             ${count ? html`
-              <small>${t("v4_rooms_selected", "{count} selected", { count: formatNumber(state.locale, count) })}</small>
+              <small class="ms-meta">${t("v4_rooms_selected", "{count} selected", { count: formatNumber(state.locale, count) })}</small>
               <button
                 class="ms-btn ms-btn--sm ms-btn--secondary clear"
                 type="button"
@@ -463,7 +460,7 @@ export class MaticRoomsViewV4 extends LitElement {
               >${t("v4_clear", "Clear")}</button>
             ` : nothing}
           </div>
-          ${atLimit ? html`<p class="limit" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
+          ${atLimit ? html`<p class="ms-meta" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
           ${this.#settingsRow(state, held, anyDue, preview)}
           ${this.#checkLines(state, preview, admitted?.blocker ?? null)}
           <ul class="ms-group" role="list" aria-labelledby="rooms-heading">

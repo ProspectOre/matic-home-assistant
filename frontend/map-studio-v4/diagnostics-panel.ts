@@ -25,7 +25,6 @@ export class MaticMapDiagnosticsV4 extends LitElement {
 .diagnostics dt { color: var(--ms-text-quiet); }
 .diagnostics dd { margin: 0; font-weight: var(--ms-w-medium); }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
-.copy-status { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 `];
 
   state: WorkspaceState = initialWorkspaceState();
@@ -131,7 +130,7 @@ export class MaticMapDiagnosticsV4 extends LitElement {
         <div class="toolbar">
           <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.disabled} @click=${(event: Event) => void this.#copySummary(event.currentTarget)}>${icon(iconCopy)}<span>${this.#t("v4_copy_summary", "Copy summary")}</span></button>
         </div>
-        <p class="copy-status" role="status" aria-live="polite">${copyStatus}</p>
+        <p class="ms-meta" role="status" aria-live="polite">${copyStatus}</p>
       </div>
     `;
   }

@@ -16,6 +16,10 @@ export const listStyles = css`
 .ms-group > [data-break]::before { inset-inline-start: 0; border-block-start: 2px dashed var(--ms-line-strong); }
 .ms-group > .ms-row, .ms-group > li > .ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); }
 .ms-group > .ms-row { flex-wrap: wrap; }
+/* One rounded surface: rows are square, and only the first and last item round the group's outer corners. */
+.ms-group > .ms-row, .ms-group > li > .ms-row { border-radius: 0; }
+.ms-group > :first-child, .ms-group > :first-child > .ms-row { border-start-start-radius: var(--ms-radius-md); border-start-end-radius: var(--ms-radius-md); }
+.ms-group > :last-child, .ms-group > :last-child > .ms-row { border-end-start-radius: var(--ms-radius-md); border-end-end-radius: var(--ms-radius-md); }
 .ms-group > .ms-row:not(button) { cursor: default; }
 .ms-group > .ms-row:has(> .ms-check) { padding-inline-start: 0; }
 .ms-group > .ms-row > .ms-check:has(.ms-row__body) { flex: 1; }
