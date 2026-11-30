@@ -395,16 +395,6 @@ export class MaticMapShellV4 extends LitElement {
     });
   }
 
-  // The toast's bottom edge: the sheet's top edge on narrow screens, the map's
-  // bottom edge (above the Draw dock) on wide ones, above the HUD in Full map.
-  #toastOffset(): string {
-    const { fullMap, workflow, narrowHint } = this.state;
-    const narrow = this.#sheet.narrow ?? narrowHint;
-    const dock = !narrow && workflow === "draw";
-    if (fullMap) return `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${narrow ? "52px" : dock ? "5.25rem" : "0px"})`;
-    return narrow ? `calc(${this.#sheet.offset}px + var(--ms-space-2))` : dock ? "5.25rem" : "4.75rem";
-  }
-
   #armToast(): void {
     if (!this._toast || this.#toastTimer !== undefined || this.#toastHover || this.#toastFocus) return;
     this.#toastDeadline = Date.now() + this.#toastRemaining;
@@ -1474,6 +1464,12 @@ export class MaticMapShellV4 extends LitElement {
     const sheetOffset = state.fullMap ? "--map-sheet-offset:calc(var(--ms-control-lg) + 3 * var(--ms-space-3))"
       : narrow ? `--map-sheet-offset:${this.#sheet.offset}px` : "--map-sheet-offset:0px";
     const showDrawTools = narrow && state.workflow === "draw";
+    // The toast's bottom edge: the sheet's top edge on narrow screens, the map's
+    // bottom edge (above the Draw dock) on wide ones, above the HUD in Full map.
+    const dock = !narrow && this.state.workflow === "draw";
+    const toastOffset = state.fullMap
+      ? `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${narrow ? "52px" : dock ? "5.25rem" : "0px"})`
+      : narrow ? `calc(${this.#sheet.offset}px + var(--ms-space-2))` : dock ? "5.25rem" : "4.75rem";
     const help = !this._helpOpen ? null : this.#mapHelpView.value
       ? this.#mapHelpView.value.renderMapHelp({ state, coarse: window.matchMedia("(any-pointer: coarse)").matches, t: this.#t, close: () => this.#closeHelp(true) })
       : chunkStatus(this.#mapHelpView.status, this.localize, this.#retry);
@@ -1588,7 +1584,7 @@ export class MaticMapShellV4 extends LitElement {
                 role="region"
                 aria-label=${this.#t("v4_notifications", "Notifications")}
                 data-tone=${toast?.tone ?? nothing}
-                style=${`--ms-toast-offset:${this.#toastOffset()}`}
+                style=${`--ms-toast-offset:${toastOffset}`}
                 ?hidden=${!toast}
                 @pointerenter=${this.#holdToast}
                 @focusin=${this.#holdToast}
