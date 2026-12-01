@@ -1235,7 +1235,8 @@ test.describe("Schedule block appearance", () => {
       // Forced colours drop the select's gradient chevron, so there the
       // browser draws its own arrow.
       expect(await schedule.getByRole("combobox", { name: "Vacuum level for Kitchen", exact: true })
-        .evaluate((select) => getComputedStyle(select).appearance)).toBe(forced ? "auto" : "none");
+        .evaluate((select) => [getComputedStyle(select).appearance, getComputedStyle(select).backgroundImage.startsWith("conic-gradient(")]))
+        .toEqual(forced ? ["auto", false] : ["none", true]);
       const escaped = await schedule.evaluate((element) => {
         const card = element.closest("li").getBoundingClientRect();
         return [...element.querySelectorAll(".ms-stepper button, .advanced > summary .ms-icon, .room-more > button")]
