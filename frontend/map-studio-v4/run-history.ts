@@ -47,6 +47,17 @@ class MaticRunHistoryV4 extends LitElement {
   /** The earlier run whose details are open; one at a time. */
   _open: string | null = null;
 
+  #linkedRun: string | null = null;
+
+  // A link to a run (space-link.ts) opens its row; one that is gone, or the
+  // last run, which is always open, opens none.
+  protected override willUpdate(): void {
+    const linked = this.state.selection.runId;
+    if (linked === this.#linkedRun) return;
+    this.#linkedRun = linked;
+    if (linked) this._open = linked;
+  }
+
   // Cleaning history asks for the pictures of the runs it shows: the last one
   // and the earlier one open.
   protected override updated(): void {

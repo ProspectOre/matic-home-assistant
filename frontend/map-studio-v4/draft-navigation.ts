@@ -15,7 +15,8 @@ export const needsDraftConfirmation = (state: WorkspaceState, intent: WorkspaceI
     case "open-space":
     case "open-robot-settings":
     case "open-run": return spaceTarget(state, intent) !== state.workflow;
-    case "select-plan": return plan;
+    // A link (space-link.ts) can choose a plan while an area is drawn.
+    case "select-plan": return true;
     case "set-plan-view": return plan && intent.view === "run";
     case "select-area": return area;
     case "set-floor": return intent.floorId !== state.selection.floorId;

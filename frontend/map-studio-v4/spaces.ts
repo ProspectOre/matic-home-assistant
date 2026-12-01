@@ -60,17 +60,21 @@ export const spaceTarget = (
  * so leaving History by any path returns to the live floor; the map shown
  * stays unverified until the effects load the live one (EffectController).
  * Each space remembers the last workflow open in it, and robot settings
- * remember the space they were opened from. A new robot or user
+ * remember the space they were opened from, and a linked run is forgotten
+ * once Cleaning history closes. A new robot or user
  * (EffectController's context reset starts a new generation) records no
  * place: its reset starts every space at its root. Nothing changed keeps the
  * same state.
  */
 export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): WorkspaceState => {
   if (next === before) return next;
-  const live: WorkspaceState = next.workflow !== "history" && (next.dataMode === "history" || next.comparisonActive)
-    ? { ...next, dataMode: "live", comparisonActive: false, coherence: "verifying",
-      selection: { ...next.selection, floorId: "current", historyId: null } }
-    : next;
+  // A run link (space-link.ts) opens its row once: leaving Cleaning history forgets it.
+  const shown: WorkspaceState = next.workflow !== "runs" && next.selection.runId
+    ? { ...next, selection: { ...next.selection, runId: null } } : next;
+  const live: WorkspaceState = shown.workflow !== "history" && (shown.dataMode === "history" || shown.comparisonActive)
+    ? { ...shown, dataMode: "live", comparisonActive: false, coherence: "verifying",
+      selection: { ...shown.selection, floorId: "current", historyId: null } }
+    : shown;
   const state = live.workflow === "robot" && before.workflow !== "robot" && live.robotReturn !== SPACE[before.workflow]
     ? { ...live, robotReturn: SPACE[before.workflow] }
     : live;

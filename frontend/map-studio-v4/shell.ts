@@ -59,7 +59,9 @@ import {
 import {
   WORKSPACE_ACTION_EVENT,
   WORKSPACE_INTENT_EVENT,
+  type MaticMapCanvasV4,
 } from "./map-canvas";
+import { deepActiveElement, isVisible } from "./shell-focus";
 import "./map-canvas";
 import { translate } from "./localize";
 import { shelfRow } from "./shelf-row";
@@ -106,17 +108,6 @@ const NOTICE_ICONS: Readonly<Record<NoticeTone, string>> = {
   error: iconNoticeError,
 };
 const TOAST_MS: Readonly<Record<NoticeTone, number>> = { info: 6000, success: 4000, warning: 6000, error: 10000 };
-
-const deepActiveElement = (root: Document | ShadowRoot = document): HTMLElement | null => {
-  let active = root.activeElement as HTMLElement | null;
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement as HTMLElement;
-  }
-  return active;
-};
-
-const isVisible = (element: HTMLElement | null | undefined): element is HTMLElement =>
-  Boolean(element && element.isConnected && element.offsetParent !== null);
 
 export class MaticMapShellV4 extends LitElement {
   static override properties = {
@@ -620,6 +611,14 @@ export class MaticMapShellV4 extends LitElement {
     return canvas?.shadowRoot?.querySelector<HTMLElement>(".draw-brush") ?? null;
   }
 
+  /** A link's step (space-link.ts) as a tap: it drops the resumed workflow, a draft asks first (false), and a room's card opens on the map. */
+  followLink(step: WorkspaceIntent | { readonly room: string }): boolean {
+    this.#resume = null;
+    if ("room" in step) this.renderRoot.querySelector<MaticMapCanvasV4>(MAP_CANVAS_TAG)?.inspectRoom(step.room);
+    else this.#intent(step);
+    return this.#pendingNavigation !== step;
+  }
+
   readonly #intent = (intent: WorkspaceIntent): void => {
     if (needsDraftConfirmation(this.state, intent)) {
       this.#pendingNavigation = intent;
@@ -740,7 +739,8 @@ export class MaticMapShellV4 extends LitElement {
       reloadInto(this.state.workflow);
       return;
     }
-    if (pending?.type === "select-plan" || pending?.type === "select-area") {
+    // A plan chosen while an area is drawn (a link) discards the area as leaving it would.
+    if ((pending?.type === "select-plan" && this.state.workflow === "plan") || pending?.type === "select-area") {
       this.#intent({ type: "patch-plan-draft", patch: { dirty: false } });
       this.#intent({ type: "patch-area-draft", patch: { dirty: false } });
       this.#intent({ type: "dismiss-top-layer" });

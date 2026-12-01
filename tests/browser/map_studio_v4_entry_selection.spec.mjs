@@ -139,7 +139,8 @@ test("@safety switching entries closes open layers without leaving phantom brows
     const state = element.getWorkspaceSnapshot();
     return { entryId: state.selection.entryId, workflow: state.workflow, fullMap: state.fullMap };
   })).toEqual({ entryId: "synthetic-entry-b", workflow: "none", fullMap: false });
-  expect(await page.evaluate(() => history.state?.maticMapLayer ?? null)).toBeNull();
+  // The page's own entry carries the root marker (layer-history.ts).
+  expect(await page.evaluate(() => history.state?.maticMapLayer?.depth)).toBe(0);
 });
 
 test("@safety the same user regains map access immediately after administrator access returns", async ({ page }) => {

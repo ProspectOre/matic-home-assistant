@@ -277,6 +277,8 @@ export class MaticMapCanvasV4 extends LitElement {
   #wifiSpot: MapPoint | null = null;
   /** What the last tap on the live map picked, shown in a details card. */
   #inspected: Inspected | null = null;
+  /** The room a link names (space-link.ts), until the map can open its card. */
+  #linkedRoom: string | null = null;
   #unwatchTheme: (() => void) | null = null;
   #paletteFrame: number | null = null;
   #paletteTimer: number | null = null;
@@ -422,10 +424,21 @@ export class MaticMapCanvasV4 extends LitElement {
 
   get drawingReady(): boolean { return this.#drawToolsReady(); }
 
+  /** Opens a room's card as a tap on it would, once the map and its layers are in; a room not on the map opens none. */
+  inspectRoom(roomId: string): void {
+    this.#linkedRoom = roomId;
+    this.requestUpdate();
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!this.state.wifiSignal) this.#wifiSpot = null;
     const layers = this.#renderer?.layers;
     if (this.#inspected && !layers?.stillInspectable(this.state, this.#inspected)) this.#inspected = null;
+    const scene = this.state.resources.scene.value;
+    if (this.#linkedRoom && (this.state.workflow !== "none" || (layers && scene))) {
+      if (layers && scene) this.#inspected = layers.inspectRoom(this.state, scene, this.#linkedRoom);
+      this.#linkedRoom = null;
+    }
     if (changed.has("outlineEditor")) this.outlineEditor?.attach(this, () => this.#renderer, (intent) => this.#intent(intent));
     // The editor's own rules (outline-editor.ts) arrive with it and are
     // adopted before its handles render, so startup does not carry them.
