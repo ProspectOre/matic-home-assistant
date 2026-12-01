@@ -76,11 +76,11 @@ import {
   initialWorkspaceState,
   isSelectedRobotUnavailable,
   selectGoToRoomAction,
-  selectStopSecondaryAction,
   selectGlobalPrimaryAction,
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
-import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, shouldToast, statusCopy, type StatusPresentation } from "./shell-presentation";
+import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, shouldToast, statusCopy } from "./shell-presentation";
+import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 
 type SpaceModule = typeof import("./space-shell");
 
@@ -373,8 +373,8 @@ export class MaticMapShellV4 extends LitElement {
       this.#sheet.measure(this.getBoundingClientRect());
     }
     if (!previous) this.#sheet.resetForWorkflow(this.state, false);
-    // The untranslated title names the status row, so only a new row is
-    // announced, in the current language.
+    // The untranslated title names the Now bar's status, so only a new status
+    // is announced, in the current language.
     const row = statusCopy(this.state).title;
     if (this.#statusRow !== null && row !== this.#statusRow) {
       this.#announce("_polite", statusCopy(this.state, this.localize).title);
@@ -969,7 +969,7 @@ export class MaticMapShellV4 extends LitElement {
 
   // ---- Templates ----------------------------------------------------------
 
-  #actionButton(action: PrimaryAction | NoButtonAction, classes: string, reasonId: string, hidden = false) {
+  #actionButton(action: PrimaryAction | NoButtonAction, classes: string, reasonId: string) {
     if (!("label" in action)) return nothing;
     const label = action.labelKey ? this.#t(action.labelKey, action.label, action.labelPlaceholders) : action.label;
     const reason = !action.enabled && action.reason
@@ -987,13 +987,10 @@ export class MaticMapShellV4 extends LitElement {
         aria-disabled=${action.enabled ? nothing : "true"}
         aria-describedby=${reason ? reasonId : nothing}
         data-redraw=${action.id === "redraw" ? "" : nothing}
-        aria-label=${action.id === "stop" ? this.#t("v4_stop_cleaning_label", "Stop cleaning")
-          : action.id === "stop-now" ? this.#t("v4_action_stop_now_dock", "Stop now & dock")
-          : action.id === "run-plan" ? this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: this.state.planDraft.name })
-          : nothing}
+        aria-label=${action.id === "run-plan" ? this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: this.state.planDraft.name }) : nothing}
         @click=${() => this.#action(action)}
       >${label}</button>
-      ${reason ? html`<p class="action-reason${hidden ? " ms-sr-only" : ""}" id=${reasonId}>${reason}</p>` : nothing}
+      ${reason ? html`<p class="action-reason" id=${reasonId}>${reason}</p>` : nothing}
     `;
   }
 
@@ -1004,8 +1001,7 @@ export class MaticMapShellV4 extends LitElement {
       ? this.#home.value?.roomsSummary(this.#t, state) ?? ""
       : "";
     const editing = state.workflow === "plan" && state.planView === "edit";
-    // Draw pairs Cancel with its primary too, unless Stop holds the bar's
-    // second place; Back in the heading then keeps the exit.
+    // Draw pairs Cancel with its primary too.
     const drawing = state.workflow === "draw" && !secondary;
     // The area review pairs Redraw, first, with its primary.
     const reviewing = secondary?.id === "redraw";
@@ -1344,28 +1340,14 @@ export class MaticMapShellV4 extends LitElement {
     `;
   }
 
+  // Home's heading and description already say what Smart Stop is doing, so
+  // while they show, the Now bar's detail names only the room it finishes.
   #homeSmartStopSummary(state: WorkspaceState): boolean {
     const kind = homeState(state);
     return state.workflow === "none" && state.smartStop !== null
       && (kind === "busy" || kind === "paused")
       && state.command !== "settling" && state.activity !== "stopping"
       && !state.resources.entry?.stopSettlePending;
-  }
-
-  #sheetStatus(state: WorkspaceState, status: StatusPresentation): string {
-    const workflow = this.#workflowCopy(state);
-    const line = (state.workflow === "rooms" ? this.#home.value?.roomsGripLine(this.#t, state) : null) ?? workflow.title;
-    // With the body open the h2 already names the workflow, so the grip line
-    // carries the robot instead of repeating the title directly above it.
-    if (this.#sheet.detent !== "peek" && this.#homeSmartStopSummary(state)) {
-      const target = state.activity !== "paused" && (state.smartStop?.phase === "finishing_room" || state.smartStop?.phase === "finishing_area")
-        ? state.smartStop.target : null;
-      return target ? `${status.title} · ${target}` : status.title;
-    }
-    if (this.#sheet.detent !== "peek" || state.activity === "cleaning" || state.smartStop) {
-      return status.detail ? `${status.title} · ${status.detail}` : status.title;
-    }
-    return status.notable ? `${status.title} · ${line}` : line;
   }
 
   #workflowCopy(state: WorkspaceState): { readonly title: string; readonly description: string } {
@@ -1397,13 +1379,16 @@ export class MaticMapShellV4 extends LitElement {
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
     const options = this.#options.value;
-    const status = statusCopy(state, this.localize, this.dates);
-    const shortSmartStop = this.#homeSmartStopSummary(state);
-    const statusDetail = shortSmartStop
-      ? state.activity !== "paused" && (state.smartStop?.phase === "finishing_room" || state.smartStop?.phase === "finishing_area")
-        ? state.smartStop.target : null
-      : status.detail;
-    const roomEstimate = status.estimate ? html`<small class="room-estimate ms-meta">${status.estimate}</small>` : nothing;
+    const copy = statusCopy(state, this.localize, this.dates);
+    const homeExplains = !state.fullMap && (!narrow || this.#sheet.detent !== "peek") && this.#homeSmartStopSummary(state);
+    const status = homeExplains
+      ? { ...copy, detail: state.activity !== "paused" && (state.smartStop?.phase === "finishing_room" || state.smartStop?.phase === "finishing_area")
+        ? state.smartStop.target ?? "" : "" }
+      : copy;
+    const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
+      onAction: (id: NowActionId) => this.#dispatchAction(id),
+      onOpen: status.history && state.lastRun ? () => this.#intent({ type: "open-run", runId: state.lastRun!.runId }) : null };
+    const now = nowBar(nowParts);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
       ?? this.#shared(state)?.selectPrimaryAction(state)
@@ -1414,21 +1399,12 @@ export class MaticMapShellV4 extends LitElement {
         reason: "Wait for map drawing to load before reviewing or saving this area.",
         reasonKey: "v4_draw_overlay_action_unavailable" } as typeof selectedPrimary
       : selectedPrimary;
-    // Stop takes the bar when work is stoppable and Redraw moves
-    // into the body; else the area review pairs Redraw with its primary, held
-    // with the command's reason.
+    // The area review pairs Redraw with its primary, held with the command's reason.
     const held = heldReasonKey(state);
-    const redraw: PrimaryAction | null = state.workflow === "areaReview" && !hasStoppableWork(state)
+    const redraw: PrimaryAction | null = state.workflow === "areaReview"
       ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
       : null;
-    const secondary = selectStopSecondaryAction(state) ?? redraw ?? selectGoToRoomAction(state);
-    const statusAction = !narrow && ["stop", "stop-now"].includes(primary.id)
-      ? primary
-      : !narrow && secondary && ["stop", "stop-now"].includes(secondary.id) ? secondary : null;
-    const footerPrimary = statusAction && statusAction === primary ? null : primary;
-    const footerSecondary = statusAction && statusAction === secondary ? null : secondary;
-    const locatingInFullMap = state.fullMap
-      && (state.coherence === "verifying" || state.coherence === "booting");
+    const secondary = redraw ?? selectGoToRoomAction(state);
     // The one Draw hint, above the sheet's tool rows so it reads at peek. The
     // sheet grows upwards, so its arrival with the views chunk moves no tool.
     const sheetHint = narrow && state.workflow === "draw" && this.#plans.value?.drawHint(this.#t, state);
@@ -1601,8 +1577,8 @@ export class MaticMapShellV4 extends LitElement {
                 >
                   <span class="sheet-handle" role="presentation"></span>
                   ${this.#sheet.detent === "peek" ? this.#back(state, true) : nothing}
-                  <span class="sheet-status">${this.#sheetStatus(state, status)}${roomEstimate}</span>
-                  ${compact ? this.#actionBar(state, footerPrimary, footerSecondary) : nothing}
+                  ${state.fullMap ? nothing : now}
+                  ${compact ? this.#actionBar(state, primary, secondary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
                     class="ms-btn ms-btn--icon ms-btn--sm"
                     type="button"
@@ -1631,40 +1607,24 @@ export class MaticMapShellV4 extends LitElement {
                   ${this.#panelTop(state)}
                   <div class="sheet-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
                 </div>
-                ${compact ? nothing : this.#actionBar(state, footerPrimary, footerSecondary)}
+                ${compact ? nothing : this.#actionBar(state, primary, secondary)}
               ` : html`
-                <div class="status-strip">
-                  <span class="status-icon" aria-hidden="true">${icon(status.icon)}</span>
-                  <span class="status-copy"><strong>${status.title}</strong>${statusDetail ? html`<small class="ms-meta">${statusDetail}</small>` : nothing}${roomEstimate}</span>
-                  ${statusAction
-                    ? this.#actionButton(statusAction, "status-action ms-btn ms-btn--secondary", "status-reason")
-                    : nothing}
-                </div>
+                ${state.fullMap ? nothing : now}
                 <section class="workflow">
                   ${this.#panelTop(state)}
                   <div class="workflow-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                  ${this.#actionBar(state, footerPrimary, footerSecondary)}
+                  ${this.#actionBar(state, primary, secondary)}
                 </section>
               `}
             </aside>
 
             ${state.fullMap ? html`
-              <section
-                class="full-map-hud ms-surface ms-surface--floating"
-                aria-label=${this.#t("v4_robot_status_and_action", "Robot status and action")}
-              >
-                <span class="hud-copy"><strong>${status.title}</strong><small class="ms-meta">${status.detail}</small>${roomEstimate}</span>
-                ${locatingInFullMap && !["stop", "stop-now"].includes(primary.id) ? nothing : this.#actionButton(primary, "ms-btn ms-btn--lg ms-btn--primary", "hud-reason", true)}
-                ${secondary && ["stop", "stop-now"].includes(secondary.id)
-                  ? this.#actionButton(secondary, "ms-btn ms-btn--lg ms-btn--secondary", "hud-secondary-reason", true)
-                  : nothing}
-                <button
-                  class="hud-exit ms-btn ms-btn--lg ms-btn--secondary"
+              ${nowBar({ ...nowParts, pillExit: html`<button
+                  class="now-exit ms-btn ms-btn--lg ms-btn--secondary"
                   type="button"
                   title=${this.#t("v4_exit_full_map", "Exit full map")}
                   @click=${this.#exitFullMap}
-                >${icon(iconExitFullMap)}<span class="ms-btn__label${narrow ? " ms-sr-only" : ""}">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>
-              </section>
+                >${icon(iconExitFullMap)}<span class="ms-btn__label${narrow ? " ms-sr-only" : ""}">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>` })}
             ` : nothing}
           </main>
         </div>

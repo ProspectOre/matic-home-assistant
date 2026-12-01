@@ -1,6 +1,7 @@
 import { type MaticBackend } from "./backend";
 import { notice, type HassProjection, type WorkspaceNotice } from "./contracts";
 import {
+  canPauseMotion,
   canResumeMotion,
   canStartMotion,
   canStopMotion,
@@ -53,9 +54,12 @@ export class RobotMotionController {
     const entityId = projection?.vacuumEntityId;
     const stopping = service === "stop_intelligent_cleaning"
       || (domain === "vacuum" && service === "return_to_base");
+    // Pause and Resume change the motion of a clean already under way and settle like a start.
+    const pausing = domain === "vacuum" && service === "pause";
     const resuming = domain === "vacuum" && service === "send_command" && data.command === "resume";
     if (!projection || !entityId || state.selection.entryId !== projection.entryKey
-      || (stopping ? !canStopMotion(state) : resuming ? !canResumeMotion(state) : !canStartMotion(state))) return;
+      || !(stopping ? canStopMotion(state) : pausing ? canPauseMotion(state)
+        : resuming ? canResumeMotion(state) : canStartMotion(state))) return;
     // HA may keep a room-sequence service call open for the whole run. Stop
     // must be reachable before that call acknowledges, even while the last
     // vacuum state still says docked. A newer Stop owns all subsequent UI
@@ -82,6 +86,12 @@ export class RobotMotionController {
         // and the run's state comes from the robot. Do not show a Starting interval.
         this.#store.dispatch({ type: "result", command: "idle" });
         void this.#callbacks.refreshCatalog();
+        return;
+      }
+      // A Pause or Resume the robot already reported has settled; a later
+      // report settles it as it enters or leaves paused (effects.ts).
+      if ((pausing || resuming) && this.#store.value.activity !== state.activity) {
+        this.#store.dispatch({ type: "result", command: "idle" });
         return;
       }
       this.#store.dispatch({ type: "result", command: settlingCommand });

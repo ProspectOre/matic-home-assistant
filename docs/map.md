@@ -32,8 +32,18 @@ With more than one robot, the menu beside the title switches between them.
 Robots with the same name show their area first, or their device name, or
 their entity ID when nothing else tells them apart.
 
-**Full map** hides the panel and keeps the status, the main action and **Exit
-full map** in a small bar over the map.
+## Now bar
+
+The Now bar shows what the robot is doing and holds **Pause**, **Resume** and
+**Stop**. It sits at the top of the panel on a wide screen and at the top of
+the sheet on a phone, where it stays visible when the sheet is collapsed. The
+panel's own button keeps its place while the robot works and says
+"Stop the current clean first." when it has to wait. Without access, or with
+the robot offline, the Now bar offers no buttons and says why. A plan run that
+Home Assistant ends during a pause can't be resumed, so **Resume** goes away.
+
+**Full map** hides the panel and keeps the Now bar and **Exit full map** in a
+small bar over the map.
 
 ## Map options
 
@@ -56,8 +66,8 @@ On the live map, tap or click the robot, a trail point, a zone or a room for a
 details card; with the map focused, **Enter** shows what is in its middle.
 The card's actions match what the robot is doing:
 
-- **Robot**: its status, the same **Stop** or **Resume cleaning** as the panel,
-  and **Follow the robot**.
+- **Robot**: its status and **Follow the robot**. Pause, Resume and Stop are
+  in the Now bar.
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
   while **Carpet and vents** is on, and **Choose for a clean** while a clean
   can start.

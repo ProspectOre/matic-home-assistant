@@ -22,7 +22,7 @@ const TEMPLATES = {
   v4_brush: "Pinsel {brush}",
   v4_map_scale: "Maßstab {distance}",
   v4_rooms_selected: "Gewählt: {count} Räume",
-  v4_rooms_selected_names: "Räume gewählt: {count} · {rooms}",
+  v4_paused_in_room: "Pausiert in {room}",
   v4_clean_rooms_summary: "{rooms}, danach zurück zum Dock",
   v4_zone_add_point_after: "Punkt nach {number} hinzufügen",
   v4_history_position: "{position} von {count}",
@@ -370,19 +370,16 @@ test("the room summary and selection chip take their rooms and count from placeh
   expect(chip.at(-1).placeholders).toEqual({ count: "3" });
 });
 
-test("@mobile the sheet's status line names the selected rooms beside a paused robot", async ({ page }) => {
-  const gallery = await mountGallery(page, { scenario: "rooms", narrow: true });
-  const names = await selectRooms(page, 2);
-  const list = await joinRooms(page, "en", names);
+test("the Now bar names the room a paused robot holds in from a placeholder", async ({ page }) => {
+  const gallery = await mountGallery(page, { scenario: "paused" });
   await page.evaluate((tag) => {
     const element = document.querySelector(tag);
-    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), activity: "paused" });
+    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), currentArea: "Kitchen" });
   }, GALLERY_TAG);
-  await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).click();
 
-  await expect(gallery.getByRole("complementary", { name: "Cleaning panel" })).toContainText(`Paused · Räume gewählt: 2 · ${list}`);
-  const status = await localizeCalls(page, "v4_rooms_selected_names");
-  expect(status.at(-1).placeholders).toEqual({ count: "2", rooms: list });
+  await expect(gallery.getByRole("region", { name: "Robot status and action" }).locator(".now-title")).toHaveText("Pausiert in Kitchen");
+  const status = await localizeCalls(page, "v4_paused_in_room");
+  expect(status.at(-1).placeholders).toEqual({ room: "Kitchen" });
 });
 
 test("the history list numbers its saved maps from placeholders", async ({ page }) => {

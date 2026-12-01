@@ -1,4 +1,4 @@
-// The status strip after
+// The Now bar after
 // Stop (MS-STATUS-01), details that never restate their title
 // (MS-STATUS-05), the compact sheet under 480 px of height
 // (MS-RESP-01/02/03) and the 320 px inspector at 768 to 1023 px landscape
@@ -23,8 +23,8 @@ const patch = (gallery, change) => gallery.evaluate((element, applied) => {
 }, change);
 
 const strip = (gallery) => ({
-  title: gallery.locator(".status-copy strong"),
-  detail: gallery.locator(".status-copy small"),
+  title: gallery.locator(".now-title"),
+  detail: gallery.locator(".now-detail"),
 });
 
 async function stableSheetHeight(sheet) {
@@ -52,15 +52,14 @@ async function stableSheetHeight(sheet) {
   });
 }
 
-test.describe("status strip (MS-STATUS-01, MS-STATUS-05)", () => {
-  test("Stop accepted reads Stopping at once, with Stop's reason shown on wide", async ({ page }) => {
+test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
+  test("Stop accepted reads Stopping at once, and Stop waits in place", async ({ page }) => {
     const gallery = await stage(page, "stopping-command", { width: 1440, height: 900 });
     await expect(strip(gallery).title).toHaveText("Stopping");
     await expect(strip(gallery).detail).toHaveText("Waiting for the robot");
-    const stop = gallery.locator(".status-strip").getByRole("button", { name: "Stop cleaning", exact: true });
+    const stop = gallery.getByRole("region", { name: "Robot status and action" }).getByRole("button", { name: "Stop cleaning", exact: true });
     await expect(stop).toHaveAttribute("aria-disabled", "true");
-    await expect(gallery.locator("#status-reason")).toBeVisible();
-    await expect(gallery.locator("#status-reason")).not.toHaveText("");
+    await expect(stop).toHaveAccessibleDescription("Stopping");
   });
 
   test("the backend's Stop fence keeps Stopping while the robot still reports cleaning", async ({ page }) => {
@@ -115,7 +114,7 @@ test.describe("status strip (MS-STATUS-01, MS-STATUS-05)", () => {
           await settle();
           element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), batteryPercent: battery });
           await settle();
-          seen.push({ scenario, battery, title: text(".status-copy strong"), detail: text(".status-copy small") });
+          seen.push({ scenario, battery, title: text(".now-title"), detail: text(".now-detail") });
         }
       }
       return seen;

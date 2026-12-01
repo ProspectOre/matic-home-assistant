@@ -57,6 +57,7 @@ export const normalizeBrush = (value: number): number =>
 
 export const initialWorkspaceState = (): WorkspaceState => ({
   lastRun: null,
+  heldRunId: null,
   nextSchedule: null,
   smartStop: null,
   trail: null,
@@ -1100,11 +1101,25 @@ export const heldReasonKey = (state: WorkspaceState): Reason | null =>
       : state.command === "settling" ? { reason: "Waiting for the robot to stop.", reasonKey: "v4_reason_stop" }
         : null;
 
+/**
+ * A plan run the robot was paused in that Home Assistant has since ended, as
+ * when the hold outlasts the plan's completion timeout: the robot may still
+ * report paused, but there is no run left to resume.
+ */
+export const pausedRunEnded = (state: WorkspaceState): boolean =>
+  state.activity === "paused" && state.heldRunId !== null && state.lastRun?.outcome !== "running";
+
 export const canResumeMotion = (state: WorkspaceState): boolean =>
   canEditCoordinates(state)
   && state.command === "idle"
   && state.activity === "paused"
-  && state.resources.entry?.stopSettlePending !== true;
+  && state.resources.entry?.stopSettlePending !== true
+  && !pausedRunEnded(state);
+
+/** Pause holds the clean in place; a Smart Stop already ending it offers Stop now instead. */
+export const canPauseMotion = (state: WorkspaceState): boolean =>
+  state.pageActive && state.host.connected && state.host.administrator && state.host.robotConnected
+  && state.command === "idle" && state.activity === "cleaning" && state.smartStop === null;
 
 export const disabledAction = (
   id: string,
@@ -1142,30 +1157,12 @@ export const canStopMotion = (state: WorkspaceState): boolean =>
   && (state.command === "idle" || state.command === "failed" || state.command === "starting")
   && hasStoppableWork(state);
 
-const stopAction = (state: WorkspaceState): PrimaryAction => {
-  const immediate = state.smartStop !== null;
-  const checking = state.smartStop?.phase === "verifying_completion";
-  const returning = state.smartStop?.phase === "returning_to_dock";
-  const enabled = canStopMotion(state) && !checking && !returning;
-  return {
-    ...(immediate
-      ? { id: "stop-now", label: "Stop now & dock", labelKey: "v4_action_stop_now_dock" }
-      : { id: "stop", label: "Stop", labelKey: "v4_action_stop" }),
-    kind: "danger",
-    enabled,
-    ...(enabled ? {} : checking
-      ? { reason: "Checking the result before docking.", reasonKey: "v4_smart_stop_checking_reason" }
-      : returning
-        ? { reason: "Smart Stop is returning to the dock.", reasonKey: "v4_smart_stop_returning_detail" }
-        : { reason: "Waiting for the robot to stop.", reasonKey: "v4_reason_stop" }),
-  };
-};
-
-/** Motion, account and map decisions stay available without the workflow UI chunk. */
+/**
+ * Motion, account and map decisions stay available without the workflow UI
+ * chunk. Stop, Pause and Resume are the Now bar's (now-bar.ts), never a
+ * screen's primary.
+ */
 export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction | NoButtonAction | null => {
-  if (state.activity !== "paused" && hasStoppableWork(state)) {
-    return stopAction(state);
-  }
   const editingDraft = (state.workflow === "plan" && state.planDraft.dirty)
     || ((state.workflow === "draw" || state.workflow === "areaReview")
       && (state.draw.dirty || state.areaDraft.dirty));
@@ -1183,17 +1180,9 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
   if (state.activity === "stopping" || state.command === "settling") {
     return noButton("stopping");
   }
-  if (state.command === "starting") {
+  // A Pause or Resume in flight is not a start: the space keeps its own action.
+  if (state.command === "starting" && state.activity !== "cleaning" && state.activity !== "paused") {
     return disabledAction("starting", "Starting", "Waiting for the robot to begin.", "v4_action_starting", "v4_reason_starting");
-  }
-  if (state.activity === "paused") {
-    return {
-      id: "resume",
-      label: "Resume cleaning",
-      labelKey: "v4_action_resume",
-      kind: "primary",
-      enabled: canResumeMotion(state),
-    };
   }
   if (!state.host.connected) {
     return noButton("reconnecting");
@@ -1239,12 +1228,6 @@ export const savedMapPosition = (state: WorkspaceState): { readonly date: string
   const index = snapshots.findIndex((snapshot) => snapshot.id === state.selection.historyId);
   return index < 0 ? null : { date: snapshots[index]!.createdAt, position: index + 1, count: snapshots.length };
 };
-
-export const selectStopSecondaryAction = (
-  state: WorkspaceState,
-): PrimaryAction | null => hasStoppableWork(state)
-  && !["stop", "stop-now"].includes(selectGlobalPrimaryAction(state)?.id ?? "")
-  ? stopAction(state) : null;
 
 /** Go to room sits beside Clean when one room is picked and the robot can move. */
 export const selectGoToRoomAction = (state: WorkspaceState): PrimaryAction | null =>

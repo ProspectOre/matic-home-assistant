@@ -35,9 +35,7 @@ test("comparison keeps current robot work visible", () => {
     const comparing = { ...ready, dataMode, comparisonActive: true, coherence: "verifying" };
     for (const [activity, title] of [["starting", "Starting"], ["cleaning", "Cleaning"], ["paused", "Paused"],
       ["returning", "Returning"], ["recharging", "Charging to resume"]]) {
-      const actual = statusCopy({ ...comparing, activity });
-      assert.equal(actual.title, title, `${dataMode} ${activity}`);
-      assert.equal(actual.notable, true, `${dataMode} ${activity}`);
+      assert.equal(statusCopy({ ...comparing, activity }).title, title, `${dataMode} ${activity}`);
     }
     for (const activity of ["idle", "docked", "unknown"]) {
       const active = { ...comparing, activity, resources: { ...comparing.resources, entry: {
@@ -53,7 +51,7 @@ test("comparison keeps current robot work visible", () => {
 });
 
 test("shouldToast skips a notice that repeats the status line", () => {
-  const status = { title: "Robot offline", detail: "Reconnect it to clean.", icon: "", notable: true };
+  const status = { title: "Robot offline", detail: "Reconnect it to clean." };
   const notice = (tone, fallback) => ({ tone, key: "v4_notice_sample", fallback });
   // The shell passes the notice's translated text; untranslated, that is its fallback.
   const toasts = (tone, fallback, slotVisible, text = fallback) => shouldToast(notice(tone, fallback), status, slotVisible, text);
@@ -72,14 +70,14 @@ test("shouldToast skips a notice that repeats the status line", () => {
   assert.equal(toasts("warning", "Plan changed", false, "Robot offline"), false);
 });
 
-test("mapOffsets lifts the toast above the sheet, the Draw dock or the Full map HUD", () => {
-  const hud = "calc(var(--ms-control-lg) + 3 * var(--ms-space-3))";
-  const aboveHud = (extra) => `--ms-toast-offset:calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${extra})`;
+test("mapOffsets lifts the toast above the sheet, the Draw dock or the Full map pill", () => {
+  const pill = "calc(var(--ms-control-lg) + 3 * var(--ms-space-3))";
+  const abovePill = (extra) => `--ms-toast-offset:calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${extra})`;
   // fullMap, narrow, draw, sheet height
   assert.deepEqual(mapOffsets(false, true, false, 240), ["--map-sheet-offset:240px", "--ms-toast-offset:calc(240px + var(--ms-space-2))"]);
   assert.deepEqual(mapOffsets(false, false, false, 240), ["--map-sheet-offset:0px", "--ms-toast-offset:4.75rem"]);
   assert.deepEqual(mapOffsets(false, false, true, 240), ["--map-sheet-offset:0px", "--ms-toast-offset:5.25rem"]);
-  assert.deepEqual(mapOffsets(true, true, true, 240), [`--map-sheet-offset:${hud}`, aboveHud("52px")]);
-  assert.deepEqual(mapOffsets(true, false, true, 240), [`--map-sheet-offset:${hud}`, aboveHud("5.25rem")]);
-  assert.deepEqual(mapOffsets(true, false, false, 240), [`--map-sheet-offset:${hud}`, aboveHud("0px")]);
+  assert.deepEqual(mapOffsets(true, true, true, 240), [`--map-sheet-offset:${pill}`, abovePill("52px")]);
+  assert.deepEqual(mapOffsets(true, false, true, 240), [`--map-sheet-offset:${pill}`, abovePill("5.25rem")]);
+  assert.deepEqual(mapOffsets(true, false, false, 240), [`--map-sheet-offset:${pill}`, abovePill("0px")]);
 });

@@ -644,7 +644,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
     case "full-map":
       return { ...state, fullMap: true };
     case "full-map-cleaning":
-      // Full map while the robot works: Stop stays in the HUD.
+      // Full map while the robot works: Stop stays in the Now bar's pill.
       return { ...state, activity: "cleaning", fullMap: true };
     case "full-map-locating":
       return { ...createGalleryState("transition"), fullMap: true };
@@ -741,7 +741,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       };
     }
     case "home-shortcut-running": {
-      // A pinned plan's run is under way: Stop holds the bar, shortcuts wait.
+      // A pinned plan's run is under way: Stop is in the Now bar, shortcuts wait.
       const pinned = createGalleryState("home-shortcuts");
       return { ...pinned, activity: "cleaning", currentArea: "Kitchen", resources: { ...pinned.resources, entry: { ...syntheticEntry(), planRunning: true } } };
     }

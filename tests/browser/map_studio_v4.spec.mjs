@@ -693,12 +693,12 @@ test.describe("Map Studio v0.4 foundation", () => {
   // MS-KEY-01: a control that leaves while focused hands focus to the heading,
   // or in Full map, where no heading shows, to the control that leaves it.
   for (const [layout, setup, target] of [
-    ["the status strip", async () => {}, ".panel-heading h2"],
-    ["the phone action bar", async (page, gallery) => {
+    ["the Now bar", async () => {}, ".panel-heading h2"],
+    ["the phone's Now bar", async (page, gallery) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await gallery.evaluate((element) => { element.narrow = true; });
     }, ".panel-heading h2"],
-    ["the Full map HUD", async (page, gallery) => {
+    ["the Full map pill", async (page, gallery) => {
       await gallery.evaluate((element) => {
         element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), fullMap: true });
       });
@@ -2431,8 +2431,8 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("a limited map while idle says so and offers one Try again that rechecks", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
-    await expect(gallery.locator(".status-copy strong")).toHaveText("Map limited");
-    await expect(gallery.locator(".status-copy small")).toHaveText("Cleaning can't start");
+    await expect(gallery.locator(".now-title")).toHaveText("Map limited");
+    await expect(gallery.locator(".now-detail")).toHaveText("Cleaning can't start");
     await expect(gallery.locator("#home-reason")).toContainText("Home Assistant can show this map but can't confirm it well enough to start cleaning.");
     // The cards stay, demoted.
     await expect(gallery.locator('.quick-actions .ms-row[aria-disabled="true"]')).toHaveCount(4);
@@ -2455,7 +2455,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         resources: { ...state.resources, catalog: { ...state.resources.catalog, status: "loading" } },
       });
     });
-    await expect(gallery.locator(".status-copy small")).toHaveText("Cleaning can't start");
+    await expect(gallery.locator(".now-detail")).toHaveText("Cleaning can't start");
     await expect(retry).not.toHaveAttribute("aria-disabled", "true");
 
     // While the user's recheck runs the button stays, disabled, and the strip says so.
@@ -2463,7 +2463,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), rechecking: true });
     });
     await expect(retry).toHaveAttribute("aria-disabled", "true");
-    await expect(gallery.locator(".status-copy small")).toHaveText("Checking again");
+    await expect(gallery.locator(".now-detail")).toHaveText("Checking again");
     await retry.dispatchEvent("click");
     expect(await page.evaluate((tag) => document.querySelector(tag).__actions.length, GALLERY_TAG)).toBe(1);
   });
@@ -2471,31 +2471,31 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("distinguishes setup, robot problems and unavailable maps from localization", async ({ page }) => {
     // These rows have no footer button; the strip says the state.
     const gallery = await loadGallery(page, { scenario: "empty" });
-    await expect(gallery.locator(".status-copy strong")).toHaveText("No robot");
+    await expect(gallery.locator(".now-title")).toHaveText("No robot");
     await expect(gallery.locator(".action-bar")).not.toContainText("Check the integration");
     await page.evaluate((tag) => document.querySelector(tag).setScenario("problem"), GALLERY_TAG);
-    await expect(gallery.locator(".status-copy strong")).toHaveText("Needs attention");
+    await expect(gallery.locator(".now-title")).toHaveText("Needs attention");
     // No footer button, so no footer at all.
     await expect(gallery.locator(".action-bar button")).toHaveCount(0);
     await page.evaluate((tag) => document.querySelector(tag).setScenario("unsupported"), GALLERY_TAG);
     await expect(gallery.locator(".action-bar button")).toHaveCount(0);
-    await expect(gallery.locator(".status-copy strong")).toHaveText("Map unavailable");
-    await expect(gallery.locator(".status-copy small")).toContainText("Home Assistant can't show the map right now, so cleaning can't start.");
+    await expect(gallery.locator(".now-title")).toHaveText("Map unavailable");
+    await expect(gallery.locator(".now-detail")).toContainText("Home Assistant can't show the map right now, so cleaning can't start.");
 
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, coherence: "unavailable", map: { ...state.map, available: false } });
     });
-    await expect(gallery.locator(".status-copy strong")).toHaveText("Map unavailable");
-    await expect(gallery.locator(".status-copy small")).toContainText("Home Assistant can't show the map right now, so cleaning can't start.");
-    await expect(gallery.locator(".status-copy strong")).not.toHaveText("Locating");
+    await expect(gallery.locator(".now-title")).toHaveText("Map unavailable");
+    await expect(gallery.locator(".now-detail")).toContainText("Home Assistant can't show the map right now, so cleaning can't start.");
+    await expect(gallery.locator(".now-title")).not.toHaveText("Locating");
 
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, activity: "cleaning", coherence: "unavailable" });
     });
-    await expect(gallery.locator(".status-copy strong")).toHaveText("Cleaning");
-    await expect(gallery.locator(".status-copy small")).toHaveText("Live map unavailable");
+    await expect(gallery.locator(".now-title")).toHaveText("Cleaning");
+    await expect(gallery.locator(".now-detail")).toHaveText("Live map unavailable");
     await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true }).first()).toBeEnabled();
   });
   for (const retained of [false, true]) {
@@ -2567,10 +2567,10 @@ test.describe("Map Studio v0.4 foundation", () => {
         gallery.replaceWorkspaceState(window.__pausedMapState);
       }, GALLERY_TAG);
       await expect(page.locator(GALLERY_TAG).locator(".scene-window")).toBeVisible();
-      // The status strip carries locating; the saved-map branch also has its dated notice.
+      // The Now bar carries locating; the saved-map branch also has its dated notice.
       const visibleGallery = page.locator(GALLERY_TAG);
       await expect(visibleGallery.locator(".map-message")).toHaveCount(0);
-      await expect(visibleGallery.locator(".status-copy strong")).toHaveText("Locating");
+      await expect(visibleGallery.locator(".now-title")).toHaveText("Locating");
       if (!retained) {
         await expect(visibleGallery.locator("[data-notice-slot]")).toContainText("Showing the saved map from");
         // The shell's polite live region has no role or name, so the class is the only handle.
@@ -2641,7 +2641,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // The catalog failure leaves coherence degraded, so the workspace, not a
     // notice, says the map is limited; the row has no footer button.
     await expect(page.locator(GALLERY_TAG).getByRole("heading", { name: "Map is read only" })).toBeVisible();
-    await expect(page.locator(GALLERY_TAG).locator(".status-copy strong")).toHaveText("Map limited");
+    await expect(page.locator(GALLERY_TAG).locator(".now-title")).toHaveText("Map limited");
     await expect(page.locator(GALLERY_TAG).getByRole("button", { name: "Finding the map" })).toHaveCount(0);
   });
 
@@ -4908,7 +4908,7 @@ test.describe("Map Studio v0.4 foundation", () => {
           enabled: action.enabled,
           reason: action.reason,
           reasonKey: action.reasonKey,
-          stopOffered: module.selectStopSecondaryAction(state) !== null,
+          stopOffered: module.selectNowActions(state).some(({ id }) => id === "stop" || id === "stop-now"),
         };
       };
       const roomState = buildState("rooms");
@@ -5392,7 +5392,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const inspector = gallery.locator(".inspector");
     await expect(inspector.getByRole("button", { name: "Back to all tasks" })).toBeVisible();
     await expect(inspector.getByRole("button", { name: "Back to all tasks" })).toHaveText("All tasks");
-    const stop = inspector.locator(".status-strip").getByRole("button", { name: "Stop cleaning" });
+    const stop = inspector.locator(".now-bar").getByRole("button", { name: "Stop cleaning" });
     await expect(stop).toBeVisible();
     await expect(stop).toHaveText("Stop");
     await expect(inspector.locator(".action-bar").getByRole("button", { name: /Stop/ })).toHaveCount(0);
@@ -5979,8 +5979,8 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("keeps Stop reachable while paused and strips transition expanded map to safety controls @safety", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "paused" });
     await gallery.getByRole("button", { name: "Full map", exact: true }).click();
-    await expect(gallery.getByRole("button", { name: "Resume cleaning" })).toBeVisible();
-    await expect(gallery.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
+    await expect(gallery.locator(".now-pill").getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+    await expect(gallery.locator(".now-pill").getByRole("button", { name: "Stop cleaning" })).toBeVisible();
 
     await page.evaluate((tag) => {
       const module = window.__galleryModule;
@@ -5993,7 +5993,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
     await expect(gallery.locator(".map-tools button")).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Exit full map", exact: true })).toBeVisible();
-    await expect(gallery.locator(".full-map-hud")).toContainText("Locating");
+    await expect(gallery.locator(".now-pill")).toContainText("Locating");
     // The canvas card stays while Locating.
     await expect(gallery.locator(".map-message")).toContainText("Locating");
   });
@@ -6353,7 +6353,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       };
       // Walk up to the first ancestor that actually paints a background, so
       // text that sits directly on a surface (.action-reason, .action-summary,
-      // .sheet-status) is measured against what it is really drawn over.
+      // .now-detail) is measured against what it is really drawn over.
       const painted = (element) => {
         let node = element.closest("button, select") ?? element.parentElement;
         while (node && node !== document.body) {
@@ -6397,7 +6397,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await gallery.evaluate((element) => element.setScenario("draw"));
       await expectContrast(".draw-hint");
       await gallery.evaluate((element) => { element.narrow = true; element.setScenario("rooms"); });
-      await expectContrast(".sheet-status");
+      await expectContrast(".sheet-grip .now-detail");
       await gallery.evaluate((element) => { element.narrow = false; });
     };
 
@@ -6669,13 +6669,13 @@ test.describe("Map Studio v0.4 foundation", () => {
       };
       return {
         activity: projection.activity,
-        action: module.selectPrimaryAction(state),
+        now: module.selectNowActions(state),
         canStart: module.canStartMotion(state),
       };
     });
     expect(result).toEqual({
       activity: "recharging",
-      action: { id: "stop", label: "Stop", labelKey: "v4_action_stop", kind: "danger", enabled: true },
+      now: [{ id: "stop", enabled: true }],
       canStart: false,
     });
 
@@ -8029,7 +8029,7 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
     await reach(gallery.locator(".action-bar").getByRole("button", { name: "Clean 2 rooms" }), "Clean rooms");
 
     await gallery.evaluate((element) => element.setScenario("cleaning"));
-    await reach(gallery.locator(".action-bar").getByRole("button", { name: "Stop cleaning" }), "Stop");
+    await reach(gallery.locator(".now-bar").getByRole("button", { name: "Stop cleaning" }), "Stop");
 
     await gallery.evaluate((element) => element.setScenario("draw"));
     const tools = gallery.locator(".sheet-tools .draw-tools button");
@@ -8234,8 +8234,8 @@ for (const activity of ["docked", "idle"]) {
         document.querySelector(tag).replaceWorkspaceState({ ...state, activity,
           managedLock: true, resources: { ...state.resources, entry: { ...state.resources.entry, planRunning: !lockOnly, runnerLocked: lockOnly } } });
       }, { tag: GALLERY_TAG, activity, lockOnly });
-      await expect(gallery.locator(".status-copy strong")).toHaveText("Run in progress");
-      await expect(gallery.locator(".status-copy small")).toHaveText(activity === "docked"
+      await expect(gallery.locator(".now-title")).toHaveText("Run in progress");
+      await expect(gallery.locator(".now-detail")).toHaveText(activity === "docked"
         ? "Robot docked; the clean has not finished." : "Waiting for the clean to continue or finish.");
       await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true }).first()).toBeEnabled();
     });
@@ -10285,16 +10285,16 @@ test.describe("plan shell", () => {
     expect((await snapshot(page)).planView).toBe("edit");
   });
 
-  test("while the robot works, Edit keeps Cancel beside Stop on a phone and says when it can save on wide", async ({ page }) => {
-    let gallery = await narrow(page, "plan-dirty");
-    await patch(page, { activity: "cleaning" });
-    await expect(gallery.locator(".mobile-sheet > .action-bar").getByRole("button")).toHaveText(["Cancel", "Stop"]);
-    gallery = await wide(page, "plan-dirty");
-    await patch(page, { activity: "cleaning" });
-    const bar = gallery.locator(".workflow > .action-bar");
-    await expect(bar.getByRole("button")).toHaveText(["Cancel"]);
-    await expect(bar).toContainText("You can save when the robot finishes.");
-    await expect(gallery.locator(".status-strip").getByRole("button", { name: "Stop cleaning" })).toBeVisible();
+  // Saving a plan moves no robot, so the robot's work does not hold it.
+  test("while the robot works, Edit keeps Cancel and Save, and Stop stays in the Now bar", async ({ page }) => {
+    for (const [open, selector] of [[narrow, ".mobile-sheet > .action-bar"], [wide, ".workflow > .action-bar"]]) {
+      const gallery = await open(page, "plan-dirty");
+      await patch(page, { activity: "cleaning" });
+      const bar = gallery.locator(selector);
+      await expect(bar.getByRole("button")).toHaveText(["Cancel", "Save"]);
+      await expect(bar.getByRole("button", { name: "Save", exact: true })).not.toHaveAttribute("aria-disabled", "true");
+      await expect(gallery.locator(".now-bar").getByRole("button", { name: "Stop cleaning" })).toBeVisible();
+    }
   });
 
   test("Run plan is named for its plan", async ({ page }) => {
@@ -10625,7 +10625,9 @@ test.describe("Map Studio accessibility baselines", () => {
     expect(await scroller("rooms-empty", 360, 480, "body"), "rooms-empty body on a small phone").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "region", named: true });
     expect(await scroller("plans", 360, 480, "body"), "plans body on a small phone").toEqual({ overflows: true, focusableChild: true, tabindex: null, role: "region", named: true });
     expect(await scroller("access", 1440, 900, "body"), "access body on a desktop").toEqual({ overflows: false, focusableChild: false, tabindex: null, role: "region", named: true });
-    expect(await scroller("paused", 360, 480, "top"), "paused pinned top on a small phone").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "group", named: true });
+    // The Now bar holds the robot's status, so a start in flight is the
+    // pinned top that still overflows a small phone.
+    expect(await scroller("starting-command", 360, 480, "top"), "starting pinned top on a small phone").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "group", named: true });
     expect(await scroller("ready", 360, 480, "top"), "ready pinned top on a small phone").toEqual({ overflows: false, focusableChild: false, tabindex: null, role: null, named: false });
   });
 
@@ -10649,7 +10651,7 @@ test.describe("Map Studio accessibility baselines", () => {
   // The pinned top is re-checked when its content changes: a notice brings a
   // Close button, so it stops being a tab stop until the notice goes.
   test("the pinned top is a tab stop only while no notice gives it a control @mobile", async ({ page }) => {
-    const { gallery, heading } = await openScroller(page, "paused", 360, 480);
+    const { gallery, heading } = await openScroller(page, "starting-command", 360, 480);
     const notice = (value) => gallery.locator("matic-map-shell-v4").evaluate((shell, next) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
       detail: { type: "set-notice", notice: next }, bubbles: true, composed: true,
     })), value);

@@ -17,7 +17,7 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   const census = await page.evaluate(() => {
     const a = window.__uxAudit;
     const wf = a.shell().shadowRoot.querySelector("matic-plans-space-v4");
-    const regions = [wf.shadowRoot, a.shell().shadowRoot.querySelector(".panel-heading"), a.shell().shadowRoot.querySelector(".action-bar"), a.shell().shadowRoot.querySelector(".sheet-grip, .status-strip")].filter(Boolean);
+    const regions = [wf.shadowRoot, a.shell().shadowRoot.querySelector(".panel-heading"), a.shell().shadowRoot.querySelector(".action-bar"), a.shell().shadowRoot.querySelector(".sheet-grip, .now-bar")].filter(Boolean);
     const pairs = new Map();
     const sizes = new Map();
     const weights = new Map();

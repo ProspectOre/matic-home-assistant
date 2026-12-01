@@ -1,5 +1,5 @@
 // The notice toast: it leaves out what the status line already says and
-// clears the Full map HUD.
+// clears the Full map pill.
 import { expect, test } from "@playwright/test";
 
 import { GALLERY_TAG, loadGallery as mountGallery } from "./map_studio_v4_gallery.mjs";
@@ -31,14 +31,14 @@ test("a notice that repeats the dated status detail stays out of the toast", asy
   }, GALLERY_TAG);
   await galleryIntent(page, { type: "enter-full-map" });
   const hud = gallery.getByRole("region", { name: "Robot status and action" });
-  const detail = await hud.locator(".hud-copy small").innerText();
+  const detail = await hud.locator(".now-detail").innerText();
   expect(detail).toMatch(/\d.* · /u);
   await setGalleryNotice(page, sampleNotice("info", detail));
   await expect(gallery.locator("[data-notice-slot]")).toContainText(detail);
   await expect(gallery.locator("[data-notice-toast]")).toBeHidden();
 });
 
-test("@mobile the full-map toast clears the HUD above a bottom safe-area inset", async ({ page }) => {
+test("@mobile the full-map toast clears the pill above a bottom safe-area inset", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
   await page.evaluate(() => document.documentElement.style.setProperty("--safe-area-inset-bottom", "120px"));
   await galleryIntent(page, { type: "enter-full-map" });

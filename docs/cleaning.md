@@ -104,8 +104,8 @@ clean; **Settings for {room}** changes one room, including its
 has work due, **Use room schedules** is on and the clean includes it; turn it
 off to use only your settings ([room schedules](room-schedules.md#one-time-room-cleans)).
 The line above the button lists the rooms in order, then "back to the dock",
-and says when the clean needs more than one part. Use the cleaning controls to
-pause, resume or stop.
+and says when the clean needs more than one part. Pause, Resume and Stop are in
+the [Now bar](map.md#now-bar).
 
 Home Assistant Areas map to rooms by exact name or unique alias; set other
 matches in the vacuum entity's cleaning-area settings. Room names must be unique.

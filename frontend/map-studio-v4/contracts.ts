@@ -419,6 +419,8 @@ export interface PhotoMarks {
 export interface ReportedState {
   readonly deepMop: RobotSetting | null;
   readonly lastRun: ManagedRunSummary | null;
+  /** The plan run the robot paused in, kept while it stays paused so an ending run shows (`pausedRunEnded`). */
+  readonly heldRunId: string | null;
   readonly nextSchedule: ScheduledRun | null;
   readonly smartStop: SmartStopStatus | null;
   /** The robot trail drawn on the map: the run in progress (`live`) or one from Cleaning history. */

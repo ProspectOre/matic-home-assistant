@@ -153,6 +153,8 @@ font: var(--ms-t-meta);
    theme; it sits at the end edge and moves to the start edge under RTL. */
 .ms-select { appearance: none; padding-inline-end: 2rem; background-image: conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0); background-repeat: no-repeat; background-size: 0.625rem 0.625rem; background-position: calc(100% - var(--ms-space-3)) 50%; text-overflow: ellipsis; }
 .ms-select:dir(rtl) { background-position: var(--ms-space-3) 50%; }
+/* After every font shorthand, which would reset it. */
+.ms-num { font-variant-numeric: tabular-nums; }
 @media (forced-colors: active) {
 .ms-btn, .ms-row, .ms-chip, .ms-surface, .ms-modal, .ms-segmented, .ms-field > input, .ms-select { border-color: ButtonBorder; }
 /* Forced colours drop the gradient chevron, so the select draws its own arrow

@@ -584,9 +584,14 @@ export class EffectController {
       robotRun: projection.robotRun,
       deepMop: projection.deepMop,
       lastRun: projection.lastRun ?? null,
+      heldRunId: projection.activity !== "paused" ? null
+        : projection.lastRun?.outcome === "running" ? projection.lastRun.runId : this.#store.value.heldRunId,
       nextSchedule: projection.nextSchedule ?? null,
       smartStop: projection.smartStop ?? null,
       ...(projection.smartStop && !previousSmartStop && this.#store.value.command === "settling"
+        ? { command: "idle" as const } : {}),
+      // A Pause or Resume settles once the robot enters or leaves paused.
+      ...(this.#store.value.command === "starting" && (projection.activity === "paused") !== (this.#store.value.activity === "paused")
         ? { command: "idle" as const } : {}),
       robotLabel: projection.robotLabel,
       robots: projection.robots,
@@ -786,7 +791,7 @@ export class EffectController {
     // Do not advertise Stop from the old session's operational projection.
     // A fresh authenticated read or HA identity change restores that owner.
     this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null,
-      lastRun: null, homePins: initialWorkspaceState().homePins });
+      lastRun: null, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
 
   #bindBackendAccess(): void {
@@ -988,6 +993,9 @@ export class EffectController {
         });
         return;
       }
+      case "pause":
+        await this.#motion.dispatch("vacuum", "pause", {});
+        return;
       case "resume":
         await this.#motion.dispatch("vacuum", "send_command", { command: "resume" });
         return;

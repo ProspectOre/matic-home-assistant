@@ -552,12 +552,12 @@ def test_one_switch_row_one_select_one_segmented() -> None:
         assert ".ms-switch-row" not in sources[startup], startup
 
 
-def test_tabular_numbers_load_with_the_plan_views() -> None:
-    """Only the lazy plan views render .ms-num, so startup styles do not carry it."""
+def test_tabular_numbers_are_one_shared_control_style() -> None:
+    """The Now bar renders .ms-num at startup, so the shared controls carry it once."""
     sources = _studio_sources()
-    assert ".ms-num {" in sources["plan-views.ts"]
-    for startup in ("tokens.ts", "controls.ts", "shell-styles.ts"):
-        assert ".ms-num {" not in sources[startup], startup
+    assert ".ms-num {" in sources["controls.ts"]
+    for other in ("tokens.ts", "shell-styles.ts", "plan-views.ts"):
+        assert ".ms-num {" not in sources[other], other
 
 
 def test_the_shell_root_renders_one_dialog() -> None:

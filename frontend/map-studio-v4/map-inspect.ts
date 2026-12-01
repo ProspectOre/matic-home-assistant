@@ -10,7 +10,7 @@ import { trailVisible } from "./renderer-overlays";
 import type { TrailPoint } from "./run-history-data";
 import { backingLinks } from "./trail-path";
 import { statusCopy } from "./shell-presentation";
-import { canFollowRobot, canSelectRooms, canShowExactPose, selectGlobalPrimaryAction } from "./state";
+import { canFollowRobot, canSelectRooms, canShowExactPose } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -136,8 +136,6 @@ interface InspectContext {
   readonly localize: Localize | undefined;
   readonly dates: DateFormat | undefined;
   readonly intent: (intent: WorkspaceIntent) => void;
-  /** Sends a workspace action by id, as the sheet's buttons do. */
-  readonly action: (id: string) => void;
   readonly inspect: (inspected: Inspected) => void;
   readonly close: () => void;
 }
@@ -231,17 +229,11 @@ const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { k
   };
 };
 
-// The robot's own actions are the sheet's: Stop, Stop now & dock, or Resume.
-const ROBOT_ACTIONS = new Set(["stop", "stop-now", "resume"]);
-
+// Stop, Pause and Resume are the Now bar's; the card offers only Follow.
 const robotDetails = (context: InspectContext): Details => {
-  const { state, t, localize, dates, intent, action } = context;
+  const { state, t, localize, dates, intent } = context;
   const status = statusCopy(state, localize, dates);
-  const primary = selectGlobalPrimaryAction(state);
   const actions: TemplateResult[] = [];
-  if (primary && "label" in primary && ROBOT_ACTIONS.has(primary.id)) {
-    actions.push(button(primary.labelKey ? t(primary.labelKey, primary.label) : primary.label, () => action(primary.id), !primary.enabled));
-  }
   if (state.followMode === "off" && canFollowRobot(state, "follow")) {
     actions.push(button(t("v4_inspect_follow", "Follow the robot"), () => intent({ type: "set-follow-mode", mode: "follow" })));
   }

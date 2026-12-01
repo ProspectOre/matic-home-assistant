@@ -26,9 +26,9 @@ test.describe("History", () => {
   test("the strip and the chip date the saved map and give its position; the map loses its colour", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history", viewport: { width: 1024, height: 768 } });
     const date = await formatted(page, SAVED_ONE);
-    const strip = gallery.locator(".status-strip");
-    await expect(strip.locator("strong")).toHaveText("Saved map");
-    await expect(strip.locator("small")).toHaveText(`${date} · 1 of 1`);
+    const strip = gallery.locator(".now-bar");
+    await expect(strip.locator(".now-title")).toHaveText("Saved map");
+    await expect(strip.locator(".now-detail")).toHaveText(`${date} · 1 of 1`);
     const chip = chipOf(gallery);
     await expect(chip).toBeVisible();
     await expect(chip).toContainText("Saved map");
@@ -121,7 +121,7 @@ test.describe("History", () => {
     await gallery.evaluate((element, applied) => { element.dates = applied; }, dates);
     const date = await formatted(page, SAVED_ONE, dates);
     expect(date).not.toBe(await formatted(page, SAVED_ONE));
-    await expect(gallery.locator(".status-strip small")).toHaveText(`${date} · 1 of 1`);
+    await expect(gallery.locator(".now-detail")).toHaveText(`${date} · 1 of 1`);
     await expect(chipOf(gallery)).toContainText(`${date} · 1 of 1`);
     await expectScreenReaderCopy(chipOf(gallery).getByText(`Saved map, read only, ${date}, 1 of 1`, { exact: true }));
     await expect(panelOf(gallery).locator(".snapshot span").first()).toHaveText(date);

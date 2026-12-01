@@ -19,7 +19,7 @@ import "./rooms-view";
 // Home's chunk: Rooms, and the pieces of Home the shell renders, which load
 // with a shortcut, a clean's queue or Rooms.
 export * from "./space-shell";
-export { roomTapAnnouncement, roomsGripLine, roomsSummary } from "./rooms-view";
+export { roomTapAnnouncement, roomsSummary } from "./rooms-view";
 export { homeShortcuts } from "./home-shortcuts";
 
 export const queueControls = ({ state, roomId, localize, dates, setRoom, currentState, dispatch, retry }: {

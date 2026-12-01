@@ -9,6 +9,7 @@ import {
   canStartMotion,
   disabledAction,
   draftForPlan,
+  hasStoppableWork,
   heldReasonKey,
   isLegacyPlanReduction,
   noButton,
@@ -20,6 +21,10 @@ type Reason = { readonly reason: string; readonly reasonKey: string };
 const PLAN_SAVING: Reason = { reason: "Waiting for Home Assistant to save the plan.", reasonKey: "v4_reason_plan_saving" };
 
 const motionBlockReason = (state: WorkspaceState): Reason => {
+  // Stop is the Now bar's; the space keeps its action and says what frees it.
+  if (hasStoppableWork(state) && state.command !== "settling" && state.resources.entry?.stopSettlePending !== true) {
+    return { reason: "Stop the current clean first.", reasonKey: "v4_reason_stop_clean_first" };
+  }
   if (!canEditCoordinates(state)) {
     return { reason: "Waiting for the map to be ready.", reasonKey: "v4_reason_clean_rooms_verification" };
   }
@@ -223,9 +228,8 @@ const named = (t: Translate, key: string, fallback: string, values?: Readonly<Re
 };
 
 /**
- * A disabled action's reason, and in the action bar the link that opens the
- * room it names. The HUD's reason is visually hidden, so a link
- * there would be a focus stop no one sees.
+ * A disabled action's reason, and under the primary the link that opens the
+ * room it names.
  */
 export const actionReason = (t: Translate, action: PrimaryAction, link: boolean, emit: (intent: WorkspaceIntent) => void) => {
   const jump = link ? action.jump : undefined;

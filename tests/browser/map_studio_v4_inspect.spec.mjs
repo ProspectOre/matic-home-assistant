@@ -138,11 +138,12 @@ test("a trail point shows the robot's time, steps along the path, and the key na
   await page.screenshot({ path: test.info().outputPath("trail-point.png") });
 });
 
-test("while the robot cleans, its card offers the panel's Stop", async ({ page }) => {
+test("while the robot cleans, Stop stays in the Now bar, not on its card", async ({ page }) => {
   const panel = await mount(page, { initialRobotStates: CLEANING });
   await tap(page, panel, 1.35, 1.1);
   await expect(card(panel).getByRole("heading", { name: "Robot" })).toBeVisible();
-  await expect(card(panel).getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await expect(card(panel).getByRole("button", { name: /Stop/ })).toHaveCount(0);
+  await expect(panel.getByRole("region", { name: "Robot status and action" }).getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
   // A Choose for a clean would have nothing to start while the robot works.
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();

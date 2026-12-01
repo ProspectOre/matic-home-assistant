@@ -272,11 +272,13 @@ test.describe("home by state", () => {
     });
   }
 
-  test("a busy robot puts Stop in the bar on a phone and in the strip on a desk", async ({ page }) => {
+  test("a busy robot puts Stop in the Now bar on a phone and on a desk", async ({ page }) => {
+    const now = (gallery) => gallery.getByRole("region", { name: "Robot status and action" });
     const narrow = await loadGallery(page, { scenario: "cleaning", narrow: true });
-    await expect(narrow.locator(".action-bar").getByRole("button", { name: "Stop cleaning" })).toBeVisible();
+    await expect(now(narrow).getByRole("button", { name: "Stop cleaning" })).toBeVisible();
+    await expect(narrow.locator(".action-bar").getByRole("button", { name: "Stop cleaning" })).toHaveCount(0);
     const wide = await loadGallery(page, { scenario: "cleaning", viewport: { width: 1024, height: 768 } });
-    await expect(wide.locator(".status-strip").getByRole("button", { name: "Stop cleaning" })).toBeVisible();
+    await expect(now(wide).getByRole("button", { name: "Stop cleaning" })).toBeVisible();
     await expect(panelOf(wide).locator(".action-bar")).toHaveCount(0);
   });
 
@@ -284,7 +286,7 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "paused" });
     await expect(gallery.getByRole("heading", { name: "The robot is busy", level: 2 })).toBeVisible();
     await expect(homeReason(gallery)).toHaveText("Resume or stop this clean before starting a new one.");
-    await expect(gallery.getByRole("button", { name: "Resume cleaning" })).toBeVisible();
+    await expect(gallery.getByRole("region", { name: "Robot status and action" }).getByRole("button", { name: "Resume", exact: true })).toBeVisible();
     await expect(planCard(gallery)).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -1381,7 +1383,8 @@ test.describe("the Rooms view: RTL and forced colors", () => {
       ["cleaning", "Stop cleaning", { width: 390, height: 844 }],
     ]) {
       const gallery = await loadGallery(page, { scenario, narrow: viewport.width < 600, viewport });
-      const button = gallery.locator(".action-bar").getByRole("button", { name, exact: true });
+      // The primary is in the action bar; Stop is in the Now bar.
+      const button = gallery.locator(name === "Stop cleaning" ? ".now-bar" : ".action-bar").getByRole("button", { name, exact: true });
       await expect(button).toBeVisible();
       await expect(button).toHaveCSS("forced-color-adjust", "none");
       expect(await lightShare(button)).toBeLessThan(0.6);
@@ -1492,11 +1495,13 @@ test.describe("map parity and announcements", () => {
     await expect(gallery.locator(".action-summary")).toBeHidden();
   });
 
-  test("@mobile the grip names the selected rooms at peek", async ({ page }) => {
+  test("@mobile peek holds the Now bar and the count on the primary", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms", narrow: true });
     await patchState(gallery, twoRooms(await snapshot(page)));
     await panelOf(gallery).getByRole("button", { name: "Collapse panel", exact: true }).click();
-    await expect(gallery.locator(".sheet-status")).toHaveText("2 selected · Kitchen and Living room");
+    const grip = gallery.locator(".sheet-grip");
+    await expect(grip.getByRole("region", { name: "Robot status and action" })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Clean 2 rooms", exact: true })).toBeVisible();
   });
 
   test("the chip keeps the count but drops Clear while the selection is held (R17, Task 6 ruling)", async ({ page }) => {

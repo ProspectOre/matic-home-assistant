@@ -98,31 +98,13 @@ export const shellStyles = [tokens, base, controls, css`
       background: var(--ms-local);
     }
 
-    .status-strip {
-      display: grid;
-      grid-template-columns: var(--ms-control-sm) minmax(0, 1fr) auto;
-      gap: var(--ms-space-3);
-      align-items: center;
-      padding: var(--ms-space-3) var(--ms-space-4);
-      border-block-end: 1px solid var(--ms-line);
-    }
-
-    .status-icon {
-      display: grid;
-      place-items: center;
-      inline-size: var(--ms-control-sm);
-      block-size: var(--ms-control-sm);
-      border-radius: 50%;
-      color: var(--ms-accent);
-      background: color-mix(in srgb, var(--ms-accent) 11%, var(--ms-local));
-    }
-
-    .status-copy { min-inline-size: 0; }
-    .room-estimate { display: block; overflow-wrap: anywhere; }
-    .status-strip strong, .status-strip small { display: block; overflow-wrap: anywhere; }
-    .status-strip strong, .hud-copy strong { font: var(--ms-t-meta); }
-    .status-strip small { margin-block-start: 0.125rem; }
-    .status-strip .action-reason { grid-column: 1 / -1; text-align: start; }
+    /* The Now bar: the inspector's head, the top of the phone sheet and the Full map pill. */
+    .now-bar { display: flex; flex: 1; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
+    .now-copy { flex: 1 1 8rem; min-inline-size: 0; }
+    .now-title, .now-detail { display: block; overflow-wrap: anywhere; }
+    .now-title { font: var(--ms-t-head); }
+    .now-bar > .ms-btn { flex: none; }
+    .inspector > .now-bar { flex: none; padding: var(--ms-space-3) var(--ms-space-4); border-block-end: 1px solid var(--ms-line); }
 
     .workflow {
       display: flex;
@@ -203,16 +185,15 @@ export const shellStyles = [tokens, base, controls, css`
     .paired .action-reason { grid-column: 1 / -1; order: 1; }
     .ms-btn--primary[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
 
-    .full-map-hud {
+    .now-pill {
       --ms-local: var(--ms-surface-card);
       position: absolute;
       z-index: 9;
       inset-inline-end: var(--ms-space-3);
       inset-block-end: max(var(--ms-space-3), var(--ms-safe-bottom));
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-auto-flow: column;
-      grid-auto-columns: auto;
+      display: flex;
+      /* One row, content-sized: the status shrinks before anything wraps. */
+      flex-wrap: nowrap;
       gap: var(--ms-space-3);
       align-items: center;
       inline-size: fit-content;
@@ -220,13 +201,11 @@ export const shellStyles = [tokens, base, controls, css`
       padding: var(--ms-space-3);
       background: var(--ms-local);
     }
-    .hud-exit { gap: var(--ms-space-1); }
-    .hud-copy { min-inline-size: 0; }
-    .hud-copy strong, .hud-copy small { display: block; overflow-wrap: anywhere; }
-    .full-map-hud .ms-btn { inline-size: auto; min-inline-size: 5rem; }
+    .now-pill .now-copy { flex: 0 1 auto; }
+    .now-exit { flex: none; gap: var(--ms-space-1); }
 
     .sheet-scrim { display: none; }
-    .sheet-grip, .sheet-tools, .sheet-status { display: none; }
+    .sheet-grip, .sheet-tools { display: none; }
 
     /* Programmatic focus after a workflow change is for assistive tech; a ring on a heading reads as a control. */
     h2[tabindex="-1"]:focus { outline: 0; }
@@ -259,8 +238,7 @@ export const shellStyles = [tokens, base, controls, css`
 
     .narrow .sheet-grip {
       position: relative;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto;
+      display: flex;
       gap: var(--ms-space-1);
       align-items: center;
       min-block-size: var(--ms-control);
@@ -271,7 +249,7 @@ export const shellStyles = [tokens, base, controls, css`
       -webkit-user-select: none;
     }
     .narrow .sheet-grip:active { cursor: grabbing; }
-    /* The step buttons are compact on the grip line but still touch targets:
+    /* The step buttons are compact in the grip but still touch targets:
        full control height (44px) on a phone, not the 36px --sm size. */
     .narrow .sheet-grip .ms-btn--sm { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); }
     .narrow .sheet-handle {
@@ -284,13 +262,6 @@ export const shellStyles = [tokens, base, controls, css`
       background: var(--ms-line-strong);
       transform: translateX(-50%);
     }
-    .narrow .sheet-status {
-      display: block;
-      min-inline-size: 0;
-      font: var(--ms-t-body); font-weight: var(--ms-w-medium);
-      overflow-wrap: anywhere;
-      white-space: normal;
-    }
     .narrow .sheet-tools { display: block; padding-block: var(--ms-space-1) var(--ms-space-2); }
     .sheet-tools > :is(.loading, .problem) { margin-block-end: var(--ms-space-2); }
     .narrow .sheet-panel { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
@@ -301,8 +272,8 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .title { font: var(--ms-t-body); }
     .narrow .ms-select[slot="floor"] { max-inline-size: 7rem; }
     .narrow .app-bar .ms-select { flex: 1 1 auto; min-inline-size: var(--ms-control); max-inline-size: none; }
-    .narrow .full-map-hud { inset-inline-start: var(--ms-space-3); inset-block-end: max(var(--ms-space-3), var(--ms-safe-bottom)); inline-size: auto; max-inline-size: none; }
-    .narrow .hud-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
+    .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
+    .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
     .narrow .workspace.full-map .mobile-sheet { display: none; }
     .narrow .sheet-scrim {
       position: absolute;
@@ -317,7 +288,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .sheet-scrim:focus-visible { outline: 3px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -3px; }
 
     @media (forced-colors: active) {
-      .full-map-hud, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
+      .now-pill, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
       .quick-actions .ms-row--featured:not([aria-disabled="true"]) { border-color: CanvasText; }
       .sheet-handle { background: CanvasText; }
     }
@@ -330,10 +301,19 @@ export const shellStyles = [tokens, base, controls, css`
     .compact .app { grid-template-rows: calc(3rem + var(--ms-safe-top)) minmax(0, 1fr); }
     .compact .mobile-sheet[data-detent="full"] { block-size: 72%; }
     .compact .sheet-grip { display: flex; flex-wrap: wrap; }
-    .compact .sheet-status { flex: 1; }
     .compact .sheet-grip .action-bar { display: contents; }
     .compact .sheet-grip .ms-btn--block { inline-size: auto; min-block-size: var(--ms-control); }
     .compact .sheet-grip .action-reason { flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* On a short, narrow phone the status takes its own row above the actions,
+       which then fit on one row. */
+    .compact .sheet-grip { container-type: inline-size; row-gap: 0; }
+    .compact .sheet-grip > .now-bar { flex: 1 1 10rem; }
+    @container (max-width: 30rem) {
+      .compact .sheet-grip > .now-bar { flex-basis: 100%; }
+    }
+    /* The Now bar's status and detail share one line when they fit, so peek keeps the map. */
+    .compact .now-copy { display: flex; flex-wrap: wrap; column-gap: var(--ms-space-2); align-items: baseline; }
+    .compact .now-title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
     .compact .action-summary { display: none; }
     /* Draw at peek: the grip row and one 44 px tool row. */
     .compact .sheet-tools { padding-block: var(--ms-space-1) 0; }

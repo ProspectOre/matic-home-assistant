@@ -148,8 +148,7 @@ export const planTools = (state: WorkspaceState, localize: Localize | undefined,
 /**
  * Edit's Cancel: back to Run, or to the picker for a new
  * plan, asking first when there are edits. Only a save in flight holds it,
- * and then Save's own reason line, when shown, is Cancel's too. With Stop in
- * the strip the primary's place says when Save comes back.
+ * and then Save's own reason line, when shown, is Cancel's too.
  */
 export const planCancel = (
   state: WorkspaceState,
@@ -171,7 +170,6 @@ export const planCancel = (
       }}
     >${t("v4_cancel", "Cancel")}</button>
     ${busy && reasonId === "cancel-reason" ? html`<p class="action-reason" id=${reasonId}>${t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.")}</p>` : nothing}
-    ${primary ? nothing : html`<p class="action-summary">${t("v4_plan_save_after_work", "You can save when the robot finishes.")}</p>`}
   `;
 };
 

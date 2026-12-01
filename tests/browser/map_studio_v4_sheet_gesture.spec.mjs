@@ -226,7 +226,9 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
   // A scroller is a tab stop only for the keyboard (MS-AXE-02); it is not a
   // control, so a swipe that starts inside one still steps the sheet.
   test("a swipe that starts inside a pinned top that is a tab stop steps the sheet down @mobile", async ({ page }) => {
-    const sheet = await loadNarrowGallery(page, "paused");
+    // The Now bar holds the robot's status, so a start in flight is the
+    // pinned top that still overflows a small phone.
+    const sheet = await loadNarrowGallery(page, "starting-command");
     // A small phone: the regular sheet at half clips this pinned top. (A
     // landscape phone gets the compact sheet, which has no half.)
     await page.setViewportSize({ width: 360, height: 480 });

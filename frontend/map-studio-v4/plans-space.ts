@@ -4,7 +4,7 @@ import { mopControl } from "./mop-control";
 import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
-import { deleteSubject, hasStoppableWork } from "./state";
+import { deleteSubject } from "./state";
 import { formatList } from "./localize";
 import { COVERAGES, MODES, coverageLabel, modeLabel, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
@@ -178,9 +178,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
     const held = this.heldReason();
     const heldBy = held ? "review-held-reason" : nothing;
     const disabled = held ? "true" : nothing;
-    // While Stop holds the bar, as primary or secondary, Redraw is a body
-    // button: Stop never shares its place with an edit.
-    const bodyRedraw = hasStoppableWork(this.state);
     const canDelete = deleteSubject(this.state, "confirmDeleteArea") !== undefined;
     return html`
       <div class="stack">
@@ -218,11 +215,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
         </div>
         ${mopControl(this.tr, this.state, draft.cleaningMode, "area")}
         ${this.#line(draft.id === null ? null : this.#inPlans(draft.id), "p")}
-        ${bodyRedraw ? html`
-          <div class="toolbar">
-            <button class="ms-btn ms-btn--secondary" type="button" data-redraw aria-disabled=${disabled} aria-describedby=${heldBy} @click=${() => { if (!held) this.emit({ type: "open-workflow", workflow: "draw" }); }}>${this.t("v4_edit_outline", "Redraw")}</button>
-          </div>
-        ` : nothing}
         ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}
         ${draft.id === null ? nothing : homePinSwitch(this.tr, this.state, { kind: "area", id: draft.id }, (intent) => this.emit(intent))}
         ${canDelete ? html`

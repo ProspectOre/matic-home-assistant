@@ -580,7 +580,7 @@ export class MaticMapCanvasV4 extends LitElement {
     return layers?.mapLegends({ state, scene, spot: this.#wifiSpot, t,
       marked: layers.inspectMarker(state, inspected) !== null,
       inspect: inspected && scene ? layers.inspectPanel({ state, scene, inspected, t, localize: this.localize, dates: this.dates,
-        intent: (intent) => this.#intent(intent), action: (id) => this.#action(id),
+        intent: (intent) => this.#intent(intent),
         inspect: (next) => this.#inspect(next), close: () => this.#closeInspect() }) : nothing }) ?? nothing;
   }
 
@@ -655,7 +655,7 @@ export class MaticMapCanvasV4 extends LitElement {
 
   get rendererController(): RendererController | null { return this.#renderer; }
 
-  // The status strip and sheet explain recovery. Keep a retained scene
+  // The Now bar and sheet explain recovery. Keep a retained scene
   // unobstructed; a centered message is for an absent map or a blocking problem.
   #message(showScene: boolean): string | null {
     const state = this.state;
@@ -810,8 +810,8 @@ export class MaticMapCanvasV4 extends LitElement {
         </div>
       `;
     }
-    // On a phone the sheet's grip line already reads "N rooms", so the map
-    // chip would only duplicate it.
+    // On a phone the sheet's action bar, in view at every detent, already
+    // reads "Clean N rooms", so the map chip would only duplicate it.
     const count = state.selection.roomIds.length;
     if (state.workflow === "rooms" && count > 0 && !this.narrow) {
       // Clear shares the rows' gate: while

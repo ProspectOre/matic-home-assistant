@@ -4,7 +4,7 @@ import { build } from "esbuild";
 async function loadStopHarness(page) {
   const bundle = await build({
     stdin: {
-      contents: 'export { EffectController } from "./frontend/map-studio-v4/effects"; export { WorkspaceStore, canStopMotion, initialWorkspaceState } from "./frontend/map-studio-v4/state"; export { selectPrimaryAction } from "./frontend/map-studio-v4/workflow-actions"; export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";',
+      contents: 'export { EffectController } from "./frontend/map-studio-v4/effects"; export { WorkspaceStore, canStopMotion, initialWorkspaceState } from "./frontend/map-studio-v4/state"; export { selectNowActions } from "./frontend/map-studio-v4/now-bar"; export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";',
       resolveDir: process.cwd(),
     },
     bundle: true,
@@ -21,7 +21,7 @@ async function loadStopHarness(page) {
 test("@safety Smart Stop cannot send an immediate override while checking or returning", async ({ page }) => {
   await loadStopHarness(page);
   const result = await page.evaluate(async () => {
-    const { EffectController, WorkspaceStore, initialWorkspaceState, selectPrimaryAction } = await import("/stop-identity-test.js");
+    const { EffectController, WorkspaceStore, initialWorkspaceState, selectNowActions } = await import("/stop-identity-test.js");
     const initial = initialWorkspaceState();
     const host = { ...initial.host, connected: true, administrator: true, robotConnected: true, robotCount: 1 };
     const store = new WorkspaceStore({ ...initial, activity: "idle", host });
@@ -34,7 +34,7 @@ test("@safety Smart Stop cannot send an immediate override while checking or ret
     try {
       for (const phase of ["verifying_completion", "returning_to_dock"]) {
         effects.sync({ ...base, smartStop: { runId: "run-123", target: "Master Bedroom", kind: "room", phase } });
-        const action = selectPrimaryAction(store.value);
+        const action = (selectNowActions(store.value).find(({ id }) => id === "stop" || id === "stop-now") ?? { id: null, enabled: false });
         actions.push({ id: action.id, enabled: action.enabled });
         await effects.executeAction("stop-now");
       }
@@ -48,7 +48,7 @@ test("@safety Smart Stop cannot send an immediate override while checking or ret
 test("@safety active selected vacuum remains stoppable when its catalog is unavailable @household", async ({ page }) => {
   await loadStopHarness(page);
   const result = await page.evaluate(async () => {
-    const { EffectController, WorkspaceStore, canStopMotion, initialWorkspaceState, selectPrimaryAction } =
+    const { EffectController, WorkspaceStore, canStopMotion, initialWorkspaceState, selectNowActions } =
       await import("/stop-identity-test.js");
     const initial = initialWorkspaceState();
     const selectedEntryId = "synthetic-entry-b";
@@ -92,7 +92,7 @@ test("@safety active selected vacuum remains stoppable when its catalog is unava
     try {
       effects.sync(projection);
       await effects.refreshCatalog(true);
-      const action = selectPrimaryAction(store.value);
+      const action = (selectNowActions(store.value).find(({ id }) => id === "stop" || id === "stop-now") ?? { id: null, enabled: false });
       const reachable = canStopMotion(store.value);
       await effects.executeAction("stop");
       return {
@@ -129,7 +129,7 @@ test("@safety active selected vacuum remains stoppable when its catalog is unava
 test("@safety stale catalog work cannot stop idle B, while active B stops only B @household", async ({ page }) => {
   await loadStopHarness(page);
   const result = await page.evaluate(async () => {
-    const { EffectController, WorkspaceStore, canStopMotion, createGalleryState, selectPrimaryAction } =
+    const { EffectController, WorkspaceStore, canStopMotion, createGalleryState, selectNowActions } =
       await import("/stop-identity-test.js");
     const gallery = createGalleryState("ready");
     const initial = { ...gallery, selection: { ...gallery.selection, entryId: null } };
@@ -173,7 +173,7 @@ test("@safety stale catalog work cannot stop idle B, while active B stops only B
       effects.sync(projection);
       const idle = {
         allowed: canStopMotion(store.value),
-        action: selectPrimaryAction(store.value),
+        action: (selectNowActions(store.value).find(({ id }) => id === "stop" || id === "stop-now") ?? { id: null, enabled: false }),
         selectedEntryId: store.value.selection.entryId,
         resourceEntryId: store.value.resources.entry?.entryId ?? null,
       };
@@ -181,7 +181,7 @@ test("@safety stale catalog work cannot stop idle B, while active B stops only B
       effects.sync({ ...projection, activity: "cleaning" });
       const active = {
         allowed: canStopMotion(store.value),
-        action: selectPrimaryAction(store.value),
+        action: (selectNowActions(store.value).find(({ id }) => id === "stop" || id === "stop-now") ?? { id: null, enabled: false }),
         selectedEntryId: store.value.selection.entryId,
         resourceEntryId: store.value.resources.entry?.entryId ?? null,
       };
@@ -219,7 +219,7 @@ for (const pendingBeforeAck of [false, true]) {
   test(`@safety Smart Stop exposes an immediate run-bound override when pending arrives ${pendingBeforeAck ? "before" : "after"} acknowledgment`, async ({ page }) => {
     await loadStopHarness(page);
     const result = await page.evaluate(async (pendingBeforeAck) => {
-      const { EffectController, WorkspaceStore, initialWorkspaceState, selectPrimaryAction } = await import("/stop-identity-test.js");
+      const { EffectController, WorkspaceStore, initialWorkspaceState, selectNowActions } = await import("/stop-identity-test.js");
       const initial = initialWorkspaceState();
       const host = { ...initial.host, connected: true, administrator: true, robotConnected: true, robotCount: 1 };
       const store = new WorkspaceStore({ ...initial, activity: "cleaning", host });
@@ -246,12 +246,12 @@ for (const pendingBeforeAck of [false, true]) {
         acknowledge();
         await first;
         if (!pendingBeforeAck) effects.sync({ ...projection, smartStop: pending });
-        const action = selectPrimaryAction(store.value);
+        const action = (selectNowActions(store.value).find(({ id }) => id === "stop" || id === "stop-now") ?? { id: null, enabled: false });
         await effects.executeAction("stop-now");
-        return { action: { id: action.id, enabled: action.enabled, label: action.label }, calls };
+        return { action: { id: action.id, enabled: action.enabled }, calls };
       } finally { effects.dispose(); }
     }, pendingBeforeAck);
-    expect(result.action).toEqual({ id: "stop-now", enabled: true, label: "Stop now & dock" });
+    expect(result.action).toEqual({ id: "stop-now", enabled: true });
     expect(result.calls).toEqual([
       { domain: "matic_robot", service: "stop_intelligent_cleaning", data: { include_unmanaged: true }, entityId: "vacuum.synthetic" },
       { domain: "matic_robot", service: "stop_intelligent_cleaning", data: { stop_now: true, expected_run_id: "run-123" }, entityId: "vacuum.synthetic" },
