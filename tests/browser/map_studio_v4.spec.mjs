@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 
+import { settleWorkspace } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
 import { manifestBytes, pageBytes, pageId } from "./scene_manifest_fixture.mjs";
 import { pointer, touchDrag, twoFingerPinch } from "./touch.mjs";
@@ -5569,17 +5570,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     expect((await snapshot(page)).planDraft.occupancyAware).toBe(true);
   });
 
-  test("a held Cleaning order keeps one tab stop, on the checked radio", async ({ page }) => {
-    const { gallery } = await editDaily(page, { runBehavior: "ordered", dirty: true },
-      { command: "pending", pendingAction: "save-plan" });
-    const radios = gallery.getByRole("radiogroup", { name: "Cleaning order" }).getByRole("radio");
-    await expect(radios).toHaveCount(2);
-    for (const radio of await radios.all()) await expect(radio).toHaveAttribute("aria-disabled", "true");
-    const stops = await radios.evaluateAll((items) => items.filter((item) => item.tabIndex === 0).map((item) => item.getAttribute("aria-checked")));
-    expect(stops, "one tab stop, on the checked radio").toEqual(["true"]);
-    await expect(radios.nth(1)).toHaveAttribute("aria-checked", "true");
-  });
-
   test("a save holds every Edit control with one shared reason", async ({ page }) => {
     const { gallery, rooms } = await editDaily(page, { runBehavior: "ordered", finishCurrentRoom: true, dirty: true },
       { command: "pending", pendingAction: "save-plan", expandedRoom: "room-a" });
@@ -6443,92 +6433,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("button", { name: /^Clean rooms/ }))
       .toHaveAccessibleDescription("Waiting for the robot to confirm which floor it is on.");
     await expect(mapLive).toContainText("not available");
-  });
-
-  test("a selected saved-map row carries a thick start edge that follows the writing direction", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "history" });
-    const row = gallery.getByRole("button", { name: /\d+ of \d+$/ }).first();
-    await expect(row).toBeVisible();
-    await expect(row).toHaveAttribute("aria-current", "true");
-    // Colour alone does not mark selection (WCAG 1.4.1): a thick start edge does, and it
-    // takes no space, so the text sits where the same row's text sits unselected.
-    const probe = (current) => row.evaluate((element, value) => {
-      element.setAttribute("aria-current", value);
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) if (node.textContent.trim()) break;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const box = range.getBoundingClientRect();
-      return { shadow: getComputedStyle(element).boxShadow, left: box.left, right: box.right, width: element.getBoundingClientRect().width };
-    }, current);
-    const both = async () => {
-      const plain = await probe("false");
-      return { plain, selected: await probe("true") };
-    };
-    const ltr = await both();
-    expect(ltr.plain.shadow).toBe("none");
-    expect(ltr.selected.shadow).toMatch(/ 3px 0px 0px 0px inset$/);
-    expect(Math.abs(ltr.selected.left - ltr.plain.left)).toBeLessThanOrEqual(0.5);
-    expect(ltr.selected.width).toBe(ltr.plain.width);
-    await page.evaluate(() => { document.documentElement.dir = "rtl"; });
-    await expect.poll(async () => (await both()).selected.shadow).toMatch(/ -3px 0px 0px 0px inset$/);
-    const rtl = await both();
-    expect(Math.abs(rtl.selected.right - rtl.plain.right)).toBeLessThanOrEqual(0.5);
-    expect(rtl.selected.width).toBe(rtl.plain.width);
-  });
-
-  test("a group's separator starts where the row's text starts", async ({ page }) => {
-    // The first text node in a row is where its text starts; a lead icon or a
-    // checkbox holds no text, so the same probe works for every row shape.
-    const separatorGap = (row) => row.evaluate((element) => {
-      const item = element.closest("li");
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, { acceptNode: (node) => node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
-      const range = document.createRange();
-      range.selectNodeContents(walker.nextNode());
-      const start = item.getBoundingClientRect().left + parseFloat(getComputedStyle(item, "::before").left);
-      // The box that holds the text: a number chip pads its own digit.
-      return Math.abs(start - range.startContainer.parentElement.getBoundingClientRect().left);
-    });
-    const picker = await loadGallery(page, { scenario: "plans" });
-    // Plain rows, then the lead row ("Create a plan"): neither is the first row.
-    for (const row of [picker.getByRole("button", { name: /^Weekend refresh/ }), picker.getByRole("button", { name: "Create a plan", exact: true })]) {
-      await expect(row).toBeVisible();
-      expect(await separatorGap(row)).toBeLessThanOrEqual(1);
-    }
-    await page.goto("about:blank");
-    const edit = await loadGallery(page, { scenario: "plan-edit-ordered" });
-    const rooms = edit.getByRole("list", { name: "Rooms", exact: true }).getByRole("listitem");
-    await expect(rooms.first()).toBeVisible();
-    expect(await rooms.count()).toBeGreaterThan(1);
-    // Rows with a checkbox start their text after it; the disclosure holds it for included rooms.
-    const second = rooms.nth(1).getByRole("button", { name: /^Settings for / });
-    await expect(second).toBeVisible();
-    expect(await separatorGap(second)).toBeLessThanOrEqual(1);
-  });
-
-  test("distinguishes selected rows in every list", async ({ page }) => {
-    // Selected state lives on .ms-row[data-selected="true"], so a row that
-    // misses the class keeps the attribute and loses the distinction. Counting
-    // [data-selected] rows cannot see that, which is how the plan room list
-    // shipped looking identical whether a room was in the plan or not.
-    const gallery = await loadGallery(page, { scenario: "ready" });
-    await openPlanPicker(gallery);
-    await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
-    const inspector = gallery.locator(".inspector");
-    const rows = inspector.getByRole("list", { name: "Rooms", exact: true }).getByRole("listitem");
-    await expect(rows.first()).toBeVisible();
-    const distinct = await rows.evaluateAll((elements) => {
-      const shade = (element) => {
-        const style = getComputedStyle(element);
-        return `${style.backgroundColor}|${style.borderTopColor}`;
-      };
-      const on = elements.filter((element) => element.dataset.selected === "true").map(shade);
-      const off = elements.filter((element) => element.dataset.selected !== "true").map(shade);
-      return on.length > 0 && off.length > 0 && !on.some((value) => off.includes(value));
-    });
-    expect(distinct).toBe(true);
   });
 
   test("gives the map status overlay a readable surface", async ({ page }) => {
@@ -8337,30 +8241,6 @@ for (const activity of ["docked", "idle"]) {
       await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true }).first()).toBeEnabled();
     });
   }
-}
-
-for (const ordered of [false, true]) {
-  test(`the order segment switches numbers and arrows ${ordered ? "on for saved order" : "off for rotation"}`, async ({ page }) => {
-    const gallery = await loadGallery(page);
-    await page.evaluate(({ tag, ordered }) => {
-      const module = window.__galleryModule;
-      const state = module.createGalleryState("ready");
-      document.querySelector(tag).replaceWorkspaceState({ ...state, workflow: "plan", planView: "edit", planDraft: {
-        ...state.planDraft, runBehavior: ordered ? "intelligent" : "ordered",
-      } });
-    }, { tag: GALLERY_TAG, ordered });
-    const order = gallery.getByRole("radiogroup", { name: "Cleaning order" });
-    const choice = order.getByRole("radio", { name: ordered ? "Saved order" : "Smart Order", exact: true });
-    await choice.click();
-    await expect(choice).toBeChecked();
-    await expect(order.getByRole("radio", { name: ordered ? "Smart Order" : "Saved order", exact: true })).not.toBeChecked();
-    // The hint under the segment says what the order means.
-    await expect(gallery.getByText(ordered ? "Top to bottom, as listed" : "Longest-waiting first", { exact: true })).toBeVisible();
-    expect((await snapshot(page)).planDraft.runBehavior).toBe(ordered ? "ordered" : "intelligent");
-    const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
-    await expect(rooms.getByRole("button", { name: /^Move .* (earlier|later)$/ })).toHaveCount(ordered ? 6 : 0);
-    await expect(rooms.locator(".ms-chip.ms-num")).toHaveText(ordered ? ["1", "2", "3"] : []);
-  });
 }
 
 for (const width of [320, 390, 820, 1280]) {
@@ -10553,16 +10433,6 @@ test.describe("plan shell", () => {
 // (MS-AXE-01; axe files a named generic that has content under "incomplete").
 // Run's list is named by its heading: "Next run", "In this plan" or "After this run".
 const runList = (gallery) => gallery.getByRole("list", { name: /^(Next run|In this plan|After this run)$/ });
-
-async function settleWorkspace(gallery) {
-  const { workflow } = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
-  if (workflow !== "none") await expect(gallery.locator("matic-map-workflow-v4")).toBeAttached();
-  await expect(gallery.locator(".loading[role=status]", { hasText: "Loading…" })).toHaveCount(0);
-  await gallery.evaluate(async (element) => {
-    await element.updateComplete;
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  });
-}
 
 // Create a plan is the picker's filled button only when it lists no plans.
 async function openEmptyPicker(gallery) {

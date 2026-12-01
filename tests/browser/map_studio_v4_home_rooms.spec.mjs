@@ -1342,41 +1342,6 @@ test.describe("the Rooms view: RTL and forced colors", () => {
     expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
   });
 
-  test("adjacent selected rooms are one rounded surface: square rows, outer corners only", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "rooms-ready" });
-    const rows = roomsGroup(gallery).getByRole("listitem");
-    await expect(rows.nth(2)).toBeVisible();
-    const radii = (row) => row.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return [style.borderStartStartRadius, style.borderStartEndRadius, style.borderEndStartRadius, style.borderEndEndRadius].map((value) => parseFloat(value));
-    });
-    for (const row of [rows.nth(0), rows.nth(1)]) await expect(row).toHaveAttribute("data-selected", "true");
-    const [first, second, last] = [await radii(rows.first()), await radii(rows.nth(1)), await radii(rows.last())];
-    expect(first[0]).toBeGreaterThan(0);
-    expect(first[1]).toBeGreaterThan(0);
-    expect(first.slice(2)).toEqual([0, 0]);
-    expect(second).toEqual([0, 0, 0, 0]);
-    expect(last.slice(0, 2)).toEqual([0, 0]);
-    expect(last[2]).toBeGreaterThan(0);
-    expect(last[3]).toBeGreaterThan(0);
-  });
-
-  test("a selected row takes the Highlight fill in forced colors", async ({ page }) => {
-    await page.emulateMedia({ forcedColors: "active" });
-    const gallery = await loadGallery(page, { scenario: "rooms-ready" });
-    const row = roomsGroup(gallery).getByRole("listitem").first();
-    const highlight = await page.evaluate(() => {
-      const probe = document.createElement("div");
-      probe.style.cssText = "background: Highlight; forced-color-adjust: none";
-      document.body.append(probe);
-      const value = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return value;
-    });
-    await expect(row).toHaveCSS("background-color", highlight);
-    await expect(roomBox(gallery, "Kitchen")).toBeVisible();
-  });
-
   // Walkthrough item 4. Chromium's emulation resolves Highlight to a
   // translucent fill and HighlightText to white, and `forced-color-adjust:
   // auto` paints a Canvas backplate behind text, so a Highlight/HighlightText

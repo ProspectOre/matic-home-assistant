@@ -1,0 +1,38 @@
+// The review gallery as the Map Studio specs mount it, and the workspace
+// helpers they share.
+import { expect } from "@playwright/test";
+
+export const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
+
+// `narrow` renders the phone layout in a 390 by 844 page unless `viewport`
+// names another size; a null `viewport` keeps the project's own.
+export async function loadGallery(page, { scenario = "ready", narrow = false, viewport = narrow ? { width: 390, height: 844 } : null } = {}) {
+  if (viewport) await page.setViewportSize(viewport);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(async () => {
+    window.__galleryModule = await import("/map_studio_v4-review/review.js");
+  });
+  await page.evaluate(async ({ tag, selectedScenario, selectedNarrow }) => {
+    await customElements.whenDefined(tag);
+    const gallery = document.createElement(tag);
+    gallery.controls = false;
+    gallery.scenario = selectedScenario;
+    gallery.narrow = selectedNarrow;
+    document.body.style.margin = "0";
+    document.body.append(gallery);
+  }, { tag: GALLERY_TAG, selectedScenario: scenario, selectedNarrow: narrow });
+  return page.locator(GALLERY_TAG);
+}
+
+export const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
+
+// Waits until the workflow's views have loaded and the next frame has painted.
+export async function settleWorkspace(gallery) {
+  const { workflow } = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
+  if (workflow !== "none") await expect(gallery.locator("matic-map-workflow-v4")).toBeAttached();
+  await expect(gallery.locator(".loading[role=status]", { hasText: "Loading…" })).toHaveCount(0);
+  await gallery.evaluate(async (element) => {
+    await element.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
