@@ -67,7 +67,7 @@ export const queueControls = ({ state, roomId, localize, dates, setRoom, current
   const selectedRoomId = room.roomId;
   const selectedRoomName = room.name;
   const button = (change: QueueChangeAction["change"], label: string) => html`
-    <button class="ms-btn ms-btn--secondary" type="button" aria-disabled=${held ? "true" : nothing}
+    <button class="ms-row" type="button" aria-disabled=${held ? "true" : nothing}
       @click=${() => {
         const current = currentState();
         const currentCatalog = current.resources.plans.status === "ready" ? current.resources.plans.value : null;
@@ -79,7 +79,7 @@ export const queueControls = ({ state, roomId, localize, dates, setRoom, current
         dispatch({ id: "change-queue", change, roomId: currentRoom.roomId, room: currentRoom.name,
           scope });
       }}
-    >${label}</button>`;
+    ><span class="ms-row__body">${label}</span></button>`;
   return html`
     <section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
@@ -89,7 +89,7 @@ export const queueControls = ({ state, roomId, localize, dates, setRoom, current
         >${rooms.map((candidate) => html`<option value=${candidate.roomId} ?selected=${candidate.roomId === room.roomId}>${candidate.name}</option>`)}</select>
       </label>
       <p class="ms-meta">${t("v4_queue_room_scope", "All mapped rooms are listed. Skip and Clean next work only for rooms in the robot's current queue.")}</p>
-      <div class="queue-actions" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: room.name })}>
+      <div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: room.name })}>
         ${button("skip_room", t("v4_queue_skip", "Skip"))}
         ${button("clean_room_next", t("v4_queue_next", "Clean next"))}
         ${button("clean_room_again", t("v4_queue_again", "Clean again"))}

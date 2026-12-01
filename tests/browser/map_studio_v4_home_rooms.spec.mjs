@@ -387,13 +387,15 @@ test.describe("home by state", () => {
     });
   }
 
-  test("an unavailable robot selection states it once (H11) @household", async ({ page }) => {
+  test("an unavailable robot selection states it once and offers the switcher (H11) @household", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "multi-robot" });
     await patchState(gallery, { robots: [{ entryId: "synthetic-entry-two", label: "Second robot" }] });
     await expect(gallery.locator(".robot-name")).toHaveText("Selected robot unavailable");
     await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Choose another robot to open its map.");
     await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
     await expect(gallery.getByRole("group", { name: "Cleaning choices" })).toHaveCount(0);
+    await panelOf(gallery).getByRole("button", { name: "Choose robot", exact: true }).click();
+    await expect(gallery.getByRole("combobox", { name: "Robot", exact: true })).toBeVisible();
   });
 
   test("a read-only map with no live map to show keeps its line and no cards", async ({ page }) => {
@@ -692,7 +694,7 @@ test.describe("the plan card", () => {
     expect((await planCard(gallery).boundingBox()).height).toBeGreaterThan(short.height);
   });
 
-  test("every home launcher takes focus back when its workflow closes (MS-KEY-01)", async ({ page }) => {
+  test("every launcher takes focus back when its place closes (MS-KEY-01)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     const back = async () => {
       await gallery.getByRole("button", { name: "Back to Home", exact: true }).click();
@@ -709,11 +711,22 @@ test.describe("the plan card", () => {
     await back();
     await expect.poll(() => focusedText(page)).toMatch(/^button Clean rooms/);
 
-    // Robot settings, from the robot's name, are no home launcher.
+    // Robot settings hand focus back to the robot's name.
     await gallery.locator(".robot-name").click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Robot" })).toBeVisible();
     await back();
-    await expect.poll(() => focusedText(page)).toMatch(/^h2 Home/);
+    await expect(gallery.locator(".robot-name")).toBeFocused();
+
+    // A space's root takes focus back on the row that opened the place.
+    await spaceTab(gallery, "Plans").click();
+    await gallery.getByRole("button", { name: /^Custom areas/ }).click();
+    await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
+    await expect.poll(() => focusedText(page)).toMatch(/^button Custom areas/);
+    await spaceTab(gallery, "Activity").click();
+    await gallery.getByRole("button", { name: /^Saved maps/ }).click();
+    await gallery.getByRole("button", { name: "Back to Activity", exact: true }).click();
+    await expect.poll(() => focusedText(page)).toMatch(/^button Saved maps/);
+    await spaceTab(gallery, "Home").click();
 
     // A workflow opened another way after a card press drops the card.
     await cards(gallery).nth(0).click();
@@ -722,6 +735,7 @@ test.describe("the plan card", () => {
     await expect(gallery.getByRole("heading", { level: 2, name: "Robot" })).toBeVisible();
     // Robot settings go back to the place they were opened from.
     await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
+    await expect(gallery.locator(".robot-name")).toBeFocused();
     await back();
     await expect.poll(() => focusedText(page)).toMatch(/^h2 Home/);
   });
@@ -1922,6 +1936,9 @@ test.describe("change this clean", () => {
     await expect(room.locator("option:checked")).toHaveText("Kitchen");
     const actions = queue.getByRole("group", { name: "Change Kitchen" }).getByRole("button");
     await expect(actions).toHaveText(["Skip", "Clean next", "Clean again"]);
+    // One inset group of rows (A2), not three boxed buttons.
+    expect(await actions.evaluateAll((rows) => rows.map((row) => [getComputedStyle(row.parentElement).borderRadius !== "0px", getComputedStyle(row).borderRadius])))
+      .toEqual([[true, expect.stringMatching(/px 0px 0px$/u)], [true, "0px"], [true, expect.stringMatching(/^0px 0px/u)]]);
     await actions.nth(0).click();
     await room.selectOption({ label: "Office" });
     await queue.getByRole("group", { name: "Change Office" }).getByRole("button", { name: "Clean again" }).click();

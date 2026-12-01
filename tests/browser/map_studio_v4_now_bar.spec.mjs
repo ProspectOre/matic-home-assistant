@@ -178,6 +178,33 @@ test("Open this run in Full map leaves Full map for the run", async ({ page }) =
   })).toEqual({ fullMap: false, runId: "gallery-run" });
 });
 
+test("Discard from Open this run lands on the run", async ({ page }) => {
+  const gallery = await loadGallery(page, "ready", false);
+  const send = (detail) => gallery.locator("matic-map-shell-v4").evaluate((shell, sent) => shell.dispatchEvent(
+    new CustomEvent("matic-workspace-intent", { detail: sent, bubbles: true, composed: true })), detail);
+  await send({ type: "open-workflow", workflow: "areas" });
+  await send({ type: "open-workflow", workflow: "draw" });
+  await send({ type: "patch-area-draft", patch: { name: "Hall" } });
+  await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
+  await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
+  await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();
+  await expect.poll(() => gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    return { workflow: state.workflow, dialog: state.dialog, runId: state.selection.runId };
+  })).toEqual({ workflow: "runs", dialog: null, runId: "gallery-run" });
+});
+
+test("Open this run from robot settings focuses the run's place, not the robot's name", async ({ page }) => {
+  const gallery = await loadGallery(page, "ready", false);
+  await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
+  await gallery.locator(".robot-name").click();
+  await expect(gallery.getByRole("heading", { level: 2, name: "Robot", exact: true })).toBeVisible();
+  await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
+  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("runs");
+  await expect(gallery.locator(".robot-name")).not.toBeFocused();
+  await expect(gallery.getByRole("heading", { level: 2, name: "Activity", exact: true })).toBeFocused();
+});
+
 test("a disabled button gives the status and its detail as the reason", async ({ page }) => {
   const gallery = await loadGallery(page, "cleaning", false);
   // A Pause in flight keeps its button, disabled, until the robot reports paused.

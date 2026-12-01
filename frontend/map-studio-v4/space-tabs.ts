@@ -24,6 +24,7 @@ export const spaceTabs = (current: Space, narrow: boolean, t: Translate, open: (
     role=${narrow ? nothing : "tab"}
     aria-selected=${narrow ? nothing : String(space === current)}
     aria-current=${narrow && space === current ? "page" : nothing}
+    data-dialog-launcher="discardDraft"
     @click=${(event: Event) => open(space, event.currentTarget)}
   >${narrow ? icon(glyph) : nothing}<span>${name}</span></button>`);
   const label = t("v4_spaces", "Spaces");

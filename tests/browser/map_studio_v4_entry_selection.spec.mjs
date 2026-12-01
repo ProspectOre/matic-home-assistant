@@ -104,7 +104,7 @@ test("@safety rapid switchback admits the latest requested entry after a stale c
 });
 
 test("@safety switching entries closes open layers without leaving phantom browser history @household", async ({ page }) => {
-  const { fixture } = await mountTwoRobotPanel(page);
+  const { fixture, selector } = await mountTwoRobotPanel(page);
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await panel.evaluate((element) => {
@@ -123,13 +123,17 @@ test("@safety switching entries closes open layers without leaving phantom brows
   })).toEqual(["rooms", true]);
   await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(2);
 
-  // Robot settings are out of reach in Full map; another way to the new robot is the same intent.
-  await panel.evaluate((element) => element.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(new CustomEvent(
-    "matic-workspace-intent", { detail: { type: "select-entry", entryId: "synthetic-entry-b" }, bubbles: true, composed: true })));
+  // The robot's name leaves Full map for robot settings, where the switcher
+  // is, and their heading takes focus once the panel is back.
+  const picker = await selector();
+  await expect(panel.locator("#workspace-title")).toBeFocused();
+  await picker.selectOption("synthetic-entry-b");
   await expect.poll(() => panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return [state.selection.entryId, state.workflow, state.fullMap];
   })).toEqual(["synthetic-entry-b", "none", false]);
+  // The new robot's Home takes over, with focus on its name.
+  await expect(panel.locator(".robot-name")).toBeFocused();
   await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);
 
   await page.evaluate(() => history.pushState({ selectionProbe: true }, "", `${location.pathname}#selection-probe`));

@@ -198,7 +198,7 @@ const drawExit = (state: WorkspaceState): WorkspaceIntent =>
 
 /**
  * Where focus goes after leaving a plan view: Review to the room it opened, a step back from Edit to Run's Edit
- * button, a step back to the picker to that plan's row. Anything else, or a
+ * button, a step back to the picker to that plan's row or, from Your areas, its row. Anything else, or a
  * launcher that is gone, leaves the shell to take the heading.
  */
 const planFocusTarget = (previous: WorkspaceState, state: WorkspaceState, root: ParentNode): HTMLElement | null | undefined => {
@@ -223,6 +223,8 @@ const planFocusTarget = (previous: WorkspaceState, state: WorkspaceState, root: 
   if (state.workflow === "plan" && previous.planView === "edit") {
     return root.querySelector(PLAN_TOOLS_TAG)?.shadowRoot?.querySelector("button");
   }
+  // Back from Your areas lands on the picker's Custom areas row.
+  if (state.workflow === "plans" && previous.workflow === "areas") return views?.querySelector<HTMLElement>('[data-launcher="areas"]');
   const row = previous.selection.planId;
   return state.workflow === "plans" && row ? views?.querySelector(`[data-plan-row="${CSS.escape(row)}"]`) : null;
 };

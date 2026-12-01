@@ -176,9 +176,10 @@ export class SheetController {
     }
   }
 
-  resetForWorkflow(state: WorkspaceState, instant: boolean): void {
+  /** The sheet goes where `state`'s workflow starts; with `only`, just when it starts there. */
+  resetForWorkflow(state: WorkspaceState, instant: boolean, only?: SheetDetent): void {
     const detent = startingDetent(state, this.#compact);
-    if (detent === this.#detent) return;
+    if (detent === this.#detent || (only && detent !== only)) return;
     if (instant) this.sheet()?.classList.add("instant");
     this.#detent = detent;
     this.#host.requestUpdate();

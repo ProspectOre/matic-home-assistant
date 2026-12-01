@@ -149,7 +149,9 @@ try {
         await session.send("Performance.enable");
         await page.goto(`${origin}/${variant}/`);
         const gallery = page.locator(galleryTag);
-        await gallery.getByRole("button", { name: "3D", exact: true }).waitFor();
+        // The 2D and 3D toggle is a pair of buttons in older revisions and a radio group in newer ones.
+        const viewToggle = name => gallery.getByRole("button", { name, exact: true }).or(gallery.getByRole("radio", { name, exact: true }));
+        await viewToggle("3D").waitFor();
         await settle(page);
         const productionPrefix = `/${variant}/`;
         const productionRequest = path => path.startsWith(productionPrefix) && assets[variant].has(path.slice(productionPrefix.length));
@@ -167,7 +169,12 @@ try {
         // and Back to plans leaves it; from UX2 on, Edit is reached through
         // Run and Cancel returns there, so the picker-to-Run and
         // Run-to-picker steps are taken but not measured.
-        const button = name => gallery.getByRole("button", { name, exact: typeof name === "string" });
+        // From the spaces redesign, Plans and Home are tabs on a wide screen.
+        const button = name => gallery.getByRole("button", { name, exact: typeof name === "string" })
+          .or(gallery.getByRole("tab", { name, exact: typeof name === "string" }));
+        // The names a revision gives the same step: before the spaces redesign, and after it.
+        const backToPlans = /^Back to [Pp]lans$/u;
+        const home = /^(Back to all tasks|Home)$/u;
         const step = async (name, label, measured = true) => {
           await button(name).click();
           await settle(page, label, measured);
@@ -179,7 +186,9 @@ try {
         const planJourney = async () => {
           // From UX9 the plan is a home shortcut whose main button runs it;
           // its Open control is the journey's way in.
-          const opener = await button("Open Daily clean").count() > 0 ? "Open Daily clean" : /^(Run a plan|Plans|Run Daily clean)/;
+          // From the spaces redesign the shortcut's main button runs the plan, so the Plans tab is the way in.
+          const opener = await gallery.getByRole("tab", { name: "Plans", exact: true }).count() > 0 ? "Plans"
+            : await button("Open Daily clean").count() > 0 ? "Open Daily clean" : /^(Run a plan|Plans|Run Daily clean)/;
           await step(opener, "plan:open");
           // The first open loads the lazy views; choose the branch once the
           // plan's row or Run view has rendered, not while it is loading.
@@ -192,14 +201,14 @@ try {
             await step("Cancel", "plan:leave-editor");
           } else if (pickerEdits) {
             await step(/Daily clean.*Edit plan/, "plan:open-editor");
-            await step("Back to plans", "plan:leave-editor");
+            await step(backToPlans, "plan:leave-editor");
           } else {
             await step(/Daily clean/, "plan:to-run", false);
             await step("Edit Daily clean", "plan:open-editor");
             await step("Cancel", "plan:leave-editor");
-            await step("Back to plans", "plan:to-picker", false);
+            await step(backToPlans, "plan:to-picker", false);
           }
-          await step("Back to all tasks", "plan:back-to-home");
+          await step(home, "plan:back-to-home");
         };
         await planJourney(); // Warm the lazy workflow before the common journey.
         const warmedScripts = [...new Set(requests)].filter(productionRequest);
@@ -216,14 +225,14 @@ try {
           benchmark.lastActionEnd = benchmark.start;
         });
         for (let index = 0; index < 60; index++) {
-          await gallery.getByRole("button", { name: index % 2 ? "2D" : "3D", exact: true }).click();
+          await viewToggle(index % 2 ? "2D" : "3D").click();
           await settle(page, index % 2 ? "view:2D" : "view:3D");
         }
         for (let index = 0; index < 5; index++) await planJourney();
         for (let index = 0; index < 10; index++) {
           await gallery.getByRole("button", { name: /^(One-time clean|Clean rooms)/ }).click();
           await settle(page, "rooms:open");
-          await gallery.getByRole("button", { name: "Back to all tasks", exact: true }).click();
+          await button(/^Back to (all tasks|Home)$/u).click();
           await settle(page, "rooms:back");
         }
         const measured = await page.evaluate(() => {

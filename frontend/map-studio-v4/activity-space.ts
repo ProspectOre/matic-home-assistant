@@ -1,5 +1,6 @@
 import { html, nothing } from "lit";
 import type { PropertyValues } from "lit";
+import type { WorkspaceState } from "./contracts";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { ACTIVITY_SPACE_TAG, ARCHIVE_WORKSPACE_TAG } from "./element-tags";
 import { formatDateTime } from "./localize";
@@ -15,6 +16,21 @@ export * from "./space-shell";
 const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
 
 const eventValue = (event: Event): string => (event.currentTarget as HTMLInputElement).value;
+
+/** Back at Activity's root, the row that opened the place left (Photos, Saved maps) takes focus; false leaves it to the shell. */
+export const focusActivityTarget = (
+  previous: WorkspaceState,
+  state: WorkspaceState,
+  root: ParentNode,
+  visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
+): boolean => {
+  const row = state.workflow === "runs"
+    ? root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(previous.workflow)}"]`)
+    : null;
+  if (!visible(row)) return false;
+  row.focus({ preventScroll: true });
+  return true;
+};
 
 /** The Activity space: its root (the Photos and Saved maps rows over the cleaning history), Photos and Map history. */
 export class MaticActivitySpaceV4 extends SpaceView {

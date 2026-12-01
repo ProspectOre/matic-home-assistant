@@ -3026,7 +3026,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }, GALLERY_TAG);
     const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
     // Edit's Cancel takes the place of Back.
-    const cancel = gallery.getByRole("complementary", { name: "Cleaning panel" }).locator('[data-dialog-launcher="discardDraft"]');
+    const cancel = gallery.getByRole("complementary", { name: "Cleaning panel" }).locator('[data-dialog-launcher="discardDraft"]:not([role="tab"])');
     await cancel.click();
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Keep editing" }).click();

@@ -169,9 +169,9 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
 };
 
 /**
- * Home's one state, checked in the strip's order.
- * Each state has one heading and at most one description; the cards and
- * the Maps group follow from it, so nothing is stated twice (MS-HOME-03).
+ * Home's one state, checked in the strip's order. It gives Home's one line
+ * under the Now bar and decides which cleaning choices show, so nothing is
+ * stated twice (MS-HOME-03).
  */
 type HomeKind =
   | "ready" | "locating" | "busy" | "paused" | "problem" | "map-unavailable" | "map-limited"

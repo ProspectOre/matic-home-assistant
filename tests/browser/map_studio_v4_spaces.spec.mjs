@@ -19,8 +19,8 @@ async function stage(page, hash, viewport) {
   return page.locator(GALLERY);
 }
 
-async function mountPanel(page) {
-  const fixture = await installPanelFixture(page);
+async function mountPanel(page, options) {
+  const fixture = await installPanelFixture(page, options);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(() => {
     window.__spacesPanel = window.__panelFixture.createPanel();
@@ -113,6 +113,8 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
       await panel.getByRole("button", { name: "Keep editing", exact: true }).click();
       await expect(panel.locator("dialog.ms-modal")).toHaveCount(0);
       await expect(heading(panel, "Draw an area")).toBeVisible();
+      // Keep editing hands focus back to the tab that asked.
+      if (path === "tab") await expect(tab(panel, "Home")).toBeFocused();
       expect(await snapshot(page)).toMatchObject({ workflow: "draw", dialog: null });
       // A second try asks again, once.
       await leave(page, panel);
@@ -127,6 +129,71 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
     await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs", dialog: null });
     await expect(tab(panel, "Activity")).toHaveAttribute("aria-selected", "true");
   });
+
+  test("Discard from the robot's name lands on robot settings", async ({ page }) => {
+    const panel = await dirtyDraw(page);
+    await panel.locator(".robot-name").click();
+    await panel.getByRole("button", { name: "Discard", exact: true }).click();
+    await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot", dialog: null });
+  });
+
+  test("Save from the robot's name saves the plan, then opens robot settings", async ({ page }) => {
+    const panel = await mountPanel(page, { initialPlanCatalog: {
+      rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [6, 0], [6, 5], [0, 5]] }],
+      selected_plan: "daily",
+      plans: [{ id: "daily", name: "Daily", enabled: true, run_behavior: "ordered",
+        rooms: [{ room_id: "kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }],
+        room_order: ["kitchen"], return_to_base: true, finish_current_room: false, finish_current_room_threshold: 50 }],
+    } });
+    await tab(panel, "Plans").click();
+    await panel.getByRole("button", { name: /^Daily/ }).click();
+    await panel.getByRole("button", { name: "Edit Daily", exact: true }).click();
+    await expect(heading(panel, "Edit plan")).toBeFocused();
+    await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
+    await panel.locator(".robot-name").click();
+    await panel.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot", dialog: null });
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data.name])))
+      .toEqual([["save_plan", "Daily tidy"]]);
+  });
+});
+
+test("Tab into the wide tab list lands on the selected tab", async ({ page }) => {
+  const panel = await mountPanel(page);
+  await tab(panel, "Plans").click();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(panel, "Activity")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(tab(panel, "Plans")).toBeFocused();
+});
+
+test("a tab says where it landed", async ({ page }) => {
+  const panel = await mountPanel(page);
+  const spoken = () => panel.locator("matic-map-shell-v4").evaluate((shell) =>
+    shell.shadowRoot.querySelector("div.ms-sr-only[aria-live=polite]")?.textContent.trim());
+  await tab(panel, "Plans").click();
+  await expect.poll(spoken).toBe("Plans");
+  await customAreas(panel);
+  await tab(panel, "Home").click();
+  await expect.poll(spoken).toBe("Home");
+  await tab(panel, "Plans").click();
+  await expect.poll(spoken).toBe("Your areas");
+});
+
+test("a tab back to a drawing puts the sheet at peek, off the map @mobile", async ({ page }) => {
+  const gallery = await stage(page, "steps=ready", { width: 390, height: 844 });
+  const sheet = gallery.locator(".mobile-sheet");
+  await customAreas(gallery);
+  await gallery.getByRole("button", { name: "New area" }).click();
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await expect(sheet).toHaveAttribute("data-detent", "half");
+  await tab(gallery, "Home").click();
+  await expect(sheet).toHaveAttribute("data-detent", "half");
+  await tab(gallery, "Plans").click();
+  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("draw");
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
 });
 
 test("peek shows the Now bar and hides the tabs @mobile", async ({ page }) => {
@@ -238,6 +305,7 @@ test("robot settings open from the robot name and Back returns to the space", as
   await panel.getByRole("button", { name: "Back to Plans", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "plans" });
   await expect(heading(panel, "Plans")).toBeVisible();
+  await expect(robot).toBeFocused();
 });
 
 test("the robot switcher is a row of robot settings when there are two robots", async ({ page }) => {
@@ -275,9 +343,12 @@ test("the Activity root reaches photos and saved maps", async ({ page }) => {
   await expect(heading(panel, "Photos")).toBeVisible();
   await panel.getByRole("button", { name: "Back to Activity", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
+  // Each row takes focus back when its place closes (MS-KEY-01).
+  await expect(panel.getByRole("button", { name: /^Photos/ })).toBeFocused();
   await panel.getByRole("button", { name: /^Saved maps/ }).click();
   await expect(heading(panel, "Map history")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
   await expect(heading(panel, "Activity")).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Saved maps/ })).toBeFocused();
 });

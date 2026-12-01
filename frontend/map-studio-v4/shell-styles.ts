@@ -181,7 +181,6 @@ export const shellStyles = [tokens, base, controls, css`
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
     .queue .ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); }
-    .queue-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
     .problem { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
     .problem p, .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .problem .ms-btn { justify-self: start; text-decoration: none; }

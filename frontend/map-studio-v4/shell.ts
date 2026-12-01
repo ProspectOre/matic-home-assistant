@@ -140,7 +140,7 @@ export class MaticMapShellV4 extends LitElement {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
       items: "button",
     });
-    new RovingFocusController(this, { container: () => this.renderRoot?.querySelector<HTMLElement>(".space-tabs") ?? null, items: "button" });
+    new RovingFocusController(this, { container: () => this.renderRoot?.querySelector<HTMLElement>(".space-tabs") ?? null, items: "button", enterSelected: true });
   }
 
   readonly #sheet = new SheetController(this, {
@@ -240,8 +240,10 @@ export class MaticMapShellV4 extends LitElement {
   #shortcutsOwner: string | null = null;
   #workflowStyled = false;
   #candidateFocusPending = false;
-  // A tab keeps the sheet's height and its own focus, as tabs do.
+  // A tab keeps its own focus, as tabs do, and the sheet's height unless its place starts at peek.
   #tabbed = false;
+  // Full map was left for another place (robot settings, a run): its heading takes focus.
+  #leftFullMap = false;
 
   #focusRoomCandidates(): void {
     const picker = this.#candidateFocusPending && this.state.roomCandidates.length
@@ -254,13 +256,14 @@ export class MaticMapShellV4 extends LitElement {
   // Shared space code (space-shell.ts): the open space's, or any loaded one's, so Home keeps a visited space's lines.
   readonly #shared = (state = this.state): SpaceModule | undefined => this.#views(state).value ?? [this.#home, this.#plans, this.#activity, this.#robot].find((chunk) => chunk.value)?.value;
 
-  // The first space brings the workflow and form rules. The independent Map
-  // options module renders its own menu and shared switch rules.
+  // The first space brings the workflow, form and list rules (Home's queue
+  // controls are a group of rows). The independent Map options module
+  // renders its own menu and shared switch rules.
   async #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
     const space = await loading;
     if (!this.#workflowStyled) {
       this.#workflowStyled = true;
-      adoptStyles(this.renderRoot as ShadowRoot, [...shellStyles, space.shellWorkflowStyles, space.formControls,
+      adoptStyles(this.renderRoot as ShadowRoot, [...shellStyles, space.shellWorkflowStyles, space.formControls, space.listStyles,
         ...(this.#candidates.value ? [this.#candidates.value.roomCandidateStyles] : [])]);
     }
     return space;
@@ -465,8 +468,8 @@ export class MaticMapShellV4 extends LitElement {
     if (changed.has("state")) {
       const tabbed = this.#tabbed;
       this.#tabbed = false;
-      // The home rows populate #launchers during render, so consume a reload
-      // resume only after the current state has produced its eligible rows.
+      // Home's render records whether it offers Clean rooms (#roomsOffered),
+      // so consume a reload resume only after the current state has rendered.
       this.#resumeWorkflow();
       const previous = changed.get("state") as WorkspaceState | undefined;
       if (this.state.comparisonActive && !previous?.comparisonActive) this.#sheet.setDetent("full");
@@ -494,9 +497,13 @@ export class MaticMapShellV4 extends LitElement {
       if (previous?.fullMap && !this.state.fullMap) {
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
         const launcher = this.#workspaceLauncher;
+        const left = this.#leftFullMap;
         this.#workspaceLauncher = null;
+        this.#leftFullMap = false;
         void this.updateComplete.then(() => {
           requestAnimationFrame(() => {
+            // A dialog (Discard changes?) asking first keeps its own focus.
+            if (left) return this.state.dialog ? undefined : this.#focusPanel();
             const target = this.renderRoot.querySelector<HTMLElement>(".workspace-toggle")
               ?? this.renderRoot.querySelector<HTMLElement>(".nav--menu")
               ?? (launcher?.isConnected ? launcher : null);
@@ -567,17 +574,30 @@ export class MaticMapShellV4 extends LitElement {
           });
         });
       }
+      // A tab keeps the sheet's height and its own focus, and says where it
+      // landed. A place that starts at peek (a drawing) still starts there,
+      // so the sheet does not cover the map it needs.
+      if (previous && tabbed && previous.workflow !== this.state.workflow) {
+        this.#sheet.resetForWorkflow(this.state, true, "peek");
+        this.#announce("_polite", this.#workflowCopy(this.state).title);
+      }
       if (previous && !this.#pinRun && !tabbed && (previous.workflow !== this.state.workflow || previous.planView !== this.state.planView)) {
         this.#sheet.resetForWorkflow(this.state, true);
         const state = this.state;
-        // Leaving a plan view, the control that led there takes focus once
-        // the views have rendered it; else, at once, the heading,
-        // so a key pressed straight away still reaches the shell.
+        // Back from robot settings, or a robot switch there, the robot's
+        // name takes focus; a run or a link opened from them takes its own. Leaving a plan view or a place a space's root opened,
+        // the control that led there takes focus once the space has rendered
+        // it; else, at once, the heading, so a key pressed straight away
+        // still reaches the shell.
         void this.updateComplete.then(() => {
+          if (previous.workflow === "robot" && (state.workflow === parentOf(previous)
+            || state.selection.entryId !== previous.selection.entryId)) return this.#focusPanel(".robot-name");
           if (state.workflow === "none") return this.#focusHomeLauncher();
-          if (previous.workflow !== "plan" && previous.workflow !== "draw" && previous.workflow !== "areaReview") return this.#focusPanel();
+          const root = state.workflow === "plans" || state.workflow === "runs";
+          if (!root && previous.workflow !== "plan" && previous.workflow !== "draw" && previous.workflow !== "areaReview") return this.#focusPanel();
           requestAnimationFrame(() => {
-            if (!this.#plans.value?.focusPlanTarget(previous, state, this.renderRoot, isVisible)) this.#focusPanel();
+            const focus = state.workflow === "runs" ? this.#activity.value?.focusActivityTarget : this.#plans.value?.focusPlanTarget;
+            if (!focus?.(previous, state, this.renderRoot, isVisible)) this.#focusPanel();
           });
         });
       }
@@ -598,9 +618,9 @@ export class MaticMapShellV4 extends LitElement {
   // name, and landmark names must be unique. A focused scroller
   // keeps its stop until it loses focus, so focus never falls to the page.
   // The heading, else the primary; in Full map neither shows, so the control
-  // that leaves it, which Full map entry focuses too.
-  #focusPanel(): void {
-    [".panel-heading h2", ".action-bar .ms-btn--primary", ".workspace-toggle"]
+  // that leaves it, which Full map entry focuses too. `first` goes before them.
+  #focusPanel(...first: string[]): void {
+    [...first, ".panel-heading h2", ".action-bar .ms-btn--primary", ".workspace-toggle"]
       .map((selector) => this.renderRoot.querySelector<HTMLElement>(selector))
       .find(isVisible)?.focus({ preventScroll: true });
   }
@@ -837,6 +857,13 @@ export class MaticMapShellV4 extends LitElement {
     this.#intent({ type: "exit-full-map" });
   };
 
+  // Robot settings and a run open outside Full map.
+  #leaveFullMap(): void {
+    if (!this.state.fullMap) return;
+    this.#leftFullMap = true;
+    this.#exitFullMap();
+  }
+
   // A failed menu load gets the chunk recovery every other chunk has.
   readonly #toggleOptions = (event: Event): void => {
     const options = this.#options.value;
@@ -865,6 +892,7 @@ export class MaticMapShellV4 extends LitElement {
   readonly #openRobot = (event: Event): void => {
     this.#resume = null;
     this.#homeLauncher = null;
+    this.#leaveFullMap();
     this.#leave({ type: "open-robot-settings" }, event.currentTarget);
   };
 
@@ -1154,8 +1182,11 @@ export class MaticMapShellV4 extends LitElement {
       case "read-only":
         if (canShowLiveMap(state) && state.host.robotCount > 0 && !isSelectedRobotUnavailable(state)) break;
         return nothing;
-      case "administrator":
+      // The robot's name opens the switcher too; Home offers it, as nothing else here works.
       case "robot-unavailable":
+        return html`<div class="home-actions"><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft"
+          @click=${this.#openRobot}>${t("v4_choose_robot", "Choose robot")}</button></div>`;
+      case "administrator":
       case "setup":
       case "problem":
         return nothing;
@@ -1564,7 +1595,7 @@ export class MaticMapShellV4 extends LitElement {
             ${state.fullMap ? html`
               ${nowBar({ ...nowParts,
                 // The run opens outside Full map, so leave it first.
-                onOpen: nowParts.onOpen && (() => { this.#exitFullMap(); nowParts.onOpen?.(); }),
+                onOpen: nowParts.onOpen && (() => { this.#leaveFullMap(); nowParts.onOpen?.(); }),
                 pillExit: html`<button
                   class="now-exit ms-btn ms-btn--lg ms-btn--secondary"
                   type="button"

@@ -80,6 +80,7 @@
     "v4_full_map": "Full map",
     "v4_fit_map_hint": "Fit the whole map on screen",
     "v4_floor_not_captured": "No saved map for this floor yet",
+    "v4_choose_robot": "Choose robot",
     "v4_choose_another_robot": "Choose another robot to open its map.",
     "v4_selected_robot_unavailable": "Selected robot unavailable",
     "v4_choose_rooms": "Choose rooms",

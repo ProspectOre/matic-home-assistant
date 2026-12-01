@@ -13,6 +13,8 @@ interface RovingFocusOptions {
   readonly items: string;
   readonly orientation?: "horizontal" | "vertical" | "both";
   readonly selectOnMove?: boolean;
+  /** A tab list: focus coming from outside lands on the selected item, not the last one focused. */
+  readonly enterSelected?: boolean;
 }
 
 export class RovingFocusController implements ReactiveController {
@@ -34,6 +36,7 @@ export class RovingFocusController implements ReactiveController {
   hostDisconnected(): void {
     this.#host.removeEventListener("focusin", this.#focusIn);
     this.#container?.removeEventListener("keydown", this.#keyDown);
+    this.#container?.removeEventListener("focusout", this.#focusOut);
     this.#container = null;
     this.#current = null;
   }
@@ -42,7 +45,9 @@ export class RovingFocusController implements ReactiveController {
     const container = this.#options.container();
     if (container !== this.#container) {
       this.#container?.removeEventListener("keydown", this.#keyDown);
+      this.#container?.removeEventListener("focusout", this.#focusOut);
       container?.addEventListener("keydown", this.#keyDown);
+      if (this.#options.enterSelected) container?.addEventListener("focusout", this.#focusOut);
       this.#container = container;
     }
     this.#sync();
@@ -74,6 +79,12 @@ export class RovingFocusController implements ReactiveController {
     if (!(target instanceof HTMLElement) || !this.#container?.contains(target)) return;
     if (!target.matches(this.#options.items)) return;
     this.#current = target;
+    this.#sync();
+  };
+
+  readonly #focusOut = (event: FocusEvent): void => {
+    if (event.relatedTarget instanceof Node && this.#container?.contains(event.relatedTarget)) return;
+    this.#current = null;
     this.#sync();
   };
 
