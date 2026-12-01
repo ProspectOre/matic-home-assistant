@@ -185,7 +185,10 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
       id: "run-area", label: "Clean this area", labelKey: "v4_action_run_area", kind: "primary",
       enabled: current && canStartMotion(state),
       ...(!current ? { reason: "Can't clean this area until you redraw it.", reasonKey: "v4_reason_run_area" }
-        : canStartMotion(state) ? {} : heldReasonKey(state) ?? motionBlockReason(state)),
+        : canStartMotion(state) ? {}
+          // A clean under way outranks a write or a Pause in flight: Stop is what frees it.
+          : state.activity === "cleaning" || state.activity === "paused" ? motionBlockReason(state)
+            : heldReasonKey(state) ?? motionBlockReason(state)),
     };
   }
   return noButton("choose-cleaning");

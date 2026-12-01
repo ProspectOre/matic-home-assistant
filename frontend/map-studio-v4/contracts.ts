@@ -646,7 +646,7 @@ interface HomePins {
   readonly pins: readonly HomePin[];
 }
 
-type PrimaryActionKind = "primary" | "danger" | "neutral" | "link";
+type PrimaryActionKind = "primary" | "neutral" | "link";
 
 export type PlanOrigin = "home" | "plans";
 

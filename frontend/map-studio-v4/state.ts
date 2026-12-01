@@ -1107,19 +1107,26 @@ export const heldReasonKey = (state: WorkspaceState): Reason | null =>
  * report paused, but there is no run left to resume.
  */
 export const pausedRunEnded = (state: WorkspaceState): boolean =>
-  state.activity === "paused" && state.heldRunId !== null && state.lastRun?.outcome !== "running";
+  state.activity === "paused" && state.heldRunId !== null
+  && state.lastRun?.runId === state.heldRunId && state.lastRun.outcome !== "running";
+
+/** Someone allowed to move the robot, on a page that can reach it. */
+export const hostCanMove = (state: WorkspaceState): boolean =>
+  state.pageActive && state.host.connected && state.host.administrator && state.host.robotConnected;
+
+// A catalog write in flight (pending) never holds Stop, Pause or Resume: they
+// move a robot that is already out, and need no current map.
+const motionFree = (state: WorkspaceState): boolean => state.command === "idle" || state.command === "pending";
 
 export const canResumeMotion = (state: WorkspaceState): boolean =>
-  canEditCoordinates(state)
-  && state.command === "idle"
+  hostCanMove(state) && motionFree(state)
   && state.activity === "paused"
   && state.resources.entry?.stopSettlePending !== true
   && !pausedRunEnded(state);
 
 /** Pause holds the clean in place; a Smart Stop already ending it offers Stop now instead. */
 export const canPauseMotion = (state: WorkspaceState): boolean =>
-  state.pageActive && state.host.connected && state.host.administrator && state.host.robotConnected
-  && state.command === "idle" && state.activity === "cleaning" && state.smartStop === null;
+  hostCanMove(state) && motionFree(state) && state.activity === "cleaning" && state.smartStop === null;
 
 export const disabledAction = (
   id: string,
@@ -1153,8 +1160,7 @@ export const hasStoppableWork = (state: WorkspaceState): boolean =>
 export const canSelectRooms = (state: WorkspaceState): boolean => canEditCoordinates(state) && !hasStoppableWork(state);
 
 export const canStopMotion = (state: WorkspaceState): boolean =>
-  state.pageActive && state.host.connected && state.host.administrator && state.host.robotConnected
-  && (state.command === "idle" || state.command === "failed" || state.command === "starting")
+  hostCanMove(state) && (motionFree(state) || state.command === "failed" || state.command === "starting")
   && hasStoppableWork(state);
 
 /**

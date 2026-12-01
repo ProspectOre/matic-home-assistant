@@ -3,6 +3,8 @@
 // phone sheet at every detent and as the Full map pill.
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { build } from "esbuild";
+import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 const ACTIVE_HISTORY = JSON.parse(readFileSync(new URL("./fixtures/matic_active_cleaning_history.json", import.meta.url), "utf8"));
@@ -97,9 +99,8 @@ for (const scenario of ["access", "robot-offline"]) {
   });
 }
 
-async function openPanel(page, states = {}) {
-  const { installPanelFixture } = await import("./map_studio_v4_panel_fixture.mjs");
-  const fixture = await installPanelFixture(page, { sceneRooms: [KITCHEN], initialRobotStates: {
+async function openPanel(page, states = {}, initialPlanCatalog = undefined) {
+  const fixture = await installPanelFixture(page, { sceneRooms: [KITCHEN], initialPlanCatalog, initialRobotStates: {
     "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry", battery_level: 70 } },
     "sensor.synthetic_current_room": { state: "Kitchen", attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } },
     ...states,
@@ -156,4 +157,104 @@ test("pausing a plan run keeps the plan", async ({ page }) => {
   await expect(nowBar(panel).locator(".now-title")).toHaveText("Last run did not finish");
   await expect(nowBar(panel).getByRole("button", { name: "Resume", exact: true })).toHaveCount(0);
   await expect(stopButton(panel)).toBeVisible();
+});
+
+test("Resume works on a saved map, as Pause does", async ({ page }) => {
+  const gallery = await loadGallery(page, "history", false);
+  await patchState(gallery, { activity: "paused" });
+  const resume = nowBar(gallery).getByRole("button", { name: "Resume", exact: true });
+  await expect(resume).not.toHaveAttribute("aria-disabled", "true");
+  await resume.click();
+  await expect.poll(() => page.evaluate(() => window.__actions)).toEqual(["resume"]);
+});
+
+test("Open this run in Full map leaves Full map for the run", async ({ page }) => {
+  const gallery = await loadGallery(page, "full-map", false);
+  await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
+  await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
+  await expect.poll(() => gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    return { fullMap: state.fullMap, runId: state.selection.runId };
+  })).toEqual({ fullMap: false, runId: "gallery-run" });
+});
+
+test("a disabled button gives the status and its detail as the reason", async ({ page }) => {
+  const gallery = await loadGallery(page, "cleaning", false);
+  // A Pause in flight keeps its button, disabled, until the robot reports paused.
+  await patchState(gallery, { command: "starting" });
+  const pause = nowBar(gallery).getByRole("button", { name: "Pause", exact: true });
+  await expect(pause).toHaveAttribute("aria-disabled", "true");
+  const title = await nowBar(gallery).locator(".now-title").textContent();
+  const detail = await nowBar(gallery).locator(".now-detail").textContent();
+  expect(detail.trim()).not.toBe("");
+  await expect(pause).toHaveAccessibleDescription(`${title.trim()} ${detail.trim()}`);
+});
+
+test("a save while the robot cleans leaves Stop one tap away", async ({ page }) => {
+  const panel = await openPanel(page, {}, {
+    rooms: [
+      { room_id: "room-kitchen", name: "Kitchen", boundary: [[0, 0], [6, 0], [6, 5], [0, 5]] },
+      { room_id: "room-hall", name: "Hall", boundary: [[6, 0], [9, 0], [9, 5], [6, 5]] },
+    ],
+    selected_plan: "daily",
+    plans: [{
+      id: "daily", name: "Daily", enabled: true, run_behavior: "ordered",
+      rooms: [
+        { room_id: "room-kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" },
+        { room_id: "room-hall", cleaning_mode: "vacuum", coverage_setting: "standard" },
+      ],
+      room_order: ["room-kitchen", "room-hall"], return_to_base: true, finish_current_room: false, finish_current_room_threshold: 50,
+    }],
+  });
+  await expect(nowBar(panel).locator(".now-title")).toHaveText("Cleaning");
+  await openPlanPicker(panel);
+  await panel.getByRole("button", { name: /^Daily/ }).click();
+  await panel.locator("matic-map-shell-v4").first().evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
+    detail: { type: "set-plan-view", view: "edit" }, bubbles: true, composed: true,
+  })));
+  await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().uncheck();
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().command)).toBe("pending");
+  await expect(nowBar(panel).getByRole("button", { name: "Pause", exact: true })).not.toHaveAttribute("aria-disabled", "true");
+  await expect(stopButton(panel)).not.toHaveAttribute("aria-disabled", "true");
+  await stopButton(panel).click();
+  await expect.poll(async () => (await motionCalls(page)).map(({ service }) => service)).toEqual(["save_plan", "stop_intelligent_cleaning"]);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().command)).toBe("settling");
+  // The save finishing hands back only its own pending command, never the Stop's.
+  await page.evaluate(() => window.__panelFixture.releaseService());
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().notice?.key ?? null)).not.toBe("v4_notice_saving");
+  expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().command)).toBe("settling");
+});
+
+test("a robot switch forgets the run a pause held", async ({ page }) => {
+  const bundle = await build({
+    stdin: {
+      contents: 'export { EffectController } from "./frontend/map-studio-v4/effects"; export { WorkspaceStore } from "./frontend/map-studio-v4/state"; export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";',
+      resolveDir: process.cwd(),
+    },
+    bundle: true, format: "esm", write: false,
+  });
+  await page.route("**/now-bar-effects-test.js", (route) => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const held = await page.evaluate(async () => {
+    const { EffectController, WorkspaceStore, createGalleryState } = await import("/now-bar-effects-test.js");
+    const initial = createGalleryState("ready");
+    const store = new WorkspaceStore(initial);
+    const never = () => new Promise(() => {});
+    const effects = new EffectController(store, {
+      catalog: async () => [initial.resources.entry], history: never, scene: never, pose: never, plans: never,
+      service: async () => {}, dispose() {},
+    });
+    const robot = (entryKey, lastRun) => effects.sync({ host: initial.host, activity: "paused", batteryPercent: 70,
+      robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey, vacuumEntityId: "vacuum.synthetic", lastRun });
+    try {
+      robot(initial.selection.entryId, { runId: "run-a", outcome: "running", completedRoomCount: 1, roomCount: 3 });
+      const before = store.value.heldRunId;
+      robot("other-robot", null);
+      return [before, store.value.heldRunId];
+    } finally { effects.dispose(); }
+  });
+  expect(held).toEqual(["run-a", null]);
 });

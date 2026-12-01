@@ -7,7 +7,6 @@ import {
   mdiArrowExpandAll,
   mdiArrowLeft,
   mdiArrowUp,
-  mdiBatteryCharging50,
   mdiCalendarCheck,
   mdiCheck,
   mdiChevronDown,
@@ -22,10 +21,8 @@ import {
   mdiHistory,
   mdiImageMultipleOutline,
   mdiInformationOutline,
-  mdiMapMarkerOff,
   mdiMenu,
   mdiMinus,
-  mdiPause,
   mdiPlaylistCheck,
   mdiPlay,
   mdiPlus,
@@ -68,9 +65,6 @@ export const iconPlan = mdiPlaylistCheck;
 export const iconDiagnostics = mdiInformationOutline;
 export { iconRobot } from "./robot-icon";
 export const iconCleaning = mdiPlay;
-export const iconPaused = mdiPause;
-export const iconCharging = mdiBatteryCharging50;
-export const iconOffline = mdiMapMarkerOff;
 export const iconClose = mdiClose;
 // Due work: the due glyph.
 export const iconDue = mdiCalendarCheck;

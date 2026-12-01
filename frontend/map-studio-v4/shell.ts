@@ -982,7 +982,7 @@ export class MaticMapShellV4 extends LitElement {
     if (action.kind === "link") return html`<a class=${classes} href=${action.href ?? "#"}>${label}</a>`;
     return html`
       <button
-        class=${`${classes} ${action.kind === "danger" ? "ms-btn--danger" : ""}`}
+        class=${classes}
         type="button"
         aria-disabled=${action.enabled ? nothing : "true"}
         aria-describedby=${reason ? reasonId : nothing}
@@ -1619,7 +1619,10 @@ export class MaticMapShellV4 extends LitElement {
             </aside>
 
             ${state.fullMap ? html`
-              ${nowBar({ ...nowParts, pillExit: html`<button
+              ${nowBar({ ...nowParts,
+                // The run opens outside Full map, so leave it first.
+                onOpen: nowParts.onOpen && (() => { this.#exitFullMap(); nowParts.onOpen?.(); }),
+                pillExit: html`<button
                   class="now-exit ms-btn ms-btn--lg ms-btn--secondary"
                   type="button"
                   title=${this.#t("v4_exit_full_map", "Exit full map")}

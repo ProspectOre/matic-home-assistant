@@ -59,7 +59,7 @@ test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
     await expect(strip(gallery).detail).toHaveText("Waiting for the robot");
     const stop = gallery.getByRole("region", { name: "Robot status and action" }).getByRole("button", { name: "Stop cleaning", exact: true });
     await expect(stop).toHaveAttribute("aria-disabled", "true");
-    await expect(stop).toHaveAccessibleDescription("Stopping");
+    await expect(stop).toHaveAccessibleDescription("Stopping Waiting for the robot");
   });
 
   test("the backend's Stop fence keeps Stopping while the robot still reports cleaning", async ({ page }) => {

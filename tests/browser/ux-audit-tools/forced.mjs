@@ -34,7 +34,6 @@ const SELS = {
   switchOn: ".ms-switch[aria-checked='true']",
   checkbox: "input[type='checkbox']",
   sheetHandle: ".sheet-handle",
-  statusIcon: ".status-icon",
 };
 
 for (const [scenario, w, h, tag] of [["rooms", 390, 844, "rooms"], ["plan-saved-intelligent", 390, 844, "plan"], ["ready", 1440, 900, "ready-wide"], ["draw", 390, 844, "draw"]]) {

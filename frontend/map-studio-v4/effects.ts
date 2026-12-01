@@ -750,7 +750,8 @@ export class EffectController {
       homePresentation: null,
       taskCameras: {},
       taskCameraKey: null,
-      ...(problem === "context-changed" ? { historyCameras: {} } : {}),
+      // Another robot or user: the run a pause held is not theirs.
+      ...(problem === "context-changed" ? { historyCameras: {}, heldRunId: null } : {}),
       dataMode: empty.dataMode,
       deepMop: null,
       floor: empty.floor,

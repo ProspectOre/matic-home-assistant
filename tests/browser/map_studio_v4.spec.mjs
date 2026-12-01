@@ -2284,10 +2284,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       try {
         await effects.refreshCatalog(true);
         const ready = store.value;
+        // Resume, like Pause, needs no current map; only these hold it.
         for (const blocked of [
           { ...ready, activity: "docked" },
-          { ...ready, coherence: "verifying" },
-          { ...ready, dataMode: "history" },
           { ...ready, resources: { ...ready.resources, entry: { ...ready.resources.entry, stopSettlePending: true } } },
         ]) {
           store.replace(blocked);
