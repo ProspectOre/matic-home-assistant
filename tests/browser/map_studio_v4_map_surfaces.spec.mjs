@@ -574,6 +574,16 @@ test.describe("Full map", () => {
     expect(await page.evaluate(() => window.__fs.exits)).toBe(1);
     await expect(gallery.getByRole("heading", { level: 2, name: "Robot", exact: true })).toBeFocused();
     await expect(gallery.getByRole("button", { name: /^Map diagnostics/ })).toBeVisible();
+
+    // From robot settings in Full map, the robot's name still leaves Full map.
+    await fullMapToggle(gallery).click();
+    await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
+    await gallery.locator(".robot-name").click();
+    await expect.poll(async () => {
+      const state = await snapshot(page);
+      return [state.fullMap, state.workflow];
+    }).toEqual([false, "robot"]);
+    await expect(fullMapToggle(gallery)).toBeFocused();
   });
 
   test("the pill is content-sized at the bottom inline-end on wide and the Draw dock sits above it", async ({ page }) => {

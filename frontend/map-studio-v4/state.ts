@@ -458,7 +458,10 @@ const reduceIntent = (
     case "open-robot-settings":
     case "open-run":
       if (needsDraftConfirmation(state, intent)) return { ...state, dialog: "discardDraft" };
-      if (intent.type !== "open-run" && spaceTarget(state, intent) === state.workflow) return state;
+      // Asking for the place already open still leaves Full map, which hides it.
+      if (intent.type !== "open-run" && spaceTarget(state, intent) === state.workflow) {
+        return state.fullMap ? { ...state, fullMap: false, precisionOpen: false } : state;
+      }
       return {
         ...state,
         workflow: spaceTarget(state, intent),

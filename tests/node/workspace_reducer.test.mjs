@@ -419,6 +419,23 @@ test("robot settings return to the space they were opened from", () => {
   assert.equal(store.value.workflow, "photos");
 });
 
+test("opening a place leaves Full map, even the place already open", () => {
+  const cases = [
+    ["robot", { type: "open-robot-settings" }, "robot"],
+    ["plans", { type: "open-space", space: "plans" }, "plans"],
+    ["none", { type: "open-robot-settings" }, "robot"],
+    ["none", { type: "open-run", runId: "run-1" }, "runs"],
+  ];
+  for (const [workflow, intent, after] of cases) {
+    const store = new WorkspaceStore({ ...createGalleryState("ready"), workflow, fullMap: true, precisionOpen: true });
+    store.dispatch(intent);
+    assert.deepEqual([store.value.workflow, store.value.fullMap, store.value.precisionOpen], [after, false, false], `${workflow} ${intent.type}`);
+  }
+  // Outside Full map, the place already open is left as it is.
+  const open = { ...createGalleryState("ready"), workflow: "robot" };
+  assert.equal(reduceWorkspace(open, { type: "open-robot-settings" }), open);
+});
+
 test("a new robot or user starts every space at its root", () => {
   const store = new WorkspaceStore(createGalleryState("ready"));
   store.dispatch({ type: "open-workflow", workflow: "areas" });
