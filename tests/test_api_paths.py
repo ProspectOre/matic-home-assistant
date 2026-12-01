@@ -685,6 +685,28 @@ async def test_request_credential_rejects_invalid_and_closed_pairing(
             await client.async_request_credential("user")
 
 
+async def test_request_credential_rejects_another_app_uuid(monkeypatch) -> None:
+    class OtherUserStub:
+        def __init__(self, channel):
+            self.AuthToken = AsyncMock(
+                return_value=SimpleNamespace(
+                    hashed_token=b"synthetic-token",
+                    user=TokenRequest(
+                        user_id="40dd38c5-0492-49de-b333-41f16f67471e-1a2b3c4d"
+                    ).SerializeToString(),
+                )
+            )
+
+    monkeypatch.setattr(
+        "custom_components.matic_robot.client.api.HermesAuthStub", OtherUserStub
+    )
+    client = MaticHermesClient("robot.invalid", 16320)
+    client._channel = object()
+    with pytest.raises(CannotConnectError, match="different user"):
+        await client.async_request_credential("dc3b5409-6291-4828-a4dd-34e707ac08ba")
+    assert client._credential is None
+
+
 async def test_handshake_guards_and_errors(monkeypatch) -> None:
     client = MaticHermesClient("robot.invalid", 16320)
     with pytest.raises(CannotConnectError, match="did not open"):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from base64 import b64decode, b64encode
 from binascii import Error as Base64Error
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import cast
 from uuid import UUID, uuid4
 
@@ -23,12 +23,16 @@ class HermesCredential:
 
     hashed_token: bytes
     user: bytes
+    app_id: str = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not self.hashed_token or not self.user:
             raise ValueError("Hermes credential is incomplete")
-        if hermes_app_id(self.issued_user_id) is None:
+        app_id = hermes_app_id(self.issued_user_id)
+        if app_id is None:
             raise ValueError("Hermes credential has an invalid user identity")
+
+        object.__setattr__(self, "app_id", app_id)
 
     @classmethod
     def from_message(cls, token: BotToken) -> HermesCredential:
@@ -61,12 +65,6 @@ class HermesCredential:
         return {AUTHORIZATION_KEY: self.bearer_header()}
 
     @property
-    def app_id(self) -> str:
-        """Return the app UUID nested in the robot-issued user wire value."""
-        # __post_init__ already rejected identities without one.
-        return cast(str, hermes_app_id(self.issued_user_id))
-
-    @property
     def issued_user_id(self) -> str:
         """Return the user ID exactly as the robot issued it."""
         try:
@@ -81,7 +79,7 @@ def new_hermes_user_id() -> str:
     return str(uuid4())
 
 
-_ISSUED_SUFFIX = re.compile(r"[0-9A-Za-z]+")
+_ISSUED_SUFFIX = re.compile(r"-[0-9a-fA-F]{8}")
 
 
 def hermes_app_id(issued_user_id: str) -> str | None:
@@ -91,16 +89,11 @@ def hermes_app_id(issued_user_id: str) -> str | None:
     that UUID followed by "-" and a short per-token suffix, for example
     "40dd38c5-0492-49de-b333-41f16f67471e-1a2b3c4d".
     """
-    if is_valid_hermes_user_id(issued_user_id):
-        return issued_user_id
-    app_id, separator, suffix = issued_user_id.rpartition("-")
-    if (
-        separator
-        and _ISSUED_SUFFIX.fullmatch(suffix)
-        and is_valid_hermes_user_id(app_id)
-    ):
-        return app_id
-    return None
+    app_id = issued_user_id[:36]
+    suffix = issued_user_id[36:]
+    if suffix and not _ISSUED_SUFFIX.fullmatch(suffix):
+        return None
+    return app_id if is_valid_hermes_user_id(app_id) else None
 
 
 def is_valid_hermes_user_id(value: str) -> bool:

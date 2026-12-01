@@ -13,9 +13,10 @@ The external tool is not bundled with, or certified by, this integration.
 - Produce the existing `HermesCredential.to_storage()` representation: standard
   Base64 of the serialized proto3 `hermes_auth.BotToken` message.
 - `BotToken.user` (bytes, field 1) contains a serialized `TokenRequest`, whose
-  `user_id` (string, field 1) is the requested UUIDv4. Newer robot firmware
-  appends `-` and a short suffix to it; keep `user` exactly as the robot
-  returned it. `BotToken.hashed_token` (bytes, field 2) contains the
+  `user_id` (string, field 1) contains the requested UUIDv4. Robots in
+  [report #607](https://github.com/ProspectOre/matic-home-assistant/issues/607)
+  appended `-` and eight hexadecimal characters. Keep the issued `user` bytes
+  intact. `BotToken.hashed_token` (bytes, field 2) contains the
   robot-issued token. Both byte fields must be nonempty. Newer firmware also
   returns field 3, the user's name in the Matic app, which is not stored.
 - Use the robot's response; never manufacture a token from its shape. A valid

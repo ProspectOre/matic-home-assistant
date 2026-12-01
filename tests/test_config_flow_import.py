@@ -236,13 +236,19 @@ async def _drive_setup_import(flow: MaticRobotConfigFlow, value: str):
     return await flow.async_step_import_credential({CONF_HERMES_CREDENTIAL: value})
 
 
-async def test_import_creates_an_entry_like_a_paired_robot(hass, monkeypatch) -> None:
+@pytest.mark.parametrize("issued_id", [USER_ID, f"{USER_ID}-1a2b3c4d"])
+async def test_import_creates_an_entry_like_a_paired_robot(
+    hass, monkeypatch, issued_id: str
+) -> None:
     """The import validates live and records how the credential was obtained."""
     recorder = _mock_robot(monkeypatch)
     flow = _flow(hass)
     flow._pairing_data = {"host": HOST, "port": PORT}
 
-    result = await _drive_setup_import(flow, TEST_CREDENTIAL.to_storage())
+    credential = HermesCredential(
+        b"synthetic-token", TokenRequest(user_id=issued_id).SerializeToString()
+    )
+    result = await _drive_setup_import(flow, credential.to_storage())
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {
@@ -251,23 +257,21 @@ async def test_import_creates_an_entry_like_a_paired_robot(hass, monkeypatch) ->
         CONF_HOSTNAME: "robot.invalid",
         CONF_SERIAL_NUMBER: "synthetic",
         CONF_CERTIFICATE_FINGERPRINT: "00" * 32,
-        CONF_HERMES_CREDENTIAL: TEST_CREDENTIAL.to_storage(),
+        CONF_HERMES_CREDENTIAL: credential.to_storage(),
         CONF_PAIRING_METHOD: "import",
     }
     assert CONF_BLUETOOTH_ADDRESS not in result["data"]
     # The credential was checked live on the pinned channel: one
     # authenticated read plus one post-credential read, both carrying it.
     assert len(recorder.calls) == 2
-    assert all(
-        call["kwargs"]["credential"] == TEST_CREDENTIAL for call in recorder.calls
-    )
+    assert all(call["kwargs"]["credential"] == credential for call in recorder.calls)
     flow.async_set_unique_id.assert_awaited_once_with("synthetic")
     # Importing a robot that is already set up refreshes it the same way.
     flow._abort_if_unique_id_configured.assert_called_once_with(
         updates={
             "host": HOST,
             "port": PORT,
-            CONF_HERMES_CREDENTIAL: TEST_CREDENTIAL.to_storage(),
+            CONF_HERMES_CREDENTIAL: credential.to_storage(),
             CONF_PAIRING_METHOD: "import",
         }
     )

@@ -103,6 +103,9 @@ def test_import_accepts_a_reply_with_the_user_name_field() -> None:
     "value",
     [
         f"{USER_ID}-",
+        f"{USER_ID}-1234567",
+        f"{USER_ID}-123456789",
+        f"{USER_ID}-1234567g",
         f"{USER_ID}-1a 2b",
         f"{USER_ID}-1a-2b",
         "40dd38c5-0492-19de-b333-41f16f67471e-1a2b3c4d",

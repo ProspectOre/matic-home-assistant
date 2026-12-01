@@ -18,8 +18,10 @@ from custom_components.matic_robot.client.exceptions import CannotConnectError
 from custom_components.matic_robot.client.proto.hermes_auth_pb2 import TokenRequest
 
 
+@pytest.mark.parametrize("suffix", ["", "-1a2b3c4d"])
 async def test_request_credential_uses_user_id_and_enables_metadata(
     monkeypatch: pytest.MonkeyPatch,
+    suffix: str,
 ) -> None:
     requests = []
     handshakes = []
@@ -31,7 +33,7 @@ async def test_request_credential_uses_user_id_and_enables_metadata(
             requests.append(request)
             return SimpleNamespace(
                 hashed_token=b"synthetic-token",
-                user=TokenRequest(user_id=request.user_id).SerializeToString(),
+                user=TokenRequest(user_id=request.user_id + suffix).SerializeToString(),
             )
 
     class FakeStub:
@@ -64,7 +66,7 @@ async def test_request_credential_uses_user_id_and_enables_metadata(
     assert credential == HermesCredential(
         b"synthetic-token",
         TokenRequest(
-            user_id="40dd38c5-0492-49de-b333-41f16f67471e"
+            user_id="40dd38c5-0492-49de-b333-41f16f67471e" + suffix
         ).SerializeToString(),
     )
     assert client._metadata == credential.metadata()
@@ -77,7 +79,7 @@ async def test_request_credential_uses_user_id_and_enables_metadata(
         "hermes-target": "user_data",
     }
     assert channels[0].value == encode_user_data(
-        app_id=credential.app_id,
+        app_id=requests[0].user_id,
         timezone_identifier="UTC",
         seconds_from_gmt=0,
     )
