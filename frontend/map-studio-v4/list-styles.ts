@@ -30,7 +30,6 @@ export const listStyles = css`
 .edit-disclosure .ms-row__title bdi { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .ms-row__detail { overflow: hidden; margin-block-start: 0.125rem; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font: var(--ms-t-meta); text-overflow: ellipsis; white-space: nowrap; }
 .ms-row__body > .ms-chip { margin-block-start: var(--ms-space-1); }
-.ms-row__value { flex: none; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .ms-row--expanded { display: grid; flex: 1 0 100%; gap: var(--ms-space-2); min-inline-size: 0; margin-inline-end: calc(var(--ms-space-4) * -1); padding: var(--ms-space-2) var(--ms-space-2) var(--ms-space-3); }
 .ms-row--expanded .ms-group { --ms-local: var(--ms-surface-sunken); }
 /* The tint of a selected row drops quiet text under AA; pull it towards the body colour. */
