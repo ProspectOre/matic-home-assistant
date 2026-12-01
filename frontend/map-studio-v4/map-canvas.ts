@@ -147,7 +147,6 @@ export class MaticMapCanvasV4 extends LitElement {
     .map-root:has(.ms-chip--selected) .map-extras { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem + 52px); }
     :host([narrow]) .map-context { max-inline-size: calc(100% - 52px); gap: var(--ms-space-1); }
     :host([narrow]) .fit { min-inline-size: 44px; padding-inline: var(--ms-space-2); }
-    :host([narrow]) .fit .ms-btn__label { display: none; }
     /* Phone: the full detent leaves two rows, so "?" takes the bottom-left;
        its popover keeps the top-right slot under Fit, above the camera steps. */
     :host([narrow]) .map-extras { inset-inline-end: auto; inset-inline-start: 0; inset-block-end: var(--map-sheet-offset, 0px); }
@@ -779,7 +778,7 @@ export class MaticMapCanvasV4 extends LitElement {
                 aria-pressed=${String(state.labelsVisible)}
                 @click=${() => this.#intent({ type: "toggle-labels" })}
                 title=${this.#t("v4_room_names", "Room names")}
-              >${icon(iconRoomNames)}<span class="ms-btn__label ms-sr-only">${this.#t("v4_room_names", "Room names")}</span></button>
+              >${icon(iconRoomNames)}<span class="ms-btn__label">${this.#t("v4_room_names", "Room names")}</span></button>
               ` : nothing}
               <button
                 class="ms-btn ms-btn--icon"

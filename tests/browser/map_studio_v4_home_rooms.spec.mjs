@@ -918,7 +918,16 @@ test.describe("Map options and the rail", () => {
     await page.keyboard.press("Escape");
     const style = wide.getByRole("radiogroup", { name: "Map style" });
     await expect(style.getByRole("radio")).toHaveText(["Photo", "Room colors"]);
-    await expect(wide.getByRole("button", { name: "Room names", exact: true })).toBeVisible();
+    const names = wide.getByRole("button", { name: "Room names", exact: true });
+    await expect(names).toBeVisible();
+    // The desk shows the word, not the icon alone: the label is laid out at
+    // full size inside the button, not clipped to a screen-reader pixel.
+    const label = await names.getByText("Room names", { exact: true }).boundingBox();
+    const button = await names.boundingBox();
+    expect(label.width, "label width").toBeGreaterThan(40);
+    expect(label.height, "label height").toBeGreaterThan(10);
+    expect(label.x).toBeGreaterThanOrEqual(button.x);
+    expect(label.x + label.width).toBeLessThanOrEqual(button.x + button.width);
   });
 
   test("a phone keeps help in the rail with a Touch row first and no help button on home @mobile", async ({ page }) => {
