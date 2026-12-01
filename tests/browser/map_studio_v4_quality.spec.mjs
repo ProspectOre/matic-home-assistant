@@ -523,9 +523,9 @@ test("Back returns from area review to Your areas, then to the task chooser", as
     const module = await import("/map_studio_v4-review/review.js");
     element.replaceWorkspaceState({ ...module.createGalleryState("ready"), workflow: "areaReview" });
   });
-  await gallery.getByRole("button", { name: "Back to areas", exact: true }).click();
+  await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
   await expect(gallery.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
-  await gallery.getByRole("button", { name: "Back to all tasks", exact: true }).click();
+  await gallery.getByRole("tab", { name: "Home", exact: true }).click();
   await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
 });
 

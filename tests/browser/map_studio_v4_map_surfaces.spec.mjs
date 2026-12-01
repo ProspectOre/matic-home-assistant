@@ -1163,13 +1163,14 @@ test.describe("Area review", () => {
       await gallery.locator(".action-bar").getByRole("button", { name: "Name and save", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
       await expect.poll(cameraZoom).toBeGreaterThan(before + 0.5);
-      await gallery.getByRole("button", { name: "Back to areas", exact: true }).click();
+      await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
       await gallery.getByRole("dialog", { name: "Discard changes?" })
         .getByRole("button", { name: "Discard", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
       await expect.poll(async () => canvasOf(gallery).evaluate(element => element.rendererDiagnostics().fitActive)).toBe(true);
       await expect.poll(cameraZoom).toBeCloseTo(before, 4);
-      await gallery.getByRole("button", { name: "Back to all tasks", exact: true }).click();
+      await gallery.getByRole("tab", { name: "Home", exact: true })
+        .or(gallery.getByRole("navigation", { name: "Spaces" }).getByRole("button", { name: "Home", exact: true })).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("none");
       await expect.poll(cameraZoom).toBeCloseTo(before, 4);
     });
@@ -1343,10 +1344,10 @@ test.describe("History", () => {
     // Leaving History, here by its Back button, returns to the live current floor.
     await patchState(gallery, { dataMode: "history", activity: "docked", selection: { ...(await snapshot(page)).selection, floorId: "saved-1", historyId: "saved-one" } });
     await expect(chipOf(gallery)).toBeVisible();
-    await panel.getByRole("button", { name: "Back to all tasks" }).click();
+    await panel.getByRole("button", { name: "Back to Cleaning history" }).click();
     await expect.poll(async () => (await snapshot(page)).dataMode).toBe("live");
     const after = await snapshot(page);
-    expect([after.workflow, after.selection.floorId, after.selection.historyId]).toEqual(["none", "current", null]);
+    expect([after.workflow, after.selection.floorId, after.selection.historyId]).toEqual(["runs", "current", null]);
     await expect(chipOf(gallery)).toHaveCount(0);
     await expect(gallery.locator(".now-title")).not.toHaveText("Saved map");
   });

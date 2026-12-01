@@ -229,7 +229,8 @@ export class SheetController {
       .reduce((sum, height) => sum + height, 0) + rem * 0.75;
     const full = this.#compact ? available * 0.72 : Math.min(available * 0.92, available - rem * 9);
     // Mirrors the CSS detents in shell-styles.ts (.narrow .mobile-sheet[data-detent]).
-    const half = Math.min(available * 0.51, rem * 26, full);
+    // The tab bar adds a control (2.75rem) and its 1px rule.
+    const half = Math.min(Math.min(available * 0.51, rem * 26) + rem * 2.75 + 1, full);
     return { peek: Math.min(chrome, half), half, full };
   }
 

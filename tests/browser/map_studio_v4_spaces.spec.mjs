@@ -1,0 +1,204 @@
+// The three spaces (docs/redesign/structure.md): Home, Plans and Activity,
+// switched by tabs that keep each space's place. Phones get a tab bar at the
+// bottom of the sheet at half and full; wide screens get a segmented tab list
+// under the Now bar. Back, Escape, browser Back and a tab all ask once before
+// a dirty draft is lost.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+
+const GALLERY = "matic-map-studio-gallery-v0-4-0";
+
+// The walkthrough stage frame fills the viewport, as the panel does in HA.
+async function stage(page, hash, viewport) {
+  await page.setViewportSize(viewport);
+  await page.goto("about:blank");
+  await page.goto(`/map-studio-v4-stage-frame#${hash}`);
+  await page.locator("html[data-stage-ready]").waitFor({ state: "attached" });
+  return page.locator(GALLERY);
+}
+
+async function mountPanel(page) {
+  const fixture = await installPanelFixture(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => {
+    window.__spacesPanel = window.__panelFixture.createPanel();
+    document.body.append(window.__spacesPanel);
+  });
+  const panel = page.locator(fixture.panelTag);
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "none", scene: "ready" });
+  return panel;
+}
+
+const snapshot = (page) => page.evaluate(() => {
+  const { workflow, dialog, resources } = window.__spacesPanel.getWorkspaceSnapshot();
+  return { workflow, dialog, scene: resources.scene.status };
+});
+const intent = (root, detail) => root.locator("matic-map-shell-v4").first().evaluate((shell, sent) => shell.dispatchEvent(
+  new CustomEvent("matic-workspace-intent", { detail: sent, bubbles: true, composed: true })), detail);
+
+// Wide: a tab list of role=tab; phone: a navigation of buttons.
+const tabList = (root) => root.getByRole("tablist", { name: "Spaces" });
+const tabBar = (root) => root.getByRole("navigation", { name: "Spaces" });
+const tab = (root, name) => tabList(root).getByRole("tab", { name, exact: true }).or(tabBar(root).getByRole("button", { name, exact: true }));
+const heading = (root, name) => root.getByRole("heading", { level: 2, name, exact: true });
+const nowBar = (root) => root.getByRole("region", { name: "Robot status and action" });
+
+test("tabs keep each space's place", async ({ page }) => {
+  const panel = await mountPanel(page);
+  await expect(tab(panel, "Home")).toHaveAttribute("aria-selected", "true");
+  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await expect(heading(panel, "Your areas")).toBeVisible();
+  await expect(tab(panel, "Plans")).toHaveAttribute("aria-selected", "true");
+
+  await tab(panel, "Activity").click();
+  await expect(heading(panel, "Cleaning history")).toBeVisible();
+  await tab(panel, "Home").click();
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "none" });
+  await tab(panel, "Plans").click();
+  await expect(heading(panel, "Your areas")).toBeVisible();
+  await expect(tab(panel, "Plans")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(panel, "Home")).toHaveAttribute("aria-selected", "false");
+
+  // A tab adds no entry of its own: browser Back from the place a tab
+  // restored goes to that space's parent, not to the tab pressed before.
+  await page.evaluate(() => history.back());
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "plans" });
+  // Back at a space's root has no panel layer left to close.
+  await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.history.state?.maticMapLayer?.depth)).toBe(0);
+});
+
+test("Back is the parent's name and does what Escape does", async ({ page }) => {
+  const panel = await mountPanel(page);
+  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await panel.getByRole("button", { name: "New area" }).click();
+  await expect(heading(panel, "Draw an area")).toBeVisible();
+  const back = panel.getByRole("button", { name: "Back to Your areas", exact: true });
+  await expect(back).toContainText("Your areas");
+  await back.click();
+  await expect(heading(panel, "Your areas")).toBeVisible();
+  await panel.getByRole("button", { name: "Back to Your plans", exact: true }).click();
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "plans" });
+  await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+});
+
+test.describe("a dirty draft asks once when switching tab, pressing Back, pressing Esc or using browser Back", () => {
+  const dirtyDraw = async (page) => {
+    const panel = await mountPanel(page);
+    await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+    await panel.getByRole("button", { name: "New area" }).click();
+    await expect(heading(panel, "Draw an area")).toBeVisible();
+    await intent(panel, { type: "patch-area-draft", patch: { name: "Hall" } });
+    return panel;
+  };
+  const leaves = {
+    tab: (page, panel) => tab(panel, "Home").click(),
+    Back: (page, panel) => panel.getByRole("button", { name: "Back to Your areas", exact: true }).click(),
+    Esc: (page) => page.keyboard.press("Escape"),
+    "browser Back": (page) => page.evaluate(() => history.back()),
+  };
+  for (const [path, leave] of Object.entries(leaves)) {
+    test(`${path} shows one Discard changes? and Keep editing returns to the draft`, async ({ page }) => {
+      const panel = await dirtyDraw(page);
+      await leave(page, panel);
+      await expect(panel.locator("dialog.ms-modal")).toHaveCount(1);
+      await expect(panel.getByRole("dialog", { name: "Discard changes?" })).toBeVisible();
+      await panel.getByRole("button", { name: "Keep editing", exact: true }).click();
+      await expect(panel.locator("dialog.ms-modal")).toHaveCount(0);
+      await expect(heading(panel, "Draw an area")).toBeVisible();
+      expect(await snapshot(page)).toMatchObject({ workflow: "draw", dialog: null });
+      // A second try asks again, once.
+      await leave(page, panel);
+      await expect(panel.locator("dialog.ms-modal")).toHaveCount(1);
+    });
+  }
+
+  test("Discard from a tab lands on the space the tab asked for", async ({ page }) => {
+    const panel = await dirtyDraw(page);
+    await tab(panel, "Activity").click();
+    await panel.getByRole("button", { name: "Discard", exact: true }).click();
+    await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs", dialog: null });
+    await expect(tab(panel, "Activity")).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+test("peek shows the Now bar and hides the tabs @mobile", async ({ page }) => {
+  const gallery = await stage(page, "steps=cleaning", { width: 390, height: 844 });
+  const sheet = gallery.locator(".mobile-sheet");
+  await expect(sheet).toHaveAttribute("data-detent", "half");
+  await expect(tabBar(gallery).getByRole("button")).toHaveCount(3);
+  await expect(tab(gallery, "Home")).toHaveAttribute("aria-current", "page");
+  await expect(tab(gallery, "Plans")).not.toHaveAttribute("aria-current", /.*/);
+  await gallery.getByRole("button", { name: "Collapse panel", exact: true }).click();
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
+  await expect(nowBar(gallery)).toBeVisible();
+  await expect(tabBar(gallery)).toHaveCount(0);
+  await expect(gallery.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await expect(sheet).toHaveAttribute("data-detent", "full");
+  await expect(tabBar(gallery)).toBeInViewport();
+});
+
+test("a room picked on the map at full sets the sheet to half @mobile", async ({ page }) => {
+  const gallery = await stage(page, "steps=rooms", { width: 390, height: 844 });
+  const sheet = gallery.locator(".mobile-sheet");
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await expect(sheet).toHaveAttribute("data-detent", "full");
+  const room = await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.value.rooms[0].roomId);
+  // The gesture controller's room tap, as the canvas sends it.
+  await gallery.locator("matic-map-canvas-v4").evaluate((canvas, roomId) => canvas.dispatchEvent(new CustomEvent("matic-workspace-intent",
+    { detail: { type: "toggle-room", roomId }, bubbles: true, composed: true })), room);
+  await expect(sheet).toHaveAttribute("data-detent", "half");
+});
+
+for (const [name, viewport, mobile] of [
+  ["a 400 px tall landscape phone", { width: 844, height: 400 }, true],
+  ["400% zoom", { width: 320, height: 256 }, false],
+]) {
+  test(`${name} keeps Stop and the tabs reachable${mobile ? " @mobile" : ""}`, async ({ page }) => {
+    const gallery = await stage(page, "steps=cleaning", viewport);
+    const sheet = gallery.locator(".mobile-sheet");
+    const stop = nowBar(gallery).getByRole("button", { name: "Stop cleaning", exact: true });
+    await expect(stop).toBeInViewport();
+    const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
+    while (await sheet.getAttribute("data-detent") !== "full") await expand.click();
+    await expect(stop).toBeInViewport();
+    for (const space of ["Home", "Plans", "Activity"]) await expect(tab(gallery, space)).toBeInViewport();
+    await tab(gallery, "Plans").click();
+    await expect(stop).toBeInViewport();
+    await expect(tab(gallery, "Plans")).toHaveAttribute("aria-current", "page");
+  });
+}
+
+test.describe("tabs pass axe in light, dark, forced colors and RTL", () => {
+  for (const [label, hash, forced] of [
+    ["light", "theme=light", false],
+    ["dark", "theme=dark", false],
+    ["forced colors", "theme=light", true],
+    ["RTL", "dir=rtl", false],
+  ]) {
+    for (const narrow of [false, true]) {
+      test(`${label}, ${narrow ? "phone" : "wide"}`, async ({ page }) => {
+        if (forced) await page.emulateMedia({ forcedColors: "active" });
+        const gallery = await stage(page, `steps=ready&${hash}`, narrow ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+        const tabs = narrow ? tabBar(gallery) : tabList(gallery);
+        await expect(tabs).toBeVisible();
+        // Any finding on the tabs, and no serious one anywhere.
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        const findings = violations.flatMap(({ id, impact, nodes }) => nodes
+          .map((node) => `${id}: ${JSON.stringify(node.target)}`)
+          .filter((line) => /ms-tabbar|space-tabs/u.test(line) || impact === "serious" || impact === "critical"));
+        expect(findings).toEqual([]);
+        // One visible indicator for the current space, in forced colours too.
+        const current = tab(gallery, "Home");
+        const other = tab(gallery, "Plans");
+        const paint = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+        expect(await paint(current)).not.toBe(await paint(other));
+      });
+    }
+  }
+});
+

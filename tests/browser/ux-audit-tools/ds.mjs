@@ -78,7 +78,7 @@ const heights = await page.evaluate(() => {
     else if (e.localName === "select") add("select", e);
     else if (e.localName === "summary") add("summary", e);
     else if (e.localName === "label" && e.querySelector("input[type=checkbox]")) add("label>checkbox (hit row)", e);
-    else if (e.localName === "button") add("button" + (e.className.match(/ms-btn--(sm|lg|icon)|ms-switch|icon-button|sheet-back/g) || []).join("+"), e);
+    else if (e.localName === "button") add("button" + (e.className.match(/ms-btn--(sm|lg|icon)|ms-switch|icon-button/g) || []).join("+"), e);
   }
   return Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, [...v.keys()]]));
 });

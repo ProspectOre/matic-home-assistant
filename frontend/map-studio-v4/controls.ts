@@ -76,7 +76,7 @@ border-color: var(--ms-resolved-indicator, var(--ms-accent));
 .ms-cluster { display: flex; gap: var(--ms-space-1); padding: var(--ms-space-1); }
 .ms-segmented { --ms-local: var(--ms-surface-sunken); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-local); }
 .ms-segmented > .ms-btn { flex: 1 1 0; color: var(--ms-text-quiet); }
-.ms-segmented > [aria-checked="true"] { --ms-local: var(--ms-surface-card); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
+.ms-segmented > :is([aria-checked="true"], [aria-selected="true"]) { --ms-local: var(--ms-surface-card); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
 .ms-row {
 --ms-local: var(--ms-surface-sunken);
 display: flex;
@@ -160,7 +160,7 @@ font: var(--ms-t-meta);
 /* Forced colours drop the gradient chevron, so the select draws its own arrow
    (and none is left beside it where an engine keeps the gradient). */
 .ms-select { appearance: auto; background-image: none; }
-.ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > [aria-checked="true"], .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
+.ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > :is([aria-checked="true"], [aria-selected="true"]), .ms-tabbar > [aria-current="page"], .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
 .ms-btn:disabled, .ms-row:disabled, .ms-btn[aria-disabled="true"], .ms-row[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
 }
 `;

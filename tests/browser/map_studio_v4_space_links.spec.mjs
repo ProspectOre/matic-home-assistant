@@ -203,7 +203,7 @@ test.describe("a hash that is no link leaves Back, Escape and Back to plans as t
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
     await panel.getByRole("button", { name: /^Daily/ }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });
-    await panel.getByRole("button", { name: "Back to plans" }).click();
+    await panel.getByRole("button", { name: "Back to Your plans" }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
     await panel.getByRole("button", { name: /^Daily/ }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });

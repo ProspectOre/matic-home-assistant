@@ -80,8 +80,8 @@ async function clearRoomSelection(page) {
 }
 
 async function returnToTasksHome(page) {
-  const back = page.getByRole("button", { name: "Back to all tasks" });
-  if (await back.isVisible()) await back.click();
+  const home = page.getByRole("tab", { name: "Home", exact: true });
+  if (await home.getAttribute("aria-selected") !== "true") await home.click();
 }
 
 async function runHistory(page, entryId) {
@@ -363,7 +363,7 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   await captureNativeOwnership(page, robot, testInfo, "session-finished-history-held");
   // The robot can finish before it publishes native history. Open history
   // while that update is held and verify it does not report success early.
-  await page.getByRole("button", { name: "Back to all tasks" }).click();
+  await page.getByRole("tab", { name: "Home", exact: true }).click();
   await page.getByRole("button", { name: /Cleaning history/ }).click();
   const history = page.locator("matic-run-history-v4");
   const latest = history.locator("section.run:not(.next)").first();
@@ -446,8 +446,8 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
   expect((await robotState(robot)).plan).toEqual(["Kitchen", "Study"]);
   await expect(page.getByText("0 of 2 rooms confirmed · In Kitchen")).toBeVisible();
 
-  // Queue changes live on Home, the all-tasks view.
-  await page.getByRole("button", { name: "Back to all tasks" }).click();
+  // Queue changes live on Home.
+  await page.getByRole("tab", { name: "Home", exact: true }).click();
   const queue = page.getByRole("region", { name: "Change this clean" });
   await queue.getByLabel("Room").selectOption({ label: "Study" });
   await queue.getByRole("button", { name: "Skip" }).click();
@@ -529,7 +529,7 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   const dialog = page.getByRole("dialog", { name: "Delete area?" });
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(panel.getByRole("button", { name: "E2E corner", exact: false })).toHaveCount(0);
-  await panel.getByRole("button", { name: "Back to all tasks" }).click();
+  await panel.getByRole("tab", { name: "Home", exact: true }).click();
 });
 
 test("the native schedule appears in Cleaning history", async ({ sharedPage: page, robot }) => {
@@ -589,7 +589,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await step(robot, "finish_room");
   await step(robot, "finish_session");
   await step(robot, "arrive_at_dock");
-  await page.getByRole("button", { name: "Back to all tasks" }).click();
+  await page.getByRole("tab", { name: "Home", exact: true }).click();
   await expectReadyToClean(page, robot);
   const disabled = await callWifiSurveyService(page, "turn_off");
   expect(disabled.status).toBe(200);

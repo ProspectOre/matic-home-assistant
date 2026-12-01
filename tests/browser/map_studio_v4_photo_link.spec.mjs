@@ -94,7 +94,7 @@ test("the same notification opens Photos again after it was closed", async ({ pa
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Hall · /);
   await gallery.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-  await panel.getByRole("button", { name: "Back to all tasks" }).click();
+  await panel.getByRole("tab", { name: "Home", exact: true }).click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
 
   // Home Assistant navigates the open panel and hands it a new route.

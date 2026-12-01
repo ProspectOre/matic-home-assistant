@@ -1038,7 +1038,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       Array.from({ length: 100 }, (_, index) => `legacy-room-${index + 3}`),
     );
 
-    await gallery.getByRole("button", { name: "Back to plans", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Your plans", exact: true }).click();
     await gallery.getByRole("button", { name: /^Legacy plan/ }).click();
     await gallery.getByRole("button", { name: "Edit Legacy plan", exact: true }).click();
     await expect(gallery.getByRole("list", { name: "Rooms", exact: true })
@@ -1309,7 +1309,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       workflow: "plan", planView: "run", selection: { planId: "weekend" },
     });
     await expect(gallery.getByRole("heading", { level: 2, name: "Weekend refresh" })).toBeFocused();
-    await gallery.getByRole("button", { name: "Back to plans", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Your plans", exact: true }).click();
     await expect(gallery.getByRole("button", { name: /^Weekend refresh/ })).toBeFocused();
   });
 
@@ -1448,7 +1448,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("list", { name: "Rooms and custom areas", exact: true }).getByRole("button", { name: /^Settings for / }))
       .toHaveText([/^\s*Kitchen/u, /^\s*Rug/u, /^\s*Living room/u, /^\s*Office/u]);
     await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
-    await gallery.getByRole("button", { name: "Back to plans", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Your plans", exact: true }).click();
     await expect(gallery.getByRole("button", { name: /^Daily clean/ })).toContainText("3 rooms · 1 custom area · ");
   });
 
@@ -3026,7 +3026,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await gallery.getByRole("button", { name: "Back to plans", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Your plans", exact: true }).click();
     await gallery.getByRole("button", { name: "Create a plan", exact: true }).click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", selection: { planId: null }, planDraft: { dirty: false, name: "", rooms: [] } });
   });
@@ -5389,8 +5389,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     // opened directly: the view a clean that started from it is left in.
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "rooms" }));
     const inspector = gallery.locator(".inspector");
-    await expect(inspector.getByRole("button", { name: "Back to all tasks" })).toBeVisible();
-    await expect(inspector.getByRole("button", { name: "Back to all tasks" })).toHaveText("All tasks");
+    await expect(inspector.getByRole("button", { name: "Back to Home" })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: "Back to Home" })).toHaveText("Home");
     const stop = inspector.locator(".now-bar").getByRole("button", { name: "Stop cleaning" });
     await expect(stop).toBeVisible();
     await expect(stop).toHaveText("Stop");
@@ -6136,9 +6136,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     // A saved floor opens in History; leaving History returns the live floor.
     await gallery.getByLabel("Choose floor", { exact: true }).selectOption("saved-1");
     await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["history", "saved-1"]);
-    await gallery.getByRole("button", { name: "Back to all tasks" }).click();
-    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["none", "current"]);
-
+    await gallery.getByRole("button", { name: "Back to Cleaning history" }).click();
+    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["runs", "current"]);
+    await gallery.getByRole("tab", { name: "Home", exact: true }).click();
     await gallery.getByRole("button", { name: /^Clean rooms Pick rooms and clean them now\./ }).click();
     await expect(gallery.getByRole("heading", { name: "Choose rooms" })).toBeVisible();
     // Disabled actions stay focusable and explain themselves: aria-disabled
@@ -8200,8 +8200,8 @@ for (const dirty of [false, true]) {
     }
     const sheet = gallery.locator(".mobile-sheet");
     await expect(sheet).toHaveAttribute("data-detent", "peek");
-    // A new drawing's Back goes to Your areas.
-    const back = sheet.locator(".sheet-grip").getByRole("button", { name: "Back to areas" });
+    // Peek shows the Now bar and Draw's own Cancel, which goes to Your areas.
+    const back = sheet.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true });
     await expect(back).toBeVisible();
     await back.click();
     if (dirty) {
@@ -10189,9 +10189,10 @@ test.describe("plan shell", () => {
     await expect(gallery.getByRole("heading", { level: 2 })).toHaveText("Edit plan");
     await expect(gallery.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
     await intent(page, { type: "set-plan-view", view: "run" });
-    await gallery.getByRole("button", { name: "Back to plans", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Your plans", exact: true }).click();
     expect((await snapshot(page)).workflow).toBe("plans");
-    await expect(gallery.getByRole("button", { name: "Back to all tasks", exact: true })).toBeVisible();
+    // Your plans is the Plans root: no Back.
+    await expect(gallery.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
   });
 
   test("Run's Edit button opens Edit, names the plan, and waits while a save or check is pending", async ({ page }) => {
@@ -10341,11 +10342,11 @@ test.describe("plan shell", () => {
     await expect(dialog).toHaveAccessibleDescription("This new plan hasn't been saved, and discarding it can't be undone.");
     await expect(dialog.getByRole("button"), "a plan with no rooms can't be saved").toHaveText(["Keep editing", "Discard"]);
     await scenario(gallery, "area-review-new");
-    await gallery.getByRole("button", { name: "Back to areas", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
     await expect(dialog).toHaveAccessibleDescription("This new area hasn't been saved, and discarding it can't be undone.");
     await scenario(gallery, "area-review-rebind");
     await patch(page, { areaDraft: { dirty: true } });
-    await gallery.getByRole("button", { name: "Back to areas", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
     await expect(dialog).toHaveAccessibleDescription("Your changes to \"Entryway\" haven't been saved, and discarding them can't be undone.");
   });
 
@@ -10752,7 +10753,7 @@ test.describe("Map Studio resolved theme colours", () => {
     const feedback = gallery.locator(".zone-feedback");
     const ring = async () => {
       // Draw's Back goes to Your areas.
-      const button = gallery.getByRole("button", { name: "Back to areas", exact: true });
+      const button = gallery.getByRole("button", { name: "Back to Your areas", exact: true });
       // A Tab first, so the focus is keyboard focus (:focus-visible).
       await page.keyboard.press("Tab");
       await button.focus();
@@ -10952,6 +10953,6 @@ test.describe("Map Studio resolved theme colours", () => {
       return { differ: hover !== pressed };
     };
     expect(await states(gallery.getByRole("button", { name: "Fit the whole map on screen" })), "plain").toEqual({ differ: true });
-    expect(await states(gallery.getByRole("button", { name: "Back to all tasks" })), "secondary").toEqual({ differ: true });
+    expect(await states(gallery.getByRole("button", { name: "Back to Home" })), "secondary").toEqual({ differ: true });
   });
 });

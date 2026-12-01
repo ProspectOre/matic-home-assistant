@@ -86,7 +86,7 @@ for (const operation of ["save", "delete", "reset", "switch"]) {
     // Follow the notice: open Your plans again from wherever the write left
     // the user (Run, Edit or the picker itself).
     const reads = await page.evaluate(() => window.__panelFixture.planReads);
-    const yourPlans = panel.getByRole("button", { name: "Back to plans", exact: true });
+    const yourPlans = panel.getByRole("button", { name: "Back to Your plans", exact: true });
     const editCancel = panel.getByRole("button", { name: "Cancel", exact: true });
     if (await editCancel.isVisible()) await editCancel.click();
     if (await yourPlans.isVisible()) {
@@ -94,7 +94,7 @@ for (const operation of ["save", "delete", "reset", "switch"]) {
       await yourPlans.click();
     } else {
       await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
-      await panel.getByRole("button", { name: "Back to all tasks", exact: true }).click();
+      await panel.getByRole("tab", { name: "Home", exact: true }).click();
       await openPlanPicker(panel);
     }
     await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();

@@ -34,7 +34,7 @@ test("a stale close traversal does not dismiss Draw opened from Home", async ({ 
       return nativePushState(...args);
     };
   });
-  await panel.getByRole("button", { name: "Back to all tasks" }).click();
+  await panel.getByRole("tab", { name: "Home", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("none");
   await expect(panel.getByRole("button", { name: /^Clean custom area/ })).toBeVisible();
   expect(await page.evaluate(() => window.__historyTraversal.deltas)).toEqual([-1]);

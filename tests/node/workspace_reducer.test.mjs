@@ -335,8 +335,9 @@ test("parentOf gives one Back rule", () => {
     [at("plan"), "plans"],
     [at("plan", { planOrigin: "home" }), "none"],
     [at("areas"), "plans"],
-    [at("draw", { selection: { ...ready.selection, areaId: "entryway" } }), "areaReview"],
-    [at("draw", { selection: { ...ready.selection, areaId: null } }), "areas"],
+    // A redraw goes back to its saved area; a new drawing to Your areas, whatever area was selected before.
+    [at("draw", { areaDraft: { ...ready.areaDraft, id: "entryway" } }), "areaReview"],
+    [at("draw", { selection: { ...ready.selection, areaId: "entryway" }, areaDraft: { ...ready.areaDraft, id: null } }), "areas"],
     [at("areaReview"), "areas"],
     [at("photos"), "runs"],
     [at("history"), "runs"],

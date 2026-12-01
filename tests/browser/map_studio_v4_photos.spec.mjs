@@ -131,7 +131,7 @@ test("Photos explains an empty library and offers Try again after a failed read"
       url: "/api/elsewhere/p1", preview_url: `${route}/preview/p1`,
     }] }] };
   }, ROUTE);
-  await panel.getByRole("button", { name: "Back to all tasks" }).click();
+  await panel.getByRole("tab", { name: "Home", exact: true }).click();
   await openPhotos(panel);
   await expect(gallery.getByRole("alert")).toHaveText("Couldn't load the photos.");
   expect(await photoReads(page)).toEqual([]);

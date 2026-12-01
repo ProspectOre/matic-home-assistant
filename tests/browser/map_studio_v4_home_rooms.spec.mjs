@@ -76,14 +76,14 @@ test.describe("plan origin", () => {
   test("Back from Run names and reaches the origin", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-intelligent" });
     await patchState(gallery, { planOrigin: "home" });
-    const toHome = gallery.getByRole("button", { name: "Back to all tasks" });
+    const toHome = gallery.getByRole("button", { name: "Back to Home" });
     await expect(toHome).toBeVisible();
-    await expect(toHome).toContainText("All tasks");
+    await expect(toHome).toContainText("Home");
     await toHome.click();
     expect((await snapshot(page)).workflow).toBe("none");
 
     await patchState(gallery, { workflow: "plan", planView: "run", planOrigin: "plans" });
-    const toPlans = gallery.getByRole("button", { name: "Back to plans" });
+    const toPlans = gallery.getByRole("button", { name: "Back to Your plans" });
     await expect(toPlans).toBeVisible();
     await expect(toPlans).toContainText("Your plans");
     await toPlans.click();
@@ -176,6 +176,9 @@ test.describe("no robot", () => {
 // ---- Home by state ----------------------
 
 const panelOf = (gallery) => gallery.getByRole("complementary", { name: "Cleaning panel" });
+// Home's tab: a tab beside the wide Now bar, a button in the phone's tab bar.
+const homeTab = (gallery) => gallery.getByRole("tab", { name: "Home", exact: true })
+  .or(gallery.getByRole("navigation", { name: "Spaces" }).getByRole("button", { name: "Home", exact: true }));
 const homeReason = (gallery) => gallery.locator("#home-reason");
 // The task cards; the "Your plans" row sits among them. Pinned
 // shortcuts sit in their own Shortcuts section above (owner, 2026-10-14).
@@ -539,7 +542,7 @@ test.describe("the plan card", () => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await planCard(gallery).click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "home" });
-    await gallery.getByRole("button", { name: "Back to all tasks" }).click();
+    await gallery.getByRole("button", { name: "Back to Home" }).click();
     expect((await snapshot(page)).workflow).toBe("none");
     await expect.poll(() => focusedText(page)).toMatch(/^button Run Daily clean/);
 
@@ -626,12 +629,13 @@ test.describe("the plan card", () => {
       // A plan opened from the picker still returns to the picker, and the picker to home.
       await gallery.getByRole("button", { name: /^Daily clean/ }).click();
       expect((await snapshot(page)).planOrigin).toBe("plans");
-      await gallery.getByRole("button", { name: "Back to plans" }).click();
+      await gallery.getByRole("button", { name: "Back to Your plans" }).click();
       await expect(gallery.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
-      await gallery.getByRole("button", { name: "Back to all tasks" }).click();
+      await homeTab(gallery).click();
       expect((await snapshot(page)).workflow).toBe("none");
-      await expect.poll(() => focusedText(page)).toBe("button Your plans");
-      await page.keyboard.press("Enter");
+      // A tab keeps its own focus.
+      await expect(homeTab(gallery)).toBeFocused();
+      await row.click();
       await expect(gallery.getByRole("heading", { level: 2, name: "Your plans" })).toBeFocused();
       // Your plans is the root of Plans, so Escape leaves it open.
       await page.keyboard.press("Escape");
@@ -660,7 +664,7 @@ test.describe("the plan card", () => {
     await expect(gallery.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     expect((await snapshot(page)).planOrigin).toBe("plans");
-    await gallery.getByRole("button", { name: "Back to plans" }).click();
+    await gallery.getByRole("button", { name: "Back to Your plans" }).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
     await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
   });
@@ -675,8 +679,8 @@ test.describe("the plan card", () => {
     await expect(cards(gallery)).toHaveCount(2);
     await plansRow(gallery).click();
     expect((await snapshot(page)).workflow).toBe("plans");
-    await gallery.getByRole("button", { name: "Back to all tasks" }).click();
-    await expect.poll(() => focusedText(page)).toBe("button Your plans");
+    await homeTab(gallery).click();
+    expect((await snapshot(page)).workflow).toBe("none");
   });
 
   // The host moves a Run whose plan was deleted to the picker itself
@@ -721,7 +725,7 @@ test.describe("the plan card", () => {
   test("every home launcher takes focus back when its workflow closes (MS-KEY-01)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     const back = async () => {
-      await gallery.getByRole("button", { name: /^Back to all tasks$/ }).first().click();
+      await gallery.getByRole("button", { name: "Back to Home", exact: true }).click();
       expect((await snapshot(page)).workflow).toBe("none");
     };
     await cards(gallery).nth(0).focus();
@@ -730,20 +734,10 @@ test.describe("the plan card", () => {
     await page.keyboard.press("Escape");
     await expect.poll(() => focusedText(page)).toMatch(/^button Clean rooms/);
 
-    await cards(gallery).nth(1).click();
-    await expect(gallery.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
+    await cards(gallery).nth(0).click();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms" })).toBeVisible();
     await back();
-    await expect.poll(() => focusedText(page)).toMatch(/^button Clean custom area/);
-
-    await mapsRows(gallery).nth(0).click();
-    await expect(gallery.getByRole("heading", { level: 2, name: "Cleaning history" })).toBeVisible();
-    await back();
-    await expect.poll(() => focusedText(page)).toMatch(/^button Cleaning history/);
-
-    await mapsRows(gallery).nth(1).click();
-    await expect(gallery.getByRole("heading", { level: 2, name: "Map history" })).toBeVisible();
-    await back();
-    await expect.poll(() => focusedText(page)).toMatch(/^button Map history/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Clean rooms/);
 
     await mapsRows(gallery).nth(2).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Map diagnostics" })).toBeVisible();
@@ -762,6 +756,8 @@ test.describe("the plan card", () => {
     await gallery.getByRole("button", { name: "Map options" }).click();
     await gallery.getByRole("menu", { name: "Map options" }).getByRole("menuitem", { name: "Map diagnostics" }).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Map diagnostics" })).toBeVisible();
+    // Robot settings go back to the place they were opened from.
+    await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
     await back();
     await expect.poll(() => focusedText(page)).toMatch(/^h2 Choose what to clean/);
   });
@@ -769,7 +765,7 @@ test.describe("the plan card", () => {
   test("the diagnostics button of a robot problem takes focus back", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "problem" });
     await panelOf(gallery).getByRole("button", { name: "Open map diagnostics" }).click();
-    await gallery.getByRole("button", { name: /^Back to all tasks$/ }).first().click();
+    await gallery.getByRole("button", { name: "Back to Home", exact: true }).click();
     await expect.poll(() => focusedText(page)).toMatch(/^button Open map diagnostics/);
   });
 

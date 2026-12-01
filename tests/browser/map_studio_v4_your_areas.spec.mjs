@@ -239,7 +239,7 @@ test.describe("home shortcuts", () => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await runButton(gallery, "Daily clean").click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "home" });
-    await gallery.getByRole("button", { name: "Back to all tasks" }).click();
+    await gallery.getByRole("button", { name: "Back to Home" }).click();
     await expect.poll(() => focusedText(page)).toMatch(/^button Run Daily clean/);
   });
 
@@ -248,8 +248,8 @@ test.describe("home shortcuts", () => {
     await openPlan(gallery, "Daily clean");
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "plans" });
     await expect(gallery.getByRole("switch", { name: "Show on home" })).toHaveAttribute("aria-checked", "true");
-    await gallery.getByRole("button", { name: "Back to plans" }).click();
-    await gallery.getByRole("button", { name: "Back to all tasks" }).click();
+    await gallery.getByRole("button", { name: "Back to Your plans" }).click();
+    await gallery.getByRole("tab", { name: "Home", exact: true }).click();
     await choices(gallery).getByRole("button", { name: /^Clean custom area/ }).click();
     await gallery.getByRole("button", { name: /^Entryway/ }).click();
     await expect(heading(gallery, "Entryway")).toBeVisible();
@@ -389,11 +389,11 @@ test.describe("home shortcuts: review fixes", () => {
   test("New area after viewing an area starts a blank drawing", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "areas-list" });
     await areaRows(gallery).nth(0).click();
-    await gallery.getByRole("button", { name: "Back to areas" }).click();
+    await gallery.getByRole("button", { name: "Back to Your areas" }).click();
     await gallery.getByRole("button", { name: "New area", exact: true }).click();
     const state = await snapshot(page);
     expect({ id: state.areaDraft.id, areaId: state.selection.areaId, circles: state.draw.circles.length }).toEqual({ id: null, areaId: null, circles: 0 });
-    await expect(gallery.getByRole("button", { name: "Back to areas" }).first()).toBeAttached();
+    await expect(gallery.getByRole("button", { name: "Back to Your areas" }).first()).toBeAttached();
   });
 
   test("Show on home sits below the run's end line, apart from Plan enabled", async ({ page }) => {
@@ -410,16 +410,17 @@ test.describe("home shortcuts: review fixes", () => {
 // ---- Your areas ------------------------------------------------------------
 
 test.describe("Your areas", () => {
-  test("the Clean custom area card opens Your areas; Back returns to the card and Escape steps up to Your plans", async ({ page }) => {
+  test("the Clean custom area card opens Your areas; Back and Escape both step up to Your plans", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     const card = choices(gallery).getByRole("button", { name: /^Clean custom area/ });
     await card.click();
     expect((await snapshot(page)).workflow).toBe("areas");
     await expect(heading(gallery, "Your areas")).toBeFocused();
-    await gallery.getByRole("button", { name: "Back to all tasks" }).click();
-    expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Clean custom area/);
-    await page.keyboard.press("Enter");
+    await gallery.getByRole("button", { name: "Back to Your plans" }).click();
+    expect((await snapshot(page)).workflow).toBe("plans");
+    await expect(heading(gallery, "Your plans")).toBeFocused();
+    await gallery.getByRole("tab", { name: "Home", exact: true }).click();
+    await card.click();
     await expect(heading(gallery, "Your areas")).toBeFocused();
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("plans");
@@ -460,7 +461,7 @@ test.describe("Your areas", () => {
     await expect(gallery.getByRole("button", { name: "Redraw" })).toBeVisible();
     await expect(gallery.getByRole("button", { name: "Delete" })).toBeVisible();
     await expect(gallery.getByRole("combobox", { name: "Cleaning mode" })).toBeVisible();
-    await gallery.getByRole("button", { name: "Back to areas" }).click();
+    await gallery.getByRole("button", { name: "Back to Your areas" }).click();
     expect((await snapshot(page)).workflow).toBe("areas");
     await expect.poll(() => focusedText(page)).toMatch(/^button Entryway/);
     await areaRows(gallery).nth(1).click();
@@ -494,7 +495,7 @@ test.describe("Your areas", () => {
     await expect.poll(() => focusedText(page)).toBe("button New area");
     await page.keyboard.press("Enter");
     await expect(heading(gallery, "Draw an area")).toBeVisible();
-    await expect(gallery.getByRole("button", { name: "Back to areas" }).first()).toBeAttached();
+    await expect(gallery.getByRole("button", { name: "Back to Your areas" }).first()).toBeAttached();
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("areas");
     await expect.poll(() => focusedText(page)).toBe("button New area");

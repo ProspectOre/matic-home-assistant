@@ -60,7 +60,7 @@ export class RovingFocusController implements ReactiveController {
 
   #sync(): void {
     const items = this.#items(true);
-    const checked = items.find((item) => item.matches("[aria-pressed='true'], [aria-checked='true']"));
+    const checked = items.find((item) => item.matches("[aria-pressed='true'], [aria-checked='true'], [aria-selected='true']"));
     // A selectOnMove group's tab stop is its checked radio, else the last focused item.
     const active = (this.#options.selectOnMove && checked)
       || (this.#current && items.includes(this.#current) ? this.#current : checked ?? items[0] ?? null);

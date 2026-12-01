@@ -105,6 +105,11 @@ export const shellStyles = [tokens, base, controls, css`
     .now-title { font: var(--ms-t-head); }
     .now-bar > .ms-btn { flex: none; }
     .inspector > .now-bar { flex: none; padding: var(--ms-space-3) var(--ms-space-4); border-block-end: 1px solid var(--ms-line); }
+    /* The spaces: a tab list under the wide Now bar, a tab bar at the foot of the phone sheet. */
+    .space-tabs { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
+    .ms-tabbar { display: flex; flex: none; border-block-start: 1px solid var(--ms-line); }
+    .ms-tabbar > .ms-btn { flex: 1 1 0; flex-direction: column; gap: 0; color: var(--ms-text-quiet); }
+    .ms-tabbar > [aria-current="page"] { --ms-local: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); color: var(--ms-text); background: var(--ms-local); }
 
     .workflow {
       display: flex;
@@ -230,7 +235,8 @@ export const shellStyles = [tokens, base, controls, css`
       will-change: transform;
     }
     /* SheetController #detentHeights (sheet-controller.ts) mirrors these detents for drag snapping. */
-    .narrow .mobile-sheet[data-detent="half"] { block-size: min(51%, 26rem); }
+    /* Half keeps its content's room and adds the tab bar's: a control (2.75rem) and its 1px rule. */
+    .narrow .mobile-sheet[data-detent="half"] { block-size: calc(min(51%, 26rem) + 2.75rem + 1px); }
     .narrow .mobile-sheet[data-detent="full"] { block-size: min(92%, calc(100% - 9rem)); }
     .narrow .mobile-sheet.dragging,
     .narrow .mobile-sheet.instant { transition: none; }

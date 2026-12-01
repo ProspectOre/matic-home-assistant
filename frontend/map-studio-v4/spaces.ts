@@ -28,7 +28,7 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
     case "rooms": return "none";
     case "plan": return state.planOrigin === "home" ? "none" : "plans";
     case "areas": return "plans";
-    case "draw": return state.selection.areaId ? "areaReview" : "areas";
+    case "draw": return state.areaDraft.id !== null ? "areaReview" : "areas";
     case "areaReview": return "areas";
     case "photos":
     case "history": return "runs";

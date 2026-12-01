@@ -876,7 +876,7 @@ test("area catalogs stay deferred when their workflow closes during module loadi
   await panel.getByRole("button", { name: /^Clean custom area/ }).click();
   await expect.poll(() => typeof releaseAreaModule).toBe("function");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
-  await panel.getByRole("button", { name: "Back to all tasks", exact: true }).click();
+  await panel.getByRole("tab", { name: "Home", exact: true }).click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
   releaseAreaModule();
   await areaModuleRequest;
