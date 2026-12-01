@@ -253,7 +253,8 @@ test.describe("tabs pass axe in light, dark, forced colors and RTL", () => {
     ["RTL", "dir=rtl", false],
   ]) {
     for (const narrow of [false, true]) {
-      test(`${label}, ${narrow ? "phone" : "wide"}`, async ({ page }) => {
+      test(`${label}, ${narrow ? "phone" : "wide"}`, async ({ page, browserName }) => {
+        test.skip(forced && browserName !== "chromium", "forced-colours emulation is Chromium's");
         if (forced) await page.emulateMedia({ forcedColors: "active" });
         const gallery = await stage(page, `steps=ready&${hash}`, narrow ? { width: 390, height: 844 } : { width: 1280, height: 800 });
         const tabs = narrow ? tabBar(gallery) : tabList(gallery);
