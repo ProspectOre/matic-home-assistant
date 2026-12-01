@@ -83,6 +83,9 @@ async function clearRoomSelection(page) {
 async function returnToTasksHome(page) {
   const home = spaceTab(page, "Home");
   if (await home.getAttribute("aria-selected") !== "true") await home.click();
+  // Tabs keep each space's place, so step up from a Home detail to its root.
+  const back = page.getByRole("button", { name: "Back to Home" });
+  if (await back.isVisible()) await back.click();
 }
 
 async function runHistory(page, entryId) {
@@ -447,7 +450,7 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
   await expect(page.getByText("0 of 2 rooms confirmed · In Kitchen")).toBeVisible();
 
   // Queue changes live on Home.
-  await spaceTab(page, "Home").click();
+  await returnToTasksHome(page);
   const queue = page.getByRole("region", { name: "Change this clean" });
   await queue.getByLabel("Room").selectOption({ label: "Study" });
   await queue.getByRole("button", { name: "Skip" }).click();
@@ -529,7 +532,7 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   const dialog = page.getByRole("dialog", { name: "Delete area?" });
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(panel.getByRole("button", { name: "E2E corner", exact: false })).toHaveCount(0);
-  await spaceTab(panel, "Home").click();
+  await returnToTasksHome(page);
 });
 
 test("the native schedule appears in Activity", async ({ sharedPage: page, robot }) => {
@@ -588,7 +591,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await step(robot, "finish_room");
   await step(robot, "finish_session");
   await step(robot, "arrive_at_dock");
-  await spaceTab(page, "Home").click();
+  await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
   const disabled = await callWifiSurveyService(page, "turn_off");
   expect(disabled.status).toBe(200);
