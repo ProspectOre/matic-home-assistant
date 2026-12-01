@@ -1232,6 +1232,10 @@ test.describe("Schedule block appearance", () => {
         const row = getComputedStyle(element.closest(".ms-row--expanded"));
         return getComputedStyle(element.querySelector(".ms-stepper")).borderTopColor === row.color && row.backgroundColor !== "rgba(0, 0, 0, 0)";
       })).toBe(forced);
+      // Forced colours drop the select's gradient chevron, so there the
+      // browser draws its own arrow.
+      expect(await schedule.getByRole("combobox", { name: "Vacuum level for Kitchen", exact: true })
+        .evaluate((select) => getComputedStyle(select).appearance)).toBe(forced ? "auto" : "none");
       const escaped = await schedule.evaluate((element) => {
         const card = element.closest("li").getBoundingClientRect();
         return [...element.querySelectorAll(".ms-stepper button, .advanced > summary .ms-icon, .room-more > button")]

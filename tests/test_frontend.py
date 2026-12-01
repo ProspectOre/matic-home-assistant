@@ -415,8 +415,15 @@ def test_one_switch_row_one_select_one_segmented() -> None:
     assert "\n.ms-switch-row {" in sources["switch-styles.ts"]
     assert joined.count(".ms-segmented {") == 1
     assert ".ms-segmented {" in sources["controls.ts"]
-    # One chevron: a single select skin, no gradient pair per component.
-    assert len(re.findall(r"^\s*(?:select)?\.ms-select \{", joined, re.M)) == 1
+    # One chevron: a single select skin, no gradient pair per component. The
+    # only other bare .ms-select rule hands the arrow back to the browser in
+    # forced colours, which drop the gradient.
+    skins = re.findall(r"^\s*(?:select)?\.ms-select \{[^}]*\}", joined, re.M)
+    assert len(skins) == 2, skins
+    assert "appearance: none;" in skins[0] and "conic-gradient(" in skins[0]
+    forced = re.search(r"@media \(forced-colors: active\) \{(.*?)\n\}", sources["controls.ts"], re.S)
+    assert forced and re.search(r"^\.ms-select \{ appearance: auto; \}$", forced.group(1), re.M)
+    assert skins[1].strip() == ".ms-select { appearance: auto; }"
     assert " linear-gradient(45deg, transparent 50%, currentColor 50%)" not in joined
     assert joined.count("conic-gradient(") == 1
     assert len(re.findall(r"^\s*(?:select)?\.ms-select:dir\(rtl\) \{", sources["controls.ts"], re.M)) == 1

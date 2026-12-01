@@ -155,6 +155,8 @@ font: var(--ms-t-meta);
 .ms-select:dir(rtl) { background-position: var(--ms-space-3) 50%; }
 @media (forced-colors: active) {
 .ms-btn, .ms-row, .ms-chip, .ms-surface, .ms-modal, .ms-segmented, .ms-field > input, .ms-select { border-color: ButtonBorder; }
+/* Forced colours drop the gradient chevron, so the select draws its own arrow. */
+.ms-select { appearance: auto; }
 .ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > [aria-checked="true"], .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
 .ms-btn:disabled, .ms-row:disabled, .ms-btn[aria-disabled="true"], .ms-row[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
 }
