@@ -241,7 +241,7 @@ const freezeClock = async (page) => {
 
 test("the notice slot sits directly under the workflow heading in every workflow", async ({ page }) => {
   for (const scenario of [
-    "ready", "rooms", "plans", "plan-saved-intelligent", "draw", "area-review-new", "history", "support",
+    "ready", "rooms", "plans", "plan-saved-intelligent", "draw", "area-review-new", "history", "robot",
   ]) {
     const gallery = await loadGallery(page, { scenario });
     await setGalleryNotice(page, sampleNotice("warning", `Slot sample for ${scenario}`));
@@ -329,21 +329,18 @@ test("@mobile info and warning notices toast only while the sheet is at peek", a
 });
 
 test("info notices toast in Full map", async ({ page }) => {
-  // A selected room gives the HUD its large Clean button, which the anchor clears.
-  const gallery = await loadGallery(page, { scenario: "rooms" });
-  const roomId = await page.evaluate((tag) =>
-    document.querySelector(tag).getWorkspaceSnapshot().resources.plans.value.rooms[0].roomId, GALLERY_TAG);
-  await galleryIntent(page, { type: "toggle-room", roomId });
+  // A cleaning robot gives the pill Pause and Stop, which the anchor clears.
+  const gallery = await loadGallery(page, { scenario: "cleaning" });
   await galleryIntent(page, { type: "enter-full-map" });
   const hud = gallery.getByRole("region", { name: "Robot status and action" });
-  await expect(hud.getByRole("button", { name: /^Clean/u })).toBeVisible();
+  await expect(hud.getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
 
   const toast = gallery.locator("[data-notice-toast]");
   await setGalleryNotice(page, sampleNotice("info", "Info in full map"));
   await expect(toast).toBeVisible();
   await expect(toast).toHaveAttribute("data-tone", "info");
   await expect(toast).toContainText("Info in full map");
-  // Anchored above the HUD.
+  // Anchored above the pill.
   const [hudBox, toastBox] = [await hud.boundingBox(), await toast.boundingBox()];
   const gap = hudBox.y - (toastBox.y + toastBox.height);
   expect(gap).toBeGreaterThanOrEqual(0);
@@ -672,7 +669,7 @@ test("Try again on a limited map rereads the catalog once and is disabled meanwh
   };
   const panel = await mountPanel(page, { initialCatalogEntries: [limited] });
   // The fixture panel fills a 1280 px page, so the strip is the inspector's.
-  const strip = panel.locator(".status-copy");
+  const strip = panel.locator(".now-copy");
   await expect(strip).toContainText("Map limited");
   await expect(strip).toContainText("Cleaning can't start");
   const retry = panel.locator(".home-actions").getByRole("button", { name: "Try again", exact: true });
@@ -790,7 +787,7 @@ test("a language swap does not announce the status title again", async ({ page }
     shell.localize = (key) => (key.endsWith(".v4_docked") ? "Angedockt" : key);
     return shell.updateComplete;
   }, GALLERY_TAG);
-  await expect(page.locator(GALLERY_TAG).locator(".status-strip strong")).toHaveText("Angedockt");
+  await expect(page.locator(GALLERY_TAG).locator(".now-title")).toHaveText("Angedockt");
   expect(await readRegion(page, "polite")).toEqual([]);
 });
 
@@ -875,7 +872,7 @@ test("rows the spec marks No button render no footer button and carry no copy", 
     ["stopping", "stopping"],
   ]) {
     const gallery = await loadGallery(page, { scenario });
-    await expect(gallery.locator(".status-strip"), scenario).toBeVisible();
+    await expect(gallery.locator(".now-bar"), scenario).toBeVisible();
     await expect(gallery.locator(".action-bar button"), scenario).toHaveCount(0);
     await expect(gallery.locator(".action-bar .action-reason"), scenario).toHaveCount(0);
     const action = await gallery.evaluate(async (element) => {

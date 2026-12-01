@@ -2,6 +2,7 @@ import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
 import { needsDraftConfirmation } from "./draft-navigation";
+import { SPACE_ROOT, parentOf, settleSpaces, spaceTarget } from "./spaces";
 import { PLAN_SETTING_DEFAULTS as planDefaults } from "./backend-schema";
 import {
   DRAW_BRUSH_MAX_METERS,
@@ -39,15 +40,6 @@ const emptyResource = <T>(): { status: "idle"; value: T | null; problem: null } 
   problem: null,
 });
 
-const readOnlyWorkflows = new Set<WorkspaceState["workflow"]>([
-  "rooms",
-  "plan",
-  "plans",
-  "areas",
-  "draw",
-  "areaReview",
-]);
-
 export const isReadOnlyWorkspace = (state: WorkspaceState): boolean =>
   state.dataMode === "history" || state.floor.readOnly;
 
@@ -65,6 +57,7 @@ export const normalizeBrush = (value: number): number =>
 
 export const initialWorkspaceState = (): WorkspaceState => ({
   lastRun: null,
+  heldRunId: null,
   nextSchedule: null,
   smartStop: null,
   trail: null,
@@ -82,6 +75,8 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   dataMode: "live",
   activity: "unknown",
   workflow: "none",
+  places: SPACE_ROOT,
+  robotReturn: "home",
   command: "idle",
   planWriteBlock: null,
   rechecking: false,
@@ -168,6 +163,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     coverageSetting: "standard",
     planId: null,
     areaId: null,
+    runId: null,
   },
   planDraft: {
     id: null,
@@ -382,6 +378,11 @@ const discardPlanDraft = (state: WorkspaceState): WorkspaceState => {
 export const reduceWorkspace = (
   state: WorkspaceState,
   intent: WorkspaceIntent | WorkspaceResult,
+): WorkspaceState => settleSpaces(state, reduceIntent(state, intent));
+
+const reduceIntent = (
+  state: WorkspaceState,
+  intent: WorkspaceIntent | WorkspaceResult,
 ): WorkspaceState => {
   switch (intent.type) {
     case "result":
@@ -453,8 +454,25 @@ export const reduceWorkspace = (
       return state;
     case "toggle-floor-types":
       return { ...state, floorTypes: state.floorTypes ? null : { status: "loading", carpet: [], vent: [] } };
+    case "open-space":
+    case "open-robot-settings":
+    case "open-run":
+      if (needsDraftConfirmation(state, intent)) return { ...state, dialog: "discardDraft" };
+      // Asking for the place already open still leaves Full map, which hides it.
+      if (intent.type !== "open-run" && spaceTarget(state, intent) === state.workflow) {
+        return state.fullMap ? { ...state, fullMap: false, precisionOpen: false } : state;
+      }
+      return {
+        ...state,
+        workflow: spaceTarget(state, intent),
+        ...(intent.type === "open-run" ? { selection: { ...state.selection, runId: intent.runId } } : {}),
+        notice: state.notice?.tone === "success" ? null : state.notice,
+        // The place opens in the panel, which Full map hides. One transition
+        // leaves both, so layer history steps back once (layer-history.ts).
+        fullMap: false,
+        precisionOpen: false,
+      };
     case "open-workflow":
-      if (isReadOnlyWorkspace(state) && readOnlyWorkflows.has(intent.workflow)) return state;
       return {
         ...state,
         workflow: intent.workflow,
@@ -686,10 +704,12 @@ export const reduceWorkspace = (
       if (!sharedCadenceDeleteRequestIsCurrent(state, request)) return state;
       return { ...state, dialog: "confirmDeleteSchedule", scheduleDeleteRequest: request };
     }
+    // A saved map is a detail of History, so choosing one opens it.
     case "set-floor":
       return {
         ...state,
         dataMode: intent.floorId === "current" ? "live" : "history",
+        ...(intent.floorId === "current" ? {} : { workflow: "history" as const }),
         selection: {
           ...state.selection,
           floorId: intent.floorId,
@@ -705,6 +725,7 @@ export const reduceWorkspace = (
       return {
         ...state,
         dataMode: intent.historyId ? "history" : "live",
+        ...(intent.historyId ? { workflow: "history" as const } : {}),
         selection: { ...state.selection, historyId: intent.historyId },
       };
     case "select-plan":
@@ -758,7 +779,7 @@ export const reduceWorkspace = (
       return { ...state, notice: intent.notice };
     case "open-dialog":
       return { ...state, dialog: intent.dialog };
-    case "dismiss-top-layer":
+    case "dismiss-top-layer": {
       if (state.dialog === "confirmResetCadence" || state.dialog === "confirmDeleteSchedule") {
         return { ...state, dialog: null, cadenceResetRequest: null, scheduleDeleteRequest: null };
       }
@@ -766,24 +787,14 @@ export const reduceWorkspace = (
       if (state.dialog) return { ...state, dialog: null };
       if (state.precisionOpen) return { ...state, precisionOpen: false };
       if (state.fullMap) return { ...state, fullMap: false };
-      // A saved plan's Edit steps back to its Run view; Run and a new plan's
-      // Edit step back to where the plan was opened from: the picker, or home
-      // for the home plan card.
+      // A saved plan's Edit steps back to its Run view; every other workflow
+      // steps back to its parent (spaces.ts), and a space's root stays.
       if (state.workflow === "plan" && state.planView === "edit" && state.planDraft.id !== null) {
         return { ...state, planView: "run", expandedRoom: null };
       }
-      // A custom area steps back as a plan does: a redraw to its screen, a
-      // new drawing and an area's screen to Your areas, Your areas to home.
-      if (state.workflow !== "none") {
-        return {
-          ...state,
-          workflow: state.workflow === "plan" && state.planOrigin !== "home" ? "plans"
-            : state.workflow === "draw" ? state.areaDraft.id === null ? "areas" : "areaReview"
-              : state.workflow === "areaReview" ? "areas" : "none",
-          precisionOpen: false,
-        };
-      }
-      return state;
+      const parent = parentOf(state);
+      return parent === null ? state : { ...state, workflow: parent, precisionOpen: false };
+    }
     case "set-home-pin": {
       // Shown at once; the effects write it and put it back if the write fails.
       if (state.homePins.status !== "ready") return state;
@@ -792,13 +803,6 @@ export const reduceWorkspace = (
       const pins = state.homePins.pins.filter((pin) => pin.kind !== kind || pin.id !== id);
       return { ...state, homePins: { ...state.homePins, pins: intent.pinned ? [...pins, { kind, id }] : pins } };
     }
-    case "return-live":
-      return {
-        ...state,
-        dataMode: "live",
-        workflow: "none",
-        floor: { ...state.floor, readOnly: false },
-      };
     default:
       // DOM events can come from outside the typed component graph.
       return state;
@@ -1103,11 +1107,32 @@ export const heldReasonKey = (state: WorkspaceState): Reason | null =>
       : state.command === "settling" ? { reason: "Waiting for the robot to stop.", reasonKey: "v4_reason_stop" }
         : null;
 
+/**
+ * A plan run the robot was paused in that Home Assistant has since ended, as
+ * when the hold outlasts the plan's completion timeout: the robot may still
+ * report paused, but there is no run left to resume.
+ */
+export const pausedRunEnded = (state: WorkspaceState): boolean =>
+  state.activity === "paused" && state.heldRunId !== null
+  && state.lastRun?.runId === state.heldRunId && state.lastRun.outcome !== "running";
+
+/** Someone allowed to move the robot, on a page that can reach it. */
+export const hostCanMove = (state: WorkspaceState): boolean =>
+  state.pageActive && state.host.connected && state.host.administrator && state.host.robotConnected;
+
+// A catalog write in flight (pending) never holds Stop, Pause or Resume: they
+// move a robot that is already out, and need no current map.
+const motionFree = (state: WorkspaceState): boolean => state.command === "idle" || state.command === "pending";
+
 export const canResumeMotion = (state: WorkspaceState): boolean =>
-  canEditCoordinates(state)
-  && state.command === "idle"
+  hostCanMove(state) && motionFree(state)
   && state.activity === "paused"
-  && state.resources.entry?.stopSettlePending !== true;
+  && state.resources.entry?.stopSettlePending !== true
+  && !pausedRunEnded(state);
+
+/** Pause holds the clean in place; a Smart Stop already ending it offers Stop now instead. */
+export const canPauseMotion = (state: WorkspaceState): boolean =>
+  hostCanMove(state) && motionFree(state) && state.activity === "cleaning" && state.smartStop === null;
 
 export const disabledAction = (
   id: string,
@@ -1141,52 +1166,15 @@ export const hasStoppableWork = (state: WorkspaceState): boolean =>
 export const canSelectRooms = (state: WorkspaceState): boolean => canEditCoordinates(state) && !hasStoppableWork(state);
 
 export const canStopMotion = (state: WorkspaceState): boolean =>
-  state.pageActive && state.host.connected && state.host.administrator && state.host.robotConnected
-  && (state.command === "idle" || state.command === "failed" || state.command === "starting")
+  hostCanMove(state) && (motionFree(state) || state.command === "failed" || state.command === "starting")
   && hasStoppableWork(state);
 
-const stopAction = (state: WorkspaceState): PrimaryAction => {
-  const immediate = state.smartStop !== null;
-  const checking = state.smartStop?.phase === "verifying_completion";
-  const returning = state.smartStop?.phase === "returning_to_dock";
-  const enabled = canStopMotion(state) && !checking && !returning;
-  return {
-    ...(immediate
-      ? { id: "stop-now", label: "Stop now & dock", labelKey: "v4_action_stop_now_dock" }
-      : { id: "stop", label: "Stop", labelKey: "v4_action_stop" }),
-    kind: "danger",
-    enabled,
-    ...(enabled ? {} : checking
-      ? { reason: "Checking the result before docking.", reasonKey: "v4_smart_stop_checking_reason" }
-      : returning
-        ? { reason: "Smart Stop is returning to the dock.", reasonKey: "v4_smart_stop_returning_detail" }
-        : { reason: "Waiting for the robot to stop.", reasonKey: "v4_reason_stop" }),
-  };
-};
-
-/** Motion, account and map decisions stay available without the workflow UI chunk. */
+/**
+ * Motion, account and map decisions stay available without the workflow UI
+ * chunk. Stop, Pause and Resume are the Now bar's (now-bar.ts), never a
+ * screen's primary.
+ */
 export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction | NoButtonAction | null => {
-  if (state.dataMode === "history") {
-    return {
-      id: "return-live",
-      label: "Show live map",
-      labelKey: "v4_action_return_live",
-      kind: "primary",
-      enabled: true,
-    };
-  }
-  if (state.floor.readOnly && readOnlyWorkflows.has(state.workflow)) {
-    return disabledAction(
-      "read-only",
-      "Live map required",
-      "Can't edit until you show the live map.",
-      "v4_action_live_map_required",
-      "v4_reason_live_map_required",
-    );
-  }
-  if (state.activity !== "paused" && hasStoppableWork(state)) {
-    return stopAction(state);
-  }
   const editingDraft = (state.workflow === "plan" && state.planDraft.dirty)
     || ((state.workflow === "draw" || state.workflow === "areaReview")
       && (state.draw.dirty || state.areaDraft.dirty));
@@ -1204,17 +1192,9 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
   if (state.activity === "stopping" || state.command === "settling") {
     return noButton("stopping");
   }
-  if (state.command === "starting") {
+  // A Pause or Resume in flight is not a start: the space keeps its own action.
+  if (state.command === "starting" && state.activity !== "cleaning" && state.activity !== "paused") {
     return disabledAction("starting", "Starting", "Waiting for the robot to begin.", "v4_action_starting", "v4_reason_starting");
-  }
-  if (state.activity === "paused") {
-    return {
-      id: "resume",
-      label: "Resume cleaning",
-      labelKey: "v4_action_resume",
-      kind: "primary",
-      enabled: canResumeMotion(state),
-    };
   }
   if (!state.host.connected) {
     return noButton("reconnecting");
@@ -1260,12 +1240,6 @@ export const savedMapPosition = (state: WorkspaceState): { readonly date: string
   const index = snapshots.findIndex((snapshot) => snapshot.id === state.selection.historyId);
   return index < 0 ? null : { date: snapshots[index]!.createdAt, position: index + 1, count: snapshots.length };
 };
-
-export const selectStopSecondaryAction = (
-  state: WorkspaceState,
-): PrimaryAction | null => hasStoppableWork(state)
-  && !["stop", "stop-now"].includes(selectGlobalPrimaryAction(state)?.id ?? "")
-  ? stopAction(state) : null;
 
 /** Go to room sits beside Clean when one room is picked and the robot can move. */
 export const selectGoToRoomAction = (state: WorkspaceState): PrimaryAction | null =>

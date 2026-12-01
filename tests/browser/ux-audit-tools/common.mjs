@@ -72,7 +72,7 @@ export async function settle(page) {
       await gallery.updateComplete;
       await shell.updateComplete;
       const root = shell.shadowRoot;
-      const workflow = [...root.querySelectorAll("*")].find((e) => e.localName.startsWith("matic-map-workflow-v4"));
+      const workflow = [...root.querySelectorAll("*")].find((e) => /^matic-(?:(?:home|plans|activity)-space|robot-settings)-v4/u.test(e.localName));
       if (workflow) await workflow.updateComplete;
       const loading = (workflow?.shadowRoot?.querySelector(".loading")?.textContent ?? "").includes("Loading…");
       if (!loading) break;

@@ -6,6 +6,18 @@ Matic Map is the sidebar page for the robot's map. It needs a Home Assistant
 administrator; for a dashboard anyone can see, add `camera.matic_map` to a
 Picture Entity card.
 
+## Home, Plans and Activity
+
+Three tabs, under the [Now bar](#now-bar) or at the foot of a raised phone
+sheet, hold the panel. **Home** has your shortcuts and **Clean rooms**,
+**Plans** your plans and **Custom areas**, and **Activity** holds **Photos**,
+**Saved maps** and past [cleans](#activity). Each tab opens where you left it,
+and **Back** names the screen it returns to.
+
+The robot's name, at the top, opens its settings: **Robot** switches robots when
+you have more than one, and **Map diagnostics** checks the map and copies
+details for support. Robots sharing a name add their area, device or entity ID.
+
 ## Move around
 
 Choose **3D** for the photographic map or **2D** for a top-down view, which
@@ -28,12 +40,18 @@ In a home with more than one mapped floor, the floor menu on the map lists them
 and the live map follows the robot to the floor it is on. If the map doesn't
 load, **Try again** reads it again.
 
-With more than one robot, the menu beside the title switches between them.
-Robots with the same name show their area first, or their device name, or
-their entity ID when nothing else tells them apart.
+## Now bar
 
-**Full map** hides the panel and keeps the status, the main action and **Exit
-full map** in a small bar over the map.
+The Now bar shows what the robot is doing and holds **Pause**, **Resume** and
+**Stop**. It sits at the top of the panel on a wide screen and at the top of
+the sheet on a phone, where it stays visible when the sheet is collapsed. The
+panel's own button keeps its place while the robot works and says
+"Stop the current clean first." when it has to wait. Without access, or with
+the robot offline, the Now bar offers no buttons and says why. A plan run that
+Home Assistant ends during a pause can't be resumed, so **Resume** goes away.
+
+**Full map** hides the panel and keeps the Now bar and **Exit full map** in a
+small bar over the map.
 
 ## Map options
 
@@ -56,8 +74,8 @@ On the live map, tap or click the robot, a trail point, a zone or a room for a
 details card; with the map focused, **Enter** shows what is in its middle.
 The card's actions match what the robot is doing:
 
-- **Robot**: its status, the same **Stop** or **Resume cleaning** as the panel,
-  and **Follow the robot**.
+- **Robot**: its status and **Follow the robot**. Pause, Resume and Stop are
+  in the Now bar.
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
   while **Carpet and vents** is on, and **Choose for a clean** while a clean
   can start.
@@ -92,9 +110,9 @@ The card's actions match what the robot is doing:
 No-go zones set in the Matic app always show, read only. A custom area that
 overlaps one says so, and the robot skips that part.
 
-## Cleaning history
+## Activity
 
-**Cleaning history** lists recent cleans, newest first, with each room and
+**Activity** lists recent cleans, newest first, with each room and
 custom area marked done, partly done, stopped or not started, and how the
 clean ended. Cleans started in the Matic app or by a robot schedule are listed
 too. Open a clean to see the robot's own map picture of it, for the recent
@@ -105,10 +123,10 @@ the points that shape the path, such as turns and the far end of a pass.
 
 ## Saved maps
 
-**Map history** lists saved maps by date. A saved map shows one floor, is read
-only and never shows where the robot is now. With three or more, a slider runs
-from **Oldest** to **Live**. **Mapped floors** appears when another floor is
-mapped, and **Show live map** returns to your current floor.
+**Saved maps**, in Activity, opens **Map history**: saved maps by date, each
+showing one floor, read only and never where the robot is now. With three or
+more, a slider runs from **Oldest** to **Live**. **Mapped floors** appears when
+another floor is mapped. Going back to **Activity** returns to the live floor.
 
 **Maps & storage** manages those saved maps:
 

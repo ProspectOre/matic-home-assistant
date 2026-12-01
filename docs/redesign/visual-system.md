@@ -79,6 +79,7 @@ get visible labels on wide screens and accessible names everywhere.
 
 Everything in the current bar stays: 44 px targets, one focus ring, live
 regions, skip links, focus return, forced colors, 200 and 400% zoom. Add:
-the Now bar is a live region that announces only changes of state, not
-progress ticks; the queue is a list with position ("2 of 6") in each row's
+the Now bar has no live role of its own; the shell's one polite region
+announces its title once when the state changes, never its detail or progress
+ticks; the queue is a list with position ("2 of 6") in each row's
 accessible name.

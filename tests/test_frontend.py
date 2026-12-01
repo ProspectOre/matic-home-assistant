@@ -32,9 +32,25 @@ _SCENE_PARSER_SOURCE = (
     _REPOSITORY / "frontend" / "map-studio-v4" / "scene-parser.ts"
 ).read_text(encoding="utf-8")
 _STUDIO_V4_CHUNK_DIRECTORY = _STUDIO_V4_DIRECTORY / "chunks"
-_STUDIO_V4_WORKFLOW_CHUNK_PATHS = tuple(
-    sorted(_STUDIO_V4_CHUNK_DIRECTORY.glob("workflow-panel-*.js"))
-)
+# One lazy chunk per space, and robot settings, each named by its element.
+_STUDIO_V4_SPACE_CHUNKS = {
+    "home-space": "MaticHomeSpaceV4",
+    "plans-space": "MaticPlansSpaceV4",
+    "activity-space": "MaticActivitySpaceV4",
+    "robot-settings": "MaticRobotSettingsV4",
+}
+# Plans' and Activity's effects, each a lazy chunk named by its class.
+_STUDIO_V4_EFFECTS_CHUNKS = {
+    "plans-effects": "PlansEffects",
+    "activity-effects": "ActivityEffects",
+}
+
+
+def _space_chunk(name: str) -> Path:
+    (path,) = _STUDIO_V4_CHUNK_DIRECTORY.glob(f"{name}-*.js")
+    return path
+
+
 _STUDIO_V4_DIAGNOSTICS_CHUNK_PATHS = tuple(
     sorted(_STUDIO_V4_CHUNK_DIRECTORY.glob("diagnostics-panel-*.js"))
 )
@@ -160,33 +176,41 @@ def _startup_graph() -> tuple[int, dict[str, int]]:
 
 
 def test_v4_foundation_is_local_licensed_and_within_initial_budget() -> None:
-    """Keep the startup graph and lazy workflow code within their budgets."""
+    """Keep the startup graph and each space's lazy chunk within their budgets."""
     budget, startup = _startup_graph()
     assert sum(startup.values()) <= budget, startup
-    assert len(_STUDIO_V4_WORKFLOW_CHUNK_PATHS) == 1
+    assert not tuple(_STUDIO_V4_CHUNK_DIRECTORY.glob("workflow-panel-*.js"))
     assert len(_STUDIO_V4_DIAGNOSTICS_CHUNK_PATHS) == 1
     startup_bytes = [
         (_STUDIO_V4_DIRECTORY.parent / path).read_bytes() for path in startup
     ]
-    workflow_bytes = _STUDIO_V4_WORKFLOW_CHUNK_PATHS[0].read_bytes()
     diagnostics_bytes = _STUDIO_V4_DIAGNOSTICS_CHUNK_PATHS[0].read_bytes()
-    assert len(gzip.compress(workflow_bytes, mtime=0)) <= 30 * 1024
     assert len(gzip.compress(diagnostics_bytes, mtime=0)) <= 30 * 1024
-
-    # The custom element implementation and registration stay in the lazy
-    # workflow module. The shared tag constant may be needed by shell selectors,
-    # but the workflow class itself must not leak into eagerly loaded assets.
-    assert b"MaticMapWorkflowV4" in workflow_bytes
     assert b"MaticMapDiagnosticsV4" in diagnostics_bytes
-    assert all(
-        b"MaticMapDiagnosticsV4" not in contents
-        for contents in [*startup_bytes, workflow_bytes]
-    )
-    assert all(b"MaticMapWorkflowV4" not in contents for contents in startup_bytes)
-    assert re.search(
-        rb"customElements\.get\((\w+)\)\|\|customElements\.define\(\1,",
-        workflow_bytes,
-    )
+    assert all(b"MaticMapDiagnosticsV4" not in contents for contents in startup_bytes)
+    # Each space's element class and registration stay in its own lazy chunk;
+    # the shell holds only the tag constants.
+    for name, element in _STUDIO_V4_SPACE_CHUNKS.items():
+        chunk = _space_chunk(name).read_bytes()
+        assert len(gzip.compress(chunk, mtime=0)) <= 30 * 1024, name
+        assert element.encode() in chunk, name
+        assert b"MaticMapDiagnosticsV4" not in chunk, name
+        assert re.search(
+            rb"customElements\.get\(([\w$]+)\)\|\|customElements\.define\(\1,", chunk
+        ), name
+        assert all(element.encode() not in contents for contents in startup_bytes)
+        others = set(_STUDIO_V4_SPACE_CHUNKS.values()) - {element}
+        assert all(other.encode() not in chunk for other in others), name
+    # Each space's effects are one lazy chunk too; Plans' reads its plans
+    # without a further chunk.
+    for name, effects in _STUDIO_V4_EFFECTS_CHUNKS.items():
+        chunk = _space_chunk(name).read_bytes()
+        assert len(gzip.compress(chunk, mtime=0)) <= 30 * 1024, name
+        # Only the chunk defines and exports it; startup constructs it.
+        exported = re.compile(rb"export\{[\w$]+ as " + effects.encode() + rb"\}")
+        assert exported.search(chunk), name
+        assert all(not exported.search(contents) for contents in startup_bytes)
+    assert not tuple(_STUDIO_V4_CHUNK_DIRECTORY.glob("plan-catalog-resources-*.js"))
     notices = tuple(_STUDIO_V4_DIRECTORY.rglob("*.js.LEGAL.txt"))
     assert notices
     assert "SPDX-License-Identifier: BSD-3-Clause" in "\n".join(
@@ -211,13 +235,13 @@ def _startup_source() -> str:
     )
 
 
-def _workflow_static_source() -> str:
-    """Read the workflow and its shared static dependencies, excluding imports()."""
+def _space_static_source(name: str) -> str:
+    """Read a space's chunk and its shared static dependencies, excluding imports()."""
     imports = re.compile(
         r"(?:^|[;}\n])\s*(?:import|export)\s*"
         r'(?:[\w$\s,{}*]*?from\s*)?"(\.[^"]+)"'
     )
-    pending = list(_STUDIO_V4_WORKFLOW_CHUNK_PATHS)
+    pending = [_space_chunk(name)]
     sources: dict[Path, str] = {}
     while pending:
         path = pending.pop().resolve()
@@ -229,7 +253,7 @@ def _workflow_static_source() -> str:
     return "\n".join(sources.values())
 
 
-def test_dialog_copy_ships_in_the_lazy_workflow_chunk() -> None:
+def test_dialog_copy_ships_in_the_lazy_space_chunks() -> None:
     """Only workflow controls open delete and reset dialogs, so their copy is lazy."""
     startup = _startup_source()
     assert "Reset mopping progress?" not in startup
@@ -272,19 +296,22 @@ def test_outline_fill_ships_in_the_lazy_outline_chunk() -> None:
     assert not re.search(r'^import \{[^}]*\} from "\./area-outline"', source, re.M)
 
 
-def test_plan_focus_after_leaving_a_view_ships_in_the_lazy_workflow_chunk() -> None:
+def test_plan_focus_after_leaving_a_view_ships_in_the_plans_chunk() -> None:
     """Only the plan views render the controls focus returns to."""
     startup = _startup_source()
-    workflow = _STUDIO_V4_WORKFLOW_CHUNK_PATHS[0].read_text(encoding="utf-8")
+    plans = _space_static_source("plans-space")
     assert 'scrollIntoView({block:"nearest"})' not in startup
-    assert 'scrollIntoView({block:"nearest"})' in workflow
+    assert 'scrollIntoView({block:"nearest"})' in plans
+    for other in ("activity-space", "robot-settings"):
+        assert 'scrollIntoView({block:"nearest"})' not in _space_static_source(other)
 
 
 def test_the_stepper_ships_with_the_plan_views() -> None:
     """Only room schedules use ``ms-stepper``."""
-    workflow = _workflow_static_source()
+    plans = _space_static_source("plans-space")
     assert ".ms-stepper" not in _startup_source()
-    assert ".ms-stepper" in workflow
+    assert ".ms-stepper" in plans
+    assert ".ms-stepper" not in _space_static_source("activity-space")
 
 
 def test_workflow_dialog_launch_and_confirm_ship_with_their_copy() -> None:
@@ -311,7 +338,14 @@ def test_the_chip_ships_once_as_a_shared_control() -> None:
     """The shell's plan heading holds the chip, so it is shared."""
     modules = shipped_modules()
     assert ".ms-chip {" in modules["controls.ts"]
-    assert ".ms-chip" not in modules["workflow-panel.ts"]
+    for space in (
+        "home-space.ts",
+        "plans-space.ts",
+        "activity-space.ts",
+        "robot-settings.ts",
+        "space-view.ts",
+    ):
+        assert ".ms-chip" not in modules[space]
     for name, source in modules.items():
         for retired in (
             "chip-default",
@@ -518,12 +552,12 @@ def test_one_switch_row_one_select_one_segmented() -> None:
         assert ".ms-switch-row" not in sources[startup], startup
 
 
-def test_tabular_numbers_load_with_the_plan_views() -> None:
-    """Only the lazy plan views render .ms-num, so startup styles do not carry it."""
+def test_tabular_numbers_are_one_shared_control_style() -> None:
+    """The Now bar renders .ms-num at startup, so the shared controls carry it once."""
     sources = _studio_sources()
-    assert ".ms-num {" in sources["plan-views.ts"]
-    for startup in ("tokens.ts", "controls.ts", "shell-styles.ts"):
-        assert ".ms-num {" not in sources[startup], startup
+    assert ".ms-num {" in sources["controls.ts"]
+    for other in ("tokens.ts", "shell-styles.ts", "plan-views.ts"):
+        assert ".ms-num {" not in sources[other], other
 
 
 def test_the_shell_root_renders_one_dialog() -> None:
@@ -737,27 +771,28 @@ def test_bold_is_for_titles_and_the_now_bar() -> None:
 def test_plan_row_lines_ship_without_schedule_lines() -> None:
     """Home plan shortcuts share the picker's line helpers, in the lazy views.
 
-    The home plan card is in the views chunk as pinned shortcuts, so neither
+    The home plan card is in the Home chunk as pinned shortcuts, so neither
     the row lines nor the schedules ship at startup.
     """
     startup = _startup_source()
-    workflow = _workflow_static_source()
+    home = _space_static_source("home-space")
     assert "v4_plan_row_rotation" not in startup
-    assert "v4_plan_row_rotation" in workflow
+    assert "v4_plan_row_rotation" in home
     assert "v4_room_schedules_mop" not in startup
-    assert "v4_room_schedules_mop" in workflow
+    assert "v4_room_schedules_mop" in home
 
 
-def test_rooms_view_ships_in_the_lazy_workflow_chunk() -> None:
-    """The Rooms view and its copy load with the other workflow views."""
+def test_rooms_view_ships_in_the_home_chunk() -> None:
+    """The Rooms view and its copy load with the Home space."""
     startup = _startup_source()
-    workflow = _STUDIO_V4_WORKFLOW_CHUNK_PATHS[0].read_text(encoding="utf-8")
+    home = _space_static_source("home-space")
     # The tag itself is in element-tags.ts, which startup already holds; the
-    # view's copy only ships with the lazy views.
+    # view's copy only ships with the Home space.
     assert "matic-map-rooms-v4" in startup
     for marker in ("Different per room", "Use room schedules"):
         assert marker not in startup
-        assert marker in workflow
+        assert marker in home
+        assert marker not in _space_static_source("activity-space")
 
 
 def test_map_help_ships_in_a_separate_lazy_chunk() -> None:
@@ -770,3 +805,9 @@ def test_map_help_ships_in_a_separate_lazy_chunk() -> None:
     for marker in ("twist two fingers", "Space-drag to move"):
         assert marker not in startup
         assert marker in help_source
+    # Help is the shell's, so opening it never loads a space.
+    for space in _STUDIO_V4_SPACE_CHUNKS:
+        assert help_chunks[0].name not in _space_chunk(space).read_text(
+            encoding="utf-8"
+        )
+        assert "twist two fingers" not in _space_static_source(space)

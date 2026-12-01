@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openPhotos, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // A photo check's notification opens /matic-map?entry=<entry id>&photo=<id>:
 // Matic Map opens Photos with that photo in the viewer, then drops the link
@@ -54,7 +55,7 @@ test("a link to a photo that is gone says so and shows the rest", async ({ page 
 test("a link that arrives while Photos is open opens its photo", async ({ page }) => {
   const panel = await mount(page, null);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
-  await panel.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
+  await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery.locator(".shot")).toHaveCount(60);
 
@@ -72,7 +73,7 @@ test("a link that arrives while Photos is open opens its photo", async ({ page }
 test("a link to a photo taken since Photos opened reads the photos again", async ({ page }) => {
   const panel = await mount(page, null);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
-  await panel.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
+  await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery.locator(".shot")).toHaveCount(60);
 
@@ -94,7 +95,7 @@ test("the same notification opens Photos again after it was closed", async ({ pa
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Hall · /);
   await gallery.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-  await panel.getByRole("button", { name: "Back to all tasks" }).click();
+  await spaceTab(panel, "Home").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
 
   // Home Assistant navigates the open panel and hands it a new route.

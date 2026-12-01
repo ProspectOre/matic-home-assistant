@@ -1,0 +1,86 @@
+import type { Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
+
+/** The panel's three places (docs/redesign/structure.md). */
+export type Space = "home" | "plans" | "activity";
+
+export const SPACE_ROOT: Readonly<Record<Space, Workflow>> = { home: "none", plans: "plans", activity: "runs" };
+
+const SPACE: Readonly<Record<Exclude<Workflow, "robot">, Space>> = {
+  none: "home",
+  rooms: "home",
+  plans: "plans",
+  plan: "plans",
+  areas: "plans",
+  draw: "plans",
+  areaReview: "plans",
+  runs: "activity",
+  photos: "activity",
+  history: "activity",
+};
+
+/** Robot settings are not a place: they belong to the space they were opened from. */
+export const spaceOf = (workflow: Workflow, state: Pick<WorkspaceState, "robotReturn">): Space =>
+  workflow === "robot" ? state.robotReturn : SPACE[workflow];
+
+/** The one Back rule for Back, Escape and browser Back: the workflow's parent, or null at a space's root. */
+export const parentOf = (state: WorkspaceState): Workflow | null => {
+  switch (state.workflow) {
+    case "rooms": return "none";
+    case "plan": return state.planOrigin === "home" ? "none" : "plans";
+    case "areas": return "plans";
+    case "draw": return state.areaDraft.id !== null ? "areaReview" : "areas";
+    case "areaReview": return "areas";
+    case "photos":
+    case "history": return "runs";
+    case "robot": return spacePlace(state, state.robotReturn);
+    default: return null;
+  }
+};
+
+/**
+ * Where a space opens: where it is, or the place it was left at. A new plan
+ * has no Run view to come back to (leaving resets the view to Run), so its
+ * space opens at the picker.
+ */
+export const spacePlace = (state: WorkspaceState, space: Space): Workflow => {
+  if (state.workflow !== "robot" && SPACE[state.workflow] === space) return state.workflow;
+  const place = state.places[space];
+  return place === "plan" && state.planDraft.id === null ? "plans" : place;
+};
+
+/** The workflow an intent of this module moves to. */
+export const spaceTarget = (
+  state: WorkspaceState,
+  intent: Extract<WorkspaceIntent, { type: "open-space" | "open-robot-settings" | "open-run" }>,
+): Workflow => intent.type === "open-space" ? spacePlace(state, intent.space)
+  : intent.type === "open-run" ? "runs" : "robot";
+
+/**
+ * The rules every reduction ends with. A saved map is a detail of History,
+ * so leaving History by any path returns to the live floor; the map shown
+ * stays unverified until the effects load the live one (EffectController).
+ * Each space remembers the last workflow open in it, and robot settings
+ * remember the space they were opened from, and a linked run is forgotten
+ * once Cleaning history closes. A new robot or user
+ * (EffectController's context reset starts a new generation) records no
+ * place: its reset starts every space at its root. Nothing changed keeps the
+ * same state.
+ */
+export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): WorkspaceState => {
+  if (next === before) return next;
+  // A run link (space-link.ts) opens its row once: leaving Cleaning history forgets it.
+  const shown: WorkspaceState = next.workflow !== "runs" && next.selection.runId
+    ? { ...next, selection: { ...next.selection, runId: null } } : next;
+  const live: WorkspaceState = shown.workflow !== "history" && (shown.dataMode === "history" || shown.comparisonActive)
+    ? { ...shown, dataMode: "live", comparisonActive: false, coherence: "verifying",
+      selection: { ...shown.selection, floorId: "current", historyId: null } }
+    : shown;
+  const state = live.workflow === "robot" && before.workflow !== "robot" && live.robotReturn !== SPACE[before.workflow]
+    ? { ...live, robotReturn: SPACE[before.workflow] }
+    : live;
+  if (next.generation !== before.generation) return state;
+  // The space left keeps the workflow it was left at; the space entered, the one opened.
+  const places = [before.workflow, state.workflow].reduce((held, workflow) =>
+    workflow === "robot" || held[SPACE[workflow]] === workflow ? held : { ...held, [SPACE[workflow]]: workflow }, state.places);
+  return places === state.places ? state : { ...state, places };
+};

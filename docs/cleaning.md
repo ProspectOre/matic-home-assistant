@@ -6,7 +6,7 @@ Open **Matic Map** in the Home Assistant sidebar to plan, clean and browse maps.
 
 ## Saved plans
 
-Choose **Your plans** on the home screen, then **Create a plan**. A plan saves
+Open the **Plans** tab, then choose **Create a plan**. A plan saves
 its rooms and custom areas in order, each with a cleaning mode and vacuum
 coverage; its **Cleaning order** (**Smart Order** or **Saved order**); and,
 under **When a run ends**, **Smart Stop** and **Return to the dock when
@@ -15,7 +15,7 @@ finished**.
 <a id="run-and-edit"></a>
 The **Run** view previews the next run: its order, each room's settings and any
 work that's due. Use **Plan enabled** to pause or resume the plan; choose **Run
-plan** to start. **Show on home** adds the plan to the home screen as a
+plan** to start. **Show on home** adds the plan to **Home** as a
 [shortcut](#home-shortcuts). In **Edit**, tick rooms, open a room for its
 settings and schedule, add saved areas under **Custom areas**, and in **Saved
 order** use the arrows in **Rooms and custom areas** to reorder. **Save** keeps
@@ -90,30 +90,30 @@ Pause and resume keep the plan; a separate clean, Stop or Dock replaces it.
 
 ## Matic Map
 
-See [Matic Map](map.md) for moving around, map options, cleaning history and
-saved maps.
+See [Matic Map](map.md) for the tabs, moving around, map options, past cleans
+and saved maps.
 
 ## One-time cleaning
 
-Choose **Clean rooms**, then tick rooms on the map or in the list. **Cleaning
-settings** picks vacuum, mop or both, and the vacuum coverage for the whole
-clean; **Settings for {room}** changes one room, including its
+On **Home**, choose **Clean rooms**, then tick rooms on the map or in the
+list. **Cleaning settings** picks vacuum, mop or both, and the vacuum coverage
+for the whole clean; **Settings for {room}** changes one room, including its
 [daily clean limit](room-schedules.md#daily-clean-limit). Vacuum coverage is **Quick**,
 **Optimal** or **Heavy duty** and doesn't change mopping; use the robot's
 **Double-pass mopping** setting for an extra mop pass. When a room's schedule
 has work due, **Use room schedules** is on and the clean includes it; turn it
 off to use only your settings ([room schedules](room-schedules.md#one-time-room-cleans)).
 The line above the button lists the rooms in order, then "back to the dock",
-and says when the clean needs more than one part. Use the cleaning controls to
-pause, resume or stop.
+and says when the clean needs more than one part. Pause, Resume and Stop are in
+the [Now bar](map.md#now-bar).
 
 Home Assistant Areas map to rooms by exact name or unique alias; set other
 matches in the vacuum entity's cleaning-area settings. Room names must be unique.
 
 ## Custom areas
 
-**Clean custom area** opens **Your areas**, the areas saved on this floor;
-choose **New area** to draw one.
+In **Plans**, **Custom areas** opens **Your areas**, the areas saved on this
+floor; choose **New area** to draw one.
 
 1. Pick a tool: **Points** places corners, **Paint** and **Erase** brush the
    map (**Brush** sets the width), and **Move map** pans without drawing.
@@ -123,7 +123,7 @@ choose **New area** to draw one.
    and choose **Save area**.
 3. Choose the area in **Your areas** to clean it, change its settings, redraw
    it, or delete it with **Delete** at the end of its details. **Show on
-   home** adds it to the home screen as a shortcut.
+   home** adds it to **Home** as a shortcut.
 
 Areas may cross room boundaries. Add one to a plan under **Custom areas** in
 the plan's **Edit** view (a plan holds up to 100), pick it from the robot's
@@ -141,9 +141,9 @@ Assistant; automations need only the saved name.
 
 ## Home shortcuts
 
-New plans and custom areas appear under **Shortcuts** by default. Turn **Show
-on home** off on a saved item's screen to hide it. **Edit shortcuts**, at the
-end of the **Shortcuts** heading, moves items up or down; choose **Done editing
+New plans and custom areas show on **Home** under **Shortcuts** until you turn
+**Show on home** off on their screen. **Edit shortcuts**, at the end of the
+**Shortcuts** heading, moves items up or down; choose **Done editing
 shortcuts** when finished. Choices and order are saved per Home Assistant user
 and robot. A shortcut runs exactly as **Run plan** or **Clean this area**
 would, says why when it can't, and shows **Stop** while it runs.

@@ -512,8 +512,10 @@ for (const change of ["leave history", "select another map", "newer View request
       backend.history = original;
       return { afterOld, selected: store.value.selection.historyId };
     }, change);
-    expect(result.afterOld).toEqual({ selected: id(1), workflow: change === "leave history" ? "none" : "history" });
-    expect(result.selected).toBe(id(1));
+    // Leaving History returns the live map, so no saved map stays selected.
+    const selected = change === "leave history" ? null : id(1);
+    expect(result.afterOld).toEqual({ selected, workflow: change === "leave history" ? "none" : "history" });
+    expect(result.selected).toBe(selected);
   });
 }
 

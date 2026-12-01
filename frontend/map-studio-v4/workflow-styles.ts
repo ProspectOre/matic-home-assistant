@@ -88,10 +88,8 @@ export const shellWorkflowStyles = css`
       .narrow .draw-tools--grid, .narrow .draw-tools--grid[data-zone="true"] { display: flex; overflow-x: auto; }
       .narrow .draw-tools--grid .ms-btn { flex: none; inline-size: var(--ms-control); padding-inline: 0; }
     }
-    .compact [data-workflow="draw"] .sheet-grip:has(.paired) .sheet-back { display: none; }
     .compact [data-detent="peek"] .sheet-hint { display: none; }
 
-    .narrow .sheet-grip:has(.sheet-back) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
     .narrow .sheet-precision { display: block; margin-block-end: var(--ms-space-2); }
     .narrow .sheet-hint { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 

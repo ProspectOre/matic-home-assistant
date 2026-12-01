@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openPhotos } from "./map_studio_v4_space_nav.mjs";
 
 // The photo viewer's tools: Star keeps a photo past the library's limits,
 // Download saves the full photo, and Compare with earlier puts the newest
@@ -37,7 +38,7 @@ const mount = async (page) => {
   }, panelTag);
   const panel = page.locator(panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
-  await panel.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
+  await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery.locator(".shot img")).toHaveCount(6);
   return gallery;

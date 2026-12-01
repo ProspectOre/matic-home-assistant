@@ -92,13 +92,10 @@ for (const narrow of [false, true]) {
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
     const panel = page.locator(fixture.panelTag);
     const shell = panel.locator("matic-map-shell-v4");
+    // The Now bar is the same on a phone and a desk.
     const expectStatus = async (title, detail) => {
-      if (narrow) {
-        await expect(shell.locator(".sheet-status")).toHaveText(detail ? `${title} · ${detail}` : title);
-      } else {
-        await expect(shell.locator(".status-copy strong")).toHaveText(title);
-        if (detail) await expect(shell.locator(".status-copy small")).toHaveText(detail);
-      }
+      await expect(shell.locator(".now-title")).toHaveText(title);
+      if (detail) await expect(shell.locator(".now-detail")).toHaveText(detail);
     };
     await expectStatus("Cleaning", "0 of 3 rooms confirmed");
     await expect(shell.getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
@@ -175,15 +172,15 @@ test("a retained result preserves current map warning and active-run priority an
     document.body.append(shell);
   });
   const shell = page.locator("#retained-result-shell");
-  await expect(shell.locator(".status-copy strong")).toHaveText("Map limited");
+  await expect(shell.locator(".now-title")).toHaveText("Map limited");
   await shell.evaluate(element => element.state = { ...element.state, coherence: "current" });
-  await expect(shell.locator(".status-copy strong")).toHaveText("Last run unverified");
-  await expect(shell.locator(".status-copy small")).toHaveCount(0);
+  await expect(shell.locator(".now-title")).toHaveText("Last run unverified");
+  await expect(shell.locator(".now-detail")).toHaveCount(0);
   await shell.evaluate(element => {
     const state = element.state;
     element.state = { ...state, resources: { ...state.resources, entry: { ...state.resources.entry, planRunning: true } } };
   });
-  await expect(shell.locator(".status-copy strong")).toHaveText("Run in progress");
+  await expect(shell.locator(".now-title")).toHaveText("Run in progress");
 });
 
 test("comparison keeps active robot status visible in the packaged shell", async ({ page }) => {
@@ -202,14 +199,14 @@ test("comparison keeps active robot status visible in the packaged shell", async
     document.body.append(shell);
   });
   const shell = page.locator("#comparison-status-shell");
-  await expect(shell.locator(".status-copy strong")).toHaveText("Cleaning");
-  await expect(shell.locator(".status-copy small")).toHaveText("0 of 3 rooms confirmed");
+  await expect(shell.locator(".now-title")).toHaveText("Cleaning");
+  await expect(shell.locator(".now-detail")).toHaveText("0 of 3 rooms confirmed");
   for (const [activity, title] of [["paused", "Paused"], ["returning", "Returning"], ["recharging", "Charging to resume"]]) {
     await shell.evaluate((element, activity) => element.state = { ...element.state, activity }, activity);
-    await expect(shell.locator(".status-copy strong")).toHaveText(title);
+    await expect(shell.locator(".now-title")).toHaveText(title);
   }
   await shell.evaluate(element => element.state = { ...element.state, activity: "idle" });
-  await expect(shell.locator(".status-copy strong")).toHaveText("Comparing saved maps");
+  await expect(shell.locator(".now-title")).toHaveText("Comparing saved maps");
 });
 
 test("Home panel keeps a partial result after dock and refresh, hides it for a new run and successful completion", async ({ page }) => {
@@ -221,13 +218,13 @@ test("Home panel keeps a partial result after dock and refresh, hides it for a n
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   const shell = panel.locator("matic-map-shell-v4");
-  await expect(shell.locator(".status-copy strong")).toHaveText("Last run did not finish");
-  await expect(shell.locator(".status-copy small")).toHaveText("1 of 3 rooms confirmed");
+  await expect(shell.locator(".now-title")).toHaveText("Last run did not finish");
+  await expect(shell.locator(".now-detail")).toHaveText("1 of 3 rooms confirmed");
   await page.reload();
   await fixture.remount();
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const refreshed = page.locator(fixture.panelTag).locator("matic-map-shell-v4");
-  await expect(refreshed.locator(".status-copy strong")).toHaveText("Last run did not finish");
+  await expect(refreshed.locator(".now-title")).toHaveText("Last run did not finish");
   await page.evaluate(() => {
     const panel = document.querySelector(window.__panelFixture.panelTag);
     const states = structuredClone(panel.hass.states);
@@ -237,7 +234,7 @@ test("Home panel keeps a partial result after dock and refresh, hides it for a n
     };
     panel.hass = { ...panel.hass, states };
   });
-  await expect(refreshed.locator(".status-copy strong")).not.toHaveText("Last run did not finish");
+  await expect(refreshed.locator(".now-title")).not.toHaveText("Last run did not finish");
   await page.evaluate(() => {
     const panel = document.querySelector(window.__panelFixture.panelTag);
     const states = structuredClone(panel.hass.states);
@@ -246,7 +243,7 @@ test("Home panel keeps a partial result after dock and refresh, hides it for a n
     };
     panel.hass = { ...panel.hass, states };
   });
-  await expect(refreshed.locator(".status-copy strong")).not.toHaveText("Last run did not finish");
+  await expect(refreshed.locator(".now-title")).not.toHaveText("Last run did not finish");
 });
 
 test("low-charge suspension stays visible when settled and yields to live charging or cleaning", async ({ page }) => {
@@ -258,7 +255,7 @@ test("low-charge suspension stays visible when settled and yields to live chargi
     "sensor.synthetic_cleaning_history": { state: "ready", attributes: history },
   } });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const status = page.locator(fixture.panelTag).locator(".status-copy");
+  const status = page.locator(fixture.panelTag).locator(".now-copy");
   const updateActivity = (state, recharging = false) => page.evaluate(({ state, recharging }) => {
     const panel = document.querySelector(window.__panelFixture.panelTag);
     const states = structuredClone(panel.hass.states);
@@ -266,16 +263,16 @@ test("low-charge suspension stays visible when settled and yields to live chargi
     states["vacuum.synthetic"].attributes.recharge_and_resume = recharging;
     panel.hass = { ...panel.hass, states };
   }, { state, recharging });
-  await expect(status.locator("strong")).toHaveText("Last run did not finish");
-  await expect(status.locator("small")).toHaveText("1 of 3 rooms confirmed");
+  await expect(status.locator(".now-title")).toHaveText("Last run did not finish");
+  await expect(status.locator(".now-detail")).toHaveText("1 of 3 rooms confirmed");
   await updateActivity("idle");
-  await expect(status.locator("strong")).toHaveText("Last run did not finish");
+  await expect(status.locator(".now-title")).toHaveText("Last run did not finish");
   await updateActivity("docked", true);
-  await expect(status.locator("strong")).toHaveText("Charging to resume");
+  await expect(status.locator(".now-title")).toHaveText("Charging to resume");
   await updateActivity("cleaning");
-  await expect(status.locator("strong")).not.toHaveText("Last run did not finish");
+  await expect(status.locator(".now-title")).not.toHaveText("Last run did not finish");
   await updateActivity("docked");
-  await expect(status.locator("strong")).toHaveText("Last run did not finish");
+  await expect(status.locator(".now-title")).toHaveText("Last run did not finish");
 });
 
 for (const narrow of [false, true]) {
@@ -290,7 +287,7 @@ for (const narrow of [false, true]) {
     }, narrow);
     const shell = page.locator("matic-map-studio-gallery-v0-4-0 matic-map-shell-v4");
     // No room is current; the run's progress still shows.
-    if (narrow) await expect(shell.locator(".sheet-status")).toHaveText("Cleaning · 1 of 3 rooms confirmed");
-    else await expect(shell.locator(".status-copy small")).toHaveText("1 of 3 rooms confirmed");
+    await expect(shell.locator(".now-title")).toHaveText("Cleaning");
+    await expect(shell.locator(".now-detail")).toHaveText("1 of 3 rooms confirmed");
   });
 }

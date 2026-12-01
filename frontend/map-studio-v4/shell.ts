@@ -28,7 +28,7 @@ import {
   PLAN_TOOLS_TAG,
   PRECISION_CONTROLS_TAG,
   SHELL_TAG,
-  WORKFLOW_TAG,
+  SPACE_TAGS,
 } from "./element-tags";
 
 import { LazyChunk, chunkStatus, reloadInto, takeResume, type ChunkStatus, type ChunkStatusCopy } from "./lazy-chunk";
@@ -44,11 +44,7 @@ import {
   iconChevronUp,
   iconClose,
   iconDiagnostics,
-  iconHistory,
-  iconPhotos,
   iconMenu,
-  iconPlan,
-  iconNewArea,
   iconNoticeError,
   iconNoticeSuccess,
   iconNoticeWarning,
@@ -59,7 +55,9 @@ import {
 import {
   WORKSPACE_ACTION_EVENT,
   WORKSPACE_INTENT_EVENT,
+  type MaticMapCanvasV4,
 } from "./map-canvas";
+import { deepActiveElement, isVisible } from "./shell-focus";
 import "./map-canvas";
 import { translate } from "./localize";
 import { shelfRow } from "./shelf-row";
@@ -67,6 +65,8 @@ import { homeRetry, liveMapFailed } from "./home-retry";
 import type { RendererModuleStatus } from "./renderer-controller";
 
 import { needsDraftConfirmation } from "./draft-navigation";
+import { parentOf, spaceOf, spaceTarget, type Space } from "./spaces";
+import { spaceTabs } from "./space-tabs";
 import {
   canShowLiveMap,
   deleteSubject,
@@ -75,13 +75,13 @@ import {
   initialWorkspaceState,
   isSelectedRobotUnavailable,
   selectGoToRoomAction,
-  selectStopSecondaryAction,
   selectGlobalPrimaryAction,
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
-import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, shouldToast, statusCopy, type StatusPresentation } from "./shell-presentation";
+import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
+import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 
-type LoadedWorkflowModule = typeof import("./workflow-panel") & typeof import("./workflow-actions");
+type SpaceModule = typeof import("./space-shell");
 
 const DRAW_OVERLAY_STATUS_COPY: ChunkStatusCopy = {
   loading: { key: "v4_draw_overlay_loading", fallback: "Loading map drawing…" },
@@ -94,7 +94,8 @@ const AREA_PREVIEW_STATUS_COPY: ChunkStatusCopy = {
 
 const mapCanvasTag = unsafeStatic(MAP_CANVAS_TAG);
 const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
-const workflowTag = unsafeStatic(WORKFLOW_TAG);
+// The open workflow's chunk and element: its space's, or robot settings' from any space.
+const chunkOf = (state: WorkspaceState): Space | "robot" => state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state);
 
 // The notice rule: glyph per tone, and how long each toast stays.
 const NOTICE_ICONS: Readonly<Record<NoticeTone, string>> = {
@@ -104,17 +105,6 @@ const NOTICE_ICONS: Readonly<Record<NoticeTone, string>> = {
   error: iconNoticeError,
 };
 const TOAST_MS: Readonly<Record<NoticeTone, number>> = { info: 6000, success: 4000, warning: 6000, error: 10000 };
-
-const deepActiveElement = (root: Document | ShadowRoot = document): HTMLElement | null => {
-  let active = root.activeElement as HTMLElement | null;
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement as HTMLElement;
-  }
-  return active;
-};
-
-const isVisible = (element: HTMLElement | null | undefined): element is HTMLElement =>
-  Boolean(element && element.isConnected && element.offsetParent !== null);
 
 export class MaticMapShellV4 extends LitElement {
   static override properties = {
@@ -150,6 +140,7 @@ export class MaticMapShellV4 extends LitElement {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
       items: "button",
     });
+    new RovingFocusController(this, { container: () => this.renderRoot?.querySelector<HTMLElement>(".space-tabs") ?? null, items: "button", enterSelected: true });
   }
 
   readonly #sheet = new SheetController(this, {
@@ -186,12 +177,14 @@ export class MaticMapShellV4 extends LitElement {
   protected _toast: WorkspaceNotice | null = null;
   // The room the Change this clean controls act on; "" follows the robot.
   protected _queueRoom = "";
-  // A chunk loads when the first view that needs it opens: the workflow views
-  // with any workflow, the outline editor with Draw. The shell builds the
-  // editor and hands it to the canvas, so the sheet is the one place a failure
-  // of either, building included, is said.
-  readonly #views = new LazyChunk(this, () => this.#workflowModule());
-  readonly #planViews = new LazyChunk(this, () => import("./plan-views"));
+  // A chunk loads when the first view that needs it opens: a space's with its
+  // first workflow (Home's with a shortcut or a queue too), the outline editor
+  // with Draw. The shell builds the editor and hands it to the canvas, so the
+  // sheet is the one place a failure of either, building included, is said.
+  readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
+  readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
+  readonly #activity = new LazyChunk(this, () => this.#space(import("./activity-space")));
+  readonly #robot = new LazyChunk(this, () => this.#space(import("./robot-settings")));
   readonly #candidates = new LazyChunk(this, async () => {
     const module = await import("./room-candidates");
     const root = this.renderRoot as ShadowRoot;
@@ -235,9 +228,8 @@ export class MaticMapShellV4 extends LitElement {
   // Where a saved dialog goes once the dialog has closed: two dismissals in
   // one task would race the browser history traversal the first one starts.
   #afterDialog: WorkspaceIntent | "reload" | null = null;
-  // The workflows the entry screen's enabled rows offered at its last render
-  // (#launch), plus Map diagnostics, which Map options offers on any screen.
-  #launchers = new Set<string>();
+  // Whether Home offered Clean rooms, enabled, at its last render.
+  #roomsOffered = false;
   /** The home launcher last pressed; it takes focus back when its workflow closes. */
   #homeLauncher: string | null = null;
   // A plan shortcut's run, until it starts (then home) or its view is left.
@@ -248,6 +240,8 @@ export class MaticMapShellV4 extends LitElement {
   #shortcutsOwner: string | null = null;
   #workflowStyled = false;
   #candidateFocusPending = false;
+  // The tab pressed. It keeps focus, as tabs do, and the sheet's height unless its place starts at peek.
+  #tabbed: HTMLElement | null = null;
 
   #focusRoomCandidates(): void {
     const picker = this.#candidateFocusPending && this.state.roomCandidates.length
@@ -255,19 +249,22 @@ export class MaticMapShellV4 extends LitElement {
     if (picker) { picker.focus(); this.#candidateFocusPending = false; }
   }
 
-  // Workflow views bring their shell and form rules. The independent Map
-  // options module renders its own menu and shared switch rules.
-  async #workflowModule(): Promise<LoadedWorkflowModule> {
-    const [views, actions] = await Promise.all([
-      import("./workflow-panel"),
-      import("./workflow-actions"),
-    ]);
+  readonly #views = (state = this.state): LazyChunk<SpaceModule> =>
+    ({ home: this.#home, plans: this.#plans, activity: this.#activity, robot: this.#robot })[chunkOf(state)];
+  // Shared space code (space-shell.ts): the open space's, or any loaded one's, so Home keeps a visited space's lines.
+  readonly #shared = (state = this.state): SpaceModule | undefined => this.#views(state).value ?? [this.#home, this.#plans, this.#activity, this.#robot].find((chunk) => chunk.value)?.value;
+
+  // The first space brings the workflow, form and list rules (Home's queue
+  // controls are a group of rows). The independent Map options module
+  // renders its own menu and shared switch rules.
+  async #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
+    const space = await loading;
     if (!this.#workflowStyled) {
       this.#workflowStyled = true;
-      adoptStyles(this.renderRoot as ShadowRoot, [...shellStyles, views.shellWorkflowStyles, views.formControls,
+      adoptStyles(this.renderRoot as ShadowRoot, [...shellStyles, space.shellWorkflowStyles, space.formControls, space.listStyles,
         ...(this.#candidates.value ? [this.#candidates.value.roomCandidateStyles] : [])]);
     }
-    return { ...views, ...actions };
+    return space;
   }
 
   // Full map asks the browser for full screen
@@ -367,8 +364,8 @@ export class MaticMapShellV4 extends LitElement {
       this.#sheet.measure(this.getBoundingClientRect());
     }
     if (!previous) this.#sheet.resetForWorkflow(this.state, false);
-    // The untranslated title names the status row, so only a new row is
-    // announced, in the current language.
+    // The untranslated title names the Now bar's status, so only a new status
+    // is announced, in the current language.
     const row = statusCopy(this.state).title;
     if (this.#statusRow !== null && row !== this.#statusRow) {
       this.#announce("_polite", statusCopy(this.state, this.localize).title);
@@ -467,8 +464,10 @@ export class MaticMapShellV4 extends LitElement {
       this.#options.value?.menu.toggle();
     }
     if (changed.has("state")) {
-      // The home rows populate #launchers during render, so consume a reload
-      // resume only after the current state has produced its eligible rows.
+      const tabbed = this.#tabbed;
+      this.#tabbed = null;
+      // Home's render records whether it offers Clean rooms (#roomsOffered),
+      // so consume a reload resume only after the current state has rendered.
       this.#resumeWorkflow();
       const previous = changed.get("state") as WorkspaceState | undefined;
       if (this.state.comparisonActive && !previous?.comparisonActive) this.#sheet.setDetent("full");
@@ -497,7 +496,9 @@ export class MaticMapShellV4 extends LitElement {
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
         const launcher = this.#workspaceLauncher;
         this.#workspaceLauncher = null;
-        void this.updateComplete.then(() => {
+        // Left for another place (robot settings, a run, state.ts open-run),
+        // that place's focus rule below decides.
+        if (previous.workflow === this.state.workflow) void this.updateComplete.then(() => {
           requestAnimationFrame(() => {
             const target = this.renderRoot.querySelector<HTMLElement>(".workspace-toggle")
               ?? this.renderRoot.querySelector<HTMLElement>(".nav--menu")
@@ -569,17 +570,32 @@ export class MaticMapShellV4 extends LitElement {
           });
         });
       }
-      if (previous && !this.#pinRun && (previous.workflow !== this.state.workflow || previous.planView !== this.state.planView)) {
+      // A tab keeps the sheet's height and its own focus, and says where it
+      // landed. A place that starts at peek (a drawing) still starts there,
+      // so the sheet does not cover the map it needs.
+      if (previous && tabbed && previous.workflow !== this.state.workflow) {
+        this.#sheet.resetForWorkflow(this.state, true, "peek");
+        this.#announce("_polite", this.#workflowCopy(this.state).title);
+        // WebKit does not focus a tapped button; at peek the tab bar is gone.
+        void this.updateComplete.then(() => (isVisible(tabbed) ? tabbed.focus({ preventScroll: true }) : this.#focusPanel()));
+      }
+      if (previous && !this.#pinRun && !tabbed && (previous.workflow !== this.state.workflow || previous.planView !== this.state.planView)) {
         this.#sheet.resetForWorkflow(this.state, true);
         const state = this.state;
-        // Leaving a plan view, the control that led there takes focus once
-        // the views have rendered it; else, at once, the heading,
-        // so a key pressed straight away still reaches the shell.
+        // Back from robot settings, or a robot switch there, the robot's
+        // name takes focus; a run or a link opened from them takes its own. Leaving a plan view or a place a space's root opened,
+        // the control that led there takes focus once the space has rendered
+        // it; else, at once, the heading, so a key pressed straight away
+        // still reaches the shell.
         void this.updateComplete.then(() => {
+          if (previous.workflow === "robot" && (state.workflow === parentOf(previous)
+            || state.selection.entryId !== previous.selection.entryId)) return this.#focusPanel(".robot-name");
           if (state.workflow === "none") return this.#focusHomeLauncher();
-          if (previous.workflow !== "plan" && previous.workflow !== "draw" && previous.workflow !== "areaReview") return this.#focusPanel();
+          const root = state.workflow === "plans" || state.workflow === "runs";
+          if (!root && previous.workflow !== "plan" && previous.workflow !== "draw" && previous.workflow !== "areaReview") return this.#focusPanel();
           requestAnimationFrame(() => {
-            if (!this.#views.value?.focusPlanTarget(previous, state, this.renderRoot, isVisible)) this.#focusPanel();
+            const focus = state.workflow === "runs" ? this.#activity.value?.focusActivityTarget : this.#plans.value?.focusPlanTarget;
+            if (!focus?.(previous, state, this.renderRoot, isVisible)) this.#focusPanel();
           });
         });
       }
@@ -600,9 +616,9 @@ export class MaticMapShellV4 extends LitElement {
   // name, and landmark names must be unique. A focused scroller
   // keeps its stop until it loses focus, so focus never falls to the page.
   // The heading, else the primary; in Full map neither shows, so the control
-  // that leaves it, which Full map entry focuses too.
-  #focusPanel(): void {
-    [".panel-heading h2", ".action-bar .ms-btn--primary", ".workspace-toggle"]
+  // that leaves it, which Full map entry focuses too. `first` goes before them.
+  #focusPanel(...first: string[]): void {
+    [...first, ".panel-heading h2", ".action-bar .ms-btn--primary", ".workspace-toggle"]
       .map((selector) => this.renderRoot.querySelector<HTMLElement>(selector))
       .find(isVisible)?.focus({ preventScroll: true });
   }
@@ -612,6 +628,14 @@ export class MaticMapShellV4 extends LitElement {
     if (isVisible(own)) return own;
     const canvas = this.renderRoot.querySelector<HTMLElement>(MAP_CANVAS_TAG);
     return canvas?.shadowRoot?.querySelector<HTMLElement>(".draw-brush") ?? null;
+  }
+
+  /** A link's step (space-link.ts) as a tap: it drops the resumed workflow, a draft asks first (false), and a room's card opens on the map. */
+  followLink(step: WorkspaceIntent | { readonly room: string }): boolean {
+    this.#resume = null;
+    if ("room" in step) this.renderRoot.querySelector<MaticMapCanvasV4>(MAP_CANVAS_TAG)?.inspectRoom(step.room);
+    else this.#intent(step);
+    return this.#pendingNavigation !== step;
   }
 
   readonly #intent = (intent: WorkspaceIntent): void => {
@@ -635,10 +659,6 @@ export class MaticMapShellV4 extends LitElement {
     if (!action.enabled) return;
     if (this.state.map.available && this.#drawOverlayStatus !== "ready"
       && (action.id === "review-area" || action.id === "save-area")) return;
-    if (action.id === "return-live") {
-      this.#intent({ type: "set-history", historyId: null });
-      return;
-    }
     if (action.id === "redraw") {
       this.#intent({ type: "open-workflow", workflow: "draw" });
       return;
@@ -664,9 +684,10 @@ export class MaticMapShellV4 extends LitElement {
     this.#intent(intent);
   }
 
-  // Once the floor is located, reopens the resumed workflow as a tap on its
-  // entry row would, only while that row is offered; otherwise the user stays
-  // on the entry screen. Opening anything first drops it.
+  // Once the floor is located, reopens the resumed workflow as a tap would,
+  // only while it is offered: Rooms while Home offers Clean rooms, Photos with
+  // the backend, a space's list or robot settings while the spaces are open.
+  // Otherwise the user stays on Home. Opening anything first drops it.
   #resumeWorkflow(): void {
     const workflow = this.#resume;
     const { coherence, workflow: open } = this.state;
@@ -675,15 +696,15 @@ export class MaticMapShellV4 extends LitElement {
       this.#resume = null;
       return;
     }
-    if (this.#launchers.has(workflow)) {
+    if (workflow === "rooms" ? !this.#roomsOffered : spacesClosed(this.state) || (workflow === "photos" && !this.backend)) return;
+    if (/^(rooms|plans|areas|runs|photos|history|robot)$/u.test(workflow)) {
       this.#resume = null;
       this.#workflow(workflow as Workflow);
-    } else if (workflow === "draw" && this.#launchers.has("areas")) {
+    } else if (workflow === "draw") {
       this.#resume = null;
       // A new drawing opens from Your areas' New area, so it resumes
       // the same road: Your areas, then Draw, with Back stepping through both.
       this.#workflow("areas");
-      this.#homeLauncher = "areas";
       this.#intent({ type: "open-workflow", workflow: "draw" });
     }
   }
@@ -708,12 +729,9 @@ export class MaticMapShellV4 extends LitElement {
 
   // The worst of the chunks `workflow` needs, each requested as it opens.
   #tools(workflow: Workflow): ChunkStatus {
-    this.#views.request();
-    const statuses = [this.#views.status];
-    if (workflow === "plans" || workflow === "plan") {
-      this.#planViews.request();
-      statuses.push(this.#planViews.status);
-    }
+    const views = this.#views();
+    views.request();
+    const statuses = [views.status];
     if (workflow === "draw") {
       this.#outline.request();
       this.#drawTools.request();
@@ -741,7 +759,8 @@ export class MaticMapShellV4 extends LitElement {
       reloadInto(this.state.workflow);
       return;
     }
-    if (pending?.type === "select-plan" || pending?.type === "select-area") {
+    // A plan chosen while an area is drawn (a link) discards the area as leaving it would.
+    if ((pending?.type === "select-plan" && this.state.workflow === "plan") || pending?.type === "select-area") {
       this.#intent({ type: "patch-plan-draft", patch: { dirty: false } });
       this.#intent({ type: "patch-area-draft", patch: { dirty: false } });
       this.#intent({ type: "dismiss-top-layer" });
@@ -787,8 +806,6 @@ export class MaticMapShellV4 extends LitElement {
     void this.updateComplete.then(() => {
       const floor = this.renderRoot.querySelector<HTMLSelectElement>("select[name=map-floor]");
       if (floor) floor.value = this.state.selection.floorId;
-      const robot = this.renderRoot.querySelector<HTMLSelectElement>("select[name=matic-robot]");
-      if (robot) robot.value = this.state.selection.entryId ?? "";
     });
   }
 
@@ -809,7 +826,7 @@ export class MaticMapShellV4 extends LitElement {
   // Every dialog but Discard changes? comes from the views, which confirm it.
   #confirmDialog(presentation: DialogPresentation): void {
     if (presentation.action === "discard") this.#discardAndContinue();
-    else this.#views.value?.confirmDialog(this.state, presentation.action, this.#intent, (action) => this.#dispatchAction(action));
+    else this.#views().value?.confirmDialog(this.state, presentation.action, this.#intent, (action) => this.#dispatchAction(action));
   }
 
   // ---- Bottom sheet -------------------------------------------------------
@@ -853,8 +870,22 @@ export class MaticMapShellV4 extends LitElement {
     this.#options.request();
   };
 
-  readonly #openDiagnostics = (): void => {
-    this.#workflow("support");
+  // A tab opens its space where it was left (spaces.ts spacePlace); a draft asks first.
+  readonly #openSpace = (space: Space, launcher: EventTarget | null): void => {
+    this.#resume = null;
+    this.#homeLauncher = null;
+    const intent: WorkspaceIntent = { type: "open-space", space };
+    this.#tabbed = launcher instanceof HTMLElement && spaceTarget(this.state, intent) !== this.state.workflow
+      && !needsDraftConfirmation(this.state, intent) ? launcher : null;
+    this.#leave(intent, launcher);
+  };
+
+  // The robot's name opens its settings, which belong to the space shown
+  // and leave Full map as they open (state.ts open-robot-settings).
+  readonly #openRobot = (event: Event): void => {
+    this.#resume = null;
+    this.#homeLauncher = null;
+    this.#leave({ type: "open-robot-settings" }, event.currentTarget);
   };
 
   // The rail "?" toggles; Escape in the canvas while help shows closes.
@@ -890,15 +921,18 @@ export class MaticMapShellV4 extends LitElement {
   readonly #mapIntent = (event: Event): void => {
     const intent = (event as CustomEvent<WorkspaceIntent>).detail;
     const before = this.state;
-    if (before.workflow !== "rooms" || intent?.type !== "toggle-room") return;
+    if (intent?.type !== "toggle-room") return;
+    // A room picked on the map leaves the sheet at half, so the map stays in view.
+    if ((this.#sheet.narrow ?? before.narrowHint) && !this.#sheet.compact && this.#sheet.detent === "full") this.#sheet.setDetent("half");
+    if (before.workflow !== "rooms") return;
     setTimeout(() => {
-      const text = this.#views.value?.roomTapAnnouncement(this.#t, before, this.state, intent.roomId);
+      const text = this.#home.value?.roomTapAnnouncement(this.#t, before, this.state, intent.roomId);
       if (text) this.#announce("_polite", text);
     });
   };
 
   #captureDialogLauncher(event: Event): void {
-    const launcher = this.#views.value?.dialogLauncher(event, this.state, this.#intent);
+    const launcher = this.#views().value?.dialogLauncher(event, this.state, this.#intent);
     if (launcher) this.#dialogLauncher = launcher;
   }
 
@@ -908,7 +942,7 @@ export class MaticMapShellV4 extends LitElement {
     if (!state.dialog) return null;
     return this.#dialogLauncher?.isConnected && this.#dialogLauncher.hasAttribute("data-dialog-launcher")
       ? this.#dialogLauncher
-      : this.#views.value?.dialogReturnTarget(state, this.renderRoot) ?? this.#dialogLauncherFor(state.dialog);
+      : this.#views(state).value?.dialogReturnTarget(state, this.renderRoot) ?? this.#dialogLauncherFor(state.dialog);
   }
 
   #dialogLauncherFor(dialog: NonNullable<WorkspaceState["dialog"]>): HTMLElement | null {
@@ -917,7 +951,7 @@ export class MaticMapShellV4 extends LitElement {
       const launcher = tools?.shadowRoot?.querySelector<HTMLElement>(`[data-dialog-launcher="${dialog}"]`);
       if (launcher) return launcher;
     }
-    const workflow = this.renderRoot.querySelector<HTMLElement>(WORKFLOW_TAG);
+    const workflow = this.renderRoot.querySelector<HTMLElement>(SPACE_TAGS[chunkOf(this.state)]);
     return workflow?.shadowRoot?.querySelector<HTMLElement>(
       `[data-dialog-launcher="${dialog}"]`,
     ) ?? null;
@@ -970,12 +1004,12 @@ export class MaticMapShellV4 extends LitElement {
 
   // ---- Templates ----------------------------------------------------------
 
-  #actionButton(action: PrimaryAction | NoButtonAction, classes: string, reasonId: string, hidden = false) {
+  #actionButton(action: PrimaryAction | NoButtonAction, classes: string, reasonId: string) {
     if (!("label" in action)) return nothing;
     const label = action.labelKey ? this.#t(action.labelKey, action.label, action.labelPlaceholders) : action.label;
     const reason = !action.enabled && action.reason
       ? (action.reasonKey
-        ? this.#views.value?.actionReason(this.#t, action, reasonId === "primary-reason", this.#intent)
+        ? this.#shared()?.actionReason(this.#t, action, reasonId === "primary-reason", this.#intent)
           ?? this.#t(action.reasonKey, action.reason, action.reasonPlaceholders)
         : action.reason)
       : null;
@@ -983,18 +1017,15 @@ export class MaticMapShellV4 extends LitElement {
     if (action.kind === "link") return html`<a class=${classes} href=${action.href ?? "#"}>${label}</a>`;
     return html`
       <button
-        class=${`${classes} ${action.kind === "danger" ? "ms-btn--danger" : ""}`}
+        class=${classes}
         type="button"
         aria-disabled=${action.enabled ? nothing : "true"}
         aria-describedby=${reason ? reasonId : nothing}
         data-redraw=${action.id === "redraw" ? "" : nothing}
-        aria-label=${action.id === "stop" ? this.#t("v4_stop_cleaning_label", "Stop cleaning")
-          : action.id === "stop-now" ? this.#t("v4_action_stop_now_dock", "Stop now & dock")
-          : action.id === "run-plan" ? this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: this.state.planDraft.name })
-          : nothing}
+        aria-label=${action.id === "run-plan" ? this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: this.state.planDraft.name }) : nothing}
         @click=${() => this.#action(action)}
       >${label}</button>
-      ${reason ? html`<p class="action-reason${hidden ? " ms-sr-only" : ""}" id=${reasonId}>${reason}</p>` : nothing}
+      ${reason ? html`<p class="action-reason" id=${reasonId}>${reason}</p>` : nothing}
     `;
   }
 
@@ -1002,11 +1033,10 @@ export class MaticMapShellV4 extends LitElement {
   #actionBar(state: WorkspaceState, primary: PrimaryAction | NoButtonAction | null, secondary: PrimaryAction | null) {
     // The rooms in run order, then the dock.
     const summary = primary?.enabled && state.workflow === "rooms" && primary.id === "clean-rooms"
-      ? this.#views.value?.roomsSummary(this.#t, state) ?? ""
+      ? this.#home.value?.roomsSummary(this.#t, state) ?? ""
       : "";
     const editing = state.workflow === "plan" && state.planView === "edit";
-    // Draw pairs Cancel with its primary too, unless Stop holds the bar's
-    // second place; Back in the heading then keeps the exit.
+    // Draw pairs Cancel with its primary too.
     const drawing = state.workflow === "draw" && !secondary;
     // The area review pairs Redraw, first, with its primary.
     const reviewing = secondary?.id === "redraw";
@@ -1017,7 +1047,7 @@ export class MaticMapShellV4 extends LitElement {
     return html`
       <div class=${editing || drawing || reviewing ? "action-bar paired" : "action-bar"}>
         ${summary ? html`<p class="action-summary">${summary}</p>` : nothing}
-        ${editing ? this.#views.value?.planCancel(state, primary, this.#t, leave) : drawing ? this.#views.value?.drawCancel(state, this.#t, leave) : nothing}
+        ${editing ? this.#plans.value?.planCancel(state, primary, this.#t, leave) : drawing ? this.#plans.value?.drawCancel(state, this.#t, leave) : nothing}
         ${reviewing ? second : nothing}
         ${primary ? this.#actionButton(primary, "ms-btn ms-btn--block ms-btn--lg ms-btn--primary", "primary-reason") : nothing}
         ${reviewing ? nothing : second}
@@ -1025,14 +1055,12 @@ export class MaticMapShellV4 extends LitElement {
     `;
   }
 
-  // An entry row's tap; an enabled row also records it for a resumed Try again,
-  // and the press records which launcher takes focus back.
-  #launch(workflow: Workflow, disabled = false, launcher: string = workflow): () => void {
-    if (!disabled) this.#launchers.add(workflow);
+  // An entry row's tap; the press records which launcher takes focus back.
+  #launch(workflow: Workflow, disabled = false): () => void {
     return () => {
       if (disabled) return;
       this.#workflow(workflow);
-      this.#homeLauncher = launcher;
+      this.#homeLauncher = workflow;
     };
   }
 
@@ -1100,7 +1128,7 @@ export class MaticMapShellV4 extends LitElement {
         ? this.#queueLoading() : nothing;
     }
     if (!state.map.available && state.resources.plans.status !== "error") return this.#queueHeld();
-    const render = this.#views.value?.queueControls;
+    const render = this.#home.value?.queueControls;
     if (render) {
       if (plansReady && state.queueControllerStatus !== "ready") {
         if (state.queueControllerStatus === "error") return this.#queueLoading(chunkStatus("failed", this.localize, this.#retry));
@@ -1113,10 +1141,10 @@ export class MaticMapShellV4 extends LitElement {
         setRoom: (roomId) => { this._queueRoom = roomId; }, currentState: () => this.state,
         dispatch: (action) => this.#dispatchAction(action), retry: this.#retry });
     }
-    if (this.#views.status === "failed") {
-      return chunkStatus(this.#views.status, this.localize, this.#retry);
+    if (this.#home.status === "failed") {
+      return chunkStatus(this.#home.status, this.localize, this.#retry);
     }
-    if (this.#views.status === "idle") this.#views.request();
+    if (this.#home.status === "idle") this.#home.request();
     return this.#queueLoading();
   }
 
@@ -1131,47 +1159,29 @@ export class MaticMapShellV4 extends LitElement {
     return this.#queueLoading(html`<p class="loading" role="status">${this.#t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
   }
 
-  // Home: the heading and description come from homeCopy;
-  // this is the body under them. Cards are demoted, never hidden, while the
-  // robot is busy or the map is not ready, and they share the one reason the
-  // description states (MS-HOME-03). Maps keeps history and diagnostics one
-  // tap away; a map or robot problem lists diagnostics first.
+  // Home: the body under the Now bar and the description. The cleaning
+  // choices are demoted, never hidden, while the robot is busy or the map is
+  // not ready, and they share the one reason the description states
+  // (MS-HOME-03). Plans, Activity and robot settings are the tabs' and the
+  // robot name's; a problem or a lost connection shows only its line.
   #entry(state: WorkspaceState) {
     const t = this.#t;
-    this.#launchers = new Set(["support"]);
+    this.#roomsOffered = false;
     const kind = homeState(state);
-    // Built where shown, so only a shown row counts as a launcher.
-    const maps = (diagnosticsFirst: boolean) => {
-      const runs = this.#shelfRow(t("v4_cleaning_history", "Cleaning history"), iconPlan, "runs", statusCopy(state).history
-        ? t("v4_runs_last_unfinished", "The last run didn't finish. See what happened.")
-        : t("v4_runs_quick_detail", "See recent cleans and how they ended."));
-      // Photos reads the robot's photo routes itself, so it needs Home Assistant's backend.
-      const photos = this.backend ? this.#shelfRow(t("v4_photos", "Photos"), iconPhotos, "photos",
-        t("v4_photos_quick_detail", "See photos the robot took and the views you saved.")) : nothing;
-      const history = this.#shelfRow(t("v4_map_history", "Map history"), iconHistory, "history", t("v4_history_quick_detail", "Browse earlier floor maps."));
-      const diagnostics = this.#shelfRow(t("v4_map_diagnostics", "Map diagnostics"), iconDiagnostics, "support", t("v4_diagnostics_quick_detail", "Check the map and copy details for support."));
-      return html`
-        <h3 class="ms-section-heading">${t("v4_maps_heading", "Maps")}</h3>
-        <div class="shelf maps">${diagnosticsFirst ? [diagnostics, runs, photos, history] : [runs, photos, history, diagnostics]}</div>
-      `;
-    };
     switch (kind) {
-      case "administrator":
-      case "robot-unavailable":
-      case "setup":
-        return nothing;
       case "reconnecting":
       case "offline":
       case "read-only":
         if (canShowLiveMap(state) && state.host.robotCount > 0 && !isSelectedRobotUnavailable(state)) break;
-        return kind === "reconnecting" ? nothing : maps(false);
+        return nothing;
+      // The robot's name opens the switcher too; Home offers it, as nothing else here works.
+      case "robot-unavailable":
+        return html`<div class="home-actions"><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft"
+          @click=${this.#openRobot}>${t("v4_choose_robot", "Choose robot")}</button></div>`;
+      case "administrator":
+      case "setup":
       case "problem":
-        return html`
-          <div class="home-actions">
-            <button class="ms-btn ms-btn--secondary" type="button" data-launcher="support-open" @click=${this.#launch("support", false, "support-open")}>${t("v4_open_diagnostics", "Open map diagnostics")}</button>
-          </div>
-          ${maps(true)}
-        `;
+        return nothing;
       default:
         break;
     }
@@ -1179,7 +1189,6 @@ export class MaticMapShellV4 extends LitElement {
     const failed = liveMapFailed(state);
     const retry = failed || kind === "map-unavailable" || kind === "map-limited"
       ? homeRetry(state, t, () => this.#dispatchAction("recheck-status")) : nothing;
-    const priorityMaps = held ? maps(kind === "map-unavailable") : nothing;
     const queue = kind === "busy" ? this.#queueControls(state) : nothing;
     const pins = state.homePins.pins;
     const waiting = (status: string) => status === "idle" || status === "loading";
@@ -1191,31 +1200,23 @@ export class MaticMapShellV4 extends LitElement {
     const plans = readyPlans(state);
     const noRooms = plans !== null && plans.rooms.length === 0;
     const roomsDisabled = held || noRooms;
-    // A card disabled on its own (no named rooms) carries its reason in its
-    // detail; a held one is described by the home reason.
-    const card = (launcher: Workflow, featured: boolean, glyph: string, disabled: boolean, title: string, detail: string) =>
-      this.#shelfRow(title, glyph, launcher, detail, disabled, held, featured ? "ms-row ms-row--card ms-row--featured" : "ms-row ms-row--card");
+    this.#roomsOffered = !roomsDisabled;
     // Pinned shortcuts start cleaning in one tap, so they get their own
-    // section first (owner, 2026-10-14); the cards below open a screen.
+    // section first (owner, 2026-10-14); Clean rooms below opens a screen.
     const shortcuts = pending ? nothing : this.#shortcuts(state, held);
     return html`
       ${retry}
       ${queue}
-      ${priorityMaps}
       ${pending ? html`
         <div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>
       ` : html`
       ${shortcuts === nothing ? nothing : html`${shortcuts}<h3 class="ms-section-heading">${t("v4_more_ways_heading", "More ways to clean")}</h3>`}
       <div class="quick-actions" role="group" aria-label=${t("v4_cleaning_choices", "Cleaning choices")}>
-        ${card("rooms", shortcuts === nothing, iconRobot, roomsDisabled,
-          t("v4_clean_rooms", "Clean rooms"),
-          !held && noRooms ? t("v4_no_rooms_reason", "Can't clean rooms until you name them in the Matic app.") : t("v4_rooms_quick_detail", "Pick rooms and clean them now."))}
-        ${card("areas", false, iconNewArea, held,
-          t("v4_custom_areas", "Clean custom area"),
-          t("v4_areas_quick_detail", "Draw or choose a custom area"))}
-        ${this.#shelfRow(t("v4_your_plans", "Your plans"), iconPlan, "plans", undefined, held, held)}
+        ${this.#shelfRow(t("v4_clean_rooms", "Clean rooms"), iconRobot, "rooms",
+          // Disabled on its own (no named rooms), it says why; held, the home reason does.
+          !held && noRooms ? t("v4_no_rooms_reason", "Can't clean rooms until you name them in the Matic app.") : t("v4_rooms_quick_detail", "Pick rooms and clean them now."),
+          roomsDisabled, held, shortcuts === nothing ? "ms-row ms-row--card ms-row--featured" : "ms-row ms-row--card")}
       </div>
-      ${held ? nothing : maps(false)}
       `}
     `;
   }
@@ -1229,8 +1230,8 @@ export class MaticMapShellV4 extends LitElement {
     if (owner !== this.#shortcutsOwner || !pins.length) this.#editingHomeShortcuts = false;
     this.#shortcutsOwner = owner;
     if (status !== "error" && !pins.length) return nothing;
-    this.#views.request();
-    return this.#views.value?.homeShortcuts({
+    this.#home.request();
+    return this.#home.value?.homeShortcuts({
       state,
       t: this.#t,
       held,
@@ -1267,7 +1268,8 @@ export class MaticMapShellV4 extends LitElement {
         ? nothing
         : chunkStatus(tools, this.localize, this.#retry, this.#workflowStatusCopy(state.workflow));
     }
-    return html`<${workflowTag}
+    const tag = unsafeStatic(SPACE_TAGS[chunkOf(state)]);
+    return html`<${tag}
       .state=${state}
       .backend=${this.backend}
       .localize=${this.localize}
@@ -1275,41 +1277,27 @@ export class MaticMapShellV4 extends LitElement {
       .retry=${this.#retry}
       .narrow=${narrow}
       @matic-workspace-intent=${this.#captureDialogLauncher}
-    ></${workflowTag}>`;
+    ></${tag}>`;
   }
 
   // The heading and notice slot sit outside the scroller, so they stay put
   // and never cover a control the body scrolls into view.
-  // The back chevron, in the heading or, at peek, the grip. Run goes back to
-  // the picker, every other workflow to all tasks; Edit has none, since
-  // Cancel replaces it.
-  // Back from Run goes to where the plan was opened from: the picker, or home
-  // for the home plan card.
-  #back(state: WorkspaceState, grip: boolean) {
-    if (state.workflow === "none" || (state.workflow === "plan" && state.planView === "edit")) return nothing;
-    const plan = state.workflow === "plan" && state.planOrigin !== "home";
-    const area = state.workflow === "draw" && state.areaDraft.id !== null ? state.areaDraft.name : null;
-    // An area's screen and a new drawing step back to Your areas.
-    const areas = area === null && (state.workflow === "areaReview" || state.workflow === "draw");
-    const name = plan ? this.#t("v4_back_to_plans", "Back to plans")
-      : area !== null ? this.#t("v4_back_to_area", "Back to {name}", { name: area })
-        : areas ? this.#t("v4_back_to_areas", "Back to areas")
-          : this.#t("v4_back_to_all_tasks", "Back to all tasks");
-    return html`
-      <button
-        class=${grip ? "sheet-back ms-btn ms-btn--icon ms-btn--sm" : "panel-back ms-btn ms-btn--secondary"}
-        type="button"
-        aria-label=${name}
-        title=${grip ? name : nothing}
-        data-dialog-launcher="discardDraft"
-        @click=${(event: Event) => this.#leave(
-          plan || areas ? { type: "open-workflow", workflow: plan ? "plans" : "areas" }
-            : area !== null ? { type: "select-area", areaId: state.areaDraft.id, workflow: "areaReview" }
-              : { type: "open-workflow", workflow: "none" },
-          event.currentTarget,
-        )}
-      >${icon(iconBack, { directional: true })}${grip ? nothing : html`<span class="ms-btn__label">${plan ? this.#t("v4_your_plans", "Your plans") : area !== null ? html`<bdi>${area}</bdi>` : areas ? this.#t("v4_your_areas", "Your areas") : this.#t("v4_all_tasks", "All tasks")}</span>`}</button>
-    `;
+  // Back: a chevron with the parent's name, to where Escape and browser Back
+  // go (spaces.ts parentOf). A space's root has none, and Edit has Cancel.
+  #back(state: WorkspaceState) {
+    const parent = parentOf(state);
+    if (parent === null || (state.workflow === "plan" && state.planView === "edit")) return nothing;
+    // A redraw goes back to its area by the area's own name.
+    const name = parent === "areaReview" ? state.areaDraft.name : this.#workflowCopy({ ...state, workflow: parent }).title;
+    return html`<button
+      class="panel-back ms-btn ms-btn--secondary"
+      type="button"
+      aria-label=${this.#t("v4_back_to", "Back to {name}", { name })}
+      data-dialog-launcher="discardDraft"
+      @click=${(event: Event) => this.#leave(parent === "areaReview"
+        ? { type: "select-area", areaId: state.areaDraft.id, workflow: "areaReview" } : { type: "open-workflow", workflow: parent },
+      event.currentTarget)}
+    >${icon(iconBack, { directional: true })}<span class="ms-btn__label"><bdi>${name}</bdi></span></button>`;
   }
 
   #panelTop(state: WorkspaceState) {
@@ -1318,9 +1306,9 @@ export class MaticMapShellV4 extends LitElement {
     return html`
       <div class="panel-top">
         <div class="panel-heading">
-          ${this.#back(state, false)}
-          <h2 id="workspace-title" tabindex="-1">${(plan && this.#views.value?.planTitle(state, title, this.#t)) || (state.workflow === "areaReview" && state.areaDraft.id !== null ? html`<bdi>${title}</bdi>` : title)}</h2>
-          ${plan ? this.#views.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
+          ${this.#back(state)}
+          <h2 id="workspace-title" class=${state.workflow === "none" ? "ms-sr-only" : nothing} tabindex="-1">${(plan && this.#plans.value?.planTitle(state, title, this.#t)) || (state.workflow === "areaReview" && state.areaDraft.id !== null ? html`<bdi>${title}</bdi>` : title)}</h2>
+          ${plan ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
         </div>
         ${state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
@@ -1330,12 +1318,8 @@ export class MaticMapShellV4 extends LitElement {
   #panel(state: WorkspaceState, narrow: boolean) {
     const { description } = this.#workflowCopy(state);
     // Home's demoted cards need a reason even when its visible copy is concise.
-    const heldReason = state.workflow === "none" && !description && state.smartStop
-      ? homeState(state) === "read-only"
-        ? this.#t("v4_live_read_only_held_reason", "Cleaning is unavailable while the map is read only.")
-        : homeState(state) === "busy" && state.smartStop.phase === "returning_to_dock"
-          ? this.#t("v4_returning_held_reason", "Wait until the robot returns to the dock before starting another clean.")
-          : ""
+    const heldReason = state.workflow === "none" && !description && state.smartStop && homeState(state) === "read-only"
+      ? this.#t("v4_live_read_only_held_reason", "Cleaning is unavailable while the map is read only.")
       : "";
     return html`
       ${description ? html`<p class="panel-description" id=${state.workflow === "none" ? "home-reason" : nothing}>${description}</p>` : nothing}
@@ -1344,46 +1328,22 @@ export class MaticMapShellV4 extends LitElement {
     `;
   }
 
-  #homeSmartStopSummary(state: WorkspaceState): boolean {
-    const kind = homeState(state);
-    return state.workflow === "none" && state.smartStop !== null
-      && (kind === "busy" || kind === "paused")
-      && state.command !== "settling" && state.activity !== "stopping"
-      && !state.resources.entry?.stopSettlePending;
-  }
-
-  #sheetStatus(state: WorkspaceState, status: StatusPresentation): string {
-    const workflow = this.#workflowCopy(state);
-    const line = (state.workflow === "rooms" ? this.#views.value?.roomsGripLine(this.#t, state) : null) ?? workflow.title;
-    // With the body open the h2 already names the workflow, so the grip line
-    // carries the robot instead of repeating the title directly above it.
-    if (this.#sheet.detent !== "peek" && this.#homeSmartStopSummary(state)) {
-      const target = state.activity !== "paused" && (state.smartStop?.phase === "finishing_room" || state.smartStop?.phase === "finishing_area")
-        ? state.smartStop.target : null;
-      return target ? `${status.title} · ${target}` : status.title;
-    }
-    if (this.#sheet.detent !== "peek" || state.activity === "cleaning" || state.smartStop) {
-      return status.detail ? `${status.title} · ${status.detail}` : status.title;
-    }
-    return status.notable ? `${status.title} · ${line}` : line;
-  }
-
   #workflowCopy(state: WorkspaceState): { readonly title: string; readonly description: string } {
     if (state.workflow === "none") return homeWorkflowCopy(state, this.localize);
-    const copy = this.#views.value?.workflowCopy(state, this.localize);
+    const copy = this.#shared(state)?.workflowCopy(state, this.localize);
     if (copy) return copy;
     const title = state.workflow === "plan"
       ? state.planView === "run" ? state.planDraft.name
         : state.planDraft.id ? this.#t("v4_edit_plan", "Edit plan") : this.#t("v4_new_plan", "New plan")
       : state.workflow === "rooms" ? this.#t("v4_choose_rooms", "Choose rooms")
         : state.workflow === "draw" ? this.#t("v4_draw_area", "Draw an area")
-          : state.workflow === "plans" ? this.#t("v4_your_plans", "Your plans")
+          : state.workflow === "plans" ? this.#t("v4_space_plans", "Plans")
             : state.workflow === "areas" ? this.#t("v4_your_areas", "Your areas")
               : state.workflow === "areaReview" ? this.#t("v4_name_this_area", "Name this area")
                 : state.workflow === "history" ? this.#t("v4_map_history", "Map history")
-                  : state.workflow === "support" ? this.#t("v4_map_diagnostics", "Map diagnostics")
+                  : state.workflow === "robot" ? robotName(state) ?? this.#t("v4_robot_settings", "Robot settings")
                     : state.workflow === "photos" ? this.#t("v4_photos", "Photos")
-                      : this.#t("v4_cleaning_history", "Cleaning history");
+                      : this.#t("v4_space_activity", "Activity");
     return { title, description: "" };
   }
 
@@ -1398,15 +1358,16 @@ export class MaticMapShellV4 extends LitElement {
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
     const options = this.#options.value;
     const status = statusCopy(state, this.localize, this.dates);
-    const shortSmartStop = this.#homeSmartStopSummary(state);
-    const statusDetail = shortSmartStop
-      ? state.activity !== "paused" && (state.smartStop?.phase === "finishing_room" || state.smartStop?.phase === "finishing_area")
-        ? state.smartStop.target : null
-      : status.detail;
-    const roomEstimate = status.estimate ? html`<small class="room-estimate ms-meta">${status.estimate}</small>` : nothing;
+    const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
+      onAction: (id: NowActionId) => this.#dispatchAction(id),
+      onOpen: status.history && state.lastRun ? () => this.#intent({ type: "open-run", runId: state.lastRun!.runId }) : null };
+    const now = nowBar(nowParts);
+    // No access, no robot or the selected one gone: Home says so, and no space opens.
+    const tabs = spacesClosed(state) ? nothing : spaceTabs(spaceOf(state.workflow, state), narrow, this.#t, this.#openSpace);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
+    const robot = selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
-      ?? this.#views.value?.selectPrimaryAction(state)
+      ?? this.#shared(state)?.selectPrimaryAction(state)
       ?? { id: "workflow-loading", enabled: false };
     const drawOverlayReady = !state.map.available || this.#drawOverlayStatus === "ready";
     const primary: typeof selectedPrimary = !drawOverlayReady && (selectedPrimary.id === "review-area" || selectedPrimary.id === "save-area")
@@ -1414,24 +1375,15 @@ export class MaticMapShellV4 extends LitElement {
         reason: "Wait for map drawing to load before reviewing or saving this area.",
         reasonKey: "v4_draw_overlay_action_unavailable" } as typeof selectedPrimary
       : selectedPrimary;
-    // Stop takes the bar when work is stoppable and Redraw moves
-    // into the body; else the area review pairs Redraw with its primary, held
-    // with the command's reason.
+    // The area review pairs Redraw with its primary, held with the command's reason.
     const held = heldReasonKey(state);
-    const redraw: PrimaryAction | null = state.workflow === "areaReview" && !hasStoppableWork(state)
+    const redraw: PrimaryAction | null = state.workflow === "areaReview"
       ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
       : null;
-    const secondary = selectStopSecondaryAction(state) ?? redraw ?? selectGoToRoomAction(state);
-    const statusAction = !narrow && ["stop", "stop-now"].includes(primary.id)
-      ? primary
-      : !narrow && secondary && ["stop", "stop-now"].includes(secondary.id) ? secondary : null;
-    const footerPrimary = statusAction && statusAction === primary ? null : primary;
-    const footerSecondary = statusAction && statusAction === secondary ? null : secondary;
-    const locatingInFullMap = state.fullMap
-      && (state.coherence === "verifying" || state.coherence === "booting");
+    const secondary = redraw ?? selectGoToRoomAction(state);
     // The one Draw hint, above the sheet's tool rows so it reads at peek. The
     // sheet grows upwards, so its arrival with the views chunk moves no tool.
-    const sheetHint = narrow && state.workflow === "draw" && this.#views.value?.drawHint(this.#t, state);
+    const sheetHint = narrow && state.workflow === "draw" && this.#plans.value?.drawHint(this.#t, state);
     const canToggleWorkspace = state.fullMap || (
       state.host.administrator && state.host.robotCount > 0 && state.map.available
     );
@@ -1454,7 +1406,7 @@ export class MaticMapShellV4 extends LitElement {
       cancelLabel: this.#t("v4_keep_area_editing", "Keep editing"),
       confirmLabel: this.#t("v4_discard", "Discard"),
       action: "discard",
-    } : state.dialog === null ? undefined : this.#views.value?.dialogCopy(state.dialog, state, this.localize);
+    } : state.dialog === null ? undefined : this.#views(state).value?.dialogCopy(state.dialog, state, this.localize);
     // Discard changes? offers the save the primary would make, and holds every
     // button while that save is in flight.
     const busy = discard && (state.command === "pending" || this.#dialogSave !== null);
@@ -1464,7 +1416,7 @@ export class MaticMapShellV4 extends LitElement {
     const help = !this._helpOpen ? null : this.#mapHelpView.value
       ? this.#mapHelpView.value.renderMapHelp({ state, coarse: window.matchMedia("(any-pointer: coarse)").matches, t: this.#t, close: () => this.#closeHelp(true) })
       : chunkStatus(this.#mapHelpView.status, this.localize, this.#retry);
-    const drawReady = this.#views.status === "ready" && this.#outline.status === "ready"
+    const drawReady = this.#plans.status === "ready" && this.#outline.status === "ready"
       && this.#drawTools.status === "ready"
       && (!state.map.available || this.#drawOverlayStatus === "ready");
     const precisionOpen = drawReady && state.precisionOpen && state.workflow === "draw";
@@ -1489,22 +1441,13 @@ export class MaticMapShellV4 extends LitElement {
               @click=${this.#toggleNavigation}
             >${icon(iconMenu)}</button>
             <h1 class="title">${this.#t("map_studio_title", "Matic Map")}</h1>
-            ${state.robots.length > 1 || selectedRobotUnavailable ? html`
-              <select
-                class="ms-select"
-                name="matic-robot"
-                aria-label=${this.#t("v4_choose_robot", "Choose robot")}
-                .value=${state.selection.entryId || ""}
-                @change=${(event: Event) => this.#intent({
-                  type: "select-entry",
-                  entryId: (event.currentTarget as HTMLSelectElement).value,
-                })}
-              >${selectedRobotUnavailable ? html`
-                <option value=${state.selection.entryId || ""} selected disabled>${this.#t("v4_selected_robot_unavailable", "Selected robot unavailable")}</option>
-              ` : nothing}${state.robots.map((robot) => html`
-                <option value=${robot.entryId} ?selected=${robot.entryId === state.selection.entryId}>${robot.label}</option>
-              `)}</select>
-            ` : nothing}
+            ${robot === null ? nothing : html`<button
+              class="robot-name ms-btn"
+              type="button"
+              title=${this.#t("v4_robot_settings", "Robot settings")}
+              data-dialog-launcher="discardDraft"
+              @click=${this.#openRobot}
+            ><bdi>${robot}</bdi></button>`}
 
             <span class="spacer"></span>
             ${canToggleWorkspace ? html`
@@ -1532,7 +1475,6 @@ export class MaticMapShellV4 extends LitElement {
                 narrow,
                 t: this.#t,
                 intent: this.#intent,
-                diagnostics: this.#openDiagnostics,
               }) : nothing}
             </div>
           </header>
@@ -1557,7 +1499,7 @@ export class MaticMapShellV4 extends LitElement {
                 ?data-short=${compact && fullSheet}
                 ?data-sheet-full=${fullSheet}
                 .help=${help}
-                .recipes=${state.workflow === "draw" ? this.#views.value?.drawRecipes(this.#t) ?? null : null}
+                .recipes=${state.workflow === "draw" ? this.#plans.value?.drawRecipes(this.#t) ?? null : null}
               >${this.#floorSwitcher(state)}
                 ${fullSheet ? html`
                   <button class="sheet-scrim" slot="scrim" data-map-control type="button"
@@ -1600,9 +1542,8 @@ export class MaticMapShellV4 extends LitElement {
                   @pointercancel=${this.#sheet.gripUp}
                 >
                   <span class="sheet-handle" role="presentation"></span>
-                  ${this.#sheet.detent === "peek" ? this.#back(state, true) : nothing}
-                  <span class="sheet-status">${this.#sheetStatus(state, status)}${roomEstimate}</span>
-                  ${compact ? this.#actionBar(state, footerPrimary, footerSecondary) : nothing}
+                  ${state.fullMap ? nothing : now}
+                  ${compact ? this.#actionBar(state, primary, secondary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
                     class="ms-btn ms-btn--icon ms-btn--sm"
                     type="button"
@@ -1631,40 +1572,26 @@ export class MaticMapShellV4 extends LitElement {
                   ${this.#panelTop(state)}
                   <div class="sheet-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
                 </div>
-                ${compact ? nothing : this.#actionBar(state, footerPrimary, footerSecondary)}
+                ${compact ? nothing : this.#actionBar(state, primary, secondary)}
+                ${this.#sheet.detent === "peek" ? nothing : tabs}
               ` : html`
-                <div class="status-strip">
-                  <span class="status-icon" aria-hidden="true">${icon(status.icon)}</span>
-                  <span class="status-copy"><strong>${status.title}</strong>${statusDetail ? html`<small class="ms-meta">${statusDetail}</small>` : nothing}${roomEstimate}</span>
-                  ${statusAction
-                    ? this.#actionButton(statusAction, "status-action ms-btn ms-btn--secondary", "status-reason")
-                    : nothing}
-                </div>
+                ${state.fullMap ? nothing : html`${now}${tabs}`}
                 <section class="workflow">
                   ${this.#panelTop(state)}
                   <div class="workflow-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                  ${this.#actionBar(state, footerPrimary, footerSecondary)}
+                  ${this.#actionBar(state, primary, secondary)}
                 </section>
               `}
             </aside>
 
             ${state.fullMap ? html`
-              <section
-                class="full-map-hud ms-surface ms-surface--floating"
-                aria-label=${this.#t("v4_robot_status_and_action", "Robot status and action")}
-              >
-                <span class="hud-copy"><strong>${status.title}</strong><small class="ms-meta">${status.detail}</small>${roomEstimate}</span>
-                ${locatingInFullMap && !["stop", "stop-now"].includes(primary.id) ? nothing : this.#actionButton(primary, "ms-btn ms-btn--lg ms-btn--primary", "hud-reason", true)}
-                ${secondary && ["stop", "stop-now"].includes(secondary.id)
-                  ? this.#actionButton(secondary, "ms-btn ms-btn--lg ms-btn--secondary", "hud-secondary-reason", true)
-                  : nothing}
-                <button
-                  class="hud-exit ms-btn ms-btn--lg ms-btn--secondary"
+              ${nowBar({ ...nowParts,
+                pillExit: html`<button
+                  class="now-exit ms-btn ms-btn--lg ms-btn--secondary"
                   type="button"
                   title=${this.#t("v4_exit_full_map", "Exit full map")}
                   @click=${this.#exitFullMap}
-                >${icon(iconExitFullMap)}<span class="ms-btn__label${narrow ? " ms-sr-only" : ""}">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>
-              </section>
+                >${icon(iconExitFullMap)}<span class="ms-btn__label${narrow ? " ms-sr-only" : ""}">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>` })}
             ` : nothing}
           </main>
         </div>

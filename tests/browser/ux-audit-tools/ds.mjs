@@ -16,8 +16,8 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   await openAllDetails();
   const census = await page.evaluate(() => {
     const a = window.__uxAudit;
-    const wf = a.shell().shadowRoot.querySelector("matic-map-workflow-v4");
-    const regions = [wf.shadowRoot, a.shell().shadowRoot.querySelector(".panel-heading"), a.shell().shadowRoot.querySelector(".action-bar"), a.shell().shadowRoot.querySelector(".sheet-grip, .status-strip")].filter(Boolean);
+    const wf = a.shell().shadowRoot.querySelector("matic-plans-space-v4");
+    const regions = [wf.shadowRoot, a.shell().shadowRoot.querySelector(".panel-heading"), a.shell().shadowRoot.querySelector(".action-bar"), a.shell().shadowRoot.querySelector(".sheet-grip, .now-bar")].filter(Boolean);
     const pairs = new Map();
     const sizes = new Map();
     const weights = new Map();
@@ -60,7 +60,7 @@ console.log("\n== Schedule h3 weight (--ms-w-bold):");
 console.log(JSON.stringify(await page.evaluate(() => {
   const a = window.__uxAudit;
   const heading = a.all().find((e) => e.matches(".schedule-head h3") && a.visible(e));
-  const host = a.shell().shadowRoot.querySelector("matic-map-workflow-v4");
+  const host = a.shell().shadowRoot.querySelector("matic-plans-space-v4");
   return { fontWeight: heading && getComputedStyle(heading).fontWeight, token: getComputedStyle(host).getPropertyValue("--ms-w-bold") || "(undefined)" };
 })));
 
@@ -78,7 +78,7 @@ const heights = await page.evaluate(() => {
     else if (e.localName === "select") add("select", e);
     else if (e.localName === "summary") add("summary", e);
     else if (e.localName === "label" && e.querySelector("input[type=checkbox]")) add("label>checkbox (hit row)", e);
-    else if (e.localName === "button") add("button" + (e.className.match(/ms-btn--(sm|lg|icon)|ms-switch|icon-button|sheet-back/g) || []).join("+"), e);
+    else if (e.localName === "button") add("button" + (e.className.match(/ms-btn--(sm|lg|icon)|ms-switch|icon-button/g) || []).join("+"), e);
   }
   return Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, [...v.keys()]]));
 });

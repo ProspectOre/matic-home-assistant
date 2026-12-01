@@ -1,0 +1,123 @@
+import { html, nothing } from "lit";
+import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
+import type {
+  AcknowledgeQueueUncertainAction,
+  DateFormat,
+  Localize,
+  NoticePlaceholders,
+  QueueChangeAction,
+  WorkspaceState,
+} from "./contracts";
+import { HOME_SPACE_TAG, ROOMS_VIEW_TAG } from "./element-tags";
+import { canReadFloorResources } from "./state";
+import { canChangeQueue } from "./queue-policy";
+import { translate } from "./localize";
+import { SpaceView } from "./space-view";
+// The Rooms view; Home's other pieces render in the shell.
+import "./rooms-view";
+
+// Home's chunk: Rooms, and the pieces of Home the shell renders, which load
+// with a shortcut, a clean's queue or Rooms.
+export * from "./space-shell";
+export { roomTapAnnouncement, roomsSummary } from "./rooms-view";
+export { homeShortcuts } from "./home-shortcuts";
+
+export const queueControls = ({ state, roomId, localize, dates, setRoom, currentState, dispatch, retry }: {
+  state: WorkspaceState;
+  roomId: string;
+  localize?: Localize;
+  dates?: DateFormat;
+  setRoom: (roomId: string) => void;
+  currentState: () => WorkspaceState;
+  dispatch: (action: QueueChangeAction | AcknowledgeQueueUncertainAction) => void;
+  retry: (event: Event) => void;
+}) => {
+  const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value : null;
+  const rooms = catalog?.rooms ?? [];
+  if (state.activity !== "cleaning" || state.smartStop) return nothing;
+  const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
+    translate(localize, key, fallback, placeholders, dates);
+  const heading = t("v4_queue_heading", "Change this clean");
+  if (!catalog) {
+    const content = state.resources.plans.status === "error"
+      ? html`<div class="problem" role="alert"><p>${t("v4_queue_catalog_failed", "The rooms for this clean couldn't be read. Check the map and reload to try again.")}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
+      : canReadFloorResources(state)
+        ? html`<p class="loading" role="status">${t("v4_workflow_loading", "Loading…")}</p>`
+        : html`<p class="loading" role="status">${t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`;
+    return html`<section class="queue" aria-labelledby="queue-heading"><h3 class="ms-section-heading" id="queue-heading">${heading}</h3>${content}</section>`;
+  }
+  if (rooms.length === 0) return nothing;
+  const current = state.currentArea?.trim().toLocaleLowerCase();
+  const room = rooms.find((candidate) => candidate.roomId === roomId)
+    ?? rooms.find((candidate) => candidate.roomId === state.lastRun?.estimate?.roomId
+      || candidate.name.toLocaleLowerCase() === current)
+    ?? rooms[0]!;
+  const held = !canChangeQueue(state);
+  // Capture the scope at render time. A detached button can still receive a
+  // click before Lit replaces it after an owner, floor, or catalog change.
+  const scope = {
+    ownerUserKey: state.owner?.userKey ?? null,
+    ownerEntryKey: state.owner?.entryKey ?? null,
+    entryId: state.selection.entryId,
+    floorId: state.selection.floorId,
+    generation: state.generation,
+    catalog,
+    revision: state.queueScopeRevision,
+  };
+  const selectedRoomId = room.roomId;
+  const selectedRoomName = room.name;
+  const button = (change: QueueChangeAction["change"], label: string) => html`
+    <button class="ms-row" type="button" aria-disabled=${held ? "true" : nothing}
+      @click=${() => {
+        const current = currentState();
+        const currentCatalog = current.resources.plans.status === "ready" ? current.resources.plans.value : null;
+        const currentRoom = currentCatalog?.rooms.find((candidate) => candidate.roomId === selectedRoomId);
+        if (!canChangeQueue(current) || current.generation !== scope.generation
+          || (current.owner?.userKey ?? null) !== scope.ownerUserKey || (current.owner?.entryKey ?? null) !== scope.ownerEntryKey
+          || current.selection.entryId !== scope.entryId || current.selection.floorId !== scope.floorId
+          || currentCatalog !== catalog || !currentRoom || currentRoom.name !== selectedRoomName) return;
+        dispatch({ id: "change-queue", change, roomId: currentRoom.roomId, room: currentRoom.name,
+          scope });
+      }}
+    ><span class="ms-row__body">${label}</span></button>`;
+  return html`
+    <section class="queue" aria-labelledby="queue-heading">
+      <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
+      <label class="ms-field">${t("v4_queue_room", "Room")}
+        <select class="ms-select" name="queue-room" .value=${room.roomId}
+          @change=${(event: Event) => setRoom((event.currentTarget as HTMLSelectElement).value)}
+        >${rooms.map((candidate) => html`<option value=${candidate.roomId} ?selected=${candidate.roomId === room.roomId}>${candidate.name}</option>`)}</select>
+      </label>
+      <p class="ms-meta">${t("v4_queue_room_scope", "All mapped rooms are listed. Skip and Clean next work only for rooms in the robot's current queue.")}</p>
+      <div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: room.name })}>
+        ${button("skip_room", t("v4_queue_skip", "Skip"))}
+        ${button("clean_room_next", t("v4_queue_next", "Clean next"))}
+        ${button("clean_room_again", t("v4_queue_again", "Clean again"))}
+      </div>
+      ${state.queuePending ? html`<p class="ms-meta" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
+      ${state.queueUncertainToken ? html`<div class="problem" role="alert">
+        <p>${t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.")}</p>
+        <button class="ms-btn ms-btn--secondary" type="button" @click=${() => dispatch({
+          id: "acknowledge-queue-uncertain", token: state.queueUncertainToken!, scope,
+        })}>${t("v4_queue_checked", "I checked the queue")}</button>
+      </div>` : nothing}
+    </section>
+  `;
+};
+
+const roomsViewTag = unsafeStatic(ROOMS_VIEW_TAG);
+
+/** Home's workflows the panel's body shows: Rooms. */
+export class MaticHomeSpaceV4 extends SpaceView {
+  protected override render() {
+    if (this.state.workflow !== "rooms") return nothing;
+    return this.resource(this.state.resources.plans, staticHtml`<${roomsViewTag}
+      .state=${this.state}
+      .localize=${this.localize}
+    ></${roomsViewTag}>`, "rooms");
+  }
+}
+
+if (!customElements.get(HOME_SPACE_TAG)) {
+  customElements.define(HOME_SPACE_TAG, MaticHomeSpaceV4);
+}

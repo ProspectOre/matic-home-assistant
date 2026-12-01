@@ -11,8 +11,9 @@ import { gzipSync } from "node:zlib";
 // Before the 0.6 features, release/0.6 used 93,611 bytes; history and trail,
 // the heading marker and Go to room add about 840 more, and zones and alerts
 // still need a share. New views load as lazy chunks; the startup graph only
-// gains the controls that must render on first paint. The lazy workflow and
-// diagnostics chunks retain their separate limits.
+// gains the controls that must render on first paint. Each space's views and
+// effects load as lazy chunks with their own limit (tests/test_frontend.py),
+// as does diagnostics.
 export const STARTUP_BUDGET_BYTES = 96 * 1024;
 
 const COMPONENT = fileURLToPath(new URL("../custom_components/matic_robot/", import.meta.url));

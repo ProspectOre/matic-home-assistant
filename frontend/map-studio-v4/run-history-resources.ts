@@ -3,6 +3,7 @@ import type { MaticBackend } from "./backend";
 import type { WorkspaceStore } from "./state";
 import { canShowExactPose } from "./state";
 import type { ResourceRequests } from "./resource-requests";
+import { cancelLoading } from "./shared-primitives";
 
 interface RunHistoryCallbacks {
   readonly disposed: () => boolean;
@@ -187,6 +188,11 @@ export class RunHistoryResources {
       }
     } finally {
       this.#requests.release(name, controller);
+      // A catalog admission aborts reads; one cut off with no read after it
+      // leaves the list unread, not loading, so entering it reads it again.
+      if (name === "runs" && controller.signal.aborted && !this.#requests.has("runs") && !this.#callbacks.disposed()) {
+        this.#store.dispatch({ type: "result", resources: { runs: cancelLoading(this.#store.value.resources.runs) } });
+      }
     }
   }
 }

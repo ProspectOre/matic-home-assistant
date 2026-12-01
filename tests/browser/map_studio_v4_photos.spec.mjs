@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openPhotos as openPhotosRow } from "./map_studio_v4_space_nav.mjs";
 
 // Photos in Matic Map: albums newest first with pixelated previews, a
 // full-screen viewer that steps through every photo by button, arrow key or
@@ -42,7 +43,7 @@ const mountPanel = async (page, photoGallery) => {
 };
 
 const openPhotos = async (panel) => {
-  await panel.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
+  await openPhotosRow(panel);
   await expect(panel.getByRole("heading", { level: 2, name: "Photos" })).toBeVisible();
 };
 
@@ -131,8 +132,8 @@ test("Photos explains an empty library and offers Try again after a failed read"
       url: "/api/elsewhere/p1", preview_url: `${route}/preview/p1`,
     }] }] };
   }, ROUTE);
-  await panel.getByRole("button", { name: "Back to all tasks" }).click();
-  await openPhotos(panel);
+  await panel.getByRole("button", { name: "Back to Activity" }).click();
+  await panel.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
   await expect(gallery.getByRole("alert")).toHaveText("Couldn't load the photos.");
   expect(await photoReads(page)).toEqual([]);
 

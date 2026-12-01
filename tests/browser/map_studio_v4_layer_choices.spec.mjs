@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { robotPicker } from "./map_studio_v4_space_nav.mjs";
 
 // The live map's layers sit one tap away beside Fit map, and each robot's
 // choice is saved in this browser and comes back after a reload. A key on the
@@ -117,14 +118,14 @@ test("each robot keeps its own layers, and a robot with none saved starts with t
   await quick(panel, "wifi").click();
   await expect.poll(() => shown(panel)).toMatchObject({ wifi: "ready" });
 
-  await panel.getByRole("combobox", { name: "Choose robot" }).selectOption("synthetic-entry-b");
+  await (await robotPicker(panel)).selectOption("synthetic-entry-b");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.entry?.entryId)).toBe("synthetic-entry-b");
   await expect(quick(panel, "floor-types")).toHaveAttribute("aria-pressed", "false");
   expect(await shown(panel)).toMatchObject({ wifi: null, floorTypes: null });
   await quick(panel, "floor-types").click();
   await expect.poll(() => shown(panel)).toMatchObject({ floorTypes: "ready" });
 
-  await panel.getByRole("combobox", { name: "Choose robot" }).selectOption("synthetic-entry");
+  await (await robotPicker(panel)).selectOption("synthetic-entry");
   await expect.poll(() => shown(panel)).toEqual({ trail: null, wifi: "ready", floorTypes: null });
   await expect.poll(() => saved(page)).toEqual({
     "synthetic-entry": { trail: false, wifi: true, floorTypes: false },
@@ -155,11 +156,11 @@ test("a late layer read for one robot never replaces the next robot's layers @ho
     return { entry: resources.entry?.entryId, wifi: wifiSignal?.status === "ready" ? wifiSignal.cells.map((cell) => cell.dbm) : null,
       carpet: floorTypes?.status === "ready" ? floorTypes.carpet.length : null, vent: floorTypes?.status === "ready" ? floorTypes.vent.length : null };
   });
-  const robot = panel.getByRole("combobox", { name: "Choose robot" });
+  const robot = () => robotPicker(panel);
   await quick(panel, "wifi").click();
   await quick(panel, "floor-types").click();
   await expect.poll(content).toEqual({ entry: "synthetic-entry", wifi: [-48], carpet: 1, vent: 0 });
-  await robot.selectOption("synthetic-entry-b");
+  await (await robot()).selectOption("synthetic-entry-b");
   await quick(panel, "wifi").click();
   await quick(panel, "floor-types").click();
   const b = { entry: "synthetic-entry-b", wifi: [-88], carpet: 0, vent: 1 };
@@ -167,9 +168,9 @@ test("a late layer read for one robot never replaces the next robot's layers @ho
 
   // Robot A's restored layers are still being read when the user switches back to B.
   await page.evaluate(() => { window.__panelFixture.deferNextLayerRead(); window.__panelFixture.deferNextLayerRead(); });
-  await robot.selectOption("synthetic-entry");
+  await (await robot()).selectOption("synthetic-entry");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingLayerReadCount())).toBe(2);
-  await robot.selectOption("synthetic-entry-b");
+  await (await robot()).selectOption("synthetic-entry-b");
   await expect.poll(content).toEqual(b);
   await page.evaluate(() => { window.__panelFixture.releaseLayerRead(); window.__panelFixture.releaseLayerRead(); });
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));

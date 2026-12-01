@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 async function mountPanel(page) {
   const fixture = await installPanelFixture(page);
@@ -19,7 +20,7 @@ async function mountPanel(page) {
 
 test("a stale close traversal does not dismiss Draw opened from Home", async ({ page }) => {
   const panel = await mountPanel(page);
-  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await openCustomAreas(panel);
   await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
 
   // Hold the browser traversal started by the Home navigation. The rendered
@@ -34,12 +35,14 @@ test("a stale close traversal does not dismiss Draw opened from Home", async ({ 
       return nativePushState(...args);
     };
   });
-  await panel.getByRole("button", { name: "Back to all tasks" }).click();
+  await spaceTab(panel, "Home").click();
   await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("none");
-  await expect(panel.getByRole("button", { name: /^Clean custom area/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
   expect(await page.evaluate(() => window.__historyTraversal.deltas)).toEqual([-1]);
 
-  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  // The Plans tab restores the space where it was left, Your areas.
+  await spaceTab(panel, "Plans").click();
+  await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "New area" })).toBeVisible();
   await panel.getByRole("button", { name: "New area" }).click();
   await expect(panel.getByRole("heading", { level: 2, name: "Draw an area" })).toBeVisible();
@@ -63,17 +66,18 @@ test("a stale close traversal does not dismiss Draw opened from Home", async ({ 
   await backToAreas;
   await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("areas");
 
-  const backToHome = page.evaluate(() => new Promise((resolve) => {
+  // Your areas sits under Plans, the root of its space.
+  const backToPlans = page.evaluate(() => new Promise((resolve) => {
     window.addEventListener("popstate", resolve, { once: true });
     window.history.back();
   }));
-  await backToHome;
-  await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("none");
+  await backToPlans;
+  await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("plans");
 });
 
 test("a pending Escape dismissal still closes Draw when its Back popstate arrives", async ({ page }) => {
   const panel = await mountPanel(page);
-  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await openCustomAreas(panel);
   await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
 

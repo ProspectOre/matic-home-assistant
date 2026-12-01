@@ -7,11 +7,12 @@ import { build } from "esbuild";
 const frontend = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { WorkspaceStore, reduceWorkspace, canSelectRooms } from "./state"; export { isWorkspaceIntent } from "./contracts"; export { layerDepth } from "./layer-history"; export { createGalleryState } from "../map-studio-v4-review/gallery-state"; export { roomBlocker } from "./workflow-actions";',
+    contents: 'export { WorkspaceStore, reduceWorkspace, canSelectRooms } from "./state"; export { isWorkspaceIntent } from "./contracts"; export { layerDepth } from "./layer-history"; export { createGalleryState } from "../map-studio-v4-review/gallery-state"; export { roomBlocker } from "./workflow-actions"; export { SPACE_ROOT, spaceOf, parentOf } from "./spaces"; export { GALLERY_SCENARIOS } from "../map-studio-v4-review/gallery-scenarios";',
     resolveDir: frontend, loader: "ts",
   }, bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { WorkspaceStore, reduceWorkspace, canSelectRooms, isWorkspaceIntent, layerDepth, createGalleryState, roomBlocker } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
+const { WorkspaceStore, reduceWorkspace, canSelectRooms, isWorkspaceIntent, layerDepth, createGalleryState, roomBlocker,
+  SPACE_ROOT, spaceOf, parentOf, GALLERY_SCENARIOS } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 // Dispatches `intents` to a store holding the gallery scenario (with `patch`
 // spread over it) and returns the fields the plan rules change.
@@ -63,7 +64,7 @@ test("a transition also changes what the user has open", () => {
 });
 
 test("a result passes the store's commit rules and is not an intent the page can send", () => {
-  const store = new WorkspaceStore({ ...createGalleryState("ready"), followMode: "follow" });
+  const store = new WorkspaceStore({ ...createGalleryState("ready"), workflow: "history", followMode: "follow" });
   store.dispatch({ type: "result", dataMode: "history" });
   assert.equal(store.value.followMode, "off");
   assert.equal(isWorkspaceIntent({ type: "result", dataMode: "history" }), false);
@@ -93,12 +94,14 @@ test("dismisses dialog, precision, expanded map, and workflow one layer at a tim
   ]);
 });
 
-test("opens History without hiding the live map and preserves a chosen saved map", () => {
+test("opens History without hiding the live map, and a saved map opens History", () => {
   const opened = reduceWorkspace(createGalleryState("ready"), { type: "open-workflow", workflow: "history" });
-  const saved = { ...opened, dataMode: "history", selection: { ...opened.selection, floorId: "saved-floor", historyId: "saved-map" } };
-  const closed = reduceWorkspace(saved, { type: "dismiss-top-layer" });
   assert.deepEqual([opened.dataMode, opened.workflow], ["live", "history"]);
-  assert.deepEqual([closed.dataMode, closed.workflow, closed.selection.historyId], ["history", "none", "saved-map"]);
+  const saved = reduceWorkspace(createGalleryState("ready"), { type: "set-history", historyId: "saved-one" });
+  assert.deepEqual([saved.dataMode, saved.workflow, saved.selection.historyId], ["history", "history", "saved-one"]);
+  // An effect's report can't leave a saved map outside History.
+  const reported = reduceWorkspace(createGalleryState("ready"), { type: "result", dataMode: "history" });
+  assert.deepEqual([reported.dataMode, reported.workflow], ["live", "none"]);
 });
 
 test("a plan opened from home returns to home, one opened from the picker returns to the picker", () => {
@@ -207,7 +210,7 @@ test("leaving the plan workflow resets the view, Try again keeps it", () => {
   const edit = { type: "set-plan-view", view: "edit", roomId: "room-a" };
   has(run("plan-saved-intelligent", [edit, { type: "open-workflow", workflow: "rooms" }]), { workflow: "rooms", planView: "run", expandedRoom: null });
   has(run("plan-saved-intelligent", [edit, { type: "open-workflow", workflow: "plan" }]), { workflow: "plan", planView: "edit", expandedRoom: "room-a" });
-  has(run("plan-saved-intelligent", [edit, { type: "return-live" }]), { workflow: "none", planView: "run", expandedRoom: null });
+  has(run("plan-saved-intelligent", [edit, { type: "open-space", space: "home" }]), { workflow: "none", planView: "run", expandedRoom: null });
 });
 
 test("set-plan-view edit opens, keeps or closes the room row", () => {
@@ -255,7 +258,8 @@ test("dismissing steps Edit to Run, then Run or a new plan to the picker", () =>
   has(run("plan-saved-intelligent", [dismiss]), { workflow: "plans", planView: "run" });
   has(run("plan-new", [dismiss]), { workflow: "plans", planView: "run" });
   has(run("plan-dirty", [dismiss]), { workflow: "plan", planView: "edit", dialog: "discardDraft" });
-  has(run("plans", [dismiss]), { workflow: "none" });
+  // Plans is a space's root: there is nothing to go back to.
+  has(run("plans", [dismiss]), { unchanged: true, workflow: "plans" });
 });
 
 test("map taps never change the plan in Run", () => {
@@ -289,8 +293,167 @@ test("Rooms selection waits for an editable map with no robot work to stop", () 
 });
 
 test("layerDepth puts Run and a new plan's Edit under a saved plan's Edit", () => {
-  assert.deepEqual(["ready", "plans", "plan-saved-intelligent", "plan-new", "plan-dirty"]
-    .map((scenario) => layerDepth(createGalleryState(scenario))), [0, 1, 2, 2, 3]);
+  assert.deepEqual(["ready", "plans", "plan-saved-intelligent", "plan-new", "plan-dirty", "runs", "history", "draw-saved"]
+    .map((scenario) => layerDepth(createGalleryState(scenario))), [0, 0, 1, 1, 2, 0, 1, 3]);
+});
+
+test("layerDepth counts the dismiss steps back to the space's root", () => {
+  for (const scenario of GALLERY_SCENARIOS) {
+    const state = createGalleryState(scenario);
+    // Clean drafts, so every step is a dismiss rather than a Discard prompt.
+    const store = new WorkspaceStore({ ...state, planDraft: { ...state.planDraft, dirty: false },
+      areaDraft: { ...state.areaDraft, dirty: false }, draw: { ...state.draw, dirty: false } });
+    const depths = [layerDepth(store.value)];
+    for (let before = null; before !== store.value && depths.length < 10;) {
+      before = store.value;
+      store.dispatch({ type: "dismiss-top-layer" });
+      if (store.value !== before) depths.push(layerDepth(store.value));
+    }
+    assert.deepEqual(depths, depths.map((_, index) => depths[0] - index), scenario);
+    assert.equal(depths.at(-1), 0, scenario);
+  }
+});
+
+const WORKFLOW_SPACES = [
+  ["none", "home"], ["rooms", "home"],
+  ["plans", "plans"], ["plan", "plans"], ["areas", "plans"], ["draw", "plans"], ["areaReview", "plans"],
+  ["runs", "activity"], ["photos", "activity"], ["history", "activity"],
+];
+
+test("spaceOf maps every workflow", () => {
+  for (const [workflow, space] of WORKFLOW_SPACES) assert.equal(spaceOf(workflow, { robotReturn: "home" }), space, workflow);
+  // Robot settings belong to the space they were opened from.
+  for (const space of ["home", "plans", "activity"]) assert.equal(spaceOf("robot", { robotReturn: space }), space);
+  assert.deepEqual(SPACE_ROOT, { home: "none", plans: "plans", activity: "runs" });
+});
+
+test("parentOf gives one Back rule", () => {
+  const ready = createGalleryState("ready");
+  const at = (workflow, patch = {}) => parentOf({ ...ready, workflow, ...patch });
+  const rows = [
+    [at("rooms"), "none"],
+    [at("plan"), "plans"],
+    [at("plan", { planOrigin: "home" }), "none"],
+    [at("areas"), "plans"],
+    // A redraw goes back to its saved area; a new drawing to Your areas, whatever area was selected before.
+    [at("draw", { areaDraft: { ...ready.areaDraft, id: "entryway" } }), "areaReview"],
+    [at("draw", { selection: { ...ready.selection, areaId: "entryway" }, areaDraft: { ...ready.areaDraft, id: null } }), "areas"],
+    [at("areaReview"), "areas"],
+    [at("photos"), "runs"],
+    [at("history"), "runs"],
+    [at("robot", { robotReturn: "home" }), "none"],
+    [at("robot", { robotReturn: "plans" }), "plans"],
+    [at("robot", { robotReturn: "activity" }), "runs"],
+    // Robot settings go back to the place they were opened from, not its root.
+    [at("robot", { robotReturn: "home", places: { ...ready.places, home: "rooms" } }), "rooms"],
+    [at("robot", { robotReturn: "plans", places: { ...ready.places, plans: "areas" } }), "areas"],
+    [at("robot", { robotReturn: "activity", places: { ...ready.places, activity: "photos" } }), "photos"],
+    [at("none"), null],
+    [at("plans"), null],
+    [at("runs"), null],
+  ];
+  assert.deepEqual(rows.map(([actual]) => actual), rows.map(([, expected]) => expected));
+});
+
+test("open-space keeps each space's place", () => {
+  const store = new WorkspaceStore(createGalleryState("ready"));
+  store.dispatch({ type: "open-workflow", workflow: "plans" });
+  store.dispatch({ type: "select-plan", planId: "daily" });
+  store.dispatch({ type: "open-space", space: "home" });
+  assert.equal(store.value.workflow, "none");
+  store.dispatch({ type: "open-space", space: "activity" });
+  assert.equal(store.value.workflow, "runs");
+  store.dispatch({ type: "open-space", space: "plans" });
+  assert.deepEqual([store.value.workflow, store.value.selection.planId], ["plan", "daily"]);
+  assert.deepEqual(store.value.places, { home: "none", plans: "plan", activity: "runs" });
+  // A new plan has no Run view to come back to, so its space opens at the picker.
+  store.dispatch({ type: "select-plan", planId: null });
+  store.dispatch({ type: "open-space", space: "home" });
+  store.dispatch({ type: "open-space", space: "plans" });
+  assert.equal(store.value.workflow, "plans");
+});
+
+test("open-space with a dirty plan draft asks to discard", () => {
+  has(run("plan-dirty", [{ type: "open-space", space: "home" }]), { workflow: "plan", planView: "edit", dialog: "discardDraft" });
+  has(run("plan-dirty", [{ type: "open-robot-settings" }]), { workflow: "plan", dialog: "discardDraft" });
+  has(run("plan-dirty", [{ type: "open-run", runId: "run-1" }]), { workflow: "plan", dialog: "discardDraft" });
+  has(run("draw", [{ type: "open-space", space: "activity" }]), { workflow: "draw", dialog: "discardDraft" });
+  // The draft's own space is where it already is.
+  has(run("plan-dirty", [{ type: "open-space", space: "plans" }]), { unchanged: true, dialog: null });
+});
+
+test("leaving a saved map always returns live", () => {
+  for (const [leave, workflow] of [
+    [{ type: "dismiss-top-layer" }, "runs"],
+    [{ type: "open-space", space: "home" }, "none"],
+    [{ type: "open-workflow", workflow: "runs" }, "runs"],
+  ]) {
+    const store = new WorkspaceStore(createGalleryState("ready"));
+    store.dispatch({ type: "open-workflow", workflow: "history" });
+    store.dispatch({ type: "set-history", historyId: "saved-one" });
+    store.dispatch({ type: "transition", comparisonActive: true });
+    assert.deepEqual([store.value.dataMode, store.value.workflow], ["history", "history"], leave.type);
+    store.dispatch(leave);
+    const { dataMode, comparisonActive, selection } = store.value;
+    assert.deepEqual([store.value.workflow, dataMode, comparisonActive, selection.floorId, selection.historyId],
+      [workflow, "live", false, "current", null], leave.type);
+  }
+});
+
+test("robot settings return to the space they were opened from", () => {
+  for (const [workflow, back] of [["none", "none"], ["plans", "plans"], ["photos", "photos"]]) {
+    const store = new WorkspaceStore(createGalleryState("ready"));
+    store.dispatch({ type: "open-workflow", workflow });
+    store.dispatch({ type: "open-robot-settings" });
+    assert.deepEqual([store.value.workflow, store.value.robotReturn], ["robot", spaceOf(workflow, store.value)], workflow);
+    store.dispatch({ type: "dismiss-top-layer" });
+    assert.equal(store.value.workflow, back, workflow);
+    assert.equal(store.value.places[spaceOf(workflow, store.value)], back, workflow);
+  }
+  // Robot settings are not a place: the space keeps what was open before.
+  const store = new WorkspaceStore(createGalleryState("ready"));
+  store.dispatch({ type: "open-workflow", workflow: "photos" });
+  store.dispatch({ type: "open-robot-settings" });
+  store.dispatch({ type: "open-space", space: "home" });
+  store.dispatch({ type: "open-space", space: "activity" });
+  assert.equal(store.value.workflow, "photos");
+});
+
+test("opening a place leaves Full map, even the place already open", () => {
+  const cases = [
+    ["robot", { type: "open-robot-settings" }, "robot"],
+    ["plans", { type: "open-space", space: "plans" }, "plans"],
+    ["none", { type: "open-robot-settings" }, "robot"],
+    ["none", { type: "open-run", runId: "run-1" }, "runs"],
+  ];
+  for (const [workflow, intent, after] of cases) {
+    const store = new WorkspaceStore({ ...createGalleryState("ready"), workflow, fullMap: true, precisionOpen: true });
+    store.dispatch(intent);
+    assert.deepEqual([store.value.workflow, store.value.fullMap, store.value.precisionOpen], [after, false, false], `${workflow} ${intent.type}`);
+  }
+  // Outside Full map, the place already open is left as it is.
+  const open = { ...createGalleryState("ready"), workflow: "robot" };
+  assert.equal(reduceWorkspace(open, { type: "open-robot-settings" }), open);
+});
+
+test("a new robot or user starts every space at its root", () => {
+  const store = new WorkspaceStore(createGalleryState("ready"));
+  store.dispatch({ type: "open-workflow", workflow: "areas" });
+  store.dispatch({ type: "open-robot-settings" });
+  store.dispatch({ type: "dismiss-top-layer" });
+  store.dispatch({ type: "open-workflow", workflow: "draw" });
+  assert.deepEqual([store.value.workflow, store.value.places.plans, store.value.robotReturn], ["draw", "draw", "plans"]);
+  // EffectController's context reset: a new generation, Home, and every space at its root.
+  store.dispatch({ type: "transition", generation: store.value.generation + 1, workflow: "none", places: SPACE_ROOT, robotReturn: "home" });
+  assert.deepEqual([store.value.places, store.value.robotReturn], [SPACE_ROOT, "home"]);
+  store.dispatch({ type: "open-space", space: "plans" });
+  assert.equal(store.value.workflow, "plans");
+});
+
+test("open-run opens Activity on that run", () => {
+  const store = new WorkspaceStore(createGalleryState("plans"));
+  store.dispatch({ type: "open-run", runId: "run-1" });
+  assert.deepEqual([store.value.workflow, store.value.selection.runId], ["runs", "run-1"]);
 });
 
 test("a removed plan room moves only in Edit, onto a room the plan lacks", () => {

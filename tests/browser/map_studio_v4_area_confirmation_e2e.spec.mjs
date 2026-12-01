@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // This is a mounted-panel E2E with the fixture's fake Home Assistant backend.
 // MaticGetPlan is a backend service and is covered separately; here we prove
@@ -123,7 +124,7 @@ async function mountPanel(page, geometry = "outline") {
 test("saved-area confirmation writes the same ID, reads it back as current, and checks plan preview without motion", async ({ page }) => {
   const panel = await mountPanel(page);
   const shell = panel.locator("matic-map-shell-v4");
-  await clickPanelButton(panel, "Clean custom area Draw or choose a custom area");
+  await openCustomAreas(panel);
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
   await page.evaluate(() => { window.__areaConfirmationOutlineStrokes.length = 0; });
   await clickPanelButton(panel, "Office Vacuum · Optimal Map changed · Check it before cleaning");
@@ -172,9 +173,9 @@ test("saved-area confirmation writes the same ID, reads it back as current, and 
 
   // A subsequent real workflow open makes one plans GET. The fake backend
   // supplies a fresh next_run_preview response for the UI to validate and parse.
-  await clickPanelButton(panel, "Back to areas");
+  await clickPanelButton(panel, "Back to Your areas");
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
-  await clickPanelButton(panel, "Back to all tasks");
+  await spaceTab(panel, "Home").click();
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
   const planReadsBefore = await page.evaluate(() => window.__panelFixture.planReads);
   await page.evaluate(({ token, catalog }) => {
@@ -187,7 +188,7 @@ test("saved-area confirmation writes the same ID, reads it back as current, and 
     };
     window.__panelFixture.setPlanCatalog(next);
   }, { token: "a".repeat(64), catalog: PLAN_CATALOG });
-  await clickPanelButton(panel, "Your plans");
+  await spaceTab(panel, "Plans").click();
   await expect.poll(async () => page.evaluate(() => window.__panelFixture.planReads)).toBe(planReadsBefore + 1);
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.value?.plans
     .find((candidate) => candidate.id === "office-plan")?.nextRunPreview?.previewToken ?? null)).toBe("a".repeat(64));
@@ -203,7 +204,7 @@ test("saved-area confirmation writes the same ID, reads it back as current, and 
 test("saved-area review explains legacy circle-only coverage before confirmation", async ({ page }) => {
   const panel = await mountPanel(page, "circles");
   const shell = panel.locator("matic-map-shell-v4");
-  await clickPanelButton(panel, "Clean custom area Draw or choose a custom area");
+  await openCustomAreas(panel);
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
   await page.evaluate(() => { window.__areaConfirmationCircleStrokes.length = 0; });
   await clickPanelButton(panel, "Office Vacuum · Optimal Map changed · Check it before cleaning");
@@ -225,7 +226,7 @@ test("saved-area review explains legacy circle-only coverage before confirmation
 test("saved-area review with unavailable geometry requires redraw and disables confirmation", async ({ page }) => {
   const panel = await mountPanel(page, "empty");
   const shell = panel.locator("matic-map-shell-v4");
-  await clickPanelButton(panel, "Clean custom area Draw or choose a custom area");
+  await openCustomAreas(panel);
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
   await clickPanelButton(panel, "Office Vacuum · Optimal Map changed · Check it before cleaning");
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areaReview");

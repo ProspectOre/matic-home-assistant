@@ -4,10 +4,9 @@ import { icon, iconCleaning, iconDone, iconMoveDown, iconMoveUp, iconMenu, iconD
 import type { SavedArea, SavedPlan } from "./backend-contracts";
 import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { areaSelection, draftForPlan } from "./state";
-import { selectPrimaryAction } from "./workflow-actions";
+import { actionReason, selectPrimaryAction } from "./workflow-actions";
 import { dueLines, planRowLine2, type Translate } from "./plan-copy";
 import { settingLabel } from "./plan-cadence";
-import { actionReason } from "./plan-heading";
 
 /**
  * Home shortcuts (owner, 2026-10-13): a saved plan or custom area the user
@@ -52,7 +51,7 @@ const CHECK_AREA = { label: "", kind: "primary", enabled: false, id: "check-area
 
 // A shortcut is one button that runs (owner, 2026-10-14): it leads with the
 // play glyph, so it reads as "starts now", unlike the cards that open a
-// screen. Changing a plan or area is Your plans' or Your areas' job.
+// screen. Changing a plan or area is the Plans space's job.
 const shortcut = (host: ShortcutHost, pin: HomePin, name: string, title: string, lines: unknown, action: PrimaryAction | null, run: string, chip: unknown, position: number, total: number) => {
   const { t, held } = host;
   const enabled = !held && action?.id === run && action.enabled;

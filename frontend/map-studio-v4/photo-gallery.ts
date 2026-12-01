@@ -92,7 +92,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   entryId: string | null = null;
   localize?: Localize;
   dates?: DateFormat;
-  /** The workflow panel's intent dispatch, which draws the viewpoints on the map. */
+  /** The Activity space's intent dispatch, which draws the viewpoints on the map. */
   emit: (intent: WorkspaceIntent) => void = () => {};
   /** Photos' marks on the map shown now, or null when viewpoints can't be placed on it. */
   marks: PhotoMarks | null = null;

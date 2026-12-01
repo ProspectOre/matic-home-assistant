@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { robotPicker } from "./map_studio_v4_space_nav.mjs";
 
 const KEY = "matic_robot_home_shortcuts.synthetic-entry";
 const dailyPlan = {
@@ -151,7 +152,7 @@ test("entry change hides the previous entry choices until the new owner's pins s
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.evaluate(() => { window.__pinPanel = window.__panelFixture.createPanel(); document.body.append(window.__pinPanel); });
   const panel = page.locator(fixture.panelTag);
-  const selector = panel.getByRole("combobox", { name: "Choose robot" });
+  const selector = () => robotPicker(panel);
   await expect.poll(() => page.evaluate(() => {
     const state = window.__pinPanel.getWorkspaceSnapshot();
     return state.selection.entryId === "synthetic-entry" && state.homePins.status === "ready"
@@ -159,7 +160,7 @@ test("entry change hides the previous entry choices until the new owner's pins s
   })).toBe(true);
   await expect(panel.locator(".home-shortcuts button[data-launcher^='run:']")).toHaveCount(2);
   await page.evaluate(() => window.__panelFixture.deferNextUserDataRead());
-  await selector.selectOption("synthetic-entry-b");
+  await (await selector()).selectOption("synthetic-entry-b");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingUserDataReadCount())).toBe(1);
   await expect(panel.getByText("Loading your saved home choices…")).toBeVisible();
   await expect(panel.locator(".home-shortcuts button[data-launcher^='run:']")).toHaveCount(0);

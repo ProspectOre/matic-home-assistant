@@ -34,14 +34,14 @@ for (const [viewport, fontSize] of [
       document.body.append(window.__panelFixture.createPanel());
     }, fontSize);
     const shell = page.locator(fixture.panelTag).locator("matic-map-shell-v4");
-    const status = shell.locator(".sheet-status");
+    const status = shell.locator(".now-bar .now-copy");
     await expect(status).toContainText("In Master Bedroom");
-    await expect(status.locator(".room-estimate")).toHaveText("Estimated room progress: 35% (based on time)");
+    await expect(status.locator(".now-detail")).toContainText("Estimated room progress: 35% (based on time)");
     const layout = await status.evaluate((element) => {
       const rect = element.getBoundingClientRect();
       const sheet = element.closest(".mobile-sheet").getBoundingClientRect();
       const controls = [...element.parentElement.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
-      const estimate = element.querySelector(".room-estimate");
+      const estimate = element.querySelector(".now-detail");
       return {
         textFits: element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1,
         estimateFits: estimate.scrollWidth <= estimate.clientWidth + 1 && estimate.scrollHeight <= estimate.clientHeight + 1,
@@ -62,7 +62,7 @@ for (const [viewport, fontSize] of [
     if (await collapse.isVisible()) await collapse.click();
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     await expect(status).toContainText("In Master Bedroom");
-    await expect(status.locator(".room-estimate")).toHaveText("Estimated room progress: 35% (based on time)");
+    await expect(status.locator(".now-detail")).toContainText("Estimated room progress: 35% (based on time)");
     expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
     await expect(stop).toBeVisible();
     const collapsedStop = await stop.boundingBox();
@@ -70,9 +70,9 @@ for (const [viewport, fontSize] of [
     expect(collapsedStop.y + collapsedStop.height).toBeLessThanOrEqual(viewport.height);
 
     await shell.getByRole("button", { name: "Full map", exact: true }).click();
-    const hud = shell.locator(".full-map-hud");
-    const hudEstimate = hud.locator(".room-estimate");
-    await expect(hudEstimate).toHaveText("Estimated room progress: 35% (based on time)");
+    const hud = shell.locator(".now-pill");
+    const hudEstimate = hud.locator(".now-detail");
+    await expect(hudEstimate).toContainText("Estimated room progress: 35% (based on time)");
     const hudTextFits = await hudEstimate.evaluate((element) =>
       element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1);
     expect(hudTextFits).toBe(true);
@@ -177,8 +177,8 @@ test("an already-open Home Assistant page with old translations shows the new es
     document.body.append(panel);
   });
   const panel = page.locator(fixture.panelTag);
-  await expect(panel.locator("matic-map-shell-v4 .room-estimate")).toHaveText("Estimated room progress: 35% (based on time)");
-  await expect(panel.locator("matic-map-shell-v4 .status-copy small:not(.room-estimate)")).toContainText("0 of 3 rooms confirmed");
+  await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("Estimated room progress: 35% (based on time)");
+  await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("0 of 3 rooms confirmed");
 });
 
 for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -198,20 +198,17 @@ for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }
     } });
     await page.evaluate((largeText) => {
       if (largeText) document.documentElement.style.fontSize = "20px";
-      const panel = window.__panelFixture.createPanel();
-      panel.hass = { ...panel.hass, localize: (key) => key.endsWith(".v4_smart_stop_home_detail")
-        ? "Smart Stop will return to the dock when it's done." : key };
-      document.body.append(panel);
+      document.body.append(window.__panelFixture.createPanel());
     }, viewport.width === 320);
     const panel = page.locator(fixture.panelTag);
     const shell = panel.locator("matic-map-shell-v4");
-    const status = shell.locator(".sheet-status");
+    const status = shell.locator(".now-bar .now-copy");
     await expect(status).toContainText("Smart Stop");
     await expect(status).toContainText("Master Bedroom");
-    await expect(status).not.toContainText("returning to the dock");
-    await expect(shell.getByRole("heading", { name: "Finishing this room", exact: true })).toBeVisible();
-    await expect(shell.locator(".panel-description")).toHaveText("Returning to the dock when it's done.");
-    await expect(status.locator(".room-estimate")).toHaveText("Estimated room progress: 35% (based on time)");
+    // The Now bar leads: it says what Smart Stop does, and Home why cleaning waits.
+    await expect(status).toContainText("Finishing Master Bedroom, then returning to the dock.");
+    await expect(shell.locator(".panel-description")).toHaveText("You can start a new clean when it's done.");
+    await expect(status.locator(".now-detail")).toContainText("Estimated room progress: 35% (based on time)");
     expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
     const stop = shell.getByRole("button", { name: "Stop now & dock", exact: true });
     await expect(stop).toBeEnabled();
@@ -284,7 +281,8 @@ test("Smart Stop shows paused and return phases without hiding connection proble
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   const shell = panel.locator("matic-map-shell-v4");
-  await expect(shell.locator(".panel-description")).toHaveText("Resume to finish this clean, or stop now and dock.");
+  await expect(shell.locator(".now-copy")).toContainText("Resume to finish this clean, or stop now and dock.");
+  await expect(shell.locator(".panel-description")).toHaveText("Resume or stop this clean before starting a new one.");
   await expect(shell.getByRole("button", { name: "Stop now & dock", exact: true })).toBeEnabled();
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);
@@ -292,8 +290,8 @@ test("Smart Stop shows paused and return phases without hiding connection proble
     states["sensor.synthetic_history"].attributes.run.smart_stop_phase = "verifying_completion";
     element.hass = { ...element.hass, states };
   });
-  await expect(shell.getByRole("heading", { name: "Checking the result", exact: true })).toBeVisible();
-  await expect(shell.locator(".panel-description")).toHaveText("Before returning to the dock.");
+  await expect(shell.locator(".now-copy")).toContainText("Checking the result before docking.");
+  await expect(shell.locator(".panel-description")).toHaveText("You can start a new clean when it's done.");
   await expect(shell.getByRole("button", { name: "Stop now & dock", exact: true })).toBeDisabled();
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);
@@ -301,11 +299,11 @@ test("Smart Stop shows paused and return phases without hiding connection proble
     Object.assign(states["sensor.synthetic_history"].attributes.run, { smart_stop_phase: "returning_to_dock", target: null });
     element.hass = { ...element.hass, states };
   });
-  await expect(shell.getByRole("heading", { name: "Returning to the dock", exact: true })).toBeVisible();
-  await expect(shell.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("Wait until the robot returns to the dock before starting another clean.");
+  await expect(shell.locator(".now-copy")).toContainText("Smart Stop is returning to the dock.");
+  await expect(shell.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("You can start a new clean when it's done.");
   await expect(shell.getByRole("button", { name: "Stop now & dock", exact: true })).toBeDisabled();
   await panel.evaluate((element) => { element.hass = { ...element.hass, connected: false }; });
-  await expect(shell.locator(".status-copy")).toContainText("Home Assistant is offline");
+  await expect(shell.locator(".now-copy")).toContainText("Home Assistant is offline");
 });
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -324,8 +322,9 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       const panel = page.locator(fixture.panelTag);
       const shell = panel.locator("matic-map-shell-v4");
       await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().coherence)).toBe("current");
-      const estimate = shell.locator(".room-estimate");
-      await expect(estimate).toHaveText("Estimated room progress: 35% (based on time)");
+      // The estimate is part of the Now bar's detail line.
+      const estimate = shell.locator(".now-detail", { hasText: "Estimated room progress" });
+      await expect(estimate).toContainText("Estimated room progress: 35% (based on time)");
       expect(await estimate.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       const stop = shell.getByRole("button", { name: "Stop cleaning", exact: true });
       await expect(stop).toBeVisible();
@@ -345,11 +344,11 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         element.hass = { ...element.hass, states };
       }, fields);
       await update({ percent: "100" });
-      await expect(estimate).toHaveText("Estimated room progress: 100% (based on time)");
-      await expect(shell.locator(viewport.width < 1000 ? ".sheet-status" : ".status-copy")).toContainText("0 of 3 rooms confirmed");
+      await expect(estimate).toContainText("Estimated room progress: 100% (based on time)");
+      await expect(shell.locator(".now-copy")).toContainText("0 of 3 rooms confirmed");
       await expect(stop).toBeVisible();
       await shell.getByRole("button", { name: "Full map", exact: true }).click();
-      await expect(shell.locator(".full-map-hud .room-estimate")).toHaveText("Estimated room progress: 100% (based on time)");
+      await expect(shell.locator(".now-pill .now-detail")).toContainText("Estimated room progress: 100% (based on time)");
       await expect(stop).toBeVisible();
       await shell.getByRole("button", { name: "Exit full map", exact: true }).click();
       await update({ room: "Study" });

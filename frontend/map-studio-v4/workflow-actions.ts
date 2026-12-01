@@ -1,12 +1,16 @@
+import { html, nothing } from "lit";
 import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-contracts";
-import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceState } from "./contracts";
+import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceIntent, type WorkspaceState } from "./contracts";
 import { translate } from "./localize";
+import type { Translate } from "./plan-copy";
+import { robotName } from "./shell-presentation";
 import {
   admittedManualRoomPreview,
   canEditCoordinates,
   canStartMotion,
   disabledAction,
   draftForPlan,
+  hasStoppableWork,
   heldReasonKey,
   isLegacyPlanReduction,
   noButton,
@@ -18,6 +22,10 @@ type Reason = { readonly reason: string; readonly reasonKey: string };
 const PLAN_SAVING: Reason = { reason: "Waiting for Home Assistant to save the plan.", reasonKey: "v4_reason_plan_saving" };
 
 const motionBlockReason = (state: WorkspaceState): Reason => {
+  // Stop is the Now bar's; the space keeps its action and says what frees it.
+  if (hasStoppableWork(state) && state.command !== "settling" && state.resources.entry?.stopSettlePending !== true) {
+    return { reason: "Stop the current clean first.", reasonKey: "v4_reason_stop_clean_first" };
+  }
   if (!canEditCoordinates(state)) {
     return { reason: "Waiting for the map to be ready.", reasonKey: "v4_reason_clean_rooms_verification" };
   }
@@ -178,7 +186,10 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
       id: "run-area", label: "Clean this area", labelKey: "v4_action_run_area", kind: "primary",
       enabled: current && canStartMotion(state),
       ...(!current ? { reason: "Can't clean this area until you redraw it.", reasonKey: "v4_reason_run_area" }
-        : canStartMotion(state) ? {} : heldReasonKey(state) ?? motionBlockReason(state)),
+        : canStartMotion(state) ? {}
+          // A clean under way outranks a write or a Pause in flight: Stop is what frees it.
+          : state.activity === "cleaning" || state.activity === "paused" ? motionBlockReason(state)
+            : heldReasonKey(state) ?? motionBlockReason(state)),
     };
   }
   return noButton("choose-cleaning");
@@ -196,7 +207,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
   switch (state.workflow) {
     case "rooms": return { title: t("v4_choose_rooms", "Choose rooms"), description: "" };
     case "draw": return { title: t("v4_draw_area", "Draw an area"), description: t("v4_draw_area_detail", "Outline or paint the area, then review it before saving.") };
-    case "plans": return { title: t("v4_your_plans", "Your plans"), description: state.resources.plans.value?.plans.length === 0 ? "" : t("v4_choose_plan_detail", "Tap a plan to see its next run.") };
+    case "plans": return { title: t("v4_space_plans", "Plans"), description: state.resources.plans.value?.plans.length === 0 ? "" : t("v4_choose_plan_detail", "Tap a plan to see its next run.") };
     case "areas": return { title: t("v4_your_areas", "Your areas"), description: "" };
     case "plan": return { title: state.planView === "run" ? state.planDraft.name : state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"), description: "" };
     case "areaReview": {
@@ -205,9 +216,30 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
     case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Saved maps show one floor each. They can't be edited and never show where the robot is now.") };
-    case "support": return { title: t("v4_map_diagnostics", "Map diagnostics"), description: t("v4_map_support_detail", "Details to share with support") };
-    case "runs": return { title: t("v4_cleaning_history", "Cleaning history"), description: "" };
+    case "robot": return { title: robotName(state) ?? t("v4_robot_settings", "Robot settings"), description: "" };
+    case "runs": return { title: t("v4_space_activity", "Activity"), description: "" };
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };
     case "none": return { title: "", description: "" };
   }
+};
+
+// A translated sentence with the room it names isolated in <bdi>.
+const named = (t: Translate, key: string, fallback: string, values?: Readonly<Record<string, string | number>>) => {
+  const room = values?.room;
+  if (room === undefined) return t(key, fallback, values);
+  const [before, after] = t(key, fallback, { ...values, room: "\u0000" }).split("\u0000");
+  return html`${before}<bdi>${room}</bdi>${after}`;
+};
+
+/**
+ * A disabled action's reason, and under the primary the link that opens the
+ * room it names.
+ */
+export const actionReason = (t: Translate, action: PrimaryAction, link: boolean, emit: (intent: WorkspaceIntent) => void) => {
+  const jump = link ? action.jump : undefined;
+  return html`${named(t, action.reasonKey ?? "", action.reason ?? "", action.reasonPlaceholders)}${jump ? html` <button
+    class="ms-btn action-jump"
+    type="button"
+    @click=${() => emit({ type: "set-plan-view", view: "edit", roomId: jump.roomId })}
+  >${named(t, jump.labelKey, jump.label, jump.labelPlaceholders)}</button>` : nothing}`;
 };

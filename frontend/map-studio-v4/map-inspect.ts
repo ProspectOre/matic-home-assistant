@@ -10,7 +10,7 @@ import { trailVisible } from "./renderer-overlays";
 import type { TrailPoint } from "./run-history-data";
 import { backingLinks } from "./trail-path";
 import { statusCopy } from "./shell-presentation";
-import { canFollowRobot, canSelectRooms, canShowExactPose, selectGlobalPrimaryAction } from "./state";
+import { canFollowRobot, canSelectRooms, canShowExactPose } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -70,6 +70,14 @@ export const inspectAt = (
   const cellY = at.y / metersPerCell - origin[1];
   const rooms = scene.metadata.rooms.filter((room) => pointInPolygon(cellX, cellY, room.boundary));
   return rooms.length === 1 ? { kind: "room", roomId: rooms[0]!.id, at } : null;
+};
+
+/** A room as a tap at its centre picks it (a link, space-link.ts); null when it isn't on this map or the map can't be inspected. */
+export const inspectRoom = (state: WorkspaceState, scene: SceneModel, roomId: string): Inspected | null => {
+  const room = scene.metadata.rooms.find(({ id }) => id === roomId);
+  if (!room || !canInspect(state)) return null;
+  const { metersPerCell, origin } = scene.metadata;
+  return { kind: "room", roomId, at: { x: (room.center[0] + origin[0]) * metersPerCell, y: (room.center[1] + origin[1]) * metersPerCell } };
 };
 
 /**
@@ -136,8 +144,6 @@ interface InspectContext {
   readonly localize: Localize | undefined;
   readonly dates: DateFormat | undefined;
   readonly intent: (intent: WorkspaceIntent) => void;
-  /** Sends a workspace action by id, as the sheet's buttons do. */
-  readonly action: (id: string) => void;
   readonly inspect: (inspected: Inspected) => void;
   readonly close: () => void;
 }
@@ -231,17 +237,11 @@ const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { k
   };
 };
 
-// The robot's own actions are the sheet's: Stop, Stop now & dock, or Resume.
-const ROBOT_ACTIONS = new Set(["stop", "stop-now", "resume"]);
-
+// Stop, Pause and Resume are the Now bar's; the card offers only Follow.
 const robotDetails = (context: InspectContext): Details => {
-  const { state, t, localize, dates, intent, action } = context;
+  const { state, t, localize, dates, intent } = context;
   const status = statusCopy(state, localize, dates);
-  const primary = selectGlobalPrimaryAction(state);
   const actions: TemplateResult[] = [];
-  if (primary && "label" in primary && ROBOT_ACTIONS.has(primary.id)) {
-    actions.push(button(primary.labelKey ? t(primary.labelKey, primary.label) : primary.label, () => action(primary.id), !primary.enabled));
-  }
   if (state.followMode === "off" && canFollowRobot(state, "follow")) {
     actions.push(button(t("v4_inspect_follow", "Follow the robot"), () => intent({ type: "set-follow-mode", mode: "follow" })));
   }

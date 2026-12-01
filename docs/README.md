@@ -14,7 +14,7 @@
 | Finish the current room before docking | [Smart Stop](cleaning.md#stopping-a-plan) |
 | Skip a room, clean one next or clean one again mid-clean | [Changing a running clean](queue-changes.md) |
 | Draw reusable areas | [Custom areas](cleaning.md#custom-areas) |
-| Move around the map, browse saved maps and turn on map layers | [Matic Map](map.md) |
+| Find your way around Home, Plans and Activity, the map and its layers | [Matic Map](map.md) |
 | Build a dashboard or use room statistics | [Entities](entities.md) |
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
 | Photograph rooms and viewpoints while respecting privacy settings | [Photo tours](photo-tours.md) |

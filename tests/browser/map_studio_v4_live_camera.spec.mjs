@@ -54,7 +54,7 @@ for (const [view, boundary, mobile] of [
         const livePreferences = structuredClone(store.value.cameras);
         const historyScene = { ...liveScene, source: "history", revision: liveScene.revision + 1,
           metadata: { ...liveScene.metadata, span: [100, 90] } };
-        await sync({ dataMode: "history", floor: { ...store.value.floor, readOnly: true },
+        await sync({ workflow: "history", dataMode: "history", floor: { ...store.value.floor, readOnly: true },
           selection: { ...store.value.selection, floorId: "saved-shed", historyId: "saved-one" },
           resources: { ...store.value.resources, scene: { status: "ready", value: historyScene, problem: null } } });
         renderer.zoomAt(1.4);
@@ -66,7 +66,7 @@ for (const [view, boundary, mobile] of [
         await sync({ view: view === "top" ? "three" : "top" });
         await sync({ view });
         const historyAfterToggle = capture();
-        await sync({ dataMode: "live", coherence: "verifying",
+        await sync({ workflow: "none", dataMode: "live", coherence: "verifying",
           selection: { ...store.value.selection, floorId: "current", historyId: null },
           resources: { ...store.value.resources, scene: { status: "loading", value: historyScene, problem: null } } });
         const loading = capture();

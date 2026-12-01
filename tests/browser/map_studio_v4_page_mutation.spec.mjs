@@ -670,6 +670,8 @@ test.describe("page suspension preserves transmitted map mutations", () => {
       await run.effects.loadPlans({ force: true });
       run.effects.selectPlan("daily");
       store.dispatch({ type: "set-plan-view", view: "edit" });
+      // Count only the delete's timers: the Plans effects chunk has its own 20 s limit.
+      run.timerIds = [];
       run.deleting = run.effects.deletePlan();
     });
     await expect.poll(() => page.evaluate(() => window.__boundedPlanMutation.calls.length)).toBe(1);

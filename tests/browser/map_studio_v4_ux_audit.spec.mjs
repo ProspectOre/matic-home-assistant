@@ -164,7 +164,7 @@ const NOTICE_BASES = [
   ["plans", "plans"],
   ["draw", "draw"],
   ["history", "history"],
-  ["support", "support"],
+  ["robot", "robot"],
   ["area-review", "area-review-new"],
 ];
 const HELP_BASES = ["ready", "plan-saved-intelligent", "draw"];
@@ -290,7 +290,7 @@ async function settle(page) {
       await shell.updateComplete;
       const root = shell.shadowRoot;
       const workflow = [...root.querySelectorAll("*")]
-        .find((element) => element.localName.startsWith("matic-map-workflow-v4"));
+        .find((element) => /^matic-(?:(?:home|plans|activity)-space|robot-settings)-v4/u.test(element.localName));
       if (workflow) await workflow.updateComplete;
       const loading = [root, workflow?.shadowRoot]
         .some((scope) => (scope?.querySelector(".loading[role=status]")?.textContent ?? "").includes("Loading…"));

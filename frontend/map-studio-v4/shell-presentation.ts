@@ -1,16 +1,12 @@
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
-import { iconCharging, iconCleaning, iconHistory, iconOffline, iconPaused, iconPlan, iconRobot } from "./icons";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-retry";
-import { hasStoppableWork, isReadOnlyWorkspace, isSelectedRobotUnavailable, savedMapPosition } from "./state";
+import { hasStoppableWork, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
 
 export interface StatusPresentation {
   readonly title: string;
   readonly detail: string;
   readonly estimate?: string | undefined;
-  readonly icon: string;
-  /** True when the robot is doing something the workspace title alone would hide. */
-  readonly notable: boolean;
   /** True for the idle "Map limited" row, whose sheet body offers Try again. */
   readonly recheck?: boolean;
   /** True for the last-run row, which links to Cleaning history. */
@@ -23,10 +19,11 @@ export const shouldToast = (notice: WorkspaceNotice, status: StatusPresentation,
   notice.tone === "success" || notice.tone === "error" || (!slotVisible && text !== status.title && text !== status.detail);
 
 // The sheet's and the toast's bottom offsets over the map, as style
-// declarations. The HUD takes the sheet's band in Full map, so the rail, dock
-// and scale lift above it as they do above the sheet (nothing is covered). The
-// toast's bottom edge is the sheet's top edge on narrow screens, the map's
-// bottom edge (above the Draw dock) on wide ones, and above the HUD in Full map.
+// declarations. The Now bar's pill takes the sheet's band in Full map, so the
+// rail, dock and scale lift above it as they do above the sheet (nothing is
+// covered). The toast's bottom edge is the sheet's top edge on narrow screens,
+// the map's bottom edge (above the Draw dock) on wide ones, and above the pill
+// in Full map.
 export const mapOffsets = (fullMap: boolean, narrow: boolean, draw: boolean, sheet: number): [string, string] => {
   const dock = !narrow && draw;
   return [
@@ -59,15 +56,15 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       && (area === roomKey(timing.room) || area === roomKey(timing.roomId))
       ? t("v4_room_estimated_time_progress", "Estimated room progress: {percent}% (based on time)", { percent: timing.percent }) : undefined;
   };
-  if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting"), detail: t("v4_ha_offline", "Home Assistant is offline"), icon: iconOffline, notable: true };
-  if (!state.host.administrator) return { title: t("v4_access_required", "Access required"), detail: t("v4_admin_only", "Administrator only"), icon: iconOffline, notable: true };
-  if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "No robot"), detail: t("v4_set_up_robot", "Check the integration"), icon: iconOffline, notable: true };
-  if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map."), icon: iconOffline, notable: true };
-  if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: t("v4_last_map_read_only", "Last known map · read only"), icon: iconOffline, notable: true };
-  if (state.activity === "problem") return { title: t("v4_needs_attention", "Needs attention"), detail: t("v4_check_robot", "Check the robot"), icon: iconOffline, notable: true };
+  if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting"), detail: t("v4_ha_offline", "Home Assistant is offline") };
+  if (!state.host.administrator) return { title: t("v4_access_required", "Access required"), detail: t("v4_admin_only", "Administrator only") };
+  if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "No robot"), detail: t("v4_set_up_robot", "Check the integration") };
+  if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
+  if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: t("v4_last_map_read_only", "Last known map · read only") };
+  if (state.activity === "problem") return { title: t("v4_needs_attention", "Needs attention"), detail: t("v4_check_robot", "Check the robot") };
   // From the press until the robot or the backend's fence settles.
   if (state.command === "settling" || state.activity === "stopping" || state.resources.entry?.stopSettlePending) {
-    return { title: t("v4_stopping", "Stopping"), detail: t("v4_waiting_robot", "Waiting for the robot"), icon: iconPaused, notable: true };
+    return { title: t("v4_stopping", "Stopping"), detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
   if (state.smartStop) {
     const detail = state.smartStop.phase === "returning_to_dock"
@@ -82,22 +79,21 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
           ? t("v4_smart_stop_area_detail", "Finishing this area, then returning to the dock.")
           : t("v4_smart_stop_room_detail", "Finishing this room, then returning to the dock.");
     return { title: t("v4_smart_stop", "Smart Stop"), detail,
-      estimate: state.smartStop.phase === "finishing_room" ? roomProgressEstimate() : undefined,
-      icon: iconPaused, notable: true };
+      estimate: state.smartStop.phase === "finishing_room" ? roomProgressEstimate() : undefined };
   }
-  if (state.comparisonActive && !hasStoppableWork(state) && state.activity !== "starting") return { title: t("v4_comparison_read_only_status", "Comparing saved maps"), detail: t("v4_comparison_read_only_detail", "Read-only comparison · live map unchanged"), icon: iconHistory, notable: false };
-  if (state.dataMode === "history" && !state.comparisonActive) {
+  // A saved map or a comparison names itself only while the robot is not working.
+  const working = hasStoppableWork(state) || state.activity === "starting";
+  if (state.comparisonActive && !working) return { title: t("v4_comparison_read_only_status", "Comparing saved maps"), detail: t("v4_comparison_read_only_detail", "Read-only comparison · live map unchanged") };
+  if (state.dataMode === "history" && !state.comparisonActive && !working) {
     // The date and place of the saved map, as the chip says.
     const saved = savedMapPosition(state);
     return {
       title: t("v4_saved_map", "Saved map"),
       detail: saved ? t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count }) : "",
-      icon: iconHistory,
-      notable: false,
     };
   }
   if (!state.comparisonActive && (state.coherence === "verifying" || state.coherence === "booting")) {
-    return { title: t("v4_locating", "Locating"), detail: t("v4_finding_map", "Finding the current map"), icon: iconRobot, notable: true };
+    return { title: t("v4_locating", "Locating"), detail: t("v4_finding_map", "Finding the current map") };
   }
   if ((state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive)
     && (state.activity === "idle" || state.activity === "docked" || state.activity === "unknown")) {
@@ -108,19 +104,17 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
         : state.activity === "docked"
         ? t("v4_task_docked", "Robot docked; the clean has not finished.")
         : t("v4_task_waiting", "Waiting for the clean to continue or finish."),
-      icon: iconPlan,
-      notable: true,
     };
   }
   if (state.activity === "starting" || (state.command === "starting" && (state.activity === "idle" || state.activity === "docked" || state.activity === "unknown"))) {
-    return { title: t("v4_action_starting", "Starting"), detail: t("v4_action_starting_detail", "Waiting for the robot to begin"), icon: iconRobot, notable: true };
+    return { title: t("v4_action_starting", "Starting"), detail: t("v4_action_starting_detail", "Waiting for the robot to begin") };
   }
   const mapUnavailable = noMapToShow(state);
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
+  // Row 11: the room the robot reports, when it is a room on this floor.
+  const area = roomKey(state.currentArea);
+  const room = state.dataMode === "live" && area && state.resources.scene.value?.metadata.rooms.find((candidate) => roomKey(candidate.name) === area || roomKey(candidate.id) === area)?.name;
   if (state.activity === "cleaning") {
-    // Row 11: the room the robot reports, when it is a room on this floor.
-    const area = roomKey(state.currentArea);
-    const room = state.dataMode === "live" && area && state.resources.scene.value?.metadata.rooms.find((candidate) => roomKey(candidate.name) === area || roomKey(candidate.id) === area)?.name;
     const progress = state.lastRun?.outcome === "running" ? state.lastRun : null;
     const run = state.robotRun;
     const minutes = run?.remainingSeconds == null ? null : Math.max(1, Math.round(run.remainingSeconds / 60));
@@ -139,18 +133,17 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
         ? confirmedRooms(progress)
           + (room ? ` · ${t("v4_cleaning_room", "In {room}", { room })}` : "")
         : room ? t("v4_cleaning_room", "In {room}", { room }) : battery,
-      icon: iconCleaning,
-      notable: true,
     };
   }
-  if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready"), icon: iconCharging, notable: true };
-  if (state.activity === "paused") return { title: t("v4_paused", "Paused"), detail: t("v4_can_resume", "Cleaning can resume"), icon: iconPaused, notable: true };
-  if (state.activity === "returning") return { title: t("v4_returning", "Returning"), detail: t("v4_going_dock", "Going to the dock"), icon: iconCleaning, notable: true };
+  if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready") };
+  if (state.activity === "paused" && !pausedRunEnded(state)) return {
+    title: room ? t("v4_paused_in_room", "Paused in {room}", { room }) : t("v4_paused", "Paused"),
+    detail: t("v4_can_resume", "Cleaning can resume"),
+  };
+  if (state.activity === "returning") return { title: t("v4_returning", "Returning"), detail: t("v4_going_dock", "Going to the dock") };
   if (mapUnavailable) return {
     title: t("v4_map_unavailable", "Map unavailable"),
     detail: t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start."),
-    icon: iconOffline,
-    notable: true,
   };
   // A degraded map while idle can persist, so say so and
   // offer the recheck at once rather than a Ready beside "Finding the map".
@@ -159,32 +152,26 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     detail: state.rechecking
       ? t("v4_locating_rechecking", "Checking again")
       : t("v4_cleaning_blocked", "Cleaning can't start"),
-    icon: iconRobot,
-    notable: true,
     recheck: true,
   };
-  if (state.lastRun && state.lastRun.outcome !== "running" && (state.activity === "docked" || state.activity === "idle")) {
+  if (state.lastRun && state.lastRun.outcome !== "running" && (state.activity === "docked" || state.activity === "idle" || pausedRunEnded(state))) {
     const run = state.lastRun;
     return {
       title: run.outcome === "unverified" ? t("v4_last_run_unverified", "Last run unverified") : t("v4_last_run_partial", "Last run did not finish"),
       detail: run.roomCount ? confirmedRooms(run) : "",
-      icon: iconPlan,
-      notable: true,
       history: true,
     };
   }
   return {
     title: state.activity === "docked" ? t("v4_docked", "Docked") : t("v4_ready", "Ready"),
     detail: battery,
-    icon: iconRobot,
-    notable: false,
   };
 };
 
 /**
- * Home's one state, checked in the strip's order.
- * Each state has one heading and at most one description; the cards and
- * the Maps group follow from it, so nothing is stated twice (MS-HOME-03).
+ * Home's one state, checked in the strip's order. It gives Home's one line
+ * under the Now bar and decides which cleaning choices show, so nothing is
+ * stated twice (MS-HOME-03).
  */
 type HomeKind =
   | "ready" | "locating" | "busy" | "paused" | "problem" | "map-unavailable" | "map-limited"
@@ -214,65 +201,43 @@ export const homeState = (state: WorkspaceState): HomeKind => {
   return "ready";
 };
 
-const homeCopy = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallback: string) => string): {
-  readonly title: string;
-  readonly description: string;
-} => {
-  if (state.smartStop?.phase === "verifying_completion" && kind === "busy" && state.command !== "settling") {
-    return { title: t("v4_smart_stop_checking_title", "Checking the result"), description: t("v4_smart_stop_checking_home", "Before returning to the dock.") };
-  }
-  if (state.smartStop?.phase === "returning_to_dock" && kind === "busy" && state.command !== "settling") {
-    return { title: t("v4_smart_stop_returning_title", "Returning to the dock"), description: "" };
-  }
-  if (state.smartStop && (kind === "busy" || kind === "paused")
-    && (state.activity === "cleaning" || state.activity === "paused")
-    && state.command !== "settling" && !state.resources.entry?.stopSettlePending) {
-    return state.activity === "paused"
-      ? { title: t("v4_paused", "Paused"), description: t("v4_smart_stop_paused_detail", "Resume to finish this clean, or stop now and dock.") }
-      : { title: state.smartStop.kind === "area" ? t("v4_smart_stop_finishing_area", "Finishing this area") : t("v4_smart_stop_finishing_room", "Finishing this room"), description: t("v4_smart_stop_return_after_room", "Returning to the dock when it's done.") };
-  }
+// Home's line under the Now bar, which names the state: why cleaning waits,
+// or what to do about it. What the robot is doing, Smart Stop included, is
+// the Now bar's.
+const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
   switch (kind) {
-    case "ready":
-      return { title: t("v4_what_to_clean", "Choose what to clean"), description: "" };
-    case "locating":
-      return { title: t("v4_what_to_clean", "Choose what to clean"), description: t("v4_reason_locating", "Waiting for the robot to confirm which floor it is on.") };
-    case "busy":
-      return { title: t("v4_home_busy_title", "The robot is busy"), description: t("v4_home_busy_detail", "You can start a new clean when it's done.") };
-    case "paused":
-      return { title: t("v4_home_busy_title", "The robot is busy"), description: t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.") };
-    case "problem":
-      return { title: t("v4_attention_title", "The robot needs attention"), description: t("v4_attention_body", "The robot reported a problem. Check it in the Matic app, then start a new clean.") };
-    case "map-unavailable":
-      return { title: t("v4_what_to_clean", "Choose what to clean"), description: t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.") };
-    case "map-limited":
-      return { title: t("v4_what_to_clean", "Choose what to clean"), description: t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.") };
-    case "offline":
-      return { title: t("v4_robot_offline_title", "Robot offline"), description: t("v4_robot_offline_body", "Showing the last known map. Cleaning comes back when the robot reconnects.") };
-    case "reconnecting":
-      return { title: t("v4_reconnecting_title", "Reconnecting to Home Assistant"), description: t("v4_reconnecting_body", "Waiting for Home Assistant to reconnect.") };
-    case "administrator":
-      return { title: t("v4_admin_title", "Administrator access required"), description: t("v4_admin_body", "Ask a Home Assistant administrator to open this map.") };
-    case "robot-unavailable":
-      return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), description: t("v4_choose_another_robot", "Choose another robot to open its map.") };
-    case "read-only":
-      if (state.dataMode === "live" && state.smartStop) {
-        return { title: t("v4_live_map_read_only_title", "Map is read only"), description: "" };
-      }
-      return {
-        title: t("v4_saved_map_read_only_title", "Saved map is read only"),
-        description: state.dataMode === "live"
-          ? t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.")
-          : t("v4_saved_map_read_only_detail", "Return to the live map to choose rooms, run a plan, or draw a custom area."),
-      };
-    case "setup":
-      return { title: t("v4_setup_title", "No robot available"), description: t("v4_no_robot_body", "Check the Matic (Unofficial) integration, or add it if you haven't set up a robot.") };
+    case "ready": return "";
+    case "locating": return t("v4_reason_locating", "Waiting for the robot to confirm which floor it is on.");
+    case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
+    case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
+    case "problem": return t("v4_attention_body", "The robot reported a problem. Check it in the Matic app, then start a new clean.");
+    case "map-unavailable": return t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.");
+    case "map-limited": return t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.");
+    case "offline": return t("v4_robot_offline_body", "Showing the last known map. Cleaning comes back when the robot reconnects.");
+    case "reconnecting": return t("v4_reconnecting_body", "Waiting for Home Assistant to reconnect.");
+    case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
+    case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
+    // A saved map shows only in History, so Home is read only while the live map recovers.
+    case "read-only": return state.smartStop ? "" : t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.");
+    case "setup": return t("v4_no_robot_body", "Check the Matic (Unofficial) integration, or add it if you haven't set up a robot.");
   }
 };
 
+/** Home's copy: its heading, "Home", is for assistive technology only; the Now bar leads. */
 export const homeWorkflowCopy = (state: WorkspaceState, localize?: Localize): {
   readonly title: string;
   readonly description: string;
 } => {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string => translate(localize, key, fallback, placeholders);
-  return homeCopy(homeState(state), state, t);
+  return { title: t("v4_space_home", "Home"), description: homeLine(homeState(state), state, t) };
+};
+
+/** The selected robot's name, as its choice is labelled; null when it is not one of the robots. */
+export const robotName = (state: WorkspaceState): string | null =>
+  state.robots.find((robot) => robot.entryId === state.selection.entryId)?.label ?? null;
+
+/** Home shows nothing to act on, so no space opens: no access, no robot, or the selected one gone. */
+export const spacesClosed = (state: WorkspaceState): boolean => {
+  const kind = homeState(state);
+  return kind === "administrator" || kind === "setup" || kind === "robot-unavailable";
 };

@@ -141,6 +141,7 @@ export class SpatialHistory {
     const floor = history.floors.find((candidate) => candidate.id === floorId);
     const currentState = this.#store.value;
     if (!floor || floor.active) {
+      this.#requests.cancel("history-scene");
       this.#callbacks.clearRecovery();
       this.#callbacks.resetIdentity();
       const state = this.#store.value;
@@ -155,7 +156,6 @@ export class SpatialHistory {
         map: { available: state.resources.scene.value !== null, exactPose: false },
         coherence: "verifying",
         floor: { readOnly: state.resources.scene.value !== null },
-        workflow: "none",
         precisionOpen: false,
       });
       this.#store.dispatch({ type: "set-floor", floorId: "current" });
@@ -193,7 +193,8 @@ export class SpatialHistory {
         plans: resource("idle", null),
         areas: resource("idle", null),
       },
-      workflow: "none",
+      // A saved map is a detail of History.
+      workflow: "history",
       precisionOpen: false,
       map: {
         available: false,
@@ -223,7 +224,8 @@ export class SpatialHistory {
     const stamp = this.#coherence.begin(entry.entryId, floor.id, snapshot.id, snapshot.revision);
     this.#callbacks.abortResources(["catalog", "setting-mutation"]);
     this.#store.dispatch({
-      type: "result",
+      type: "transition",
+      workflow: "history",
       generation: stamp.generation,
       dataMode: "history",
       ...(this.#store.value.selection.historyId !== snapshot.id ? { historyCameras: {} } : {}),

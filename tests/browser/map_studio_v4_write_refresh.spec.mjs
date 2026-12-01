@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const catalog = {
   rooms: [{ room_id: "kitchen", name: "Kitchen" }], selected_plan: "daily",
@@ -58,7 +59,7 @@ async function edit(page, panel) {
 }
 
 for (const operation of ["save", "delete", "reset", "switch"]) {
-  test(`acknowledged ${operation} reports a failed refresh and recovers by opening Your plans again`, async ({ page }) => {
+  test(`acknowledged ${operation} reports a failed refresh and recovers by opening Plans again`, async ({ page }) => {
     const panel = await mount(page);
     if (operation === "switch") await panel.getByRole("switch", { name: "Plan enabled", exact: true }).click();
     else if (operation === "save") {
@@ -81,23 +82,23 @@ for (const operation of ["save", "delete", "reset", "switch"]) {
       const state = element.getWorkspaceSnapshot();
       return { command: state.command, status: state.resources.plans.status, tone: state.notice?.tone };
     })).toEqual({ command: "idle", status: "ready", tone: "warning" });
-    await expect(panel.getByText("Home Assistant made the change but couldn't reload your plans, so open Your plans again.", { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText("Home Assistant made the change but couldn't reload your plans, so open Plans again.", { exact: true }).first()).toBeVisible();
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
-    // Follow the notice: open Your plans again from wherever the write left
+    // Follow the notice: open Plans again from wherever the write left
     // the user (Run, Edit or the picker itself).
     const reads = await page.evaluate(() => window.__panelFixture.planReads);
-    const yourPlans = panel.getByRole("button", { name: "Back to plans", exact: true });
+    const backToPlans = panel.getByRole("button", { name: "Back to Plans", exact: true });
     const editCancel = panel.getByRole("button", { name: "Cancel", exact: true });
     if (await editCancel.isVisible()) await editCancel.click();
-    if (await yourPlans.isVisible()) {
-      await expect(yourPlans).toContainText("Your plans");
-      await yourPlans.click();
+    if (await backToPlans.isVisible()) {
+      await expect(backToPlans).toContainText("Plans");
+      await backToPlans.click();
     } else {
-      await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
-      await panel.getByRole("button", { name: "Back to all tasks", exact: true }).click();
+      await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
+      await spaceTab(panel, "Home").click();
       await openPlanPicker(panel);
     }
-    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.__panelFixture.planReads)).toBeGreaterThan(reads);
     await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().resources.plans.status)).toBe("ready");
     if (operation === "delete") await expect(panel.getByRole("button", { name: /^Daily/ })).toHaveCount(0);
@@ -116,7 +117,7 @@ test("an aborted post-write refresh cannot replace the disconnected state with a
   await page.evaluate(() => window.__writeRefresh.release());
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().command)).toBe("idle");
-  await expect(panel.getByText("Home Assistant made the change but couldn't reload your plans, so open Your plans again.", { exact: true })).toHaveCount(0);
+  await expect(panel.getByText("Home Assistant made the change but couldn't reload your plans, so open Plans again.", { exact: true })).toHaveCount(0);
 });
 
 test("an older refresh failure cannot replace a newer failed save's notice or draft", async ({ page }) => {
@@ -170,7 +171,7 @@ test("a room removed by an acknowledged save comes back with defaults after a fa
   })).toEqual({ hall: { roomId: "hall", cleaningMode: "vacuum", coverageSetting: "standard" }, parked: 0 });
 });
 
-test("a switch on a plan deleted elsewhere goes back to Your plans and sends nothing", async ({ page }) => {
+test("a switch on a plan deleted elsewhere goes back to Plans and sends nothing", async ({ page }) => {
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", initialPlanCatalog: catalog });
   await page.evaluate(() => {
     const panel = window.__panelFixture.createPanel();
@@ -193,7 +194,7 @@ test("a switch on a plan deleted elsewhere goes back to Your plans and sends not
   await panel.getByRole("button", { name: /^Daily/ }).click();
   await page.evaluate(() => { window.__planGone.armed = true; });
   await panel.getByRole("switch", { name: "Plan enabled", exact: true }).click();
-  await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+  await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
   await expect(panel.getByText("This plan was removed elsewhere, so nothing was changed.", { exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(0);
   await expect.poll(() => panel.evaluate((element) => {

@@ -23,19 +23,16 @@ for (const coherence of ["degraded", "unavailable"]) {
         document.body.replaceChildren(element);
       }, { panelTag, coherence, pending });
       const shell = page.locator("matic-map-shell-v4");
-      await expect(shell.locator(".home-actions").getByRole("button", { name: "Try again", exact: true })).toBeVisible();
-      const maps = shell.locator(".maps");
-      const history = maps.getByRole("button", { name: /^Map history/u });
-      await expect(history).toBeVisible();
-      await expect(maps.getByRole("button", { name: /^Map diagnostics/u })).toBeVisible();
-      await history.focus();
-      const before = await maps.boundingBox();
+      const retry = shell.locator(".home-actions").getByRole("button", { name: "Try again", exact: true });
+      await expect(retry).toBeVisible();
+      await retry.focus();
+      const before = await retry.boundingBox();
       await shell.evaluate(element => {
         element.state = { ...element.state, homePins: { status: "ready", pins: [] } };
       });
       await expect(shell.getByRole("group", { name: "Cleaning choices" })).toBeVisible();
-      await expect(history).toBeFocused();
-      const after = await maps.boundingBox();
+      await expect(retry).toBeFocused();
+      const after = await retry.boundingBox();
       expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
     });
   }

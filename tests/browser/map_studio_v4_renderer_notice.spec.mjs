@@ -67,7 +67,7 @@ test("source renderer explains simplified photographic fallback and hides it in 
 
   // The Home camera and photo appearance return with the task, so the warning
   // is again relevant until WebGL recovers.
-  await panel.getByRole("button", { name: "Back to all tasks", exact: true }).click();
+  await panel.getByRole("button", { name: "Back to Home", exact: true }).click();
   await expect.poll(() => page.evaluate(() => {
     const state = window.__rendererNoticePanel.getWorkspaceSnapshot();
     return { workflow: state.workflow, appearance: state.appearance };

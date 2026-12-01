@@ -637,14 +637,37 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         draw: { ...state.draw, dirty: false, strokeCount: 0, circles: area.circles },
       };
     }
-    case "support":
-      return { ...state, workflow: "support" };
+    case "robot":
+      return { ...state, workflow: "robot" };
+    // Robot settings belong to the space they were opened from: Plans keeps
+    // its tab and Back names it.
+    case "robot-from-plans":
+      return { ...state, workflow: "robot", robotReturn: "plans" };
+    // With a second robot, robot settings lead with the Robot choice.
+    case "robot-robots":
+      return { ...createGalleryState("multi-robot"), workflow: "robot" };
+    // The selected robot is gone: the tabs close and robot settings hold the
+    // choice of another one.
+    case "robot-unavailable":
+      return {
+        ...createGalleryState("multi-robot"),
+        workflow: "robot",
+        selection: { ...state.selection, entryId: "synthetic-entry-gone" },
+      };
+    case "plans-empty":
+      return { ...withPlans(state, catalogWith([])), workflow: "plans" };
     case "runs":
       return { ...state, workflow: "runs", trail: syntheticTrail() };
+    case "runs-empty":
+      return {
+        ...state,
+        workflow: "runs",
+        resources: { ...state.resources, runs: { status: "ready", value: { ...syntheticRuns(), runs: [] }, problem: null } },
+      };
     case "full-map":
       return { ...state, fullMap: true };
     case "full-map-cleaning":
-      // Full map while the robot works: Stop stays in the HUD.
+      // Full map while the robot works: Stop stays in the Now bar's pill.
       return { ...state, activity: "cleaning", fullMap: true };
     case "full-map-locating":
       return { ...createGalleryState("transition"), fullMap: true };
@@ -741,7 +764,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       };
     }
     case "home-shortcut-running": {
-      // A pinned plan's run is under way: Stop holds the bar, shortcuts wait.
+      // A pinned plan's run is under way: Stop is in the Now bar, shortcuts wait.
       const pinned = createGalleryState("home-shortcuts");
       return { ...pinned, activity: "cleaning", currentArea: "Kitchen", resources: { ...pinned.resources, entry: { ...syntheticEntry(), planRunning: true } } };
     }

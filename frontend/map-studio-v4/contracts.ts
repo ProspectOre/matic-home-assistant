@@ -1,6 +1,7 @@
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview } from "./backend-contracts";
 import type { RunHistory, RunTrail } from "./run-history-data";
+import type { Space } from "./spaces";
 export const MAP_ZOOM_MIN = 100;
 export const MAP_ZOOM_MAX = 1000;
 export const MAX_ROOM_SEQUENCE_SIZE = 100;
@@ -69,7 +70,7 @@ export type Workflow =
   | "history"
   | "runs"
   | "photos"
-  | "support";
+  | "robot";
 
 export type CommandState = "idle" | "pending" | "starting" | "settling" | "failed";
 export type DrawTool = "paint" | "erase" | "pan" | "outline";
@@ -310,6 +311,8 @@ export interface WorkspaceSelection {
   readonly coverageSetting: CoverageSetting;
   readonly planId: string | null;
   readonly areaId: string | null;
+  /** The run Activity opens on. */
+  readonly runId: string | null;
 }
 
 export type NoticeTone = "info" | "success" | "warning" | "error";
@@ -416,6 +419,8 @@ export interface PhotoMarks {
 export interface ReportedState {
   readonly deepMop: RobotSetting | null;
   readonly lastRun: ManagedRunSummary | null;
+  /** The plan run the robot paused in, kept while it stays paused so an ending run shows (`pausedRunEnded`). */
+  readonly heldRunId: string | null;
   readonly nextSchedule: ScheduledRun | null;
   readonly smartStop: SmartStopStatus | null;
   /** The robot trail drawn on the map: the run in progress (`live`) or one from Cleaning history. */
@@ -479,6 +484,10 @@ export interface ReportedState {
 /** What the user has open: the workflow, its drafts and selection, and the cameras. */
 export interface ViewState {
   readonly workflow: Workflow;
+  /** The last workflow open in each space; a space opens where it was left. */
+  readonly places: Readonly<Record<Space, Workflow>>;
+  /** The space robot settings were opened from, and return to. */
+  readonly robotReturn: Space;
   readonly fullMap: boolean;
   readonly precisionOpen: boolean;
   readonly dialog: DialogKind | null;
@@ -544,6 +553,9 @@ export type WorkspaceIntent =
   | { readonly type: "show-room-candidates"; readonly roomIds: readonly string[] }
   | { readonly type: "set-room-daily-limit"; readonly roomId: string; readonly limit: number | null }
   | { readonly type: "open-workflow"; readonly workflow: Workflow }
+  | { readonly type: "open-space"; readonly space: Space }
+  | { readonly type: "open-robot-settings" }
+  | { readonly type: "open-run"; readonly runId: string }
   | { readonly type: "enter-full-map" }
   | { readonly type: "exit-full-map" }
   | { readonly type: "set-precision-open"; readonly value: boolean }
@@ -609,7 +621,6 @@ export type WorkspaceIntent =
   | { readonly type: "set-notice"; readonly notice: WorkspaceNotice | null }
   | { readonly type: "open-dialog"; readonly dialog: DialogKind }
   | { readonly type: "dismiss-top-layer" }
-  | { readonly type: "return-live" }
   | { readonly type: "set-home-pin"; readonly pin: HomePin; readonly pinned: boolean }
   | { readonly type: "move-home-pin"; readonly pin: HomePin; readonly direction: -1 | 1 }
   | { readonly type: "reload-home-pins" }
@@ -635,7 +646,7 @@ interface HomePins {
   readonly pins: readonly HomePin[];
 }
 
-type PrimaryActionKind = "primary" | "danger" | "neutral" | "link";
+type PrimaryActionKind = "primary" | "neutral" | "link";
 
 export type PlanOrigin = "home" | "plans";
 
@@ -814,6 +825,9 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "show-room-candidates": true,
   "set-room-daily-limit": true,
   "open-workflow": true,
+  "open-space": true,
+  "open-robot-settings": true,
+  "open-run": true,
   "enter-full-map": true,
   "exit-full-map": true,
   "set-precision-open": true,
@@ -853,7 +867,6 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "set-notice": true,
   "open-dialog": true,
   "dismiss-top-layer": true,
-  "return-live": true,
   "set-home-pin": true,
   "move-home-pin": true,
   "reload-home-pins": true,

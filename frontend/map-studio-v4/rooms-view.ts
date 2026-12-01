@@ -40,19 +40,6 @@ const catalogNames = (state: WorkspaceState, roomIds: readonly string[]): string
     return name === null ? [] : [name];
   });
 
-/** The catalog names of the selected rooms, in selection order, never a scene id. */
-const selectedRoomNames = (state: WorkspaceState): string[] => catalogNames(state, state.selection.roomIds);
-
-/** The grip line while rooms are selected: the count and the names. */
-export const roomsGripLine = (t: Translate, state: WorkspaceState): string | null => {
-  const names = selectedRoomNames(state);
-  if (names.length === 0) return null;
-  return t("v4_rooms_selected_names", "{count} selected · {rooms}", {
-    count: formatNumber(state.locale, names.length),
-    rooms: formatList(state.locale, names),
-  });
-};
-
 /**
  * The action bar's line: the rooms in preview order once a preview is
  * admitted, else selection order, as one list of up to three entries, then

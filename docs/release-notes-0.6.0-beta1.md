@@ -4,8 +4,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Highlights
 
-- **Cleaning history and the robot trail.** Matic Map lists recent cleans, how
-  each one ended and the path the robot took.
+- **Past cleans and the robot trail.** Matic Map's **Activity** tab lists recent
+  cleans, how each one ended and the path the robot took.
 - **Hold occupied rooms.** A plan can skip rooms whose occupancy or presence
   sensor is on when the run starts.
 - **Sink refill and Go to room.** Send the robot to its sink location or to any
@@ -19,7 +19,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Matic Map
 
-- **Cleaning history.** Recent cleans, newest first, with each room and custom
+- **Activity.** Recent cleans, newest first, with each room and custom
   area marked done, partly done, stopped or not started. Cleans started in the
   Matic app or by a robot schedule are listed too.
 - **How a clean ended.** Finished, stopped, ended after the current room by

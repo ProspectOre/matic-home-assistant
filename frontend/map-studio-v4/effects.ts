@@ -1,6 +1,7 @@
 import type { RoomPreviewController, RoomPreviewHelpers } from "./room-preview-controller";
 import { CatalogResources } from "./catalog-resources";
-import { resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
+import { WorkflowEntry, areasNeeded } from "./workflow-loads";
+import { CHUNK_TIMEOUT_MS, resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
 import {
   notice,
   type HassProjection,
@@ -73,8 +74,6 @@ const actionUnconfirmedNotice = notice("error", "v4_notice_action_unconfirmed", 
 const statusRefreshedNotice = notice("info", "v4_notice_status_refreshed", "Status refreshed, so check the robot before trying again.");
 const planSaveFailedNotice = notice("error", "v4_notice_plan_save_failed", "Home Assistant can't confirm the plan was saved, so check your plans, then try again.");
 const planDeleteFailedNotice = notice("error", "v4_notice_plan_delete_failed", "The plan wasn't deleted; try again.");
-const planPreviewMissingNotice = notice("warning", "v4_notice_plan_preview_missing", "The next-run preview isn't ready; reload your plans, then try again.");
-const planPreviewRefreshFailedNotice = notice("warning", "v4_notice_plan_preview_refresh_failed", "The next-run preview didn't refresh; check the plan, then try again.");
 const areaSaveFailedNotice = notice("error", "v4_notice_area_save_failed", "Home Assistant can't confirm the area was saved, so try again.");
 const areaDeleteFailedNotice = notice("error", "v4_notice_area_delete_failed", "Home Assistant can't confirm the area was deleted, so try again.");
 const resetMopFailedNotice = notice("error", "v4_notice_reset_mop_failed", "Mopping progress wasn't reset; try again.");
@@ -82,7 +81,6 @@ const resetVacuumFailedNotice = notice("error", "v4_notice_reset_vacuum_failed",
 const resetScheduleFailedNotice = notice("error", "v4_notice_reset_schedule_failed", "Schedule progress wasn't reset; try again.");
 const deepMopFailedNotice = notice("error", "v4_deep_mop_failed", "Couldn't confirm double-pass mopping. Try again.");
 
-const READ_ONLY_WORKFLOWS: readonly Workflow[] = ["rooms", "plans", "plan", "areas", "draw", "areaReview"];
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
 
 export class EffectController {
@@ -99,7 +97,6 @@ export class EffectController {
   #projection: HassProjection | null = null;
   #queueActions: QueueActions | null = null;
   #queueActionsLoad: Promise<void> | null = null;
-  #historyViewRevision = 0;
   #preferenceUser = "";
   #disposed = false;
   #hostConnected = true;
@@ -119,19 +116,43 @@ export class EffectController {
   #pinImportFailureScope: string | null = null;
   #cancelPinsAdmission: (() => void) | null = null;
   #optionalScope = "";
+  readonly #entry: WorkflowEntry;
   #runs: InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null = null;
+  // Each space's effects, a chunk of their own (plans-effects.ts, activity-effects.ts).
+  // Once one has loaded, its effects start in the same task, as they did in startup.
+  #plans: Promise<InstanceType<typeof import("./plans-effects").PlansEffects> | null> | null = null;
+  #plansLoaded: InstanceType<typeof import("./plans-effects").PlansEffects> | null = null;
+  #activity: Promise<InstanceType<typeof import("./activity-effects").ActivityEffects> | null> | null = null;
+  #activityLoaded: InstanceType<typeof import("./activity-effects").ActivityEffects> | null = null;
   #runsLoad: Promise<InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null> | null = null;
 
   refreshCatalog(force = false, queueForcedFollowup = false, preserveGeneration = false): Promise<void> {
     return this.#catalog.refreshCatalog(force, queueForcedFollowup, preserveGeneration);
   }
 
-  loadPlans(options: { force?: boolean; inPlace?: boolean; onError?: () => void } = {}): Promise<PlansCatalog | null> {
-    return this.#catalog.loadPlans(options);
+  async loadPlans(options: { force?: boolean; inPlace?: boolean; onError?: () => void } = {}): Promise<PlansCatalog | null> {
+    const plans = this.#plansLoaded ?? await this.#plansEffects();
+    if (plans) return plans.loadPlans(options);
+    if (this.#unavailable("plans", "plan-module-unavailable")) options.onError?.();
+    return null;
   }
 
-  loadAreas(options: { reconcileDraft?: boolean } = {}): Promise<AreasCatalog | null> {
-    return this.#catalog.loadAreas(options);
+  async loadAreas(options: { reconcileDraft?: boolean } = {}): Promise<AreasCatalog | null> {
+    const plans = this.#plansLoaded ?? await this.#plansEffects();
+    if (plans) return plans.loadAreas(options);
+    this.#unavailable("areas", "area-module-unavailable");
+    return null;
+  }
+
+  // Areas read only when something shows them, so this alone never loads Plans' effects.
+  resumeAreas(): void {
+    if (this.#plansLoaded) return this.#plansLoaded.resumeAreas();
+    if (!this.#plans && !areasNeeded(this.#store.value)) return void this.#resumePins();
+    void this.#plansEffects().then((plans) => {
+      if (plans) return plans.resumeAreas();
+      void this.#resumePins();
+      if (areasNeeded(this.#store.value)) this.#unavailable("areas", "area-module-unavailable");
+    });
   }
 
   selectFloor(floorId: string): Promise<void> { return this.#spatialResources.selectFloor(floorId); }
@@ -222,8 +243,8 @@ export class EffectController {
       },
       sentWriteResources: () => MUTATION_RESOURCES.filter((name) =>
         this.#requests.has(name) && !this.#unsentWrites.has(name)),
-      loadPlans: () => this.#catalog.loadPlans(),
-      resumeAreaCatalog: () => this.#catalog.resumeAreas(),
+      loadPlans: () => this.loadPlans(),
+      resumeAreaCatalog: () => this.resumeAreas(),
       movePose: (pose) => {
         if (!pose) return this.#poseMotion()?.clear();
         this.#poseMotion()?.push(pose);
@@ -231,7 +252,7 @@ export class EffectController {
       },
       loadWorkspaceResources: (entry, stamp, resources, refresh) => this.#loadWorkspaceResources(entry, stamp, resources, refresh),
     });
-    this.#catalog = new CatalogResources(store, backend, this.#coherence, this.#requests, {
+    this.#catalog = new CatalogResources(store, backend, this.#requests, {
       disposed: () => this.#disposed,
       pageActive: () => this.#pageLifecycle.active,
       projection: () => this.#projection,
@@ -244,7 +265,7 @@ export class EffectController {
       syncWorkspace: () => { if (!this.#accessDenied && this.#projection) this.#workspace.sync(this.#projection); },
       clearPrivate: (problem, entryId) => problem === "access-required"
         ? this.#denyWorkspaceAccess() : this.#clearPrivate(problem, entryId),
-      resumePins: () => { void this.#resumePins(); },
+      loadPlans: (options) => { void this.loadPlans(options); },
     });
     this.#pageLifecycle = new PageLifecycle({
       onSuspend: () => this.#suspendPage(),
@@ -262,7 +283,21 @@ export class EffectController {
     });
     this.#store.dispatch({ type: "result", pageActive: this.#pageLifecycle.active });
     this.#optionalScope = this.#pinScope(store.value) + `:${store.value.selection.floorId}`;
+    this.#entry = new WorkflowEntry(store, {
+      writes: () => this.#catalogWritesModule(),
+      // Plans' reads are in its chunk. History's and runs' are in startup, so
+      // Activity only starts loading its chunk, for refresh and Compare.
+      effects: (space) => {
+        if (space === "activity") void this.#activityEffects();
+        return space === "plans" ? this.#plansEffects() : null;
+      },
+      history: () => this.#spatialResources.openHistory(),
+      runs: async () => (await this.#runResources())?.loadRuns(),
+      plans: () => this.loadPlans(),
+      areas: () => this.loadAreas(),
+    }, (comparison) => this.selectFloor("current").then(() => { if (comparison) this.#spatialResources.startPolling(); }));
     this.#storeUnsubscribe = store.subscribe((state) => {
+      this.#entry.observe(state);
       this.#observePreferences(state);
       if (state.map.available && state.dataMode === "live" && state.activity === "docked"
         && !canShowExactPose(state)) void this.#runResources();
@@ -329,9 +364,9 @@ export class EffectController {
         this.#pins ??= new HomePinResources(this.#store, this.#workspaceConnection, {
           disposed: () => this.#disposed,
           requestFailed: (error) => { if (isAccessDeniedError(error)) this.#denyWorkspaceAccess(); },
-          loadAreas: () => this.#catalog.loadAreas(),
-          loadPlans: () => this.#catalog.loadPlans(),
-          resumeAreas: () => this.#catalog.resumeAreas(),
+          loadAreas: () => this.loadAreas(),
+          loadPlans: () => this.loadPlans(),
+          resumeAreas: () => this.resumeAreas(),
         });
         if (!immediate && this.#pinContextActive(this.#store.value)) this.#pins.resume();
         return this.#pins;
@@ -354,6 +389,54 @@ export class EffectController {
     const state = this.#store.value;
     if (!this.#pinContextActive(state) || !state.map.available) return;
     this.#pins?.resume();
+  }
+
+  #plansEffects(): Promise<InstanceType<typeof import("./plans-effects").PlansEffects> | null> {
+    return this.#plans ??= this.#effectsChunk(import("./plans-effects")).then((loaded) => loaded && !this.#disposed
+      ? this.#plansLoaded = new loaded.PlansEffects(this.#store, this.#backend, this.#coherence, this.#requests, {
+        disposed: () => this.#disposed,
+        pageActive: () => this.#pageLifecycle.active,
+        resumePins: () => { void this.#resumePins(); },
+      }) : null);
+  }
+
+  #activityEffects(): Promise<InstanceType<typeof import("./activity-effects").ActivityEffects> | null> {
+    return this.#activity ??= this.#effectsChunk(import("./activity-effects")).then((loaded) => loaded && !this.#disposed
+      ? this.#activityLoaded = new loaded.ActivityEffects(this.#store, this.#coherence, this.#spatialResources, {
+        disposed: () => this.#disposed,
+        refreshCatalog: (force) => this.refreshCatalog(force),
+        selectHistory: (snapshotId) => this.selectHistory(snapshotId),
+        invalidateFence: (pageActive) => this.#spatialResources.invalidateFence(pageActive, MUTATION_RESOURCES),
+      }) : null);
+  }
+
+  // Activity's effects, or null once they failed, said where History shows.
+  async #activityOrUnavailable(): Promise<InstanceType<typeof import("./activity-effects").ActivityEffects> | null> {
+    const activity = this.#activityLoaded ?? await this.#activityEffects();
+    if (!activity) this.#unavailable("history", "history-module-unavailable");
+    return activity;
+  }
+
+  /**
+   * A space's effects chunk, or null once it failed or still loads after
+   * CHUNK_TIMEOUT_MS. As for a view's chunk (lazy-chunk.ts), the failure is
+   * final for the page and Try again reloads it.
+   */
+  #effectsChunk<T>(loading: Promise<T>): Promise<T | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stalled = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), CHUNK_TIMEOUT_MS); });
+    return Promise.race([loading.catch(() => null), stalled]).finally(() => clearTimeout(timer));
+  }
+
+  /** Reports a failed effects chunk on the read it stops; whether it said so. */
+  #unavailable(read: "plans" | "areas" | "history", problem: string): boolean {
+    const state = this.#store.value;
+    if (this.#disposed || !this.#pageLifecycle.active
+      || (read === "history" ? !state.host.connected : !canReadFloorResources(state))) return false;
+    if (state.resources[read].problem !== problem) {
+      this.#store.dispatch({ type: "result", resources: { [read]: resource("error", state.resources[read].value, problem) } });
+    }
+    return true;
   }
 
   #runResources(): Promise<InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null> {
@@ -501,9 +584,14 @@ export class EffectController {
       robotRun: projection.robotRun,
       deepMop: projection.deepMop,
       lastRun: projection.lastRun ?? null,
+      heldRunId: projection.activity !== "paused" ? null
+        : projection.lastRun?.outcome === "running" ? projection.lastRun.runId : this.#store.value.heldRunId,
       nextSchedule: projection.nextSchedule ?? null,
       smartStop: projection.smartStop ?? null,
       ...(projection.smartStop && !previousSmartStop && this.#store.value.command === "settling"
+        ? { command: "idle" as const } : {}),
+      // A Pause or Resume settles once the robot enters or leaves paused.
+      ...(this.#store.value.command === "starting" && (projection.activity === "paused") !== (this.#store.value.activity === "paused")
         ? { command: "idle" as const } : {}),
       robotLabel: projection.robotLabel,
       robots: projection.robots,
@@ -662,12 +750,15 @@ export class EffectController {
       homePresentation: null,
       taskCameras: {},
       taskCameraKey: null,
-      ...(problem === "context-changed" ? { historyCameras: {} } : {}),
+      // Another robot or user: the run a pause held is not theirs.
+      ...(problem === "context-changed" ? { historyCameras: {}, heldRunId: null } : {}),
       dataMode: empty.dataMode,
       deepMop: null,
       floor: empty.floor,
       managedLock: false,
       workflow: "none",
+      places: empty.places,
+      robotReturn: empty.robotReturn,
       dialog: null,
       notice: null,
       draftFloorOrdinal: null,
@@ -701,7 +792,7 @@ export class EffectController {
     // Do not advertise Stop from the old session's operational projection.
     // A fresh authenticated read or HA identity change restores that owner.
     this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null,
-      lastRun: null, homePins: initialWorkspaceState().homePins });
+      lastRun: null, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
 
   #bindBackendAccess(): void {
@@ -715,23 +806,10 @@ export class EffectController {
   toggleFloorTypes(): Promise<void> { return this.#spatialResources.toggleFloorTypes(); }
 
   async refreshHistory(historyId?: string): Promise<void> {
-    const state = this.#store.value;
-    const entry = state.resources.entry;
-    const stamp = this.#coherence.current();
-    if (!entry || !stamp || !state.host.administrator || !state.host.connected) return;
-    const revision = ++this.#historyViewRevision;
-    await this.#spatialResources.loadHistory(entry, stamp);
-    const current = this.#store.value;
-    if (historyId && !this.#disposed && revision === this.#historyViewRevision
-      && current.pageActive && current.host.administrator && current.host.connected && !current.comparisonActive
-      && current.workflow === state.workflow && current.workflow === "history"
-      && current.generation === state.generation && current.resources.history.status === "ready"
-      && current.owner?.entryKey === state.owner?.entryKey && current.owner?.userKey === state.owner?.userKey
-      && current.selection.entryId === state.selection.entryId
-      && current.selection.floorId === state.selection.floorId
-      && current.selection.historyId === state.selection.historyId) await this.selectHistory(historyId);
+    await (await this.#activityOrUnavailable())?.refreshHistory(historyId);
   }
 
+  // A saved map that went missing: in startup, so the map never stays on it.
   invalidateHistory(historyIds: readonly string[]): void {
     const state = this.#store.value;
     const fallback = state.dataMode === "live" && state.resources.scene.value?.source === "history"
@@ -754,52 +832,15 @@ export class EffectController {
   }
 
   async setComparisonActive(value: boolean): Promise<void> {
-    const state = this.#store.value;
-    if (state.comparisonActive === value) return;
-    if (value) {
-      if (!state.host.administrator || !state.host.connected || state.workflow !== "history") return;
-      this.#store.dispatch({ type: "transition", comparisonActive: true, followMode: "off", fullMap: false });
-      this.#spatialResources.stopPolling();
-      this.#spatialResources.invalidateFence(state.pageActive, MUTATION_RESOURCES);
-      this.#store.dispatch({
-        type: "result",
-        resources: { scene: resource("idle", null), pose: resource("idle", null) },
-        map: { available: false, exactPose: false },
-      });
-      return;
-    }
-    this.#store.dispatch({ type: "result", comparisonActive: false });
-    if (this.#disposed || !this.#store.value.pageActive || !this.#store.value.host.administrator) return;
-    await this.refreshCatalog(true);
-    if (this.#store.value.dataMode === "history" && this.#store.value.selection.historyId) {
-      await this.selectHistory(this.#store.value.selection.historyId);
-    }
-    this.#spatialResources.startPolling();
+    await (await this.#activityOrUnavailable())?.setComparisonActive(value);
   }
 
   async openWorkflow(workflow: Workflow): Promise<void> {
-    const state = this.#store.value;
-    const writes = READ_ONLY_WORKFLOWS.includes(workflow);
-    if ((state.dataMode === "history" || state.floor.readOnly) && writes) return;
-    const previousWorkflow = state.workflow;
+    const previousWorkflow = this.#store.value.workflow;
     if (workflow === "draw" && previousWorkflow !== "draw" && previousWorkflow !== "areaReview") {
       this.selectArea(null);
     }
-    this.#store.dispatch({ type: "open-workflow", workflow });
-    // History blocks these workflows because their controls write, so opening
-    // one starts loading the writes.
-    if (writes) void this.#catalogWritesModule();
-    if (workflow === "history") {
-      const entry = this.#store.value.resources.entry;
-      const stamp = this.#coherence.current();
-      if (entry && stamp) {
-        this.#store.dispatch({ type: "result", resources: { history: resource("loading", this.#store.value.resources.history.value) } });
-        await this.#spatialResources.loadHistory(entry, stamp);
-      }
-    }
-    if (workflow === "runs") await (await this.#runResources())?.loadRuns();
-    if (workflow === "plans" || workflow === "plan" || workflow === "rooms") await this.loadPlans();
-    if (workflow === "areas" || workflow === "draw" || workflow === "areaReview" || workflow === "plan") await this.loadAreas();
+    await this.#entry.open(workflow);
   }
 
   // The home plan card passes origin "home".
@@ -953,66 +994,17 @@ export class EffectController {
         });
         return;
       }
+      case "pause":
+        await this.#motion.dispatch("vacuum", "pause", {});
+        return;
       case "resume":
         await this.#motion.dispatch("vacuum", "send_command", { command: "resume" });
         return;
-      case "run-plan": {
-        const initial = this.#store.value;
-        const plan = initial.selection.planId || initial.resources.plans.value?.selectedPlan;
-        if (!plan || initial.workflow !== "plan" || !initial.planDraft.enabled
-          || initial.resources.plans.status !== "ready" || initial.command !== "idle"
-          || !canStartMotion(initial) || !initial.selection.entryId) return;
-        const entryId = initial.selection.entryId;
-        const generation = initial.generation;
-        const displayedPreview = initial.resources.plans.value?.plans
-          .find((candidate) => candidate.id === plan)?.nextRunPreview;
-        if (!displayedPreview || !/^[0-9a-f]{64}$/u.test(displayedPreview.previewToken ?? "")) {
-          this.#store.dispatch({ type: "result", notice: planPreviewMissingNotice });
-          return;
-        }
-        this.#store.dispatch({ type: "result", command: "pending", pendingAction: "run-plan", notice: null });
-        // This read owns a pending preflight, not a transmitted command.
-        // Page/floor invalidation cancels it without abandoning a running job.
-        // The read is fresh and in place, so Run plan keeps its view and reason.
-        const preflight = this.#requests.begin("plan-preflight");
-        try {
-          const writes = await this.#catalogWritesModule();
-          if (!writes) {
-            const latest = this.#store.value;
-            if (!preflight.signal.aborted && !this.#disposed && latest.selection.entryId === entryId
-              && latest.generation === generation && latest.workflow === "plan"
-              && latest.selection.planId === initial.selection.planId
-              && (latest.selection.planId || latest.resources.plans.value?.selectedPlan) === plan
-              && latest.planDraft === initial.planDraft) this.#store.dispatch({ type: "result", notice: planPreviewRefreshFailedNotice });
-            return;
-          }
-          await writes.runPlanPreflight({
-            plan, displayedPreview, entryId, generation,
-            selectedPlanId: initial.selection.planId,
-            planDraft: initial.planDraft,
-            signal: preflight.signal,
-            disposed: () => this.#disposed,
-            store: this.#store,
-            loadPlans: () => this.loadPlans({ force: true, inPlace: true }),
-            releaseRead: () => this.#requests.release("plan-preflight", preflight),
-            failure: planPreviewRefreshFailedNotice,
-            notice: CATALOG_WRITE_HELPERS.notice,
-            start: (token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }),
-          });
-        } catch {
-          const latest = this.#store.value;
-          if (!this.#disposed && latest.selection.entryId === entryId && latest.generation === generation
-            && latest.command === "pending" && latest.pendingAction === "run-plan") {
-            this.#store.dispatch({ type: "result", command: "idle", notice: planPreviewRefreshFailedNotice });
-          }
-        } finally {
-          this.#requests.release("plan-preflight", preflight);
-          const latest = this.#store.value;
-          if (!this.#disposed && latest.selection.entryId === entryId && latest.generation === generation
-            && latest.command === "pending" && latest.pendingAction === "run-plan") this.#store.dispatch({ type: "result", command: "idle" });
-        }
+      case "run-plan":
+        // Plans' effects hold the preflight; a plan only runs once its plans were read through them.
+        await (this.#plansLoaded ?? await this.#plansEffects())?.runPlan(() => this.#catalogWritesModule(),
+          (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
         return;
-      }
       case "clean-rooms": {
         const initial = this.#store.value;
         const admitted = admittedManualRoomPreview(initial);
@@ -1163,6 +1155,7 @@ export class EffectController {
     this.#spatialResources.invalidateFence(false);
     this.#storeUnsubscribe?.();
     this.#storeUnsubscribe = null;
+    this.#entry.dispose();
     this.#queueActions?.dispose();
     this.#queueActions = null;
     this.#store.dispatch({ type: "result", manualRoomPreview: resource("idle", null), rechecking: false, queueControllerStatus: "idle" });

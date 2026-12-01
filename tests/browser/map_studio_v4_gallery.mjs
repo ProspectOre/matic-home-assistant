@@ -29,7 +29,12 @@ export const snapshot = (page) => page.evaluate((tag) => document.querySelector(
 // Waits until the workflow's views have loaded and the next frame has painted.
 export async function settleWorkspace(gallery) {
   const { workflow } = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
-  if (workflow !== "none") await expect(gallery.locator("matic-map-workflow-v4")).toBeAttached();
+  // The heading, or on a phone Draw's tool row, renders with the body's
+  // loading line, so once it is there a body still loading says so.
+  if (workflow !== "none") {
+    await expect(gallery.getByRole("heading", { level: 2 })
+      .or(gallery.getByRole("toolbar", { name: "Draw area tools" })).first()).toBeAttached();
+  }
   await expect(gallery.locator(".loading[role=status]", { hasText: "Loading…" })).toHaveCount(0);
   await gallery.evaluate(async (element) => {
     await element.updateComplete;

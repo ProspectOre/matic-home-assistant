@@ -41,7 +41,7 @@ export type GalleryScenario =
   | "area-review-saved"
   | "area-review-rebind"
   | "area-review-stale"
-  | "support"
+  | "robot"
   | "runs"
   | "full-map"
   | "full-map-cleaning"
@@ -77,7 +77,12 @@ export type GalleryScenario =
   | "plan-edit-area-stale"
   | "areas-in-plans"
   | "area-delete-refused"
-  | "home-shortcut-areas";
+  | "home-shortcut-areas"
+  | "plans-empty"
+  | "runs-empty"
+  | "robot-from-plans"
+  | "robot-robots"
+  | "robot-unavailable";
 
 export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "ready",
@@ -120,7 +125,7 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "area-review-saved",
   "area-review-rebind",
   "area-review-stale",
-  "support",
+  "robot",
   "runs",
   "full-map",
   "full-map-cleaning",
@@ -157,6 +162,11 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "areas-in-plans",
   "area-delete-refused",
   "home-shortcut-areas",
+  "plans-empty",
+  "runs-empty",
+  "robot-from-plans",
+  "robot-robots",
+  "robot-unavailable",
 ];
 
 /** Every dialog the shell can show; the UX audit captures each one. */

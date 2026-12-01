@@ -5,11 +5,12 @@ import { controls } from "./controls";
 import { icon, iconOverflow } from "./icons";
 import { base, tokens } from "./tokens";
 import type { Localize, NoButtonAction, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, WORKFLOW_TAG } from "./element-tags";
+import { PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { MenuController } from "./menu-controller";
 import { deleteSubject, initialWorkspaceState } from "./state";
 import { translate } from "./localize";
+import type { Translate } from "./plan-copy";
 
 /**
  * The tools after a plan's heading: Run's Edit button, or the
@@ -126,9 +127,8 @@ class MaticPlanToolsV4 extends LitElement {
 
 if (!customElements.get(PLAN_TOOLS_TAG)) customElements.define(PLAN_TOOLS_TAG, MaticPlanToolsV4);
 
-// The shell's plan-only pieces load with these views, since only the plan
-// workflow shows them.
-type Translate = (key: string, fallback: string, placeholders?: Readonly<Record<string, string | number>>) => string;
+// The shell's plan-only pieces load with the Plans space, since only its
+// workflows show them.
 
 // The plan's heading: Run's plan name isolated in <bdi>, and the chip that
 // says the draft has unsaved changes.
@@ -145,33 +145,10 @@ export const planTools = (state: WorkspaceState, localize: Localize | undefined,
   @matic-workspace-intent=${capture}
 ></${planToolsTag}>`;
 
-// A translated sentence with the room it names isolated in <bdi>.
-const named = (t: Translate, key: string, fallback: string, values?: Readonly<Record<string, string | number>>) => {
-  const room = values?.room;
-  if (room === undefined) return t(key, fallback, values);
-  const [before, after] = t(key, fallback, { ...values, room: "\u0000" }).split("\u0000");
-  return html`${before}<bdi>${room}</bdi>${after}`;
-};
-
-/**
- * A disabled action's reason, and in the action bar the link that opens the
- * room it names. The HUD's reason is visually hidden, so a link
- * there would be a focus stop no one sees.
- */
-export const actionReason = (t: Translate, action: PrimaryAction, link: boolean, emit: (intent: WorkspaceIntent) => void) => {
-  const jump = link ? action.jump : undefined;
-  return html`${named(t, action.reasonKey ?? "", action.reason ?? "", action.reasonPlaceholders)}${jump ? html` <button
-    class="ms-btn action-jump"
-    type="button"
-    @click=${() => emit({ type: "set-plan-view", view: "edit", roomId: jump.roomId })}
-  >${named(t, jump.labelKey, jump.label, jump.labelPlaceholders)}</button>` : nothing}`;
-};
-
 /**
  * Edit's Cancel: back to Run, or to the picker for a new
  * plan, asking first when there are edits. Only a save in flight holds it,
- * and then Save's own reason line, when shown, is Cancel's too. With Stop in
- * the strip the primary's place says when Save comes back.
+ * and then Save's own reason line, when shown, is Cancel's too.
  */
 export const planCancel = (
   state: WorkspaceState,
@@ -193,7 +170,6 @@ export const planCancel = (
       }}
     >${t("v4_cancel", "Cancel")}</button>
     ${busy && reasonId === "cancel-reason" ? html`<p class="action-reason" id=${reasonId}>${t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.")}</p>` : nothing}
-    ${primary ? nothing : html`<p class="action-summary">${t("v4_plan_save_after_work", "You can save when the robot finishes.")}</p>`}
   `;
 };
 
@@ -222,11 +198,11 @@ const drawExit = (state: WorkspaceState): WorkspaceIntent =>
 
 /**
  * Where focus goes after leaving a plan view: Review to the room it opened, a step back from Edit to Run's Edit
- * button, a step back to the picker to that plan's row. Anything else, or a
+ * button, a step back to the picker to that plan's row or, from Your areas, its row. Anything else, or a
  * launcher that is gone, leaves the shell to take the heading.
  */
 const planFocusTarget = (previous: WorkspaceState, state: WorkspaceState, root: ParentNode): HTMLElement | null | undefined => {
-  const panel = root.querySelector(WORKFLOW_TAG)?.shadowRoot;
+  const panel = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot;
   // Done or Cancel from a redraw lands on the review's Redraw.
   if (previous.workflow === "draw" && state.workflow === "areaReview") {
     return previous.areaDraft.id !== null
@@ -247,6 +223,8 @@ const planFocusTarget = (previous: WorkspaceState, state: WorkspaceState, root: 
   if (state.workflow === "plan" && previous.planView === "edit") {
     return root.querySelector(PLAN_TOOLS_TAG)?.shadowRoot?.querySelector("button");
   }
+  // Back from Your areas lands on the picker's Custom areas row.
+  if (state.workflow === "plans" && previous.workflow === "areas") return views?.querySelector<HTMLElement>('[data-launcher="areas"]');
   const row = previous.selection.planId;
   return state.workflow === "plans" && row ? views?.querySelector(`[data-plan-row="${CSS.escape(row)}"]`) : null;
 };

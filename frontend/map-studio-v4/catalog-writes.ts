@@ -76,6 +76,13 @@ export interface CatalogWriteContext {
   settled(saved: boolean): void;
 }
 
+/**
+ * A finished write gives the command back only while it still holds it: a
+ * Stop, Pause or Resume pressed during the write owns the command from then on.
+ */
+const writeDone = (store: WorkspaceStore): { readonly command?: "idle" } =>
+  store.value.command === "pending" ? { command: "idle" } : {};
+
 // A save sends the draft it captured when asked for. The editor stays open
 // while this module loads, so by the time it runs the user may have edited,
 // discarded or left that draft; sending it then would save what they no
@@ -98,12 +105,12 @@ export const setDailyRoomLimit = async (context: CatalogWriteContext, roomId: st
     context.markSent();
     await backend.setDailyRoomLimit(catalog.entryId, catalog.floorToken, roomId, limit, signal);
     if (!current()) return;
-    store.dispatch({ type: "result", command: "idle", manualRoomPreview: { status: "idle", value: null, problem: null } });
+    store.dispatch({ type: "result", ...writeDone(store), manualRoomPreview: { status: "idle", value: null, problem: null } });
     context.release();
     await context.effects.loadPlans({ force: true, inPlace: true });
     context.settled(current());
   } catch (error) {
-    if (!context.helpers.isAbort(error) && current()) store.dispatch({ type: "result", command: "idle", notice: context.failure });
+    if (!context.helpers.isAbort(error) && current()) store.dispatch({ type: "result", ...writeDone(store), notice: context.failure });
   }
 };
 
@@ -148,10 +155,10 @@ export const setDeepMop = async (context: CatalogWriteContext): Promise<void> =>
       });
       if (done) unsubscribe();
     });
-    if (current()) store.dispatch({ type: "result", command: "idle", notice: confirmed ? null : context.failure });
+    if (current()) store.dispatch({ type: "result", ...writeDone(store), notice: confirmed ? null : context.failure });
     context.settled(confirmed && current());
   } catch (error) {
-    if (!context.helpers.isAbort(error) && current()) store.dispatch({ type: "result", command: "idle", notice: context.failure });
+    if (!context.helpers.isAbort(error) && current()) store.dispatch({ type: "result", ...writeDone(store), notice: context.failure });
   }
 };
 
@@ -187,7 +194,7 @@ export const saveArea = async (context: CatalogWriteContext): Promise<void> => {
     // must not leave a successfully saved draft dirty or restore it after Back.
     store.dispatch({
       type: "transition",
-      command: "idle", notice: notice("success", "v4_notice_area_saved", "Area saved"),
+      ...writeDone(store), notice: notice("success", "v4_notice_area_saved", "Area saved"),
       ...(savedDraft ? {
         dialog: latest.dialog === "discardDraft" ? null : latest.dialog,
         selection: { areaId: id },
@@ -206,7 +213,7 @@ export const saveArea = async (context: CatalogWriteContext): Promise<void> => {
       && areas.areas.some((area) => area.id === id)) effects.selectArea(id);
   } catch (error) {
     if (isAbort(error) || !current()) return;
-    store.dispatch({ type: "result", command: "idle", notice: context.failure });
+    store.dispatch({ type: "result", ...writeDone(store), notice: context.failure });
   }
 };
 
@@ -238,14 +245,14 @@ export const deleteArea = async (context: CatalogWriteContext): Promise<void> =>
       const names = new Intl.ListFormat(state.locale, { type: "conjunction" }).format(plans.map((name) => `"${name}"`));
       store.dispatch({
         type: "result",
-        command: "idle",
+        ...writeDone(store),
         notice: plans.length === 1
           ? notice("error", "v4_notice_area_in_plans_one", "Can't delete this area because it's all that {plans} cleans. Edit or delete that plan first.", { plans: names })
           : notice("error", "v4_notice_area_in_plans", "Can't delete this area because it's all that {plans} clean. Edit or delete those plans first.", { plans: names }),
       });
       return;
     }
-    store.dispatch({ type: "result", command: "idle", notice: notice("success", "v4_notice_area_deleted", "Area deleted") });
+    store.dispatch({ type: "result", ...writeDone(store), notice: notice("success", "v4_notice_area_deleted", "Area deleted") });
     // As a deleted plan returns to the picker, a deleted area returns to Your areas.
     const latest = store.value;
     if (latest.workflow === "areaReview" && latest.selection.areaId === areaId && latest.selection.entryId === state.selection.entryId) {
@@ -256,7 +263,7 @@ export const deleteArea = async (context: CatalogWriteContext): Promise<void> =>
     // Home Assistant took the area out of every plan that cleaned it.
     if (current()) await context.effects.loadPlans({ force: true, inPlace: true });
   } catch (error) {
-    if (!isAbort(error) && current()) store.dispatch({ type: "result", command: "idle", notice: context.failure });
+    if (!isAbort(error) && current()) store.dispatch({ type: "result", ...writeDone(store), notice: context.failure });
   }
 };
 
@@ -516,7 +523,7 @@ export const setPlanEnabled = async (context: CatalogWriteContext, enabled: bool
   const catalog = await effects.loadPlans({ force: true, inPlace: true });
   const plan = catalog?.plans.find((candidate) => candidate.id === id);
   // Deleted elsewhere: there is nothing to switch, and the read has already
-  // left Run for Your plans and said so (effects.ts loadPlans).
+  // left Run for Plans and said so (effects.ts loadPlans).
   if (catalog && !plan) {
     if (writer.current() && store.value.command === "pending") store.dispatch({ type: "result", command: "idle" });
     return;
@@ -527,7 +534,7 @@ export const setPlanEnabled = async (context: CatalogWriteContext, enabled: bool
   if (sent === null) return;
   store.dispatch({
     type: "transition",
-    command: "idle",
+    ...writeDone(store),
     notice: !sent ? context.failure : enabled
       ? notice("success", "v4_notice_plan_on", "Plan turned on")
       : notice("success", "v4_notice_plan_paused", "Plan paused"),
@@ -543,7 +550,7 @@ const refreshPlansAfterWrite = (context: CatalogWriteContext) => {
   return context.effects.loadPlans({ force: true, inPlace: true, onError: () => {
     if (context.store.value.notice === acknowledged) context.store.dispatch({
       type: "result",
-      notice: context.helpers.notice("warning", "v4_notice_plans_refresh_failed", "Home Assistant made the change but couldn't reload your plans, so open Your plans again."),
+      notice: context.helpers.notice("warning", "v4_notice_plans_refresh_failed", "Home Assistant made the change but couldn't reload your plans, so open Plans again."),
     });
   } });
 };
@@ -607,7 +614,7 @@ const serviceMutation = async (
   context.store.dispatch({ type: "result", command: "pending", pendingAction: "save-plan", notice: notice("info", "v4_notice_saving", "Saving…") });
   let failure = context.failure;
   const sent = await writer.send(service, data, onAcknowledged, (error) => { failure = failureForError?.(error) ?? context.failure; });
-  if (sent !== null) context.store.dispatch({ type: "result", command: "idle", notice: sent ? success : failure });
+  if (sent !== null) context.store.dispatch({ type: "result", ...writeDone(context.store), notice: sent ? success : failure });
   return sent === true;
 };
 

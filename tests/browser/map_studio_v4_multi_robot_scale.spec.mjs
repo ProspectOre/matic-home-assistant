@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { robotButton, robotPicker } from "./map_studio_v4_space_nav.mjs";
 
 const entry = (id, slug, session) => ({
   entry_id: id,
@@ -58,8 +59,8 @@ test("three robot identities keep floor and saved-map selection isolated across 
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
-  const selector = panel.getByRole("combobox", { name: "Choose robot" });
-  await expect(selector.locator("option")).toHaveCount(3);
+  const selector = () => robotPicker(panel);
+  await expect((await selector()).locator("option")).toHaveCount(3);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
 
   // Select a saved floor and its snapshot, then ensure entry changes clear the
@@ -77,16 +78,16 @@ test("three robot identities keep floor and saved-map selection isolated across 
   })).toEqual(["synthetic-entry", "saved-1", "saved-shot", "history"]);
 
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
-  await selector.selectOption("synthetic-entry-b");
+  await (await selector()).selectOption("synthetic-entry-b");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
-  await selector.selectOption("synthetic-entry-c");
+  await (await selector()).selectOption("synthetic-entry-c");
   await page.evaluate(() => window.__panelFixture.releaseCatalog());
   await expect.poll(() => panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return [state.selection.entryId, state.resources.entry?.entryId ?? null, state.selection.floorId, state.selection.historyId];
   })).toEqual(["synthetic-entry-c", "synthetic-entry-c", "current", null]);
 
-  await selector.selectOption("synthetic-entry");
+  await (await selector()).selectOption("synthetic-entry");
   await expect.poll(() => panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return [state.selection.entryId, state.resources.entry?.entryId ?? null, state.selection.floorId, state.selection.historyId];
@@ -115,13 +116,13 @@ test("the robot picker tells robots with one name apart and names a robot that h
     },
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const selector = page.locator(fixture.panelTag).getByRole("combobox", { name: "Choose robot" });
-  await expect(selector.locator("option")).toHaveText(["Downstairs · Matic", "Upstairs · Matic", "spare robot"]);
-  await selector.selectOption({ label: "Downstairs · Matic" });
-  await expect(selector).toHaveValue("synthetic-entry-b");
+  const selector = () => robotPicker(page.locator(fixture.panelTag));
+  await expect((await selector()).locator("option")).toHaveText(["Downstairs · Matic", "Upstairs · Matic", "spare robot"]);
+  await (await selector()).selectOption({ label: "Downstairs · Matic" });
+  await expect(await selector()).toHaveValue("synthetic-entry-b");
 });
 
-test("the robot picker keeps a 44 px target on a 320 px phone, with and without Full map @household", async ({ page }) => {
+test("the robot's name keeps a 44 px target on a 320 px phone, with and without Full map @household", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const fixture = await installPanelFixture(page, {
     initialCatalogEntries: entries.slice(0, 2),
@@ -132,15 +133,15 @@ test("the robot picker keeps a 44 px target on a 320 px phone, with and without 
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
-  const selector = panel.getByRole("combobox", { name: "Choose robot" });
+  const selector = async () => robotButton(panel);
   const target = async () => {
-    await expect(selector).toBeVisible();
-    const box = await selector.boundingBox();
+    await expect(await selector()).toBeVisible();
+    const box = await (await selector()).boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
     // Nothing else in the bar is pushed off the screen to make room.
-    const bar = await selector.evaluate((element) => Array.from(element.parentElement.children, (child) => {
+    const bar = await (await selector()).evaluate((element) => Array.from(element.parentElement.children, (child) => {
       const rect = child.getBoundingClientRect();
       return rect.width ? rect.right : 0;
     }));

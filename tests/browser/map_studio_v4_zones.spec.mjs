@@ -3,6 +3,7 @@ import { build } from "esbuild";
 
 import { paintOverlayOnCanvas } from "./map_studio_v4_overlay_canvas.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openCustomAreas } from "./map_studio_v4_space_nav.mjs";
 
 // Robot zones arrive with the areas catalog. No-go zones are drawn read-only
 // and a saved area that reaches into one says so in Your areas.
@@ -51,7 +52,7 @@ test("Your areas notes a saved area that reaches into a no-go zone", async ({ pa
   }, panelTag);
   const panel = page.locator(`${panelTag}[data-test-panel=true]`);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
-  await panel.getByRole("button", { name: "Clean custom area Draw or choose a custom area", exact: true }).click();
+  await openCustomAreas(panel);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.value?.zones.length)).toBe(2);
   // Only the no-go zone counts; a robot-made zone of unknown kind does not.

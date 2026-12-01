@@ -18,12 +18,14 @@ import { PANEL_TAG, SHELL_TAG } from "./element-tags";
 import { HassAdapter } from "./hass-adapter";
 import { MaticBackend } from "./backend";
 import { EffectController } from "./effects";
-import { LayerHistoryController } from "./layer-history";
+import { LayerHistoryController, LINK_HASH } from "./layer-history";
 import { LayerRestore, rememberLayer } from "./layer-choices";
+import { takeResume } from "./lazy-chunk";
 import type { PhotoLinkOpener } from "./photo-link";
 import { POSE_MOTION_EVENT, type PoseMotionRequest } from "./map-canvas";
 import type { PoseMotion } from "./pose-motion";
 import "./shell";
+import type { SpaceLinkOpener } from "./space-link";
 import { initialWorkspaceState, WorkspaceStore } from "./state";
 import { editViewpoint, placeViewpoint } from "./viewpoint-draft";
 
@@ -87,6 +89,9 @@ class MaticMapPanelV4 extends LitElement {
   #poseMotionLoad: Promise<void> | null = null;
   #poseMotionRequests: ((motion: PoseMotion) => void)[] = [];
   #photoLinkLoad: Promise<void> | null = null;
+  // The link opener loads with the first link in the address (space-link.ts).
+  #spaceLink: SpaceLinkOpener | null = null;
+  #spaceLinkLoad: Promise<void> | null = null;
   #stopViewport: (() => void) | null = null;
   // HA's layout viewport can extend below Safari's visible viewport. Cap only
   // this panel, preserving smaller embeds and allowing it to grow again.
@@ -165,6 +170,10 @@ class MaticMapPanelV4 extends LitElement {
       for (const type of ["resize", "scroll"]) target?.addEventListener(type, this.#fitViewport, options);
     }
     document.addEventListener("fullscreenchange", this.#fitViewport, options);
+    // A link wins over the workflow a Try again reload would resume. The
+    // shell takes the resume before the link's module loads.
+    if (LINK_HASH.test(location.hash)) takeResume();
+    window.addEventListener("hashchange", () => this.#followLink(), options);
     this.addEventListener(POSE_MOTION_EVENT, (event) => {
       event.stopPropagation();
       const deliver = (event as PoseMotionRequest).detail;
@@ -186,6 +195,15 @@ class MaticMapPanelV4 extends LitElement {
       }
     });
     this.#startControllers();
+    this.#followLink();
+  }
+
+  #followLink(): void {
+    if (this.#spaceLink) return this.#spaceLink.check();
+    if (!LINK_HASH.test(location.hash)) return;
+    this.#spaceLinkLoad ??= import("./space-link").then(({ SpaceLinkOpener }) => {
+      (this.#spaceLink ??= new SpaceLinkOpener(this.#store, this)).check();
+    }, () => { this.#spaceLinkLoad = null; });
   }
 
   override disconnectedCallback(): void {
@@ -286,7 +304,10 @@ class MaticMapPanelV4 extends LitElement {
         this.#effects?.sync(projection);
       }
     }
-    if (changed.has("route")) this.#photoLink?.check();
+    if (changed.has("route")) {
+      this.#photoLink?.check();
+      this.#followLink();
+    }
     if (changed.has("narrow") && this.#store.value.narrowHint !== this.narrow) {
       this.#store.dispatch({ type: "set-narrow-hint", value: this.narrow });
     }

@@ -1,16 +1,14 @@
 import type { WorkspaceState } from "./contracts";
 import { WorkspaceStore } from "./state";
 import { needsDraftConfirmation } from "./draft-navigation";
+import { parentOf } from "./spaces";
 
-// The plan picker sits under Run, and Run under a saved plan's Edit, so
-// browser Back steps Edit → Run → picker → home. Custom areas stack the same
-// way: a redraw → the area → Your areas → home, and a new drawing → Your areas.
+// Browser Back follows the one Back rule (parentOf) to the space's root; a
+// saved plan's Edit sits one step above its Run view.
 const workflowDepth = (state: WorkspaceState): number => {
-  if (state.workflow === "none") return 0;
-  if (state.workflow === "draw") return state.areaDraft.id === null ? 2 : 3;
-  if (state.workflow === "areaReview") return 2;
-  if (state.workflow !== "plan") return 1;
-  return state.planView === "edit" && state.planDraft.id !== null ? 3 : 2;
+  let depth = state.workflow === "plan" && state.planView === "edit" && state.planDraft.id !== null ? 1 : 0;
+  for (let parent = parentOf(state); parent !== null; parent = parentOf({ ...state, workflow: parent })) depth += 1;
+  return depth;
 };
 
 const layerDepth = (state: WorkspaceState): number =>
@@ -18,6 +16,9 @@ const layerDepth = (state: WorkspaceState): number =>
   + (state.fullMap ? 1 : 0)
   + (state.precisionOpen ? 1 : 0)
   + (state.dialog ? 1 : 0);
+
+/** A hash shaped as a link into the panel (space-link.ts parses it). */
+export const LINK_HASH = /^#(?:home|plans|activity|room)\b/u;
 
 interface LayerMarker {
   readonly owner: string;
@@ -56,15 +57,32 @@ export class LayerHistoryController {
     this.#depth = layerDepth(this.#store.value);
     const marker = markerFrom(history.state);
     this.#position = marker?.owner === this.#owner ? marker.depth : 0;
+    // The page's own entry is marked too, so Back to it is never taken for a link's.
+    if (!marker) history.replaceState(this.#marked(0), "");
     this.#unsubscribe = this.#store.subscribe((state) => this.#stateChanged(state));
     window.addEventListener("popstate", this.#popState);
+    window.addEventListener("hashchange", this.#hashChange);
+  }
+
+  #marked(depth: number): object {
+    const current = history.state && typeof history.state === "object" ? history.state : {};
+    return { ...current, maticMapLayer: { owner: this.#owner, depth } };
   }
 
   #pushMarker(depth: number): void {
-    const current = history.state && typeof history.state === "object" ? history.state : {};
-    history.pushState({ ...current, maticMapLayer: { owner: this.#owner, depth } }, "", window.location.href);
+    history.pushState(this.#marked(depth), "", window.location.href);
     this.#position = depth;
   }
+
+  // A link (space-link.ts) adds an entry without a marker, and browsers
+  // announce it with popstate as they do Back. It takes the marker of the
+  // layers open under it and closes nothing. A Back in flight lands on a
+  // marked entry, so it never counts as a link.
+  readonly #hashChange = (): boolean => {
+    if (this.#traversalPending || markerFrom(history.state) || !LINK_HASH.test(location.hash)) return false;
+    history.replaceState(this.#marked(this.#position), "");
+    return true;
+  };
 
   #pushThrough(depth: number): void {
     for (let next = this.#position + 1; next <= depth; next += 1) this.#pushMarker(next);
@@ -115,6 +133,7 @@ export class LayerHistoryController {
   // already made, by #stateChanged's go() or by an effect that closed layers
   // while a Back was still in flight (Delete confirmed in a plan's Edit).
   readonly #popState = (): void => {
+    if (this.#hashChange()) return;
     const programmaticTraversal = this.#programmaticClosePending;
     const marker = markerFrom(history.state);
     this.#traversalPending = false;
@@ -181,6 +200,7 @@ export class LayerHistoryController {
     this.#unsubscribe?.();
     this.#unsubscribe = null;
     window.removeEventListener("popstate", this.#popState);
+    window.removeEventListener("hashchange", this.#hashChange);
     this.#depth = 0;
     this.#position = 0;
     this.#traversalPending = false;

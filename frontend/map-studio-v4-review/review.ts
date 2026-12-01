@@ -5,6 +5,7 @@ export * from "../map-studio-v4/contracts";
 export * from "../map-studio-v4/hass-adapter";
 export * from "../map-studio-v4/state";
 export { selectPrimaryAction } from "../map-studio-v4/workflow-actions";
+export { selectNowActions } from "../map-studio-v4/now-bar";
 export * from "../map-studio-v4/panel";
 export * from "./gallery-scenarios";
 export * from "./gallery-state";

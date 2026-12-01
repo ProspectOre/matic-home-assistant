@@ -3,6 +3,7 @@ import { build } from "esbuild";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { liveScene, pageId, sceneMetadata } from "./scene_manifest_fixture.mjs";
 import { pauseClockAt } from "./clock.mjs";
+import { robotPicker } from "./map_studio_v4_space_nav.mjs";
 
 const sessionB = "b".repeat(64);
 
@@ -122,9 +123,9 @@ test("@safety pose and scene update failures share one bounded recovery retry @h
     document.body.append(panel);
   }, sceneB);
   const panel = page.locator(fixture.panelTag);
-  await expect(panel.getByRole("combobox", { name: "Choose robot" })).toHaveValue("synthetic-entry");
-  await panel.getByRole("combobox", { name: "Choose robot" }).selectOption("synthetic-entry-b");
-  await expect(panel.getByRole("combobox", { name: "Choose robot" })).toHaveValue("synthetic-entry-b");
+  await expect((await robotPicker(panel))).toHaveValue("synthetic-entry");
+  await (await robotPicker(panel)).selectOption("synthetic-entry-b");
+  await expect((await robotPicker(panel))).toHaveValue("synthetic-entry-b");
   await expect.poll(() => panel.evaluate((element) =>
     element.getWorkspaceSnapshot().resources.entry?.entryId)).toBe("synthetic-entry-b");
   // The workspace subscription, which brings the pose, opens once the map is drawn.

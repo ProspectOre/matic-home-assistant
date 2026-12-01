@@ -1,16 +1,13 @@
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import type { Localize, Workflow } from "./contracts";
 import { translate } from "./localize";
+import { CHUNK_TIMEOUT_MS } from "./shared-primitives";
 
 export type ChunkStatus = "idle" | "loading" | "ready" | "failed";
 export interface ChunkStatusCopy {
   readonly loading?: { readonly key: string; readonly fallback: string };
   readonly failed?: { readonly key: string; readonly fallback: string };
 }
-
-// docs/copy-style.md requires a loading line to time out with a recovery
-// action. Twenty seconds matches the Locating timer.
-const TIMEOUT_MS = 20_000;
 
 /**
  * A chunk an element imports on first use: idle → loading → ready | failed.
@@ -53,7 +50,7 @@ export class LazyChunk<T> implements ReactiveController {
   // Armed once when the load starts and again on each reconnect; disconnect
   // clears it, so a detached host gets no update from it.
   #arm(): void {
-    this.#timer = setTimeout(() => this.#expire?.(), TIMEOUT_MS);
+    this.#timer = setTimeout(() => this.#expire?.(), CHUNK_TIMEOUT_MS);
   }
 
   async #start(): Promise<void> {

@@ -35,7 +35,10 @@ async function loadGallery(page, { scenario = "ready", narrow = false } = {}) {
 
 async function settleWorkspace(gallery) {
   const { workflow } = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
-  if (workflow !== "none") await expect(gallery.locator("matic-map-workflow-v4")).toBeAttached();
+  // The heading and the body's loading line render together, so once the
+  // heading is there a body still loading says so.
+  if (workflow !== "none") await expect(gallery.getByRole("heading", { level: 2 })).toBeAttached();
+  await expect(gallery.getByRole("status").filter({ hasText: /^Loading…$/u })).toHaveCount(0);
   await gallery.evaluate(async (element) => {
     await element.updateComplete;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

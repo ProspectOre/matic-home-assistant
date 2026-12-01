@@ -24,16 +24,16 @@ test("status names the cleaning phase and the robot's time left", async ({ page 
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   const status = panel.locator("matic-map-shell-v4").getByRole("complementary", { name: "Cleaning panel" });
-  await expect(status.locator("strong").first()).toHaveText("Cleaning edges");
-  await expect(status.locator(".room-estimate")).toHaveText("40% done · about 25 min left");
+  await expect(status.locator(".now-title")).toHaveText("Cleaning edges");
+  await expect(status.locator(".now-detail")).toContainText("40% done · about 25 min left");
 
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);
     for (const key of ["cleaning_phase", "run_progress", "time_remaining"]) states[`sensor.synthetic_${key}`].state = "unknown";
     element.hass = { ...element.hass, states };
   });
-  await expect(status.locator("strong").first()).toHaveText("Cleaning");
-  await expect(status.locator(".room-estimate")).toHaveCount(0);
+  await expect(status.locator(".now-title")).toHaveText("Cleaning");
+  await expect(status.locator(".now-detail")).not.toContainText("% done");
 });
 
 test("run status projection keeps only well-formed robot values", async ({ page }) => {

@@ -2,6 +2,7 @@
 // the Draw tool row and precision, area review and history.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 const CANVAS_TAG = "matic-map-canvas-v4";
@@ -145,7 +146,7 @@ test.describe("help", () => {
 
   test("empty Home Map options stays styled when workflow downloads are blocked", async ({ page }) => {
     const workflowRequests = [];
-    await page.route("**/chunks/workflow-panel-*", (route) => {
+    await page.route(/\/chunks\/(?:(?:home|plans|activity)-space|robot-settings)-[^/]+\.js$/u, (route) => {
       workflowRequests.push(route.request().url());
       return route.abort();
     });
@@ -184,7 +185,7 @@ test.describe("help", () => {
     const workflowRequests = [];
     const helpRequests = [];
     page.on("request", (request) => {
-      if (request.url().includes("/chunks/workflow-panel-")) workflowRequests.push(request.url());
+      if (/\/chunks\/(?:(?:home|plans|activity)-space|robot-settings)-/u.test(request.url())) workflowRequests.push(request.url());
       if (request.url().includes("/chunks/map-help-")) helpRequests.push(request.url());
     });
     const gallery = await loadGallery(page, { scenario: "home-unpinned" });
@@ -223,7 +224,7 @@ test.describe("help", () => {
     const canvas = canvasOf(retained);
     await expect(canvas.locator(".scene-window")).toBeVisible();
     await expect(canvas.locator(".map-message")).toHaveCount(0);
-    await expect(retained.locator(".status-copy strong")).toHaveText("Locating");
+    await expect(retained.locator(".now-title")).toHaveText("Locating");
     await expect(canvas.getByRole("button", { name: "Fit the whole map on screen" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Room names" })).toBeVisible();
     await expect(helpButton(retained)).toBeVisible();
@@ -474,7 +475,7 @@ const installFullscreen = (page) => page.evaluate((tag) => {
 
 test.describe("Full map", () => {
   for (const narrow of [false, true]) {
-    test(`the toggle is pressed in Full map and the HUD holds the status, the primary and Exit${narrow ? " @mobile" : ""}`, async ({ page }) => {
+    test(`the toggle is pressed in Full map and the pill holds the status and Exit${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "ready", narrow, viewport: narrow ? null : { width: 1024, height: 768 } });
       const toggle = fullMapToggle(gallery);
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
@@ -525,11 +526,11 @@ test.describe("Full map", () => {
     await expect(toggle).toBeFocused();
   });
 
-  test("a working robot keeps Stop in the HUD and cold-start Locating keeps Stop and Exit with its canvas explanation", async ({ page }) => {
+  test("a working robot keeps Stop in the pill and cold-start Locating keeps Stop and Exit with its canvas explanation", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning", viewport: { width: 1024, height: 768 } });
     await fullMapToggle(gallery).click();
     const hud = hudOf(gallery);
-    await expect(hud.getByRole("button")).toHaveText([/Stop/, "Exit full map"]);
+    await expect(hud.getByRole("button")).toHaveText(["Pause", /Stop/, "Exit full map"]);
     await expect(hud.getByRole("button", { name: "Stop cleaning" })).toHaveClass(/ms-btn--danger/);
 
     const locating = await loadGallery(page, { scenario: "full-map-locating", viewport: { width: 1024, height: 768 } });
@@ -556,10 +557,36 @@ test.describe("Full map", () => {
     expect(await page.evaluate(() => window.__fs.exits)).toBe(1);
 
     await optionsButton(gallery).click();
-    await expect(optionsMenu(gallery).getByRole("menuitem")).toHaveText(["Map zoom", "Map diagnostics"]);
+    await expect(optionsMenu(gallery).getByRole("menuitem")).toHaveText(["Map zoom"]);
   });
 
-  test("the HUD is content-sized at the bottom inline-end on wide and the Draw dock sits above it", async ({ page }) => {
+  // Map diagnostics' one entry is a row of robot settings, so Full map reaches it by the robot's name too.
+  test("the robot's name leaves Full map for robot settings and Map diagnostics", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
+    await installFullscreen(page);
+    await fullMapToggle(gallery).click();
+    await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
+    await gallery.locator(".robot-name").click();
+    await expect.poll(async () => {
+      const state = await snapshot(page);
+      return [state.fullMap, state.workflow];
+    }).toEqual([false, "robot"]);
+    expect(await page.evaluate(() => window.__fs.exits)).toBe(1);
+    await expect(gallery.getByRole("heading", { level: 2, name: "Robot", exact: true })).toBeFocused();
+    await expect(gallery.getByRole("button", { name: /^Map diagnostics/ })).toBeVisible();
+
+    // From robot settings in Full map, the robot's name still leaves Full map.
+    await fullMapToggle(gallery).click();
+    await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
+    await gallery.locator(".robot-name").click();
+    await expect.poll(async () => {
+      const state = await snapshot(page);
+      return [state.fullMap, state.workflow];
+    }).toEqual([false, "robot"]);
+    await expect(fullMapToggle(gallery)).toBeFocused();
+  });
+
+  test("the pill is content-sized at the bottom inline-end on wide and the Draw dock sits above it", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
     await fullMapToggle(gallery).click();
     const hud = hudOf(gallery);
@@ -579,7 +606,7 @@ test.describe("Full map", () => {
     expect(help.y + help.height).toBeLessThanOrEqual(box.y);
   });
 
-  test("the HUD spans the phone's width minus the gutters and its Exit is 44 px @mobile", async ({ page }) => {
+  test("the pill spans the phone's width minus the gutters and its Exit is 44 px @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "full-map", narrow: true });
     const hud = hudOf(gallery);
     const box = await hud.boundingBox();
@@ -788,7 +815,7 @@ test.describe("Draw bar and Custom areas", () => {
   // A new area starts from Your areas' New area, and Cancel returns there.
   test("Cancel from a dirty fresh Draw asks, then lands on the New area that opened it", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await gallery.getByRole("button", { name: /^Clean custom area/ }).click();
+    await openCustomAreas(gallery);
     const card = gallery.getByRole("button", { name: "New area", exact: true });
     await card.click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
@@ -1163,13 +1190,13 @@ test.describe("Area review", () => {
       await gallery.locator(".action-bar").getByRole("button", { name: "Name and save", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
       await expect.poll(cameraZoom).toBeGreaterThan(before + 0.5);
-      await gallery.getByRole("button", { name: "Back to areas", exact: true }).click();
+      await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
       await gallery.getByRole("dialog", { name: "Discard changes?" })
         .getByRole("button", { name: "Discard", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
       await expect.poll(async () => canvasOf(gallery).evaluate(element => element.rendererDiagnostics().fitActive)).toBe(true);
       await expect.poll(cameraZoom).toBeCloseTo(before, 4);
-      await gallery.getByRole("button", { name: "Back to all tasks", exact: true }).click();
+      await spaceTab(gallery, "Home").click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("none");
       await expect.poll(cameraZoom).toBeCloseTo(before, 4);
     });
@@ -1226,14 +1253,14 @@ test.describe("Area review", () => {
     });
   }
 
-  test("while Stop holds the bar, Redraw is a body button", async ({ page }) => {
+  test("while the robot cleans, Stop is in the Now bar and Redraw keeps its place in the action bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-rebind", narrow: true });
     await patchState(gallery, { activity: "cleaning" });
     const bar = gallery.locator(".action-bar");
-    await expect(bar.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Redraw", exact: true })).toHaveCount(0);
-    await expect(bar).not.toHaveClass(/paired/);
-    await expect(gallery.locator(".mobile-sheet .sheet-body").getByRole("button", { name: "Redraw", exact: true })).toBeVisible();
+    await expect(gallery.locator(".now-bar").getByRole("button", { name: "Stop cleaning" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: /Stop/ })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Redraw", exact: true })).toBeVisible();
+    await expect(gallery.locator(".mobile-sheet .sheet-body").getByRole("button", { name: "Redraw", exact: true })).toHaveCount(0);
   });
 });
 
@@ -1247,10 +1274,11 @@ const chipOf = (gallery) => canvasOf(gallery).locator(".ms-chip");
 const floorSnapshots = async (page, floorId) => (await snapshot(page)).resources.history.value.floors.find((floor) => floor.id === floorId).snapshots;
 
 test.describe("History", () => {
-  test("the grip line reads the saved map's date and position too @mobile", async ({ page }) => {
+  test("the Now bar reads the saved map's date and position on a phone too @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history", narrow: true });
     const date = await formatted(page, SAVED_ONE);
-    await expect(gallery.locator(".sheet-status")).toHaveText(`Saved map · ${date} · 1 of 1`);
+    await expect(gallery.locator(".sheet-grip .now-title")).toHaveText("Saved map");
+    await expect(gallery.locator(".sheet-grip .now-detail")).toHaveText(`${date} · 1 of 1`);
     await expect(chipOf(gallery)).toBeVisible();
   });
 
@@ -1312,7 +1340,7 @@ test.describe("History", () => {
     await rows.nth(3).click();
     await expect.poll(async () => (await snapshot(page)).selection.historyId).toBe(snapshots[3].id);
     // A saved floor has no live map, so its scrubber ends at its newest map
-    // and never changes floor under the thumb; Show live map is the way back.
+    // and never changes floor under the thumb; leaving History is the way back.
     await slider.evaluate((input) => { input.value = "3"; input.dispatchEvent(new Event("change", { bubbles: true })); });
     await expect.poll(async () => (await snapshot(page)).selection.historyId).toBe(snapshots[3].id);
     expect((await snapshot(page)).selection.floorId).toBe("saved-1");
@@ -1320,47 +1348,45 @@ test.describe("History", () => {
     await expect(chipOf(gallery)).toBeVisible();
   });
 
-  test("Show live map is the one way back; Stop is its secondary while the robot works; a saved floor while live shows only the reason", async ({ page }) => {
+  test("leaving History is the one way back to live; Stop shows while the robot works; a saved floor while live shows only the reason", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history" });
     const bar = gallery.locator(".action-bar");
-    const strip = gallery.locator(".status-strip");
-    await expect(bar.getByRole("button")).toHaveText(["Show live map"]);
+    const strip = gallery.locator(".now-bar");
+    await expect(gallery.getByRole("button", { name: "Show live map" })).toHaveCount(0);
     await patchState(gallery, { activity: "cleaning" });
-    // Wide: Stop keeps its strip place and the bar keeps the primary.
-    await expect(bar.getByRole("button")).toHaveText(["Show live map"]);
     await expect(strip.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
     await expect(gallery.getByRole("button", { name: /^Start|^Clean|^Run/ })).toHaveCount(0);
-    // The last saved map while the live one is unavailable: no button, one
-    // reason, first in the body (the selectors leave history without a branch).
+    // The last saved map while the live one is unavailable: no button, and one
+    // line, first in the body, that it recovers by itself.
     const panel = panelOf(gallery);
+    const RECOVERS = "Cleaning becomes available automatically when the live map is ready.";
     await patchState(gallery, { activity: "docked", dataMode: "live" });
     await expect(bar).toHaveCount(0);
     await expect(panel.getByRole("button", { name: /Live map required|Show live map/ })).toHaveCount(0);
-    await expect(panel.getByText("Can't edit until you show the live map.", { exact: true })).toHaveText("Can't edit until you show the live map.");
+    await expect(panel.getByText(RECOVERS, { exact: true })).toHaveText(RECOVERS);
     await patchState(gallery, { dataMode: "live", activity: "cleaning" });
     await expect(strip.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
-    await expect(panel.getByText("Can't edit until you show the live map.", { exact: true })).toHaveText("Can't edit until you show the live map.");
-    // Show live map returns to the live current floor and stays in History.
-    await patchState(gallery, { dataMode: "history", activity: "docked" });
-    await bar.getByRole("button", { name: "Show live map", exact: true }).click();
+    await expect(panel.getByText(RECOVERS, { exact: true })).toHaveText(RECOVERS);
+    // Leaving History, here by its Back button, returns to the live current floor.
+    await patchState(gallery, { dataMode: "history", activity: "docked", selection: { ...(await snapshot(page)).selection, floorId: "saved-1", historyId: "saved-one" } });
+    await expect(chipOf(gallery)).toBeVisible();
+    await panel.getByRole("button", { name: "Back to Activity" }).click();
     await expect.poll(async () => (await snapshot(page)).dataMode).toBe("live");
     const after = await snapshot(page);
-    expect(after.workflow).toBe("history");
-    expect(after.selection.floorId).toBe("current");
-    expect(after.floor.readOnly).toBe(false);
+    expect([after.workflow, after.selection.floorId, after.selection.historyId]).toEqual(["runs", "current", null]);
     await expect(chipOf(gallery)).toHaveCount(0);
-    await expect(panelOf(gallery).getByRole("button", { name: "House Live", exact: true })).toHaveAttribute("aria-current", "true");
-    await expect(gallery.locator(".status-strip strong")).not.toHaveText("Saved map");
+    await expect(gallery.locator(".now-title")).not.toHaveText("Saved map");
   });
 
-  test("on a phone the bar holds Show live map with Stop as its secondary @mobile", async ({ page }) => {
+  test("on a phone a saved map offers only the Now bar's Pause and Stop while the robot works @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history", narrow: true });
-    const bar = gallery.locator(".action-bar");
+    const now = gallery.locator(".now-bar");
     await patchState(gallery, { activity: "cleaning" });
-    await expect(bar.getByRole("button")).toHaveText(["Show live map", "Stop"]);
-    await expect(bar.getByRole("button", { name: "Stop cleaning" })).toHaveClass(/ms-btn--secondary/);
+    await expect(now.getByRole("button")).toHaveText(["Pause", "Stop"]);
+    await expect(gallery.locator(".action-bar")).toHaveCount(0);
     await patchState(gallery, { activity: "cleaning", dataMode: "live" });
-    await expect(bar.getByRole("button")).toHaveText(["Stop"]);
+    await expect(now.getByRole("button")).toHaveText(["Pause", "Stop"]);
+    await expect(gallery.locator(".action-bar")).toHaveCount(0);
   });
 
   for (const narrow of [false, true]) {
@@ -1419,7 +1445,7 @@ test.describe("Accessibility", () => {
     await expectNoSeriousFinding(page);
   });
 
-  test("Full map with the HUD at 390 has no serious axe finding @mobile", async ({ page }) => {
+  test("Full map with the pill at 390 has no serious axe finding @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "full-map-cleaning", narrow: true });
     await expect(hudOf(gallery).getByRole("button", { name: "Stop cleaning" })).toBeVisible();
     await expectNoSeriousFinding(page);
@@ -1466,7 +1492,7 @@ test.describe("Accessibility", () => {
 });
 
 // The sheet detent and the status title are announced once each through
-// the shell's polite region, in the host's language; the chip and HUD are
+// the shell's polite region, in the host's language; the chip and pill are
 // plain content with no live role of their own.
 test.describe("Announcements", () => {
   const GERMAN = { v4_workspace_height_half: "Bedienfeld, halbe Höhe", v4_workspace_height_full: "Bedienfeld, volle Höhe", v4_cleaning: "Reinigt" };
@@ -1496,7 +1522,7 @@ test.describe("Announcements", () => {
     expect(await announced(page)).toEqual(["Bedienfeld, volle Höhe", "Reinigt"]);
   });
 
-  test("the chip and the HUD carry no live role", async ({ page }) => {
+  test("the chip and the pill carry no live role", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history", viewport: { width: 1024, height: 768 } });
     const chip = chipOf(gallery);
     await expect(chip).toBeVisible();
@@ -1529,13 +1555,13 @@ test.describe("Final review", () => {
     await expect.poll(async () => (await snapshot(page)).fullMap).toBe(false);
   });
 
-  test("the HUD holds the primary and Exit, with Stop as its only secondary (spec §4)", async ({ page }) => {
+  test("the pill holds the Now bar's actions and Exit, never the screen's primary", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-saved", viewport: { width: 1024, height: 768 } });
     await fullMapToggle(gallery).click();
     const hud = hudOf(gallery);
-    await expect(hud.getByRole("button")).toHaveText(["Clean this area", "Exit full map"]);
+    await expect(hud.getByRole("button")).toHaveText(["Exit full map"]);
     await patchState(gallery, { activity: "cleaning" });
-    await expect(hud.getByRole("button")).toHaveText([/Stop/, "Exit full map"]);
+    await expect(hud.getByRole("button")).toHaveText(["Pause", /Stop/, "Exit full map"]);
     await patchState(gallery, { activity: "paused" });
     await expect(hud.getByRole("button")).toHaveText([/^Resume/, /Stop/, "Exit full map"]);
   });
@@ -1653,7 +1679,7 @@ test.describe("Final review", () => {
     const toast = gallery.getByRole("region", { name: "Notifications" });
     await expect(toast).toBeVisible();
     expect(intersects(await toast.boundingBox(), await dock.boundingBox()), "toast over the dock").toBe(false);
-    expect(intersects(await toast.boundingBox(), await hudOf(gallery).boundingBox()), "toast over the HUD").toBe(false);
+    expect(intersects(await toast.boundingBox(), await hudOf(gallery).boundingBox()), "toast over the pill").toBe(false);
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });
     const canvas = await canvasOf(gallery).boundingBox();
     const box = await dock.boundingBox();

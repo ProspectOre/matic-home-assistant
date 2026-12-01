@@ -3,7 +3,7 @@ import { base, tokens } from "../map-studio-v4/tokens";
 import { html, unsafeStatic } from "lit/static-html.js";
 import type { PropertyValues } from "lit";
 
-import type { DateFormat, Localize, WorkspaceAction, WorkspaceState } from "../map-studio-v4/contracts";
+import type { DateFormat, Localize, WorkspaceAction, WorkspaceIntent, WorkspaceState } from "../map-studio-v4/contracts";
 import { isWorkspaceIntent } from "../map-studio-v4/contracts";
 import { SHELL_TAG } from "../map-studio-v4/element-tags";
 import { GALLERY_SCENARIOS, type GalleryScenario } from "./gallery-scenarios";
@@ -134,7 +134,8 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     event.stopPropagation();
     // The effects' share of opening Draw (openWorkflow): a new drawing from
     // anywhere but an area's own screen starts with no area selected.
-    const before = this.#store.value.workflow;
+    const previous = this.#store.value;
+    const before = previous.workflow;
     if (event.detail.type === "open-workflow" && event.detail.workflow === "draw" && before !== "draw" && before !== "areaReview") {
       this.#store.replace({ ...this.#store.value, ...areaSelection(this.#store.value, null) });
     }
@@ -145,8 +146,9 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     }
     // The effects' share of a floor or saved-map choice (selectFloor,
     // selectHistory): the floor's read-only flag and, on a saved floor, its
-    // newest map.
-    const intent = event.detail;
+    // newest map. Leaving a saved map loads the current floor, as effects do.
+    const left = previous.dataMode === "history" && this.#store.value.dataMode === "live" && this.#store.value.workflow !== "history";
+    const intent: WorkspaceIntent = left ? { type: "set-floor", floorId: "current" } : event.detail;
     if (intent.type === "set-floor" || intent.type === "set-history") {
       const value = this.#store.value;
       const floors = value.resources.history.value?.floors ?? [];
@@ -159,6 +161,8 @@ export class MaticMapStudioGalleryV4 extends LitElement {
         this.#store.replace({
           ...value,
           dataMode: historyId ? "history" : "live",
+          // The synthetic catalog confirms the live floor at once.
+          coherence: left ? previous.coherence : value.coherence,
           floor: { ...value.floor, readOnly: Boolean(historyId) },
           selection: { ...value.selection, floorId: floor.id, historyId },
         });
