@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import re
 from base64 import b64decode, b64encode
 from binascii import Error as Base64Error
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import cast
 from uuid import UUID, uuid4
 
@@ -22,12 +23,16 @@ class HermesCredential:
 
     hashed_token: bytes
     user: bytes
+    # The requested UUID inside the issued user ID, sent on ``user_data``.
+    app_id: str = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not self.hashed_token or not self.user:
             raise ValueError("Hermes credential is incomplete")
-        if not is_valid_hermes_user_id(self.app_id):
+        app_id = hermes_app_id(self.issued_user_id)
+        if app_id is None:
             raise ValueError("Hermes credential has an invalid user identity")
+        object.__setattr__(self, "app_id", app_id)
 
     @classmethod
     def from_message(cls, token: BotToken) -> HermesCredential:
@@ -65,8 +70,8 @@ class HermesCredential:
         return {AUTHORIZATION_KEY: self.bearer_header()}
 
     @property
-    def app_id(self) -> str:
-        """Return the app UUID nested in the robot-issued user wire value."""
+    def issued_user_id(self) -> str:
+        """Return the user ID exactly as the robot issued it."""
         try:
             request = TokenRequest.FromString(self.user)
         except DecodeError as err:
@@ -82,6 +87,23 @@ def new_hermes_user_id() -> str:
 def token_request(user_id: str) -> bytes:
     """Serialize the pairing request that asks the robot for a credential."""
     return cast(bytes, TokenRequest(user_id=user_id).SerializeToString())
+
+
+_ISSUED_SUFFIX = re.compile(r"-[0-9a-fA-F]{8}")
+
+
+def hermes_app_id(issued_user_id: str) -> str | None:
+    """Return the app UUID inside a robot-issued user ID, or None.
+
+    Robots return the requested UUIDv4, or (firmware seen in November 2026)
+    that UUID followed by "-" and eight hexadecimal characters, for example
+    "40dd38c5-0492-49de-b333-41f16f67471e-1a2b3c4d".
+    """
+    app_id = issued_user_id[:36]
+    suffix = issued_user_id[36:]
+    if suffix and not _ISSUED_SUFFIX.fullmatch(suffix):
+        return None
+    return app_id if is_valid_hermes_user_id(app_id) else None
 
 
 def is_valid_hermes_user_id(value: str) -> bool:
