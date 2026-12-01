@@ -41,8 +41,8 @@ was tried on each firmware.
 ## Interface stage
 
 The stage shows the shipped Matic Map code on synthetic data, one journey at
-one screen size per cell. `scripts/walkthrough_cells.json` lists 13 journeys
-and 9 setups, 117 cells, each with what to check.
+one screen size per cell. `scripts/walkthrough_cells.json` lists 14 journeys
+and 9 setups, 126 cells, each with what to check.
 
 ```sh
 npm run build:map-studio-v4
