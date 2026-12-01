@@ -1,6 +1,6 @@
 import type { RoomPreviewController, RoomPreviewHelpers } from "./room-preview-controller";
 import { CatalogResources } from "./catalog-resources";
-import { WorkflowEntry } from "./workflow-loads";
+import { WorkflowEntry, areasNeeded } from "./workflow-loads";
 import { resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
 import {
   notice,
@@ -99,7 +99,6 @@ export class EffectController {
   #projection: HassProjection | null = null;
   #queueActions: QueueActions | null = null;
   #queueActionsLoad: Promise<void> | null = null;
-  #historyViewRevision = 0;
   #preferenceUser = "";
   #disposed = false;
   #hostConnected = true;
@@ -121,18 +120,41 @@ export class EffectController {
   #optionalScope = "";
   readonly #entry: WorkflowEntry;
   #runs: InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null = null;
+  // Each space's effects, a chunk of their own (plans-effects.ts, activity-effects.ts).
+  // Once one has loaded, its effects start in the same task, as they did in startup.
+  #plans: Promise<InstanceType<typeof import("./plans-effects").PlansEffects> | null> | null = null;
+  #plansLoaded: InstanceType<typeof import("./plans-effects").PlansEffects> | null = null;
+  #activity: Promise<InstanceType<typeof import("./activity-effects").ActivityEffects> | null> | null = null;
+  #activityLoaded: InstanceType<typeof import("./activity-effects").ActivityEffects> | null = null;
   #runsLoad: Promise<InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null> | null = null;
 
   refreshCatalog(force = false, queueForcedFollowup = false, preserveGeneration = false): Promise<void> {
     return this.#catalog.refreshCatalog(force, queueForcedFollowup, preserveGeneration);
   }
 
-  loadPlans(options: { force?: boolean; inPlace?: boolean; onError?: () => void } = {}): Promise<PlansCatalog | null> {
-    return this.#catalog.loadPlans(options);
+  async loadPlans(options: { force?: boolean; inPlace?: boolean; onError?: () => void } = {}): Promise<PlansCatalog | null> {
+    const plans = this.#plansLoaded ?? await this.#plansEffects();
+    if (plans) return plans.loadPlans(options);
+    if (this.#unavailable("plans", "plan-module-unavailable")) options.onError?.();
+    return null;
   }
 
-  loadAreas(options: { reconcileDraft?: boolean } = {}): Promise<AreasCatalog | null> {
-    return this.#catalog.loadAreas(options);
+  async loadAreas(options: { reconcileDraft?: boolean } = {}): Promise<AreasCatalog | null> {
+    const plans = this.#plansLoaded ?? await this.#plansEffects();
+    if (plans) return plans.loadAreas(options);
+    this.#unavailable("areas", "area-module-unavailable");
+    return null;
+  }
+
+  // Areas read only when something shows them, so this alone never loads Plans' effects.
+  resumeAreas(): void {
+    if (this.#plansLoaded) return this.#plansLoaded.resumeAreas();
+    if (!this.#plans && !areasNeeded(this.#store.value)) return void this.#resumePins();
+    void this.#plansEffects().then((plans) => {
+      if (plans) return plans.resumeAreas();
+      void this.#resumePins();
+      if (areasNeeded(this.#store.value)) this.#unavailable("areas", "area-module-unavailable");
+    });
   }
 
   selectFloor(floorId: string): Promise<void> { return this.#spatialResources.selectFloor(floorId); }
@@ -223,8 +245,8 @@ export class EffectController {
       },
       sentWriteResources: () => MUTATION_RESOURCES.filter((name) =>
         this.#requests.has(name) && !this.#unsentWrites.has(name)),
-      loadPlans: () => this.#catalog.loadPlans(),
-      resumeAreaCatalog: () => this.#catalog.resumeAreas(),
+      loadPlans: () => this.loadPlans(),
+      resumeAreaCatalog: () => this.resumeAreas(),
       movePose: (pose) => {
         if (!pose) return this.#poseMotion()?.clear();
         this.#poseMotion()?.push(pose);
@@ -232,7 +254,7 @@ export class EffectController {
       },
       loadWorkspaceResources: (entry, stamp, resources, refresh) => this.#loadWorkspaceResources(entry, stamp, resources, refresh),
     });
-    this.#catalog = new CatalogResources(store, backend, this.#coherence, this.#requests, {
+    this.#catalog = new CatalogResources(store, backend, this.#requests, {
       disposed: () => this.#disposed,
       pageActive: () => this.#pageLifecycle.active,
       projection: () => this.#projection,
@@ -245,7 +267,7 @@ export class EffectController {
       syncWorkspace: () => { if (!this.#accessDenied && this.#projection) this.#workspace.sync(this.#projection); },
       clearPrivate: (problem, entryId) => problem === "access-required"
         ? this.#denyWorkspaceAccess() : this.#clearPrivate(problem, entryId),
-      resumePins: () => { void this.#resumePins(); },
+      loadPlans: (options) => { void this.loadPlans(options); },
     });
     this.#pageLifecycle = new PageLifecycle({
       onSuspend: () => this.#suspendPage(),
@@ -265,6 +287,7 @@ export class EffectController {
     this.#optionalScope = this.#pinScope(store.value) + `:${store.value.selection.floorId}`;
     this.#entry = new WorkflowEntry(store, {
       writes: () => this.#catalogWritesModule(),
+      effects: (space) => space === "plans" ? this.#plansEffects() : space === "activity" ? this.#activityEffects() : null,
       history: () => this.#spatialResources.openHistory(),
       runs: async () => (await this.#runResources())?.loadRuns(),
       plans: () => this.loadPlans(),
@@ -338,9 +361,9 @@ export class EffectController {
         this.#pins ??= new HomePinResources(this.#store, this.#workspaceConnection, {
           disposed: () => this.#disposed,
           requestFailed: (error) => { if (isAccessDeniedError(error)) this.#denyWorkspaceAccess(); },
-          loadAreas: () => this.#catalog.loadAreas(),
-          loadPlans: () => this.#catalog.loadPlans(),
-          resumeAreas: () => this.#catalog.resumeAreas(),
+          loadAreas: () => this.loadAreas(),
+          loadPlans: () => this.loadPlans(),
+          resumeAreas: () => this.resumeAreas(),
         });
         if (!immediate && this.#pinContextActive(this.#store.value)) this.#pins.resume();
         return this.#pins;
@@ -363,6 +386,36 @@ export class EffectController {
     const state = this.#store.value;
     if (!this.#pinContextActive(state) || !state.map.available) return;
     this.#pins?.resume();
+  }
+
+  #plansEffects(): Promise<InstanceType<typeof import("./plans-effects").PlansEffects> | null> {
+    return this.#plans ??= import("./plans-effects").then(({ PlansEffects }) => this.#plansLoaded = new PlansEffects(this.#store, this.#backend, this.#coherence, this.#requests, {
+      disposed: () => this.#disposed,
+      pageActive: () => this.#pageLifecycle.active,
+      resumePins: () => { void this.#resumePins(); },
+    }), () => null);
+  }
+
+  #activityEffects(): Promise<InstanceType<typeof import("./activity-effects").ActivityEffects> | null> {
+    return this.#activity ??= import("./activity-effects").then(({ ActivityEffects }) => this.#activityLoaded = new ActivityEffects(this.#store, this.#coherence, this.#requests, this.#spatialResources, {
+      disposed: () => this.#disposed,
+      refreshCatalog: (force) => this.refreshCatalog(force),
+      selectHistory: (snapshotId) => this.selectHistory(snapshotId),
+      invalidateFence: (pageActive) => this.#spatialResources.invalidateFence(pageActive, MUTATION_RESOURCES),
+    }), () => null);
+  }
+
+  /**
+   * A space's effects chunk that failed (the browser keeps the failure for
+   * the page) leaves its reads failed with Try again's reload; whether it said so.
+   */
+  #unavailable(read: "plans" | "areas", problem: string): boolean {
+    const state = this.#store.value;
+    if (this.#disposed || !this.#pageLifecycle.active || !canReadFloorResources(state)) return false;
+    if (state.resources[read].problem !== problem) {
+      this.#store.dispatch({ type: "result", resources: { [read]: resource("error", state.resources[read].value, problem) } });
+    }
+    return true;
   }
 
   #runResources(): Promise<InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null> {
@@ -726,38 +779,11 @@ export class EffectController {
   toggleFloorTypes(): Promise<void> { return this.#spatialResources.toggleFloorTypes(); }
 
   async refreshHistory(historyId?: string): Promise<void> {
-    const state = this.#store.value;
-    const entry = state.resources.entry;
-    const stamp = this.#coherence.current();
-    if (!entry || !stamp || !state.host.administrator || !state.host.connected) return;
-    const revision = ++this.#historyViewRevision;
-    await this.#spatialResources.loadHistory(entry, stamp);
-    const current = this.#store.value;
-    if (historyId && !this.#disposed && revision === this.#historyViewRevision
-      && current.pageActive && current.host.administrator && current.host.connected && !current.comparisonActive
-      && current.workflow === state.workflow && current.workflow === "history"
-      && current.generation === state.generation && current.resources.history.status === "ready"
-      && current.owner?.entryKey === state.owner?.entryKey && current.owner?.userKey === state.owner?.userKey
-      && current.selection.entryId === state.selection.entryId
-      && current.selection.floorId === state.selection.floorId
-      && current.selection.historyId === state.selection.historyId) await this.selectHistory(historyId);
+    await (this.#activityLoaded ?? await this.#activityEffects())?.refreshHistory(historyId);
   }
 
-  invalidateHistory(historyIds: readonly string[]): void {
-    const state = this.#store.value;
-    const fallback = state.dataMode === "live" && state.resources.scene.value?.source === "history"
-      ? state.resources.scene.value : null;
-    if (!historyIds.includes(state.selection.historyId ?? "")
-      && !(fallback && (!fallback.historyRecordId || historyIds.includes(fallback.historyRecordId)))) return;
-    this.#requests.cancel("history-scene");
-    this.#requests.cancel("history");
-    this.#store.dispatch({
-      type: "result",
-      resources: { scene: resource("error", null, "history-source-missing"), pose: resource("idle", null) },
-      map: { available: false, exactPose: false },
-      historyCameras: {},
-      notice: notice("warning", "v4_history_source_missing", "This saved map is no longer available. Choose another map or return to Live."),
-    });
+  async invalidateHistory(historyIds: readonly string[]): Promise<void> {
+    (this.#activityLoaded ?? await this.#activityEffects())?.invalidateHistory(historyIds);
   }
 
   archiveAccessDenied(): void {
@@ -765,27 +791,7 @@ export class EffectController {
   }
 
   async setComparisonActive(value: boolean): Promise<void> {
-    const state = this.#store.value;
-    if (state.comparisonActive === value) return;
-    if (value) {
-      if (!state.host.administrator || !state.host.connected || state.workflow !== "history") return;
-      this.#store.dispatch({ type: "transition", comparisonActive: true, followMode: "off", fullMap: false });
-      this.#spatialResources.stopPolling();
-      this.#spatialResources.invalidateFence(state.pageActive, MUTATION_RESOURCES);
-      this.#store.dispatch({
-        type: "result",
-        resources: { scene: resource("idle", null), pose: resource("idle", null) },
-        map: { available: false, exactPose: false },
-      });
-      return;
-    }
-    this.#store.dispatch({ type: "result", comparisonActive: false });
-    if (this.#disposed || !this.#store.value.pageActive || !this.#store.value.host.administrator) return;
-    await this.refreshCatalog(true);
-    if (this.#store.value.dataMode === "history" && this.#store.value.selection.historyId) {
-      await this.selectHistory(this.#store.value.selection.historyId);
-    }
-    this.#spatialResources.startPolling();
+    await (this.#activityLoaded ?? await this.#activityEffects())?.setComparisonActive(value);
   }
 
   async openWorkflow(workflow: Workflow): Promise<void> {

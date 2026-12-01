@@ -1,12 +1,20 @@
 import type { Workflow, WorkspaceState } from "./contracts";
+import { spaceOf, type Space } from "./spaces";
 import type { WorkspaceStore } from "./state";
 
 /** These workflows' controls write, so entering one starts loading the writes. */
 const WRITING_WORKFLOWS: readonly Workflow[] = ["rooms", "plans", "plan", "areas", "draw", "areaReview"];
 
+/** Saved areas are read for an area's workflows, a plan's and an area shortcut on Home. */
+export const areasNeeded = (state: WorkspaceState): boolean =>
+  state.workflow === "areas" || state.workflow === "draw" || state.workflow === "areaReview" || state.workflow === "plan"
+  || (state.homePins.status === "ready" && state.homePins.pins.some((pin) => pin.kind === "area"));
+
 /** The reads behind each workflow, named by the resource each fills. */
 export interface WorkflowLoads {
   readonly writes: () => unknown;
+  /** A space's effects chunk (effects.ts), loaded before the space reads anything. */
+  readonly effects: (space: Space) => unknown;
   readonly history: () => Promise<unknown>;
   readonly runs: () => Promise<unknown>;
   readonly plans: () => Promise<unknown>;
@@ -60,10 +68,7 @@ export class WorkflowEntry {
         .finally(() => { if (this.#returning === returning) this.#returning = null; });
       this.#returning = returning;
     }
-    if (seen.workflow !== state.workflow && !this.#opening) void this.#afterReturn().then(async () => {
-      const now = this.#store.value;
-      if (now.workflow === state.workflow) await loadWorkflow(now.workflow, now, this.#loads, false);
-    });
+    if (seen.workflow !== state.workflow && !this.#opening) void this.#afterReturn().then(() => this.#enter(state.workflow, false));
   }
 
   /** Opens a workflow and reads everything it shows again (EffectController.openWorkflow). */
@@ -75,7 +80,15 @@ export class WorkflowEntry {
       this.#opening = false;
     }
     if (this.#returning) await this.#afterReturn();
-    await loadWorkflow(workflow, this.#store.value, this.#loads, true);
+    await this.#enter(workflow, true);
+  }
+
+  /** Reads a workflow still open once its space's effects have loaded. */
+  async #enter(workflow: Workflow, refresh: boolean): Promise<void> {
+    if (this.#store.value.workflow !== workflow) return;
+    await this.#loads.effects(spaceOf(workflow, this.#store.value));
+    const now = this.#store.value;
+    if (now.workflow === workflow) await loadWorkflow(workflow, now, this.#loads, refresh);
   }
 
   /**

@@ -2,7 +2,7 @@ import { isWorkspaceIntent } from "./contracts";
 import type { DeleteSharedCadenceAction, DialogKind, Localize, ResetCadenceAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { needsDraftConfirmation } from "./draft-navigation";
 import { formatList, translate } from "./localize";
-import { PLAN_VIEWS_TAG, WORKFLOW_TAG } from "./element-tags";
+import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { deleteSubject } from "./state";
 import { plansWithArea } from "./plan-copy";
 
@@ -172,10 +172,10 @@ export const dialogReturnTarget = (previous: WorkspaceState, root: ParentNode): 
   const request = previous.cadenceResetRequest;
   const sharedDelete = previous.scheduleDeleteRequest;
   if (previous.dialog === "confirmDeleteSchedule" && sharedDelete) {
-    const views = root.querySelector(WORKFLOW_TAG)?.shadowRoot?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot;
+    const views = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot;
     return views?.querySelector<HTMLElement>(`[data-room-disclosure="${CSS.escape(sharedDelete.roomId)}"]`) ?? null;
   }
   if (previous.dialog !== "confirmResetCadence" || !request) return null;
-  const views = root.querySelector(WORKFLOW_TAG)?.shadowRoot?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot;
+  const views = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot;
   return views?.querySelector<HTMLElement>(`[data-room-disclosure="${CSS.escape(request.roomId)}"]`) ?? null;
 };

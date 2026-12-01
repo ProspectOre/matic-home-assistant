@@ -193,20 +193,20 @@ function slowDrag(dy, x = 160, y = 20) {
 }
 
 test.describe("Map Studio v0.4 foundation", () => {
-  test("loads workflow tools on first open and diagnostics only when requested", async ({ page }) => {
+  test("loads a space's tools on first open and diagnostics only when requested", async ({ page }) => {
     const workflowRequests = [];
     const diagnosticsRequests = [];
     let release;
     const held = new Promise((resolve) => { release = resolve; });
-    await page.route("**/chunks/workflow-panel-*.js", async (route) => {
+    await page.route("**/chunks/activity-space-*.js", async (route) => {
       await held;
       await route.continue();
     });
     page.on("request", (request) => {
-      if (request.url().includes("/chunks/workflow-panel-")) workflowRequests.push(request.url());
+      if (request.url().includes("/chunks/activity-space-")) workflowRequests.push(request.url());
       if (request.url().includes("/chunks/diagnostics-panel-")) diagnosticsRequests.push(request.url());
     });
-    // Nothing pinned: home shortcuts render from the workflow chunk,
+    // Nothing pinned: home shortcuts render from the Home chunk,
     // so a home with shortcuts loads it; a home without them does not.
     const gallery = await loadGallery(page, { scenario: "home-unpinned" });
     await expect(gallery.locator(".panel-heading")).toBeVisible();
@@ -218,7 +218,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }, GALLERY_TAG);
     await expect(gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("status")).toContainText("Loading…");
     release();
-    await expect(gallery.locator("matic-map-workflow-v4")).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "Mapped floors" })).toBeVisible();
     expect(workflowRequests).toHaveLength(1);
     expect(diagnosticsRequests).toHaveLength(0);
 
@@ -227,7 +227,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "none" });
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "history" });
     }, GALLERY_TAG);
-    await expect(gallery.locator("matic-map-workflow-v4")).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "Mapped floors" })).toBeVisible();
     expect(workflowRequests).toHaveLength(1);
 
     await page.evaluate((tag) => {
@@ -249,10 +249,10 @@ test.describe("Map Studio v0.4 foundation", () => {
         await route.continue();
       });
       const gallery = await loadGallery(page, { scenario: "ready", narrow });
-      const viewsLoaded = page.waitForResponse((response) => /\/chunks\/workflow-panel-[^/]+\.js/u.test(response.url()) && response.ok());
+      const viewsLoaded = page.waitForResponse((response) => /\/chunks\/plans-space-[^/]+\.js/u.test(response.url()) && response.ok());
       await gallery.evaluate((element) => element.setScenario("draw"));
       await viewsLoaded;
-      await page.evaluate(() => customElements.whenDefined("matic-map-workflow-v4"));
+      await page.evaluate(() => customElements.whenDefined("matic-plans-space-v4"));
       const toolbar = gallery.getByRole("toolbar", { name: "Draw area tools" });
       const loading = gallery.locator(".loading[role=status]", { hasText: "Loading…" });
       await expect(toolbar).toHaveCount(0);
@@ -266,7 +266,6 @@ test.describe("Map Studio v0.4 foundation", () => {
       await map.press("Enter");
       expect(await gallery.evaluate((element) => JSON.stringify(element.getWorkspaceSnapshot().draw))).toBe(drawBefore);
       release();
-      await expect(gallery.locator("matic-map-workflow-v4")).toBeAttached();
       await expect(loading).toHaveCount(0);
       await expect(toolbar).toBeVisible();
       await expect(toolbar.getByRole("button", { name: "Points" })).toBeEnabled();
@@ -278,15 +277,21 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   // A failed import is final for the page in every engine, so Try again
   // reloads; the failure shows where the workflow is looked at, once.
-  for (const [chunk, workflow, view, narrow] of [
-    ["workflow-panel", "rooms", "matic-map-workflow-v4", false],
-    ["workflow-panel", "draw", "matic-map-workflow-v4", false],
-    ["workflow-panel", "draw", "matic-map-workflow-v4", true],
-    ["draw-tools", "draw", "matic-map-workflow-v4", false],
-    ["draw-tools", "draw", "matic-map-workflow-v4", true],
-    ["outline-editor", "draw", "matic-map-workflow-v4", false],
-    ["outline-editor", "draw", "matic-map-workflow-v4", true],
-    ["diagnostics-panel", "robot", "matic-map-diagnostics-v4", false],
+  const views = {
+    rooms: (gallery) => gallery.getByRole("list", { name: "Rooms to clean" }),
+    draw: (gallery) => gallery.getByRole("toolbar", { name: "Draw area tools" }),
+    robot: (gallery) => gallery.getByRole("button", { name: "Copy summary" }),
+  };
+  for (const [chunk, workflow, narrow] of [
+    ["home-space", "rooms", false],
+    ["plans-space", "draw", false],
+    ["plans-space", "draw", true],
+    ["draw-tools", "draw", false],
+    ["draw-tools", "draw", true],
+    ["outline-editor", "draw", false],
+    ["outline-editor", "draw", true],
+    ["diagnostics-panel", "robot", false],
+    ["robot-settings", "robot", false],
   ]) {
     test(`a ${chunk} chunk that fails in ${workflow}${narrow ? " on a phone" : ""} says so once, and Try again reloads into it${narrow ? " @mobile" : ""}`, async ({ page }) => {
       if (narrow) await page.setViewportSize({ width: 390, height: 844 });
@@ -320,9 +325,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       // The reload lands in the workflow Try again was pressed in.
       await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe(workflow);
       // A phone's draw sheet rests at peek, with the workflow body below it.
-      await expect(gallery.locator(view)).toBeAttached();
-      if (!narrow) await expect(gallery.locator(view)).toBeVisible();
-      if (chunk === "workflow-panel" && workflow === "draw") {
+      await expect(views[workflow](gallery)).toBeAttached();
+      if (!narrow) await expect(views[workflow](gallery)).toBeVisible();
+      if (chunk === "plans-space" && workflow === "draw") {
         await expect(gallery.getByRole("toolbar", { name: "Draw area tools" }).getByRole("button", { name: "Points" })).toBeEnabled();
       }
       await expect(failure).toHaveCount(0);
@@ -372,7 +377,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.evaluate((element) => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "plans" });
     });
-    await expect(gallery.locator("matic-map-workflow-v4")).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Create a plan" })).toBeVisible();
     await expect(failure).toHaveCount(0);
     expect(outlineRequests).toHaveLength(0);
 
@@ -469,7 +474,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       const { workflow, draw } = document.querySelector(tag).getWorkspaceSnapshot();
       return { workflow, dirty: draw.dirty };
     }, fixture.panelTag);
-    await page.route("**/chunks/workflow-panel-*.js", (route) => route.abort());
+    await page.route("**/chunks/plans-space-*.js", (route) => route.abort());
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
     await panel.getByRole("button", { name: /Clean custom area/ }).click();
     await expect(panel.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." })).toHaveCount(1);
@@ -596,7 +601,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   // A resumed Try again opens only what the entry screen would: a limited map
   // offers no room choice, so the reload stays on the entry screen.
   test("Try again in Rooms reloads onto the entry screen when the map is then limited", async ({ page }) => {
-    await page.route("**/chunks/workflow-panel-*.js", (route) => route.abort());
+    await page.route("**/chunks/home-space-*.js", (route) => route.abort());
     const gallery = await loadGallery(page, { scenario: "ready" });
     await gallery.evaluate((element) => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "rooms" });
@@ -606,7 +611,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       page.waitForEvent("load"),
       failure.getByRole("button", { name: "Try again" }).click(),
     ]);
-    await page.unroute("**/chunks/workflow-panel-*.js");
+    await page.unroute("**/chunks/home-space-*.js");
     const limited = await loadGallery(page, { scenario: "map-limited" });
     await expect(limited.locator("#home-reason")).toContainText("Home Assistant can show this map but can't confirm it well enough to start cleaning.");
     expect(await limited.evaluate((element) => {
@@ -621,7 +626,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   // dropped, and the map opens on the entry screen.
   test("Try again's resume is dropped when the map opens more than 30 seconds later", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-10-12T12:00:00Z") });
-    await page.route("**/chunks/workflow-panel-*.js", (route) => route.abort());
+    await page.route("**/chunks/home-space-*.js", (route) => route.abort());
     const gallery = await loadGallery(page, { scenario: "ready" });
     await gallery.evaluate((element) => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "rooms" });
@@ -631,7 +636,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       page.waitForEvent("load"),
       failure.getByRole("button", { name: "Try again" }).click(),
     ]);
-    await page.unroute("**/chunks/workflow-panel-*.js");
+    await page.unroute("**/chunks/home-space-*.js");
     const markedAt = await page.evaluate(() => JSON.parse(sessionStorage.getItem("matic-map-resume")).at);
     const later = await loadGallery(page, {
       scenario: "ready",
@@ -650,7 +655,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("a chunk loading while the panel is detached gets its full 20 seconds after it returns", async ({ page }) => {
     await page.clock.install();
-    await page.route("**/chunks/workflow-panel-*.js", () => {});
+    await page.route("**/chunks/home-space-*.js", () => {});
     const gallery = await loadGallery(page, { scenario: "ready" });
     await gallery.evaluate((element) => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "rooms" });
@@ -669,7 +674,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("a chunk still loading after 20 seconds counts as failed", async ({ page }) => {
     await page.clock.install();
-    await page.route("**/chunks/workflow-panel-*.js", () => {});
+    await page.route("**/chunks/home-space-*.js", () => {});
     const gallery = await loadGallery(page, { scenario: "ready" });
     await gallery.evaluate((element) => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "rooms" });
@@ -1779,20 +1784,13 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("a room settings check that fails says so and offers Try again", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms" });
     // The gallery always admits a synthetic preview, so the failed check is
-    // rendered by handing the workflow panel that state directly. The panel
-    // loads lazily, so wait for it before writing its state.
-    await expect.poll(() => gallery.evaluate((element) => {
-      const shell = element.shadowRoot.querySelector(".stage").firstElementChild;
-      return [...(shell?.shadowRoot?.querySelectorAll("*") ?? [])]
-        .some((node) => node.localName.startsWith("matic-map-workflow-v4"));
-    })).toBe(true);
-    await gallery.evaluate((element) => {
-      const shell = element.shadowRoot.querySelector(".stage").firstElementChild;
-      const panel = [...shell.shadowRoot.querySelectorAll("*")]
-        .find((node) => node.localName.startsWith("matic-map-workflow-v4"));
-      const state = element.getWorkspaceSnapshot();
-      panel.state = { ...state, manualRoomPreview: { status: "error", value: null, problem: "request-failed" } };
-    });
+    // rendered by handing the Rooms view that state directly. The view loads
+    // lazily, so wait for its rows before writing its state.
+    const rows = gallery.getByRole("list", { name: "Rooms to clean" });
+    await expect(rows).toBeVisible();
+    await rows.evaluate((list, state) => {
+      list.getRootNode().host.state = { ...state, manualRoomPreview: { status: "error", value: null, problem: "request-failed" } };
+    }, await gallery.evaluate((element) => element.getWorkspaceSnapshot()));
     // The failed check is one line above the rows with
     // its Try again button.
     const problem = gallery.locator(".check-lines .line", { hasText: "room settings" });
@@ -5147,7 +5145,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     // Exactly one panel: two meant the launcher lookup could pick the hidden one.
-    await expect(gallery.locator("matic-map-workflow-v4")).toHaveCount(1);
+    await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(1);
     const more = gallery.getByRole("button", { name: "More actions" });
     await expect(more).toBeVisible();
     await more.click();
@@ -9289,14 +9287,11 @@ test.describe("plan view state", () => {
 
   test("a dirty plan draft asks before going to Run", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-dirty" });
-    await expect(gallery.getByRole("textbox", { name: "Plan name" })).toBeVisible();
-    await page.evaluate((tag) => {
-      const shell = document.querySelector(tag).shadowRoot.querySelector("matic-map-shell-v4");
-      const body = [...shell.shadowRoot.querySelectorAll("*")].find((element) => element.localName.startsWith("matic-map-workflow-v4"));
-      body.dispatchEvent(new CustomEvent("matic-workspace-intent", {
-        detail: { type: "set-plan-view", view: "run" }, bubbles: true, composed: true,
-      }));
-    }, GALLERY_TAG);
+    const name = gallery.getByRole("textbox", { name: "Plan name" });
+    await expect(name).toBeVisible();
+    await name.evaluate((input) => input.dispatchEvent(new CustomEvent("matic-workspace-intent", {
+      detail: { type: "set-plan-view", view: "run" }, bubbles: true, composed: true,
+    })));
     await expect(gallery.getByRole("dialog", { name: "Discard changes?" })).toBeVisible();
     const state = await snapshot(page);
     expect({ planView: state.planView, dirty: state.planDraft.dirty }).toEqual({ planView: "edit", dirty: true });
@@ -9475,6 +9470,8 @@ test.describe("plan effects", () => {
         await ticks();
         store.replace({ ...store.value, map: initial.map, coherence: "current", workflow: initial.workflow, planView: initial.planView,
           selection: initial.selection, planDraft: initial.planDraft, resources: { ...store.value.resources, plans: initial.resources.plans } });
+        // Entering the plan loads the Plans effects chunk, as on a panel.
+        await ticks();
         run.reloads = 0;
         run.finishRequested = false;
         run.failureRequested = null;

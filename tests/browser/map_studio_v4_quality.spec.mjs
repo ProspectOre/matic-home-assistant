@@ -66,7 +66,7 @@ async function loadQualityModules(page) {
       export { WorkspaceStore } from "./frontend/map-studio-v4/state";
       export { createGalleryState, withGalleryRoomPreview } from "./frontend/map-studio-v4-review/gallery-state";
       export { PreferenceStore, preferencesKey } from "./frontend/map-studio-v4/preferences";
-      export { PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, SHELL_TAG, WORKFLOW_TAG } from "./frontend/map-studio-v4/element-tags";
+      export { PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, PLANS_SPACE_TAG, SHELL_TAG } from "./frontend/map-studio-v4/element-tags";
       export { workspacePoseConnection } from "./tests/browser/workspace_pose_connection.mjs";
       import "./frontend/map-studio-v4/shell";`, resolveDir: process.cwd() },
     bundle: true, format: "esm", write: false,
@@ -682,7 +682,7 @@ for (const kind of ["plan", "area"]) {
   test(`a ${kind} delete dialog stays open through a catalog reload, even a failed one, that does not prove the ${kind} gone`, async ({ page }) => {
     await loadQualityModules(page);
     const result = await page.evaluate(async (kind) => {
-      const { EffectController, WorkspaceStore, createGalleryState, PLAN_TOOLS_TAG, SHELL_TAG, WORKFLOW_TAG } = await import("/quality-modules.js");
+      const { EffectController, WorkspaceStore, createGalleryState, PLAN_TOOLS_TAG, PLANS_SPACE_TAG, SHELL_TAG } = await import("/quality-modules.js");
       const plan = kind === "plan";
       const initial = createGalleryState(plan ? "plans" : "area-review-rebind");
       const store = new WorkspaceStore(initial);
@@ -721,11 +721,11 @@ for (const kind of ["plan", "area"]) {
       const dialogName = plan ? "confirmDeletePlan" : "confirmDeleteArea";
       // A plan's Delete is in the heading's More actions; an
       // area's is in the area review.
-      const launcher = () => shell.shadowRoot.querySelector(plan ? PLAN_TOOLS_TAG : WORKFLOW_TAG)?.shadowRoot
+      const launcher = () => shell.shadowRoot.querySelector(plan ? PLAN_TOOLS_TAG : PLANS_SPACE_TAG)?.shadowRoot
         ?.querySelector(`[data-dialog-launcher="${dialogName}"]`) ?? null;
       const settle = async () => {
         await shell.updateComplete;
-        await shell.shadowRoot.querySelector(WORKFLOW_TAG)?.updateComplete;
+        await shell.shadowRoot.querySelector(PLANS_SPACE_TAG)?.updateComplete;
         await new Promise(requestAnimationFrame);
       };
       for (let frame = 0; frame < 200 && !launcher(); frame += 1) await new Promise(requestAnimationFrame);
@@ -755,7 +755,7 @@ for (const kind of ["plan", "area"]) {
       const failedView = await observe();
       const failed = {
         status: (plan ? store.value.resources.plans : store.value.resources.areas).status,
-        problem: shell.shadowRoot.querySelector(WORKFLOW_TAG)?.shadowRoot?.querySelector(".problem")?.textContent.replace(/\s+/gu, " ").trim() ?? null,
+        problem: shell.shadowRoot.querySelector(PLANS_SPACE_TAG)?.shadowRoot?.querySelector(".problem")?.textContent.replace(/\s+/gu, " ").trim() ?? null,
         ...failedView,
       };
       catalog = plan
@@ -790,7 +790,7 @@ for (const way of ["Escape", "Cancel", "outside"]) {
     : `${way} on a plan delete dialog after a failed reload returns focus to More actions`, async ({ page }) => {
     await loadQualityModules(page);
     await page.evaluate(async () => {
-      const { EffectController, WorkspaceStore, createGalleryState, PLAN_TOOLS_TAG, SHELL_TAG, WORKFLOW_TAG } = await import("/quality-modules.js");
+      const { EffectController, WorkspaceStore, createGalleryState, PLAN_TOOLS_TAG, PLANS_SPACE_TAG, SHELL_TAG } = await import("/quality-modules.js");
       const initial = createGalleryState("plans");
       const store = new WorkspaceStore(initial);
       const gate = { fail: false };
@@ -817,7 +817,7 @@ for (const way of ["Escape", "Cancel", "outside"]) {
       // The host applies the shell's intents, as the real element does.
       shell.addEventListener("matic-workspace-intent", (event) => store.dispatch(event.detail));
       document.body.append(shell);
-      const workflow = () => shell.shadowRoot.querySelector(WORKFLOW_TAG);
+      const workflow = () => shell.shadowRoot.querySelector(PLANS_SPACE_TAG);
       // Delete is in the heading's More actions.
       const launcher = () => shell.shadowRoot.querySelector(PLAN_TOOLS_TAG)?.shadowRoot?.querySelector('[data-dialog-launcher="confirmDeletePlan"]') ?? null;
       for (let frame = 0; frame < 200 && !launcher(); frame += 1) await new Promise(requestAnimationFrame);
@@ -864,7 +864,7 @@ for (const way of ["Escape", "Cancel", "outside"]) {
 test("a catalog a suspended page sets back to idle keeps showing its value and Delete", async ({ page }) => {
   await loadQualityModules(page);
   const result = await page.evaluate(async () => {
-    const { createGalleryState, PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, SHELL_TAG, WORKFLOW_TAG } = await import("/quality-modules.js");
+    const { createGalleryState, PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, PLANS_SPACE_TAG, SHELL_TAG } = await import("/quality-modules.js");
     const initial = createGalleryState("plan-saved-intelligent");
     const shell = document.createElement(SHELL_TAG);
     shell.state = { ...initial, planView: "edit", resources: { ...initial.resources, plans: { ...initial.resources.plans, status: "idle" } } };
@@ -872,7 +872,7 @@ test("a catalog a suspended page sets back to idle keeps showing its value and D
     let view = null;
     for (let frame = 0; frame < 200 && !view; frame += 1) {
       await new Promise(requestAnimationFrame);
-      view = shell.shadowRoot.querySelector(WORKFLOW_TAG);
+      view = shell.shadowRoot.querySelector(PLANS_SPACE_TAG);
     }
     await view?.updateComplete;
     const root = view?.shadowRoot;
@@ -884,7 +884,7 @@ test("a catalog a suspended page sets back to idle keeps showing its value and D
       deleteLauncher: Boolean(tools?.shadowRoot?.querySelector('[data-dialog-launcher="confirmDeletePlan"]')),
     };
   });
-  expect(result, "only an empty load waits (workflow-panel.ts #resource)").toEqual({ loading: null, edit: true, deleteLauncher: true });
+  expect(result, "only an empty load waits (space-view.ts resource)").toEqual({ loading: null, edit: true, deleteLauncher: true });
 });
 
 test("external Area deletion preserves a dirty draft and turns later save into a create", async ({ page }) => {

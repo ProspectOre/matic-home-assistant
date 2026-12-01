@@ -19,7 +19,8 @@ async function loadGallery(page, scenario) {
     document.body.append(gallery);
   }, { tag: GALLERY_TAG, selectedScenario: scenario });
   const gallery = page.locator(GALLERY_TAG);
-  await expect(gallery.locator("matic-map-workflow-v4")).toBeAttached();
+  await expect(gallery.getByRole("heading", { level: 2 })).toBeAttached();
+  await expect(gallery.getByRole("status").filter({ hasText: /^Loading…$/u })).toHaveCount(0);
   return gallery;
 }
 

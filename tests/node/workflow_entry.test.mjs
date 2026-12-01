@@ -16,13 +16,14 @@ const { WorkflowEntry, WorkspaceStore, createGalleryState, resource, RunHistoryR
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // A store watched by WorkflowEntry, whose reads only count; `returnLive` is
-// the live reload a saved map's leave starts.
-const watched = (state, returnLive = async () => {}) => {
+// the live reload a saved map's leave starts, and `effects` loads a space's
+// effects chunk.
+const watched = (state, returnLive = async () => {}, effects = async () => {}) => {
   const store = new WorkspaceStore(state);
   const reads = [];
   const read = (name) => async () => { reads.push(name); };
   const entry = new WorkflowEntry(store, {
-    writes: () => undefined, history: read("history"), runs: read("runs"), plans: read("plans"), areas: read("areas"),
+    writes: () => undefined, effects, history: read("history"), runs: read("runs"), plans: read("plans"), areas: read("areas"),
   }, returnLive);
   store.subscribe((value) => entry.observe(value));
   entry.observe(store.value);
@@ -100,4 +101,26 @@ test("a cleaning history read cut off with none after it leaves the list unread,
   held.shift()();
   await second;
   assert.equal(store.value.resources.runs.status, "ready");
+});
+
+test("every way into a space reads only after its effects chunk loads", async () => {
+  const ready = createGalleryState("ready");
+  const idle = { ...ready, resources: { ...ready.resources, runs: resource("idle", null), plans: resource("idle", null) } };
+  for (const [enter, space, read] of [["open-space", "activity", "runs"], ["openWorkflow", "plans", "plans"], ["open-run", "activity", "runs"]]) {
+    const chunks = [];
+    let release;
+    const { store, reads, entry } = watched(idle, async () => {}, (loading) => {
+      chunks.push(loading);
+      return new Promise((resolve) => { release = resolve; });
+    });
+    const entered = enter === "open-space" ? store.dispatch({ type: "open-space", space })
+      : enter === "open-run" ? store.dispatch({ type: "open-run", runId: "run-1" }) : entry.open("plans");
+    await settle();
+    assert.deepEqual(chunks, [space], enter);
+    assert.deepEqual(reads, [], `${enter}: nothing reads before the chunk`);
+    release();
+    await entered;
+    await settle();
+    assert.deepEqual(reads, [read], enter);
+  }
 });

@@ -145,7 +145,7 @@ test.describe("help", () => {
 
   test("empty Home Map options stays styled when workflow downloads are blocked", async ({ page }) => {
     const workflowRequests = [];
-    await page.route("**/chunks/workflow-panel-*", (route) => {
+    await page.route(/\/chunks\/(?:(?:home|plans|activity)-space|robot-settings)-[^/]+\.js$/u, (route) => {
       workflowRequests.push(route.request().url());
       return route.abort();
     });
@@ -184,7 +184,7 @@ test.describe("help", () => {
     const workflowRequests = [];
     const helpRequests = [];
     page.on("request", (request) => {
-      if (request.url().includes("/chunks/workflow-panel-")) workflowRequests.push(request.url());
+      if (/\/chunks\/(?:(?:home|plans|activity)-space|robot-settings)-/u.test(request.url())) workflowRequests.push(request.url());
       if (request.url().includes("/chunks/map-help-")) helpRequests.push(request.url());
     });
     const gallery = await loadGallery(page, { scenario: "home-unpinned" });

@@ -165,13 +165,13 @@ test("flushes a previous user's pending camera before loading the next user", as
 
 test("history slider previews on input and loads only on settled change, including keyboard", async ({ page }) => {
   const module = await bundledModule(page, "interaction-bounds-workflow.js", `
-    export { MaticMapWorkflowV4 } from "./frontend/map-studio-v4/workflow-panel";
+    export { MaticActivitySpaceV4 } from "./frontend/map-studio-v4/activity-space";
     export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";
   `);
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.evaluate(async (path) => {
     const { createGalleryState } = await import(path);
-    const element = document.createElement("matic-map-workflow-v4");
+    const element = document.createElement("matic-activity-space-v4");
     // The scrubber renders from three saved maps.
     element.state = createGalleryState("history-floors");
     element.addEventListener("matic-workspace-intent", (event) => {
@@ -180,7 +180,7 @@ test("history slider previews on input and loads only on settled change, includi
     window.__historyIntents = [];
     document.body.append(element);
   }, module);
-  const slider = page.locator("matic-map-workflow-v4").locator('input[type="range"]');
+  const slider = page.getByRole("slider", { name: "Map timeline" });
   await expect(slider).toBeVisible();
   await slider.evaluate((input) => {
     input.value = "0";

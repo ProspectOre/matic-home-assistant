@@ -42,7 +42,7 @@ class MaticRunHistoryV4 extends LitElement {
   state: WorkspaceState = initialWorkspaceState();
   localize?: Localize;
   dates?: DateFormat;
-  /** The workflow panel's intent dispatch; keeps the map canvas module out of this chunk. */
+  /** The Activity space's intent dispatch; keeps the map canvas module out of this chunk. */
   emit: (intent: WorkspaceIntent) => void = () => {};
   /** The earlier run whose details are open; one at a time. */
   _open: string | null = null;

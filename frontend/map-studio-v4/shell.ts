@@ -28,7 +28,7 @@ import {
   PLAN_TOOLS_TAG,
   PRECISION_CONTROLS_TAG,
   SHELL_TAG,
-  WORKFLOW_TAG,
+  SPACE_TAGS,
 } from "./element-tags";
 
 import { LazyChunk, chunkStatus, reloadInto, takeResume, type ChunkStatus, type ChunkStatusCopy } from "./lazy-chunk";
@@ -67,6 +67,7 @@ import { homeRetry, liveMapFailed } from "./home-retry";
 import type { RendererModuleStatus } from "./renderer-controller";
 
 import { needsDraftConfirmation } from "./draft-navigation";
+import { spaceOf, type Space } from "./spaces";
 import {
   canShowLiveMap,
   deleteSubject,
@@ -81,7 +82,7 @@ import {
 import type { DialogPresentation } from "./dialog-copy";
 import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, shouldToast, statusCopy, type StatusPresentation } from "./shell-presentation";
 
-type LoadedWorkflowModule = typeof import("./workflow-panel") & typeof import("./workflow-actions");
+type SpaceModule = typeof import("./space-shell");
 
 const DRAW_OVERLAY_STATUS_COPY: ChunkStatusCopy = {
   loading: { key: "v4_draw_overlay_loading", fallback: "Loading map drawing…" },
@@ -94,7 +95,8 @@ const AREA_PREVIEW_STATUS_COPY: ChunkStatusCopy = {
 
 const mapCanvasTag = unsafeStatic(MAP_CANVAS_TAG);
 const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
-const workflowTag = unsafeStatic(WORKFLOW_TAG);
+// The open workflow's chunk and element: its space's, or robot settings' from any space.
+const chunkOf = (state: WorkspaceState): Space | "robot" => state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state);
 
 // The notice rule: glyph per tone, and how long each toast stays.
 const NOTICE_ICONS: Readonly<Record<NoticeTone, string>> = {
@@ -186,12 +188,14 @@ export class MaticMapShellV4 extends LitElement {
   protected _toast: WorkspaceNotice | null = null;
   // The room the Change this clean controls act on; "" follows the robot.
   protected _queueRoom = "";
-  // A chunk loads when the first view that needs it opens: the workflow views
-  // with any workflow, the outline editor with Draw. The shell builds the
-  // editor and hands it to the canvas, so the sheet is the one place a failure
-  // of either, building included, is said.
-  readonly #views = new LazyChunk(this, () => this.#workflowModule());
-  readonly #planViews = new LazyChunk(this, () => import("./plan-views"));
+  // A chunk loads when the first view that needs it opens: a space's with its
+  // first workflow (Home's with a shortcut or a queue too), the outline editor
+  // with Draw. The shell builds the editor and hands it to the canvas, so the
+  // sheet is the one place a failure of either, building included, is said.
+  readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
+  readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
+  readonly #activity = new LazyChunk(this, () => this.#space(import("./activity-space")));
+  readonly #robot = new LazyChunk(this, () => this.#space(import("./robot-settings")));
   readonly #candidates = new LazyChunk(this, async () => {
     const module = await import("./room-candidates");
     const root = this.renderRoot as ShadowRoot;
@@ -255,19 +259,19 @@ export class MaticMapShellV4 extends LitElement {
     if (picker) { picker.focus(); this.#candidateFocusPending = false; }
   }
 
-  // Workflow views bring their shell and form rules. The independent Map
+  readonly #views = (state = this.state): LazyChunk<SpaceModule> =>
+    ({ home: this.#home, plans: this.#plans, activity: this.#activity, robot: this.#robot })[chunkOf(state)];
+
+  // The first space brings the workflow and form rules. The independent Map
   // options module renders its own menu and shared switch rules.
-  async #workflowModule(): Promise<LoadedWorkflowModule> {
-    const [views, actions] = await Promise.all([
-      import("./workflow-panel"),
-      import("./workflow-actions"),
-    ]);
+  async #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
+    const space = await loading;
     if (!this.#workflowStyled) {
       this.#workflowStyled = true;
-      adoptStyles(this.renderRoot as ShadowRoot, [...shellStyles, views.shellWorkflowStyles, views.formControls,
+      adoptStyles(this.renderRoot as ShadowRoot, [...shellStyles, space.shellWorkflowStyles, space.formControls,
         ...(this.#candidates.value ? [this.#candidates.value.roomCandidateStyles] : [])]);
     }
-    return { ...views, ...actions };
+    return space;
   }
 
   // Full map asks the browser for full screen
@@ -579,7 +583,7 @@ export class MaticMapShellV4 extends LitElement {
           if (state.workflow === "none") return this.#focusHomeLauncher();
           if (previous.workflow !== "plan" && previous.workflow !== "draw" && previous.workflow !== "areaReview") return this.#focusPanel();
           requestAnimationFrame(() => {
-            if (!this.#views.value?.focusPlanTarget(previous, state, this.renderRoot, isVisible)) this.#focusPanel();
+            if (!this.#plans.value?.focusPlanTarget(previous, state, this.renderRoot, isVisible)) this.#focusPanel();
           });
         });
       }
@@ -704,12 +708,9 @@ export class MaticMapShellV4 extends LitElement {
 
   // The worst of the chunks `workflow` needs, each requested as it opens.
   #tools(workflow: Workflow): ChunkStatus {
-    this.#views.request();
-    const statuses = [this.#views.status];
-    if (workflow === "plans" || workflow === "plan") {
-      this.#planViews.request();
-      statuses.push(this.#planViews.status);
-    }
+    const views = this.#views();
+    views.request();
+    const statuses = [views.status];
     if (workflow === "draw") {
       this.#outline.request();
       this.#drawTools.request();
@@ -805,7 +806,7 @@ export class MaticMapShellV4 extends LitElement {
   // Every dialog but Discard changes? comes from the views, which confirm it.
   #confirmDialog(presentation: DialogPresentation): void {
     if (presentation.action === "discard") this.#discardAndContinue();
-    else this.#views.value?.confirmDialog(this.state, presentation.action, this.#intent, (action) => this.#dispatchAction(action));
+    else this.#views().value?.confirmDialog(this.state, presentation.action, this.#intent, (action) => this.#dispatchAction(action));
   }
 
   // ---- Bottom sheet -------------------------------------------------------
@@ -888,13 +889,13 @@ export class MaticMapShellV4 extends LitElement {
     const before = this.state;
     if (before.workflow !== "rooms" || intent?.type !== "toggle-room") return;
     setTimeout(() => {
-      const text = this.#views.value?.roomTapAnnouncement(this.#t, before, this.state, intent.roomId);
+      const text = this.#home.value?.roomTapAnnouncement(this.#t, before, this.state, intent.roomId);
       if (text) this.#announce("_polite", text);
     });
   };
 
   #captureDialogLauncher(event: Event): void {
-    const launcher = this.#views.value?.dialogLauncher(event, this.state, this.#intent);
+    const launcher = this.#views().value?.dialogLauncher(event, this.state, this.#intent);
     if (launcher) this.#dialogLauncher = launcher;
   }
 
@@ -904,7 +905,7 @@ export class MaticMapShellV4 extends LitElement {
     if (!state.dialog) return null;
     return this.#dialogLauncher?.isConnected && this.#dialogLauncher.hasAttribute("data-dialog-launcher")
       ? this.#dialogLauncher
-      : this.#views.value?.dialogReturnTarget(state, this.renderRoot) ?? this.#dialogLauncherFor(state.dialog);
+      : this.#views(state).value?.dialogReturnTarget(state, this.renderRoot) ?? this.#dialogLauncherFor(state.dialog);
   }
 
   #dialogLauncherFor(dialog: NonNullable<WorkspaceState["dialog"]>): HTMLElement | null {
@@ -913,7 +914,7 @@ export class MaticMapShellV4 extends LitElement {
       const launcher = tools?.shadowRoot?.querySelector<HTMLElement>(`[data-dialog-launcher="${dialog}"]`);
       if (launcher) return launcher;
     }
-    const workflow = this.renderRoot.querySelector<HTMLElement>(WORKFLOW_TAG);
+    const workflow = this.renderRoot.querySelector<HTMLElement>(SPACE_TAGS[chunkOf(this.state)]);
     return workflow?.shadowRoot?.querySelector<HTMLElement>(
       `[data-dialog-launcher="${dialog}"]`,
     ) ?? null;
@@ -971,7 +972,7 @@ export class MaticMapShellV4 extends LitElement {
     const label = action.labelKey ? this.#t(action.labelKey, action.label, action.labelPlaceholders) : action.label;
     const reason = !action.enabled && action.reason
       ? (action.reasonKey
-        ? this.#views.value?.actionReason(this.#t, action, reasonId === "primary-reason", this.#intent)
+        ? this.#views().value?.actionReason(this.#t, action, reasonId === "primary-reason", this.#intent)
           ?? this.#t(action.reasonKey, action.reason, action.reasonPlaceholders)
         : action.reason)
       : null;
@@ -998,7 +999,7 @@ export class MaticMapShellV4 extends LitElement {
   #actionBar(state: WorkspaceState, primary: PrimaryAction | NoButtonAction | null, secondary: PrimaryAction | null) {
     // The rooms in run order, then the dock.
     const summary = primary?.enabled && state.workflow === "rooms" && primary.id === "clean-rooms"
-      ? this.#views.value?.roomsSummary(this.#t, state) ?? ""
+      ? this.#home.value?.roomsSummary(this.#t, state) ?? ""
       : "";
     const editing = state.workflow === "plan" && state.planView === "edit";
     // Draw pairs Cancel with its primary too, unless Stop holds the bar's
@@ -1013,7 +1014,7 @@ export class MaticMapShellV4 extends LitElement {
     return html`
       <div class=${editing || drawing || reviewing ? "action-bar paired" : "action-bar"}>
         ${summary ? html`<p class="action-summary">${summary}</p>` : nothing}
-        ${editing ? this.#views.value?.planCancel(state, primary, this.#t, leave) : drawing ? this.#views.value?.drawCancel(state, this.#t, leave) : nothing}
+        ${editing ? this.#plans.value?.planCancel(state, primary, this.#t, leave) : drawing ? this.#plans.value?.drawCancel(state, this.#t, leave) : nothing}
         ${reviewing ? second : nothing}
         ${primary ? this.#actionButton(primary, "ms-btn ms-btn--block ms-btn--lg ms-btn--primary", "primary-reason") : nothing}
         ${reviewing ? nothing : second}
@@ -1096,7 +1097,7 @@ export class MaticMapShellV4 extends LitElement {
         ? this.#queueLoading() : nothing;
     }
     if (!state.map.available && state.resources.plans.status !== "error") return this.#queueHeld();
-    const render = this.#views.value?.queueControls;
+    const render = this.#home.value?.queueControls;
     if (render) {
       if (plansReady && state.queueControllerStatus !== "ready") {
         if (state.queueControllerStatus === "error") return this.#queueLoading(chunkStatus("failed", this.localize, this.#retry));
@@ -1109,10 +1110,10 @@ export class MaticMapShellV4 extends LitElement {
         setRoom: (roomId) => { this._queueRoom = roomId; }, currentState: () => this.state,
         dispatch: (action) => this.#dispatchAction(action), retry: this.#retry });
     }
-    if (this.#views.status === "failed") {
-      return chunkStatus(this.#views.status, this.localize, this.#retry);
+    if (this.#home.status === "failed") {
+      return chunkStatus(this.#home.status, this.localize, this.#retry);
     }
-    if (this.#views.status === "idle") this.#views.request();
+    if (this.#home.status === "idle") this.#home.request();
     return this.#queueLoading();
   }
 
@@ -1225,8 +1226,8 @@ export class MaticMapShellV4 extends LitElement {
     if (owner !== this.#shortcutsOwner || !pins.length) this.#editingHomeShortcuts = false;
     this.#shortcutsOwner = owner;
     if (status !== "error" && !pins.length) return nothing;
-    this.#views.request();
-    return this.#views.value?.homeShortcuts({
+    this.#home.request();
+    return this.#home.value?.homeShortcuts({
       state,
       t: this.#t,
       held,
@@ -1263,7 +1264,8 @@ export class MaticMapShellV4 extends LitElement {
         ? nothing
         : chunkStatus(tools, this.localize, this.#retry, this.#workflowStatusCopy(state.workflow));
     }
-    return html`<${workflowTag}
+    const tag = unsafeStatic(SPACE_TAGS[chunkOf(state)]);
+    return html`<${tag}
       .state=${state}
       .backend=${this.backend}
       .localize=${this.localize}
@@ -1271,7 +1273,7 @@ export class MaticMapShellV4 extends LitElement {
       .retry=${this.#retry}
       .narrow=${narrow}
       @matic-workspace-intent=${this.#captureDialogLauncher}
-    ></${workflowTag}>`;
+    ></${tag}>`;
   }
 
   // The heading and notice slot sit outside the scroller, so they stay put
@@ -1315,8 +1317,8 @@ export class MaticMapShellV4 extends LitElement {
       <div class="panel-top">
         <div class="panel-heading">
           ${this.#back(state, false)}
-          <h2 id="workspace-title" tabindex="-1">${(plan && this.#views.value?.planTitle(state, title, this.#t)) || (state.workflow === "areaReview" && state.areaDraft.id !== null ? html`<bdi>${title}</bdi>` : title)}</h2>
-          ${plan ? this.#views.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
+          <h2 id="workspace-title" tabindex="-1">${(plan && this.#plans.value?.planTitle(state, title, this.#t)) || (state.workflow === "areaReview" && state.areaDraft.id !== null ? html`<bdi>${title}</bdi>` : title)}</h2>
+          ${plan ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
         </div>
         ${state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
@@ -1350,7 +1352,7 @@ export class MaticMapShellV4 extends LitElement {
 
   #sheetStatus(state: WorkspaceState, status: StatusPresentation): string {
     const workflow = this.#workflowCopy(state);
-    const line = (state.workflow === "rooms" ? this.#views.value?.roomsGripLine(this.#t, state) : null) ?? workflow.title;
+    const line = (state.workflow === "rooms" ? this.#home.value?.roomsGripLine(this.#t, state) : null) ?? workflow.title;
     // With the body open the h2 already names the workflow, so the grip line
     // carries the robot instead of repeating the title directly above it.
     if (this.#sheet.detent !== "peek" && this.#homeSmartStopSummary(state)) {
@@ -1366,7 +1368,7 @@ export class MaticMapShellV4 extends LitElement {
 
   #workflowCopy(state: WorkspaceState): { readonly title: string; readonly description: string } {
     if (state.workflow === "none") return homeWorkflowCopy(state, this.localize);
-    const copy = this.#views.value?.workflowCopy(state, this.localize);
+    const copy = this.#views(state).value?.workflowCopy(state, this.localize);
     if (copy) return copy;
     const title = state.workflow === "plan"
       ? state.planView === "run" ? state.planDraft.name
@@ -1402,7 +1404,7 @@ export class MaticMapShellV4 extends LitElement {
     const roomEstimate = status.estimate ? html`<small class="room-estimate ms-meta">${status.estimate}</small>` : nothing;
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
-      ?? this.#views.value?.selectPrimaryAction(state)
+      ?? this.#views(state).value?.selectPrimaryAction(state)
       ?? { id: "workflow-loading", enabled: false };
     const drawOverlayReady = !state.map.available || this.#drawOverlayStatus === "ready";
     const primary: typeof selectedPrimary = !drawOverlayReady && (selectedPrimary.id === "review-area" || selectedPrimary.id === "save-area")
@@ -1427,7 +1429,7 @@ export class MaticMapShellV4 extends LitElement {
       && (state.coherence === "verifying" || state.coherence === "booting");
     // The one Draw hint, above the sheet's tool rows so it reads at peek. The
     // sheet grows upwards, so its arrival with the views chunk moves no tool.
-    const sheetHint = narrow && state.workflow === "draw" && this.#views.value?.drawHint(this.#t, state);
+    const sheetHint = narrow && state.workflow === "draw" && this.#plans.value?.drawHint(this.#t, state);
     const canToggleWorkspace = state.fullMap || (
       state.host.administrator && state.host.robotCount > 0 && state.map.available
     );
@@ -1450,7 +1452,7 @@ export class MaticMapShellV4 extends LitElement {
       cancelLabel: this.#t("v4_keep_area_editing", "Keep editing"),
       confirmLabel: this.#t("v4_discard", "Discard"),
       action: "discard",
-    } : state.dialog === null ? undefined : this.#views.value?.dialogCopy(state.dialog, state, this.localize);
+    } : state.dialog === null ? undefined : this.#views(state).value?.dialogCopy(state.dialog, state, this.localize);
     // Discard changes? offers the save the primary would make, and holds every
     // button while that save is in flight.
     const busy = discard && (state.command === "pending" || this.#dialogSave !== null);
@@ -1460,7 +1462,7 @@ export class MaticMapShellV4 extends LitElement {
     const help = !this._helpOpen ? null : this.#mapHelpView.value
       ? this.#mapHelpView.value.renderMapHelp({ state, coarse: window.matchMedia("(any-pointer: coarse)").matches, t: this.#t, close: () => this.#closeHelp(true) })
       : chunkStatus(this.#mapHelpView.status, this.localize, this.#retry);
-    const drawReady = this.#views.status === "ready" && this.#outline.status === "ready"
+    const drawReady = this.#plans.status === "ready" && this.#outline.status === "ready"
       && this.#drawTools.status === "ready"
       && (!state.map.available || this.#drawOverlayStatus === "ready");
     const precisionOpen = drawReady && state.precisionOpen && state.workflow === "draw";
@@ -1553,7 +1555,7 @@ export class MaticMapShellV4 extends LitElement {
                 ?data-short=${compact && fullSheet}
                 ?data-sheet-full=${fullSheet}
                 .help=${help}
-                .recipes=${state.workflow === "draw" ? this.#views.value?.drawRecipes(this.#t) ?? null : null}
+                .recipes=${state.workflow === "draw" ? this.#plans.value?.drawRecipes(this.#t) ?? null : null}
               >${this.#floorSwitcher(state)}
                 ${fullSheet ? html`
                   <button class="sheet-scrim" slot="scrim" data-map-control type="button"

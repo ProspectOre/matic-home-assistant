@@ -11,7 +11,12 @@ const suffix = buildToken === "dev" ? "" : `-${buildToken}`;
 // shadowed by an older constructor already present in the page registry.
 export const MAP_CANVAS_TAG = `matic-map-canvas-v4${suffix}`;
 export const PRECISION_CONTROLS_TAG = `matic-precision-controls-v4${suffix}`;
-export const WORKFLOW_TAG = `matic-map-workflow-v4${suffix}`;
+// One element per space, and robot settings, each in its own lazy chunk.
+export const HOME_SPACE_TAG = `matic-home-space-v4${suffix}`;
+export const PLANS_SPACE_TAG = `matic-plans-space-v4${suffix}`;
+export const ACTIVITY_SPACE_TAG = `matic-activity-space-v4${suffix}`;
+export const ROBOT_SETTINGS_TAG = `matic-robot-settings-v4${suffix}`;
+export const SPACE_TAGS = { home: HOME_SPACE_TAG, plans: PLANS_SPACE_TAG, activity: ACTIVITY_SPACE_TAG, robot: ROBOT_SETTINGS_TAG } as const;
 export const PLAN_TOOLS_TAG = `matic-map-plan-tools-v4${suffix}`;
 export const PLAN_VIEWS_TAG = `matic-map-plan-views-v4${suffix}`;
 export const ROOMS_VIEW_TAG = `matic-map-rooms-v4${suffix}`;

@@ -127,10 +127,10 @@ test("Map Studio loads exactly its startup graph within budget and no legacy edi
 test("first-map capture includes a script request still in flight at the marker", async ({ page }) => {
   await page.goto("/");
   const fixture = await installPanelFixture(page, { moduleSource: "packaged" });
-  const workflowPanel = readdirSync(join(COMPONENT_ASSETS, "map_studio_v4", "chunks"))
-    .find((name) => /^workflow-panel-[^/]+\.js$/u.test(name));
-  expect(workflowPanel).toBeTruthy();
-  const heldPath = `/map_studio_v4/chunks/${workflowPanel}`;
+  const heldChunk = readdirSync(join(COMPONENT_ASSETS, "map_studio_v4", "chunks"))
+    .find((name) => /^plans-space-[^/]+\.js$/u.test(name));
+  expect(heldChunk).toBeTruthy();
+  const heldPath = `/map_studio_v4/chunks/${heldChunk}`;
   let releaseHeldResponse;
   let markHeldStarted;
   const heldStarted = new Promise((resolve) => { markHeldStarted = resolve; });
@@ -241,8 +241,8 @@ test("cleaning startup keeps Stop in the first-map budget and loads queue contro
   ]);
   const loadedPaths = await page.evaluate(() => performance.getEntriesByType("resource")
     .map(({ name }) => new URL(name).pathname));
-  expect(loadedPaths.some((path) => /\/chunks\/workflow-panel-[^/]+\.js$/u.test(path))).toBe(true);
-  expect(loadedPaths.filter((path) => /\/chunks\/workflow-panel-[^/]+\.js$/u.test(path))).toHaveLength(1);
+  expect(loadedPaths.some((path) => /\/chunks\/home-space-[^/]+\.js$/u.test(path))).toBe(true);
+  expect(loadedPaths.filter((path) => /\/chunks\/home-space-[^/]+\.js$/u.test(path))).toHaveLength(1);
 });
 
 test("a cold unavailable scene keeps Stop available and recovers queue controls when the map arrives", async ({ page }) => {
@@ -450,7 +450,7 @@ test("a connection replacement keeps the sent queue operation fenced across cont
 test("a no-map queue fallback waits two seconds without loading workflows, then loads queue controls after map admission", async ({ page }) => {
   let queueModuleRequests = 0;
   page.on("request", (request) => {
-    if (/\/chunks\/workflow-panel-[^/]+\.js$/u.test(request.url())) queueModuleRequests += 1;
+    if (/\/chunks\/home-space-[^/]+\.js$/u.test(request.url())) queueModuleRequests += 1;
   });
   await page.goto("/");
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", initialPlanCatalog: QUEUE_CATALOG,
@@ -527,7 +527,7 @@ test("a no-map queue fallback waits two seconds without loading workflows, then 
     firstFrameBytes, staticGraphBytes, budget: STARTUP_BUDGET_BYTES, firstFramePaths,
     observedAfterMapBytes, observedAfterMapPaths, optionalBytes, optionalPaths, queueModuleRequests,
   }));
-  expect(allAssetPaths.some((path) => /\/chunks\/workflow-panel-[^/]+\.js$/u.test(path))).toBe(true);
+  expect(allAssetPaths.some((path) => /\/chunks\/home-space-[^/]+\.js$/u.test(path))).toBe(true);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
 });
 
@@ -591,7 +591,7 @@ test("queue module failure keeps Stop available and explicit retry restores the 
   let moduleAttempts = 0;
   let releaseModule;
   const pendingModule = new Promise((resolve) => { releaseModule = resolve; });
-  await page.route("**/map_studio_v4/chunks/workflow-panel-*.js", async (route) => {
+  await page.route("**/map_studio_v4/chunks/home-space-*.js", async (route) => {
     moduleAttempts += 1;
     if (moduleAttempts === 1) {
       await pendingModule;
@@ -920,9 +920,9 @@ test("a failed area module waits for explicit retry", async ({ page }) => {
   expect(new Set(await page.evaluate(() => window.__panelFixture.areaRequests.map(({ method }) => method)))).toEqual(new Set(["GET"]));
 });
 
-test("plan views load on demand and recover from a failed module", async ({ page }) => {
+test("the Plans space loads on demand and recovers from a failed module", async ({ page }) => {
   let moduleAttempts = 0;
-  await page.route("**/map_studio_v4/chunks/plan-views-*.js", async (route) => {
+  await page.route("**/map_studio_v4/chunks/plans-space-*.js", async (route) => {
     moduleAttempts += 1;
     if (moduleAttempts === 1) await route.abort();
     else await route.continue();

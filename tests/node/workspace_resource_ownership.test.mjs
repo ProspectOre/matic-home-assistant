@@ -33,6 +33,7 @@ const { outputFiles } = await build({
       import { resource, isAbort, problemCode } from "./resource-state";
       export const previewHelpers = { notice, entryFloorKey, entryMissionKey, admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion, resource, isAbort, problemCode };
       export { CatalogResources } from "./catalog-resources";
+      export { PlansEffects } from "./plans-effects";
       export { SpatialScene } from "./spatial-scene";
       export { SpatialPose } from "./spatial-pose";
       export { SpatialHistory } from "./spatial-history";
@@ -55,7 +56,7 @@ const { outputFiles } = await build({
   target: "es2022",
 });
 const {
-  CatalogResources, SpatialScene, SpatialPose, SpatialHistory, SpatialResources,
+  CatalogResources, PlansEffects, SpatialScene, SpatialPose, SpatialHistory, SpatialResources,
   RoomPreviewController, HomePinResources, RunHistoryResources, previewHelpers,
   WorkspaceStore, CoherenceMachine, ResourceRequests, BackendError,
   entryFloorKey, entryMissionKey,
@@ -100,16 +101,20 @@ const fixture = () => {
 };
 const catalogOwner = (f, read, overrides = {}) => {
   const admissions = [];
-  const owner = new CatalogResources(f.store, { catalog: read }, f.coherence, f.requests, {
+  const owner = new CatalogResources(f.store, { catalog: read }, f.requests, {
     ...f.callbacks,
     recoveryPending: () => false,
     ownsLiveScene: () => false, sceneRevision: () => {},
     admitSpatial: (...args) => admissions.push(args),
-    syncWorkspace() {}, clearPrivate() {}, resumePins() {},
+    syncWorkspace() {}, clearPrivate() {}, loadPlans() {},
     ...overrides,
   });
   return { owner, admissions };
 };
+// The saved plans' and areas' reads, the Plans space's effects chunk.
+const plansOwner = (f, backend, overrides = {}) => new PlansEffects(f.store, backend, f.coherence, f.requests, {
+  ...f.callbacks, resumePins() {}, ...overrides,
+});
 const sceneOwner = (f, read, overrides = {}) => new SpatialScene(
   f.store, { scene: read }, f.coherence, f.requests, {
     ...f.callbacks, admitted() {}, replacementFinished() {}, recovered() {}, failed() {},
@@ -358,19 +363,11 @@ test("home shortcut reads retain area catalogs only for actual area pins", async
 test("catalog area reads wait for an area workflow or an area pin", async () => {
   const f = fixture();
   let areaReads = 0;
-  const owner = new CatalogResources(f.store, {
+  const owner = plansOwner(f, {
     areas: async () => {
       areaReads += 1;
       return { sceneUrl: f.entry.sceneUrl, areas: [], selectedArea: null };
     },
-  }, f.coherence, f.requests, {
-    ...f.callbacks,
-    recoveryPending: () => false,
-    ownsLiveScene: () => false, sceneRevision: () => {},
-    admitSpatial() {},
-    syncWorkspace() {},
-    clearPrivate() {},
-    resumePins() {},
   });
   f.store.replace({ ...f.store.value, homePins: { status: "ready", pins: [{ kind: "plan", id: "plan-1" }] } });
   owner.resumeAreas();
@@ -393,7 +390,7 @@ test("a held plan-module import retries for the new user and drops the retired e
     constructor(store) { this.store = store; }
     async loadPlans() { loads.push(this.store.value.owner.userKey); return null; }
   }
-  const { owner } = catalogOwner(f, async () => [], {
+  const owner = plansOwner(f, {}, {
     loadPlanResources: () => ++imports === 1 ? held.promise : Promise.resolve({ PlanCatalogResources: PlanModule }),
   });
   f.store.replace({ ...f.store.value, owner: { entryKey: "robot-a", userKey: "user-a" } });
@@ -414,7 +411,7 @@ test("plan-module import failure reports readback failure once and permits expli
   let imports = 0;
   let reported = 0;
   class PlanModule { async loadPlans() { return null; } }
-  const { owner } = catalogOwner(f, async () => [], {
+  const owner = plansOwner(f, {}, {
     loadPlanResources: () => ++imports === 1
       ? Promise.reject(new Error("chunk unavailable")) : Promise.resolve({ PlanCatalogResources: PlanModule }),
   });
@@ -433,7 +430,7 @@ test("a plan-module rejection after page suspension does not publish a stale rea
   const held = deferred();
   let active = true;
   let reported = 0;
-  const { owner } = catalogOwner(f, async () => [], {
+  const owner = plansOwner(f, {}, {
     pageActive: () => active,
     loadPlanResources: () => held.promise,
   });

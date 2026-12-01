@@ -1,6 +1,8 @@
+import { html, nothing } from "lit";
 import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-contracts";
-import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceState } from "./contracts";
+import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceIntent, type WorkspaceState } from "./contracts";
 import { translate } from "./localize";
+import type { Translate } from "./plan-copy";
 import {
   admittedManualRoomPreview,
   canEditCoordinates,
@@ -210,4 +212,26 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };
     case "none": return { title: "", description: "" };
   }
+};
+
+// A translated sentence with the room it names isolated in <bdi>.
+const named = (t: Translate, key: string, fallback: string, values?: Readonly<Record<string, string | number>>) => {
+  const room = values?.room;
+  if (room === undefined) return t(key, fallback, values);
+  const [before, after] = t(key, fallback, { ...values, room: "\u0000" }).split("\u0000");
+  return html`${before}<bdi>${room}</bdi>${after}`;
+};
+
+/**
+ * A disabled action's reason, and in the action bar the link that opens the
+ * room it names. The HUD's reason is visually hidden, so a link
+ * there would be a focus stop no one sees.
+ */
+export const actionReason = (t: Translate, action: PrimaryAction, link: boolean, emit: (intent: WorkspaceIntent) => void) => {
+  const jump = link ? action.jump : undefined;
+  return html`${named(t, action.reasonKey ?? "", action.reason ?? "", action.reasonPlaceholders)}${jump ? html` <button
+    class="ms-btn action-jump"
+    type="button"
+    @click=${() => emit({ type: "set-plan-view", view: "edit", roomId: jump.roomId })}
+  >${named(t, jump.labelKey, jump.label, jump.labelPlaceholders)}</button>` : nothing}`;
 };

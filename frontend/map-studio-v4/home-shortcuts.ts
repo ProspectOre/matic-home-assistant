@@ -4,10 +4,9 @@ import { icon, iconCleaning, iconDone, iconMoveDown, iconMoveUp, iconMenu, iconD
 import type { SavedArea, SavedPlan } from "./backend-contracts";
 import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { areaSelection, draftForPlan } from "./state";
-import { selectPrimaryAction } from "./workflow-actions";
+import { actionReason, selectPrimaryAction } from "./workflow-actions";
 import { dueLines, planRowLine2, type Translate } from "./plan-copy";
 import { settingLabel } from "./plan-cadence";
-import { actionReason } from "./plan-heading";
 
 /**
  * Home shortcuts (owner, 2026-10-13): a saved plan or custom area the user
