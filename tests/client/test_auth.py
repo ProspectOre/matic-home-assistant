@@ -11,6 +11,7 @@ from custom_components.matic_robot.client.auth import (
     AUTHORIZATION_KEY,
     BEARER_PREFIX,
     HermesCredential,
+    hermes_app_id,
     is_valid_hermes_user_id,
     new_hermes_user_id,
 )
@@ -20,6 +21,8 @@ from custom_components.matic_robot.client.proto.hermes_auth_pb2 import (
 )
 
 USER_ID = "40dd38c5-0492-49de-b333-41f16f67471e"
+# Robots in report #607 append "-" and eight hex characters to the requested UUID.
+SUFFIXED_USER_ID = f"{USER_ID}-1a2b3c4d"
 
 
 def _user_wire(user_id: str = USER_ID) -> bytes:
@@ -74,3 +77,52 @@ def test_new_user_id_is_canonical_uuid_v4() -> None:
     assert UUID(user_id).version == 4
     assert is_valid_hermes_user_id(user_id)
     assert not is_valid_hermes_user_id("home-assistant")
+
+
+def test_suffixed_user_identity_keeps_the_requested_uuid_as_app_id() -> None:
+    credential = HermesCredential(b"synthetic-token", _user_wire(SUFFIXED_USER_ID))
+
+    assert credential.issued_user_id == SUFFIXED_USER_ID
+    assert credential.app_id == USER_ID
+    # The bearer carries the issued user bytes unchanged.
+    assert credential.user == _user_wire(SUFFIXED_USER_ID)
+    assert HermesCredential.from_storage(credential.to_storage()) == credential
+
+
+def test_a_plain_issued_user_identity_is_its_own_app_id() -> None:
+    credential = HermesCredential(b"synthetic-token", _user_wire())
+
+    assert credential.issued_user_id == USER_ID
+    assert credential.app_id == USER_ID
+
+
+def test_import_accepts_a_reply_with_the_user_name_field() -> None:
+    token = BotToken(hashed_token=b"synthetic-token", user=_user_wire(SUFFIXED_USER_ID))
+    name = b"brave-otter"
+    # Field 3 holds the name the Matic app lists the user under.
+    reply = token.SerializeToString() + b"\x1a" + bytes([len(name)]) + name
+
+    credential = HermesCredential.from_storage(b64encode(reply).decode("ascii"))
+
+    assert credential.user == _user_wire(SUFFIXED_USER_ID)
+    assert credential.to_storage() == b64encode(token.SerializeToString()).decode()
+    assert HermesCredential.from_bytes(reply) == credential
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        f"{USER_ID}-",
+        f"{USER_ID}-1234567",
+        f"{USER_ID}-123456789",
+        f"{USER_ID}-1234567g",
+        f"{USER_ID}-1a 2b",
+        f"{USER_ID}-1a-2b",
+        "40dd38c5-0492-19de-b333-41f16f67471e-1a2b3c4d",
+        "brave-otter",
+    ],
+)
+def test_other_user_identities_are_still_rejected(value: str) -> None:
+    assert hermes_app_id(value) is None
+    with pytest.raises(ValueError, match="invalid user identity"):
+        HermesCredential(b"synthetic-token", _user_wire(value))

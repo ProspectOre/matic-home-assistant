@@ -38,7 +38,7 @@ from custom_components.matic_robot.const import (
 )
 
 from .hermes_sim import RunningSimulator, SimulatedRobot
-from .sim_pairing import ADDRESS, PairingWindow
+from .sim_pairing import ADDRESS, PairingWindow, issue_token, user_data_app_ids
 
 # A paired entry loads at once; its empty reads do not wait out the timeout.
 pytestmark = pytest.mark.usefixtures("fast_empty_reads")
@@ -244,6 +244,68 @@ async def test_without_an_adapter_a_pairing_from_elsewhere_is_checked_live(
     assert CONF_BLUETOOTH_ADDRESS not in entry.data
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
+    await _unload(hass)
+
+
+SUFFIX = "-1a2b3c4d"
+NAME = b"brave-otter"
+
+
+async def test_newer_firmware_pairs_with_a_suffixed_user(
+    hass: HomeAssistant,
+    simulator: RunningSimulator,
+    robot: SimulatedRobot,
+    window: PairingWindow,
+) -> None:
+    # Issue users the way the robots in report #607 do.
+    window.issued_user_suffix, window.issued_user_name = SUFFIX, NAME
+    flow_id = await _code_form(hass, simulator, window)
+
+    created = await _answer(hass, flow_id, {"passkey": CODE})
+
+    assert created["type"] is FlowResultType.CREATE_ENTRY
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    credential = HermesCredential.from_storage(entry.data[CONF_HERMES_CREDENTIAL])
+    (requested,) = window.user_ids
+    # The entry keeps the user as issued, and the robot accepts it.
+    assert credential.issued_user_id == requested + SUFFIX
+    assert robot.credentials == {credential.bearer_header()}
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    # Each session identifies the app by the UUID it asked for.
+    assert user_data_app_ids(robot)
+    assert set(user_data_app_ids(robot)) == {requested}
+    await _unload(hass)
+
+
+async def test_a_pasted_reply_from_newer_firmware_is_checked_live(
+    hass: HomeAssistant,
+    simulator: RunningSimulator,
+    robot: SimulatedRobot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        config_flow, "async_has_local_bluetooth_adapter", lambda _: False
+    )
+    requested = str(uuid4())
+    # The token characteristic's reply, pasted as the community tool reads it.
+    reply = issue_token(robot, requested, suffix=SUFFIX, name=NAME)
+    flow_id = await _discover(hass, simulator)
+    await _answer(hass, flow_id, {})
+    await _answer(hass, flow_id, {config_flow.CONF_IMPORT_CREDENTIAL: True})
+
+    created = await _answer(
+        hass, flow_id, {CONF_HERMES_CREDENTIAL: b64encode(reply).decode()}
+    )
+
+    assert created["type"] is FlowResultType.CREATE_ENTRY
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    # The name field is dropped; the robot accepts what is stored.
+    assert robot.credentials == {f"Bearer: {entry.data[CONF_HERMES_CREDENTIAL]}"}
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert user_data_app_ids(robot)
+    assert set(user_data_app_ids(robot)) == {requested}
     await _unload(hass)
 
 
