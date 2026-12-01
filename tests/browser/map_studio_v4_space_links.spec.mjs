@@ -1,0 +1,211 @@
+import { expect, test } from "@playwright/test";
+
+import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+
+// A link into the panel (space-link.ts): #home, #plans/{id}, #activity/{run
+// id} or #room/{id}, which Repairs and the device page open. It opens its
+// place once, leaves the address, and lands an unknown id on its space's root
+// without a notice. The review stage's #w=…&h=…&step=N is no link.
+
+const KITCHEN = "room_aaaaaaaaaaaaaaaa";
+// 1.5 cm cells from (0.15 m, 0.15 m): Kitchen, then Office to its right.
+const ROOMS = [
+  { room_id: KITCHEN, name: "Kitchen", center: [30, 40], boundary: [[0, 0], [60, 0], [60, 80], [0, 80]] },
+  { room_id: "room_bbbbbbbbbbbbbbbb", name: "Office", center: [80, 40], boundary: [[60, 0], [100, 0], [100, 80], [60, 80]] },
+];
+const PLANS = {
+  rooms: ROOMS.map(({ room_id, name }) => ({ room_id, name })),
+  plans: [{
+    id: "daily", name: "Daily", enabled: true, run_behavior: "ordered",
+    rooms: [{ room_id: KITCHEN, cleaning_mode: "vacuum", coverage_setting: "standard" }],
+    room_order: [KITCHEN], return_to_base: true, finish_current_room: false, finish_current_room_threshold: 50,
+  }],
+  selected_plan: "daily",
+};
+const run = (id, plan, day) => ({
+  id, source: "home_assistant", plan_name: plan, outcome: "finished", ending: "finished",
+  started_at: `2026-11-${day}T09:00:00+00:00`, ended_at: `2026-11-${day}T10:00:00+00:00`,
+  rooms: [{ name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: null,
+});
+const RUNS = { entry_id: "synthetic-entry", robot_history: true,
+  runs: [run("run-3", "Daily", 28), run("run-2", "Weekly", 21), run("run-1", "Deep", 14)] };
+
+const mount = async (page, hash, prepare) => {
+  const fixture = await installPanelFixture(page, { moduleSource: "packaged", sceneRooms: ROOMS, initialPlanCatalog: PLANS });
+  await prepare?.();
+  await page.evaluate(({ hash, runs }) => {
+    window.__runHistory = runs;
+    if (hash) history.replaceState(null, "", `/${hash}`);
+    document.body.append(window.__panelFixture.createPanel());
+  }, { hash, runs: RUNS });
+  return page.locator(fixture.panelTag);
+};
+const snapshot = (panel) => panel.evaluate((element) => {
+  const { workflow, selection, notice, dialog, resources } = element.getWorkspaceSnapshot();
+  return { workflow, planId: selection.planId, notice: notice?.key ?? null, dialog,
+    plans: resources.plans.status, runs: resources.runs.status, scene: resources.scene.status };
+});
+const address = (page) => page.evaluate(() => location.hash);
+const follow = (page, hash) => page.evaluate((value) => { location.hash = value; }, hash);
+const earlier = (panel) => panel.getByRole("list", { name: "Earlier" }).getByRole("button");
+const card = (panel) => panel.locator(".inspect");
+
+test.describe("deep links open the right place and fall back to the root", () => {
+  test("a known plan opens its Run view", async ({ page }) => {
+    const panel = await mount(page, "#plans/daily");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan", planId: "daily", notice: null });
+    await expect(panel.getByRole("heading", { level: 2, name: "Daily" })).toBeVisible();
+    expect(await address(page)).toBe("");
+  });
+
+  test("an unknown plan stays at Your plans with no notice", async ({ page }) => {
+    const panel = await mount(page, "#plans/gone");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans", plans: "ready" });
+    expect(await address(page)).toBe("");
+    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+    expect(await snapshot(panel)).toMatchObject({ workflow: "plans", notice: null, dialog: null });
+  });
+
+  test("a known run opens its row in Cleaning history; an unknown one leaves every row closed", async ({ page }) => {
+    const panel = await mount(page, "#activity/run-2");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready", notice: null });
+    await expect(earlier(panel)).toHaveCount(2);
+    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "true");
+    await expect(earlier(panel).nth(1)).toHaveAttribute("aria-expanded", "false");
+    expect(await address(page)).toBe("");
+
+    await follow(page, "#activity/gone");
+    await expect.poll(() => address(page)).toBe("");
+    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "false");
+    await expect(earlier(panel).nth(1)).toHaveAttribute("aria-expanded", "false");
+    expect(await snapshot(panel)).toMatchObject({ workflow: "runs", notice: null });
+  });
+
+  test("a room opens its card on Home; a removed room opens none", async ({ page }) => {
+    const panel = await mount(page, `#room/${KITCHEN}`);
+    await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
+    expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
+    expect(await address(page)).toBe("");
+
+    await card(panel).getByRole("button", { name: "Close" }).click();
+    await expect(card(panel)).toHaveCount(0);
+    await follow(page, "#room/room_ffffffffffffffff");
+    await expect.poll(() => address(page)).toBe("");
+    // The control: the same link to a room on the map opens its card.
+    await follow(page, `#room/${encodeURIComponent(KITCHEN)}`);
+    await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
+    await expect(card(panel)).toHaveCount(1);
+    expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
+  });
+
+  test("a removed room on a fresh page stays on Home with no card", async ({ page }) => {
+    const panel = await mount(page, "#room/room_ffffffffffffffff");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none", scene: "ready" });
+    await expect.poll(() => address(page)).toBe("");
+    // The layers chunk draws the card; once it is in, the link has had its turn.
+    await expect(panel.locator("[data-quick-layer=trail]")).toBeVisible();
+    await expect(card(panel)).toHaveCount(0);
+    expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
+  });
+
+  test("the review stage's hash is left alone, and a later link still opens", async ({ page }) => {
+    const panel = await mount(page, "#w=390&h=844&step=3");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none", scene: "ready" });
+    await expect(panel.getByRole("button", { name: "Your plans", exact: true })).toBeVisible();
+    expect(await address(page)).toBe("#w=390&h=844&step=3");
+    expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
+
+    await follow(page, "#activity");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
+    expect(await address(page)).toBe("");
+  });
+});
+
+test("#home returns to Home from another space", async ({ page }) => {
+  const panel = await mount(page, "#plans");
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
+  await follow(page, "#home");
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
+  expect(await address(page)).toBe("");
+});
+
+test("a link replaces the workflow a Try again reload would resume", async ({ page }) => {
+  const panel = await mount(page, "#activity", async () => {
+    // Hold the link's chunk until long after the floor is located, when the
+    // resumed workflow would open.
+    await page.route("**/chunks/space-link-*.js", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fallback();
+    });
+    await page.evaluate(() => {
+      sessionStorage.setItem("matic-map-resume", JSON.stringify({ workflow: "plans", at: Date.now() }));
+      window.__seen = new Set();
+      const record = () => {
+        const panel = document.querySelector("body > *:last-child");
+        const workflow = panel?.getWorkspaceSnapshot?.().workflow;
+        if (workflow) window.__seen.add(workflow);
+        requestAnimationFrame(record);
+      };
+      requestAnimationFrame(record);
+    });
+  });
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
+  expect(await page.evaluate(() => [...window.__seen])).toEqual(["none", "runs"]);
+});
+
+test.describe("a link that would leave a dirty draft asks once", () => {
+  const editDaily = async (page) => {
+    const panel = await mount(page, "#plans/daily");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan", planId: "daily" });
+    await panel.getByRole("button", { name: "Edit Daily", exact: true }).click();
+    await expect(panel.getByRole("heading", { level: 2, name: "Edit plan" })).toBeFocused();
+    await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
+    return panel;
+  };
+  const discard = (panel) => panel.getByRole("dialog", { name: "Discard changes?" });
+
+  test("Keep editing keeps the plan edit and drops the link; Discard follows it", async ({ page }) => {
+    const panel = await editDaily(page);
+    await follow(page, "#activity/run-2");
+    await expect(discard(panel)).toBeVisible();
+    await expect(discard(panel)).toHaveCount(1);
+    await discard(panel).getByRole("button", { name: "Keep editing" }).click();
+    await expect(discard(panel)).toHaveCount(0);
+    await expect(panel.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily, renamed");
+    expect(await snapshot(panel)).toMatchObject({ workflow: "plan", dialog: null });
+    expect(await address(page)).toBe("");
+
+    await follow(page, "#activity/run-2");
+    await expect(discard(panel)).toBeVisible();
+    await discard(panel).getByRole("button", { name: "Discard", exact: true }).click();
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready", dialog: null });
+    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "true");
+    await expect(discard(panel)).toHaveCount(0);
+  });
+
+  test("a link to a plan asks before leaving a drawn area", async ({ page }) => {
+    const panel = await mount(page, "#plans");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans", plans: "ready" });
+    await panel.locator("matic-map-shell-v4").evaluate((shell) => {
+      for (const detail of [
+        { type: "open-workflow", workflow: "areas" },
+        { type: "open-workflow", workflow: "draw" },
+        { type: "patch-area-draft", patch: { dirty: true } },
+      ]) shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true }));
+    });
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "draw" });
+    await follow(page, "#plans/daily");
+    await expect(discard(panel)).toBeVisible();
+    await expect(discard(panel)).toHaveCount(1);
+    await discard(panel).getByRole("button", { name: "Discard", exact: true }).click();
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan", planId: "daily", dialog: null });
+    await expect(panel.getByRole("heading", { level: 2, name: "Daily" })).toBeVisible();
+  });
+});
+
+test("a link opens a plan on a phone @mobile", async ({ page }) => {
+  const panel = await mount(page, "#plans/daily");
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan", planId: "daily", notice: null });
+  await expect(panel.getByRole("heading", { level: 2, name: "Daily" })).toBeAttached();
+  expect(await address(page)).toBe("");
+});

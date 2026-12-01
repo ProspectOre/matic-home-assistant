@@ -72,6 +72,14 @@ export const inspectAt = (
   return rooms.length === 1 ? { kind: "room", roomId: rooms[0]!.id, at } : null;
 };
 
+/** A room as a tap at its centre picks it (a link, space-link.ts); null when it isn't on this map or the map can't be inspected. */
+export const inspectRoom = (state: WorkspaceState, scene: SceneModel, roomId: string): Inspected | null => {
+  const room = scene.metadata.rooms.find(({ id }) => id === roomId);
+  if (!room || !canInspect(state)) return null;
+  const { metersPerCell, origin } = scene.metadata;
+  return { kind: "room", roomId, at: { x: (room.center[0] + origin[0]) * metersPerCell, y: (room.center[1] + origin[1]) * metersPerCell } };
+};
+
 /**
  * Where the inspected point sits along the trail, or null once the trail no
  * longer holds it. A point keeps its identity while the live trail grows and

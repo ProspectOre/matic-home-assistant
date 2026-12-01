@@ -56,13 +56,28 @@ export class LayerHistoryController {
     this.#position = marker?.owner === this.#owner ? marker.depth : 0;
     this.#unsubscribe = this.#store.subscribe((state) => this.#stateChanged(state));
     window.addEventListener("popstate", this.#popState);
+    window.addEventListener("hashchange", this.#hashChange);
+  }
+
+  #marked(depth: number): object {
+    const current = history.state && typeof history.state === "object" ? history.state : {};
+    return { ...current, maticMapLayer: { owner: this.#owner, depth } };
   }
 
   #pushMarker(depth: number): void {
-    const current = history.state && typeof history.state === "object" ? history.state : {};
-    history.pushState({ ...current, maticMapLayer: { owner: this.#owner, depth } }, "", window.location.href);
+    history.pushState(this.#marked(depth), "", window.location.href);
     this.#position = depth;
   }
+
+  // A new hash (a link, space-link.ts) adds an entry without a marker, and
+  // browsers announce it with popstate as they do Back. It takes the marker of
+  // the layers open under it and closes nothing; Back to the page's own first
+  // entry carries no hash.
+  readonly #hashChange = (): boolean => {
+    if (markerFrom(history.state) || !location.hash) return false;
+    history.replaceState(this.#marked(this.#position), "");
+    return true;
+  };
 
   #pushThrough(depth: number): void {
     for (let next = this.#position + 1; next <= depth; next += 1) this.#pushMarker(next);
@@ -113,6 +128,7 @@ export class LayerHistoryController {
   // already made, by #stateChanged's go() or by an effect that closed layers
   // while a Back was still in flight (Delete confirmed in a plan's Edit).
   readonly #popState = (): void => {
+    if (this.#hashChange()) return;
     const programmaticTraversal = this.#programmaticClosePending;
     const marker = markerFrom(history.state);
     this.#traversalPending = false;
@@ -179,6 +195,7 @@ export class LayerHistoryController {
     this.#unsubscribe?.();
     this.#unsubscribe = null;
     window.removeEventListener("popstate", this.#popState);
+    window.removeEventListener("hashchange", this.#hashChange);
     this.#depth = 0;
     this.#position = 0;
     this.#traversalPending = false;
