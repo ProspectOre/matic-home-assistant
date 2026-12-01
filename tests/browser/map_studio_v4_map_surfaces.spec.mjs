@@ -1328,16 +1328,17 @@ test.describe("History", () => {
     await patchState(gallery, { activity: "cleaning" });
     await expect(strip.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
     await expect(gallery.getByRole("button", { name: /^Start|^Clean|^Run/ })).toHaveCount(0);
-    // The last saved map while the live one is unavailable: no button, one
-    // reason, first in the body (the selectors leave history without a branch).
+    // The last saved map while the live one is unavailable: no button, and one
+    // line, first in the body, that it recovers by itself.
     const panel = panelOf(gallery);
+    const RECOVERS = "Cleaning becomes available automatically when the live map is ready.";
     await patchState(gallery, { activity: "docked", dataMode: "live" });
     await expect(bar).toHaveCount(0);
     await expect(panel.getByRole("button", { name: /Live map required|Show live map/ })).toHaveCount(0);
-    await expect(panel.getByText("Can't edit until you show the live map.", { exact: true })).toHaveText("Can't edit until you show the live map.");
+    await expect(panel.getByText(RECOVERS, { exact: true })).toHaveText(RECOVERS);
     await patchState(gallery, { dataMode: "live", activity: "cleaning" });
     await expect(strip.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
-    await expect(panel.getByText("Can't edit until you show the live map.", { exact: true })).toHaveText("Can't edit until you show the live map.");
+    await expect(panel.getByText(RECOVERS, { exact: true })).toHaveText(RECOVERS);
     // Leaving History, here by its Back button, returns to the live current floor.
     await patchState(gallery, { dataMode: "history", activity: "docked", selection: { ...(await snapshot(page)).selection, floorId: "saved-1", historyId: "saved-one" } });
     await expect(chipOf(gallery)).toBeVisible();

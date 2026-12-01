@@ -132,6 +132,15 @@ export class SpatialResources {
     const entry = this.#store.value.resources.entry;
     if (entry?.entryId === entryId) this.#scene.update(entry, revision, !this.recoveryPending(entry));
   }
+  /** Entering History reads its floors and saved maps, shown as loading meanwhile. */
+  async openHistory(): Promise<void> {
+    const entry = this.#store.value.resources.entry;
+    const stamp = this.#coherence.current();
+    if (!entry || !stamp) return;
+    this.#store.dispatch({ type: "result", resources: { history: resource("loading", this.#store.value.resources.history.value) } });
+    await this.loadHistory(entry, stamp);
+  }
+
   async loadHistory(entry: MapEntry, stamp: ResourceStamp): Promise<void> {
     if (!this.#callbacks.pageActive() || !this.#coherence.accepts(stamp)) return;
     const reads = this.#floorListReads(entry, stamp);

@@ -343,6 +343,10 @@ test("parentOf gives one Back rule", () => {
     [at("robot", { robotReturn: "home" }), "none"],
     [at("robot", { robotReturn: "plans" }), "plans"],
     [at("robot", { robotReturn: "activity" }), "runs"],
+    // Robot settings go back to the place they were opened from, not its root.
+    [at("robot", { robotReturn: "home", places: { ...ready.places, home: "rooms" } }), "rooms"],
+    [at("robot", { robotReturn: "plans", places: { ...ready.places, plans: "areas" } }), "areas"],
+    [at("robot", { robotReturn: "activity", places: { ...ready.places, activity: "photos" } }), "photos"],
     [at("none"), null],
     [at("plans"), null],
     [at("runs"), null],
@@ -396,13 +400,14 @@ test("leaving a saved map always returns live", () => {
 });
 
 test("robot settings return to the space they were opened from", () => {
-  for (const [workflow, back] of [["none", "none"], ["plans", "plans"], ["photos", "runs"]]) {
+  for (const [workflow, back] of [["none", "none"], ["plans", "plans"], ["photos", "photos"]]) {
     const store = new WorkspaceStore(createGalleryState("ready"));
     store.dispatch({ type: "open-workflow", workflow });
     store.dispatch({ type: "open-robot-settings" });
     assert.deepEqual([store.value.workflow, store.value.robotReturn], ["robot", spaceOf(workflow, store.value)], workflow);
     store.dispatch({ type: "dismiss-top-layer" });
     assert.equal(store.value.workflow, back, workflow);
+    assert.equal(store.value.places[spaceOf(workflow, store.value)], back, workflow);
   }
   // Robot settings are not a place: the space keeps what was open before.
   const store = new WorkspaceStore(createGalleryState("ready"));
@@ -411,6 +416,20 @@ test("robot settings return to the space they were opened from", () => {
   store.dispatch({ type: "open-space", space: "home" });
   store.dispatch({ type: "open-space", space: "activity" });
   assert.equal(store.value.workflow, "photos");
+});
+
+test("a new robot or user starts every space at its root", () => {
+  const store = new WorkspaceStore(createGalleryState("ready"));
+  store.dispatch({ type: "open-workflow", workflow: "areas" });
+  store.dispatch({ type: "open-robot-settings" });
+  store.dispatch({ type: "dismiss-top-layer" });
+  store.dispatch({ type: "open-workflow", workflow: "draw" });
+  assert.deepEqual([store.value.workflow, store.value.places.plans, store.value.robotReturn], ["draw", "draw", "plans"]);
+  // EffectController's context reset: a new generation, Home, and every space at its root.
+  store.dispatch({ type: "transition", generation: store.value.generation + 1, workflow: "none", places: SPACE_ROOT, robotReturn: "home" });
+  assert.deepEqual([store.value.places, store.value.robotReturn], [SPACE_ROOT, "home"]);
+  store.dispatch({ type: "open-space", space: "plans" });
+  assert.equal(store.value.workflow, "plans");
 });
 
 test("open-run opens Activity on that run", () => {

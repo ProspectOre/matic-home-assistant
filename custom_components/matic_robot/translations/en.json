@@ -434,7 +434,6 @@
     "v4_plan_can_run": "Plan enabled",
     "v4_plan_can_run_on": "When it's on, this plan can run from here, from automations and from Home Assistant actions.",
     "v4_reason_run_plan_paused": "Can't run this plan until you turn it on.",
-    "v4_reason_live_map_required": "Can't edit until you show the live map.",
     "v4_zone_invalid": "Keep the outline from crossing itself.",
     "v4_zone_empty": "Make the outline wider and keep it on the mapped floor.",
     "v4_zone_point_help": "Drag or edit the X and Y fields to move. Arrow keys adjust; Delete removes.",

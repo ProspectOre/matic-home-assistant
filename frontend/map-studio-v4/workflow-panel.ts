@@ -519,12 +519,12 @@ font: var(--ms-t-meta);
     const held = this.#heldReason();
     const disabled = held ? "true" : nothing;
     const heldBy = held ? "history-held-reason" : nothing;
-    // The live map could not be shown, so the last saved one is: the selectors
-    // leave history without a branch, so the body carries the reason once.
+    // The live map could not be shown, so the last saved one is, until the
+    // live map recovers by itself; the body says so once.
     const readOnlyLive = this.state.dataMode === "live" && this.state.floor.readOnly;
     return html`${this.state.comparisonActive ? nothing : this.#resource(resource, html`
       <div class="stack">
-        ${readOnlyLive ? html`<p class="ms-meta">${this.#t("v4_reason_live_map_required", "Can't edit until you show the live map.")}</p>` : nothing}
+        ${readOnlyLive ? html`<p class="ms-meta">${this.#t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.")}</p>` : nothing}
         ${(catalog?.floors.length || 0) > 1 ? html`
           <div class="group">
             <h3 class="ms-section-heading" id="floors-heading">${this.#t("v4_mapped_floors", "Mapped floors")}</h3>

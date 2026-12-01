@@ -354,6 +354,8 @@ export async function installPanelFixture(page, {
         historyReads += 1;
         return json(entryB ? entryBHistory : history);
       }
+      // A spec that reads Cleaning history sets window.__runHistory.
+      if (window.__runHistory && path === "/api/matic_robot/runs/synthetic-entry") return json(window.__runHistory);
       // No live trail is stored before a run records a point.
       if (path.endsWith("runs/synthetic-entry?trail=live")) return new Response(null, { status: 404 });
       if (/areas\/synthetic(?:-b)?$/.test(path)) {

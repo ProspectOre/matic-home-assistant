@@ -35,6 +35,7 @@ async function openSavedMap(page) {
       pose: async () => ({ ...base.resources.pose.value, floorCoherent: true, mapSessionKey: base.resources.entry.mapSessionKey }),
       plans: async () => base.resources.plans.value,
       areas: async () => base.resources.areas.value,
+      runs: async () => ({ entry_id: base.resources.entry.entryId, robot_history: true, runs: [] }),
     });
     const selectFloor = run.effects.selectFloor.bind(run.effects);
     run.effects.selectFloor = (floorId) => { run.liveReloads.push(floorId); return selectFloor(floorId); };
@@ -56,7 +57,8 @@ const savedMap = (page) => page.evaluate(() => {
   return {
     workflow: state.workflow, dataMode: state.dataMode, comparisonActive: state.comparisonActive,
     floorId: state.selection.floorId, historyId: state.selection.historyId, coherence: state.coherence,
-    readOnly: state.floor.readOnly, plans: state.resources.plans.status, catalogCalls, liveReloads,
+    readOnly: state.floor.readOnly, plans: state.resources.plans.status, runs: state.resources.runs.status,
+    places: state.places, robotReturn: state.robotReturn, catalogCalls, liveReloads,
   };
 });
 
@@ -66,11 +68,11 @@ test.afterEach(async ({ page }) => {
   await page.evaluate(() => window.__savedMap?.effects.dispose());
 });
 
-test("Back from a saved map loads the live map", async ({ page }) => {
+test("Back from a saved map loads the live map and the cleaning history it lands on", async ({ page }) => {
   await openSavedMap(page);
   const { catalogCalls } = await savedMap(page);
   await page.evaluate(() => window.__savedMap.store.dispatch({ type: "dismiss-top-layer" }));
-  await expect.poll(() => savedMap(page)).toMatchObject({ ...live, workflow: "runs", liveReloads: ["current"] });
+  await expect.poll(() => savedMap(page)).toMatchObject({ ...live, workflow: "runs", runs: "ready", liveReloads: ["current"] });
   expect((await savedMap(page)).catalogCalls).toBeGreaterThan(catalogCalls);
 });
 
@@ -78,6 +80,12 @@ test("opening Plans from a saved map ends live with the plans loaded", async ({ 
   await openSavedMap(page);
   await page.evaluate(() => window.__savedMap.effects.openWorkflow("plans"));
   await expect.poll(() => savedMap(page)).toMatchObject({ ...live, workflow: "plans", plans: "ready", liveReloads: ["current"] });
+});
+
+test("opening Cleaning history from a saved map reads it after the live map, which resets the reads", async ({ page }) => {
+  await openSavedMap(page);
+  await page.evaluate(() => window.__savedMap.effects.openWorkflow("runs"));
+  await expect.poll(() => savedMap(page)).toMatchObject({ ...live, workflow: "runs", runs: "ready", liveReloads: ["current"] });
 });
 
 test("leaving a comparison loads the live map", async ({ page }) => {
@@ -88,12 +96,14 @@ test("leaving a comparison loads the live map", async ({ page }) => {
   await expect.poll(() => savedMap(page)).toMatchObject({ ...live, workflow: "none", liveReloads: ["current"] });
 });
 
-test("a context change from a saved map loads nothing more", async ({ page }) => {
+test("a context change from a saved map loads nothing more and starts every space at its root", async ({ page }) => {
   await openSavedMap(page);
   await page.evaluate(() => {
     const run = window.__savedMap;
+    run.store.dispatch({ type: "transition", places: { ...run.store.value.places, plans: "draw" }, robotReturn: "plans" });
     run.effects.sync({ ...run.projection, userKey: "another-user" });
   });
-  await expect.poll(() => savedMap(page)).toMatchObject({ workflow: "none", dataMode: "live" });
+  await expect.poll(() => savedMap(page)).toMatchObject({ workflow: "none", dataMode: "live",
+    places: { home: "none", plans: "plans", activity: "runs" }, robotReturn: "home" });
   expect((await savedMap(page)).liveReloads).toEqual([]);
 });

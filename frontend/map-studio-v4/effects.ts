@@ -1,5 +1,6 @@
 import type { RoomPreviewController, RoomPreviewHelpers } from "./room-preview-controller";
 import { CatalogResources } from "./catalog-resources";
+import { WorkflowEntry } from "./workflow-loads";
 import { resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
 import {
   notice,
@@ -82,7 +83,6 @@ const resetVacuumFailedNotice = notice("error", "v4_notice_reset_vacuum_failed",
 const resetScheduleFailedNotice = notice("error", "v4_notice_reset_schedule_failed", "Schedule progress wasn't reset; try again.");
 const deepMopFailedNotice = notice("error", "v4_deep_mop_failed", "Couldn't confirm double-pass mopping. Try again.");
 
-const WRITING_WORKFLOWS: readonly Workflow[] = ["rooms", "plans", "plan", "areas", "draw", "areaReview"];
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
 
 export class EffectController {
@@ -119,7 +119,7 @@ export class EffectController {
   #pinImportFailureScope: string | null = null;
   #cancelPinsAdmission: (() => void) | null = null;
   #optionalScope = "";
-  #seen: WorkspaceState | null = null;
+  readonly #entry: WorkflowEntry;
   #runs: InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null = null;
   #runsLoad: Promise<InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null> | null = null;
 
@@ -263,15 +263,15 @@ export class EffectController {
     });
     this.#store.dispatch({ type: "result", pageActive: this.#pageLifecycle.active });
     this.#optionalScope = this.#pinScope(store.value) + `:${store.value.selection.floorId}`;
+    this.#entry = new WorkflowEntry(store, {
+      writes: () => this.#catalogWritesModule(),
+      history: () => this.#spatialResources.openHistory(),
+      runs: async () => (await this.#runResources())?.loadRuns(),
+      plans: () => this.loadPlans(),
+      areas: () => this.loadAreas(),
+    }, (comparison) => this.selectFloor("current").then(() => { if (comparison) this.#spatialResources.startPolling(); }));
     this.#storeUnsubscribe = store.subscribe((state) => {
-      // Leaving History has returned to the live floor (spaces.ts); load its map.
-      // A context reset (#clearPrivate) starts a new generation and loads its own.
-      const seen = this.#seen;
-      this.#seen = state;
-      if (seen?.workflow === "history" && state.workflow !== "history" && seen.generation === state.generation
-        && (seen.dataMode === "history" || seen.comparisonActive)) {
-        void this.selectFloor("current").then(() => { if (seen.comparisonActive) this.#spatialResources.startPolling(); });
-      }
+      this.#entry.observe(state);
       this.#observePreferences(state);
       if (state.map.available && state.dataMode === "live" && state.activity === "docked"
         && !canShowExactPose(state)) void this.#runResources();
@@ -677,6 +677,8 @@ export class EffectController {
       floor: empty.floor,
       managedLock: false,
       workflow: "none",
+      places: empty.places,
+      robotReturn: empty.robotReturn,
       dialog: null,
       notice: null,
       draftFloorOrdinal: null,
@@ -787,26 +789,11 @@ export class EffectController {
   }
 
   async openWorkflow(workflow: Workflow): Promise<void> {
-    const state = this.#store.value;
-    const writes = WRITING_WORKFLOWS.includes(workflow);
-    const previousWorkflow = state.workflow;
+    const previousWorkflow = this.#store.value.workflow;
     if (workflow === "draw" && previousWorkflow !== "draw" && previousWorkflow !== "areaReview") {
       this.selectArea(null);
     }
-    this.#store.dispatch({ type: "open-workflow", workflow });
-    // These workflows' controls write, so opening one starts loading the writes.
-    if (writes) void this.#catalogWritesModule();
-    if (workflow === "history") {
-      const entry = this.#store.value.resources.entry;
-      const stamp = this.#coherence.current();
-      if (entry && stamp) {
-        this.#store.dispatch({ type: "result", resources: { history: resource("loading", this.#store.value.resources.history.value) } });
-        await this.#spatialResources.loadHistory(entry, stamp);
-      }
-    }
-    if (workflow === "runs") await (await this.#runResources())?.loadRuns();
-    if (workflow === "plans" || workflow === "plan" || workflow === "rooms") await this.loadPlans();
-    if (workflow === "areas" || workflow === "draw" || workflow === "areaReview" || workflow === "plan") await this.loadAreas();
+    await this.#entry.open(workflow);
   }
 
   // The home plan card passes origin "home".

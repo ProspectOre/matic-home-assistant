@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+
+import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+
+// A workflow loads what it shows however it is entered: opened from a row,
+// reached by Back as a parent, or restored by open-space (spaces.ts).
+
+const LOADING = "Loading cleaning history…";
+const EMPTY = "No cleans yet. Each clean appears here once it starts.";
+
+const mount = async (page, options = {}) => {
+  const fixture = await installPanelFixture(page, { moduleSource: "packaged", ...options });
+  await page.evaluate(() => {
+    window.__runHistory = { entry_id: "synthetic-entry", robot_history: true, runs: [] };
+    document.body.append(window.__panelFixture.createPanel());
+  });
+  const panel = page.locator(fixture.panelTag);
+  await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
+  return panel;
+};
+const snapshot = (panel) => panel.evaluate((element) => {
+  const state = element.getWorkspaceSnapshot();
+  return { workflow: state.workflow, scene: state.resources.scene.status, runs: state.resources.runs.status,
+    areas: state.resources.areas.status, plans: state.resources.plans.status };
+});
+const emit = (panel, detail) => panel.locator("matic-map-canvas-v4").evaluate((element, intent) =>
+  element.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: intent, bubbles: true, composed: true })), detail);
+
+test("Back from Map history shows Cleaning history with its cleans, not a loading line", async ({ page }) => {
+  const panel = await mount(page);
+  await panel.getByRole("button", { name: /^Map history Browse earlier floor maps\./ }).click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "history", runs: "idle" });
+  await page.keyboard.press("Escape");
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
+  await expect(panel.getByText(EMPTY, { exact: true })).toBeVisible();
+  await expect(panel.getByText(LOADING, { exact: true })).toHaveCount(0);
+});
+
+test("Back from Your areas shows Your plans loaded", async ({ page }) => {
+  // Without home shortcuts, nothing reads the plans before Your plans opens.
+  const panel = await mount(page, { userData: null });
+  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "areas", areas: "ready", plans: "idle" });
+  await page.keyboard.press("Escape");
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans", plans: "ready" });
+  await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+  await expect(panel.getByText("Loading…", { exact: true })).toHaveCount(0);
+});
+
+test("open-space loads Activity at its root and restores Plans at Your areas with its areas", async ({ page }) => {
+  const panel = await mount(page);
+  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "areas", runs: "idle" });
+  await emit(panel, { type: "open-space", space: "activity" });
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
+  await expect(panel.getByText(EMPTY, { exact: true })).toBeVisible();
+  await expect(panel.getByText(LOADING, { exact: true })).toHaveCount(0);
+  await emit(panel, { type: "open-space", space: "plans" });
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "areas", areas: "ready" });
+  await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "New area" })).toBeVisible();
+});

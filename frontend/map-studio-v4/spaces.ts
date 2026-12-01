@@ -32,7 +32,7 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
     case "areaReview": return "areas";
     case "photos":
     case "history": return "runs";
-    case "robot": return SPACE_ROOT[state.robotReturn];
+    case "robot": return spacePlace(state, state.robotReturn);
     default: return null;
   }
 };
@@ -60,8 +60,10 @@ export const spaceTarget = (
  * so leaving History by any path returns to the live floor; the map shown
  * stays unverified until the effects load the live one (EffectController).
  * Each space remembers the last workflow open in it, and robot settings
- * remember the space they were opened from. Nothing changed keeps the same
- * state.
+ * remember the space they were opened from. A new robot or user
+ * (EffectController's context reset starts a new generation) records no
+ * place: its reset starts every space at its root. Nothing changed keeps the
+ * same state.
  */
 export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): WorkspaceState => {
   if (next === before) return next;
@@ -72,6 +74,7 @@ export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): Work
   const state = live.workflow === "robot" && before.workflow !== "robot" && live.robotReturn !== SPACE[before.workflow]
     ? { ...live, robotReturn: SPACE[before.workflow] }
     : live;
+  if (next.generation !== before.generation) return state;
   // The space left keeps the workflow it was left at; the space entered, the one opened.
   const places = [before.workflow, state.workflow].reduce((held, workflow) =>
     workflow === "robot" || held[SPACE[workflow]] === workflow ? held : { ...held, [SPACE[workflow]]: workflow }, state.places);
