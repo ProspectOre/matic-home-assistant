@@ -79,7 +79,7 @@ import {
   selectGlobalPrimaryAction,
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
-import { homeState, homeWorkflowCopy, readyPlans, shouldToast, statusCopy, type StatusPresentation } from "./shell-presentation";
+import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, shouldToast, statusCopy, type StatusPresentation } from "./shell-presentation";
 
 type LoadedWorkflowModule = typeof import("./workflow-panel") & typeof import("./workflow-actions");
 
@@ -1459,17 +1459,8 @@ export class MaticMapShellV4 extends LitElement {
     // button while that save is in flight.
     const busy = discard && (state.command === "pending" || this.#dialogSave !== null);
     const save = discard && (primary.id === "save-plan" || primary.id === "save-area") && (primary.enabled || busy) ? primary.id : null;
-    // The HUD takes the sheet's band in Full map, so the rail, dock and
-    // scale lift above it as they do above the sheet (nothing is covered).
-    const sheetOffset = state.fullMap ? "--map-sheet-offset:calc(var(--ms-control-lg) + 3 * var(--ms-space-3))"
-      : narrow ? `--map-sheet-offset:${this.#sheet.offset}px` : "--map-sheet-offset:0px";
     const showDrawTools = narrow && state.workflow === "draw";
-    // The toast's bottom edge: the sheet's top edge on narrow screens, the map's
-    // bottom edge (above the Draw dock) on wide ones, above the HUD in Full map.
-    const dock = !narrow && this.state.workflow === "draw";
-    const toastOffset = state.fullMap
-      ? `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${narrow ? "52px" : dock ? "5.25rem" : "0px"})`
-      : narrow ? `calc(${this.#sheet.offset}px + var(--ms-space-2))` : dock ? "5.25rem" : "4.75rem";
+    const [sheetOffset, toastOffset] = mapOffsets(state.fullMap, narrow, state.workflow === "draw", this.#sheet.offset);
     const help = !this._helpOpen ? null : this.#mapHelpView.value
       ? this.#mapHelpView.value.renderMapHelp({ state, coarse: window.matchMedia("(any-pointer: coarse)").matches, t: this.#t, close: () => this.#closeHelp(true) })
       : chunkStatus(this.#mapHelpView.status, this.localize, this.#retry);
@@ -1584,7 +1575,7 @@ export class MaticMapShellV4 extends LitElement {
                 role="region"
                 aria-label=${this.#t("v4_notifications", "Notifications")}
                 data-tone=${toast?.tone ?? nothing}
-                style=${`--ms-toast-offset:${toastOffset}`}
+                style=${toastOffset}
                 ?hidden=${!toast}
                 @pointerenter=${this.#holdToast}
                 @focusin=${this.#holdToast}

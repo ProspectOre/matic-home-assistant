@@ -4,11 +4,11 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({
-  stdin: { contents: 'export { statusCopy, shouldToast } from "./shell-presentation"; export { createGalleryState } from "../map-studio-v4-review/gallery-state";',
+  stdin: { contents: 'export { mapOffsets, statusCopy, shouldToast } from "./shell-presentation"; export { createGalleryState } from "../map-studio-v4-review/gallery-state";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)), loader: "ts" },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { statusCopy, shouldToast, createGalleryState } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
+const { mapOffsets, statusCopy, shouldToast, createGalleryState } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 test("comparison status is read-only and authorization/connectivity gates retain priority", () => {
   const ready = createGalleryState("ready");
@@ -70,4 +70,16 @@ test("shouldToast skips a notice that repeats the status line", () => {
   assert.equal(toasts("info", "Plan changed", true), false);
   assert.equal(toasts("warning", "Plan changed", false, "Plan geändert"), true);
   assert.equal(toasts("warning", "Plan changed", false, "Robot offline"), false);
+});
+
+test("mapOffsets lifts the toast above the sheet, the Draw dock or the Full map HUD", () => {
+  const hud = "calc(var(--ms-control-lg) + 3 * var(--ms-space-3))";
+  const aboveHud = (extra) => `--ms-toast-offset:calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${extra})`;
+  // fullMap, narrow, draw, sheet height
+  assert.deepEqual(mapOffsets(false, true, false, 240), ["--map-sheet-offset:240px", "--ms-toast-offset:calc(240px + var(--ms-space-2))"]);
+  assert.deepEqual(mapOffsets(false, false, false, 240), ["--map-sheet-offset:0px", "--ms-toast-offset:4.75rem"]);
+  assert.deepEqual(mapOffsets(false, false, true, 240), ["--map-sheet-offset:0px", "--ms-toast-offset:5.25rem"]);
+  assert.deepEqual(mapOffsets(true, true, true, 240), [`--map-sheet-offset:${hud}`, aboveHud("52px")]);
+  assert.deepEqual(mapOffsets(true, false, true, 240), [`--map-sheet-offset:${hud}`, aboveHud("5.25rem")]);
+  assert.deepEqual(mapOffsets(true, false, false, 240), [`--map-sheet-offset:${hud}`, aboveHud("0px")]);
 });

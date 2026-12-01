@@ -22,6 +22,21 @@ export interface StatusPresentation {
 export const shouldToast = (notice: WorkspaceNotice, status: StatusPresentation, slotVisible: boolean, text: string): boolean =>
   notice.tone === "success" || notice.tone === "error" || (!slotVisible && text !== status.title && text !== status.detail);
 
+// The sheet's and the toast's bottom offsets over the map, as style
+// declarations. The HUD takes the sheet's band in Full map, so the rail, dock
+// and scale lift above it as they do above the sheet (nothing is covered). The
+// toast's bottom edge is the sheet's top edge on narrow screens, the map's
+// bottom edge (above the Draw dock) on wide ones, and above the HUD in Full map.
+export const mapOffsets = (fullMap: boolean, narrow: boolean, draw: boolean, sheet: number): [string, string] => {
+  const dock = !narrow && draw;
+  return [
+    `--map-sheet-offset:${fullMap ? "calc(var(--ms-control-lg) + 3 * var(--ms-space-3))" : narrow ? `${sheet}px` : "0px"}`,
+    `--ms-toast-offset:${fullMap
+      ? `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${narrow ? "52px" : dock ? "5.25rem" : "0px"})`
+      : narrow ? `calc(${sheet}px + var(--ms-space-2))` : dock ? "5.25rem" : "4.75rem"}`,
+  ];
+};
+
 // How managed_executor.py matches a firmware room phrase to a room's ID or
 // name: case, spacing and a leading "the" aside.
 const roomKey = (name: string | null): string => name?.toLowerCase().replace(/\s+/gu, " ").trim().replace(/^the /u, "") ?? "";
