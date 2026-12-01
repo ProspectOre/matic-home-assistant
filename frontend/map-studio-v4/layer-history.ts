@@ -17,6 +17,9 @@ const layerDepth = (state: WorkspaceState): number =>
   + (state.precisionOpen ? 1 : 0)
   + (state.dialog ? 1 : 0);
 
+/** A hash shaped as a link into the panel (space-link.ts parses it). */
+export const LINK_HASH = /^#(?:home|plans|activity|room)\b/u;
+
 interface LayerMarker {
   readonly owner: string;
   readonly depth: number;
@@ -54,6 +57,8 @@ export class LayerHistoryController {
     this.#depth = layerDepth(this.#store.value);
     const marker = markerFrom(history.state);
     this.#position = marker?.owner === this.#owner ? marker.depth : 0;
+    // The page's own entry is marked too, so Back to it is never taken for a link's.
+    if (!marker) history.replaceState(this.#marked(0), "");
     this.#unsubscribe = this.#store.subscribe((state) => this.#stateChanged(state));
     window.addEventListener("popstate", this.#popState);
     window.addEventListener("hashchange", this.#hashChange);
@@ -69,12 +74,12 @@ export class LayerHistoryController {
     this.#position = depth;
   }
 
-  // A new hash (a link, space-link.ts) adds an entry without a marker, and
-  // browsers announce it with popstate as they do Back. It takes the marker of
-  // the layers open under it and closes nothing; Back to the page's own first
-  // entry carries no hash.
+  // A link (space-link.ts) adds an entry without a marker, and browsers
+  // announce it with popstate as they do Back. It takes the marker of the
+  // layers open under it and closes nothing. A Back in flight lands on a
+  // marked entry, so it never counts as a link.
   readonly #hashChange = (): boolean => {
-    if (markerFrom(history.state) || !location.hash) return false;
+    if (this.#traversalPending || markerFrom(history.state) || !LINK_HASH.test(location.hash)) return false;
     history.replaceState(this.#marked(this.#position), "");
     return true;
   };

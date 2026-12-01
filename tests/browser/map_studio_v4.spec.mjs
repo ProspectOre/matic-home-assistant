@@ -425,7 +425,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect.poll(snapshot).toEqual({ workflow: "areas", ready: true });
     await page.evaluate(() => history.back());
     await expect.poll(snapshot).toEqual({ workflow: "plans", ready: true });
-    expect(await page.evaluate(() => history.state?.maticMapLayer ?? null)).toBeNull();
+    expect(await page.evaluate(() => history.state?.maticMapLayer?.depth), "the page's own entry is the root").toBe(0);
   });
 
   // A reload loses the draft, so Try again asks first, as Back does.

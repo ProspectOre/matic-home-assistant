@@ -121,6 +121,97 @@ test.describe("deep links open the right place and fall back to the root", () =>
   });
 });
 
+test.describe("after a link", () => {
+  test("an unknown plan opens Your plans even where Plans last showed a plan", async ({ page }) => {
+    const panel = await mount(page, "#plans/daily");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan", planId: "daily" });
+    await follow(page, "#home");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
+    await follow(page, "#plans/gone");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans", notice: null, dialog: null });
+    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+    expect(await address(page)).toBe("");
+  });
+
+  test("a room link from Choose rooms opens the room's card on Home", async ({ page }) => {
+    const panel = await mount(page, null);
+    await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
+    await expect(panel.locator("[data-quick-layer=trail]")).toBeVisible();
+    await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
+      { detail: { type: "open-workflow", workflow: "rooms" }, bubbles: true, composed: true })));
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "rooms" });
+    await follow(page, `#room/${KITCHEN}`);
+    await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
+    expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
+    expect(await address(page)).toBe("");
+  });
+
+  test("a run's row opens for its link only, and again when the link is followed again", async ({ page }) => {
+    const panel = await mount(page, "#activity/run-2");
+    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "true");
+    await follow(page, "#home");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
+    await follow(page, "#activity");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
+    await expect(earlier(panel)).toHaveCount(2);
+    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "false");
+    await follow(page, "#home");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
+    await follow(page, "#activity/run-2");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs" });
+    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+test.describe("a hash that is no link leaves Back, Escape and Back to plans as they were", () => {
+  const openDaily = async (page, panel) => {
+    await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
+      { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true })));
+    await panel.getByRole("button", { name: /^Daily/ }).click();
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan", planId: "daily" });
+  };
+
+  test("Back asks once before leaving a dirty draft", async ({ page }) => {
+    const panel = await mount(page, "#plans/");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
+    await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
+      { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true })));
+    // A new plan sits one step above Your plans, so Back lands on the page's own entry.
+    await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
+    await expect(panel.getByRole("heading", { level: 2, name: "New plan" })).toBeVisible();
+    await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
+    const discard = panel.getByRole("dialog", { name: "Discard changes?" });
+    for (let press = 0; press < 2; press += 1) {
+      await page.evaluate(() => history.back());
+      await expect(discard).toBeVisible();
+      await expect(discard).toHaveCount(1);
+      // Escape closes the prompt with its first press and keeps the edit.
+      await page.keyboard.press("Escape");
+      await expect(discard).toHaveCount(0);
+      await expect(panel.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily, renamed");
+      expect(await snapshot(panel)).toMatchObject({ workflow: "plan", dialog: null });
+    }
+    expect(await address(page)).toBe("#plans/");
+  });
+
+  test("Escape and Back to plans each leave a plan with one press", async ({ page }) => {
+    const panel = await mount(page, "#plans/");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
+    await openDaily(page, panel);
+    const entries = await page.evaluate(() => history.length);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
+    await panel.getByRole("button", { name: /^Daily/ }).click();
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });
+    await panel.getByRole("button", { name: "Back to plans" }).click();
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
+    await panel.getByRole("button", { name: /^Daily/ }).click();
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await address(page)).toBe("#plans/");
+  });
+});
+
 test("#home returns to Home from another space", async ({ page }) => {
   const panel = await mount(page, "#plans");
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });

@@ -18,7 +18,7 @@ import { PANEL_TAG, SHELL_TAG } from "./element-tags";
 import { HassAdapter } from "./hass-adapter";
 import { MaticBackend } from "./backend";
 import { EffectController } from "./effects";
-import { LayerHistoryController } from "./layer-history";
+import { LayerHistoryController, LINK_HASH } from "./layer-history";
 import { LayerRestore, rememberLayer } from "./layer-choices";
 import { takeResume } from "./lazy-chunk";
 import type { PhotoLinkOpener } from "./photo-link";
@@ -171,8 +171,8 @@ class MaticMapPanelV4 extends LitElement {
     }
     document.addEventListener("fullscreenchange", this.#fitViewport, options);
     // A link wins over the workflow a Try again reload would resume. The
-    // shell takes the resume before the link's module loads, so any hash drops it.
-    if (location.hash.length > 1) takeResume();
+    // shell takes the resume before the link's module loads.
+    if (LINK_HASH.test(location.hash)) takeResume();
     window.addEventListener("hashchange", () => this.#followLink(), options);
     this.addEventListener(POSE_MOTION_EVENT, (event) => {
       event.stopPropagation();
@@ -200,7 +200,7 @@ class MaticMapPanelV4 extends LitElement {
 
   #followLink(): void {
     if (this.#spaceLink) return this.#spaceLink.check();
-    if (location.hash.length < 2) return;
+    if (!LINK_HASH.test(location.hash)) return;
     this.#spaceLinkLoad ??= import("./space-link").then(({ SpaceLinkOpener }) => {
       (this.#spaceLink ??= new SpaceLinkOpener(this.#store, this)).check();
     }, () => { this.#spaceLinkLoad = null; });

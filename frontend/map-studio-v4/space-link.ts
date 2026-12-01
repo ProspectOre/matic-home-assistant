@@ -19,7 +19,7 @@ export type SpaceLink =
 
 type LinkIntent = Extract<WorkspaceIntent, { type: "open-space" | "select-plan" | "open-run" }>;
 /** One step of following a link: an intent, or the room whose card the map opens. */
-type Step = LinkIntent | { readonly room: string };
+type Step = LinkIntent | Extract<WorkspaceIntent, { type: "open-workflow" }> | { readonly room: string };
 
 const LINK = /^#(?:(home)|(plans|activity)(?:\/(.+))?|room\/(.+))$/u;
 
@@ -53,11 +53,12 @@ const forgetSpaceLink = (): void => {
   history.replaceState(history.state, "", url);
 };
 
-/** Whether the store shows the step done: its space open, its plan chosen or Cleaning history open. */
-const landed = (state: WorkspaceState, step: LinkIntent): boolean =>
+/** Whether the store shows the step done: its space or workflow open, its plan chosen or Cleaning history open. */
+const landed = (state: WorkspaceState, step: Exclude<Step, { readonly room: string }>): boolean =>
   step.type === "open-space" ? spaceOf(state.workflow, state) === step.space
-    : step.type === "select-plan" ? state.workflow === "plan" && state.selection.planId === step.planId
-      : state.workflow === "runs";
+    : step.type === "open-workflow" ? state.workflow === step.workflow
+      : step.type === "select-plan" ? state.workflow === "plan" && state.selection.planId === step.planId
+        : state.workflow === "runs";
 
 /**
  * Follows the address's link once the panel knows where it is, one step at a
@@ -65,9 +66,10 @@ const landed = (state: WorkspaceState, step: LinkIntent): boolean =>
  * reload's workflow, and one that would leave a dirty draft asks first. Keep
  * editing drops the link; Discard or a save lets the shell finish the step
  * that asked, and the rest follow. A plan opens only once the plans are read
- * and only if it is there, and a run or room that is gone opens nothing, so
- * an unknown id stays at its space's root without a notice. The link leaves
- * the address as it is read.
+ * and only if it is there, else Plans opens at its root; a run or room that
+ * is gone opens nothing, so an unknown id stays at its space's root without
+ * a notice. A room's card is Home's own, so a room link leaves Choose rooms
+ * for Home first. The link leaves the address as it is read.
  */
 export class SpaceLinkOpener {
   readonly #store: WorkspaceStore;
@@ -86,7 +88,8 @@ export class SpaceLinkOpener {
     const link = parseSpaceLink(location.hash);
     if (!link) return;
     forgetSpaceLink();
-    this.#steps = link.kind === "room" ? [...linkIntents(link), { room: link.roomId }] : linkIntents(link);
+    this.#steps = link.kind === "room"
+      ? [...linkIntents(link), { type: "open-workflow", workflow: "none" }, { room: link.roomId }] : linkIntents(link);
     this.#asked = false;
     this.#next();
   }
@@ -103,11 +106,17 @@ export class SpaceLinkOpener {
       return this.#advance();
     }
     if (state.coherence === "booting" || state.coherence === "verifying") return;
+    if ("room" in step ? state.workflow !== "none" : step.type === "open-workflow" && landed(state, step)) {
+      return "room" in step ? this.#done() : this.#advance();
+    }
     if ("type" in step && step.type === "select-plan") {
       const plans = state.resources.plans;
       if (plans.status === "loading" || plans.status === "idle") return;
-      if (plans.status !== "ready" || spaceOf(state.workflow, state) !== "plans"
-        || !plans.value?.plans.some((plan) => plan.id === step.planId)) return this.#done();
+      if (plans.status !== "ready" || spaceOf(state.workflow, state) !== "plans") return this.#done();
+      if (!plans.value?.plans.some((plan) => plan.id === step.planId)) {
+        this.#steps = [{ type: "open-workflow", workflow: "plans" }];
+        return this.#next();
+      }
     }
     this.#following = true;
     void this.#follow(step).then((followed) => {
