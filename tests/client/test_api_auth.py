@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+from base64 import b64decode
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -17,12 +18,17 @@ from custom_components.matic_robot.client.commands import encode_user_data
 from custom_components.matic_robot.client.exceptions import (
     ProtocolError,
 )
-from custom_components.matic_robot.client.proto.hermes_auth_pb2 import TokenRequest
+from custom_components.matic_robot.client.proto.hermes_auth_pb2 import (
+    BotToken,
+    TokenRequest,
+)
 from tests.hermes_fakes import FakeChannel
 
 
+@pytest.mark.parametrize("suffix", ["", "-1a2b3c4d"])
 async def test_authenticated_connect_handshakes_on_the_created_channel(
     monkeypatch: pytest.MonkeyPatch,
+    suffix: str,
 ) -> None:
     calls: list[tuple[object, object, dict[str, str]]] = []
     channels = []
@@ -40,12 +46,9 @@ async def test_authenticated_connect_handshakes_on_the_created_channel(
             self.Handshake = FakeHandshake(channel)
             self.SendToChannel = FakeSendToChannel(channels, channel_metadata)
 
-    credential = HermesCredential(
-        b"synthetic-token",
-        TokenRequest(
-            user_id="dc3b5409-6291-4828-a4dd-34e707ac08ba"
-        ).SerializeToString(),
-    )
+    app_id = "dc3b5409-6291-4828-a4dd-34e707ac08ba"
+    issued_user = TokenRequest(user_id=app_id + suffix).SerializeToString()
+    credential = HermesCredential(b"synthetic-token", issued_user)
     monkeypatch.setattr(
         "custom_components.matic_robot.client.hermes_connection.async_robot_client_context",
         lambda: _async_value(object()),
@@ -71,8 +74,12 @@ async def test_authenticated_connect_handshakes_on_the_created_channel(
         **credential.metadata(),
         "hermes-target": "user_data",
     }
+    # Authentication carries the user exactly as issued; user_data carries
+    # the requested app UUID without the suffix newer firmware appends.
+    bearer = calls[0][2]["authorization"].removeprefix("Bearer: ")
+    assert BotToken.FromString(b64decode(bearer)).user == issued_user
     assert channels[0].value == encode_user_data(
-        app_id=credential.app_id,
+        app_id=app_id,
         timezone_identifier="UTC",
         seconds_from_gmt=0,
     )

@@ -170,7 +170,7 @@ class HermesConnection:
         await self._async_send_channel_payload(
             "user_data",
             encode_user_data(
-                # The token and application identity use the same persisted UUID.
+                # user_data carries the app UUID; authentication uses the issued user.
                 app_id=self._credential.app_id,
                 timezone_identifier=self._timezone_identifier,
                 seconds_from_gmt=self._seconds_from_gmt,
