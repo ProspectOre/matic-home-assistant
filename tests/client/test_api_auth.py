@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+from base64 import b64decode
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -17,7 +18,10 @@ from custom_components.matic_robot.client.commands import encode_user_data
 from custom_components.matic_robot.client.exceptions import (
     ProtocolError,
 )
-from custom_components.matic_robot.client.proto.hermes_auth_pb2 import TokenRequest
+from custom_components.matic_robot.client.proto.hermes_auth_pb2 import (
+    BotToken,
+    TokenRequest,
+)
 from tests.hermes_fakes import FakeChannel
 
 
@@ -72,7 +76,8 @@ async def test_authenticated_connect_handshakes_on_the_created_channel(
     }
     # Authentication carries the user exactly as issued; user_data carries
     # the requested app UUID without the suffix newer firmware appends.
-    assert credential.user == issued_user
+    bearer = calls[0][2]["authorization"].removeprefix("Bearer: ")
+    assert BotToken.FromString(b64decode(bearer)).user == issued_user
     assert channels[0].value == encode_user_data(
         app_id=app_id,
         timezone_identifier="UTC",
