@@ -381,71 +381,6 @@ test("catalog area reads wait for an area workflow or an area pin", async () => 
   assert.equal(f.store.value.resources.areas.status, "ready");
 });
 
-test("a held plan-module import retries for the new user and drops the retired error callback", async () => {
-  const f = fixture();
-  const held = deferred();
-  const loads = [];
-  let imports = 0;
-  class PlanModule {
-    constructor(store) { this.store = store; }
-    async loadPlans() { loads.push(this.store.value.owner.userKey); return null; }
-  }
-  const owner = plansOwner(f, {}, {
-    loadPlanResources: () => ++imports === 1 ? held.promise : Promise.resolve({ PlanCatalogResources: PlanModule }),
-  });
-  f.store.replace({ ...f.store.value, owner: { entryKey: "robot-a", userKey: "user-a" } });
-  let retiredError = 0;
-  const oldRequest = owner.loadPlans({ onError: () => { retiredError += 1; } });
-  await flush();
-  f.store.replace({ ...f.store.value, generation: f.store.value.generation + 1, owner: { entryKey: "robot-a", userKey: "user-b" } });
-  const currentRequest = owner.loadPlans();
-  held.resolve({ PlanCatalogResources: PlanModule });
-  await Promise.all([oldRequest, currentRequest]);
-  assert.deepEqual(loads, ["user-b"]);
-  assert.equal(retiredError, 0);
-  assert.equal(imports, 2);
-});
-
-test("plan-module import failure reports readback failure once and permits explicit retry", async () => {
-  const f = fixture();
-  let imports = 0;
-  let reported = 0;
-  class PlanModule { async loadPlans() { return null; } }
-  const owner = plansOwner(f, {}, {
-    loadPlanResources: () => ++imports === 1
-      ? Promise.reject(new Error("chunk unavailable")) : Promise.resolve({ PlanCatalogResources: PlanModule }),
-  });
-  f.store.replace({ ...f.store.value, owner: { entryKey: "robot-a", userKey: "user-a" } });
-  assert.equal(await owner.loadPlans({ onError: () => { reported += 1; } }), null);
-  assert.equal(f.store.value.resources.plans.status, "error");
-  assert.equal(reported, 1);
-  assert.equal(await owner.loadPlans({ onError: () => { reported += 1; } }), null);
-  assert.equal(imports, 1);
-  assert.equal(await owner.loadPlans({ force: true }), null);
-  assert.equal(imports, 2);
-});
-
-test("a plan-module rejection after page suspension does not publish a stale readback error", async () => {
-  const f = fixture();
-  const held = deferred();
-  let active = true;
-  let reported = 0;
-  const owner = plansOwner(f, {}, {
-    pageActive: () => active,
-    loadPlanResources: () => held.promise,
-  });
-  f.store.replace({ ...f.store.value, owner: { entryKey: "robot-a", userKey: "user-a" } });
-  const request = owner.loadPlans({ onError: () => { reported += 1; } });
-  assert.equal(f.store.value.resources.plans.status, "loading");
-  active = false;
-  f.store.replace({ ...f.store.value, resources: { ...f.store.value.resources,
-    plans: { status: "idle", value: null, problem: null } } });
-  held.reject(new Error("page suspended"));
-  assert.equal(await request, null);
-  assert.equal(f.store.value.resources.plans.status, "idle");
-  assert.equal(reported, 0);
-});
-
 test("disposing while run-history code loads cannot start a request or resurrect loading state", async () => {
   const f = fixture();
   let disposed = false;
@@ -726,7 +661,8 @@ test("a room-module failure after leaving Rooms is reported on return and explic
 
 let planModuleCode;
 let planGateSequence = 0;
-const heldPlanController = async (t, failModule = false) => {
+// `stallPlans` holds the Plans effects chunk forever, on mocked timers.
+const heldPlanController = async (t, failModule = false, { stallPlans = false } = {}) => {
   const resolveDir = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
   planModuleCode ??= (await build({
     stdin: { contents: 'export * from "./catalog-writes";', resolveDir, loader: "ts" },
@@ -744,6 +680,7 @@ const heldPlanController = async (t, failModule = false) => {
     bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
     plugins: [{ name: "held-catalog-module", setup(compiler) {
       compiler.onResolve({ filter: /^\.\/catalog-writes$/ }, () => ({ path: moduleUrl, external: true }));
+      if (stallPlans) compiler.onResolve({ filter: /^\.\/plans-effects$/ }, () => ({ path: dataUrl("await new Promise(() => {});"), external: true }));
     } }],
   });
   const { EffectController, WorkspaceStore: Store } = await import(dataUrl(result.outputFiles[0].text));
@@ -779,12 +716,15 @@ const heldPlanController = async (t, failModule = false) => {
     robots: [], language: "en",
   });
   await flush();
+  if (stallPlans) t.mock.timers.enable({ apis: ["setTimeout"] });
   store.replace({ ...store.value,
     workflow: "plan", activity: "idle", command: "idle",
     selection: { ...store.value.selection, planId: plan.id },
     planDraft: { ...store.value.planDraft, id: plan.id, enabled: true },
     resources: { ...store.value.resources, plans: { status: "ready", value: plans, problem: null } },
   });
+  // Entering the plan loads the Plans effects chunk, as on a panel.
+  for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setImmediate(resolve));
   planReads = 0;
   return { effects, store, gate, service, calls, planReads: () => planReads };
 };
@@ -822,6 +762,18 @@ test("a held plan module cannot start after its workflow, draft, generation or o
     assert.equal(f.planReads(), 0);
     assert.deepEqual(f.calls, []);
   });
+});
+
+test("a Plans effects chunk still loading after 20 seconds fails the plans read with Try again's reload", async (t) => {
+  const f = await heldPlanController(t, false, { stallPlans: true });
+  const read = f.effects.loadPlans();
+  t.mock.timers.tick(19_999);
+  await flush();
+  assert.equal(f.store.value.resources.plans.status, "ready");
+  t.mock.timers.tick(1);
+  assert.equal(await read, null);
+  assert.deepEqual([f.store.value.resources.plans.status, f.store.value.resources.plans.problem], ["error", "plan-module-unavailable"]);
+  assert.equal(f.planReads(), 0);
 });
 
 test("plan-module failure reports only to the captured workflow", async (t) => {

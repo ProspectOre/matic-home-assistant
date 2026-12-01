@@ -1,6 +1,4 @@
-import { notice } from "./contracts";
 import type { CoherenceMachine, WorkspaceStore } from "./state";
-import type { ResourceRequests } from "./resource-requests";
 import type { SpatialResources } from "./spatial-resources";
 import { resource } from "./shared-primitives";
 
@@ -13,22 +11,20 @@ interface ActivityEffectCallbacks {
 }
 
 /**
- * The Activity space's effects: Map history's refresh, its saved maps that
- * went missing, and Compare. They load as a chunk of their own when Activity
- * is entered (EffectController).
+ * The Activity space's effects: Map history's refresh and Compare. They load
+ * as a chunk of their own when Activity is entered (EffectController); History's
+ * own read, and a saved map that went missing, stay in startup.
  */
 export class ActivityEffects {
   readonly #store: WorkspaceStore;
   readonly #coherence: CoherenceMachine;
-  readonly #requests: ResourceRequests;
   readonly #spatial: SpatialResources;
   readonly #callbacks: ActivityEffectCallbacks;
   #historyViewRevision = 0;
 
-  constructor(store: WorkspaceStore, coherence: CoherenceMachine, requests: ResourceRequests, spatial: SpatialResources, callbacks: ActivityEffectCallbacks) {
+  constructor(store: WorkspaceStore, coherence: CoherenceMachine, spatial: SpatialResources, callbacks: ActivityEffectCallbacks) {
     this.#store = store;
     this.#coherence = coherence;
-    this.#requests = requests;
     this.#spatial = spatial;
     this.#callbacks = callbacks;
   }
@@ -49,23 +45,6 @@ export class ActivityEffects {
       && current.selection.entryId === state.selection.entryId
       && current.selection.floorId === state.selection.floorId
       && current.selection.historyId === state.selection.historyId) await this.#callbacks.selectHistory(historyId);
-  }
-
-  invalidateHistory(historyIds: readonly string[]): void {
-    const state = this.#store.value;
-    const fallback = state.dataMode === "live" && state.resources.scene.value?.source === "history"
-      ? state.resources.scene.value : null;
-    if (!historyIds.includes(state.selection.historyId ?? "")
-      && !(fallback && (!fallback.historyRecordId || historyIds.includes(fallback.historyRecordId)))) return;
-    this.#requests.cancel("history-scene");
-    this.#requests.cancel("history");
-    this.#store.dispatch({
-      type: "result",
-      resources: { scene: resource("error", null, "history-source-missing"), pose: resource("idle", null) },
-      map: { available: false, exactPose: false },
-      historyCameras: {},
-      notice: notice("warning", "v4_history_source_missing", "This saved map is no longer available. Choose another map or return to Live."),
-    });
   }
 
   async setComparisonActive(value: boolean): Promise<void> {

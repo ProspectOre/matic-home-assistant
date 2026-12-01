@@ -124,7 +124,7 @@ font: var(--ms-t-meta);
           <div class="problem" role="alert">${copy.unavailable}</div>
           <div class="toolbar">
             <button class="ms-btn ms-btn--secondary" type="button" @click=${(event: Event) => {
-              if (problem === "plan-module-unavailable") this.retry(event);
+              if (problem === "plan-module-unavailable" || problem === "history-module-unavailable") this.retry(event);
               else this.emit({ type: "open-workflow", workflow });
             }}>${this.t("v4_retry", "Try again")}</button>
           </div>

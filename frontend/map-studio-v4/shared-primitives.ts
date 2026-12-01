@@ -1,5 +1,10 @@
 import type { ResourceState, ResourceStamp } from "./contracts";
 
+// docs/copy-style.md requires a loading line to time out with a recovery
+// action: a chunk still loading after this long counts as failed (lazy-chunk.ts,
+// EffectController). Twenty seconds matches the Locating timer.
+export const CHUNK_TIMEOUT_MS = 20_000;
+
 export const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value));
 

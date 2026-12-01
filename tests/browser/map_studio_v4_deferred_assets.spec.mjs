@@ -952,9 +952,9 @@ test("the Plans space loads on demand and recovers from a failed module", async 
   await expect(resumed.locator("matic-map-plan-views-v4")).toBeVisible();
 });
 
-test("a failed plan catalog chunk reloads the workflow on explicit retry", async ({ page }) => {
+test("a failed Plans effects chunk reloads the workflow on explicit retry", async ({ page }) => {
   let moduleAttempts = 0;
-  await page.route("**/map_studio_v4/chunks/plan-catalog-resources-*.js", async (route) => {
+  await page.route("**/map_studio_v4/chunks/plans-effects-*.js", async (route) => {
     moduleAttempts += 1;
     if (moduleAttempts === 1) await route.abort();
     else await route.continue();
@@ -964,13 +964,13 @@ test("a failed plan catalog chunk reloads the workflow on explicit retry", async
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
-  // With no persisted shortcuts the fixture has no "Open Plans" recovery
-  // link; exercise the actual home task row that opens this catalog.
   await expect(panel.getByRole("button", { name: "Your plans", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Your plans", exact: true }).click();
   await expect.poll(() => moduleAttempts).toBe(1);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.problem)).toBe("plan-module-unavailable");
+  await expect(panel.getByRole("alert").filter({ hasText: "Home Assistant couldn't load rooms and plans." })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.planReads)).toBe(0);
 
   const pageUrl = page.url();
   const request = page.waitForRequest((candidate) => candidate.isNavigationRequest() && candidate.url() === pageUrl);

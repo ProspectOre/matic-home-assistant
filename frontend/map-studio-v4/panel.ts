@@ -336,7 +336,7 @@ class MaticMapPanelV4 extends LitElement {
       return;
     }
     if (intent.type === "invalidate-history") {
-      void this.#effects?.invalidateHistory(intent.historyIds);
+      this.#effects?.invalidateHistory(intent.historyIds);
       return;
     }
     if (intent.type === "archive-access-denied") {

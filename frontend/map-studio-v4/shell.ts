@@ -261,6 +261,8 @@ export class MaticMapShellV4 extends LitElement {
 
   readonly #views = (state = this.state): LazyChunk<SpaceModule> =>
     ({ home: this.#home, plans: this.#plans, activity: this.#activity, robot: this.#robot })[chunkOf(state)];
+  // Shared space code (space-shell.ts): the open space's, or any loaded one's, so Home keeps a visited space's lines.
+  readonly #shared = (state = this.state): SpaceModule | undefined => this.#views(state).value ?? [this.#home, this.#plans, this.#activity, this.#robot].find((chunk) => chunk.value)?.value;
 
   // The first space brings the workflow and form rules. The independent Map
   // options module renders its own menu and shared switch rules.
@@ -972,7 +974,7 @@ export class MaticMapShellV4 extends LitElement {
     const label = action.labelKey ? this.#t(action.labelKey, action.label, action.labelPlaceholders) : action.label;
     const reason = !action.enabled && action.reason
       ? (action.reasonKey
-        ? this.#views().value?.actionReason(this.#t, action, reasonId === "primary-reason", this.#intent)
+        ? this.#shared()?.actionReason(this.#t, action, reasonId === "primary-reason", this.#intent)
           ?? this.#t(action.reasonKey, action.reason, action.reasonPlaceholders)
         : action.reason)
       : null;
@@ -1368,7 +1370,7 @@ export class MaticMapShellV4 extends LitElement {
 
   #workflowCopy(state: WorkspaceState): { readonly title: string; readonly description: string } {
     if (state.workflow === "none") return homeWorkflowCopy(state, this.localize);
-    const copy = this.#views(state).value?.workflowCopy(state, this.localize);
+    const copy = this.#shared(state)?.workflowCopy(state, this.localize);
     if (copy) return copy;
     const title = state.workflow === "plan"
       ? state.planView === "run" ? state.planDraft.name
@@ -1404,7 +1406,7 @@ export class MaticMapShellV4 extends LitElement {
     const roomEstimate = status.estimate ? html`<small class="room-estimate ms-meta">${status.estimate}</small>` : nothing;
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
-      ?? this.#views(state).value?.selectPrimaryAction(state)
+      ?? this.#shared(state)?.selectPrimaryAction(state)
       ?? { id: "workflow-loading", enabled: false };
     const drawOverlayReady = !state.map.available || this.#drawOverlayStatus === "ready";
     const primary: typeof selectedPrimary = !drawOverlayReady && (selectedPrimary.id === "review-area" || selectedPrimary.id === "save-area")

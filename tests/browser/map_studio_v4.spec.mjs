@@ -281,11 +281,13 @@ test.describe("Map Studio v0.4 foundation", () => {
     rooms: (gallery) => gallery.getByRole("list", { name: "Rooms to clean" }),
     draw: (gallery) => gallery.getByRole("toolbar", { name: "Draw area tools" }),
     robot: (gallery) => gallery.getByRole("button", { name: "Copy summary" }),
+    history: (gallery) => gallery.getByRole("group", { name: "Mapped floors" }),
   };
   for (const [chunk, workflow, narrow] of [
     ["home-space", "rooms", false],
     ["plans-space", "draw", false],
     ["plans-space", "draw", true],
+    ["activity-space", "history", false],
     ["draw-tools", "draw", false],
     ["draw-tools", "draw", true],
     ["outline-editor", "draw", false],

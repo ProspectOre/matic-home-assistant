@@ -124,3 +124,48 @@ test("every way into a space reads only after its effects chunk loads", async ()
     assert.deepEqual(reads, [read], enter);
   }
 });
+
+test("leaving and coming back while a space's effects chunk loads reads once", async () => {
+  const ready = createGalleryState("ready");
+  const idle = { ...ready, resources: { ...ready.resources, runs: resource("idle", null), history: resource("idle", null) } };
+  const routes = {
+    // Activity, Home, Activity again.
+    spaces: (store) => {
+      store.dispatch({ type: "open-space", space: "activity" });
+      store.dispatch({ type: "open-space", space: "home" });
+      store.dispatch({ type: "open-space", space: "activity" });
+    },
+    // Map history, Back to cleaning history, twice.
+    back: (store) => {
+      for (let i = 0; i < 2; i += 1) {
+        store.dispatch({ type: "open-workflow", workflow: "history" });
+        store.dispatch({ type: "dismiss-top-layer" });
+      }
+    },
+  };
+  for (const [name, route] of Object.entries(routes)) {
+    let release;
+    const chunk = new Promise((resolve) => { release = resolve; });
+    const { store, reads } = watched(name === "back" ? { ...idle, workflow: "runs" } : idle, async () => {}, () => chunk);
+    route(store);
+    assert.equal(store.value.workflow, "runs", name);
+    await settle();
+    assert.deepEqual(reads, [], `${name}: nothing reads before the chunk`);
+    release();
+    await settle();
+    assert.deepEqual(reads, ["runs"], name);
+  }
+});
+
+test("a disposed entry reads nothing when its chunk arrives", async () => {
+  const ready = createGalleryState("ready");
+  let release;
+  const chunk = new Promise((resolve) => { release = resolve; });
+  const { store, reads, entry } = watched({ ...ready, resources: { ...ready.resources, runs: resource("idle", null) } },
+    async () => {}, () => chunk);
+  store.dispatch({ type: "open-space", space: "activity" });
+  entry.dispose();
+  release();
+  await settle();
+  assert.deepEqual(reads, []);
+});

@@ -1,21 +1,26 @@
 import type { AreasCatalog, PlansCatalog } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
-import { canReadFloorResources, type CoherenceMachine, type WorkspaceStore } from "./state";
+import { notice } from "./contracts";
+import { canReadFloorResources, canStartMotion, type CoherenceMachine, type WorkspaceStore } from "./state";
 import type { ResourceRequests } from "./resource-requests";
 import { resource } from "./shared-primitives";
 import { areasNeeded } from "./workflow-loads";
+import { PlanCatalogResources } from "./plan-catalog-resources";
+
+const planPreviewMissingNotice = notice("warning", "v4_notice_plan_preview_missing", "The next-run preview isn't ready; reload your plans, then try again.");
+const planPreviewRefreshFailedNotice = notice("warning", "v4_notice_plan_preview_refresh_failed", "The next-run preview didn't refresh; check the plan, then try again.");
 
 interface PlansEffectCallbacks {
   readonly disposed: () => boolean;
   readonly pageActive: () => boolean;
   readonly resumePins: () => void;
-  readonly loadPlanResources?: () => Promise<typeof import("./plan-catalog-resources")>;
 }
 
 /**
- * The Plans space's effects: reading the saved plans and areas. They load as
- * a chunk of their own the first time anything reads them (EffectController),
- * which is Plans, Rooms, a cleaning's queue or a home shortcut.
+ * The Plans space's effects: reading the saved plans and areas, and Run
+ * plan's preview check. They load as a chunk of their own the first time
+ * anything reads them (EffectController), which is Plans, Rooms, a cleaning's
+ * queue or a home shortcut.
  */
 export class PlansEffects {
   readonly #store: WorkspaceStore;
@@ -26,9 +31,7 @@ export class PlansEffects {
   #areaResources: InstanceType<typeof import("./area-resources").AreaResources> | null = null;
   #areaResourcesLoad: Promise<InstanceType<typeof import("./area-resources").AreaResources>> | null = null;
   #areaResourcesFailureContext: string | null = null;
-  #planResources: InstanceType<typeof import("./plan-catalog-resources").PlanCatalogResources> | null = null;
-  #planResourcesLoad: Promise<InstanceType<typeof import("./plan-catalog-resources").PlanCatalogResources> | null> | null = null;
-  #planResourcesFailureScope: string | null = null;
+  readonly #plans: PlanCatalogResources;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, coherence: CoherenceMachine, requests: ResourceRequests, callbacks: PlansEffectCallbacks) {
     this.#store = store;
@@ -36,75 +39,81 @@ export class PlansEffects {
     this.#coherence = coherence;
     this.#requests = requests;
     this.#callbacks = callbacks;
+    this.#plans = new PlanCatalogResources(store, backend, coherence, requests, {
+      disposed: callbacks.disposed,
+      pageActive: callbacks.pageActive,
+      resumePins: callbacks.resumePins,
+    });
   }
 
-  async loadPlans({ force = false, inPlace = false, onError }: { force?: boolean; inPlace?: boolean; onError?: () => void } = {}): Promise<PlansCatalog | null> {
-    const state = this.#store.value;
-    if (!canReadFloorResources(state)) return null;
-    const scope = `${state.generation}:${state.owner?.userKey ?? ""}:${state.selection.entryId ?? ""}`;
-    const isCurrentScope = (): boolean => {
-      const current = this.#store.value;
-      return !this.#callbacks.disposed() && this.#callbacks.pageActive()
-        && `${current.generation}:${current.owner?.userKey ?? ""}:${current.selection.entryId ?? ""}` === scope;
-    };
-    if (this.#planResourcesFailureScope === scope) {
-      if (!force) { if (isCurrentScope()) onError?.(); return null; }
-      this.#planResourcesFailureScope = null;
-    }
-    const shown = !inPlace || state.resources.plans.status !== "ready";
-    if (shown && this.#callbacks.pageActive()) {
-      this.#store.dispatch({ type: "result", resources: { plans: resource("loading", state.resources.plans.value) } });
-    }
-    let resources = await this.#loadPlanResources();
-    if (!resources && scope === this.#planResourcesFailureScope) {
-      if (isCurrentScope()) onError?.();
-      return null;
-    }
-    const current = this.#store.value;
-    if (!resources && this.#callbacks.pageActive() && current.generation === state.generation
-      && current.owner?.userKey === state.owner?.userKey && current.selection.entryId === state.selection.entryId) {
-      resources = await this.#loadPlanResources();
-    }
-    if (!resources) { if (isCurrentScope()) onError?.(); return null; }
-    if (this.#store.value.generation !== state.generation
-      || this.#store.value.owner?.userKey !== state.owner?.userKey
-      || this.#store.value.selection.entryId !== state.selection.entryId) return null;
-    return resources?.loadPlans({ force, inPlace, ...(onError ? { onError } : {}) }) ?? null;
+  /** Reads the saved plans while the floor can be read (PlanCatalogResources). */
+  loadPlans(options: { force?: boolean; inPlace?: boolean; onError?: () => void } = {}): Promise<PlansCatalog | null> {
+    return canReadFloorResources(this.#store.value) ? this.#plans.loadPlans(options) : Promise.resolve(null);
   }
 
-  #loadPlanResources(): Promise<InstanceType<typeof import("./plan-catalog-resources").PlanCatalogResources> | null> {
-    if (this.#planResources) return Promise.resolve(this.#planResources);
-    if (!this.#planResourcesLoad) {
-      const { generation, owner, selection: { entryId } } = this.#store.value;
-      const userKey = owner?.userKey ?? "";
-      const loader = this.#callbacks.loadPlanResources ?? (() => import("./plan-catalog-resources"));
-      const loading = loader().then(({ PlanCatalogResources }) => {
-        if (this.#callbacks.disposed() || this.#store.value.generation !== generation
-          || this.#store.value.owner?.userKey !== owner?.userKey
-          || this.#store.value.selection.entryId !== entryId) {
-          if (this.#planResourcesLoad === loading) this.#planResourcesLoad = null;
-          return null;
-        }
-        this.#planResources ??= new PlanCatalogResources(this.#store, this.#backend, this.#coherence, this.#requests, {
-          disposed: this.#callbacks.disposed,
-          pageActive: this.#callbacks.pageActive,
-          resumePins: this.#callbacks.resumePins,
-        });
-        return this.#planResources;
-      }).catch(() => {
-        if (this.#planResourcesLoad === loading) this.#planResourcesLoad = null;
-        if (!this.#callbacks.disposed() && this.#callbacks.pageActive()
-          && this.#store.value.generation === generation
-          && this.#store.value.owner?.userKey === owner?.userKey
-          && this.#store.value.selection.entryId === entryId) {
-          this.#planResourcesFailureScope = `${generation}:${userKey}:${entryId ?? ""}`;
-          this.#store.dispatch({ type: "result", resources: { plans: resource("error", this.#store.value.resources.plans.value, "plan-module-unavailable") } });
-        }
-        return null;
+  /**
+   * Run plan (EffectController.executeAction): it checks the next-run preview
+   * the plan shows is still current, then starts it. `writes` loads the
+   * catalog writes; `start` sends the command.
+   */
+  async runPlan(
+    writes: () => Promise<typeof import("./catalog-writes") | null>,
+    start: (plan: string, token: string) => Promise<void>,
+  ): Promise<void> {
+    const initial = this.#store.value;
+    const plan = initial.selection.planId || initial.resources.plans.value?.selectedPlan;
+    if (!plan || initial.workflow !== "plan" || !initial.planDraft.enabled
+      || initial.resources.plans.status !== "ready" || initial.command !== "idle"
+      || !canStartMotion(initial) || !initial.selection.entryId) return;
+    const entryId = initial.selection.entryId;
+    const generation = initial.generation;
+    const displayedPreview = initial.resources.plans.value?.plans
+      .find((candidate) => candidate.id === plan)?.nextRunPreview;
+    if (!displayedPreview || !/^[0-9a-f]{64}$/u.test(displayedPreview.previewToken ?? "")) {
+      this.#store.dispatch({ type: "result", notice: planPreviewMissingNotice });
+      return;
+    }
+    this.#store.dispatch({ type: "result", command: "pending", pendingAction: "run-plan", notice: null });
+    // This read owns a pending preflight, not a transmitted command.
+    // Page/floor invalidation cancels it without abandoning a running job.
+    // The read is fresh and in place, so Run plan keeps its view and reason.
+    const preflight = this.#requests.begin("plan-preflight");
+    try {
+      const module = await writes();
+      if (!module) {
+        const latest = this.#store.value;
+        if (!preflight.signal.aborted && !this.#callbacks.disposed() && latest.selection.entryId === entryId
+          && latest.generation === generation && latest.workflow === "plan"
+          && latest.selection.planId === initial.selection.planId
+          && (latest.selection.planId || latest.resources.plans.value?.selectedPlan) === plan
+          && latest.planDraft === initial.planDraft) this.#store.dispatch({ type: "result", notice: planPreviewRefreshFailedNotice });
+        return;
+      }
+      await module.runPlanPreflight({
+        plan, displayedPreview, entryId, generation,
+        selectedPlanId: initial.selection.planId,
+        planDraft: initial.planDraft,
+        signal: preflight.signal,
+        disposed: this.#callbacks.disposed,
+        store: this.#store,
+        loadPlans: () => this.loadPlans({ force: true, inPlace: true }),
+        releaseRead: () => this.#requests.release("plan-preflight", preflight),
+        failure: planPreviewRefreshFailedNotice,
+        notice,
+        start: (token) => start(plan, token),
       });
-      this.#planResourcesLoad = loading;
+    } catch {
+      const latest = this.#store.value;
+      if (!this.#callbacks.disposed() && latest.selection.entryId === entryId && latest.generation === generation
+        && latest.command === "pending" && latest.pendingAction === "run-plan") {
+        this.#store.dispatch({ type: "result", command: "idle", notice: planPreviewRefreshFailedNotice });
+      }
+    } finally {
+      this.#requests.release("plan-preflight", preflight);
+      const latest = this.#store.value;
+      if (!this.#callbacks.disposed() && latest.selection.entryId === entryId && latest.generation === generation
+        && latest.command === "pending" && latest.pendingAction === "run-plan") this.#store.dispatch({ type: "result", command: "idle" });
     }
-    return this.#planResourcesLoad;
   }
 
   resumeAreas(): void {

@@ -13,7 +13,7 @@ export const areasNeeded = (state: WorkspaceState): boolean =>
 /** The reads behind each workflow, named by the resource each fills. */
 export interface WorkflowLoads {
   readonly writes: () => unknown;
-  /** A space's effects chunk (effects.ts), loaded before the space reads anything. */
+  /** What a space's reads wait for: its effects chunk (effects.ts), or nothing when its reads are in startup. */
   readonly effects: (space: Space) => unknown;
   readonly history: () => Promise<unknown>;
   readonly runs: () => Promise<unknown>;
@@ -50,6 +50,9 @@ export class WorkflowEntry {
   // Set while open() dispatches, since it loads the workflow itself.
   #opening = false;
   #returning: Promise<void> | null = null;
+  // The latest entry. One that waited for a chunk while another began reads nothing.
+  #entering = 0;
+  #disposed = false;
 
   constructor(store: WorkspaceStore, loads: WorkflowLoads, returnLive: (comparison: boolean) => Promise<void>) {
     this.#store = store;
@@ -83,12 +86,22 @@ export class WorkflowEntry {
     await this.#enter(workflow, true);
   }
 
-  /** Reads a workflow still open once its space's effects have loaded. */
+  /** Drops the entries still waiting, so nothing reads after the effects are disposed. */
+  dispose(): void {
+    this.#disposed = true;
+  }
+
+  /**
+   * Reads a workflow still open once its space's effects have loaded. Leaving
+   * and coming back while the chunk loads queues a second entry; only the
+   * latest reads, so a read that marks itself loading late isn't started twice.
+   */
   async #enter(workflow: Workflow, refresh: boolean): Promise<void> {
-    if (this.#store.value.workflow !== workflow) return;
+    if (this.#disposed || this.#store.value.workflow !== workflow) return;
+    const entering = ++this.#entering;
     await this.#loads.effects(spaceOf(workflow, this.#store.value));
     const now = this.#store.value;
-    if (now.workflow === workflow) await loadWorkflow(workflow, now, this.#loads, refresh);
+    if (!this.#disposed && entering === this.#entering && now.workflow === workflow) await loadWorkflow(workflow, now, this.#loads, refresh);
   }
 
   /**

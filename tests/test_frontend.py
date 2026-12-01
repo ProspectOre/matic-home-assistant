@@ -39,6 +39,11 @@ _STUDIO_V4_SPACE_CHUNKS = {
     "activity-space": "MaticActivitySpaceV4",
     "robot-settings": "MaticRobotSettingsV4",
 }
+# Plans' and Activity's effects, each a lazy chunk named by its class.
+_STUDIO_V4_EFFECTS_CHUNKS = {
+    "plans-effects": "PlansEffects",
+    "activity-effects": "ActivityEffects",
+}
 
 
 def _space_chunk(name: str) -> Path:
@@ -196,6 +201,16 @@ def test_v4_foundation_is_local_licensed_and_within_initial_budget() -> None:
         assert all(element.encode() not in contents for contents in startup_bytes)
         others = set(_STUDIO_V4_SPACE_CHUNKS.values()) - {element}
         assert all(other.encode() not in chunk for other in others), name
+    # Each space's effects are one lazy chunk too; Plans' reads its plans
+    # without a further chunk.
+    for name, effects in _STUDIO_V4_EFFECTS_CHUNKS.items():
+        chunk = _space_chunk(name).read_bytes()
+        assert len(gzip.compress(chunk, mtime=0)) <= 30 * 1024, name
+        # Only the chunk defines and exports it; startup constructs it.
+        exported = re.compile(rb"export\{[\w$]+ as " + effects.encode() + rb"\}")
+        assert exported.search(chunk), name
+        assert all(not exported.search(contents) for contents in startup_bytes)
+    assert not tuple(_STUDIO_V4_CHUNK_DIRECTORY.glob("plan-catalog-resources-*.js"))
     notices = tuple(_STUDIO_V4_DIRECTORY.rglob("*.js.LEGAL.txt"))
     assert notices
     assert "SPDX-License-Identifier: BSD-3-Clause" in "\n".join(
@@ -328,6 +343,7 @@ def test_the_chip_ships_once_as_a_shared_control() -> None:
         "plans-space.ts",
         "activity-space.ts",
         "robot-settings.ts",
+        "space-view.ts",
     ):
         assert ".ms-chip" not in modules[space]
     for name, source in modules.items():
