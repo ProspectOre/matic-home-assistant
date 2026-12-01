@@ -50,7 +50,7 @@ It runs the same journey on this checkout and on a baseline checkout built the
 same way, and prints timings for both with an estimate of the bytes loaded
 before the first map.
 
-The first map may load at most 98,304 bytes of gzip-compressed JavaScript
+The first map may load at most 99,328 bytes of gzip-compressed JavaScript
 (`STARTUP_BUDGET_BYTES` in `scripts/startup_graph.mjs`). `tests/test_frontend.py`
 and `tests/browser/map_studio_v4_deferred_assets.spec.mjs` enforce it on every
 pull request. The lab does not change that limit.

@@ -205,7 +205,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
     case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Saved maps show one floor each. They can't be edited and never show where the robot is now.") };
-    case "support": return { title: t("v4_map_diagnostics", "Map diagnostics"), description: t("v4_map_support_detail", "Details to share with support") };
+    case "robot": return { title: t("v4_map_diagnostics", "Map diagnostics"), description: t("v4_map_support_detail", "Details to share with support") };
     case "runs": return { title: t("v4_cleaning_history", "Cleaning history"), description: "" };
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };
     case "none": return { title: "", description: "" };

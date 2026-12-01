@@ -233,7 +233,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.evaluate((tag) => {
       const element = document.querySelector(tag);
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "none" });
-      element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "support" });
+      element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "robot" });
     }, GALLERY_TAG);
     await expect(gallery.locator("matic-map-diagnostics-v4")).toBeVisible();
     expect(diagnosticsRequests).toHaveLength(1);
@@ -286,7 +286,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     ["draw-tools", "draw", "matic-map-workflow-v4", true],
     ["outline-editor", "draw", "matic-map-workflow-v4", false],
     ["outline-editor", "draw", "matic-map-workflow-v4", true],
-    ["diagnostics-panel", "support", "matic-map-diagnostics-v4", false],
+    ["diagnostics-panel", "robot", "matic-map-diagnostics-v4", false],
   ]) {
     test(`a ${chunk} chunk that fails in ${workflow}${narrow ? " on a phone" : ""} says so once, and Try again reloads into it${narrow ? " @mobile" : ""}`, async ({ page }) => {
       if (narrow) await page.setViewportSize({ width: 390, height: 844 });
@@ -417,7 +417,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.evaluate(() => history.back());
     await expect.poll(snapshot).toEqual({ workflow: "areas", ready: true });
     await page.evaluate(() => history.back());
-    await expect.poll(snapshot).toEqual({ workflow: "none", ready: true });
+    await expect.poll(snapshot).toEqual({ workflow: "plans", ready: true });
     expect(await page.evaluate(() => history.state?.maticMapLayer ?? null)).toBeNull();
   });
 
@@ -2362,13 +2362,18 @@ test.describe("Map Studio v0.4 foundation", () => {
           const recovery = effects.openWorkflow("history");
           if (pruned === "navigation") {
             await Promise.resolve();
-            store.dispatch({ type: "open-workflow", workflow: "support" });
+            store.dispatch({ type: "open-workflow", workflow: "robot" });
           }
           await recovery;
           return { staleMarker, marker: store.value.resources.scene.value?.marker, floor: store.value.selection.floorId, snapshot: store.value.selection.historyId, dataMode: store.value.dataMode, readOnly: store.value.floor.readOnly, workflow: store.value.workflow, problem: store.value.resources.scene.problem, notice: store.value.notice?.key };
         } finally { effects.dispose(); }
       }, { pruned });
       expect(result.staleMarker).toBe("/synthetic-history-saved");
+      if (pruned === "navigation") {
+        // Leaving History mid-recovery drops the saved map and loads the live one.
+        expect(result).toEqual({ staleMarker: "/synthetic-history-saved", marker: "/api/matic_robot/slam_scene/synthetic", floor: "current", snapshot: null, dataMode: "live", readOnly: false, workflow: "robot", problem: null, notice: undefined });
+        return;
+      }
       expect(result.marker).toBeUndefined();
       expect(result.floor).toBe("saved-1");
       expect(result.snapshot).toBe("saved-one");
@@ -2376,7 +2381,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       expect(result.readOnly).toBe(true);
       expect(result.problem).toBe("history-source-missing");
       expect(result.notice).toBe("v4_history_source_missing");
-      expect(result.workflow).toBe(pruned === "navigation" ? "support" : "history");
+      expect(result.workflow).toBe("history");
     });
   }
   test("browser Back cancels draft confirmation without leaving the editor", async ({ page }) => {
@@ -2635,7 +2640,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(page.locator(GALLERY_TAG).locator(".scene-window")).toBeVisible();
     // The catalog failure leaves coherence degraded, so the workspace, not a
     // notice, says the map is limited; the row has no footer button.
-    await expect(page.locator(GALLERY_TAG).getByRole("heading", { name: "Saved map is read only" })).toBeVisible();
+    await expect(page.locator(GALLERY_TAG).getByRole("heading", { name: "Map is read only" })).toBeVisible();
     await expect(page.locator(GALLERY_TAG).locator(".status-copy strong")).toHaveText("Map limited");
     await expect(page.locator(GALLERY_TAG).getByRole("button", { name: "Finding the map" })).toHaveCount(0);
   });
@@ -3139,7 +3144,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(saved).toHaveAttribute("aria-current", "true");
     const timeline = gallery.getByRole("slider", { name: "Map timeline" });
     await expect(timeline).toHaveAttribute("aria-valuetext", /2026/);
-    // One way back: Show live map in the bar, no row.
+    // No way-back row: leaving History returns the map live.
     await expect(gallery.getByRole("button", { name: /Return to current floor/ })).toHaveCount(0);
     await saved.press("Enter");
     expect((await snapshot(page)).selection.floorId).toBe("saved-1");
@@ -3382,7 +3387,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         workflow: state.workflow,
         scene: state.resources.scene.status,
       };
-    })).toEqual({ dataMode: "history", floorId: "saved-floor", workflow: "none", scene: "ready" });
+    })).toEqual({ dataMode: "history", floorId: "saved-floor", workflow: "history", scene: "ready" });
     const historical = { catalogRequests, sceneRequests };
     await page.evaluate(() => window.__lifecyclePanel.remove());
     await page.waitForTimeout(1_200);
@@ -5007,32 +5012,25 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(scene).toHaveAttribute("aria-label", "This saved map is unavailable.");
   });
 
-  test("keeps saved floors view-only and never opens cleaning workflows", async ({ page }) => {
+  test("keeps saved floors in History and returns the map live when a cleaning workflow opens", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history" });
-    await page.evaluate((tag) => {
-      const element = document.querySelector(tag);
-      const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state, workflow: "none" });
-    }, GALLERY_TAG);
-
-    await expect(gallery.getByRole("heading", { name: "Saved map is read only" })).toBeVisible();
-    const recoveryExplanation = gallery.getByText("Return to the live map to choose rooms, run a plan, or draw a custom area.", { exact: true });
-    await expect(recoveryExplanation).toHaveCount(1);
-    await expect(recoveryExplanation).toBeVisible();
+    await expect(gallery.getByRole("heading", { name: "Map history", level: 2 })).toBeVisible();
+    await expect(gallery.getByRole("heading", { name: "Saved map is read only" })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Clean rooms" })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Run a plan" })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Clean custom area" })).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: "Show live map" })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Show live map" })).toHaveCount(0);
 
     const workflows = await page.evaluate((tag) => {
       const module = window.__galleryModule;
       const element = document.querySelector(tag);
       const state = element.getWorkspaceSnapshot();
-      return ["rooms", "plan", "draw", "areaReview"].map((workflow) =>
-        module.reduceWorkspace(state, { type: "open-workflow", workflow }).workflow,
-      );
+      return ["rooms", "plan", "draw", "areaReview"].map((workflow) => {
+        const next = module.reduceWorkspace(state, { type: "open-workflow", workflow });
+        return [next.workflow, next.dataMode, next.selection.historyId];
+      });
     }, GALLERY_TAG);
-    expect(workflows).toEqual(["none", "none", "none", "none"]);
+    expect(workflows).toEqual([["rooms", "live", null], ["plan", "live", null], ["draw", "live", null], ["areaReview", "live", null]]);
   });
 
   test("uses accessible peek, half, and full mobile sheet detents", async ({ page }) => {
@@ -5815,7 +5813,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.evaluate((tag) => {
       const element = document.querySelector(tag);
       const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state, workflow: "support" });
+      element.replaceWorkspaceState({ ...state, workflow: "robot" });
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
         value: { writeText: () => Promise.reject(new DOMException("denied", "NotAllowedError")) },
@@ -6136,10 +6134,11 @@ test.describe("Map Studio v0.4 foundation", () => {
     // The launcher and the Rooms strip action share "Clean rooms"; each view holds only one.
     await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(1);
 
+    // A saved floor opens in History; leaving History returns the live floor.
     await gallery.getByLabel("Choose floor", { exact: true }).selectOption("saved-1");
-    await expect.poll(async () => (await snapshot(page)).selection.floorId).toBe("saved-1");
-    await gallery.getByLabel("Choose floor", { exact: true }).selectOption("current");
-    await expect.poll(async () => (await snapshot(page)).selection.floorId).toBe("current");
+    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["history", "saved-1"]);
+    await gallery.getByRole("button", { name: "Back to all tasks" }).click();
+    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["none", "current"]);
 
     await gallery.getByRole("button", { name: /^Clean rooms Pick rooms and clean them now\./ }).click();
     await expect(gallery.getByRole("heading", { name: "Choose rooms" })).toBeVisible();
@@ -8454,9 +8453,10 @@ test("native floor keys and gestures do not drive the map", async ({ page }) => 
   await floor.press("s");
   await floor.press("Enter");
   await expect(floor).toHaveValue("saved-1");
-  await expect.poll(async () => (await snapshot(page)).selection.floorId).toBe("saved-1");
+  // A saved floor opens in History, and Home keeps rooms as its place.
+  await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId, state.places.home]; }).toEqual(["history", "saved-1", "rooms"]);
   await floor.selectOption("current");
-  expect((await snapshot(page)).workflow).toBe("rooms");
+  await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId, state.dataMode]; }).toEqual(["history", "current", "live"]);
 });
 
 test("keyboard drawing paints erases and restores one centered mark", async ({ page }) => {
@@ -9282,7 +9282,7 @@ test.describe("plan view state", () => {
       } finally { effects.dispose(); }
     });
     const left = { workflow: "plans", planView: "run", expandedRoom: null, planId: null, id: null,
-      notice: "v4_notice_plan_removed", depth: 1 };
+      notice: "v4_notice_plan_removed", depth: 0 };
     expect(result).toEqual({ opened: { planView: "run", id: "daily" }, run: left,
       editing: { planView: "edit", id: "weekend" }, edit: left });
   });
@@ -9919,7 +9919,7 @@ test.describe("plan effects", () => {
   }
 });
 
-test("browser Back steps from Edit to Run to the picker before leaving the route", async ({ page }) => {
+test("browser Back steps from Edit to Run to the picker, which is the Plans root", async ({ page }) => {
   await loadEffectHarness(page);
   const route = page.url();
   await page.evaluate(async () => {
@@ -9932,17 +9932,15 @@ test("browser Back steps from Edit to Run to the picker before leaving the route
     store.dispatch({ type: "set-plan-view", view: "edit", roomId: "room-a" });
     window.__planLayers = { store, layers };
   });
-  expect(await page.evaluate(() => history.state.maticMapLayer.depth)).toBe(3);
+  expect(await page.evaluate(() => history.state.maticMapLayer.depth)).toBe(2);
   await page.evaluate(() => history.back());
   await expect.poll(() => page.evaluate(() => window.__planLayers.store.value.planView)).toBe("run");
   expect(await page.evaluate(() => ({ workflow: window.__planLayers.store.value.workflow, depth: history.state.maticMapLayer.depth })))
-    .toEqual({ workflow: "plan", depth: 2 });
+    .toEqual({ workflow: "plan", depth: 1 });
   await page.evaluate(() => history.back());
   await expect.poll(() => page.evaluate(() => window.__planLayers.store.value.workflow)).toBe("plans");
-  expect(await page.evaluate(() => history.state.maticMapLayer.depth)).toBe(1);
-  expect(page.url()).toBe(route);
-  await page.evaluate(() => history.back());
-  await expect.poll(() => page.evaluate(() => window.__planLayers.store.value.workflow)).toBe("none");
+  // Your plans is a space root, so no layer entry is left above it.
+  expect(await page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);
   expect(page.url()).toBe(route);
   await page.evaluate(() => window.__planLayers.layers.dispose());
 });

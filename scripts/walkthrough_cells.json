@@ -34,7 +34,7 @@
       "id": "R06",
       "journey": "Map history",
       "steps": ["history", "history-floors"],
-      "check": "Saved maps are dated, show no robot and never start anything; Show live map returns"
+      "check": "Saved maps are dated, show no robot and never start anything; leaving one returns the live map"
     },
     {
       "id": "R07",

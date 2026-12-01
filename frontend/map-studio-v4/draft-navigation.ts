@@ -1,4 +1,5 @@
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
+import { spaceTarget } from "./spaces";
 
 // Keep navigation protection shared by toolbar actions, nested workflows and
 // browser Back. Display-only layers can close without throwing away edits.
@@ -11,6 +12,9 @@ export const needsDraftConfirmation = (state: WorkspaceState, intent: WorkspaceI
     case "open-workflow":
       return plan ? intent.workflow !== "plan"
         : intent.workflow !== "draw" && intent.workflow !== "areaReview";
+    case "open-space":
+    case "open-robot-settings":
+    case "open-run": return spaceTarget(state, intent) !== state.workflow;
     case "select-plan": return plan;
     case "set-plan-view": return plan && intent.view === "run";
     case "select-area": return area;

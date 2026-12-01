@@ -1,16 +1,14 @@
 import type { WorkspaceState } from "./contracts";
 import { WorkspaceStore } from "./state";
 import { needsDraftConfirmation } from "./draft-navigation";
+import { parentOf } from "./spaces";
 
-// The plan picker sits under Run, and Run under a saved plan's Edit, so
-// browser Back steps Edit → Run → picker → home. Custom areas stack the same
-// way: a redraw → the area → Your areas → home, and a new drawing → Your areas.
+// Browser Back follows the one Back rule (parentOf) to the space's root; a
+// saved plan's Edit sits one step above its Run view.
 const workflowDepth = (state: WorkspaceState): number => {
-  if (state.workflow === "none") return 0;
-  if (state.workflow === "draw") return state.areaDraft.id === null ? 2 : 3;
-  if (state.workflow === "areaReview") return 2;
-  if (state.workflow !== "plan") return 1;
-  return state.planView === "edit" && state.planDraft.id !== null ? 3 : 2;
+  let depth = state.workflow === "plan" && state.planView === "edit" && state.planDraft.id !== null ? 1 : 0;
+  for (let parent = parentOf(state); parent !== null; parent = parentOf({ ...state, workflow: parent })) depth += 1;
+  return depth;
 };
 
 const layerDepth = (state: WorkspaceState): number =>

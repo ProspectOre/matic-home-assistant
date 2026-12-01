@@ -191,8 +191,10 @@ test("a viewpoint left half placed is gone when Photos opens again", async ({ pa
   await editor(panel).getByRole("button", { name: "Add viewpoint" }).click();
   await tap(page, panel, 0.5, 0.9);
   expect((await marks(panel)).draft.spot).not.toBeNull();
+  // Escape steps up to Cleaning history, Photos' parent; Back leaves it for home.
   await page.keyboard.press("Escape");
   await expect(panel.getByRole("heading", { level: 2, name: "Photos" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Back to all tasks" }).click();
   await panel.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
   await expect(editor(panel).getByRole("button", { name: "Add viewpoint" })).toBeVisible();
   expect((await marks(panel)).draft).toBeNull();

@@ -241,7 +241,7 @@ const freezeClock = async (page) => {
 
 test("the notice slot sits directly under the workflow heading in every workflow", async ({ page }) => {
   for (const scenario of [
-    "ready", "rooms", "plans", "plan-saved-intelligent", "draw", "area-review-new", "history", "support",
+    "ready", "rooms", "plans", "plan-saved-intelligent", "draw", "area-review-new", "history", "robot",
   ]) {
     const gallery = await loadGallery(page, { scenario });
     await setGalleryNotice(page, sampleNotice("warning", `Slot sample for ${scenario}`));

@@ -590,7 +590,7 @@ font: var(--ms-t-meta);
       ></${archiveWorkspaceTag}>` : chunkStatus(this.#archive.status, this.localize, this.retry)}`;
   }
 
-  #support() {
+  #robot() {
     this.#diagnostics.request();
     if (this.#diagnostics.status !== "ready") return chunkStatus(this.#diagnostics.status, this.localize, this.retry);
     return html`<matic-map-diagnostics-v4
@@ -628,7 +628,7 @@ font: var(--ms-t-meta);
       case "draw": return this.#draw();
       case "areaReview": return this.#areaReview();
       case "history": return this.#history();
-      case "support": return this.#support();
+      case "robot": return this.#robot();
       case "runs": return this.#runs();
       case "photos": return this.#photoGallery();
       case "none": return nothing;

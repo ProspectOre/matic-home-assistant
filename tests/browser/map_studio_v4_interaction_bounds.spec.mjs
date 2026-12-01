@@ -233,7 +233,7 @@ test("keeps keyboard dismissal on the shell after unfocused Full map activation"
   await expect(toggle).toBeFocused();
 });
 
-test("shows one saved-floor read-only explanation with the live-map recovery action", async ({ page }) => {
+test("shows one read-only explanation while the live map recovers", async ({ page }) => {
   const module = await bundledModule(page, "interaction-bounds-shell-history.js", `
     export { MaticMapShellV4 } from "./frontend/map-studio-v4/shell";
     export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";
@@ -245,17 +245,17 @@ test("shows one saved-floor read-only explanation with the live-map recovery act
     const state = createGalleryState("ready");
     shell.state = {
       ...state,
-      dataMode: "history",
+      dataMode: "live",
       workflow: "none",
       floor: { ...state.floor, readOnly: true },
-      selection: { ...state.selection, floorId: "saved-1", historyId: "saved-one" },
+      selection: { ...state.selection, floorId: "current", historyId: null },
     };
     document.body.append(shell);
   }, module);
   const shell = page.locator("matic-map-shell-v4");
-  await expect(shell.getByRole("heading", { name: "Saved map is read only" })).toHaveCount(1);
+  await expect(shell.getByRole("heading", { name: "Map is read only" })).toHaveCount(1);
   await expect(shell.getByText("Cleaning is unavailable on a saved map", { exact: true })).toHaveCount(0);
-  await expect(shell.getByText("Return to the live map to choose rooms, run a plan, or draw a custom area.", { exact: true })).toHaveCount(1);
+  await expect(shell.getByText("Cleaning becomes available automatically when the live map is ready.", { exact: true })).toHaveCount(1);
 });
 
 test("outline state changes render in one Lit update", async ({ page }) => {

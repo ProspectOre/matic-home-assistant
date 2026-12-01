@@ -172,11 +172,11 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(panel.getByRole("heading", { level: 2, name: "Daily tidy" })).toBeVisible();
     await back(page);
     await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
-    await back(page);
-    await expect(panel.getByRole("heading", { level: 2, name: "Choose what to clean" })).toBeVisible();
+    // Your plans is the Plans space's root: Back has no panel layer left to close.
+    await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);
   });
 
-  test("Back-opened dialog save on a saved plan continues to Run, then Back reaches the picker and home", async ({ page }) => {
+  test("Back-opened dialog save on a saved plan continues to Run, then Back reaches the picker", async ({ page }) => {
     const { panel } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Back save");
     await back(page);
@@ -187,8 +187,8 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(panel.getByRole("heading", { level: 2, name: "Back save" })).toBeVisible();
     await back(page);
     await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
-    await back(page);
-    await expect(panel.getByRole("heading", { level: 2, name: "Choose what to clean" })).toBeVisible();
+    // Your plans is the Plans space's root: Back has no panel layer left to close.
+    await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);
   });
 
   test("Back from a dirty new plan holds through real Save and Back while pending", async ({ page }) => {
@@ -223,11 +223,8 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(dialog).toHaveCount(0);
     await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
     await expect(panel.getByRole("button", { name: /^New plan/ })).toBeVisible();
-    // The shell changes to the destination immediately; wait until WebKit has
-    // completed its native traversal before issuing the next browser Back.
-    await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth)).toBe(1);
-    await back(page);
-    await expect(panel.getByRole("heading", { level: 2, name: "Choose what to clean" })).toBeVisible();
+    // Your plans is the Plans space's root: Back has no panel layer left to close.
+    await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);
   });
 
   test("Escape on a dirty new plan, then Save in the dialog, lands on the picker", async ({ page }) => {
@@ -321,7 +318,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(panel.getByRole("heading", { level: 2, name: "Notice kept" })).toBeVisible();
   });
 
-  test("Delete lands on the picker and Back from there goes home", async ({ page }) => {
+  test("Delete lands on the picker, the Plans root", async ({ page }) => {
     const plans = [plan("daily", "Daily"), plan("weekend", "Weekend")];
     const { panel } = await setup(page, plans);
     await panel.getByRole("button", { name: "More actions", exact: true }).click();
@@ -329,10 +326,8 @@ test.describe("UX2 discard dialog navigation", () => {
     await panel.getByRole("dialog", { name: "Delete plan?" }).getByRole("button", { name: "Delete", exact: true }).click();
     await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
     // Deletion updates the picker before the browser finishes removing the
-    // Edit and dialog entries. Wait for that traversal before sending Back.
-    await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth)).toBe(1);
-    await back(page);
-    await expect(panel.getByRole("heading", { level: 2, name: "Choose what to clean" })).toBeVisible();
+    // Edit and dialog entries; the traversal ends with no panel layer left.
+    await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);
   });
 
   test("a rejected dialog save closes and keeps the draft", async ({ page }) => {

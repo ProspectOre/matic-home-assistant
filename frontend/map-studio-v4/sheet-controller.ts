@@ -22,7 +22,7 @@ const DEFAULT_DETENT: Readonly<Record<Workflow, SheetDetent>> = {
   history: "half",
   runs: "half",
   photos: "half",
-  support: "full",
+  robot: "full",
 };
 const startingDetent = (state: WorkspaceState, compact: boolean): SheetDetent =>
   compact ? /^(rooms|draw|areaReview|history)$/u.test(state.workflow) ? "peek" : "full"

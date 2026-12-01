@@ -637,8 +637,8 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         draw: { ...state.draw, dirty: false, strokeCount: 0, circles: area.circles },
       };
     }
-    case "support":
-      return { ...state, workflow: "support" };
+    case "robot":
+      return { ...state, workflow: "robot" };
     case "runs":
       return { ...state, workflow: "runs", trail: syntheticTrail() };
     case "full-map":

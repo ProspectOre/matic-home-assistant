@@ -41,7 +41,7 @@ export type GalleryScenario =
   | "area-review-saved"
   | "area-review-rebind"
   | "area-review-stale"
-  | "support"
+  | "robot"
   | "runs"
   | "full-map"
   | "full-map-cleaning"
@@ -120,7 +120,7 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "area-review-saved",
   "area-review-rebind",
   "area-review-stale",
-  "support",
+  "robot",
   "runs",
   "full-map",
   "full-map-cleaning",

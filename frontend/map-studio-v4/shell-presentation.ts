@@ -255,14 +255,10 @@ const homeCopy = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "robot-unavailable":
       return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), description: t("v4_choose_another_robot", "Choose another robot to open its map.") };
     case "read-only":
-      if (state.dataMode === "live" && state.smartStop) {
-        return { title: t("v4_live_map_read_only_title", "Map is read only"), description: "" };
-      }
+      // A saved map shows only in History, so Home is read only while the live map recovers.
       return {
-        title: t("v4_saved_map_read_only_title", "Saved map is read only"),
-        description: state.dataMode === "live"
-          ? t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.")
-          : t("v4_saved_map_read_only_detail", "Return to the live map to choose rooms, run a plan, or draw a custom area."),
+        title: t("v4_live_map_read_only_title", "Map is read only"),
+        description: state.smartStop ? "" : t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready."),
       };
     case "setup":
       return { title: t("v4_setup_title", "No robot available"), description: t("v4_no_robot_body", "Check the Matic (Unofficial) integration, or add it if you haven't set up a robot.") };

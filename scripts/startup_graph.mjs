@@ -12,8 +12,10 @@ import { gzipSync } from "node:zlib";
 // the heading marker and Go to room add about 840 more, and zones and alerts
 // still need a share. New views load as lazy chunks; the startup graph only
 // gains the controls that must render on first paint. The lazy workflow and
-// diagnostics chunks retain their separate limits.
-export const STARTUP_BUDGET_BYTES = 96 * 1024;
+// diagnostics chunks retain their separate limits. The redesign's spaces layer
+// lands before the per-space split moves views and effects out of startup, so
+// it holds 97 KiB until that split restores 96 KiB.
+export const STARTUP_BUDGET_BYTES = 97 * 1024;
 
 const COMPONENT = fileURLToPath(new URL("../custom_components/matic_robot/", import.meta.url));
 const STATIC_IMPORT = /(?:^|[;}\n])\s*(?:import|export)\s*(?:[\w$\s,{}*]*?from\s*)?"(\.[^"]+)"/gu;

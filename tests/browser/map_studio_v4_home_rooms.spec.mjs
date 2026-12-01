@@ -298,7 +298,7 @@ test.describe("home by state", () => {
     await expect(mapsRows(gallery).nth(1)).toHaveAccessibleName(/^Cleaning history/);
     await expect(mapsRows(gallery).nth(2)).toHaveAccessibleName(/^Map history/);
     await panelOf(gallery).getByRole("button", { name: "Open map diagnostics" }).click();
-    expect((await snapshot(page)).workflow).toBe("support");
+    expect((await snapshot(page)).workflow).toBe("robot");
   });
 
   for (const scenario of ["map-unavailable", "unsupported"]) {
@@ -407,10 +407,11 @@ test.describe("home by state", () => {
     await expect(gallery.getByRole("group", { name: "Cleaning choices" })).toHaveCount(0);
   });
 
-  test("a saved map keeps Maps and no cards (read-only)", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "history" });
-    await patchState(gallery, { workflow: "none" });
-    await expect(gallery.getByRole("heading", { name: "Saved map is read only", level: 2 })).toBeVisible();
+  test("a read-only live map keeps Maps and no cards", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "ready" });
+    const { floor, map } = await snapshot(page);
+    await patchState(gallery, { floor: { ...floor, readOnly: true }, map: { ...map, available: false } });
+    await expect(gallery.getByRole("heading", { name: "Map is read only", level: 2 })).toBeVisible();
     await expect(gallery.getByRole("group", { name: "Cleaning choices" })).toHaveCount(0);
     await expect(mapsRows(gallery)).toHaveCount(3);
   });
@@ -428,7 +429,6 @@ test.describe("home by state", () => {
     await expect(gallery.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("Cleaning is unavailable while the map is read only.");
     await expect(gallery.getByText("Finishing Master Bedroom, then returning to the dock.", { exact: true })).toBeVisible();
     await expect(gallery.getByRole("button", { name: "Stop now & dock", exact: true })).toBeEnabled();
-    await expect(gallery.getByText("Saved map is read only", { exact: true })).toHaveCount(0);
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, activity: "paused" });
@@ -631,9 +631,9 @@ test.describe("the plan card", () => {
       await expect.poll(() => focusedText(page)).toBe("button Your plans");
       await page.keyboard.press("Enter");
       await expect(gallery.getByRole("heading", { level: 2, name: "Your plans" })).toBeFocused();
+      // Your plans is the root of Plans, so Escape leaves it open.
       await page.keyboard.press("Escape");
-      expect((await snapshot(page)).workflow).toBe("none");
-      await expect.poll(() => focusedText(page)).toBe("button Your plans");
+      expect((await snapshot(page)).workflow).toBe("plans");
     });
   }
 
@@ -1952,7 +1952,6 @@ test.describe("cleaning history", () => {
 
   test("a saved map offers no Robot trail, which only draws on the live map @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history", narrow: true });
-    await patchState(gallery, { workflow: "none" });
     const menu = await openOptions(gallery);
     await expect(menu.getByRole("menuitemcheckbox", { name: "Robot trail" })).toHaveCount(0);
   });

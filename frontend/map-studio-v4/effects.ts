@@ -82,7 +82,7 @@ const resetVacuumFailedNotice = notice("error", "v4_notice_reset_vacuum_failed",
 const resetScheduleFailedNotice = notice("error", "v4_notice_reset_schedule_failed", "Schedule progress wasn't reset; try again.");
 const deepMopFailedNotice = notice("error", "v4_deep_mop_failed", "Couldn't confirm double-pass mopping. Try again.");
 
-const READ_ONLY_WORKFLOWS: readonly Workflow[] = ["rooms", "plans", "plan", "areas", "draw", "areaReview"];
+const WRITING_WORKFLOWS: readonly Workflow[] = ["rooms", "plans", "plan", "areas", "draw", "areaReview"];
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
 
 export class EffectController {
@@ -119,6 +119,7 @@ export class EffectController {
   #pinImportFailureScope: string | null = null;
   #cancelPinsAdmission: (() => void) | null = null;
   #optionalScope = "";
+  #seen: WorkspaceState | null = null;
   #runs: InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null = null;
   #runsLoad: Promise<InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null> | null = null;
 
@@ -263,6 +264,14 @@ export class EffectController {
     this.#store.dispatch({ type: "result", pageActive: this.#pageLifecycle.active });
     this.#optionalScope = this.#pinScope(store.value) + `:${store.value.selection.floorId}`;
     this.#storeUnsubscribe = store.subscribe((state) => {
+      // Leaving History has returned to the live floor (spaces.ts); load its map.
+      // A context reset (#clearPrivate) starts a new generation and loads its own.
+      const seen = this.#seen;
+      this.#seen = state;
+      if (seen?.workflow === "history" && state.workflow !== "history" && seen.generation === state.generation
+        && (seen.dataMode === "history" || seen.comparisonActive)) {
+        void this.selectFloor("current").then(() => { if (seen.comparisonActive) this.#spatialResources.startPolling(); });
+      }
       this.#observePreferences(state);
       if (state.map.available && state.dataMode === "live" && state.activity === "docked"
         && !canShowExactPose(state)) void this.#runResources();
@@ -779,15 +788,13 @@ export class EffectController {
 
   async openWorkflow(workflow: Workflow): Promise<void> {
     const state = this.#store.value;
-    const writes = READ_ONLY_WORKFLOWS.includes(workflow);
-    if ((state.dataMode === "history" || state.floor.readOnly) && writes) return;
+    const writes = WRITING_WORKFLOWS.includes(workflow);
     const previousWorkflow = state.workflow;
     if (workflow === "draw" && previousWorkflow !== "draw" && previousWorkflow !== "areaReview") {
       this.selectArea(null);
     }
     this.#store.dispatch({ type: "open-workflow", workflow });
-    // History blocks these workflows because their controls write, so opening
-    // one starts loading the writes.
+    // These workflows' controls write, so opening one starts loading the writes.
     if (writes) void this.#catalogWritesModule();
     if (workflow === "history") {
       const entry = this.#store.value.resources.entry;

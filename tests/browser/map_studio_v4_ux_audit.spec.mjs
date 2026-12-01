@@ -164,7 +164,7 @@ const NOTICE_BASES = [
   ["plans", "plans"],
   ["draw", "draw"],
   ["history", "history"],
-  ["support", "support"],
+  ["robot", "robot"],
   ["area-review", "area-review-new"],
 ];
 const HELP_BASES = ["ready", "plan-saved-intelligent", "draw"];

@@ -1312,7 +1312,7 @@ test.describe("History", () => {
     await rows.nth(3).click();
     await expect.poll(async () => (await snapshot(page)).selection.historyId).toBe(snapshots[3].id);
     // A saved floor has no live map, so its scrubber ends at its newest map
-    // and never changes floor under the thumb; Show live map is the way back.
+    // and never changes floor under the thumb; leaving History is the way back.
     await slider.evaluate((input) => { input.value = "3"; input.dispatchEvent(new Event("change", { bubbles: true })); });
     await expect.poll(async () => (await snapshot(page)).selection.historyId).toBe(snapshots[3].id);
     expect((await snapshot(page)).selection.floorId).toBe("saved-1");
@@ -1320,14 +1320,12 @@ test.describe("History", () => {
     await expect(chipOf(gallery)).toBeVisible();
   });
 
-  test("Show live map is the one way back; Stop is its secondary while the robot works; a saved floor while live shows only the reason", async ({ page }) => {
+  test("leaving History is the one way back to live; Stop shows while the robot works; a saved floor while live shows only the reason", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history" });
     const bar = gallery.locator(".action-bar");
     const strip = gallery.locator(".status-strip");
-    await expect(bar.getByRole("button")).toHaveText(["Show live map"]);
+    await expect(gallery.getByRole("button", { name: "Show live map" })).toHaveCount(0);
     await patchState(gallery, { activity: "cleaning" });
-    // Wide: Stop keeps its strip place and the bar keeps the primary.
-    await expect(bar.getByRole("button")).toHaveText(["Show live map"]);
     await expect(strip.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
     await expect(gallery.getByRole("button", { name: /^Start|^Clean|^Run/ })).toHaveCount(0);
     // The last saved map while the live one is unavailable: no button, one
@@ -1340,25 +1338,22 @@ test.describe("History", () => {
     await patchState(gallery, { dataMode: "live", activity: "cleaning" });
     await expect(strip.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
     await expect(panel.getByText("Can't edit until you show the live map.", { exact: true })).toHaveText("Can't edit until you show the live map.");
-    // Show live map returns to the live current floor and stays in History.
-    await patchState(gallery, { dataMode: "history", activity: "docked" });
-    await bar.getByRole("button", { name: "Show live map", exact: true }).click();
+    // Leaving History, here by its Back button, returns to the live current floor.
+    await patchState(gallery, { dataMode: "history", activity: "docked", selection: { ...(await snapshot(page)).selection, floorId: "saved-1", historyId: "saved-one" } });
+    await expect(chipOf(gallery)).toBeVisible();
+    await panel.getByRole("button", { name: "Back to all tasks" }).click();
     await expect.poll(async () => (await snapshot(page)).dataMode).toBe("live");
     const after = await snapshot(page);
-    expect(after.workflow).toBe("history");
-    expect(after.selection.floorId).toBe("current");
-    expect(after.floor.readOnly).toBe(false);
+    expect([after.workflow, after.selection.floorId, after.selection.historyId]).toEqual(["none", "current", null]);
     await expect(chipOf(gallery)).toHaveCount(0);
-    await expect(panelOf(gallery).getByRole("button", { name: "House Live", exact: true })).toHaveAttribute("aria-current", "true");
     await expect(gallery.locator(".status-strip strong")).not.toHaveText("Saved map");
   });
 
-  test("on a phone the bar holds Show live map with Stop as its secondary @mobile", async ({ page }) => {
+  test("on a phone a saved map's bar holds only Stop while the robot works @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history", narrow: true });
     const bar = gallery.locator(".action-bar");
     await patchState(gallery, { activity: "cleaning" });
-    await expect(bar.getByRole("button")).toHaveText(["Show live map", "Stop"]);
-    await expect(bar.getByRole("button", { name: "Stop cleaning" })).toHaveClass(/ms-btn--secondary/);
+    await expect(bar.getByRole("button")).toHaveText(["Stop"]);
     await patchState(gallery, { activity: "cleaning", dataMode: "live" });
     await expect(bar.getByRole("button")).toHaveText(["Stop"]);
   });

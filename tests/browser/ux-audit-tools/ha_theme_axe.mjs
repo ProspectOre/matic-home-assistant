@@ -24,7 +24,7 @@ const HA = {
 };
 // plan-cadence-blocked and area-review-rebind show the workflow panel's
 // problem and warning boxes.
-const SCENARIOS = ["ready", "rooms", "draw", "plan-saved-intelligent", "plans", "history", "cleaning", "problem", "area-review-new", "area-review-rebind", "plan-cadence-blocked", "support", "full-map", "draw-points", "draw-redraw", "area-review-saved", "area-review-stale", "history-floors", "full-map-cleaning"];
+const SCENARIOS = ["ready", "rooms", "draw", "plan-saved-intelligent", "plans", "history", "cleaning", "problem", "area-review-new", "area-review-rebind", "plan-cadence-blocked", "robot", "full-map", "draw-points", "draw-redraw", "area-review-saved", "area-review-stale", "history-floors", "full-map-cleaning"];
 // The notice slot and toast in each tone, over `ready`.
 const CAPTURES = [
   ...SCENARIOS.map((scenario) => ({ id: scenario, scenario, patch: null })),

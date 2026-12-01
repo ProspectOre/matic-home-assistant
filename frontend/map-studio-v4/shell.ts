@@ -635,10 +635,6 @@ export class MaticMapShellV4 extends LitElement {
     if (!action.enabled) return;
     if (this.state.map.available && this.#drawOverlayStatus !== "ready"
       && (action.id === "review-area" || action.id === "save-area")) return;
-    if (action.id === "return-live") {
-      this.#intent({ type: "set-history", historyId: null });
-      return;
-    }
     if (action.id === "redraw") {
       this.#intent({ type: "open-workflow", workflow: "draw" });
       return;
@@ -854,7 +850,7 @@ export class MaticMapShellV4 extends LitElement {
   };
 
   readonly #openDiagnostics = (): void => {
-    this.#workflow("support");
+    this.#workflow("robot");
   };
 
   // The rail "?" toggles; Escape in the canvas while help shows closes.
@@ -1138,7 +1134,7 @@ export class MaticMapShellV4 extends LitElement {
   // tap away; a map or robot problem lists diagnostics first.
   #entry(state: WorkspaceState) {
     const t = this.#t;
-    this.#launchers = new Set(["support"]);
+    this.#launchers = new Set(["robot"]);
     const kind = homeState(state);
     // Built where shown, so only a shown row counts as a launcher.
     const maps = (diagnosticsFirst: boolean) => {
@@ -1149,7 +1145,7 @@ export class MaticMapShellV4 extends LitElement {
       const photos = this.backend ? this.#shelfRow(t("v4_photos", "Photos"), iconPhotos, "photos",
         t("v4_photos_quick_detail", "See photos the robot took and the views you saved.")) : nothing;
       const history = this.#shelfRow(t("v4_map_history", "Map history"), iconHistory, "history", t("v4_history_quick_detail", "Browse earlier floor maps."));
-      const diagnostics = this.#shelfRow(t("v4_map_diagnostics", "Map diagnostics"), iconDiagnostics, "support", t("v4_diagnostics_quick_detail", "Check the map and copy details for support."));
+      const diagnostics = this.#shelfRow(t("v4_map_diagnostics", "Map diagnostics"), iconDiagnostics, "robot", t("v4_diagnostics_quick_detail", "Check the map and copy details for support."));
       return html`
         <h3 class="ms-section-heading">${t("v4_maps_heading", "Maps")}</h3>
         <div class="shelf maps">${diagnosticsFirst ? [diagnostics, runs, photos, history] : [runs, photos, history, diagnostics]}</div>
@@ -1168,7 +1164,7 @@ export class MaticMapShellV4 extends LitElement {
       case "problem":
         return html`
           <div class="home-actions">
-            <button class="ms-btn ms-btn--secondary" type="button" data-launcher="support-open" @click=${this.#launch("support", false, "support-open")}>${t("v4_open_diagnostics", "Open map diagnostics")}</button>
+            <button class="ms-btn ms-btn--secondary" type="button" data-launcher="robot-open" @click=${this.#launch("robot", false, "robot-open")}>${t("v4_open_diagnostics", "Open map diagnostics")}</button>
           </div>
           ${maps(true)}
         `;
@@ -1381,7 +1377,7 @@ export class MaticMapShellV4 extends LitElement {
             : state.workflow === "areas" ? this.#t("v4_your_areas", "Your areas")
               : state.workflow === "areaReview" ? this.#t("v4_name_this_area", "Name this area")
                 : state.workflow === "history" ? this.#t("v4_map_history", "Map history")
-                  : state.workflow === "support" ? this.#t("v4_map_diagnostics", "Map diagnostics")
+                  : state.workflow === "robot" ? this.#t("v4_map_diagnostics", "Map diagnostics")
                     : state.workflow === "photos" ? this.#t("v4_photos", "Photos")
                       : this.#t("v4_cleaning_history", "Cleaning history");
     return { title, description: "" };

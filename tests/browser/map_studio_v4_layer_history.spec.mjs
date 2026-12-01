@@ -63,12 +63,13 @@ test("a stale close traversal does not dismiss Draw opened from Home", async ({ 
   await backToAreas;
   await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("areas");
 
-  const backToHome = page.evaluate(() => new Promise((resolve) => {
+  // Your areas sits under Plans, the root of its space.
+  const backToPlans = page.evaluate(() => new Promise((resolve) => {
     window.addEventListener("popstate", resolve, { once: true });
     window.history.back();
   }));
-  await backToHome;
-  await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("none");
+  await backToPlans;
+  await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("plans");
 });
 
 test("a pending Escape dismissal still closes Draw when its Back popstate arrives", async ({ page }) => {

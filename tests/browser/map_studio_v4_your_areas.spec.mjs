@@ -410,7 +410,7 @@ test.describe("home shortcuts: review fixes", () => {
 // ---- Your areas ------------------------------------------------------------
 
 test.describe("Your areas", () => {
-  test("the Clean custom area card opens Your areas; Back and Escape return to the card", async ({ page }) => {
+  test("the Clean custom area card opens Your areas; Back returns to the card and Escape steps up to Your plans", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     const card = choices(gallery).getByRole("button", { name: /^Clean custom area/ });
     await card.click();
@@ -422,8 +422,8 @@ test.describe("Your areas", () => {
     await page.keyboard.press("Enter");
     await expect(heading(gallery, "Your areas")).toBeFocused();
     await page.keyboard.press("Escape");
-    expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Clean custom area/);
+    expect((await snapshot(page)).workflow).toBe("plans");
+    await expect(heading(gallery, "Your plans")).toBeFocused();
   });
 
   test("rows show each area's name, its setting and what a changed map needs; New area is last", async ({ page }) => {
@@ -733,7 +733,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     expect(await page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().homePins.pins)).toEqual(pins);
   });
 
-  test("browser Back steps New area → Your areas → home", async ({ page }) => {
+  test("browser Back steps New area → Your areas → Your plans", async ({ page }) => {
     const panel = await mountPanel(page, {});
     await panel.getByRole("button", { name: /^Clean custom area/ }).click();
     await expect(panel.getByText("Draw an area on the map to clean just that spot.", { exact: true })).toBeVisible();
@@ -743,7 +743,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     await page.evaluate(() => history.back());
     await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
     await page.evaluate(() => history.back());
-    await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().workflow)).toBe("none");
+    await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().workflow)).toBe("plans");
   });
 
   test("without a websocket there is no switch and no shortcut, and nothing to report", async ({ page }) => {
