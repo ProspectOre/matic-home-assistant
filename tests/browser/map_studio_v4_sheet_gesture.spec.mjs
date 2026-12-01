@@ -202,11 +202,17 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
     }, GALLERY_TAG);
     await expect(page.locator(`${GALLERY_TAG} [data-notice-slot]`)).toBeVisible();
     const top = page.locator(`${GALLERY_TAG} .panel-top`);
+    // How far the pinned top overflows depends on the half sheet's height,
+    // which caps the top at half the panel, and on how many lines the notice
+    // wraps to, which the platform's fonts decide (56 px on macOS, 38 px on
+    // Linux CI). So scroll it to its measured end rather than by a fixed
+    // amount; the sheet controller treats any scrolled offset as scrolled.
     const scrolled = await top.evaluate((element) => {
-      element.scrollTop = 40;
+      element.scrollTop = element.scrollHeight;
       return { scrollTop: element.scrollTop, overflow: element.scrollHeight - element.clientHeight };
     });
-    expect(scrolled.scrollTop, `the pinned top must scroll (overflow ${scrolled.overflow} px)`).toBe(40);
+    expect(scrolled.overflow, "the tall notice makes the pinned top overflow").toBeGreaterThan(0);
+    expect(scrolled.scrollTop, `the pinned top must scroll (overflow ${scrolled.overflow} px)`).toBeGreaterThan(0);
     await expect(page.locator(`${GALLERY_TAG} .sheet-body`)).toHaveJSProperty("scrollTop", 0);
 
     await dispatchTouchDrag(page.locator(`${GALLERY_TAG} .panel-heading h2`), 100, 170);
