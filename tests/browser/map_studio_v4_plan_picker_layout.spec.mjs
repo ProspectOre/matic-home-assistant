@@ -26,7 +26,7 @@ for (const width of [320, 390, 820, 1280]) {
       expect(m.x + m.width).toBeLessThanOrEqual(t.x);
       expect(w.x).toBeGreaterThan(t.x);
       await openPlanPicker(gallery);
-      await expect(gallery.getByRole("heading", { name: "Your plans", exact: true })).toBeVisible();
+      await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
       await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(0);
       await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
       const create = gallery.getByRole("button", { name: "Create a plan", exact: true });
@@ -64,7 +64,7 @@ for (const width of [320, 390, 820, 1280]) {
       // A saved plan opens in Run, headed by its name.
       await expect(gallery.getByRole("heading", { name: "Evening routine", level: 2 })).toBeVisible();
       await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveAttribute("aria-checked", "false");
-      await gallery.getByRole("button", { name: "Back to Your plans", exact: true }).click();
+      await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
       await create.click();
       await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("");
       const draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);

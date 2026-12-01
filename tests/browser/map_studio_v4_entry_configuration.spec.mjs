@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { robotPicker } from "./map_studio_v4_space_nav.mjs";
 
 const entry = (entryId, slug, key) => ({
   entry_id: entryId,
@@ -72,7 +73,7 @@ test("@safety reused panel follows a changed host-configured entry while selecti
 test("@safety pending user selection stays authoritative across a host-config refresh @household", async ({ page }) => {
   const { fixture, panel } = await mountPanel(page);
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
-  await panel.getByRole("combobox", { name: "Choose robot" }).selectOption("synthetic-entry-b");
+  await (await robotPicker(panel)).selectOption("synthetic-entry-b");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
   await expect.poll(() => panel.evaluate((element) => {
     const { selection } = element.getWorkspaceSnapshot();

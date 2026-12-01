@@ -12,7 +12,7 @@ import speech.extensions as speechExtensions
 
 SAFE_TERMS = (
     "Map options",
-    "Your plans",
+    "Plans",
     "How to move the map",
     "Matic Map",
     "Kitchen",

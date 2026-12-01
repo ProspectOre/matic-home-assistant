@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { STARTUP_BUDGET_BYTES, startupGraph } from "../../scripts/startup_graph.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const COMPONENT_ASSETS = fileURLToPath(new URL("../../custom_components/matic_robot/", import.meta.url));
 const QUEUE_PLAN = {
@@ -873,10 +874,10 @@ test("area catalogs stay deferred when their workflow closes during module loadi
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   expect(await page.evaluate(() => window.__panelFixture.areaRequests)).toEqual([]);
-  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await openCustomAreas(panel);
   await expect.poll(() => typeof releaseAreaModule).toBe("function");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
-  await panel.getByRole("tab", { name: "Home", exact: true }).click();
+  await spaceTab(panel, "Home").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
   releaseAreaModule();
   await areaModuleRequest;
@@ -896,7 +897,7 @@ test("a failed area module waits for explicit retry", async ({ page }) => {
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
-  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await openCustomAreas(panel);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("error");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.problem)).toBe("area-module-unavailable");
   await expect.poll(() => areaModuleAttempts).toBe(1);
@@ -933,7 +934,7 @@ test("the Plans space loads on demand and recovers from a failed module", async 
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   expect(moduleAttempts).toBe(0);
-  await panel.getByRole("button", { name: "Your plans", exact: true }).click();
+  await spaceTab(panel, "Plans").click();
   await expect.poll(() => moduleAttempts).toBe(1);
   await expect(panel.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
 
@@ -964,8 +965,7 @@ test("a failed Plans effects chunk reloads the workflow on explicit retry", asyn
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
-  await expect(panel.getByRole("button", { name: "Your plans", exact: true })).toBeVisible();
-  await panel.getByRole("button", { name: "Your plans", exact: true }).click();
+  await spaceTab(panel, "Plans").click();
   await expect.poll(() => moduleAttempts).toBe(1);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.problem)).toBe("plan-module-unavailable");
   await expect(panel.getByRole("alert").filter({ hasText: "Home Assistant couldn't load rooms and plans." })).toBeVisible();
@@ -998,7 +998,7 @@ test("packaged draw overlay failure shows recovery and blocks map and point edit
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
-  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await openCustomAreas(panel);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
   await panel.getByRole("button", { name: "New area", exact: true }).click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("draw");

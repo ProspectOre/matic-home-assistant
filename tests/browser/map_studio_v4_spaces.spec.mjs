@@ -44,16 +44,21 @@ const tabBar = (root) => root.getByRole("navigation", { name: "Spaces" });
 const tab = (root, name) => tabList(root).getByRole("tab", { name, exact: true }).or(tabBar(root).getByRole("button", { name, exact: true }));
 const heading = (root, name) => root.getByRole("heading", { level: 2, name, exact: true });
 const nowBar = (root) => root.getByRole("region", { name: "Robot status and action" });
+// Your areas, from the Plans root.
+const customAreas = async (root) => {
+  await tab(root, "Plans").click();
+  await root.getByRole("button", { name: /^Custom areas/ }).click();
+  await expect(heading(root, "Your areas")).toBeVisible();
+};
 
 test("tabs keep each space's place", async ({ page }) => {
   const panel = await mountPanel(page);
   await expect(tab(panel, "Home")).toHaveAttribute("aria-selected", "true");
-  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
-  await expect(heading(panel, "Your areas")).toBeVisible();
+  await customAreas(panel);
   await expect(tab(panel, "Plans")).toHaveAttribute("aria-selected", "true");
 
   await tab(panel, "Activity").click();
-  await expect(heading(panel, "Cleaning history")).toBeVisible();
+  await expect(heading(panel, "Activity")).toBeVisible();
   await tab(panel, "Home").click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "none" });
   await tab(panel, "Plans").click();
@@ -72,14 +77,14 @@ test("tabs keep each space's place", async ({ page }) => {
 
 test("Back is the parent's name and does what Escape does", async ({ page }) => {
   const panel = await mountPanel(page);
-  await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+  await customAreas(panel);
   await panel.getByRole("button", { name: "New area" }).click();
   await expect(heading(panel, "Draw an area")).toBeVisible();
   const back = panel.getByRole("button", { name: "Back to Your areas", exact: true });
   await expect(back).toContainText("Your areas");
   await back.click();
   await expect(heading(panel, "Your areas")).toBeVisible();
-  await panel.getByRole("button", { name: "Back to Your plans", exact: true }).click();
+  await panel.getByRole("button", { name: "Back to Plans", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "plans" });
   await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
 });
@@ -87,7 +92,7 @@ test("Back is the parent's name and does what Escape does", async ({ page }) => 
 test.describe("a dirty draft asks once when switching tab, pressing Back, pressing Esc or using browser Back", () => {
   const dirtyDraw = async (page) => {
     const panel = await mountPanel(page);
-    await panel.getByRole("button", { name: /^Clean custom area/ }).click();
+    await customAreas(panel);
     await panel.getByRole("button", { name: "New area" }).click();
     await expect(heading(panel, "Draw an area")).toBeVisible();
     await intent(panel, { type: "patch-area-draft", patch: { name: "Hall" } });
@@ -202,3 +207,77 @@ test.describe("tabs pass axe in light, dark, forced colors and RTL", () => {
   }
 });
 
+// Home has no title: the Now bar leads. Plans and Activity are titled by
+// their space, and no root has Back.
+test("each space opens to its root", async ({ page }) => {
+  const panel = await mountPanel(page);
+  const title = panel.locator("#workspace-title");
+  await expect(title).toHaveText("Home");
+  expect((await title.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
+  await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+  await tab(panel, "Plans").click();
+  await expect(heading(panel, "Plans")).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Custom areas/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+  await tab(panel, "Activity").click();
+  await expect(heading(panel, "Activity")).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Saved maps/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+});
+
+test("robot settings open from the robot name and Back returns to the space", async ({ page }) => {
+  const panel = await mountPanel(page);
+  const name = await page.evaluate(() => window.__spacesPanel.getWorkspaceSnapshot().robots[0].label);
+  await tab(panel, "Plans").click();
+  const robot = panel.getByRole("banner").getByRole("button", { name, exact: true });
+  await expect(robot).toHaveAttribute("title", "Robot settings");
+  await robot.click();
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
+  await expect(heading(panel, name)).toBeVisible();
+  await expect(tab(panel, "Plans")).toHaveAttribute("aria-selected", "true");
+  await panel.getByRole("button", { name: "Back to Plans", exact: true }).click();
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "plans" });
+  await expect(heading(panel, "Plans")).toBeVisible();
+});
+
+test("the robot switcher is a row of robot settings when there are two robots", async ({ page }) => {
+  const gallery = await stage(page, "steps=multi-robot", { width: 1280, height: 800 });
+  await expect(gallery.getByRole("combobox", { name: "Choose robot" })).toHaveCount(0);
+  await gallery.getByRole("banner").getByRole("button", { name: "Robot", exact: true }).click();
+  await expect(heading(gallery, "Robot")).toBeVisible();
+  const choose = gallery.getByRole("combobox", { name: "Robot", exact: true });
+  await expect(choose.locator("option")).toHaveText(["Robot", "Second robot"]);
+  await choose.selectOption("synthetic-entry-two");
+  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().selection.entryId)).toBe("synthetic-entry-two");
+});
+
+test("map diagnostics has one entry", async ({ page }) => {
+  const gallery = await stage(page, "steps=problem", { width: 1280, height: 800 });
+  const diagnostics = gallery.getByRole("button", { name: /Map diagnostics/ }).or(gallery.getByRole("menuitem", { name: /Map diagnostics/ }));
+  await expect(diagnostics).toHaveCount(0);
+  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+  await expect(gallery.getByRole("menu")).toBeVisible();
+  await expect(diagnostics).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await gallery.getByRole("banner").getByRole("button", { name: "Robot", exact: true }).click();
+  await expect(diagnostics).toHaveCount(1);
+  await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
+  await diagnostics.click();
+  await expect(diagnostics).toHaveAttribute("aria-expanded", "true");
+  await expect(gallery.getByRole("button", { name: "Copy summary", exact: true })).toBeVisible();
+});
+
+test("the Activity root reaches photos and saved maps", async ({ page }) => {
+  const panel = await mountPanel(page);
+  await tab(panel, "Activity").click();
+  await expect(heading(panel, "Activity")).toBeVisible();
+  await panel.getByRole("button", { name: /^Photos/ }).click();
+  await expect(heading(panel, "Photos")).toBeVisible();
+  await panel.getByRole("button", { name: "Back to Activity", exact: true }).click();
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
+  await panel.getByRole("button", { name: /^Saved maps/ }).click();
+  await expect(heading(panel, "Map history")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
+  await expect(heading(panel, "Activity")).toBeVisible();
+});

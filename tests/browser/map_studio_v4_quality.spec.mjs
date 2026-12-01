@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 test("keeps checkbox state attached to its room when selected rows move", async ({ page }) => {
   await page.goto("/map-studio-v4-audit");
@@ -525,7 +526,7 @@ test("Back returns from area review to Your areas, then to the task chooser", as
   });
   await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
   await expect(gallery.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
-  await gallery.getByRole("tab", { name: "Home", exact: true }).click();
+  await spaceTab(gallery, "Home").click();
   await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
 });
 
@@ -1085,7 +1086,7 @@ test("Escape from the plan editor returns to the picker", async ({ page }) => {
   await openPlanPicker(gallery);
   await gallery.getByRole("button", { name: /^Daily clean/ }).click();
   await page.keyboard.press("Escape");
-  await expect(gallery.getByRole("heading", { name: "Your plans", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
 });
 
 // Discarding a saved plan's edits returns to its Run
@@ -1112,5 +1113,5 @@ test("discarding plan edits through Escape returns to the plan, then the picker"
   // later, and WebKit does not focus a clicked button) to land inside it.
   await expect.poll(() => page.evaluate(() => document.activeElement?.localName)).toBe("matic-map-studio-gallery-v0-4-0");
   await page.keyboard.press("Escape");
-  await expect(gallery.getByRole("heading", { name: "Your plans", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
 });

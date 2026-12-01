@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openPhotos, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // Placing a viewpoint in Photos: Add viewpoint, a map tap for the spot, more
 // taps or the turn buttons to aim the camera, a name, and Save. Delete asks
@@ -27,7 +28,7 @@ const mount = async (page, photoGallery = GALLERY) => {
   await canvas.evaluate((element) => element.dispatchEvent(new CustomEvent("matic-workspace-intent",
     { detail: { type: "set-view", view: "top" }, bubbles: true, composed: true })));
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().view)).toBe("top");
-  await panel.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
+  await openPhotos(panel);
   await expect(panel.getByRole("heading", { level: 2, name: "Photos" })).toBeVisible();
   // Frame after the sheet opens, so the floor sits in the map that is left.
   await canvas.evaluate((element) => element.rendererController.setCamera({ ...element.rendererController.camera,
@@ -194,8 +195,8 @@ test("a viewpoint left half placed is gone when Photos opens again", async ({ pa
   // Escape steps up to Cleaning history, Photos' parent; the Home tab leaves it.
   await page.keyboard.press("Escape");
   await expect(panel.getByRole("heading", { level: 2, name: "Photos" })).toHaveCount(0);
-  await panel.getByRole("tab", { name: "Home", exact: true }).click();
-  await panel.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
+  await spaceTab(panel, "Home").click();
+  await openPhotos(panel);
   await expect(editor(panel).getByRole("button", { name: "Add viewpoint" })).toBeVisible();
   expect((await marks(panel)).draft).toBeNull();
 });

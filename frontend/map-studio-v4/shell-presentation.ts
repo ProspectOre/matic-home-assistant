@@ -201,61 +201,43 @@ export const homeState = (state: WorkspaceState): HomeKind => {
   return "ready";
 };
 
-const homeCopy = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallback: string) => string): {
-  readonly title: string;
-  readonly description: string;
-} => {
-  if (state.smartStop?.phase === "verifying_completion" && kind === "busy" && state.command !== "settling") {
-    return { title: t("v4_smart_stop_checking_title", "Checking the result"), description: t("v4_smart_stop_checking_home", "Before returning to the dock.") };
-  }
-  if (state.smartStop?.phase === "returning_to_dock" && kind === "busy" && state.command !== "settling") {
-    return { title: t("v4_smart_stop_returning_title", "Returning to the dock"), description: "" };
-  }
-  if (state.smartStop && (kind === "busy" || kind === "paused")
-    && (state.activity === "cleaning" || state.activity === "paused")
-    && state.command !== "settling" && !state.resources.entry?.stopSettlePending) {
-    return state.activity === "paused"
-      ? { title: t("v4_paused", "Paused"), description: t("v4_smart_stop_paused_detail", "Resume to finish this clean, or stop now and dock.") }
-      : { title: state.smartStop.kind === "area" ? t("v4_smart_stop_finishing_area", "Finishing this area") : t("v4_smart_stop_finishing_room", "Finishing this room"), description: t("v4_smart_stop_return_after_room", "Returning to the dock when it's done.") };
-  }
+// Home's line under the Now bar, which names the state: why cleaning waits,
+// or what to do about it. What the robot is doing, Smart Stop included, is
+// the Now bar's.
+const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
   switch (kind) {
-    case "ready":
-      return { title: t("v4_what_to_clean", "Choose what to clean"), description: "" };
-    case "locating":
-      return { title: t("v4_what_to_clean", "Choose what to clean"), description: t("v4_reason_locating", "Waiting for the robot to confirm which floor it is on.") };
-    case "busy":
-      return { title: t("v4_home_busy_title", "The robot is busy"), description: t("v4_home_busy_detail", "You can start a new clean when it's done.") };
-    case "paused":
-      return { title: t("v4_home_busy_title", "The robot is busy"), description: t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.") };
-    case "problem":
-      return { title: t("v4_attention_title", "The robot needs attention"), description: t("v4_attention_body", "The robot reported a problem. Check it in the Matic app, then start a new clean.") };
-    case "map-unavailable":
-      return { title: t("v4_what_to_clean", "Choose what to clean"), description: t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.") };
-    case "map-limited":
-      return { title: t("v4_what_to_clean", "Choose what to clean"), description: t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.") };
-    case "offline":
-      return { title: t("v4_robot_offline_title", "Robot offline"), description: t("v4_robot_offline_body", "Showing the last known map. Cleaning comes back when the robot reconnects.") };
-    case "reconnecting":
-      return { title: t("v4_reconnecting_title", "Reconnecting to Home Assistant"), description: t("v4_reconnecting_body", "Waiting for Home Assistant to reconnect.") };
-    case "administrator":
-      return { title: t("v4_admin_title", "Administrator access required"), description: t("v4_admin_body", "Ask a Home Assistant administrator to open this map.") };
-    case "robot-unavailable":
-      return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), description: t("v4_choose_another_robot", "Choose another robot to open its map.") };
-    case "read-only":
-      // A saved map shows only in History, so Home is read only while the live map recovers.
-      return {
-        title: t("v4_live_map_read_only_title", "Map is read only"),
-        description: state.smartStop ? "" : t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready."),
-      };
-    case "setup":
-      return { title: t("v4_setup_title", "No robot available"), description: t("v4_no_robot_body", "Check the Matic (Unofficial) integration, or add it if you haven't set up a robot.") };
+    case "ready": return "";
+    case "locating": return t("v4_reason_locating", "Waiting for the robot to confirm which floor it is on.");
+    case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
+    case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
+    case "problem": return t("v4_attention_body", "The robot reported a problem. Check it in the Matic app, then start a new clean.");
+    case "map-unavailable": return t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.");
+    case "map-limited": return t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.");
+    case "offline": return t("v4_robot_offline_body", "Showing the last known map. Cleaning comes back when the robot reconnects.");
+    case "reconnecting": return t("v4_reconnecting_body", "Waiting for Home Assistant to reconnect.");
+    case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
+    case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
+    // A saved map shows only in History, so Home is read only while the live map recovers.
+    case "read-only": return state.smartStop ? "" : t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.");
+    case "setup": return t("v4_no_robot_body", "Check the Matic (Unofficial) integration, or add it if you haven't set up a robot.");
   }
 };
 
+/** Home's copy: its heading, "Home", is for assistive technology only; the Now bar leads. */
 export const homeWorkflowCopy = (state: WorkspaceState, localize?: Localize): {
   readonly title: string;
   readonly description: string;
 } => {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string => translate(localize, key, fallback, placeholders);
-  return homeCopy(homeState(state), state, t);
+  return { title: t("v4_space_home", "Home"), description: homeLine(homeState(state), state, t) };
+};
+
+/** The selected robot's name, as its choice is labelled; null when it is not one of the robots. */
+export const robotName = (state: WorkspaceState): string | null =>
+  state.robots.find((robot) => robot.entryId === state.selection.entryId)?.label ?? null;
+
+/** Home shows nothing to act on, so no space opens: no access, no robot, or the selected one gone. */
+export const spacesClosed = (state: WorkspaceState): boolean => {
+  const kind = homeState(state);
+  return kind === "administrator" || kind === "setup" || kind === "robot-unavailable";
 };

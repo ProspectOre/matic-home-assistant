@@ -48,7 +48,7 @@ const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
 
 const eventValue = (event: Event): string => (event.currentTarget as HTMLInputElement).value;
 
-/** The Plans space: Your plans, a plan's Run and Edit, Your areas, Draw and an area's review. */
+/** The Plans space: the plan picker, a plan's Run and Edit, Your areas, Draw and an area's review. */
 export class MaticPlansSpaceV4 extends SpaceView {
   #modeLabel(mode: CleaningMode): string {
     return modeLabel(this.tr, mode);

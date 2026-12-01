@@ -48,13 +48,15 @@ class MaticRunHistoryV4 extends LitElement {
   _open: string | null = null;
 
   #linkedRun: string | null = null;
+  #focusRun: string | null = null;
 
-  // A link to a run (space-link.ts) opens its row; one that is gone, or the
-  // last run, which is always open, opens none.
+  // A link to a run (space-link.ts) opens its row and focuses it once drawn;
+  // one that is gone, or the last run, which is always open, opens none.
   protected override willUpdate(): void {
     const linked = this.state.selection.runId;
     if (linked === this.#linkedRun) return;
     this.#linkedRun = linked;
+    this.#focusRun = linked;
     if (linked) this._open = linked;
   }
 
@@ -62,6 +64,12 @@ class MaticRunHistoryV4 extends LitElement {
   // and the earlier one open.
   protected override updated(): void {
     const runs = this.#history()?.runs ?? [];
+    const focus = this.#focusRun;
+    if (focus && this.state.resources.runs.status !== "loading" && this.#history()) {
+      this.#focusRun = null;
+      const row = this.renderRoot.querySelector<HTMLElement>(`[data-run="${CSS.escape(focus)}"]`);
+      if (row) requestAnimationFrame(() => row.focus());
+    }
     for (const run of [runs[0], runs.find((candidate) => candidate.id === this._open)]) {
       if (run?.thumbnail && !(run.thumbnail in this.state.runThumbnails)) {
         this.emit({ type: "load-run-thumbnail", id: run.thumbnail });
@@ -190,7 +198,7 @@ class MaticRunHistoryV4 extends LitElement {
         ${history.robotHistory ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
         ${last ? html`
           <section class="run" aria-labelledby="last-run">
-            <h3 id="last-run">${this.#title(last)}</h3>
+            <h3 id="last-run" tabindex="-1" data-run=${last.id}>${this.#title(last)}</h3>
             <p class="ms-meta">${this.#when(last)}</p>
             ${this.#details(last, true)}
           </section>
@@ -201,7 +209,7 @@ class MaticRunHistoryV4 extends LitElement {
             ${earlier.map((run) => {
               const open = this._open === run.id;
               return html`<div class="run" role="listitem">
-                <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${() => { this._open = open ? null : run.id; }}>
+                <button class="ms-row" type="button" data-run=${run.id} aria-expanded=${String(open)} @click=${() => { this._open = open ? null : run.id; }}>
                   <span class="ms-row__body"><strong>${this.#title(run)}</strong><small>${this.#when(run)} · ${this.#outcome(run)}</small></span>
                 </button>
                 ${open ? html`<div class="stack">${this.#details(run, false)}</div>` : nothing}

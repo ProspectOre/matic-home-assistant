@@ -523,7 +523,7 @@ export const setPlanEnabled = async (context: CatalogWriteContext, enabled: bool
   const catalog = await effects.loadPlans({ force: true, inPlace: true });
   const plan = catalog?.plans.find((candidate) => candidate.id === id);
   // Deleted elsewhere: there is nothing to switch, and the read has already
-  // left Run for Your plans and said so (effects.ts loadPlans).
+  // left Run for Plans and said so (effects.ts loadPlans).
   if (catalog && !plan) {
     if (writer.current() && store.value.command === "pending") store.dispatch({ type: "result", command: "idle" });
     return;
@@ -550,7 +550,7 @@ const refreshPlansAfterWrite = (context: CatalogWriteContext) => {
   return context.effects.loadPlans({ force: true, inPlace: true, onError: () => {
     if (context.store.value.notice === acknowledged) context.store.dispatch({
       type: "result",
-      notice: context.helpers.notice("warning", "v4_notice_plans_refresh_failed", "Home Assistant made the change but couldn't reload your plans, so open Your plans again."),
+      notice: context.helpers.notice("warning", "v4_notice_plans_refresh_failed", "Home Assistant made the change but couldn't reload your plans, so open Plans again."),
     });
   } });
 };

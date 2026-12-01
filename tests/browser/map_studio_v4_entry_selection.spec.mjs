@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { pauseClockAt } from "./clock.mjs";
+import { robotPicker } from "./map_studio_v4_space_nav.mjs";
 
 const secondEntry = () => ({
   entry_id: "synthetic-entry-b",
@@ -52,8 +53,8 @@ async function mountTwoRobotPanel(page) {
     initialRobotStates: robotStates,
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const selector = page.getByRole("combobox", { name: "Choose robot" });
-  await expect(selector.locator("option")).toHaveCount(2);
+  const selector = () => robotPicker(page);
+  await expect((await selector()).locator("option")).toHaveCount(2);
   await expect.poll(() => page.locator(fixture.panelTag).evaluate((panel) =>
     panel.getWorkspaceSnapshot().selection.entryId)).toBe("synthetic-entry");
   return { fixture, selector, entryA };
@@ -65,10 +66,10 @@ test("@safety robot selector follows the requested entry while its catalog is pe
     panel.getWorkspaceSnapshot().generation);
 
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
-  await selector.selectOption("synthetic-entry-b");
+  await (await selector()).selectOption("synthetic-entry-b");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
 
-  await expect(selector).toHaveValue("synthetic-entry-b");
+  await expect(await selector()).toHaveValue("synthetic-entry-b");
   const pending = await page.locator(fixture.panelTag).evaluate((panel) => panel.getWorkspaceSnapshot());
   expect(pending.selection.entryId).toBe("synthetic-entry-b");
   expect(pending.resources.entry).toBeNull();
@@ -80,30 +81,30 @@ test("@safety robot selector follows the requested entry while its catalog is pe
     const state = panel.getWorkspaceSnapshot();
     return [state.selection.entryId, state.resources.entry?.entryId];
   })).toEqual(["synthetic-entry-b", "synthetic-entry-b"]);
-  await expect(selector).toHaveValue("synthetic-entry-b");
+  await expect(await selector()).toHaveValue("synthetic-entry-b");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
 test("@safety rapid switchback admits the latest requested entry after a stale catalog settles @household", async ({ page }) => {
   const { fixture, selector } = await mountTwoRobotPanel(page);
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
-  await selector.selectOption("synthetic-entry-b");
+  await (await selector()).selectOption("synthetic-entry-b");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
 
-  await selector.selectOption("synthetic-entry");
-  await expect(selector).toHaveValue("synthetic-entry");
+  await (await selector()).selectOption("synthetic-entry");
+  await expect(await selector()).toHaveValue("synthetic-entry");
   await page.evaluate(() => window.__panelFixture.releaseCatalog());
 
   await expect.poll(() => page.locator(fixture.panelTag).evaluate((panel) => {
     const state = panel.getWorkspaceSnapshot();
     return [state.selection.entryId, state.resources.entry?.entryId];
   })).toEqual(["synthetic-entry", "synthetic-entry"]);
-  await expect(selector).toHaveValue("synthetic-entry");
+  await expect(await selector()).toHaveValue("synthetic-entry");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
 test("@safety switching entries closes open layers without leaving phantom browser history @household", async ({ page }) => {
-  const { fixture, selector } = await mountTwoRobotPanel(page);
+  const { fixture } = await mountTwoRobotPanel(page);
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await panel.evaluate((element) => {
@@ -122,7 +123,9 @@ test("@safety switching entries closes open layers without leaving phantom brows
   })).toEqual(["rooms", true]);
   await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(2);
 
-  await selector.selectOption("synthetic-entry-b");
+  // Robot settings are out of reach in Full map; another way to the new robot is the same intent.
+  await panel.evaluate((element) => element.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(new CustomEvent(
+    "matic-workspace-intent", { detail: { type: "select-entry", entryId: "synthetic-entry-b" }, bubbles: true, composed: true })));
   await expect.poll(() => panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return [state.selection.entryId, state.workflow, state.fullMap];
@@ -171,7 +174,7 @@ test("@safety the same user regains map access immediately after administrator a
 test("@safety entry removal revokes a pending selection before its stale catalog returns @household", async ({ page }) => {
   const { fixture, selector, entryA } = await mountTwoRobotPanel(page);
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
-  await selector.selectOption("synthetic-entry-b");
+  await (await selector()).selectOption("synthetic-entry-b");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
   const selectedGeneration = await page.locator(fixture.panelTag).evaluate((panel) =>
     panel.getWorkspaceSnapshot().generation);
@@ -203,7 +206,7 @@ test("@safety a removed requested robot never falls back to another loaded robot
   await pauseClockAt(page, anchor);
   const { fixture, selector, entryA } = await mountTwoRobotPanel(page);
   const panel = page.locator(fixture.panelTag);
-  await selector.selectOption("synthetic-entry-b");
+  await (await selector()).selectOption("synthetic-entry-b");
   await expect.poll(() => panel.evaluate((element) =>
     element.getWorkspaceSnapshot().resources.entry?.entryId)).toBe("synthetic-entry-b");
   // The workspace subscription, which brings the pose, opens once the map is drawn.
@@ -267,9 +270,9 @@ test("@safety a removed requested robot never falls back to another loaded robot
     mapAvailable: false,
     exactPose: false,
   });
-  const robotSwitcher = panel.getByRole("combobox", { name: "Choose robot" });
-  await expect(robotSwitcher).toHaveValue("synthetic-entry-b");
-  expect(await robotSwitcher.locator("option").evaluateAll((options) => options.map((option) => option.value)))
+  const robotSwitcher = () => robotPicker(panel);
+  await expect(await robotSwitcher()).toHaveValue("synthetic-entry-b");
+  expect(await (await robotSwitcher()).locator("option").evaluateAll((options) => options.map((option) => option.value)))
     .toEqual(["synthetic-entry-b", "synthetic-entry"]);
 
   await panel.evaluate((element) => {
@@ -286,7 +289,7 @@ test("@safety a removed requested robot never falls back to another loaded robot
   expect(await page.evaluate(() => window.__removedEntryProbe.spatialReads)).toEqual([]);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 
-  await robotSwitcher.selectOption("synthetic-entry");
+  await (await robotSwitcher()).selectOption("synthetic-entry");
   await expect.poll(() => panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return [state.selection.entryId, state.resources.entry?.entryId ?? null];

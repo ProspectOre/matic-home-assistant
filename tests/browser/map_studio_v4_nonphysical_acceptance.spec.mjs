@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const ROOM_CATALOG = {
   rooms: [{
@@ -132,7 +133,7 @@ test("forced colors and reduced motion preserve visible dialog and keyboard beha
 
 test("keyboard dismissal keeps an edited plan draft and restores its launcher focus @safety", async ({ page }) => {
   const { panel } = await mountPanel(page);
-  await panel.getByRole("button", { name: "Your plans", exact: true }).click();
+  await spaceTab(panel, "Plans").click();
   await expect.poll(() => page.evaluate(() =>
     window.__panelFixture.planReads > 0
       && window.__acceptancePanel.getWorkspaceSnapshot().resources.plans.status)).toBe("ready");

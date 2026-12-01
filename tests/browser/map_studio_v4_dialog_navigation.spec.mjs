@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const plan = (id, name) => ({
   id, name, enabled: true, run_behavior: "ordered",
@@ -171,8 +172,8 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(dialog).toHaveCount(0);
     await expect(panel.getByRole("heading", { level: 2, name: "Daily tidy" })).toBeVisible();
     await back(page);
-    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
-    // Your plans is the Plans space's root: Back has no panel layer left to close.
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
+    // Plans is a space root: Back has no panel layer left to close.
     await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);
   });
 
@@ -186,8 +187,8 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(dialog).toHaveCount(0);
     await expect(panel.getByRole("heading", { level: 2, name: "Back save" })).toBeVisible();
     await back(page);
-    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
-    // Your plans is the Plans space's root: Back has no panel layer left to close.
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
+    // Plans is a space root: Back has no panel layer left to close.
     await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);
   });
 
@@ -201,7 +202,7 @@ test.describe("UX2 discard dialog navigation", () => {
     });
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
     const panel = page.locator(fixture.panelTag);
-    await panel.getByRole("button", { name: "Your plans", exact: true }).click();
+    await spaceTab(panel, "Plans").click();
     await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
     await panel.getByRole("textbox", { name: "Plan name" }).fill("New plan");
     await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().check();
@@ -221,9 +222,9 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(dialog, "Back cannot dismiss a save that owns the dialog").toBeVisible();
     await page.evaluate(() => window.__panelFixture.releaseService());
     await expect(dialog).toHaveCount(0);
-    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     await expect(panel.getByRole("button", { name: /^New plan/ })).toBeVisible();
-    // Your plans is the Plans space's root: Back has no panel layer left to close.
+    // Plans is a space root: Back has no panel layer left to close.
     await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);
   });
 
@@ -237,7 +238,7 @@ test.describe("UX2 discard dialog navigation", () => {
     });
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
     const panel = page.locator(fixture.panelTag);
-    await panel.getByRole("button", { name: "Your plans", exact: true }).click();
+    await spaceTab(panel, "Plans").click();
     await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Escaped plan");
     await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().check();
@@ -246,7 +247,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     await expect(panel.getByRole("button", { name: /^Escaped plan/ })).toBeVisible();
     await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("plans");
   });
@@ -324,7 +325,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await panel.getByRole("button", { name: "More actions", exact: true }).click();
     await panel.getByRole("menuitem", { name: "Delete", exact: true }).click();
     await panel.getByRole("dialog", { name: "Delete plan?" }).getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     // Deletion updates the picker before the browser finishes removing the
     // Edit and dialog entries; the traversal ends with no panel layer left.
     await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(0);

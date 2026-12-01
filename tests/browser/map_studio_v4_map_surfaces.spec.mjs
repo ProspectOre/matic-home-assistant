@@ -2,6 +2,7 @@
 // the Draw tool row and precision, area review and history.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 const CANVAS_TAG = "matic-map-canvas-v4";
@@ -556,7 +557,7 @@ test.describe("Full map", () => {
     expect(await page.evaluate(() => window.__fs.exits)).toBe(1);
 
     await optionsButton(gallery).click();
-    await expect(optionsMenu(gallery).getByRole("menuitem")).toHaveText(["Map zoom", "Map diagnostics"]);
+    await expect(optionsMenu(gallery).getByRole("menuitem")).toHaveText(["Map zoom"]);
   });
 
   test("the pill is content-sized at the bottom inline-end on wide and the Draw dock sits above it", async ({ page }) => {
@@ -788,7 +789,7 @@ test.describe("Draw bar and Custom areas", () => {
   // A new area starts from Your areas' New area, and Cancel returns there.
   test("Cancel from a dirty fresh Draw asks, then lands on the New area that opened it", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await gallery.getByRole("button", { name: /^Clean custom area/ }).click();
+    await openCustomAreas(gallery);
     const card = gallery.getByRole("button", { name: "New area", exact: true });
     await card.click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
@@ -1169,8 +1170,7 @@ test.describe("Area review", () => {
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
       await expect.poll(async () => canvasOf(gallery).evaluate(element => element.rendererDiagnostics().fitActive)).toBe(true);
       await expect.poll(cameraZoom).toBeCloseTo(before, 4);
-      await gallery.getByRole("tab", { name: "Home", exact: true })
-        .or(gallery.getByRole("navigation", { name: "Spaces" }).getByRole("button", { name: "Home", exact: true })).click();
+      await spaceTab(gallery, "Home").click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("none");
       await expect.poll(cameraZoom).toBeCloseTo(before, 4);
     });
@@ -1344,7 +1344,7 @@ test.describe("History", () => {
     // Leaving History, here by its Back button, returns to the live current floor.
     await patchState(gallery, { dataMode: "history", activity: "docked", selection: { ...(await snapshot(page)).selection, floorId: "saved-1", historyId: "saved-one" } });
     await expect(chipOf(gallery)).toBeVisible();
-    await panel.getByRole("button", { name: "Back to Cleaning history" }).click();
+    await panel.getByRole("button", { name: "Back to Activity" }).click();
     await expect.poll(async () => (await snapshot(page)).dataMode).toBe("live");
     const after = await snapshot(page);
     expect([after.workflow, after.selection.floorId, after.selection.historyId]).toEqual(["runs", "current", null]);

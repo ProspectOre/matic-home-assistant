@@ -58,19 +58,20 @@ test.describe("deep links open the right place and fall back to the root", () =>
     expect(await address(page)).toBe("");
   });
 
-  test("an unknown plan stays at Your plans with no notice", async ({ page }) => {
+  test("an unknown plan stays at Plans with no notice", async ({ page }) => {
     const panel = await mount(page, "#plans/gone");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans", plans: "ready" });
     expect(await address(page)).toBe("");
-    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     expect(await snapshot(panel)).toMatchObject({ workflow: "plans", notice: null, dialog: null });
   });
 
-  test("a known run opens its row in Cleaning history; an unknown one leaves every row closed", async ({ page }) => {
+  test("a known run opens its row in Activity; an unknown one leaves every row closed", async ({ page }) => {
     const panel = await mount(page, "#activity/run-2");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready", notice: null });
     await expect(earlier(panel)).toHaveCount(2);
     await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "true");
+    await expect(earlier(panel).nth(0)).toBeFocused();
     await expect(earlier(panel).nth(1)).toHaveAttribute("aria-expanded", "false");
     expect(await address(page)).toBe("");
 
@@ -111,7 +112,7 @@ test.describe("deep links open the right place and fall back to the root", () =>
   test("the review stage's hash is left alone, and a later link still opens", async ({ page }) => {
     const panel = await mount(page, "#w=390&h=844&step=3");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none", scene: "ready" });
-    await expect(panel.getByRole("button", { name: "Your plans", exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
     expect(await address(page)).toBe("#w=390&h=844&step=3");
     expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
 
@@ -122,14 +123,14 @@ test.describe("deep links open the right place and fall back to the root", () =>
 });
 
 test.describe("after a link", () => {
-  test("an unknown plan opens Your plans even where Plans last showed a plan", async ({ page }) => {
+  test("an unknown plan opens Plans even where Plans last showed a plan", async ({ page }) => {
     const panel = await mount(page, "#plans/daily");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan", planId: "daily" });
     await follow(page, "#home");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
     await follow(page, "#plans/gone");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans", notice: null, dialog: null });
-    await expect(panel.getByRole("heading", { level: 2, name: "Your plans" })).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     expect(await address(page)).toBe("");
   });
 
@@ -176,7 +177,7 @@ test.describe("a hash that is no link leaves Back, Escape and Back to plans as t
     await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
     await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
       { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true })));
-    // A new plan sits one step above Your plans, so Back lands on the page's own entry.
+    // A new plan sits one step above Plans, so Back lands on the page's own entry.
     await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
     await expect(panel.getByRole("heading", { level: 2, name: "New plan" })).toBeVisible();
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
@@ -203,7 +204,7 @@ test.describe("a hash that is no link leaves Back, Escape and Back to plans as t
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
     await panel.getByRole("button", { name: /^Daily/ }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });
-    await panel.getByRole("button", { name: "Back to Your plans" }).click();
+    await panel.getByRole("button", { name: "Back to Plans" }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
     await panel.getByRole("button", { name: /^Daily/ }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });

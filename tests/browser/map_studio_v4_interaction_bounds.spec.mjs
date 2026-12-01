@@ -253,7 +253,7 @@ test("shows one read-only explanation while the live map recovers", async ({ pag
     document.body.append(shell);
   }, module);
   const shell = page.locator("matic-map-shell-v4");
-  await expect(shell.getByRole("heading", { name: "Map is read only" })).toHaveCount(1);
+  await expect(shell.getByRole("heading", { name: "Home", level: 2 })).toHaveCount(1);
   await expect(shell.getByText("Cleaning is unavailable on a saved map", { exact: true })).toHaveCount(0);
   await expect(shell.getByText("Cleaning becomes available automatically when the live map is ready.", { exact: true })).toHaveCount(1);
 });

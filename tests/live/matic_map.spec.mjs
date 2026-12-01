@@ -1,5 +1,6 @@
 import { appendFile } from "node:fs/promises";
 import { expect, test as baseTest } from "./fixtures.mjs";
+import { openCustomAreas, spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
 
 const test = baseTest.extend({
   robot: async ({ request, baseURL }, use) => {
@@ -80,7 +81,7 @@ async function clearRoomSelection(page) {
 }
 
 async function returnToTasksHome(page) {
-  const home = page.getByRole("tab", { name: "Home", exact: true });
+  const home = spaceTab(page, "Home");
   if (await home.getAttribute("aria-selected") !== "true") await home.click();
 }
 
@@ -363,8 +364,7 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   await captureNativeOwnership(page, robot, testInfo, "session-finished-history-held");
   // The robot can finish before it publishes native history. Open history
   // while that update is held and verify it does not report success early.
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
-  await page.getByRole("button", { name: /Cleaning history/ }).click();
+  await spaceTab(page, "Activity").click();
   const history = page.locator("matic-run-history-v4");
   const latest = history.locator("section.run:not(.next)").first();
   const entryId = (await robotState(robot)).entry_id;
@@ -447,7 +447,7 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
   await expect(page.getByText("0 of 2 rooms confirmed · In Kitchen")).toBeVisible();
 
   // Queue changes live on Home.
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
+  await spaceTab(page, "Home").click();
   const queue = page.getByRole("region", { name: "Change this clean" });
   await queue.getByLabel("Room").selectOption({ label: "Study" });
   await queue.getByRole("button", { name: "Skip" }).click();
@@ -467,7 +467,7 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   await returnToTasksHome(page);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
   await expectReadyToClean(page, robot);
-  await panel.getByRole("button", { name: /Clean custom area/ }).click();
+  await openCustomAreas(panel);
   await panel.getByRole("button", { name: "New area", exact: true }).click();
   await expect(panel.getByRole("heading", { name: "Draw an area" })).toBeVisible();
   await page.getByRole("button", { name: "Paint", exact: true }).click();
@@ -529,14 +529,13 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   const dialog = page.getByRole("dialog", { name: "Delete area?" });
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(panel.getByRole("button", { name: "E2E corner", exact: false })).toHaveCount(0);
-  await panel.getByRole("tab", { name: "Home", exact: true }).click();
+  await spaceTab(panel, "Home").click();
 });
 
-test("the native schedule appears in Cleaning history", async ({ sharedPage: page, robot }) => {
+test("the native schedule appears in Activity", async ({ sharedPage: page, robot }) => {
   await returnToTasksHome(page);
-  const panel = page.getByRole("complementary", { name: "Cleaning panel" });
   await expectReadyToClean(page, robot);
-  await panel.getByRole("button", { name: /Cleaning history/ }).click();
+  await spaceTab(page, "Activity").click();
   const history = page.locator("matic-run-history-v4");
   const next = history.getByRole("region", { name: "Next scheduled clean" });
   await expect(next).toContainText("Live schedule sample", { timeout: 30_000 });
@@ -589,7 +588,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await step(robot, "finish_room");
   await step(robot, "finish_session");
   await step(robot, "arrive_at_dock");
-  await page.getByRole("tab", { name: "Home", exact: true }).click();
+  await spaceTab(page, "Home").click();
   await expectReadyToClean(page, robot);
   const disabled = await callWifiSurveyService(page, "turn_off");
   expect(disabled.status).toBe(200);
@@ -696,7 +695,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
 
     // Enter a dirty, unsaved area draft locally, then verify its write gate
     // closes during a second real browser network outage.
-    await page.getByRole("button", { name: /Clean custom area/ }).click();
+    await openCustomAreas(page);
     await page.getByRole("button", { name: "New area", exact: true }).click();
     await page.getByRole("button", { name: "Paint", exact: true }).click();
     await page.getByRole("button", { name: "Fit the whole map on screen" }).click();

@@ -3,6 +3,7 @@ import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceIntent, type WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import type { Translate } from "./plan-copy";
+import { robotName } from "./shell-presentation";
 import {
   admittedManualRoomPreview,
   canEditCoordinates,
@@ -206,7 +207,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
   switch (state.workflow) {
     case "rooms": return { title: t("v4_choose_rooms", "Choose rooms"), description: "" };
     case "draw": return { title: t("v4_draw_area", "Draw an area"), description: t("v4_draw_area_detail", "Outline or paint the area, then review it before saving.") };
-    case "plans": return { title: t("v4_your_plans", "Your plans"), description: state.resources.plans.value?.plans.length === 0 ? "" : t("v4_choose_plan_detail", "Tap a plan to see its next run.") };
+    case "plans": return { title: t("v4_space_plans", "Plans"), description: state.resources.plans.value?.plans.length === 0 ? "" : t("v4_choose_plan_detail", "Tap a plan to see its next run.") };
     case "areas": return { title: t("v4_your_areas", "Your areas"), description: "" };
     case "plan": return { title: state.planView === "run" ? state.planDraft.name : state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"), description: "" };
     case "areaReview": {
@@ -215,8 +216,8 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
     case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Saved maps show one floor each. They can't be edited and never show where the robot is now.") };
-    case "robot": return { title: t("v4_map_diagnostics", "Map diagnostics"), description: t("v4_map_support_detail", "Details to share with support") };
-    case "runs": return { title: t("v4_cleaning_history", "Cleaning history"), description: "" };
+    case "robot": return { title: robotName(state) ?? t("v4_robot_settings", "Robot settings"), description: "" };
+    case "runs": return { title: t("v4_space_activity", "Activity"), description: "" };
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };
     case "none": return { title: "", description: "" };
   }

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openSavedMaps } from "./map_studio_v4_space_nav.mjs";
 
 // The catalog row of one robot in a home with `floors` floors, on `floor`.
 const entry = (floors, floor = 1) => ({
@@ -191,7 +192,7 @@ test("a floor list that keeps failing is read three times, then when Map history
   expect(await historyReads(page)).toBe(0);
   await expect(floorOptions(panel)).toHaveCount(1);
 
-  await panel.getByRole("button", { name: /^Map history/u }).click();
+  await openSavedMaps(panel);
   await listed(panel);
   expect(await historyReads(page)).toBe(1);
 });

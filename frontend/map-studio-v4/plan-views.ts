@@ -6,7 +6,8 @@ import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
 import { RovingFocusController } from "./roving-focus";
 import { mopControl } from "./mop-control";
-import { icon, iconChevronRight, iconDue, iconMoveDown, iconMoveUp, iconNoticeWarning, iconPlus } from "./icons";
+import { icon, iconChevronRight, iconDue, iconMoveDown, iconMoveUp, iconNewArea, iconNoticeWarning, iconPlus } from "./icons";
+import { shelfRow } from "./shelf-row";
 import { base, tokens } from "./tokens";
 import type { CadenceReason, CleaningMode, CoverageSetting, PlanRoom, SavedArea, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type PlanDraftArea, type WorkspaceIntent, type WorkspaceState } from "./contracts";
@@ -60,7 +61,7 @@ export class MaticPlanViewsV4 extends LitElement {
 .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
 .summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
-.pin-setting { margin-block-start: var(--ms-space-3); }
+.pin-setting, .areas-row { margin-block-start: var(--ms-space-3); }
 .pin-setting:empty { display: none; }
 /* Edit. */
 .edit { display: grid; gap: var(--ms-space-3); }
@@ -190,14 +191,17 @@ export class MaticPlanViewsV4 extends LitElement {
     </li>`;
   }
 
+  // Plans' root: the plans, then Custom areas.
   #picker() {
     const catalog = this.state.resources.plans.value;
     const create = this.#t("v4_create_plan", "Create a plan");
+    const areas = html`<div class="ms-group areas-row">${shelfRow(() => this.#intent({ type: "open-workflow", workflow: "areas" }),
+      this.#t("v4_custom_areas", "Custom areas"), iconNewArea, "areas", this.#t("v4_areas_quick_detail", "Draw or choose a custom area"))}</div>`;
     if (!catalog?.plans.length) {
       return html`<div class="ms-empty">
         <p>${this.#t("v4_no_plans_hint", "Save a plan to repeat a set of rooms.")}</p>
         <button class="ms-btn ms-btn--primary" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>${create}</button>
-      </div>`;
+      </div>${areas}`;
     }
     // The default plan first, then the catalog's order.
     const plans = [...catalog.plans].sort((a, b) => Number(b.id === catalog.selectedPlan) - Number(a.id === catalog.selectedPlan));
@@ -207,7 +211,7 @@ export class MaticPlanViewsV4 extends LitElement {
         <span class="ms-row__lead">${icon(iconPlus)}</span>
         <span class="ms-row__body"><span class="ms-row__title">${create}</span></span>
       </button></li>
-    </ul>`;
+    </ul>${areas}`;
   }
 
   #planChangeReason(): string {

@@ -2,9 +2,9 @@
   "rows": [
     {
       "id": "R01",
-      "journey": "Home, plan shortcut and Your plans",
+      "journey": "Home and the plan shortcut",
       "steps": ["home-plan-due", "home-plan-paused", "home-plan-blocked", "ready"],
-      "check": "The task cards, the pinned plan's due lines in full and the Your plans row last"
+      "check": "The pinned plan's due lines in full, then Clean rooms; Plans and Activity are tabs"
     },
     {
       "id": "R02",

@@ -182,7 +182,7 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
   await expect(coverageInterval).toHaveValue("5");
 
   await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-  await panel.getByRole("button", { name: "Back to Your plans" }).click();
+  await panel.getByRole("button", { name: "Back to Plans" }).click();
   await expect(panel.getByRole("button", { name: /^Daily clean/ })).toBeVisible();
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
   await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();

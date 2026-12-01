@@ -52,10 +52,12 @@ export const shellStyles = [tokens, base, controls, css`
     .app-bar > .ms-btn, .app-bar > .overflow-wrap > .ms-btn { color: var(--ms-bar-text); }
     .app-bar > .ms-btn:focus-visible, .app-bar > .overflow-wrap > .ms-btn:focus-visible { outline-color: var(--ms-bar-text); }
 
-    .app-bar .ms-select, .ms-select[slot="floor"] { inline-size: auto; max-inline-size: 9rem; }
+    .ms-select[slot="floor"] { inline-size: auto; max-inline-size: 9rem; }
+    .robot-name { min-inline-size: 0; max-inline-size: 12rem; }
+    .robot-name > bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 
-    /* The title keeps its own width: a robot select beside it takes
+    /* The title keeps its own width: the robot's name beside it takes
        the rest of the bar and ends in an ellipsis. */
     .title {
       flex: none;
@@ -165,7 +167,7 @@ export const shellStyles = [tokens, base, controls, css`
     .notice-toast[hidden] { display: none; }
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
-    .quick-actions, .shelf { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
+    .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
     .quick-actions .ms-row__body small { color: var(--ms-text-quiet); }
     /* The featured card is tinted with the accent, which drops the quiet
        text below AA (4.3:1 on the default light theme). Pull it towards
@@ -277,7 +279,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
     .narrow .title { font: var(--ms-t-body); }
     .narrow .ms-select[slot="floor"] { max-inline-size: 7rem; }
-    .narrow .app-bar .ms-select { flex: 1 1 auto; min-inline-size: var(--ms-control); max-inline-size: none; }
+    .narrow .robot-name { flex: 0 1 auto; min-inline-size: var(--ms-control); max-inline-size: none; }
     .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
     .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
     .narrow .workspace.full-map .mobile-sheet { display: none; }

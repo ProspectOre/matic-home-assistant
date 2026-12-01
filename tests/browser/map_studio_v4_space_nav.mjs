@@ -1,0 +1,35 @@
+// The way between the panel's places (docs/redesign/structure.md): the
+// spaces' tabs, a tab list on wide screens and a tab bar of buttons on a
+// phone, the rows of the Plans and Activity roots, and the robot's name.
+
+export const spaceTab = (root, name) => root.getByRole("tablist", { name: "Spaces" }).getByRole("tab", { name, exact: true })
+  .or(root.getByRole("navigation", { name: "Spaces" }).getByRole("button", { name, exact: true }));
+
+// Your areas: the Plans root's Custom areas row.
+export async function openCustomAreas(root) {
+  await spaceTab(root, "Plans").click();
+  await root.getByRole("button", { name: /^Custom areas/ }).click();
+}
+
+// Photos: the Activity root's Photos row.
+export async function openPhotos(root) {
+  await spaceTab(root, "Activity").click();
+  await root.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
+}
+
+// Map history: the Activity root's Saved maps row.
+export async function openSavedMaps(root) {
+  await spaceTab(root, "Activity").click();
+  await root.getByRole("button", { name: /^Saved maps/ }).click();
+}
+
+// Robot settings, from the robot's name in the app bar.
+export const robotButton = (root) => root.locator(".robot-name");
+
+// The robot switcher, a row of robot settings when there is a robot to
+// switch to; opens robot settings unless they show.
+export async function robotPicker(root) {
+  const picker = root.getByRole("combobox", { name: "Robot", exact: true });
+  if (!(await picker.count())) await robotButton(root).click();
+  return picker;
+}

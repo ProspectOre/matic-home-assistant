@@ -51,7 +51,7 @@ const CHECK_AREA = { label: "", kind: "primary", enabled: false, id: "check-area
 
 // A shortcut is one button that runs (owner, 2026-10-14): it leads with the
 // play glyph, so it reads as "starts now", unlike the cards that open a
-// screen. Changing a plan or area is Your plans' or Your areas' job.
+// screen. Changing a plan or area is the Plans space's job.
 const shortcut = (host: ShortcutHost, pin: HomePin, name: string, title: string, lines: unknown, action: PrimaryAction | null, run: string, chip: unknown, position: number, total: number) => {
   const { t, held } = host;
   const enabled = !held && action?.id === run && action.enabled;

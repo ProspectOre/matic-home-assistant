@@ -36,12 +36,11 @@ type MapOptionsContext = {
   narrow: boolean;
   t: (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
   intent: (intent: WorkspaceIntent) => void;
-  diagnostics: () => void;
 };
 
 /**
- * The ⋮ Map options menu: the phone's Map display rows, the map detail choice and the
- * diagnostics action. The shell loads it on the first press, since the menu is off the
+ * The ⋮ Map options menu: the phone's Map display rows, the map detail choice and Map
+ * zoom. The shell loads it on the first press, since the menu is off the
  * startup path. A display or detail row keeps the menu open so
  * the change shows on the map behind it; an action row closes it.
  */
@@ -63,7 +62,7 @@ export class MapOptions {
     this.menu.toggle();
   }
 
-  render({ state, narrow, t, intent, diagnostics }: MapOptionsContext) {
+  render({ state, narrow, t, intent }: MapOptionsContext) {
     const followReady = canFollowRobot(state, "follow");
     const rideReady = canFollowRobot(state, "ride");
     const radio = (checked: boolean, label: string, select: () => void) => html`
@@ -171,7 +170,6 @@ export class MapOptions {
           ${detail("maximum", t("map_quality_maximum", "Maximum"))}
         </div>
         ${this.#zoom.available() ? html`<button class="ms-row ms-row--menu" type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" @click=${() => this.#zoom.show()}>${t("v4_map_zoom", "Map zoom")}</button>` : nothing}
-        <button class="ms-row ms-row--menu" type="button" role="menuitem" tabindex="-1" @click=${() => { this.menu.close(false); diagnostics(); }}>${t("v4_map_diagnostics", "Map diagnostics")}</button>
       </div>`}
     `;
   }
