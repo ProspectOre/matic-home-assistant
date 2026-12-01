@@ -7757,11 +7757,9 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
     const sheet = gallery.locator(".mobile-sheet");
     const grip = gallery.locator(".sheet-grip");
     await expect(sheet).toHaveAttribute("data-detent", "half");
-    await settleSheet(gallery);
-
-    // Give the synthetic input a browser-clock cadence. Sending each event as
-    // a separate Playwright locator call adds WebKit IPC time to event.timeStamp
-    // and can turn this 1.5 px/ms flick into a sub-threshold drag on CI.
+    const half = await settleSheet(gallery);
+    // Give the synthetic input a browser-clock cadence: a Playwright call per event adds WebKit
+    // IPC time to event.timeStamp and can turn a flick into a sub-threshold drag on CI.
     const fastFlick = async (points) => {
       const box = await grip.boundingBox();
       expect(box).not.toBeNull();
@@ -7790,19 +7788,23 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
       }, { points, left: box.x, top: box.y });
     };
 
-    // 75px is nowhere near the full detent, but ~1.5 px/ms is a flick.
-    await fastFlick([[160, 20], [160, -5], [160, -30], [160, -55]]);
+    // A third of half to full (about 35 px on an iPhone 15) is nowhere near full, but in 48 ms it is a flick.
+    await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+    const step = Math.round(((await settleSheet(gallery)) - half) / 3);
+    const flick = (sign) => [0, 1, 2, 3].map((index) => [160, 20 + (sign * step * index) / 3]);
+    await sheet.getByRole("button", { name: "Collapse panel", exact: true }).click();
+    await settleSheet(gallery);
+    await fastFlick(flick(-1));
     await expect(sheet).toHaveAttribute("data-detent", "full");
     await settleSheet(gallery);
     await expect.poll(() => sheetSeam(gallery)).toBeLessThanOrEqual(1);
 
     // A flick down from full is one step, to half, never straight to peek.
-    await fastFlick([[160, 20], [160, 45], [160, 70], [160, 95]]);
+    await fastFlick(flick(1));
     await expect(sheet).toHaveAttribute("data-detent", "half");
     await settleSheet(gallery);
-
-    // Dragging the same 75px slowly snaps back to where it started.
-    await touchDrag(page, grip, slowDrag(-75), { stepMs: 40 });
+    // Dragging the same distance slowly snaps back to where it started.
+    await touchDrag(page, grip, slowDrag(-step), { stepMs: 40 });
     await expect(sheet).toHaveAttribute("data-detent", "half");
   });
 

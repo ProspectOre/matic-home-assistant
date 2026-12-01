@@ -464,6 +464,9 @@ const reduceIntent = (
         workflow: spaceTarget(state, intent),
         ...(intent.type === "open-run" ? { selection: { ...state.selection, runId: intent.runId } } : {}),
         notice: state.notice?.tone === "success" ? null : state.notice,
+        // The place opens in the panel, which Full map hides. One transition
+        // leaves both, so layer history steps back once (layer-history.ts).
+        fullMap: false,
         precisionOpen: false,
       };
     case "open-workflow":

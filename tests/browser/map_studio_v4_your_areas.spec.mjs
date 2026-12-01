@@ -408,19 +408,20 @@ test.describe("home shortcuts: review fixes", () => {
 // ---- Your areas ------------------------------------------------------------
 
 test.describe("Your areas", () => {
-  test("the Plans root's Custom areas row opens Your areas; Back and Escape both step up to Plans", async ({ page }) => {
+  test("the Plans root's Custom areas row opens Your areas; Back and Escape both step up to Plans and its row", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await openCustomAreas(gallery);
     expect((await snapshot(page)).workflow).toBe("areas");
     await expect(heading(gallery, "Your areas")).toBeFocused();
     await gallery.getByRole("button", { name: "Back to Plans" }).click();
     expect((await snapshot(page)).workflow).toBe("plans");
-    await expect(heading(gallery, "Plans")).toBeFocused();
-    await gallery.getByRole("button", { name: /^Custom areas/ }).click();
+    const customAreas = gallery.getByRole("button", { name: /^Custom areas/ });
+    await expect(customAreas).toBeFocused();
+    await customAreas.click();
     await expect(heading(gallery, "Your areas")).toBeFocused();
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("plans");
-    await expect(heading(gallery, "Plans")).toBeFocused();
+    await expect(customAreas).toBeFocused();
   });
 
   test("rows show each area's name, its setting and what a changed map needs; New area is last", async ({ page }) => {

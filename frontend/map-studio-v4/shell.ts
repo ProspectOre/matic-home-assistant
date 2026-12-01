@@ -240,10 +240,8 @@ export class MaticMapShellV4 extends LitElement {
   #shortcutsOwner: string | null = null;
   #workflowStyled = false;
   #candidateFocusPending = false;
-  // A tab keeps its own focus, as tabs do, and the sheet's height unless its place starts at peek.
-  #tabbed = false;
-  // Full map was left for another place (robot settings, a run): its heading takes focus.
-  #leftFullMap = false;
+  // The tab pressed. It keeps focus, as tabs do, and the sheet's height unless its place starts at peek.
+  #tabbed: HTMLElement | null = null;
 
   #focusRoomCandidates(): void {
     const picker = this.#candidateFocusPending && this.state.roomCandidates.length
@@ -467,7 +465,7 @@ export class MaticMapShellV4 extends LitElement {
     }
     if (changed.has("state")) {
       const tabbed = this.#tabbed;
-      this.#tabbed = false;
+      this.#tabbed = null;
       // Home's render records whether it offers Clean rooms (#roomsOffered),
       // so consume a reload resume only after the current state has rendered.
       this.#resumeWorkflow();
@@ -497,13 +495,11 @@ export class MaticMapShellV4 extends LitElement {
       if (previous?.fullMap && !this.state.fullMap) {
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
         const launcher = this.#workspaceLauncher;
-        const left = this.#leftFullMap;
         this.#workspaceLauncher = null;
-        this.#leftFullMap = false;
-        void this.updateComplete.then(() => {
+        // Left for another place (robot settings, a run, state.ts open-run),
+        // that place's focus rule below decides.
+        if (previous.workflow === this.state.workflow) void this.updateComplete.then(() => {
           requestAnimationFrame(() => {
-            // A dialog (Discard changes?) asking first keeps its own focus.
-            if (left) return this.state.dialog ? undefined : this.#focusPanel();
             const target = this.renderRoot.querySelector<HTMLElement>(".workspace-toggle")
               ?? this.renderRoot.querySelector<HTMLElement>(".nav--menu")
               ?? (launcher?.isConnected ? launcher : null);
@@ -580,6 +576,8 @@ export class MaticMapShellV4 extends LitElement {
       if (previous && tabbed && previous.workflow !== this.state.workflow) {
         this.#sheet.resetForWorkflow(this.state, true, "peek");
         this.#announce("_polite", this.#workflowCopy(this.state).title);
+        // WebKit does not focus a tapped button; at peek the tab bar is gone.
+        void this.updateComplete.then(() => (isVisible(tabbed) ? tabbed.focus({ preventScroll: true }) : this.#focusPanel()));
       }
       if (previous && !this.#pinRun && !tabbed && (previous.workflow !== this.state.workflow || previous.planView !== this.state.planView)) {
         this.#sheet.resetForWorkflow(this.state, true);
@@ -857,13 +855,6 @@ export class MaticMapShellV4 extends LitElement {
     this.#intent({ type: "exit-full-map" });
   };
 
-  // Robot settings and a run open outside Full map.
-  #leaveFullMap(): void {
-    if (!this.state.fullMap) return;
-    this.#leftFullMap = true;
-    this.#exitFullMap();
-  }
-
   // A failed menu load gets the chunk recovery every other chunk has.
   readonly #toggleOptions = (event: Event): void => {
     const options = this.#options.value;
@@ -884,15 +875,16 @@ export class MaticMapShellV4 extends LitElement {
     this.#resume = null;
     this.#homeLauncher = null;
     const intent: WorkspaceIntent = { type: "open-space", space };
-    this.#tabbed = spaceTarget(this.state, intent) !== this.state.workflow && !needsDraftConfirmation(this.state, intent);
+    this.#tabbed = launcher instanceof HTMLElement && spaceTarget(this.state, intent) !== this.state.workflow
+      && !needsDraftConfirmation(this.state, intent) ? launcher : null;
     this.#leave(intent, launcher);
   };
 
-  // The robot's name opens its settings, which belong to the space shown.
+  // The robot's name opens its settings, which belong to the space shown
+  // and leave Full map as they open (state.ts open-robot-settings).
   readonly #openRobot = (event: Event): void => {
     this.#resume = null;
     this.#homeLauncher = null;
-    this.#leaveFullMap();
     this.#leave({ type: "open-robot-settings" }, event.currentTarget);
   };
 
@@ -1594,8 +1586,6 @@ export class MaticMapShellV4 extends LitElement {
 
             ${state.fullMap ? html`
               ${nowBar({ ...nowParts,
-                // The run opens outside Full map, so leave it first.
-                onOpen: nowParts.onOpen && (() => { this.#leaveFullMap(); nowParts.onOpen?.(); }),
                 pillExit: html`<button
                   class="now-exit ms-btn ms-btn--lg ms-btn--secondary"
                   type="button"
