@@ -13,9 +13,9 @@ Five sizes with a real range, each with one weight:
 | Token | Size / line | Weight | Use |
 | --- | --- | --- | --- |
 | `--ms-t-title` | 22 / 28 | 600 | Space and detail titles |
-| `--ms-t-head` | 17 / 22 | 600 | Now bar status, group titles |
+| `--ms-t-head` | 17 / 22 | 600 | Now bar status |
 | `--ms-t-body` | 15 / 20 | 400 | Rows, buttons |
-| `--ms-t-meta` | 13 / 18 | 400 | Row details, captions |
+| `--ms-t-meta` | 13 / 18 | 400 | Row details, captions, group titles |
 | `--ms-t-mono` | 13 / 18 tabular | 500 | Times, durations, percentages |
 
 Bold is for titles and the Now bar only. Numbers use tabular figures so the

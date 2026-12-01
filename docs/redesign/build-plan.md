@@ -56,9 +56,10 @@ largest startup modules are `shell.ts` 12%, `map-canvas.ts` 7.7%,
 | 3 | Home's three task cards | Clean bar, last clean row |
 | 4 | Rail toggles, overflow Layers menu, second appearance switch | View and Layers buttons (sheets are lazy) |
 
-Rule: a slice that adds to the startup graph shows, in its PR, a removal of at
-least the same size; the 96 KiB budget is not raised. Each PR records its
-`startup_graph.mjs` result.
+Rule: startup holds only what first paint needs, and per-space code loads as
+lazy chunks. Each PR records the startup graph (`startup_graph.mjs`) before and
+after. The `STARTUP_BUDGET_BYTES` test is the guard; a change to it states its
+reason in the PR.
 
 ## Qualification
 
