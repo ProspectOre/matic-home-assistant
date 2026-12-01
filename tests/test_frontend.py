@@ -313,7 +313,13 @@ def test_the_chip_ships_once_as_a_shared_control() -> None:
     assert ".ms-chip {" in modules["controls.ts"]
     assert ".ms-chip" not in modules["workflow-panel.ts"]
     for name, source in modules.items():
-        for retired in ("chip-default", "chip-attention", "pos-badge", "map-chip", "selection-chip"):
+        for retired in (
+            "chip-default",
+            "chip-attention",
+            "pos-badge",
+            "map-chip",
+            "selection-chip",
+        ):
             assert retired not in source, (name, retired)
     assert 'class="badge"' not in modules["photo-gallery.ts"]
     assert ".ms-chip--selected" in modules["controls.ts"]
@@ -328,8 +334,16 @@ def test_plan_views_use_the_shared_row_and_group() -> None:
     sources = {name: without_comments(source) for name, source in modules.items()}
     for name in ("plan-views.ts", "plan-cadence.ts"):
         for retired in (
-            ".plan-row", ".run-row", ".edit-row", ".sched-row", ".row-lines",
-            ".row-expanded", ".empty-card", ".edit-check", ".sr-only {", ".split {",
+            ".plan-row",
+            ".run-row",
+            ".edit-row",
+            ".sched-row",
+            ".row-lines",
+            ".row-expanded",
+            ".empty-card",
+            ".edit-check",
+            ".sr-only {",
+            ".split {",
         ):
             assert retired not in sources[name], (name, retired)
     defined = [name for name, source in sources.items() if ".ms-group {" in source]
@@ -346,49 +360,104 @@ def test_one_screen_reader_only_class_ships_in_base() -> None:
     modules = shipped_modules()
     sources = {name: without_comments(source) for name, source in modules.items()}
     assert ".ms-sr-only" in sources["tokens.ts"]
-    for name in ("shell-styles.ts", "shell.ts", "map-canvas.ts", "draw-tools.ts", "draw-recipes.ts",
-                 "outline-editor.ts", "map-comparison-element.ts", "plan-views.ts", "plan-cadence.ts", "stepper.ts"):
+    for name in (
+        "shell-styles.ts",
+        "shell.ts",
+        "map-canvas.ts",
+        "draw-tools.ts",
+        "draw-recipes.ts",
+        "outline-editor.ts",
+        "map-comparison-element.ts",
+        "plan-views.ts",
+        "plan-cadence.ts",
+        "stepper.ts",
+    ):
         assert 'class="sr-only' not in sources[name], name
         assert ".sr-only" not in sources[name], name
     # No startup module re-declares the hidden-text block base already holds.
-    for name in ("controls.ts", "shell-styles.ts", "shell.ts", "panel.ts", "map-canvas.ts", "icons.ts",
-                 "shelf-row.ts", "shared-primitives.ts"):
+    for name in (
+        "controls.ts",
+        "shell-styles.ts",
+        "shell.ts",
+        "panel.ts",
+        "map-canvas.ts",
+        "icons.ts",
+        "shelf-row.ts",
+        "shared-primitives.ts",
+    ):
         assert "clip-path: inset(50%)" not in sources[name], name
     assert ".skip-link:not(:focus)" in sources["tokens.ts"]
     assert ".skip-link:not(:focus)" not in sources["shell-styles.ts"]
 
 
 def test_one_row_one_group_one_meta() -> None:
-    """Rooms, workflow lists and the Wi-Fi readout use the shared row, group and secondary text."""
+    """Rooms, workflow lists and the Wi-Fi readout share one row, group and meta."""
     modules = shipped_modules()
     sources = {name: without_comments(source) for name, source in modules.items()}
     retired = (
-        "room-row", "settings-row", "area-row", "wifi-row", "wifi-quiet", "checkbox", "row-lines",
-        "row-expanded", "empty-card", "sr-only", "split", "subtle", "hint", "quiet",
+        "room-row",
+        "settings-row",
+        "area-row",
+        "wifi-row",
+        "wifi-quiet",
+        "checkbox",
+        "row-lines",
+        "row-expanded",
+        "empty-card",
+        "sr-only",
+        "split",
+        "subtle",
+        "hint",
+        "quiet",
     )
-    # A selector (not a property access such as palette.quiet or ?.split) or a class token.
-    selector = re.compile(r"(?<![\w)\]?-])\." + "(?:" + "|".join(retired) + r")(?![\w-])")
-    token = re.compile(r'class="[^"]*(?<![\w-])(?:' + "|".join(retired) + r')(?![\w-])')
+    # A selector (not a property access such as palette.quiet or ?.split) or a
+    # class token.
+    selector = re.compile(
+        r"(?<![\w)\]?-])\." + "(?:" + "|".join(retired) + r")(?![\w-])"
+    )
+    token = re.compile(r'class="[^"]*(?<![\w-])(?:' + "|".join(retired) + r")(?![\w-])")
     for name, source in sources.items():
         assert not selector.search(source), (name, selector.search(source))
         assert not token.search(source), (name, token.search(source))
-    meta = [name for name, source in sources.items() if re.search(r"^\s*\.ms-meta \{", source, re.M)]
+    meta = [
+        name
+        for name, source in sources.items()
+        if re.search(r"^\s*\.ms-meta \{", source, re.M)
+    ]
     assert meta == ["controls.ts"], meta
-    # No rule restates .ms-meta (quiet colour, meta font, optional zero margin) under another name.
-    restated = re.compile(r"([^{}\n]+)\{\s*(?:margin: 0;\s*)?color: var\(--ms-text-quiet\);\s*font: var\(--ms-t-meta\);?\s*\}")
+    # No rule restates .ms-meta (quiet colour, meta font, optional zero margin)
+    # under another name.
+    restated = re.compile(
+        r"([^{}\n]+)\{\s*(?:margin: 0;\s*)?"
+        r"color: var\(--ms-text-quiet\);\s*font: var\(--ms-t-meta\);?\s*\}"
+    )
     for name, source in sources.items():
         for match in restated.finditer(source):
             selector_text = match.group(1).strip()
             # A modal's body text is paragraph text with its own spacing. The shell's
             # status rule is the only way to style the shared lazy-chunk template in the
             # shell without adding startup bytes.
-            assert selector_text in (".ms-meta", ".ms-modal__body p", ".problem p, .loading"), (name, selector_text)
-    # Grouped rows are square; only the first and last item round the group's corners.
+            assert selector_text in (
+                ".ms-meta",
+                ".ms-modal__body p",
+                ".problem p, .loading",
+            ), (name, selector_text)
+    # Grouped rows are square; only the first and last item round the group's
+    # corners.
     group = sources["list-styles.ts"]
-    assert ".ms-group > .ms-row, .ms-group > li > .ms-row { border-radius: 0; }" in group
-    assert ".ms-group > :first-child, .ms-group > :first-child > .ms-row { border-start-start-radius" in group
-    assert ".ms-group > :last-child, .ms-group > :last-child > .ms-row { border-end-start-radius" in group
-    # Startup renders secondary text (the Wi-Fi readout, the status strip and the full-map HUD).
+    assert (
+        ".ms-group > .ms-row, .ms-group > li > .ms-row { border-radius: 0; }" in group
+    )
+    assert (
+        ".ms-group > :first-child, .ms-group > :first-child > .ms-row "
+        "{ border-start-start-radius" in group
+    )
+    assert (
+        ".ms-group > :last-child, .ms-group > :last-child > .ms-row "
+        "{ border-end-start-radius" in group
+    )
+    # Startup renders secondary text (the Wi-Fi readout, the status strip and the
+    # full-map HUD).
     assert ".ms-meta" not in sources["switch-styles.ts"]
     for name in ("shell-styles.ts", "list-styles.ts"):
         assert ".ms-meta {" not in sources[name], name
@@ -421,19 +490,36 @@ def test_one_switch_row_one_select_one_segmented() -> None:
     skins = re.findall(r"^\s*(?:select)?\.ms-select \{[^}]*\}", joined, re.M)
     assert len(skins) == 2, skins
     assert "appearance: none;" in skins[0] and "conic-gradient(" in skins[0]
-    forced = re.search(r"@media \(forced-colors: active\) \{(.*?)\n\}", sources["controls.ts"], re.S)
-    assert forced and re.search(r"^\.ms-select \{ appearance: auto; background-image: none; \}$", forced.group(1), re.M)
-    assert skins[1].strip() == ".ms-select { appearance: auto; background-image: none; }"
+    forced = re.search(
+        r"@media \(forced-colors: active\) \{(.*?)\n\}", sources["controls.ts"], re.S
+    )
+    assert forced and re.search(
+        r"^\.ms-select \{ appearance: auto; background-image: none; \}$",
+        forced.group(1),
+        re.M,
+    )
+    assert (
+        skins[1].strip() == ".ms-select { appearance: auto; background-image: none; }"
+    )
     assert " linear-gradient(45deg, transparent 50%, currentColor 50%)" not in joined
     assert joined.count("conic-gradient(") == 1
-    assert len(re.findall(r"^\s*(?:select)?\.ms-select:dir\(rtl\) \{", sources["controls.ts"], re.M)) == 1
+    assert (
+        len(
+            re.findall(
+                r"^\s*(?:select)?\.ms-select:dir\(rtl\) \{",
+                sources["controls.ts"],
+                re.M,
+            )
+        )
+        == 1
+    )
     # The switch row is lazy: the startup modules do not carry it.
     for startup in ("shell.ts", "shell-styles.ts", "map-canvas.ts", "controls.ts"):
         assert ".ms-switch-row" not in sources[startup], startup
 
 
 def test_tabular_numbers_load_with_the_plan_views() -> None:
-    """Only the lazy plan views render .ms-num, so the startup styles do not carry it."""
+    """Only the lazy plan views render .ms-num, so startup styles do not carry it."""
     sources = _studio_sources()
     assert ".ms-num {" in sources["plan-views.ts"]
     for startup in ("tokens.ts", "controls.ts", "shell-styles.ts"):
@@ -599,13 +685,19 @@ def test_motion_uses_three_durations() -> None:
     sources = _studio_sources()
     for name in ("--ms-d1", "--ms-d2", "--ms-d3", "--ms-ease-out", "--ms-ease-in"):
         assert f"{name}:" in sources["tokens.ts"]
-    reduced = re.search(r"@media \(prefers-reduced-motion: reduce\) \{\s*:host \{([^}]*)\}", sources["tokens.ts"])
+    reduced = re.search(
+        r"@media \(prefers-reduced-motion: reduce\) \{\s*:host \{([^}]*)\}",
+        sources["tokens.ts"],
+    )
     assert reduced is not None
     assert set(re.findall(r"(--ms-(?:d\d|ease-\w+)): ([^;]+);", reduced.group(1))) == {
-        ("--ms-d1", "0s"), ("--ms-d2", "0s"), ("--ms-d3", "0s"),
-        ("--ms-ease-out", "linear"), ("--ms-ease-in", "linear"),
+        ("--ms-d1", "0s"),
+        ("--ms-d2", "0s"),
+        ("--ms-d3", "0s"),
+        ("--ms-ease-out", "linear"),
+        ("--ms-ease-in", "linear"),
     }
-    old =re.compile(r"--ms-(fast|base|ease)(?![-\w])")
+    old = re.compile(r"--ms-(fast|base|ease)(?![-\w])")
     assert {name for name, text in sources.items() if old.search(text)} == set()
     literal = re.compile(r"\d+ms\b")
     assert {
@@ -621,14 +713,20 @@ def test_bold_is_for_titles_and_the_now_bar() -> None:
         r"font-weight:\s*(600|700|800|900|bold)|var\(--ms-w-bold\)"
         r"|font:\s*(?:(?:italic|oblique)\s+)?(?:600|700|800|900|bold)\b"
     )
-    base = re.search(r"export const base = css`([^`]*)`", _studio_sources()["tokens.ts"])
+    base = re.search(
+        r"export const base = css`([^`]*)`", _studio_sources()["tokens.ts"]
+    )
     assert base
     # The user-agent's bold on headings and strong is reset once, for every root.
     assert re.search(r"h1[^{]*\{[^}]*font-weight:\s*inherit", base.group(1))
-    assert re.search(r"strong[^{]*\{[^}]*font-weight:\s*var\(--ms-w-medium\)", base.group(1))
+    assert re.search(
+        r"strong[^{]*\{[^}]*font-weight:\s*var\(--ms-w-medium\)", base.group(1)
+    )
     sources = _studio_sources()
     # Every shadow root adopts the base, so none keeps the user agent's bold.
-    assert {n for n, t in sources.items() if "static override styles = css`" in t} == set()
+    assert {
+        n for n, t in sources.items() if "static override styles = css`" in t
+    } == set()
     assert {
         name
         for name, text in sources.items()
