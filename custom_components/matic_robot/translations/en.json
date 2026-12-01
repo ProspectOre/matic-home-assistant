@@ -2180,7 +2180,7 @@
     },
     "custom_area_map_changed": {
       "title": "{name}: custom areas need attention",
-      "description": "Custom areas to review: {count}. Home Assistant won't clean an area drawn on a different map, with damaged saved data, or that no longer fits the current map: open Matic Map, choose Clean custom area, then confirm or redraw it."
+      "description": "Custom areas to review: {count}. Home Assistant won't clean an area drawn on a different map, with damaged saved data, or that no longer fits the current map: open Matic Map, choose Plans, then Custom areas, and open the area to confirm or redraw it."
     },
     "panel_missing": {
       "title": "Matic Map is not installed",
