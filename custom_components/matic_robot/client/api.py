@@ -692,6 +692,8 @@ class MaticHermesClient(AbstractAsyncContextManager["MaticHermesClient"]):
                     "Enable pairing mode in the Matic app"
                 ) from err
             raise CannotConnectError(err.message or err.status.name) from err
+        if credential.app_id != user_id:
+            raise CannotConnectError("Robot returned a credential for a different user")
         self._credential = credential
         await self._async_handshake()
         await self._async_send_user_data()
@@ -714,7 +716,7 @@ class MaticHermesClient(AbstractAsyncContextManager["MaticHermesClient"]):
         await self._async_send_channel_payload(
             "user_data",
             encode_user_data(
-                # The token and application identity use the same persisted UUID.
+                # user_data carries the app UUID; authentication uses the issued user.
                 app_id=self._credential.app_id,
                 timezone_identifier=self._timezone_identifier,
                 seconds_from_gmt=self._seconds_from_gmt,

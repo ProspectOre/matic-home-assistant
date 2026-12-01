@@ -895,7 +895,9 @@ async def test_code_typed_before_a_candidate_request_is_not_attributed() -> None
     assert not exchange.candidate_answered
 
 
-def _credential_client(user_id: str) -> SimpleNamespace:
+def _credential_client(
+    user_id: str, issued_user_id: str | None = None
+) -> SimpleNamespace:
     return SimpleNamespace(
         is_connected=False,
         services=SimpleNamespace(
@@ -909,10 +911,32 @@ def _credential_client(user_id: str) -> SimpleNamespace:
         read_gatt_char=AsyncMock(
             return_value=BotToken(
                 hashed_token=b"synthetic-token",
-                user=TokenRequest(user_id=user_id).SerializeToString(),
+                user=TokenRequest(
+                    user_id=issued_user_id or user_id
+                ).SerializeToString(),
             ).SerializeToString()
         ),
     )
+
+
+async def test_a_suffixed_user_identity_from_newer_firmware_is_granted(
+    monkeypatch,
+) -> None:
+    user_id = "40dd38c5-0492-49de-b333-41f16f67471e"
+    issued_user_id = f"{user_id}-1a2b3c4d"
+    _install_two_robot_home(
+        monkeypatch, user_id, [_candidate(TEST_ADDRESS, TARGET_PATH, fresh=True)]
+    )
+    monkeypatch.setattr(
+        bluetooth_pairing,
+        "establish_connection",
+        AsyncMock(return_value=_credential_client(user_id, issued_user_id)),
+    )
+
+    grant = await async_request_bluetooth_credential(object(), user_id)
+
+    assert grant.credential.app_id == user_id
+    assert grant.credential.issued_user_id == issued_user_id
 
 
 @pytest.mark.parametrize("reused", [False, True])
