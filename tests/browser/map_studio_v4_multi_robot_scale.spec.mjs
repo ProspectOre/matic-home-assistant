@@ -58,7 +58,7 @@ test("three robot identities keep floor and saved-map selection isolated across 
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
-  const selector = panel.locator("select.robot-switcher");
+  const selector = panel.getByRole("combobox", { name: "Choose robot" });
   await expect(selector.locator("option")).toHaveCount(3);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
 
@@ -115,7 +115,7 @@ test("the robot picker tells robots with one name apart and names a robot that h
     },
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const selector = page.locator(fixture.panelTag).locator("select.robot-switcher");
+  const selector = page.locator(fixture.panelTag).getByRole("combobox", { name: "Choose robot" });
   await expect(selector.locator("option")).toHaveText(["Downstairs · Matic", "Upstairs · Matic", "spare robot"]);
   await selector.selectOption({ label: "Downstairs · Matic" });
   await expect(selector).toHaveValue("synthetic-entry-b");
@@ -132,7 +132,7 @@ test("the robot picker keeps a 44 px target on a 320 px phone, with and without 
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
-  const selector = panel.locator("select.robot-switcher");
+  const selector = panel.getByRole("combobox", { name: "Choose robot" });
   const target = async () => {
     await expect(selector).toBeVisible();
     const box = await selector.boundingBox();

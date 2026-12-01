@@ -75,7 +75,7 @@ test("clears 100 rooms atomically without starting intermediate previews", async
     metrics.commits = 0;
     metrics.nonemptyPreviewKeys = 0;
     metrics.previousKey = api.manualRoomPreviewKey(store.value);
-    canvas.shadowRoot.querySelector(".selection-chip button").click();
+    canvas.shadowRoot.querySelector(".map-dock button").click();
     return {
       roomCount: store.value.selection.roomIds.length,
       settingsCount: store.value.selection.roomSettings.length,

@@ -40,7 +40,7 @@ const mount = async (page, floors, { beforeMount = () => undefined } = {}) => {
 const snapshot = (panel, read) => panel.evaluate((element, source) =>
   new Function("state", `return ${source}`)(element.getWorkspaceSnapshot()), read);
 const historyReads = (page) => page.evaluate(() => window.__panelFixture.historyReads);
-const floorOptions = (panel) => panel.locator("select.floor-switcher option");
+const floorOptions = (panel) => panel.getByRole("combobox", { name: "Choose floor" }).locator("option");
 const listed = async (panel) => {
   await expect(floorOptions(panel)).toHaveText(["Home", "Loft"]);
   await expect.poll(() => snapshot(panel, "state.resources.history.status")).toBe("ready");
@@ -56,8 +56,8 @@ test("a home with several floors lists them once the live map shows, without ope
 
   await page.evaluate(() => window.__panelFixture.releaseSceneRead());
   await listed(panel);
-  await expect(panel.locator("select.floor-switcher")).toBeEnabled();
-  await expect(panel.locator("select.floor-switcher")).toHaveValue("current");
+  await expect(panel.getByRole("combobox", { name: "Choose floor" })).toBeEnabled();
+  await expect(panel.getByRole("combobox", { name: "Choose floor" })).toHaveValue("current");
   expect(await snapshot(panel, "[state.workflow, state.dataMode, state.floor.displayName]")).toEqual(["none", "live", "Home"]);
   expect(await historyReads(page)).toBe(1);
   // No saved map was read to learn the floors.
@@ -75,7 +75,7 @@ test("a home with one floor never reads the floor list for the live map", async 
   expect(await historyReads(page)).toBe(0);
   expect(await snapshot(panel, "state.resources.history.status")).toBe("idle");
   await expect(floorOptions(panel)).toHaveCount(1);
-  await expect(panel.locator("select.floor-switcher")).toBeDisabled();
+  await expect(panel.getByRole("combobox", { name: "Choose floor" })).toBeDisabled();
 });
 
 test("a pushed saved-map change refreshes the floor list in place", async ({ page }) => {
@@ -116,7 +116,7 @@ test("the live view follows the robot to another floor and names it", async ({ p
   }, entry(2, 2));
   // The next catalog poll reports the floor the robot is on now.
   await expect(floorOptions(panel)).toHaveText(["Loft", "Home"], { timeout: 8_000 });
-  await expect(panel.locator("select.floor-switcher")).toHaveValue("current");
+  await expect(panel.getByRole("combobox", { name: "Choose floor" })).toHaveValue("current");
   await expect.poll(() => snapshot(panel,
     "[state.dataMode, state.floor.displayName, state.floor.readOnly, state.resources.scene.value?.source, state.generation > " + generation + "]"))
     .toEqual(["live", "Loft", false, "live", true]);
@@ -144,7 +144,7 @@ test("a floor mapped or removed since the last read updates the list on the next
     window.__panelFixture.setCatalogEntries([shrunk]);
   }, entry(1));
   await expect(floorOptions(panel)).toHaveCount(1, { timeout: 8_000 });
-  await expect(panel.locator("select.floor-switcher")).toBeDisabled();
+  await expect(panel.getByRole("combobox", { name: "Choose floor" })).toBeDisabled();
   expect(await snapshot(panel, "state.generation")).toBe(generation);
 });
 

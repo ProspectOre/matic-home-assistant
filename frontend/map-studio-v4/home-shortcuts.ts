@@ -153,10 +153,10 @@ export const homePinSwitch = (t: Translate, state: WorkspaceState, pin: HomePin,
       ? t("v4_reason_shortcuts_unavailable", "Can't change this until you choose Try again on the home screen.")
       : t("v4_reason_shortcuts_loading", "Waiting for Home Assistant to load your home shortcuts.");
   return html`
-    <div class="switch-row">
-      <span class="switch-copy">
+    <label class="ms-switch-row">
+      <span class="ms-row__body">
         <span id="pin-label">${t("v4_show_on_home", "Show on home")}</span>
-        <small id="pin-hint">${pin.kind === "plan"
+        <small class="ms-meta" id="pin-hint">${pin.kind === "plan"
           ? t("v4_show_plan_on_home_hint", "Adds a one-tap button for this plan to the Matic Map home screen.")
           : t("v4_show_area_on_home_hint", "Adds a one-tap button for this area to the Matic Map home screen.")}</small>
       </span>
@@ -170,7 +170,7 @@ export const homePinSwitch = (t: Translate, state: WorkspaceState, pin: HomePin,
         aria-disabled=${reason ? "true" : nothing}
         @click=${() => { if (!reason) emit({ type: "set-home-pin", pin, pinned: !pinned }); }}
       ></button>
-    </div>
-    ${reason ? html`<p class="reason" id="pin-reason">${reason}</p>` : nothing}
+    </label>
+    ${reason ? html`<p class="ms-meta" id="pin-reason">${reason}</p>` : nothing}
   `;
 };

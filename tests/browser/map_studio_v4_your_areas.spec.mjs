@@ -511,8 +511,8 @@ test.describe("Your areas", () => {
 
   test("an empty floor shows one card whose New area opens Draw", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "areas-empty" });
-    await expect(gallery.getByRole("heading", { level: 3, name: "No custom areas yet" })).toBeVisible();
-    await expect(gallery.getByText("Draw an area on the map to clean just that spot.")).toBeVisible();
+    await expect(gallery.getByText("Draw an area on the map to clean just that spot.", { exact: true })).toBeVisible();
+    await expect(gallery.getByRole("heading", { name: "No custom areas yet" })).toHaveCount(0);
     await expect(gallery.getByText("Tap an area to clean it or change it.")).toHaveCount(0);
     await gallery.getByRole("button", { name: "New area" }).click();
     await expect(heading(gallery, "Draw an area")).toBeVisible();
@@ -736,7 +736,8 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
   test("browser Back steps New area → Your areas → home", async ({ page }) => {
     const panel = await mountPanel(page, {});
     await panel.getByRole("button", { name: /^Clean custom area/ }).click();
-    await expect(panel.getByRole("heading", { level: 3, name: "No custom areas yet" })).toBeVisible();
+    await expect(panel.getByText("Draw an area on the map to clean just that spot.", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "No custom areas yet" })).toHaveCount(0);
     await panel.getByRole("button", { name: "New area" }).click();
     await expect(panel.getByRole("heading", { level: 2, name: "Draw an area" })).toBeVisible();
     await page.evaluate(() => history.back());

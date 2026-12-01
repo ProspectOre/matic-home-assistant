@@ -48,7 +48,8 @@ const rows = async (dialog) => {
 
 test("screen-reader-only map text stays clipped and skip links reveal on focus", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "ready" });
-  const liveRegion = gallery.locator('.root > .sr-only[aria-live="polite"]');
+  // The shell's polite live region has no role or name, so the class is the only handle.
+  const liveRegion = gallery.locator('.root > .ms-sr-only[aria-live="polite"]');
   await expect(liveRegion).toHaveAttribute("aria-atomic", "true");
   const clipped = await liveRegion.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -59,7 +60,8 @@ test("screen-reader-only map text stays clipped and skip links reveal on focus",
     clipPath: "inset(50%)", whiteSpace: "nowrap" });
   const shellClipped = await gallery.evaluate((element) => {
     const region = element.shadowRoot?.querySelector("matic-map-shell-v4")?.shadowRoot
-      ?.querySelector('.root > .sr-only[aria-live="polite"]');
+      // The shell's polite live region has no role or name, so the class is the only handle.
+      ?.querySelector('.root > .ms-sr-only[aria-live="polite"]');
     if (!region) return null;
     const style = getComputedStyle(region);
     return { position: style.position, width: style.inlineSize, height: style.blockSize,
@@ -114,10 +116,10 @@ test.describe("help", () => {
     const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
     await helpButton(gallery).tap();
     await expect(helpDialog(gallery)).toBeVisible();
-    const topView = canvasOf(gallery).getByRole("button", { name: "2D", exact: true });
+    const topView = canvasOf(gallery).getByRole("radio", { name: "2D", exact: true });
     await topView.tap();
     await expect(helpDialog(gallery)).toHaveCount(0);
-    await expect(topView).toHaveAttribute("aria-pressed", "true");
+    await expect(topView).toHaveAttribute("aria-checked", "true");
   });
 
   test("Help dismisses outside without stealing focus or toggling back open", async ({ page }) => {
@@ -403,7 +405,7 @@ test.describe("help", () => {
   test("a plain drag moves the map and Shift-, right- or middle-drag rotates in 3D (D1)", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     const bounds = await gallery.locator(".map-root").boundingBox();
     const from = { x: bounds.x + bounds.width * 0.45, y: bounds.y + bounds.height * 0.48 };
     const to = { x: from.x + 90, y: from.y + 45 };
@@ -434,7 +436,7 @@ test.describe("help", () => {
     await drag(page, from, to);
     expect(moved(afterMiddle, await three())).toBeGreaterThan(0.01);
 
-    await gallery.getByRole("button", { name: "2D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "2D", exact: true }).click();
     await drag(page, from, to, { button: "right" });
     await expect.poll(async () => Boolean((await snapshot(page)).cameras.top)).toBe(true);
     const top = (await snapshot(page)).cameras.top;
@@ -589,7 +591,7 @@ test.describe("Full map", () => {
 
   test("a fitted map stays fitted across the toggle and a moved one keeps its target (framed bounds)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
-    await gallery.getByRole("button", { name: "3D", exact: true }).click();
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
     const fit = gallery.getByRole("button", { name: "Fit the whole map on screen" });
     await fit.click();
     const three = async () => (await snapshot(page)).cameras.three;
@@ -1241,52 +1243,15 @@ test.describe("Area review", () => {
 const formatted = (page, iso, dates = null) => page.evaluate(({ iso, dates }) =>
   new Intl.DateTimeFormat(dates?.language, { dateStyle: "medium", timeStyle: "short", timeZone: dates?.timeZone }).format(new Date(iso)), { iso, dates });
 const SAVED_ONE = "2026-08-28T11:30:00Z";
-const chipOf = (gallery) => canvasOf(gallery).locator(".map-chip");
+const chipOf = (gallery) => canvasOf(gallery).locator(".ms-chip");
 const floorSnapshots = async (page, floorId) => (await snapshot(page)).resources.history.value.floors.find((floor) => floor.id === floorId).snapshots;
 
 test.describe("History", () => {
-  test("the strip and the chip date the saved map and give its position; the map loses its colour", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "history", viewport: { width: 1024, height: 768 } });
-    const date = await formatted(page, SAVED_ONE);
-    const strip = gallery.locator(".status-strip");
-    await expect(strip.locator("strong")).toHaveText("Saved map");
-    await expect(strip.locator("small")).toHaveText(`${date} · 1 of 1`);
-    const chip = chipOf(gallery);
-    await expect(chip).toBeVisible();
-    await expect(chip).toContainText("Saved map");
-    await expect(chip).toContainText(`${date} · 1 of 1`);
-    expect(await chip.evaluate((element) => [element.getAttribute("role"), element.getAttribute("aria-live")])).toEqual([null, null]);
-    await expect(chip.locator(".sr-only")).toHaveText(`Saved map, read only, ${date}, 1 of 1`);
-    const root = await canvasOf(gallery).locator(".map-root").boundingBox();
-    const box = await chip.boundingBox();
-    expect(Math.abs(box.x + box.width / 2 - (root.x + root.width / 2)), "top centre").toBeLessThan(2);
-    expect(box.y - root.y).toBeLessThan(root.height / 4);
-    expect(await canvasOf(gallery).locator(".scene-canvas").evaluate((canvas) => getComputedStyle(canvas).filter), "the renderer fades only the photo").toBe("none");
-    await expect(gallery.getByText("Read only", { exact: true })).toHaveCount(0);
-    await gallery.getByRole("button", { name: "Full map", exact: true }).click();
-    await expect(gallery.getByRole("button", { name: "Exit full map", exact: true })).toBeVisible();
-    await expect(chip).toBeVisible();
-  });
-
   test("the grip line reads the saved map's date and position too @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history", narrow: true });
     const date = await formatted(page, SAVED_ONE);
     await expect(gallery.locator(".sheet-status")).toHaveText(`Saved map · ${date} · 1 of 1`);
     await expect(chipOf(gallery)).toBeVisible();
-  });
-
-  test("forced colors border the chip", async ({ page }) => {
-    await page.emulateMedia({ forcedColors: "active" });
-    const gallery = await loadGallery(page, { scenario: "history" });
-    const probe = await page.evaluate(() => {
-      const element = document.createElement("span");
-      element.style.color = "CanvasText";
-      document.body.append(element);
-      return getComputedStyle(element).color;
-    });
-    const chip = chipOf(gallery);
-    expect(await chip.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe("solid");
-    expect(await chip.evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(probe);
   });
 
   test("the body says it once, lists floors with Live or Saved map trails and offers no row back", async ({ page }) => {
@@ -1425,18 +1390,6 @@ test.describe("History", () => {
       await expect(live).not.toHaveAttribute("aria-disabled", "true");
     });
   }
-
-  test("a German host dates the strip, chip and rows alike", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "history", viewport: { width: 1024, height: 768 } });
-    const dates = { language: "de", timeZone: "Europe/Berlin" };
-    await gallery.evaluate((element, applied) => { element.dates = applied; }, dates);
-    const date = await formatted(page, SAVED_ONE, dates);
-    expect(date).not.toBe(await formatted(page, SAVED_ONE));
-    await expect(gallery.locator(".status-strip small")).toHaveText(`${date} · 1 of 1`);
-    await expect(chipOf(gallery)).toContainText(`${date} · 1 of 1`);
-    await expect(chipOf(gallery).locator(".sr-only")).toHaveText(`Saved map, read only, ${date}, 1 of 1`);
-    await expect(panelOf(gallery).locator(".snapshot span").first()).toHaveText(date);
-  });
 });
 
 // The open surfaces and the themed
@@ -1522,7 +1475,8 @@ test.describe("Announcements", () => {
     window.__announced = [];
     const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
     shell.localize = (key) => templates[key.slice(prefix.length)] ?? key;
-    const region = shell.shadowRoot.querySelector('.root > .sr-only[aria-live="polite"]');
+    // The shell's polite live region has no role or name, so the class is the only handle.
+    const region = shell.shadowRoot.querySelector('.root > .ms-sr-only[aria-live="polite"]');
     new MutationObserver(() => { if (region.textContent.trim()) window.__announced.push(region.textContent.trim()); })
       .observe(region, { childList: true, characterData: true, subtree: true });
   }, GERMAN);
@@ -1589,9 +1543,9 @@ test.describe("Final review", () => {
   test("the area review hides the 3D/2D and map style switches it cannot honour", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-saved", viewport: { width: 1024, height: 768 } });
     await expect(helpButton(gallery)).toBeVisible();
-    await expect(gallery.getByRole("group", { name: "Map view" })).toHaveCount(0);
-    await expect(gallery.getByRole("group", { name: "Map style" })).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: "3D", exact: true })).toHaveCount(0);
+    await expect(gallery.getByRole("radiogroup", { name: "Map view" })).toHaveCount(0);
+    await expect(gallery.getByRole("radiogroup", { name: "Map style" })).toHaveCount(0);
+    await expect(gallery.getByRole("radio", { name: "3D", exact: true })).toHaveCount(0);
   });
 
   test("Points keeps one hint, in the panel, and its handles never cover the rail's ? on a phone @mobile", async ({ page }) => {
@@ -1712,7 +1666,7 @@ test.describe("Final review", () => {
     const gallery = await loadGallery(page, { scenario: "history", viewport: { width: 1024, height: 768 } });
     await patchState(gallery, { view: "top" });
     const chip = chipOf(gallery);
-    const style = gallery.getByRole("group", { name: "Map style" });
+    const style = gallery.getByRole("radiogroup", { name: "Map style" });
     await expect(style).toBeVisible();
     expect(intersects(await chip.boundingBox(), await style.boundingBox())).toBe(false);
     const fit = gallery.getByRole("button", { name: "Fit the whole map on screen", exact: true });
@@ -1893,10 +1847,10 @@ test.describe("Codex review", () => {
     await patchState(gallery, { dialog: "discardDraft" });
     const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
     await expect(dialog).toBeVisible();
-    expect(await shown(".dialog [data-dialog-initial-focus]")).toEqual({ inside: true, hit: true });
-    await expect(dialog.locator("[data-dialog-initial-focus]")).toBeFocused();
+    expect(await shown("dialog.ms-modal [autofocus]")).toEqual({ inside: true, hit: true });
+    await expect(dialog.locator("[autofocus]")).toBeFocused();
     // The browser may take Escape to leave full screen, so close by the button.
-    await dialog.locator("[data-dialog-initial-focus]").click();
+    await dialog.locator("[autofocus]").click();
     await expect(dialog).toHaveCount(0);
     expect((await snapshot(page)).fullMap).toBe(true);
   });

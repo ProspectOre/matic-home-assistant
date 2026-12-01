@@ -538,8 +538,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   // Visible sentences carry a mark for the room, replaced by <bdi>{room}</bdi>.
   const model = scheduleModel(t, state.locale, { ...input, name: ROOM_MARK });
   const reasonLine = (id: string | null, text: unknown, tag: "small" | "p" = "small") => tag === "p"
-    ? html`<p class="sched-status sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></p>`
-    : html`<small class="sched-status sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></small>`;
+    ? html`<p class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></p>`
+    : html`<small class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></small>`;
   const { policy, next } = model;
   const sharedDeleteToken = /^[0-9a-f]{64}$/u.test(input.catalogRoom?.sharedDeleteToken ?? "")
     ? input.catalogRoom?.sharedDeleteToken ?? null
@@ -555,7 +555,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   const ids = (...list: (string | null)[]): string | null => list.filter(Boolean).join(" ") || null;
   const line = (id: string, row: ScheduleRow) => row.reason
     ? reasonLine(id, row.reason)
-    : row.status ? html`<small class="sched-status" id=${id}>${row.status}</small>` : nothing;
+    : row.status ? html`<small class="ms-meta" id=${id}>${row.status}</small>` : nothing;
   // Reset: a clean draft, an idle robot and a live map,
   // else held with its reason. No launcher mark: focus returns to the room.
   const block = resetBlock(t, state);
@@ -624,15 +624,15 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           >${t("v4_delete_shared_schedule", "Delete shared schedule")}</button>
         ` : nothing}
       </div>
-      ${block ? html`<div class="reason">${reasonLine("reset-reason", block, "p")}</div>` : nothing}
-      ${canDeleteShared && deleteBlock ? html`<div class="reason">${reasonLine("delete-schedule-reason", deleteBlock, "p")}</div>` : nothing}
+      ${block ? html`<div class="room-more__reason">${reasonLine("reset-reason", block, "p")}</div>` : nothing}
+      ${canDeleteShared && deleteBlock ? html`<div class="room-more__reason">${reasonLine("delete-schedule-reason", deleteBlock, "p")}</div>` : nothing}
     </div>` : nothing}
   </div>` : nothing;
   const row = (kind: ScheduleKind, data: ScheduleRow, level: unknown) => {
     const id = `sched-${kind}`;
     const lineId = data.reason || data.status ? `${id}-status` : null;
-    return html`<div class="sched-row">
-      <label class="sched-label" id=${`${id}-label`} for=${id}>${data.label}</label>
+    return html`<div class="ms-row"><div class="ms-row__body sched-body">
+      <label class="ms-row__title" id=${`${id}-label`} for=${id}>${data.label}</label>
       <div class="sched-controls">
         ${level}
         ${stepper({
@@ -649,12 +649,12 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         })}
       </div>
       ${line(`${id}-status`, data)}
-      ${kind === "mop" ? html`<small class="sched-status" id="sched-mop-guide">${policy.mopEveryN === 1
+      ${kind === "mop" ? html`<small class="ms-meta" id="sched-mop-guide">${policy.mopEveryN === 1
         ? t("v4_cadence_mop_legacy_hint", "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum + mop above.")
         : t("v4_cadence_mop_smart_hint", "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum + mop above.")}</small>` : nothing}
       ${data.unverified && draft.id ? html`${resetButton(kind, "ms-btn ms-btn--secondary", `${id}-reset-reason`)}
         ${block ? reasonLine(`${id}-reset-reason`, block, "p") : nothing}` : nothing}
-    </div>`;
+    </div></div>`;
   };
   const levelHeld = held ?? (model.coverage.blocked ? "sched-coverage-status" : null);
   const level = model.joinPending ? nothing : html`<select
@@ -686,8 +686,10 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     ${model.sharedHint ? html`<p class="schedule-note">${withRoom(input.catalogRoom?.sharedCadence?.mopEveryN === 1
       ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. New smart cleaning stays in this plan; use Advanced to join the existing setting.", { room: ROOM_MARK })
       : t("v4_cadence_shared_available", "{room} has a shared schedule, and turning on a row uses it.", { room: ROOM_MARK }), name)}</p>` : nothing}
-    ${row("mop", model.mop, nothing)}
-    ${row("coverage", model.coverage, level)}
+    <div class="ms-group">
+      ${row("mop", model.mop, nothing)}
+      ${row("coverage", model.coverage, level)}
+    </div>
     ${model.legacyCoverage ? html`<button
       type="button"
       class="ms-btn ms-btn--secondary sched-off"
@@ -696,10 +698,10 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       aria-describedby=${gate.described}
       @click=${() => patch(withoutLegacyCoverage(policy))}
     >${t("v4_cadence_clear_room_coverage", "Turn off")}</button>` : nothing}
-    ${next ? html`<div class="switch-row">
-      <span class="switch-copy">
+    ${next ? html`<label class="ms-switch-row">
+      <span class="ms-row__body">
         <span id="sched-next-label">${next.label}</span>
-        <small id="sched-next-hint">${t("v4_cadence_next_hint", "Do it once on the next clean, then resume the usual pattern.")}</small>
+        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Do it once on the next clean, then resume the usual pattern.")}</small>
       </span>
       <button
         class="ms-switch"
@@ -711,7 +713,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         aria-disabled=${held || model.joinPending || next.blocked ? "true" : nothing}
         @click=${() => { if (!next.blocked) patch(withNextClean(input, !next.on)); }}
       ></button>
-    </div>` : nothing}
+    </label>` : nothing}
     ${model.joinPending ? html`<p class="schedule-note" id="sched-join">${withRoom(t("v4_cadence_join_pending", "Uses {room}'s shared schedule; change it after you save, or choose \"In this plan only\" under Advanced.", { room: ROOM_MARK }), name)}</p>` : nothing}
     ${model.explanation ? html`<p class="schedule-note">${withRoom(model.explanation, name)}</p>` : nothing}
     <details class="advanced">
@@ -720,7 +722,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         <legend>${t("v4_cadence_scope", "Count completed cleans")}</legend>
         ${([["shared", t("v4_cadence_shared", "Across all plans (recommended)")], ["plan", t("v4_cadence_this_plan", "In this plan only")]] as const).map(([scope, label]) => {
           const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
-          return html`<label class="scope-row"><input
+          return html`<label class="ms-switch-row"><span class="ms-row__body">${label}</span><input
             type="radio"
             name="sched-scope"
             value=${scope}
@@ -733,7 +735,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
               if (next) patch(next);
               else (event.currentTarget as HTMLElement).closest("fieldset")?.querySelectorAll<HTMLInputElement>("input").forEach((radio) => { radio.checked = radio.value === model.scope; });
             }}
-          ><span>${label}</span></label>`;
+          ></label>`;
         })}
         ${model.sharedReason ? reasonLine("sched-scope-reason", model.sharedReason, "p") : nothing}
       </fieldset>

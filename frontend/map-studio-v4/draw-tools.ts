@@ -48,7 +48,7 @@ export const renderDrawTools = (
   >${icon(path, { directional })}<span class="ms-btn__label">${label}</span></button>`;
   return html`
     <div
-      class=${`draw-tools draw-tools--${layout} ms-segment`}
+      class=${`draw-tools draw-tools--${layout} ms-cluster`}
       data-zone=${String(draw.tool === "outline")}
       role="toolbar"
       aria-label=${handlers.t("v4_draw_tools", "Draw area tools")}
@@ -83,7 +83,7 @@ export const renderDrawTools = (
         title=${handlers.t("v4_brush_button", "Brush width, {brush}. Opens brush settings.", { brush })}
         @click=${handlers.openBrush}
       >${icon(iconBrush)}<span class="ms-btn__label">${handlers.t("v4_brush", "Brush · {brush}", { brush })}</span></button>` : nothing}
-      ${held ? html`<p class="sr-only" id="draw-held-reason">${held}</p>` : nothing}
+      ${held ? html`<p class="ms-sr-only" id="draw-held-reason">${held}</p>` : nothing}
     </div>
   `;
 };

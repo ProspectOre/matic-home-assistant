@@ -13,10 +13,10 @@ export const mopControl = (t: Translate, state: WorkspaceState, mode: CleaningMo
   const pending = state.pendingAction === "set-deep-mop";
   const disabled = !canChangeRobotSetting(state);
   const label = `deep-mop-${key}`;
-  return html`<div class="mop-setting">
-    <span class="mop-setting-copy">
+  return html`<label class="ms-switch-row">
+    <span class="ms-row__body">
       <span id=${label}>${t("v4_deep_mop", "Double-pass mopping")}</span>
-      <small id=${`${label}-scope`}>${pending
+      <small class="ms-meta" id=${`${label}-scope`}>${pending
         ? t("v4_saving", "Saving…")
         : unavailable || !state.host.connected || !state.host.robotConnected || !state.host.administrator
           ? t("v4_setting_unavailable", "Unavailable")
@@ -32,5 +32,5 @@ export const mopControl = (t: Translate, state: WorkspaceState, mode: CleaningMo
           detail: { id: "toggle-deep-mop" }, bubbles: true, composed: true,
         }));
       }}></button>`}
-  </div>`;
+  </label>`;
 };

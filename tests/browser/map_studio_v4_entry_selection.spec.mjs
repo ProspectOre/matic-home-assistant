@@ -52,7 +52,7 @@ async function mountTwoRobotPanel(page) {
     initialRobotStates: robotStates,
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const selector = page.locator("select.robot-switcher");
+  const selector = page.getByRole("combobox", { name: "Choose robot" });
   await expect(selector.locator("option")).toHaveCount(2);
   await expect.poll(() => page.locator(fixture.panelTag).evaluate((panel) =>
     panel.getWorkspaceSnapshot().selection.entryId)).toBe("synthetic-entry");
@@ -266,7 +266,7 @@ test("@safety a removed requested robot never falls back to another loaded robot
     mapAvailable: false,
     exactPose: false,
   });
-  const robotSwitcher = panel.locator("select.robot-switcher");
+  const robotSwitcher = panel.getByRole("combobox", { name: "Choose robot" });
   await expect(robotSwitcher).toHaveValue("synthetic-entry-b");
   expect(await robotSwitcher.locator("option").evaluateAll((options) => options.map((option) => option.value)))
     .toEqual(["synthetic-entry-b", "synthetic-entry"]);

@@ -108,6 +108,68 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
     await expect(sheet).toHaveAttribute("data-detent", "peek");
   });
 
+  // A slow drag snaps to the nearest detent by the heights the sheet
+  // controller computes. They must be the heights the CSS gives each detent,
+  // or a release lands on a detent the finger was not nearest to.
+  test("a slow drag released beside the midpoint of two detents rests on the nearer one, at its CSS height", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const sheet = await loadNarrowGallery(page);
+    await expect(sheet).toHaveAttribute("data-detent", "half");
+    const { heights, releases } = await page.locator(`${GALLERY_TAG} .sheet-grip`).evaluate(async (grip) => {
+      const sheetOf = () => grip.closest(".mobile-sheet");
+      const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      let pointerId = 20;
+      const pointer = (type, clientY) => new PointerEvent(type, {
+        bubbles: true, composed: true, pointerId, pointerType: "touch", clientY, button: 0,
+      });
+      // A tap on the grip steps half, full, peek and back to half.
+      const tap = async () => {
+        pointerId += 1;
+        const y = sheetOf().getBoundingClientRect().top + 10;
+        grip.dispatchEvent(pointer("pointerdown", y));
+        grip.dispatchEvent(pointer("pointerup", y));
+        await frame();
+      };
+      const rest = () => ({ detent: sheetOf().dataset.detent, height: sheetOf().offsetHeight });
+      const heights = { [rest().detent]: rest().height };
+      for (let step = 0; step < 3; step += 1) {
+        await tap();
+        heights[rest().detent] = rest().height;
+      }
+      // The last two moves are one flick window (100 ms) apart at one point,
+      // so the release has no velocity and snaps by distance alone.
+      const release = async (target) => {
+        while (sheetOf().dataset.detent !== "half") await tap();
+        pointerId += 1;
+        const startY = sheetOf().getBoundingClientRect().top + 10;
+        const endY = startY + sheetOf().offsetHeight - target;
+        grip.dispatchEvent(pointer("pointerdown", startY));
+        await wait(150);
+        grip.dispatchEvent(pointer("pointermove", endY));
+        await wait(150);
+        grip.dispatchEvent(pointer("pointermove", endY));
+        grip.dispatchEvent(pointer("pointerup", endY));
+        await frame();
+        return rest();
+      };
+      const toFull = (heights.half + heights.full) / 2;
+      const toPeek = (heights.peek + heights.half) / 2;
+      const releases = [];
+      for (const target of [toFull - 6, toFull + 6, toPeek + 6, toPeek - 6]) releases.push(await release(target));
+      return { heights, releases };
+    });
+    expect(Object.keys(heights).sort()).toEqual(["full", "half", "peek"]);
+    expect(heights.peek).toBeLessThan(heights.half);
+    expect(heights.half).toBeLessThan(heights.full);
+    expect(releases).toEqual([
+      { detent: "half", height: heights.half },
+      { detent: "full", height: heights.full },
+      { detent: "half", height: heights.half },
+      { detent: "peek", height: heights.peek },
+    ]);
+  });
+
   test("a downward swipe that starts on the pinned heading or notice steps the sheet down", async ({ page }) => {
     const sheet = await loadNarrowGallery(page);
     await page.evaluate((tag) => {
@@ -140,11 +202,17 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
     }, GALLERY_TAG);
     await expect(page.locator(`${GALLERY_TAG} [data-notice-slot]`)).toBeVisible();
     const top = page.locator(`${GALLERY_TAG} .panel-top`);
+    // How far the pinned top overflows depends on the half sheet's height,
+    // which caps the top at half the panel, and on how many lines the notice
+    // wraps to, which the platform's fonts decide (56 px on macOS, 38 px on
+    // Linux CI). So scroll it to its measured end rather than by a fixed
+    // amount; the sheet controller treats any scrolled offset as scrolled.
     const scrolled = await top.evaluate((element) => {
-      element.scrollTop = 40;
+      element.scrollTop = element.scrollHeight;
       return { scrollTop: element.scrollTop, overflow: element.scrollHeight - element.clientHeight };
     });
-    expect(scrolled.scrollTop, `the pinned top must scroll (overflow ${scrolled.overflow} px)`).toBe(40);
+    expect(scrolled.overflow, "the tall notice makes the pinned top overflow").toBeGreaterThan(0);
+    expect(scrolled.scrollTop, `the pinned top must scroll (overflow ${scrolled.overflow} px)`).toBeGreaterThan(0);
     await expect(page.locator(`${GALLERY_TAG} .sheet-body`)).toHaveJSProperty("scrollTop", 0);
 
     await dispatchTouchDrag(page.locator(`${GALLERY_TAG} .panel-heading h2`), 100, 170);

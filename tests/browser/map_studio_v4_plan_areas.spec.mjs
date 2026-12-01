@@ -2,6 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 
+
+// Run's list is named by its heading: "Next run", "In this plan" or "After this run".
+const runList = (gallery) => gallery.getByRole("list", { name: /^(Next run|In this plan|After this run)$/ });
+// A part break is the screen-reader line only a break row carries.
+const partBreaks = (gallery) => runList(gallery).getByText(/^Part \d+ starts here; the robot may stop at the dock first$/);
+
 // Custom areas in plans (docs/actions.md "Custom areas in plans"): Edit adds,
 // orders, sets and removes a plan's saved custom areas, Save sends the run
 // order Edit shows, and Your areas names the plans that clean each area.
@@ -75,6 +81,10 @@ test.describe("plan Edit with custom areas", () => {
     ]);
     // The rooms left out follow, as before; the areas are all in the plan.
     await expect(list.getByRole("checkbox", { name: "Include Bedroom", exact: true })).not.toBeChecked();
+    // Position numbers keep one width as they change: the order chips use tabular figures.
+    const chip = list.getByRole("button", { name: /^Settings for Kitchen/u }).locator(".ms-chip.ms-num");
+    await expect(chip).toHaveText("1");
+    await expect(chip).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(gallery.getByRole("heading", { name: "Custom areas", level: 3, exact: true })).toBeVisible();
     await expect(gallery.getByText("No other custom areas are ready to add. Draw or redraw one in Your areas.", { exact: true })).toBeVisible();
     // The note that areas couldn't be edited here is gone.
@@ -98,7 +108,7 @@ test.describe("plan Edit with custom areas", () => {
     await list.getByRole("button", { name: "Move Kitchen later", exact: true }).click();
     await expect.poll(() => runOrder(page)).toEqual(["area:entryway", "room-a", "room-b", "area:dining", "room-c"]);
     await expect(gallery.getByRole("status").filter({ hasText: "Kitchen moved to position 2" })).toHaveCount(1);
-    await expect(list.locator(".pos-badge")).toHaveText(["1", "2", "3", "4", "5"]);
+    await expect(list.locator(".ms-chip.ms-num")).toHaveText(["1", "2", "3", "4", "5"]);
     await expect(list.getByRole("button", { name: "Move Entryway earlier", exact: true })).toHaveAccessibleDescription("Entryway is already first");
     expect((await snapshot(page)).planDraft.dirty).toBe(true);
   });
@@ -107,14 +117,14 @@ test.describe("plan Edit with custom areas", () => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-areas-rotation" });
     const list = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
     await expect(gallery.getByText("Smart Order chooses the longest-waiting rooms and areas first. Saved order follows your list.", { exact: true })).toBeVisible();
-    await expect(list.locator(".pos-badge")).toHaveCount(0);
+    await expect(list.locator(".ms-chip.ms-num")).toHaveCount(0);
     await expect(list.getByRole("button", { name: /^Move / })).toHaveCount(0);
     await expect(list.getByRole("button", { name: /^Settings for / })).toHaveText([
       /^\s*Kitchen/u, /^\s*Entryway/u, /^\s*Living room/u, /^\s*Office/u, /^\s*Under the dining table/u,
     ]);
-    await gallery.getByRole("button", { name: "Saved order", exact: true }).click();
+    await gallery.getByRole("radio", { name: "Saved order", exact: true }).click();
     await expect(gallery.getByText(/Rooms and custom areas rotate together/u)).toHaveCount(0);
-    await expect(list.locator(".pos-badge")).toHaveCount(5);
+    await expect(list.locator(".ms-chip.ms-num")).toHaveCount(5);
   });
 
   test("sets an area's cleaning mode and vacuum coverage, with no coverage for Mop and no schedule", async ({ page }) => {
@@ -157,7 +167,7 @@ test.describe("plan Edit with custom areas", () => {
     await expect(include).toBeFocused();
     expect(await runOrder(page)).toEqual(["room-a", "room-b", "room-c", "area:entryway"]);
     await expect(gallery.getByText("3 rooms · 1 custom area", { exact: true })).toBeVisible();
-    await expect(list.locator(".pos-badge")).toHaveText(["1", "2", "3", "4"]);
+    await expect(list.locator(".ms-chip.ms-num")).toHaveText(["1", "2", "3", "4"]);
     await list.getByRole("button", { name: "Settings for Entryway", exact: true }).click();
     await list.getByRole("combobox", { name: "Cleaning mode for Entryway", exact: true }).selectOption("vacuum_and_mop");
     // Unticked, it goes back to Custom areas and takes focus there.
@@ -262,7 +272,7 @@ test.describe("plan Edit with custom areas", () => {
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).planView).toBe("run");
     expect(await runOrder(page)).toEqual(["room-a", "area:entryway", "room-b", "room-c", "area:dining"]);
-    await expect(gallery.locator("ol.run-list > li")).toHaveCount(5);
+    await expect(runList(gallery).getByRole("listitem")).toHaveCount(5);
   });
 
   for (const [scenario, open] of [["plan-edit-areas", "Entryway"], ["plan-edit-area-stale", "Porch mat"], ["plan-edit-ordered", null]]) {
@@ -288,8 +298,9 @@ test.describe("Run and home with custom areas", () => {
   test("Run lists rooms and areas in their places, a part each", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-run-areas" });
     await expect(gallery.getByText("3 rooms · 2 custom areas", { exact: true })).toBeVisible();
-    await expect(gallery.locator("ol.run-list > li bdi")).toHaveText(["Kitchen", "Entryway", "Living room", "Office", "Under the dining table"]);
-    await expect(gallery.locator("ol.run-list > li[data-break]")).toHaveCount(3);
+    await expect(runList(gallery).locator("bdi")).toHaveText(["Kitchen", "Entryway", "Living room", "Office", "Under the dining table"]);
+    await expect(runList(gallery).getByRole("listitem").filter({ hasText: "Kitchen" }).locator(".ms-chip.ms-num")).toHaveCSS("font-variant-numeric", "tabular-nums");
+    await expect(partBreaks(gallery)).toHaveCount(3);
     await expect(gallery.getByText("The robot cleans in 4 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
   });
 
@@ -315,9 +326,9 @@ test.describe("Run and home with custom areas", () => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-areas-rotation" });
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), planView: "run" }));
     await settleWorkspace(gallery);
-    await expect(gallery.locator("ul.run-list > li bdi")).toHaveText(["Under the dining table", "Office", "Entryway", "Living room", "Kitchen"]);
+    await expect(runList(gallery).locator("bdi")).toHaveText(["Under the dining table", "Office", "Entryway", "Living room", "Kitchen"]);
     await expect(gallery.getByText("Smart Order cleans the rooms and areas that have waited longest first, checking again each time.", { exact: true })).toBeVisible();
-    await expect(gallery.locator("ul.run-list > li[data-break]")).toHaveCount(3);
+    await expect(partBreaks(gallery)).toHaveCount(3);
   });
 
   test("a plan of areas alone lists them and no rooms", async ({ page }) => {
@@ -325,7 +336,7 @@ test.describe("Run and home with custom areas", () => {
     await expect(gallery.getByText("2 custom areas", { exact: true })).toBeVisible();
     await expect(gallery.getByText("0 rooms", { exact: true })).toHaveCount(0);
     await expect(gallery.getByText("The robot cleans in 2 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
-    await expect(gallery.locator("ol.run-list > li bdi")).toHaveText(["Entryway", "Under the dining table"]);
+    await expect(runList(gallery).locator("bdi")).toHaveText(["Entryway", "Under the dining table"]);
   });
 
   test("a home shortcut for a plan with areas counts them", async ({ page }) => {

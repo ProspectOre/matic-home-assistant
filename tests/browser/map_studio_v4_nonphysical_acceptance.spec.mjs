@@ -120,7 +120,7 @@ test("forced colors and reduced motion preserve visible dialog and keyboard beha
     const shell = window.__acceptancePanel.shadowRoot.querySelector("matic-map-shell-v4");
     return {
       sheetTransition: getComputedStyle(shell.shadowRoot.querySelector(".mobile-sheet")).transitionDuration,
-      speedToken: getComputedStyle(shell).getPropertyValue("--ms-fast").trim(),
+      speedToken: getComputedStyle(shell).getPropertyValue("--ms-d1").trim(),
     };
   });
   expect(shellMetrics.sheetTransition).toBe("0s");

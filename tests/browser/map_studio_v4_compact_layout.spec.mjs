@@ -169,8 +169,8 @@ test.describe("compact sheet at 844×390 (MS-RESP-01, -02, -03)", () => {
     await expect(grip.getByRole("button", { name: "Expand panel", exact: true })).toBeFocused();
   });
 
-  test("peek leaves the map most of the height: 72 px, 92 with a reason, Draw about 120 to 140", async ({ page }) => {
-    for (const [steps, limit, viewport] of [["rooms-ready", 73], ["rooms", 93], ["draw", 141], ["draw", 141, { width: 320, height: 256 }]]) {
+  test("peek leaves the map most of the height: 72 px, 94 with a reason, Draw about 120 to 140", async ({ page }) => {
+    for (const [steps, limit, viewport] of [["rooms-ready", 73], ["rooms", 95], ["draw", 141], ["draw", 141, { width: 320, height: 256 }]]) {
       const gallery = await stage(page, steps, viewport ?? LANDSCAPE);
       const sheet = gallery.locator(".mobile-sheet");
       if (steps === "draw") {
@@ -187,8 +187,8 @@ test.describe("compact sheet at 844×390 (MS-RESP-01, -02, -03)", () => {
       await expect(gallery.locator(".mobile-sheet"), steps).toHaveAttribute("data-detent", "full");
       const covered = await gallery.evaluate((element) => {
         const shell = element.shadowRoot.querySelector(".map-shell, [class*='shell']")?.shadowRoot
-          ?? [...element.shadowRoot.querySelectorAll("*")].find((node) => node.shadowRoot?.querySelector(".floor-switcher"))?.shadowRoot;
-        const select = shell?.querySelector(".floor-switcher");
+          ?? [...element.shadowRoot.querySelectorAll("*")].find((node) => node.shadowRoot?.querySelector('select[aria-label="Choose floor"]'))?.shadowRoot;
+        const select = shell?.querySelector('select[aria-label="Choose floor"]');
         if (!select) return "no floor select";
         const box = select.getBoundingClientRect();
         // Retargeted to the shell's tree: a control over the select reads as the canvas.

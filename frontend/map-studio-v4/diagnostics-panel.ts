@@ -21,12 +21,10 @@ export class MaticMapDiagnosticsV4 extends LitElement {
   static override styles = [tokens, base, controls, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
-.diagnostics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ms-space-2) var(--ms-space-3); margin: 0; font-size: var(--ms-t-xs); }
+.diagnostics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ms-space-2) var(--ms-space-3); margin: 0; font: var(--ms-t-meta); }
 .diagnostics dt { color: var(--ms-text-quiet); }
 .diagnostics dd { margin: 0; font-weight: var(--ms-w-medium); }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
-.copy-status { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
 `];
 
   state: WorkspaceState = initialWorkspaceState();
@@ -125,14 +123,14 @@ export class MaticMapDiagnosticsV4 extends LitElement {
         : "";
     return html`
       <div class="stack">
-        <p class="subtle">${this.#t("v4_support_privacy", "Copy a privacy-safe summary to paste into a support request. It never includes your map, room or floor names, addresses, device IDs or keys.")}</p>
+        <p class="ms-meta">${this.#t("v4_support_privacy", "Copy a privacy-safe summary to paste into a support request. It never includes your map, room or floor names, addresses, device IDs or keys.")}</p>
         <dl class="diagnostics">
           ${this.#supportRows().map(([label, value]) => html`<dt>${label}</dt><dd>${value}</dd>`)}
         </dl>
         <div class="toolbar">
           <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.disabled} @click=${(event: Event) => void this.#copySummary(event.currentTarget)}>${icon(iconCopy)}<span>${this.#t("v4_copy_summary", "Copy summary")}</span></button>
         </div>
-        <p class="copy-status" role="status" aria-live="polite">${copyStatus}</p>
+        <p class="ms-meta" role="status" aria-live="polite">${copyStatus}</p>
       </div>
     `;
   }

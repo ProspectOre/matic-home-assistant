@@ -30,7 +30,7 @@ async function openZoom(gallery) {
 for (const mode of ["top", "three", "draw"]) for (const narrow of [false, true]) {
   test(`numeric zoom shares the ${mode} camera and Fit${narrow ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await mount(page, mode === "draw" ? "draw" : "ready", narrow);
-    if (mode !== "draw") await gallery.getByRole("button", { name: mode === "top" ? "2D" : "3D", exact: true }).click();
+    if (mode !== "draw") await gallery.getByRole("radio", { name: mode === "top" ? "2D" : "3D", exact: true }).click();
     const canvas = gallery.locator(".map-canvas");
     const before = await snapshot(page);
     const dialog = await openZoom(gallery);
@@ -91,7 +91,7 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes
   const gallery = await mount(page, "ready", false);
   // Keep the perspective viewport narrower than its height without crossing a shell breakpoint.
   if (mode === "3D") await gallery.locator(".stage").evaluate(element => { element.style.blockSize = "1400px"; });
-  await gallery.getByRole("button", { name: mode, exact: true }).click();
+  await gallery.getByRole("radio", { name: mode, exact: true }).click();
   const canvas = gallery.locator(".map-canvas");
   const dialog = await openZoom(gallery);
   const input = dialog.getByLabel("Map zoom percent", { exact: true });
@@ -117,7 +117,7 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes
 
 test("numeric zoom stays accurate through fitted resizing, host reconnect and reopening @safety", async ({ page }) => {
   const gallery = await mount(page, "ready", false);
-  await gallery.getByRole("button", { name: "2D", exact: true }).click();
+  await gallery.getByRole("radio", { name: "2D", exact: true }).click();
   const canvas = gallery.locator(".map-canvas");
   let dialog = await openZoom(gallery);
   const fitBefore = await canvas.evaluate(element => element.rendererDiagnostics().fitDistance);
@@ -196,8 +196,8 @@ test("numeric zoom keeps live and saved camera preferences separate", async ({ p
 
 test("numeric zoom remains available with Room colors and matching popup semantics", async ({ page }) => {
   const gallery = await mount(page, "ready", false);
-  await gallery.getByRole("button", { name: "2D", exact: true }).click();
-  await gallery.getByRole("button", { name: "Room colors", exact: true }).click();
+  await gallery.getByRole("radio", { name: "2D", exact: true }).click();
+  await gallery.getByRole("radio", { name: "Room colors", exact: true }).click();
   const canvas = gallery.locator(".map-canvas");
   await expect.poll(() => canvas.evaluate(element => element.rendererDiagnostics().renderedPoints)).toBe(0);
   const dialog = await openZoom(gallery);
@@ -222,15 +222,15 @@ for (const [width, depth] of [[1, 1], [10, 1]]) test(`numeric presets persist on
   }, { tag, width, depth });
   const canvas = gallery.locator(".map-canvas");
   for (const mode of ["2D", "3D"]) {
-    await gallery.getByRole("button", { name: mode, exact: true }).click();
+    await gallery.getByRole("radio", { name: mode, exact: true }).click();
     const dialog = await openZoom(gallery);
     for (const value of [100, 400, 1000]) {
       await dialog.getByRole("button", { name: `${value}%`, exact: true }).click();
       await expect.poll(() => percent(canvas)).toBeCloseTo(value, 5);
     }
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
-    await gallery.getByRole("button", { name: mode === "2D" ? "3D" : "2D", exact: true }).click();
-    await gallery.getByRole("button", { name: mode, exact: true }).click();
+    await gallery.getByRole("radio", { name: mode === "2D" ? "3D" : "2D", exact: true }).click();
+    await gallery.getByRole("radio", { name: mode, exact: true }).click();
     await expect.poll(() => percent(canvas)).toBeCloseTo(1000, 5);
   }
 });

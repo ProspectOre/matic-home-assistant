@@ -36,7 +36,7 @@ export const shellWorkflowStyles = css`
     .quick-actions .card-title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; }
     .quick-actions .card-name { min-inline-size: 0; overflow-wrap: anywhere; }
     .quick-actions .card-title .ms-chip { flex: none; }
-    .quick-actions .card-lines { display: block; margin-block-start: 0.125rem; color: var(--ms-text); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+    .quick-actions .card-lines { display: block; margin-block-start: 0.125rem; color: var(--ms-text); font: var(--ms-t-meta); }
     .quick-actions .ms-row[aria-disabled="true"] .card-lines { color: var(--ms-text-disabled); }
     /* A held shortcut's reason is the one thing that says why: readable text. */
     .quick-actions .ms-row[aria-disabled="true"] .line[data-tone="warning"] { color: var(--ms-text-quiet); }
@@ -47,9 +47,9 @@ export const shellWorkflowStyles = css`
     .quick-actions .line { display: block; padding-inline-start: 1.25rem; text-indent: -1.25rem; }
     .quick-actions .line .ms-icon { display: inline-block; inline-size: 1rem; block-size: 1rem; margin-inline-end: var(--ms-space-1); vertical-align: -0.1875rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
     .quick-actions .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
-    .pins-error { margin: 0; padding: var(--ms-space-3); color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+    .pins-error { margin: 0; padding: var(--ms-space-3); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
-    .action-summary { margin: 0; overflow: hidden; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .action-summary { margin: 0; overflow: hidden; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     /* A landscape phone keeps the bar to its button. */
     @media (max-height: 479px) { .action-summary { display: none; } }
 
@@ -77,7 +77,7 @@ export const shellWorkflowStyles = css`
       min-block-size: var(--ms-control);
       padding: var(--ms-space-1);
       border-color: var(--ms-line);
-      font-size: var(--ms-t-xs);
+      font: var(--ms-t-meta);
     }
     .narrow .draw-tools--grid[data-zone="true"] .ms-btn { grid-column: span 4; }
     .narrow .draw-tools--grid[data-zone="true"] .ms-btn[data-tool] { grid-column: span 3; }
@@ -93,6 +93,6 @@ export const shellWorkflowStyles = css`
 
     .narrow .sheet-grip:has(.sheet-back) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
     .narrow .sheet-precision { display: block; margin-block-end: var(--ms-space-2); }
-    .narrow .sheet-hint { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+    .narrow .sheet-hint { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
 `;

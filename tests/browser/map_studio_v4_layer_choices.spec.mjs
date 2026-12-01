@@ -117,14 +117,14 @@ test("each robot keeps its own layers, and a robot with none saved starts with t
   await quick(panel, "wifi").click();
   await expect.poll(() => shown(panel)).toMatchObject({ wifi: "ready" });
 
-  await panel.locator("select.robot-switcher").selectOption("synthetic-entry-b");
+  await panel.getByRole("combobox", { name: "Choose robot" }).selectOption("synthetic-entry-b");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.entry?.entryId)).toBe("synthetic-entry-b");
   await expect(quick(panel, "floor-types")).toHaveAttribute("aria-pressed", "false");
   expect(await shown(panel)).toMatchObject({ wifi: null, floorTypes: null });
   await quick(panel, "floor-types").click();
   await expect.poll(() => shown(panel)).toMatchObject({ floorTypes: "ready" });
 
-  await panel.locator("select.robot-switcher").selectOption("synthetic-entry");
+  await panel.getByRole("combobox", { name: "Choose robot" }).selectOption("synthetic-entry");
   await expect.poll(() => shown(panel)).toEqual({ trail: null, wifi: "ready", floorTypes: null });
   await expect.poll(() => saved(page)).toEqual({
     "synthetic-entry": { trail: false, wifi: true, floorTypes: false },
@@ -155,7 +155,7 @@ test("a late layer read for one robot never replaces the next robot's layers @ho
     return { entry: resources.entry?.entryId, wifi: wifiSignal?.status === "ready" ? wifiSignal.cells.map((cell) => cell.dbm) : null,
       carpet: floorTypes?.status === "ready" ? floorTypes.carpet.length : null, vent: floorTypes?.status === "ready" ? floorTypes.vent.length : null };
   });
-  const robot = panel.locator("select.robot-switcher");
+  const robot = panel.getByRole("combobox", { name: "Choose robot" });
   await quick(panel, "wifi").click();
   await quick(panel, "floor-types").click();
   await expect.poll(content).toEqual({ entry: "synthetic-entry", wifi: [-48], carpet: 1, vent: 0 });

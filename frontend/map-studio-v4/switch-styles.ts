@@ -1,7 +1,18 @@
 import { css } from "lit";
 
-/** Shared switch rules used by lazy map options and workflow forms. */
+/** The switch and the switch row: a label whose whole area is the hit target. Lazy map options and workflow forms carry it. */
 export const switchStyles = css`
+.ms-switch-row {
+display: flex;
+align-items: center;
+gap: var(--ms-space-3);
+min-block-size: var(--ms-control);
+color: var(--ms-text);
+font: var(--ms-t-body);
+cursor: pointer;
+}
+.ms-switch-row .ms-row__body { display: grid; gap: 0.125rem; overflow-wrap: anywhere; }
+.ms-switch-row input[type="radio"] { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); cursor: pointer; }
 .ms-switch {
 position: relative;
 flex: none;
@@ -23,7 +34,7 @@ translate: 0 -50%;
 border: 1px solid var(--ms-line-strong);
 border-radius: var(--ms-radius-pill);
 background: color-mix(in srgb, var(--ms-text) 14%, var(--ms-local));
-transition: background-color var(--ms-fast) var(--ms-ease), border-color var(--ms-fast) var(--ms-ease);
+transition: background-color var(--ms-d1) var(--ms-ease-out), border-color var(--ms-d1) var(--ms-ease-out);
 }
 .ms-switch::after {
 content: "";
@@ -36,7 +47,7 @@ translate: 0 -50%;
 border-radius: 50%;
 background: var(--ms-surface-card);
 box-shadow: var(--ms-shadow-1);
-transition: inset-inline-start var(--ms-fast) var(--ms-ease);
+transition: inset-inline-start var(--ms-d1) var(--ms-ease-out);
 }
 .ms-switch[aria-checked="true"]::before { border-color: var(--ms-resolved-indicator, var(--ms-accent)); background: var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-switch[aria-checked="true"]::after { inset-inline-start: calc(100% - 1.5625rem); background: var(--ms-resolved-on-indicator, var(--ms-on-accent)); }

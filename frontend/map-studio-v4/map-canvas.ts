@@ -137,18 +137,16 @@ export class MaticMapCanvasV4 extends LitElement {
     slot[name="scrim"] { display: contents; pointer-events: none; }
     ::slotted(.sheet-scrim) { pointer-events: auto; }
     .map-context { position: absolute; inset-block-start: 0; inset-inline-start: 0; display: flex; gap: var(--ms-space-2); align-items: center; max-inline-size: calc(100% - 60px); }
-    ::slotted(.floor-switcher) { min-inline-size: 0; inline-size: 9rem; min-block-size: 44px; background-color: var(--ms-surface-card); color: var(--ms-text); }
+    ::slotted(select) { min-inline-size: 0; }
     .view-switch { flex: none; }
     .map-tools { position: absolute; inset-block-start: 0; inset-inline-end: 0; flex-direction: column; }
-    .map-extras { position: absolute; inset-block-end: calc(var(--map-sheet-offset, 0px) + 52px); inset-inline-end: 0; display: flex; }
+    .map-extras { position: absolute; inset-block-end: calc(var(--map-sheet-offset, 0px) + 52px); inset-inline-end: 0; }
     .appearance-switch { position: absolute; inset-block-start: var(--row); inset-inline-start: 0; }
     .camera-steps { position: absolute; inset-block-end: var(--map-sheet-offset, 0px); inset-inline-end: 0; }
-    .map-root:has(.selection-chip) .camera-steps { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem); }
-    .map-root:has(.selection-chip) .map-extras { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem + 52px); }
+    .map-root:has(.ms-chip--selected) .camera-steps { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem); }
+    .map-root:has(.ms-chip--selected) .map-extras { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem + 52px); }
     :host([narrow]) .map-context { max-inline-size: calc(100% - 52px); gap: var(--ms-space-1); }
-    :host([narrow]) ::slotted(.floor-switcher) { inline-size: 7rem; }
     :host([narrow]) .fit { min-inline-size: 44px; padding-inline: var(--ms-space-2); }
-    :host([narrow]) .fit .ms-btn__label { display: none; }
     /* Phone: the full detent leaves two rows, so "?" takes the bottom-left;
        its popover keeps the top-right slot under Fit, above the camera steps. */
     :host([narrow]) .map-extras { inset-inline-end: auto; inset-inline-start: 0; inset-block-end: var(--map-sheet-offset, 0px); }
@@ -163,13 +161,13 @@ export class MaticMapCanvasV4 extends LitElement {
     /* A phone's full sheet leaves no room under Fit for the layer toggles; Map options keeps them. */
     :host([data-sheet-full]) [data-quick-layer] { display: none; }
 
-    .map-tools, .view-switch, .appearance-switch, .camera-steps { display: flex; }
 
     .map-dock, .map-scale, .map-message { position: absolute; z-index: 4; }
     /* The saved-map chip sits top centre under the rail's first row; the
        appearance switch steps down to make room. */
-    .map-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; padding: var(--ms-space-1) var(--ms-space-3); font-size: var(--ms-t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-    .map-rail:has(.map-chip) .appearance-switch { inset-block-start: calc(2 * var(--row)); }
+    .map-rail > .ms-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; pointer-events: none; }
+    .map-rail > .ms-chip > span { overflow: hidden; text-overflow: ellipsis; }
+    .map-rail:has(> .ms-chip) .appearance-switch { inset-block-start: calc(2 * var(--row)); }
 
     .map-dock {
       inset-inline: 0;
@@ -178,16 +176,8 @@ export class MaticMapCanvasV4 extends LitElement {
       inline-size: fit-content;
       max-inline-size: calc(100% - 1rem);
     }
-    @media (any-pointer: coarse) { .selection-chip .ms-btn--sm { min-inline-size: var(--ms-control); min-block-size: var(--ms-control); } }
-    .selection-chip {
-      display: flex;
-      align-items: center;
-      gap: var(--ms-space-3);
-      padding: var(--ms-space-1) var(--ms-space-1) var(--ms-space-1) var(--ms-space-3);
-      font-size: var(--ms-t-sm);
-      font-weight: var(--ms-w-bold);
-      white-space: nowrap;
-    }
+    @media (any-pointer: coarse) { .map-dock .ms-btn--sm { min-inline-size: var(--ms-control); min-block-size: var(--ms-control); } }
+    .map-dock.ms-cluster { align-items: center; }
 
 
     .scene-window {
@@ -221,7 +211,7 @@ export class MaticMapCanvasV4 extends LitElement {
       box-shadow: none;
       color: var(--ms-text-quiet);
       font-size: 0.7rem;
-      font-weight: 650;
+      font-weight: var(--ms-w-medium);
     }
 
     .scale-line {
@@ -242,22 +232,11 @@ export class MaticMapCanvasV4 extends LitElement {
     .renderer-status { position: absolute; z-index: 5; inset-inline: 0.75rem; inset-block-start: calc(0.75rem + 44px + var(--ms-space-2) + var(--ms-space-2)); display: grid; gap: var(--ms-space-2); max-inline-size: min(25rem, calc(100% - 1.5rem)); margin-inline: auto; }
     .renderer-status :is(.loading, .problem, .detail-notice) { margin: 0; padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface-card); box-shadow: 0 4px 16px rgb(0 0 0 / 16%); color: var(--ms-text); }
     .renderer-status .problem { display: grid; gap: var(--ms-space-2); }
-    .renderer-status .problem p, .renderer-status .loading, .renderer-status .detail-notice { font-size: var(--ms-t-sm); line-height: var(--ms-lh-normal); }
+    .renderer-status .problem p, .renderer-status .loading, .renderer-status .detail-notice { font: var(--ms-t-meta); }
     .renderer-status .problem .ms-btn { justify-self: start; text-decoration: none; }
 
 
-    .sr-only {
-      position: absolute;
-      overflow: hidden;
-      inline-size: 1px;
-      block-size: 1px;
-      margin: -1px;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
-    }
-
-/* Four labelled buttons span most of the map at desktop width; icons with tooltips keep the rail a narrow column. */
-.map-tools .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
+/* The rail shows icons with tooltips; the labels stay for screen readers (.ms-sr-only). */
 @container (max-width: 29rem) {
 .map-tools button { padding-inline: 0; inline-size: var(--ms-control); }
 }
@@ -266,7 +245,7 @@ export class MaticMapCanvasV4 extends LitElement {
    previous block here targeted the mock-map layer that the renderer replaced,
    which meant the map had no forced-colors treatment at all. */
 .scene-canvas, .overlay-canvas { forced-color-adjust: none; }
-.map-root, .map-chip { border: 1px solid CanvasText; }
+.map-root { border: 1px solid CanvasText; }
 .map-root:focus-visible::after { border-color: Highlight; }
 }
   `];
@@ -316,6 +295,14 @@ export class MaticMapCanvasV4 extends LitElement {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
       items: "button",
     });
+    for (const group of [".view-switch", ".appearance-switch"]) {
+      new RovingFocusController(this, {
+        container: () => this.renderRoot?.querySelector<HTMLElement>(group) ?? null,
+        items: "[role='radio']",
+        orientation: "both",
+        selectOnMove: true,
+      });
+    }
   }
 
   #t(key: string, fallback: string, placeholders?: NoticePlaceholders): string {
@@ -713,19 +700,19 @@ export class MaticMapCanvasV4 extends LitElement {
     return html`
       <div class="map-rail" data-map-control>
         ${saved ? html`
-          <div class="map-chip ms-surface ms-surface--floating">
-            <span class="sr-only">${this.#t("v4_history_chip_label", "Saved map, read only, {date}, {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
-            <span aria-hidden="true">${this.#t("v4_saved_map", "Saved map")}</span>
-            <span aria-hidden="true"> · ${this.#t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
+          <div class="ms-chip ms-surface--floating">
+            <span class="ms-sr-only">${this.#t("v4_history_chip_label", "Saved map, read only, {date}, {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
+            <span aria-hidden="true">${this.#t("v4_saved_map", "Saved map")} · ${this.#t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
           </div>
         ` : nothing}
         <div class="map-context"><slot name="floor"></slot>
         ${showView ? html`
-          <div class="view-switch ms-surface ms-surface--floating ms-segment" role="group" aria-label=${this.#t("map_view_label", "Map view")}>
+          <div class="view-switch ms-cluster ms-segmented ms-surface--floating" role="radiogroup" aria-label=${this.#t("map_view_label", "Map view")}>
             <button
               class="ms-btn"
               type="button"
-              aria-pressed=${String(view === "three")}
+              role="radio"
+              aria-checked=${String(view === "three")}
               ?disabled=${taskView}
               title=${taskView ? this.#t("v4_task_view_2d", "This task uses 2D. Return to Home to view the map in 3D.") : nothing}
               @click=${() => this.#intent({ type: "set-view", view: "three" })}
@@ -733,31 +720,34 @@ export class MaticMapCanvasV4 extends LitElement {
             <button
               class="ms-btn"
               type="button"
-              aria-pressed=${String(view === "top")}
+              role="radio"
+              aria-checked=${String(view === "top")}
               @click=${() => this.#intent({ type: "set-view", view: "top" })}
             >${this.#t("map_view_top", "2D")}</button>
           </div>
         ` : nothing}
         </div>
         ${showAppearance ? html`
-          <div class="appearance-switch ms-surface ms-surface--floating ms-segment" role="group" aria-label=${this.#t("map_style_label", "Map style")}>
+          <div class="appearance-switch ms-cluster ms-segmented ms-surface--floating" role="radiogroup" aria-label=${this.#t("map_style_label", "Map style")}>
             <button
               class="ms-btn"
               type="button"
-              aria-pressed=${String(state.appearance === "photo")}
+              role="radio"
+              aria-checked=${String(state.appearance === "photo")}
               @click=${() => this.#intent({ type: "set-appearance", appearance: "photo" })}
             >${this.#t("map_style_photo", "Photo")}</button>
             <button
               class="ms-btn"
               type="button"
-              aria-pressed=${String(state.appearance === "rooms")}
+              role="radio"
+              aria-checked=${String(state.appearance === "rooms")}
               @click=${() => this.#intent({ type: "set-appearance", appearance: "rooms" })}
             >${this.#t("v4_room_colours", "Room colors")}</button>
           </div>
         ` : nothing}
 
         ${showCamera ? html`
-          <div class="camera-steps ms-surface ms-surface--floating ms-segment" role="toolbar" aria-orientation="horizontal" aria-label=${this.#t("map_camera_controls", "Map camera controls")}>
+          <div class="camera-steps ms-cluster ms-surface ms-surface--floating" role="toolbar" aria-orientation="horizontal" aria-label=${this.#t("map_camera_controls", "Map camera controls")}>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_rotate_left", "Rotate left")} aria-keyshortcuts="[" @click=${() => this.#orbit(-52, 0)}>${icon(iconOrbitLeft)}</button>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_tilt_down", "Lower viewing angle")} aria-keyshortcuts="PageDown" @click=${() => this.#orbit(0, 30)}>${icon(iconTiltDown)}</button>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_tilt_up", "Raise viewing angle")} aria-keyshortcuts="PageUp" @click=${() => this.#orbit(0, -30)}>${icon(iconTiltUp)}</button>
@@ -765,7 +755,7 @@ export class MaticMapCanvasV4 extends LitElement {
           </div>
         ` : nothing}
 
-        <div ?hidden=${this.comparisonMode} class="map-tools ms-surface ms-surface--floating ms-segment" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
+        <div ?hidden=${this.comparisonMode} class="map-tools ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
               <button
                 class="fit ms-btn"
                 type="button"
@@ -776,11 +766,11 @@ export class MaticMapCanvasV4 extends LitElement {
                   this.#intent({ type: "fit-map" });
                 }}
                 title=${this.#t("v4_fit_map", "Fit map")}
-              >${icon(iconFit)}<span class="ms-btn__label">${this.#t("v4_fit_map", "Fit map")}</span></button>
+              >${icon(iconFit)}<span class="ms-btn__label ms-sr-only">${this.#t("v4_fit_map", "Fit map")}</span></button>
               ${showView ? this.#renderer?.layers?.layerToggles({ state, intent: (intent) => this.#intent(intent),
                 t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders) }) ?? nothing : nothing}
           </div>
-        <div ?hidden=${this.comparisonMode} class="map-extras ms-surface ms-surface--floating ms-segment" role="group" aria-label=${this.#t("v4_map_display", "Map display")}>
+        <div ?hidden=${this.comparisonMode} class="map-extras ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_map_display", "Map display")}>
               ${showLabels ? html`
               <button
                 class="labels ms-btn"
@@ -828,11 +818,9 @@ export class MaticMapCanvasV4 extends LitElement {
       // the selection is held the chip keeps the count and the panel's Clear
       // says why (startup budget, Task 6 ruling).
       return html`
-        <div class="map-dock ms-surface ms-surface--floating" data-map-control>
-          <div class="selection-chip ms-surface ms-surface--floating" data-map-control>
-            <span>${this.#t("v4_rooms_selected", "{count} selected", { count: new Intl.NumberFormat(state.locale).format(count) })}</span>
-            ${canSelectRooms(state) ? html`<button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "clear-selection" })}>${this.#t("v4_clear", "Clear")}</button>` : nothing}
-          </div>
+        <div class="map-dock ms-cluster ms-surface ms-surface--floating" data-map-control>
+          <span class="ms-chip ms-chip--selected">${this.#t("v4_rooms_selected", "{count} selected", { count: new Intl.NumberFormat(state.locale).format(count) })}</span>
+          ${canSelectRooms(state) ? html`<button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "clear-selection" })}>${this.#t("v4_clear", "Clear")}</button>` : nothing}
         </div>
       `;
     }
@@ -891,7 +879,7 @@ export class MaticMapCanvasV4 extends LitElement {
           <div class="map-message ms-surface ms-surface--floating"><strong>${message}</strong></div>
         ` : nothing}
         ${this.#rendererStatus(showScene)}
-        <div class="sr-only" aria-live="polite" aria-atomic="true">
+        <div class="ms-sr-only" aria-live="polite" aria-atomic="true">
           ${description}
         </div>
       </section>

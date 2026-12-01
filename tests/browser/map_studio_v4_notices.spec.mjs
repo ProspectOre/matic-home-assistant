@@ -252,7 +252,7 @@ test("the notice slot sits directly under the workflow heading in every workflow
       const root = element.getRootNode();
       const heading = root.querySelector("h2");
       // The body region: Run and Edit have no description.
-      const body = root.querySelector("[role=region]");
+      const body = root.querySelector("[role=region]:not([data-notice-toast])");
       const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       return {
         afterHeading: follows(heading, element),
@@ -556,7 +556,8 @@ test("@safety errors announce through the alert region and other tones through t
       alert: alert && {
         live: alert.getAttribute("aria-live"),
         atomic: alert.getAttribute("aria-atomic"),
-        srOnly: alert.classList.contains("sr-only"),
+        // Hidden text has no role; the class is the visually-hidden contract.
+        srOnly: alert.classList.contains("ms-sr-only"),
       },
     };
   }, GALLERY_TAG);

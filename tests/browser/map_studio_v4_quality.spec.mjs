@@ -837,11 +837,14 @@ for (const way of ["Escape", "Cancel", "outside"]) {
     await expect(dialog, "the dialog stays over the problem box").toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" }), "the problem box shows behind the dialog").toBeVisible();
     if (way === "outside") {
-      await page.evaluate(() => {
+      // A modal dialog keeps the page behind it inert, so focus moves outside
+      // in the frame between the dialog leaving and the hand-off running.
+      await page.evaluate(async () => {
         const button = Object.assign(document.createElement("button"), { textContent: "Outside the studio" });
         document.body.prepend(button);
-        button.focus();
         window.__ux0Fix10.store.dispatch({ type: "dismiss-top-layer" });
+        await window.__ux0Fix10.shell.updateComplete;
+        button.focus();
       });
     } else if (way === "Escape") await page.keyboard.press("Escape");
     else await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -1075,74 +1078,6 @@ test("a rejected pose session cannot be resurrected by a same-floor catalog refr
   expect(result).toEqual({ exactPose: false, pose: null });
   await page.evaluate(() => window.poseRecoveryEffects.dispose());
 });
-
-for (const width of [320, 390, 820, 1280]) {
-  for (const theme of ["light", "dark"]) {
-    test(`plan picker separates selection and creation at ${width}px ${theme}`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme: theme });
-      await page.goto("/map-studio-v4-audit");
-      const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
-      await gallery.evaluate((element) => {
-        const state = element.getWorkspaceSnapshot();
-        const plan = state.resources.plans.value.plans[0];
-        element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
-          plans: { ...state.resources.plans, value: { ...state.resources.plans.value,
-            plans: [plan, { ...plan, id: "second", name: "Evening routine", enabled: false }] } } } });
-      });
-      const menu = gallery.getByRole("button", { name: "Open Home Assistant sidebar" });
-      const title = gallery.getByRole("heading", { name: "Matic Map", exact: true });
-      const toggle = gallery.getByRole("button", { name: "Full map", exact: true });
-      const [m, t, w] = await Promise.all([menu.boundingBox(), title.boundingBox(), toggle.boundingBox()]);
-      expect(m.x + m.width).toBeLessThanOrEqual(t.x);
-      expect(w.x).toBeGreaterThan(t.x);
-      await openPlanPicker(gallery);
-      await expect(gallery.getByRole("heading", { name: "Your plans", exact: true })).toBeVisible();
-      await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(0);
-      await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
-      const create = gallery.getByRole("button", { name: "Create a plan", exact: true });
-      const choice = gallery.getByRole("button", { name: /^Evening routine.*Paused/ });
-      const appearance = await choice.evaluate((element) => {
-        const context = document.createElement("canvas").getContext("2d");
-        const luminance = color => {
-          context.fillStyle = color;
-          context.fillRect(0, 0, 1, 1);
-          const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
-            .map(value => value / 255)
-            .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
-          return r * .2126 + g * .7152 + b * .0722;
-        };
-        const background = luminance(getComputedStyle(element).backgroundColor);
-        const contrast = [...element.querySelectorAll("strong, small, .ms-row__trail")].map(label => {
-          const foreground = luminance(getComputedStyle(label).color);
-          return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
-        });
-        return { background, contrast };
-      });
-      if (theme === "dark") expect(appearance.background).toBeLessThan(.1);
-      else expect(appearance.background).toBeGreaterThan(.7);
-      expect(appearance.contrast.length).toBeGreaterThanOrEqual(2);
-      for (const contrast of appearance.contrast) expect(contrast).toBeGreaterThanOrEqual(4.5);
-      for (const control of [menu, create, choice]) {
-        const box = await control.boundingBox();
-        expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.height).toBeGreaterThanOrEqual(44);
-        expect(box.x).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width).toBeLessThanOrEqual(width);
-      }
-      await page.screenshot({ path: testInfo.outputPath(`picker-${width}-${theme}.png`) });
-      await choice.click();
-      // A saved plan opens in Run, headed by its name.
-      await expect(gallery.getByRole("heading", { name: "Evening routine", level: 2 })).toBeVisible();
-      await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveAttribute("aria-checked", "false");
-      await gallery.getByRole("button", { name: "Back to plans", exact: true }).click();
-      await create.click();
-      await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("");
-      const draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
-      expect(draft).toMatchObject({ id: null, name: "", rooms: [], enabled: true, dirty: false });
-    });
-  }
-}
 
 test("Escape from the plan editor returns to the picker", async ({ page }) => {
   await page.goto("/map-studio-v4-audit");

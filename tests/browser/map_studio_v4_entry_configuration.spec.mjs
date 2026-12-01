@@ -72,7 +72,7 @@ test("@safety reused panel follows a changed host-configured entry while selecti
 test("@safety pending user selection stays authoritative across a host-config refresh @household", async ({ page }) => {
   const { fixture, panel } = await mountPanel(page);
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
-  await panel.locator("select.robot-switcher").selectOption("synthetic-entry-b");
+  await panel.getByRole("combobox", { name: "Choose robot" }).selectOption("synthetic-entry-b");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
   await expect.poll(() => panel.evaluate((element) => {
     const { selection } = element.getWorkspaceSnapshot();

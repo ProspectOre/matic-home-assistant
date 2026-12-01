@@ -65,7 +65,7 @@ const drawCanvasStyles = css`
     .map-dock .draw-tools button { padding-inline: var(--ms-space-2); }
     .map-root[data-draw-tool="outline"] .map-scale { inset-block-end: auto; inset-block-start: 76px; }
     .keyboard-aim { display: none; position: absolute; z-index: 3; inset: 50% auto auto 50%; inline-size: 20px; block-size: 20px; translate: -50% -50%; border: 2px solid #fff; outline: 2px solid #111; border-radius: 50%; pointer-events: none; }
-    .keyboard-aim::after { content: "+"; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; color: #111; font: 700 20px/1 sans-serif; text-shadow: 0 0 2px white; }
+    .keyboard-aim::after { content: "+"; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; color: #111; font: 500 20px/1 sans-serif; text-shadow: 0 0 2px white; }
     .map-root:focus-visible .keyboard-aim { display: block; }
     @container (max-width: 49rem) {
       .map-dock .draw-tools button { padding-inline: 0; inline-size: var(--ms-control); }
@@ -75,7 +75,7 @@ const drawCanvasStyles = css`
     .zone-overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     .zone-overlay path { stroke: var(--ms-resolved-indicator, var(--ms-accent)); stroke-width: 2; fill-opacity: .08; }
     .zone-overlay path.invalid { stroke: var(--error-color, #b3261e); }
-    .zone-point { position: absolute; translate: -50% -50%; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ms-accent); pointer-events: auto; touch-action: none; cursor: grab; font: 700 12px system-ui; isolation: isolate; }
+    .zone-point { position: absolute; translate: -50% -50%; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ms-accent); pointer-events: auto; touch-action: none; cursor: grab; font: 500 12px system-ui; isolation: isolate; }
     .zone-point::before { content: ""; position: absolute; inset: 10px; z-index: -1; border-radius: 50%; background: var(--ms-surface-card); border: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); box-shadow: 0 1px 4px #0008; }
     .zone-point[data-selected="true"] { color: var(--ms-on-accent); }
     .zone-point[data-selected="true"]::before { background: var(--ms-accent); border-color: var(--ms-surface-card); }
@@ -85,7 +85,7 @@ const drawCanvasStyles = css`
     .zone-midpoint { color: var(--ms-accent); }
     .zone-help { position: absolute; inset: auto auto 88px 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 24px); display: grid; justify-items: center; gap: 6px; font-size: 12px; pointer-events: none; }
     .zone-point-actions { display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px; border-radius: 14px; pointer-events: auto; }
-    .zone-selection { padding-inline: 8px; color: var(--ms-text-quiet); white-space: nowrap; font-weight: 650; }
+    .zone-selection { padding-inline: 8px; color: var(--ms-text-quiet); white-space: nowrap; font-weight: var(--ms-w-medium); }
     .zone-point-actions .ms-btn { white-space: nowrap; padding-inline: 10px; border-radius: 10px; font-size: 12px; }
     .zone-point-actions .ms-btn + .ms-btn { border-inline-start: 1px solid var(--ms-line); }
     .zone-coordinates { display: grid; grid-template-columns: repeat(2, minmax(7rem, 1fr)); gap: 8px; max-width: min(100%, 24rem); padding: 8px; border-radius: 12px; pointer-events: auto; }
@@ -307,7 +307,7 @@ export class OutlineEditor {
             @click=${() => this.#insert(i)}>+</button>` : nothing;
         })}
         <div class="zone-help" data-map-control>
-          <span id="zone-handle-help" class="sr-only">${this.#t("v4_zone_point_help", "Drag or edit the X and Y fields to move. Arrow keys adjust; Delete removes.")}</span>
+          <span id="zone-handle-help" class="ms-sr-only">${this.#t("v4_zone_point_help", "Drag or edit the X and Y fields to move. Arrow keys adjust; Delete removes.")}</span>
           ${selected !== null ? html`
             <div class="zone-point-actions ms-surface" role="group" aria-label=${this.#t("v4_zone_point_number", "Point {number}", { number: selected + 1 })}>
               <span class="zone-selection">${this.#t("v4_zone_point_number", "Point {number}", { number: selected + 1 })}</span>

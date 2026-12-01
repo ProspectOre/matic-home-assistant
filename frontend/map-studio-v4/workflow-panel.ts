@@ -3,6 +3,7 @@ import type { PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { controls } from "./controls";
 import { formControls } from "./form-controls";
+import { listStyles } from "./list-styles";
 import { mopControl } from "./mop-control";
 import { base, tokens } from "./tokens";
 
@@ -129,17 +130,17 @@ export const queueControls = ({ state, roomId, localize, dates, setRoom, current
     <section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
       <label class="ms-field">${t("v4_queue_room", "Room")}
-        <select name="queue-room" .value=${room.roomId}
+        <select class="ms-select" name="queue-room" .value=${room.roomId}
           @change=${(event: Event) => setRoom((event.currentTarget as HTMLSelectElement).value)}
         >${rooms.map((candidate) => html`<option value=${candidate.roomId} ?selected=${candidate.roomId === room.roomId}>${candidate.name}</option>`)}</select>
       </label>
-      <p class="quiet">${t("v4_queue_room_scope", "All mapped rooms are listed. Skip and Clean next work only for rooms in the robot's current queue.")}</p>
+      <p class="ms-meta">${t("v4_queue_room_scope", "All mapped rooms are listed. Skip and Clean next work only for rooms in the robot's current queue.")}</p>
       <div class="queue-actions" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: room.name })}>
         ${button("skip_room", t("v4_queue_skip", "Skip"))}
         ${button("clean_room_next", t("v4_queue_next", "Clean next"))}
         ${button("clean_room_again", t("v4_queue_again", "Clean again"))}
       </div>
-      ${state.queuePending ? html`<p class="queue-status" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
+      ${state.queuePending ? html`<p class="ms-meta" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">
         <p>${t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.")}</p>
         <button class="ms-btn ms-btn--secondary" type="button" @click=${() => dispatch({
@@ -167,53 +168,34 @@ export class MaticMapWorkflowV4 extends LitElement {
     narrow: { type: Boolean },
   };
 
-  static override styles = [tokens, base, controls, formControls, css`
+  static override styles = [tokens, base, controls, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; container-type: inline-size; }
 .ms-row--danger { color: var(--ms-resolved-danger-text, var(--ms-danger)); }
-.sr-only { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
 button, select, input[type="checkbox"] { cursor: pointer; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
 .loading, .empty, .problem, .notice {
 --ms-local: var(--ms-surface-sunken);
 padding: var(--ms-space-3);
 border-radius: var(--ms-radius-md);
 background: var(--ms-local);
-font-size: var(--ms-t-sm);
-line-height: var(--ms-lh-snug);
+font: var(--ms-t-meta);
 }
 /* As the shell's notices: the text keeps the primary colour on the tone tint. */
 .problem, .notice[data-tone="warning"] { --ms-local: color-mix(in srgb, var(--notice-tone) 12%, var(--ms-surface-card)); color: var(--ms-text); }
 .problem { --notice-tone: var(--ms-danger); }
 .notice[data-tone="warning"] { --notice-tone: var(--ms-warning); }
-.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-2); }
 .list { display: grid; gap: var(--ms-space-2); }
 .group { display: grid; gap: var(--ms-space-2); }
 .floor[aria-current="true"] { border-color: var(--ms-resolved-indicator, var(--ms-accent)); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
 .problem p { margin: 0; }
 @media (forced-colors: active) { .problem, .notice { border: 1px solid CanvasText; } .floor[aria-current="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; } }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
-.checkbox { display: flex; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control); font-size: var(--ms-t-xs); font-weight: var(--ms-w-medium); }
-.checkbox input { inline-size: 1.2rem; block-size: 1.2rem; }
 .floor small, .snapshot small, .list-button small { margin-inline-start: auto; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font-weight: var(--ms-w-regular); }
 .timeline { display: grid; gap: var(--ms-space-2); }
-.timeline-ends { display: flex; justify-content: space-between; margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
-@media (max-width: 25rem) { .split { grid-template-columns: 1fr; } }
-/* Your areas mirrors the plan picker (plan-views.ts): name, setting, a tone line. */
-.area-row .ms-row__body { display: grid; gap: 0.125rem; }
-.area-row bdi { overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; }
-.area-row small { color: var(--ms-text-quiet); }
-.area-row .ms-row__trail:dir(rtl) .ms-icon { scale: -1 1; }
-.lines { display: grid; gap: 0.125rem; color: var(--ms-text); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
+.timeline-ends { display: flex; justify-content: space-between; margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.lines { display: grid; gap: 0.125rem; color: var(--ms-text); font: var(--ms-t-meta); }
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; }
 .line .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
-.empty-card { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-.empty-card h3 { margin: 0; font-size: var(--ms-t-md); }
-.empty-card p { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-md); line-height: var(--ms-lh-normal); }
-.empty-card .ms-btn { justify-self: start; }
-.switch-row { display: flex; gap: var(--ms-space-3); align-items: center; min-block-size: var(--ms-control); }
-.switch-copy { display: grid; flex: 1; gap: 0.125rem; min-inline-size: 0; font-size: var(--ms-t-md); }
-.switch-copy small, .reason { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
 `];
 
   state: WorkspaceState = initialWorkspaceState();
@@ -280,7 +262,7 @@ line-height: var(--ms-lh-snug);
   }
 
   #line(text: string | null, tag: "small" | "p") {
-    return text === null ? nothing : tag === "small" ? html`<small data-in-plans>${text}</small>` : html`<p class="subtle" data-in-plans>${text}</p>`;
+    return text === null ? nothing : tag === "small" ? html`<small data-in-plans>${text}</small>` : html`<p class="ms-meta" data-in-plans>${text}</p>`;
   }
 
 
@@ -366,7 +348,7 @@ line-height: var(--ms-lh-snug);
     // Draw only draws: the saved areas live in Your areas (owner, 2026-10-13).
     return html`
       <div class="stack">
-        ${hint ? html`<p class="subtle draw-hint">${hint}</p>` : nothing}
+        ${hint ? html`<p class="ms-meta draw-hint">${hint}</p>` : nothing}
         ${this.state.precisionOpen && !this.narrow ? staticHtml`<${precisionControlsTag} .state=${this.state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
       </div>
     `;
@@ -398,25 +380,24 @@ line-height: var(--ms-lh-snug);
     if (!areas.length) {
       return html`<div class="stack">
         ${problem}
-        ${value === null && status === "error" ? nothing : html`<div class="empty-card">
-          <h3>${this.#t("v4_no_areas", "No custom areas yet")}</h3>
+        ${value === null && status === "error" ? nothing : html`<div class="ms-empty">
           <p>${this.#t("v4_no_areas_hint", "Draw an area on the map to clean just that spot.")}</p>
           <button class="ms-btn ms-btn--primary" type="button" data-area-new aria-disabled=${disabled} aria-describedby=${heldBy} @click=${go({ type: "open-workflow", workflow: "draw" })}>${newArea}</button>
         </div>`}
-        ${held ? html`<p class="sr-only" id="areas-held-reason">${held}</p>` : nothing}
+        ${held ? html`<p class="ms-sr-only" id="areas-held-reason">${held}</p>` : nothing}
       </div>`;
     }
     return html`<div class="stack">
       ${problem}
-      <p class="subtle">${this.#t("v4_choose_area_detail", "Tap an area to clean it or change it.")}</p>
-      <div class="list" role="list">
+      <p class="ms-meta">${this.#t("v4_choose_area_detail", "Tap an area to clean it or change it.")}</p>
+      <ul class="ms-group" role="list">
         ${areas.map((area) => {
           // As the area's screen reads it: changed, or unusable.
           const check = area.canRebind || area.status === "review";
           const redraw = !check && area.status !== "current";
           const noGo = value?.zones.some((zone) => zone.kind === "no_go" && zone.areaIds.includes(area.id));
-          return html`<div role="listitem"><button
-            class="ms-row ms-row--card area-row"
+          return html`<li><button
+            class="ms-row"
             type="button"
             data-area-row=${area.id}
             aria-disabled=${disabled}
@@ -424,23 +405,23 @@ line-height: var(--ms-lh-snug);
             @click=${go({ type: "select-area", areaId: area.id, workflow: "areaReview" })}
           >
             <span class="ms-row__body">
-              <strong><bdi>${area.name}</bdi></strong>
-              <small>${settingLabel(this.#tr, area)}</small>
+              <span class="ms-row__title"><bdi>${area.name}</bdi></span>
+              <span class="ms-row__detail">${settingLabel(this.#tr, area)}</span>
               ${this.#line(this.#inPlans(area.id), "small")}
               ${check || redraw ? html`<span class="lines"><span class="line" data-tone="warning">${icon(iconNoticeWarning)}<span>${check
                 ? this.#t("v4_area_row_check", "Map changed · Check it before cleaning")
                 : this.#t("v4_area_row_redraw", "Redraw it before cleaning")}</span></span></span>` : nothing}
               ${noGo ? html`<small data-zone-overlap>${this.#t("v4_zone_overlap", "Overlaps a no-go zone · Matic skips that part")}</small>` : nothing}
             </span>
-            <span class="ms-row__trail">${icon(iconChevronRight)}</span>
-          </button></div>`;
+            <span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>
+          </button></li>`;
         })}
-        <div role="listitem"><button class="ms-row ms-row--card" type="button" data-area-new aria-disabled=${disabled} aria-describedby=${heldBy} @click=${go({ type: "open-workflow", workflow: "draw" })}>
+        <li><button class="ms-row" type="button" data-area-new aria-disabled=${disabled} aria-describedby=${heldBy} @click=${go({ type: "open-workflow", workflow: "draw" })}>
           <span class="ms-row__lead">${icon(iconPlus)}</span>
-          <span class="ms-row__body"><strong>${newArea}</strong></span>
-        </button></div>
-      </div>
-      ${held ? html`<p class="sr-only" id="areas-held-reason">${held}</p>` : nothing}
+          <span class="ms-row__body"><span class="ms-row__title">${newArea}</span></span>
+        </button></li>
+      </ul>
+      ${held ? html`<p class="ms-sr-only" id="areas-held-reason">${held}</p>` : nothing}
     </div>`;
   }
 
@@ -479,15 +460,15 @@ line-height: var(--ms-lh-snug);
         <label class="field ms-field">${this.#t("area_name", "Area name")}
           <input maxlength="128" autocomplete="off" .value=${draft.name} ?readonly=${Boolean(held)} aria-disabled=${disabled} aria-describedby=${heldBy} @input=${(event: Event) => { if (!held) this.#intent({ type: "patch-area-draft", patch: { name: eventValue(event) } }); }}>
         </label>
-        <div class="split">
+        <div class="ms-split">
           <label class="field ms-field">${this.#t("v4_cleaning_system", "Cleaning mode")}
-            <select .value=${draft.cleaningMode} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
+            <select class="ms-select" .value=${draft.cleaningMode} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
               if (held) { (event.currentTarget as HTMLSelectElement).value = draft.cleaningMode; return; }
               this.#intent({ type: "patch-area-draft", patch: { cleaningMode: eventValue(event) as CleaningMode } });
             }}>${MODES.map((mode) => html`<option value=${mode} ?selected=${mode === draft.cleaningMode}>${this.#modeLabel(mode)}</option>`)}</select>
           </label>
           ${draft.cleaningMode === "mop" ? nothing : html`<label class="field ms-field">${this.#t("vacuum_coverage", "Vacuum coverage")}
-            <select .value=${draft.coverageSetting} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
+            <select class="ms-select" .value=${draft.coverageSetting} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
               if (held) { (event.currentTarget as HTMLSelectElement).value = draft.coverageSetting; return; }
               this.#intent({ type: "patch-area-draft", patch: { coverageSetting: eventValue(event) as CoverageSetting } });
             }}>${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === draft.coverageSetting}>${this.#coverageLabel(option)}</option>`)}</select>
@@ -500,7 +481,7 @@ line-height: var(--ms-lh-snug);
             <button class="ms-btn ms-btn--secondary" type="button" data-redraw aria-disabled=${disabled} aria-describedby=${heldBy} @click=${() => { if (!held) this.#intent({ type: "open-workflow", workflow: "draw" }); }}>${this.#t("v4_edit_outline", "Redraw")}</button>
           </div>
         ` : nothing}
-        ${held ? html`<p class="sr-only" id="review-held-reason">${held}</p>` : nothing}
+        ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}
         ${draft.id === null ? nothing : homePinSwitch(this.#tr, this.state, { kind: "area", id: draft.id }, (intent) => this.#intent(intent))}
         ${canDelete ? html`
           <button
@@ -543,7 +524,7 @@ line-height: var(--ms-lh-snug);
     const readOnlyLive = this.state.dataMode === "live" && this.state.floor.readOnly;
     return html`${this.state.comparisonActive ? nothing : this.#resource(resource, html`
       <div class="stack">
-        ${readOnlyLive ? html`<p class="subtle">${this.#t("v4_reason_live_map_required", "Can't edit until you show the live map.")}</p>` : nothing}
+        ${readOnlyLive ? html`<p class="ms-meta">${this.#t("v4_reason_live_map_required", "Can't edit until you show the live map.")}</p>` : nothing}
         ${(catalog?.floors.length || 0) > 1 ? html`
           <div class="group">
             <h3 class="ms-section-heading" id="floors-heading">${this.#t("v4_mapped_floors", "Mapped floors")}</h3>
@@ -601,7 +582,7 @@ line-height: var(--ms-lh-snug);
             `)}
           </div>
         </div>
-        ${held ? html`<p class="sr-only" id="history-held-reason">${held}</p>` : nothing}
+        ${held ? html`<p class="ms-sr-only" id="history-held-reason">${held}</p>` : nothing}
       </div>
     `, "history")}
       ${this.#archive.status === "ready" ? staticHtml`<${archiveWorkspaceTag} .state=${this.state}

@@ -22,8 +22,7 @@ export const roomCandidateStyles: CSSResult = css`
     gap: var(--ms-space-2);
     min-block-size: var(--ms-control);
     margin: 0;
-    font-size: var(--ms-t-md);
-    font-weight: var(--ms-w-bold);
+    font: var(--ms-t-body); font-weight: var(--ms-w-medium);
   }
   .room-candidates__heading span { flex: 1; min-inline-size: 0; }
   .room-candidates__list {
@@ -37,8 +36,6 @@ export const roomCandidateStyles: CSSResult = css`
     overscroll-behavior: contain;
   }
   .room-candidates__list .ms-btn { justify-content: flex-start; inline-size: 100%; min-block-size: var(--ms-control); text-align: start; }
-  .room-candidates__identity-help { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
-  .room-candidates__fallback { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-sm); }
   @media (forced-colors: active) {
     .room-candidates { border: 1px solid CanvasText; }
     .room-candidates__list .ms-btn:focus-visible { outline: 2px solid Highlight; }
@@ -80,7 +77,7 @@ export const renderRoomCandidates = (
         <span>${t("v4_room_candidates_title", "Choose a room")}</span>
         <button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_room_candidates_close", "Close room choices")} @click=${close}>×</button>
       </h2>
-      ${hasDuplicateNames ? html`<p class="room-candidates__identity-help" id="room-candidates-identity-help">
+      ${hasDuplicateNames ? html`<p class="ms-meta" id="room-candidates-identity-help">
         ${t("v4_room_candidates_identity_unresolved", "Matic can't tell these rooms apart. Rename them in the robot app and wait for the updated room names to appear.")}
       </p>` : nothing}
       ${candidates.length ? html`<ul class="room-candidates__list" role="list">
@@ -101,7 +98,7 @@ export const renderRoomCandidates = (
               close();
             }}>${candidate.name}${duplicate ? html`<small>${t("v4_room_candidate_number", "Candidate {number}", { number: occurrence })}</small>` : nothing}</button></li>`;
         })}
-      </ul>` : html`<p class="room-candidates__fallback">${t("v4_room_candidates_unavailable", "Room details are no longer available. Close this list and try again.")}</p>`}
+      </ul>` : html`<p class="ms-meta">${t("v4_room_candidates_unavailable", "Room details are no longer available. Close this list and try again.")}</p>`}
       <button class="ms-btn ms-btn--secondary" type="button" @click=${close}>${t("v4_room_candidates_dismiss", "Cancel room choice")}</button>
     </section>
   `;

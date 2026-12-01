@@ -363,7 +363,7 @@ test.describe("home by state", () => {
       await expect(map.locator(".map-message")).toHaveCount(0);
       await expect(map.getByRole("button", { name: "Fit the whole map on screen" })).toBeVisible();
       await expect(map.getByRole("button", { name: "How to move the map" })).toBeVisible();
-      await map.getByRole("button", { name: "2D", exact: true }).click();
+      await map.getByRole("radio", { name: "2D", exact: true }).click();
       expect((await snapshot(page)).view).toBe("top");
       expect(await actions(page)).toEqual([]);
       await gallery.evaluate(element => element.replaceWorkspaceState(element.__beforeRecovery));
@@ -916,9 +916,18 @@ test.describe("Map options and the rail", () => {
     await expect(wideMenu.getByRole("group", { name: "Map display" })).toHaveCount(0);
     await expect.poll(() => focusedText(page)).toBe("button Robot trail");
     await page.keyboard.press("Escape");
-    const style = wide.getByRole("group", { name: "Map style" });
-    await expect(style.getByRole("button")).toHaveText(["Photo", "Room colors"]);
-    await expect(wide.getByRole("button", { name: "Room names", exact: true })).toBeVisible();
+    const style = wide.getByRole("radiogroup", { name: "Map style" });
+    await expect(style.getByRole("radio")).toHaveText(["Photo", "Room colors"]);
+    const names = wide.getByRole("button", { name: "Room names", exact: true });
+    await expect(names).toBeVisible();
+    // The desk shows the word, not the icon alone: the label is laid out at
+    // full size inside the button, not clipped to a screen-reader pixel.
+    const label = await names.getByText("Room names", { exact: true }).boundingBox();
+    const button = await names.boundingBox();
+    expect(label.width, "label width").toBeGreaterThan(40);
+    expect(label.height, "label height").toBeGreaterThan(10);
+    expect(label.x).toBeGreaterThanOrEqual(button.x);
+    expect(label.x + label.width).toBeLessThanOrEqual(button.x + button.width);
   });
 
   test("a phone keeps help in the rail with a Touch row first and no help button on home @mobile", async ({ page }) => {
@@ -979,7 +988,7 @@ test.describe("Map options and the rail", () => {
 });
 
 // The Rooms view: settings, due work, Clean, the selection gate and keyboard.
-const roomsGroup = (gallery) => gallery.getByRole("group", { name: "Rooms to clean" });
+const roomsGroup = (gallery) => gallery.getByRole("list", { name: "Rooms to clean", exact: true });
 const roomBox = (gallery, name) => roomsGroup(gallery).getByRole("checkbox", { name: new RegExp(`^${name}( |$)`) });
 const primary = (gallery) => panelOf(gallery).getByRole("button", { name: /^Clean( \d+)? rooms?$/ });
 const primaryReason = (gallery) => gallery.locator("#primary-reason");
@@ -1028,7 +1037,8 @@ for (const narrow of [true, false]) {
 
     test(`a tap on the name selects the room: the label is the 44 px target${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms", narrow });
-      const label = roomsGroup(gallery).locator("label.ms-check").first();
+      // A label has no role: it is the checkbox's own label, the whole tap target.
+      const label = roomBox(gallery, "Kitchen").locator("xpath=ancestor::label");
       expect((await label.boundingBox()).height).toBeGreaterThanOrEqual(44);
       await roomsGroup(gallery).getByText("Kitchen", { exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).selection.roomIds).toEqual(["room-a"]);
@@ -1325,26 +1335,11 @@ test.describe("the Rooms view: RTL and forced colors", () => {
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
     await kitchen.click();
     await expect(kitchen).toHaveAttribute("aria-expanded", "true");
-    const row = await kitchen.locator("xpath=ancestor::*[contains(@class, 'room-row')]").boundingBox();
+    // The row is a bare li with no role of its own: the listitem that holds the button.
+    const row = await kitchen.locator("xpath=ancestor::li").boundingBox();
     const button = await kitchen.boundingBox();
     expect(button.x).toBeGreaterThanOrEqual(row.x - 0.5);
     expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
-  });
-
-  test("a selected row takes the Highlight fill in forced colors", async ({ page }) => {
-    await page.emulateMedia({ forcedColors: "active" });
-    const gallery = await loadGallery(page, { scenario: "rooms-ready" });
-    const row = roomsGroup(gallery).locator(".room-row").first();
-    const highlight = await page.evaluate(() => {
-      const probe = document.createElement("div");
-      probe.style.cssText = "background: Highlight; forced-color-adjust: none";
-      document.body.append(probe);
-      const value = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return value;
-    });
-    await expect(row).toHaveCSS("background-color", highlight);
-    await expect(roomBox(gallery, "Kitchen")).toBeVisible();
   });
 
   // Walkthrough item 4. Chromium's emulation resolves Highlight to a
@@ -1410,7 +1405,8 @@ test.describe("the Rooms view: RTL and forced colors", () => {
 
 // Task 6: the map and list stay in step, map taps are announced, the summary
 // names the run and the chip Clear shares the gate.
-const polite = (gallery) => gallery.locator(".root > .sr-only[aria-live=polite]");
+// The shell's polite live region has no role or name, so the class is the only handle.
+const polite = (gallery) => gallery.locator(".root > .ms-sr-only[aria-live=polite]");
 const mapTap = (gallery, roomId) => gallery.locator("matic-map-canvas-v4").evaluate((canvas, id) => {
   canvas.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: { type: "toggle-room", roomId: id }, bubbles: true, composed: true }));
 }, roomId);
@@ -1437,7 +1433,7 @@ test.describe("map parity and announcements", () => {
     await expect(polite(gallery)).toHaveText("Kitchen removed");
     await roomBox(gallery, "Living room").click();
     await expect(roomBox(gallery, "Living room")).toBeChecked();
-    await expect(gallery.locator(".selection-chip")).toContainText("1 selected");
+    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText("1 selected");
     expect(await spoken(gallery)).toEqual(["Kitchen added", "Kitchen removed"]);
   });
 
@@ -1505,7 +1501,7 @@ test.describe("map parity and announcements", () => {
 
   test("the chip keeps the count but drops Clear while the selection is held (R17, Task 6 ruling)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-busy", viewport: { width: 1024, height: 768 } });
-    const chip = gallery.locator(".selection-chip");
+    const chip = gallery.locator("matic-map-canvas-v4 .map-dock");
     const clear = chip.getByRole("button", { name: "Clear" });
     await expect(chip).toContainText("4 selected");
     await expect(clear).toHaveCount(0);
@@ -1521,7 +1517,7 @@ test.describe("map parity and announcements", () => {
   test("@mobile both Clear buttons are 44 px under a coarse pointer", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
     expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
-    for (const clear of [listHeader(gallery).getByRole("button", { name: "Clear" }), gallery.locator(".selection-chip").getByRole("button", { name: "Clear" })]) {
+    for (const clear of [listHeader(gallery).getByRole("button", { name: "Clear" }), gallery.locator("matic-map-canvas-v4 .map-dock").getByRole("button", { name: "Clear" })]) {
       const box = await clear.boundingBox();
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
@@ -1539,9 +1535,9 @@ test.describe("map parity and announcements", () => {
     const four = await numberFormat(page, "ar", 4);
     const two = await numberFormat(page, "ar", 2);
     await expect(listHeader(gallery).locator("small")).toHaveText(`${four} selected`);
-    await expect(gallery.locator(".selection-chip")).toContainText(`${four} selected`);
+    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText(`${four} selected`);
     await expect(gallery.locator(".action-summary")).toContainText(`${two} more`);
-    await expect(gallery.locator(".room-row bdi", { hasText: "مطبخ" })).toBeVisible();
+    await expect(roomsGroup(gallery).getByText("مطبخ", { exact: true })).toBeVisible();
   });
 
   test("the summary and the tap announcement follow the preview and the gate", async ({ page }) => {

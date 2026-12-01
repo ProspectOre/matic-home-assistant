@@ -60,13 +60,12 @@ export class MaticPhotoGalleryV4 extends LitElement {
   static override styles = [tokens, base, controls, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
-.subtle { margin: 0; color: var(--ms-text-quiet); font-size: var(--ms-t-xs); line-height: var(--ms-lh-snug); }
-h3 { margin: 0 0 var(--ms-space-2); font-size: var(--ms-t-md); font-weight: var(--ms-w-bold); }
+h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
 .shot { display: block; inline-size: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; cursor: pointer; }
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
 .shot img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
-.viewer { box-sizing: border-box; inline-size: 100vw; max-inline-size: none; block-size: 100dvh; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; background: rgb(0 0 0 / 0.94); color: #fff; touch-action: pan-y; }
+.viewer { inset: 0; inline-size: 100vw; max-inline-size: none; block-size: 100dvh; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; border-radius: 0; background: rgb(0 0 0 / 0.94); color: #fff; touch-action: pan-y; }
 .viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--ms-space-2); }
 /* Light controls on the dark viewer; the shared ones are drawn for the panel's surface. */
 .viewer .ms-btn { --ms-local: rgb(255 255 255 / 0.1); color: #fff; border-color: rgb(255 255 255 / 0.45); background: var(--ms-local); text-decoration: none; }
@@ -78,12 +77,13 @@ h3 { margin: 0 0 var(--ms-space-2); font-size: var(--ms-t-md); font-weight: var(
 .viewer .tools [role="alert"] { flex-basis: 100%; text-align: center; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--ms-space-2); min-block-size: 0; }
 .pair figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--ms-space-1); margin: 0; min-block-size: 0; }
-.pair figcaption { font-size: var(--ms-t-sm); text-align: center; }
+.pair figcaption { font: var(--ms-t-meta); text-align: center; }
 .shot { position: relative; }
-.shot .badge { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); color: #f5c518; font-size: var(--ms-t-md); line-height: 1; text-shadow: 0 0 2px rgb(0 0 0 / 0.8); }
+.shot .ms-chip { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); }
+@starting-style { .viewer { translate: 0; } }
 .viewer::backdrop { background: rgb(0 0 0 / 0.6); }
 .viewer header, .viewer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
-.viewer p { margin: 0; font-size: var(--ms-t-sm); }
+.viewer p { margin: 0; font: var(--ms-t-meta); }
 .viewer .failed { display: grid; place-content: center; justify-items: center; gap: var(--ms-space-2); }
 .viewer img { inline-size: 100%; block-size: 100%; object-fit: contain; user-select: none; }
 `];
@@ -382,7 +382,7 @@ h3 { margin: 0 0 var(--ms-space-2); font-size: var(--ms-t-md); font-weight: var(
           ? this.#t("v4_photos_starred_caption", "{caption}, starred", { caption: this.#caption(photo) }) : this.#caption(photo)}
           @click=${(event: Event) => void this.#show(photo, event.currentTarget as HTMLElement)}>
           ${this._previews[photo.id] ? html`<img src=${this._previews[photo.id]} alt="">` : nothing}
-          ${photo.starred ? html`<span class="badge" aria-hidden="true">★</span>` : nothing}
+          ${photo.starred ? html`<span class="ms-chip" aria-hidden="true">★</span>` : nothing}
         </button></li>`)}</ul>
     </section>`;
   }
@@ -414,7 +414,7 @@ h3 { margin: 0 0 var(--ms-space-2); font-size: var(--ms-t-md); font-weight: var(
   // and closes on Escape; closing returns focus to the photo that opened it.
   // The ends use aria-disabled so focus stays on the button that reached them.
   #viewer(photo: GalleryPhoto) {
-    return html`<dialog class="viewer" aria-label=${this.#caption(photo)} @keydown=${this.#keydown}
+    return html`<dialog class="ms-modal viewer" aria-label=${this.#caption(photo)} @keydown=${this.#keydown}
       @cancel=${(event: Event) => { event.preventDefault(); this.#close(); }}
       @pointerdown=${(event: PointerEvent) => { if (event.isPrimary) this.#swipeX = event.clientX; }}
       @pointerup=${this.#swipeEnd} @pointercancel=${() => { this.#swipeX = null; }}>
@@ -446,7 +446,7 @@ h3 { margin: 0 0 var(--ms-space-2); font-size: var(--ms-t-md); font-weight: var(
   };
 
   protected override render() {
-    if (this._load === "loading") return html`<p class="subtle" role="status">${this.#t("v4_photos_loading", "Loading photos…")}</p>`;
+    if (this._load === "loading") return html`<p class="ms-meta" role="status">${this.#t("v4_photos_loading", "Loading photos…")}</p>`;
     if (this._load === "failed" || !this._gallery) {
       return html`<div class="stack"><p role="alert">${this.#t("v4_photos_failed", "Couldn't load the photos.")}</p>
         <button class="ms-btn" type="button" @click=${() => void this.#read()}>${this.#t("v4_retry", "Try again")}</button></div>`;
@@ -455,7 +455,7 @@ h3 { margin: 0 0 var(--ms-space-2); font-size: var(--ms-t-md); font-weight: var(
     return html`<div class="stack">
       ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}
       ${albums.length ? this.#sections().map(({ album, photos }) => this.#album(album, photos))
-        : html`<p class="subtle">${this.#t("v4_photos_empty", "No photos yet. Press Take photo, or run a photo tour from an automation.")}</p>`}
+        : html`<p class="ms-meta">${this.#t("v4_photos_empty", "No photos yet. Press Take photo, or run a photo tour from an automation.")}</p>`}
       ${this.#photos().length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
       <matic-viewpoint-editor-v4 .backend=${this.backend} .entryId=${this.entryId} .localize=${this.localize} .dates=${this.dates}
         .emit=${this.emit} .viewpoints=${viewpoints} .marks=${this.marks} @viewpoints-changed=${this.#viewpointsChanged}></matic-viewpoint-editor-v4>

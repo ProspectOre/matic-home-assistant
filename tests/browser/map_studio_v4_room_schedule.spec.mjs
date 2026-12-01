@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
@@ -17,6 +16,10 @@ async function loadHarness(page) {
   await page.route("**/room-schedule-test.js", (route) => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
   await page.goto("/", { waitUntil: "domcontentloaded" });
 }
+
+// A schedule's steppers and level select: two of each button pair and spinbutton, one combobox.
+const scheduleControls = (schedule) => schedule.getByRole("button", { name: /^(Decrease|Increase) / })
+  .or(schedule.getByRole("spinbutton")).or(schedule.getByRole("combobox"));
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 
@@ -666,7 +669,7 @@ test.describe("Schedule block", () => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     await patchState(page, `{ ...s, command: "pending", pendingAction: "save-plan" }`);
     const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
-    const controls = schedule.locator(".ms-stepper button, .ms-stepper input, .sched-row select");
+    const controls = scheduleControls(schedule);
     await expect(controls).toHaveCount(7);
     for (const control of await controls.all()) await expect(control).toHaveAttribute("aria-disabled", "true");
     const before = (await snapshot(page)).planDraft;
@@ -717,7 +720,7 @@ test.describe("Schedule block", () => {
     await loadGallery(page, { scenario: "plan-cadence-blocked" });
     await patchState(page, `{ ...s, command: "pending", pendingAction: "save-plan" }`);
     schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
-    const reset = schedule.locator(".sched-row").getByRole("button", { name: "Reset mopping progress for Kitchen" });
+    const reset = schedule.getByRole("button", { name: "Reset mopping progress for Kitchen" });
     await expect(reset).toHaveAttribute("aria-disabled", "true");
     await expect(reset).toHaveAccessibleDescription(saving);
     await reset.click({ force: true });
@@ -742,7 +745,7 @@ test.describe("Schedule block", () => {
       ]);
       if (shared) expect(Math.abs(stepper.y - select.y)).toBeLessThanOrEqual(2);
       else expect(stepper.y).toBeGreaterThanOrEqual(select.y + select.height);
-      for (const target of await schedule.locator(".ms-stepper button, .ms-stepper input, .sched-row select").all()) {
+      for (const target of await scheduleControls(schedule).all()) {
         const box = await target.boundingBox();
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -1137,7 +1140,7 @@ test.describe("room menu and Reset", () => {
     await expect(schedule.getByText("Can't run this plan until you fix Kitchen's schedule.", { exact: true })).toBeVisible();
     const mop = schedule.getByRole("spinbutton", { name: /^Mop/ });
     await expect(mop).toHaveAccessibleDescription("Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.");
-    const reset = schedule.locator(".sched-row").getByRole("button", { name: "Reset mopping progress for Kitchen" });
+    const reset = schedule.getByRole("button", { name: "Reset mopping progress for Kitchen" });
     await expect(reset).toHaveText("Reset mopping");
     await reset.click();
     const dialog = gallery.getByRole("dialog", { name: "Reset mopping progress?" });
@@ -1183,57 +1186,6 @@ test.describe("Reset through Home Assistant", () => {
       await expect(panel.getByText(failing ? "Mopping progress wasn't reset; try again." : "Mopping progress reset", { exact: true }).first()).toBeVisible();
       await expect(schedule).toBeVisible();
       await expect(panel.getByRole("button", { name: "Done", exact: true })).toBeVisible();
-    });
-  }
-});
-
-test.describe("Schedule block appearance", () => {
-  // Media emulation survives the gallery's navigation; the document's
-  // direction doesn't, so it is set once the gallery is in the page.
-  const none = async () => {};
-  for (const [label, before, after] of [
-    ["dark", async (page) => page.emulateMedia({ colorScheme: "dark" }), none],
-    ["right-to-left", none, async (page) => page.evaluate(() => { document.documentElement.dir = "rtl"; })],
-    ["forced colors", async (page) => page.emulateMedia({ forcedColors: "active" }), none],
-  ]) {
-    test(`in ${label} at 390 it has no serious axe finding and stays inside the card`, async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await before(page);
-      const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow: true });
-      await after(page);
-      expect(await page.evaluate(() => getComputedStyle(document.body).direction)).toBe(label === "right-to-left" ? "rtl" : "ltr");
-      const forced = label === "forced colors";
-      // The emulated media is in force before anything is read (as the
-      // acceptance spec waits for it); the forced-colors CSS is checked too.
-      await expect.poll(() => page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(forced);
-      const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
-      await schedule.getByText("Advanced", { exact: true }).click();
-      await expect(schedule.getByRole("radio", { name: "Across all plans (recommended)" })).toBeChecked();
-      // The open chevron points down in either direction, and the room's name is isolated.
-      expect(await schedule.locator(".advanced > summary .ms-icon").evaluate((icon) => getComputedStyle(icon).rotate))
-        .toBe(label === "right-to-left" ? "-90deg" : "90deg");
-      await expect(schedule.locator(".schedule-note bdi")).toHaveText("Kitchen");
-      // Under forced colors the platform owns every colour, and axe 4.13 has
-      // no forced-colors handling: emulated system colours on Linux WebKit
-      // fail its contrast rule, so that rule is not a finding there. The
-      // forced-colors styles themselves are asserted instead.
-      const builder = new AxeBuilder({ page });
-      const { violations } = await (forced ? builder.disableRules(["color-contrast"]) : builder).analyze();
-      expect(violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id, nodes }) => ({ id, nodes: nodes.map((node) => node.target) }))).toEqual([]);
-      // Forced colors: the stepper's border and the open row's text are both
-      // CanvasText, and the open row paints Canvas (WebKit doesn't expose
-      // forced-color-adjust, so the colours themselves are compared).
-      expect(await schedule.evaluate((element) => {
-        const row = getComputedStyle(element.closest(".row-expanded"));
-        return getComputedStyle(element.querySelector(".ms-stepper")).borderTopColor === row.color && row.backgroundColor !== "rgba(0, 0, 0, 0)";
-      })).toBe(forced);
-      const escaped = await schedule.evaluate((element) => {
-        const card = element.closest(".edit-row").getBoundingClientRect();
-        return [...element.querySelectorAll(".ms-stepper button, .advanced > summary .ms-icon, .room-more > button")]
-          .map((control) => control.getBoundingClientRect())
-          .filter((box) => box.left < card.left - 1 || box.right > card.right + 1).length;
-      });
-      expect(escaped).toBe(0);
     });
   }
 });

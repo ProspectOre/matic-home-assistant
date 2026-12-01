@@ -122,9 +122,9 @@ test("@safety pose and scene update failures share one bounded recovery retry @h
     document.body.append(panel);
   }, sceneB);
   const panel = page.locator(fixture.panelTag);
-  await expect(panel.locator("select.robot-switcher")).toHaveValue("synthetic-entry");
-  await panel.locator("select.robot-switcher").selectOption("synthetic-entry-b");
-  await expect(panel.locator("select.robot-switcher")).toHaveValue("synthetic-entry-b");
+  await expect(panel.getByRole("combobox", { name: "Choose robot" })).toHaveValue("synthetic-entry");
+  await panel.getByRole("combobox", { name: "Choose robot" }).selectOption("synthetic-entry-b");
+  await expect(panel.getByRole("combobox", { name: "Choose robot" })).toHaveValue("synthetic-entry-b");
   await expect.poll(() => panel.evaluate((element) =>
     element.getWorkspaceSnapshot().resources.entry?.entryId)).toBe("synthetic-entry-b");
   // The workspace subscription, which brings the pose, opens once the map is drawn.

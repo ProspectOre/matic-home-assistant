@@ -62,28 +62,27 @@ export const tokens = css`
 --ms-font: var(--ha-font-family-body, Roboto, system-ui, sans-serif);
 --ms-w-regular: 400;
 --ms-w-medium: 500;
---ms-w-bold: 700;
---ms-t-xs: 0.75rem;
---ms-t-sm: 0.8125rem;
---ms-t-md: 0.875rem;
---ms-t-lg: 1rem;
---ms-t-xl: 1.25rem;
---ms-lh-tight: 1.2;
---ms-lh-snug: 1.35;
---ms-lh-normal: 1.5;
---ms-track-tight: -0.01em;
+--ms-t-title: 600 1.375rem/1.75rem var(--ms-font);
+--ms-t-head: 600 1.0625rem/1.375rem var(--ms-font);
+--ms-t-body: 400 .9375rem/1.25rem var(--ms-font);
+--ms-t-meta: 400 .8125rem/1.125rem var(--ms-font);
+--ms-t-mono: 500 .8125rem/1.125rem var(--ms-font);
 --ms-shadow-1: 0 1px 2px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%));
 --ms-shadow-2: 0 4px 12px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 48%));
 --ms-shadow-3: 0 12px 32px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 60%));
---ms-fast: 120ms;
---ms-base: 180ms;
---ms-ease: cubic-bezier(0.2, 0, 0, 1);
+--ms-d1: 120ms;
+--ms-d2: 220ms;
+--ms-d3: 320ms;
+--ms-ease-out: cubic-bezier(.2, 0, 0, 1);
+--ms-ease-in: cubic-bezier(.4, 0, 1, 1);
 }
 @media (prefers-reduced-motion: reduce) {
 :host {
---ms-fast: 0s;
---ms-base: 0s;
---ms-ease: linear;
+--ms-d1: 0s;
+--ms-d2: 0s;
+--ms-d3: 0s;
+--ms-ease-out: linear;
+--ms-ease-in: linear;
 }
 }
 @media (forced-colors: active) {
@@ -115,4 +114,7 @@ export const base = css`
 button, input, select, textarea { font: inherit; }
 .ms-icon { display: block; flex: none; inline-size: var(--ms-icon); block-size: var(--ms-icon); }
 .ms-icon--dir:dir(rtl) { scale: -1 1; }
+.ms-sr-only, .skip-link:not(:focus) { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
+h1, h2, h3, h4, h5, h6, th { font-weight: inherit; }
+strong, b { font-weight: var(--ms-w-medium); }
 `;

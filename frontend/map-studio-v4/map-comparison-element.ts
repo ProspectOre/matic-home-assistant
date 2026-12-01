@@ -7,6 +7,7 @@ import type { MaticBackend } from "./backend";
 import type { SceneModel } from "./backend-contracts";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceState } from "./contracts";
 import { initialWorkspaceState } from "./state";
+import { base, tokens } from "./tokens";
 import { MAP_CANVAS_TAG, MAP_COMPARISON_TAG } from "./element-tags";
 import { classifyStructuralGrid, comparisonDecision, decodeCoverageMask, enrichComparisonScene, framesRegistered, synchronizedCamera, type ComparisonCamera, type ComparisonGrid } from "./map-comparison";
 import { formatDateTime, translate } from "./localize";
@@ -23,11 +24,11 @@ export class MaticMapComparisonV4 extends LitElement {
     recordIds: { attribute: false }, onSelectionChange: { attribute: false }, onClose: { attribute: false },
     localize: { attribute: false }, dates: { attribute: false },
   };
-  static override styles = css`
+  static override styles = [tokens, base, css`
     :host { display: block; min-block-size: 0; color: var(--primary-text-color, #222); }
     .wrap { display: grid; gap: 12px; min-block-size: 0; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .toolbar h2 { margin: 0 auto 0 0; font-size: 1rem; }
+    .toolbar h2 { margin: 0 auto 0 0; font: var(--ms-t-head); }
     .view { display: inline-flex; gap: 4px; }
     button, select { min-block-size: 44px; font: inherit; color: inherit; }
     .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-block-size: 240px; }
@@ -44,7 +45,7 @@ export class MaticMapComparisonV4 extends LitElement {
     .unknown::before { background: repeating-linear-gradient(45deg,#999 0 2px,transparent 2px 4px); }
     .status[hidden] { display: none; }
     @media (max-width: 680px) { .pair { grid-template-columns: 1fr; } .pane { min-block-size: 280px; } }
-  `;
+  `];
 
   backend: Pick<MaticBackend, "scene"> | null = null;
   state: WorkspaceState = initialWorkspaceState();
@@ -410,7 +411,7 @@ export class MaticMapComparisonV4 extends LitElement {
         </div>
         <p>${this.#t("v4_comparison_unknown_explainer", "Only map cells observed in both saved maps are counted. Unknown cells may have changed.")}</p>
       </section>` : nothing}
-      ${this.#pairRecords ? html`<p class="sr-only">${this.#t("v4_comparison_compared_with", "{first} compared with {second}", {
+      ${this.#pairRecords ? html`<p class="ms-sr-only">${this.#t("v4_comparison_compared_with", "{first} compared with {second}", {
         first: labels[0]!, second: labels[1]!,
       })}</p>` : nothing}
     </section>`;

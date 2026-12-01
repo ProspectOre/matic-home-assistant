@@ -1,4 +1,3 @@
-import { FOCUSABLE } from "./shell-focus";
 import { SheetController } from "./sheet-controller";
 import { LitElement, adoptStyles, nothing } from "lit";
 import { shellStyles } from "./shell-styles";
@@ -80,7 +79,7 @@ import {
   selectGlobalPrimaryAction,
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
-import { homeState, homeWorkflowCopy, readyPlans, statusCopy, type StatusPresentation } from "./shell-presentation";
+import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, shouldToast, statusCopy, type StatusPresentation } from "./shell-presentation";
 
 type LoadedWorkflowModule = typeof import("./workflow-panel") & typeof import("./workflow-actions");
 
@@ -180,6 +179,10 @@ export class MaticMapShellV4 extends LitElement {
   #statusRow: string | null = null;
   #drawOverlayStatus: ChunkStatus = "idle";
   #announced = new Set<"_polite" | "_alert">();
+  // Whether the live regions are in the dialog. A region that moves is inserted
+  // empty, so an old message is never read again; a message still in #announced
+  // (made in the moving update) is set once the region is connected.
+  #liveInDialog = false;
   protected _toast: WorkspaceNotice | null = null;
   // The room the Change this clean controls act on; "" follows the robot.
   protected _queueRoom = "";
@@ -448,6 +451,15 @@ export class MaticMapShellV4 extends LitElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     this.#focusRoomCandidates();
+    // The dialog can render a render after the state that asks for it (its
+    // copy comes from the lazy views); showModal() then focuses its [autofocus].
+    const modal = this.renderRoot.querySelector("dialog");
+    if (modal && !modal.open) modal.showModal();
+    if (Boolean(modal) !== this.#liveInDialog) {
+      this.#liveInDialog = Boolean(modal);
+      for (const region of ["_polite", "_alert"] as const) if (!this.#announced.has(region)) this[region] = "";
+      this.requestUpdate();
+    }
     if (changed.has("scheme") && changed.get("scheme") !== undefined) this.#resolveTheme();
     this.#sheet.afterRender();
     if (this.#optionsPending && this.#options.status !== "loading") {
@@ -521,10 +533,6 @@ export class MaticMapShellV4 extends LitElement {
         }
         const active = deepActiveElement(this.shadowRoot || document);
         if (active?.hasAttribute("data-dialog-launcher")) this.#dialogLauncher = active;
-        void this.updateComplete.then(() => {
-          (this.renderRoot.querySelector<HTMLElement>(".dialog [data-dialog-initial-focus]")
-            ?? this.renderRoot.querySelector<HTMLElement>(".dialog button"))?.focus();
-        });
       } else if (previous?.dialog && !this.state.dialog) {
         if (previous.dialog === "discardDraft") {
           // Browser Back dismisses the dialog through the layer controller,
@@ -777,9 +785,9 @@ export class MaticMapShellV4 extends LitElement {
 
   #restoreSelectors(): void {
     void this.updateComplete.then(() => {
-      const floor = this.renderRoot.querySelector<HTMLSelectElement>(".floor-switcher");
+      const floor = this.renderRoot.querySelector<HTMLSelectElement>("select[name=map-floor]");
       if (floor) floor.value = this.state.selection.floorId;
-      const robot = this.renderRoot.querySelector<HTMLSelectElement>(".robot-switcher");
+      const robot = this.renderRoot.querySelector<HTMLSelectElement>("select[name=matic-robot]");
       if (robot) robot.value = this.state.selection.entryId ?? "";
     });
   }
@@ -928,28 +936,25 @@ export class MaticMapShellV4 extends LitElement {
       this.#closeHelp(true);
       return;
     }
-    if (this.state.dialog === "discardDraft") {
-      this.#keepDraft();
-      return;
-    }
-    this.#intent({ type: "dismiss-top-layer" });
+    this.#cancelTopLayer();
   }
 
-  #dialogKeyboard(event: KeyboardEvent): void {
-    if (event.key !== "Tab") return;
-    const dialog = event.currentTarget as HTMLElement;
-    const focusables = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    const first = focusables[0];
-    const last = focusables.at(-1);
-    if (!first || !last) return;
-    const active = this.shadowRoot?.activeElement;
-    if (event.shiftKey && active === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
+  // Escape and the dialog's own cancel event end here, so the reducer keeps
+  // the draft rules; the native close is always prevented.
+  #cancelTopLayer(): void {
+    if (this.state.dialog === "discardDraft") this.#keepDraft();
+    else this.#intent({ type: "dismiss-top-layer" });
+  }
+
+  // A native close that skipped cancel (Chrome limits repeated cancel
+  // prevention; Android Back closes the dialog itself) still goes through the
+  // reducer. Removing the element does not fire close, so this never doubles
+  // a dismissal. A dialog the reducer keeps (a save in flight) is reopened by
+  // the next updated().
+  #dialogClosed(): void {
+    if (!this.state.dialog) return;
+    this.#cancelTopLayer();
+    this.requestUpdate();
   }
 
   #skipToMap(): void {
@@ -965,7 +970,7 @@ export class MaticMapShellV4 extends LitElement {
 
   // ---- Templates ----------------------------------------------------------
 
-  #actionButton(action: PrimaryAction | NoButtonAction, classes: string, reasonId: string) {
+  #actionButton(action: PrimaryAction | NoButtonAction, classes: string, reasonId: string, hidden = false) {
     if (!("label" in action)) return nothing;
     const label = action.labelKey ? this.#t(action.labelKey, action.label, action.labelPlaceholders) : action.label;
     const reason = !action.enabled && action.reason
@@ -989,7 +994,7 @@ export class MaticMapShellV4 extends LitElement {
           : nothing}
         @click=${() => this.#action(action)}
       >${label}</button>
-      ${reason ? html`<p class="action-reason" id=${reasonId}>${reason}</p>` : nothing}
+      ${reason ? html`<p class="action-reason${hidden ? " ms-sr-only" : ""}" id=${reasonId}>${reason}</p>` : nothing}
     `;
   }
 
@@ -1064,7 +1069,7 @@ export class MaticMapShellV4 extends LitElement {
       : [{ id: state.selection.floorId, label: state.floor.displayName, disabled: false }];
     return html`
       <select
-        class="ms-select context-switcher floor-switcher"
+        class="ms-select"
         slot="floor"
         data-map-control
         name="map-floor"
@@ -1334,7 +1339,7 @@ export class MaticMapShellV4 extends LitElement {
       : "";
     return html`
       ${description ? html`<p class="panel-description" id=${state.workflow === "none" ? "home-reason" : nothing}>${description}</p>` : nothing}
-      ${heldReason ? html`<span class="sr-only" id="home-reason">${heldReason}</span>` : nothing}
+      ${heldReason ? html`<span class="ms-sr-only" id="home-reason">${heldReason}</span>` : nothing}
       ${this.#workflowBody(state, narrow)}
     `;
   }
@@ -1398,7 +1403,7 @@ export class MaticMapShellV4 extends LitElement {
       ? state.activity !== "paused" && (state.smartStop?.phase === "finishing_room" || state.smartStop?.phase === "finishing_area")
         ? state.smartStop.target : null
       : status.detail;
-    const roomEstimate = status.estimate ? html`<small class="room-estimate">${status.estimate}</small>` : nothing;
+    const roomEstimate = status.estimate ? html`<small class="room-estimate ms-meta">${status.estimate}</small>` : nothing;
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
       ?? this.#views.value?.selectPrimaryAction(state)
@@ -1454,11 +1459,8 @@ export class MaticMapShellV4 extends LitElement {
     // button while that save is in flight.
     const busy = discard && (state.command === "pending" || this.#dialogSave !== null);
     const save = discard && (primary.id === "save-plan" || primary.id === "save-area") && (primary.enabled || busy) ? primary.id : null;
-    // The HUD takes the sheet's band in Full map, so the rail, dock and
-    // scale lift above it as they do above the sheet (nothing is covered).
-    const sheetOffset = state.fullMap ? "--map-sheet-offset:calc(var(--ms-control-lg) + 3 * var(--ms-space-3))"
-      : narrow ? `--map-sheet-offset:${this.#sheet.offset}px` : "--map-sheet-offset:0px";
     const showDrawTools = narrow && state.workflow === "draw";
+    const [sheetOffset, toastOffset] = mapOffsets(state.fullMap, narrow, state.workflow === "draw", this.#sheet.offset);
     const help = !this._helpOpen ? null : this.#mapHelpView.value
       ? this.#mapHelpView.value.renderMapHelp({ state, coarse: window.matchMedia("(any-pointer: coarse)").matches, t: this.#t, close: () => this.#closeHelp(true) })
       : chunkStatus(this.#mapHelpView.status, this.localize, this.#retry);
@@ -1466,15 +1468,18 @@ export class MaticMapShellV4 extends LitElement {
       && this.#drawTools.status === "ready"
       && (!state.map.available || this.#drawOverlayStatus === "ready");
     const precisionOpen = drawReady && state.precisionOpen && state.workflow === "draw";
-    // Success and error always toast; info and warning only while the slot is
-    // off-screen (sheet at peek, or Full map).
-    const toast = this._toast && (this._toast.tone === "success" || this._toast.tone === "error"
-      || state.fullMap || (narrow && this.#sheet.detent === "peek")) ? this._toast : null;
+    // A modal dialog makes everything outside it inert, which would silence
+    // the regions, so they render inside the open dialog instead (once).
+    const moving = Boolean(dialog) !== this.#liveInDialog;
+    const live = html`<div class="ms-sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : this._polite}</div>
+        <div class="ms-sr-only" role="alert" aria-atomic="true">${moving ? "" : this._alert}</div>`;
+    const toast = this._toast && shouldToast(this._toast, status, !state.fullMap && !(narrow && this.#sheet.detent === "peek"),
+      this.#t(this._toast.key, this._toast.fallback, this._toast.placeholders)) ? this._toast : null;
     return html`
-      <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} ?data-dock=${!narrow && state.workflow === "draw"} @keydown=${this.#keyboard}>
+      <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} @keydown=${this.#keyboard}>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToMap}>${this.#t("v4_skip_to_map", "Skip to the map")}</button>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToWorkspace}>${this.#t("v4_skip_to_workspace", "Skip to the panel")}</button>
-        <div class="app" ?inert=${Boolean(dialog)}>
+        <div class="app">
           <header class="app-bar">
             <button
               class="nav nav--menu ms-btn ms-btn--icon"
@@ -1486,7 +1491,7 @@ export class MaticMapShellV4 extends LitElement {
             <h1 class="title">${this.#t("map_studio_title", "Matic Map")}</h1>
             ${state.robots.length > 1 || selectedRobotUnavailable ? html`
               <select
-                class="ms-select context-switcher robot-switcher"
+                class="ms-select"
                 name="matic-robot"
                 aria-label=${this.#t("v4_choose_robot", "Choose robot")}
                 .value=${state.selection.entryId || ""}
@@ -1564,6 +1569,19 @@ export class MaticMapShellV4 extends LitElement {
               ${state.roomCandidates.length ? html`<div style="position:absolute;inset-block-start:4rem;inset-inline-start:.75rem;max-inline-size:calc(100% - 1.5rem);z-index:6"
                 @keydown=${(event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); this.#intent({ type: "show-room-candidates", roomIds: [] }); } }}
               >${(this.#candidates.request(), this.#candidates.value?.renderRoomCandidates(state, this.#intent, this.#t)) ?? nothing}</div>` : nothing}
+              <div
+                class="notice notice-toast"
+                data-notice-toast
+                role="region"
+                aria-label=${this.#t("v4_notifications", "Notifications")}
+                data-tone=${toast?.tone ?? nothing}
+                style=${toastOffset}
+                ?hidden=${!toast}
+                @pointerenter=${this.#holdToast}
+                @focusin=${this.#holdToast}
+                @pointerleave=${this.#releaseToast}
+                @focusout=${this.#releaseToast}
+              >${toast ? this.#noticeBody(toast, this.#closeToast, this.#t("v4_hide_notification", "Hide notification")) : nothing}</div>
             </div>
 
             <aside
@@ -1617,7 +1635,7 @@ export class MaticMapShellV4 extends LitElement {
               ` : html`
                 <div class="status-strip">
                   <span class="status-icon" aria-hidden="true">${icon(status.icon)}</span>
-                  <span class="status-copy"><strong>${status.title}</strong>${statusDetail ? html`<small>${statusDetail}</small>` : nothing}${roomEstimate}</span>
+                  <span class="status-copy"><strong>${status.title}</strong>${statusDetail ? html`<small class="ms-meta">${statusDetail}</small>` : nothing}${roomEstimate}</span>
                   ${statusAction
                     ? this.#actionButton(statusAction, "status-action ms-btn ms-btn--secondary", "status-reason")
                     : nothing}
@@ -1635,88 +1653,70 @@ export class MaticMapShellV4 extends LitElement {
                 class="full-map-hud ms-surface ms-surface--floating"
                 aria-label=${this.#t("v4_robot_status_and_action", "Robot status and action")}
               >
-                <span class="hud-copy"><strong>${status.title}</strong><small>${status.detail}</small>${roomEstimate}</span>
-                ${locatingInFullMap && !["stop", "stop-now"].includes(primary.id) ? nothing : this.#actionButton(primary, "ms-btn ms-btn--lg ms-btn--primary", "hud-reason")}
+                <span class="hud-copy"><strong>${status.title}</strong><small class="ms-meta">${status.detail}</small>${roomEstimate}</span>
+                ${locatingInFullMap && !["stop", "stop-now"].includes(primary.id) ? nothing : this.#actionButton(primary, "ms-btn ms-btn--lg ms-btn--primary", "hud-reason", true)}
                 ${secondary && ["stop", "stop-now"].includes(secondary.id)
-                  ? this.#actionButton(secondary, "ms-btn ms-btn--lg ms-btn--secondary", "hud-secondary-reason")
+                  ? this.#actionButton(secondary, "ms-btn ms-btn--lg ms-btn--secondary", "hud-secondary-reason", true)
                   : nothing}
                 <button
                   class="hud-exit ms-btn ms-btn--lg ms-btn--secondary"
                   type="button"
                   title=${this.#t("v4_exit_full_map", "Exit full map")}
                   @click=${this.#exitFullMap}
-                >${icon(iconExitFullMap)}<span class="ms-btn__label">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>
+                >${icon(iconExitFullMap)}<span class="ms-btn__label${narrow ? " ms-sr-only" : ""}">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>
               </section>
             ` : nothing}
           </main>
         </div>
 
-        <div
-          class="notice notice-toast"
-          data-notice-toast
-          role="region"
-          aria-label=${this.#t("v4_notifications", "Notifications")}
-          data-tone=${toast?.tone ?? nothing}
-          style=${sheetOffset}
-          ?hidden=${!toast}
-          ?inert=${Boolean(dialog)}
-          @pointerenter=${this.#holdToast}
-          @focusin=${this.#holdToast}
-          @pointerleave=${this.#releaseToast}
-          @focusout=${this.#releaseToast}
-        >${toast ? this.#noticeBody(toast, this.#closeToast, this.#t("v4_hide_notification", "Hide notification")) : nothing}</div>
-
-        <div class="sr-only" aria-live="polite" aria-atomic="true">${this._polite}</div>
-        <div class="sr-only" role="alert" aria-atomic="true">${this._alert}</div>
+        ${dialog ? nothing : live}
 
         ${dialog ? html`
-          <div class="dialog-backdrop">
-            <section
-              class="dialog ms-surface ms-surface--overlay"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="dialog-title"
-              aria-describedby="dialog-detail"
-              @keydown=${this.#dialogKeyboard}
-            >
-              <h2 id="dialog-title">${discard ? html`<bdi dir="auto">${dialog.title}</bdi>` : dialog.title}</h2>
-              <div id="dialog-detail">
-                <p>${dialog.detail}</p>
-                ${dialog.consequence ? html`<p>${dialog.consequence}</p>` : nothing}
-                ${busy ? html`<p id="dialog-saving" role="status">${this.#t("v4_notice_saving", "Saving…")}</p>` : nothing}
-              </div>
-              <div class="dialog-actions">
-                <button
-                  class=${discard ? "ms-btn" : "ms-btn ms-btn--secondary"}
-                  type="button"
-                  data-dialog-initial-focus
-                  aria-disabled=${busy ? "true" : nothing}
-                  aria-describedby=${busy ? "dialog-saving" : nothing}
-                  @click=${discard ? this.#keepDraft : this.#dismissDialog}
-                >${dialog.cancelLabel}</button>
-                ${save ? html`<button
-                  class="ms-btn ms-btn--secondary"
-                  type="button"
-                  aria-disabled=${busy ? "true" : nothing}
-                  aria-describedby=${busy ? "dialog-saving" : nothing}
-                  @click=${() => {
-                    if (busy) return;
-                    const token = {};
-                    this.#dialogSave = token;
-                    this.requestUpdate();
-                    this.#dispatchAction(save, (saved) => this.#dialogSaveSettled(token, saved));
-                  }}
-                >${this.#t("v4_save", "Save")}</button>` : nothing}
-                <button
-                  class="discard ms-btn ms-btn--primary ms-btn--danger"
-                  type="button"
-                  aria-disabled=${busy ? "true" : nothing}
-                  aria-describedby=${busy ? "dialog-saving" : nothing}
-                  @click=${() => { if (!busy) this.#confirmDialog(dialog); }}
-                >${dialog.confirmLabel}</button>
-              </div>
-            </section>
-          </div>
+          <dialog
+            class="ms-modal"
+            aria-labelledby="dialog-title"
+            aria-describedby="dialog-detail"
+            @cancel=${(event: Event) => { event.preventDefault(); this.#cancelTopLayer(); }}
+            @close=${this.#dialogClosed}
+          >
+            <h2 id="dialog-title" class="ms-modal__title">${discard ? html`<bdi dir="auto">${dialog.title}</bdi>` : dialog.title}</h2>
+            <div id="dialog-detail" class="ms-modal__body">
+              <p>${dialog.detail}</p>
+              ${dialog.consequence ? html`<p>${dialog.consequence}</p>` : nothing}
+              ${busy ? html`<p id="dialog-saving" role="status">${this.#t("v4_notice_saving", "Saving…")}</p>` : nothing}
+            </div>
+            ${live}
+            <div class="ms-modal__actions">
+              <button
+                class=${discard ? "ms-btn" : "ms-btn ms-btn--secondary"}
+                type="button"
+                autofocus
+                aria-disabled=${busy ? "true" : nothing}
+                aria-describedby=${busy ? "dialog-saving" : nothing}
+                @click=${discard ? this.#keepDraft : this.#dismissDialog}
+              >${dialog.cancelLabel}</button>
+              ${save ? html`<button
+                class="ms-btn ms-btn--secondary"
+                type="button"
+                aria-disabled=${busy ? "true" : nothing}
+                aria-describedby=${busy ? "dialog-saving" : nothing}
+                @click=${() => {
+                  if (busy) return;
+                  const token = {};
+                  this.#dialogSave = token;
+                  this.requestUpdate();
+                  this.#dispatchAction(save, (saved) => this.#dialogSaveSettled(token, saved));
+                }}
+              >${this.#t("v4_save", "Save")}</button>` : nothing}
+              <button
+                class="ms-btn ms-btn--primary ms-btn--danger"
+                type="button"
+                aria-disabled=${busy ? "true" : nothing}
+                aria-describedby=${busy ? "dialog-saving" : nothing}
+                @click=${() => { if (!busy) this.#confirmDialog(dialog); }}
+              >${dialog.confirmLabel}</button>
+            </div>
+          </dialog>
         ` : nothing}
       </div>
     `;

@@ -118,7 +118,7 @@ test("packaged Map Studio keeps a live frame across WebGL loss and restoration @
   // Room selection deliberately forces the task map to top view; return Home
   // before rotating so the renderer is exercised in the launch camera mode.
   await panel.getByRole("button", { name: "Back to all tasks", exact: true }).click();
-  await panel.getByRole("button", { name: "3D", exact: true }).click();
+  await panel.getByRole("radio", { name: "3D", exact: true }).click();
   await panel.getByRole("button", { name: "Rotate left", exact: true }).click();
   await expect.poll(() => page.evaluate(() =>
     window.__rendererFaultPanel.getWorkspaceSnapshot().cameras.three,
