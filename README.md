@@ -80,14 +80,15 @@ release can't always read newer data.
 
 ## Use it
 
-Open **Matic Map** from the sidebar to clean rooms, run a plan or draw a custom
-area. Use Home Assistant automations to decide when plans run.
+Open **Matic Map** from the sidebar. **Home** cleans rooms, **Plans** holds your
+plans and custom areas, and **Activity** shows past cleans, photos and saved
+maps. Use Home Assistant automations to decide when plans run.
 
 | I want to… | Read |
 | --- | --- |
 | Build plans, choose the order and decide how Stop behaves | [Cleaning and plans](docs/cleaning.md) |
 | Mop or deep-clean a room every few cleans | [Room schedules](docs/room-schedules.md) |
-| Find my way around the map, its layers and saved maps | [Matic Map](docs/map.md) |
+| Find my way around Home, Plans and Activity, the map and its layers | [Matic Map](docs/map.md) |
 | Clean when I leave, or when another device says so | [Automations and blueprints](docs/automation.md) |
 | Build a dashboard | [Entities](docs/entities.md) |
 | See everything else | [All guides](docs/README.md) |

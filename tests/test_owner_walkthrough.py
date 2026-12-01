@@ -19,9 +19,10 @@ def _quoted_list(name: str) -> set[str]:
     return set(re.findall(r'"([^"]+)"', match.group(1)))
 
 
-def test_matrix_is_thirteen_journeys_by_nine_setups() -> None:
-    # UX9 appended R12 (Your areas) and R13 (Home shortcuts); earlier IDs stay.
-    assert [row["id"] for row in CELLS["rows"]] == [f"R{n:02}" for n in range(1, 14)]
+def test_matrix_is_fourteen_journeys_by_nine_setups() -> None:
+    # UX9 appended R12 (Your areas) and R13 (Home shortcuts), and the spaces
+    # redesign R14 (Home, Plans, Activity and robot settings); earlier IDs stay.
+    assert [row["id"] for row in CELLS["rows"]] == [f"R{n:02}" for n in range(1, 15)]
     assert [col["id"] for col in CELLS["columns"]] == [f"C{n:02}" for n in range(1, 10)]
 
 

@@ -32,9 +32,9 @@
     },
     {
       "id": "R06",
-      "journey": "Map history",
+      "journey": "Saved maps",
       "steps": ["history", "history-floors"],
-      "check": "Saved maps are dated, show no robot and never start anything; leaving one returns the live map"
+      "check": "Saved maps, from Activity, are dated, show no robot and never start anything; leaving one returns the live map"
     },
     {
       "id": "R07",
@@ -77,6 +77,12 @@
       "journey": "Home shortcuts",
       "steps": ["home-shortcuts", "home-shortcut-areas", "home-plan-due-full", "home-unpinned", "home-shortcut-blocked", "home-shortcut-running", "home-pins-error", "plan-saved-intelligent"],
       "check": "One tap runs a pinned plan or area; a plan with custom areas counts them; a held one says why; no separate Open button; Show on home pins and unpins"
+    },
+    {
+      "id": "R14",
+      "journey": "Home, Plans, Activity and robot settings",
+      "steps": ["ready", "plans", "plans-empty", "runs", "runs-empty", "robot", "robot-from-plans", "robot-robots", "robot-unavailable"],
+      "check": "Each tab opens its space's root; Plans ends with Custom areas even with no plans; robot settings open from the robot's name, keep the tab they came from and name it in Back; the Robot choice shows only with a second robot or when the selected one is gone, which also hides the tabs"
     }
   ],
   "columns": [
