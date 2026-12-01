@@ -377,9 +377,28 @@ test("a shared deletion whose write module fails to load keeps the schedule and 
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   const { dialog } = await openSharedDeleteDialog(page, panel);
+  // The alert region speaks inside the open dialog and is inserted empty when
+  // the dialog goes, so record each new text an alert region takes.
+  await page.evaluate(() => {
+    const shell = document.querySelector(window.__panelFixture.panelTag).shadowRoot.querySelector("matic-map-shell-v4");
+    const last = new WeakMap();
+    window.__spoken = [];
+    new MutationObserver(() => {
+      for (const region of shell.shadowRoot.querySelectorAll('[role="alert"][aria-atomic]')) {
+        const text = region.textContent.trim();
+        if (text && text !== last.get(region)) window.__spoken.push(text);
+        last.set(region, text);
+      }
+    }).observe(shell.shadowRoot, { subtree: true, childList: true, characterData: true });
+  });
   await dialog.getByRole("button", { name: "Delete shared schedule", exact: true }).click();
-  // The live region speaks it once, in the dialog, and is inserted empty when the dialog goes, so read the toast.
-  await expect(panel.getByRole("region", { name: "Notifications" })).toContainText("The shared schedule wasn't deleted; reload plans, then try again.");
+  const failed = "The shared schedule wasn't deleted; reload plans, then try again.";
+  await expect(panel.getByRole("region", { name: "Notifications" })).toContainText(failed);
+  await expect.poll(() => page.evaluate(() => window.__spoken), "announced").toEqual([failed]);
+  // Closing the dialog moves the region; it must not say the failure again.
+  await expect(dialog).toHaveCount(0);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => window.__spoken), "announced once").toEqual([failed]);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   expect(await panel.evaluate(element => {
     const state = element.getWorkspaceSnapshot();

@@ -5530,7 +5530,10 @@ test.describe("Map Studio v0.4 foundation", () => {
       expect(rooms).toBe(3);
       const settings = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
       await expect(settings.getByText(line, { exact: true })).toBeVisible();
-      await expect(gallery.getByRole("button", { name: /^Settings for / }).nth(1).getByText(/^Vacuum · /)).toHaveCount(1);
+      // The second room has no schedule of its own: it keeps its mode line and shows no schedule line.
+      const second = gallery.getByRole("button", { name: /^Settings for / }).nth(1);
+      await expect(second.getByText(/^Vacuum · /)).toHaveCount(1);
+      await expect(second.getByText(line, { exact: true })).toHaveCount(0);
     });
   }
 
@@ -11049,6 +11052,11 @@ test.describe("Map Studio resolved theme colours", () => {
     const saved = gallery.getByRole("radiogroup", { name: "Cleaning order" }).locator('[aria-checked="true"]');
     // A checked segment is the raised card on the sunken track, not an outlined button.
     await expect.poll(() => style(saved, "boxShadow"), "checked order").not.toBe("none");
+    // Its keyboard focus ring is the indicator (a Tab first makes it :focus-visible).
+    await page.keyboard.press("Tab");
+    await saved.focus();
+    await expect.poll(async () => [await style(saved, "outlineStyle"), await style(saved, "outlineColor")], "focused order")
+      .toEqual(["solid", indicator]);
 
     // The Room names switch row sits in the phone's Map options menu.
     await page.setViewportSize({ width: 390, height: 844 });
