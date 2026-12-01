@@ -15,10 +15,12 @@ export interface WorkflowLoads {
 
 /**
  * Loads what a workflow shows. Opening it reads it all again; entering it any
- * other way (Back, a space, a run) reads only what was never read.
+ * other way (Back, a space, a run) reads what was never read or failed. Only
+ * entering retries, so a failing backend is never read in a loop.
  */
 const loadWorkflow = async (workflow: Workflow, state: WorkspaceState, loads: WorkflowLoads, refresh: boolean): Promise<void> => {
-  const wanted = (read: "history" | "runs" | "plans" | "areas") => refresh || state.resources[read].status === "idle";
+  const wanted = (read: "history" | "runs" | "plans" | "areas") =>
+    refresh || state.resources[read].status === "idle" || state.resources[read].status === "error";
   if (WRITING_WORKFLOWS.includes(workflow)) void loads.writes();
   if (workflow === "history" && wanted("history")) await loads.history();
   if (workflow === "runs" && wanted("runs")) await loads.runs();
@@ -52,10 +54,13 @@ export class WorkflowEntry {
     const seen = this.#seen;
     this.#seen = state;
     if (!seen) return;
-    const returning = seen.workflow === "history" && state.workflow !== "history" && seen.generation === state.generation
-      && (seen.dataMode === "history" || seen.comparisonActive) ? this.#returning = this.#returnLive(seen.comparisonActive) : null;
-    // The live reload resets the reads, so a workflow entered with it loads after it.
-    if (seen.workflow !== state.workflow && !this.#opening) void (returning ?? Promise.resolve()).then(async () => {
+    if (seen.workflow === "history" && state.workflow !== "history" && seen.generation === state.generation
+      && (seen.dataMode === "history" || seen.comparisonActive)) {
+      const returning: Promise<void> = this.#returnLive(seen.comparisonActive).catch(() => undefined)
+        .finally(() => { if (this.#returning === returning) this.#returning = null; });
+      this.#returning = returning;
+    }
+    if (seen.workflow !== state.workflow && !this.#opening) void this.#afterReturn().then(async () => {
       const now = this.#store.value;
       if (now.workflow === state.workflow) await loadWorkflow(now.workflow, now, this.#loads, false);
     });
@@ -63,14 +68,21 @@ export class WorkflowEntry {
 
   /** Opens a workflow and reads everything it shows again (EffectController.openWorkflow). */
   async open(workflow: Workflow): Promise<void> {
-    const returning = this.#returning;
     this.#opening = true;
     try {
       this.#store.dispatch({ type: "open-workflow", workflow });
     } finally {
       this.#opening = false;
     }
-    if (this.#returning !== returning) await this.#returning;
+    if (this.#returning) await this.#afterReturn();
     await loadWorkflow(workflow, this.#store.value, this.#loads, true);
+  }
+
+  /**
+   * Waits for a live reload still running, whichever entry started it: its
+   * catalog admission aborts the reads in flight, so reads start after it.
+   */
+  async #afterReturn(): Promise<void> {
+    while (this.#returning) await this.#returning;
   }
 }

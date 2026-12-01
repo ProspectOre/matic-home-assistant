@@ -60,3 +60,26 @@ test("open-space loads Activity at its root and restores Plans at Your areas wit
   await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "New area" })).toBeVisible();
 });
+
+test("a screen entered while leaving a saved map still reloads the live map reads its cleans after it", async ({ page }) => {
+  const panel = await mount(page);
+  await panel.getByRole("button", { name: /^Map history Browse earlier floor maps\./ }).click();
+  const saved = await panel.evaluate((element) =>
+    element.getWorkspaceSnapshot().resources.history.value.floors.find((floor) => !floor.active).id);
+  await emit(panel, { type: "set-floor", floorId: saved });
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().dataMode)).toBe("history");
+  // Hold the live reload's catalog read, and every runs read.
+  await page.evaluate(() => { window.__holdRuns = true; window.__panelFixture.deferNextCatalog(); });
+  await emit(panel, { type: "open-space", space: "home" });
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
+  // Activity's place is still Map history, so a run link is the way into Cleaning history.
+  await emit(panel, { type: "open-run", runId: "run-1" });
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs" });
+  // The catalog admission aborts reads in flight; the cleans are read after it.
+  await page.evaluate(() => window.__panelFixture.releaseCatalog());
+  await expect.poll(() => page.evaluate(() => window.__heldRuns?.length ?? 0)).toBeGreaterThan(0);
+  await page.evaluate(() => { window.__holdRuns = false; window.__heldRuns.splice(0).forEach((release) => release()); });
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
+  await expect(panel.getByText(EMPTY, { exact: true })).toBeVisible();
+  await expect(panel.getByText(LOADING, { exact: true })).toHaveCount(0);
+});
