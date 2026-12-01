@@ -250,7 +250,7 @@ export const shellStyles = [tokens, base, controls, css`
       transition: block-size var(--ms-d2) var(--ms-ease-out);
       will-change: transform;
     }
-    .narrow .mobile-sheet[data-detent="half"] { block-size: min(48%, 26rem); }
+    .narrow .mobile-sheet[data-detent="half"] { block-size: min(51%, 26rem); }
     .narrow .mobile-sheet[data-detent="full"] { block-size: min(92%, calc(100% - 9rem)); }
     .narrow .mobile-sheet.dragging,
     .narrow .mobile-sheet.instant { transition: none; }

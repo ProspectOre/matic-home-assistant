@@ -1356,6 +1356,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("Run numbers Saved order and marks each part break", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-ordered" });
+    await settleWorkspace(gallery);
     await expect(runList(gallery).getByRole("listitem")).toHaveText(["1 Office Vacuum · Optimal", "2 Kitchen Vacuum · Optimal", "3 Living room Vacuum · Optimal"]);
     await expect(gallery.getByText("Smart Order cleans the rooms and areas that have waited longest first, checking again each time.")).toHaveCount(0);
 
