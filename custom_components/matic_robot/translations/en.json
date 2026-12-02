@@ -119,7 +119,7 @@
     "v4_how_to_move": "How to move the map",
     "v4_keyboard": "Keyboard",
     "v4_keyboard_draw_help": "Focus the map, use arrow keys to aim, then Enter to paint or erase at the crosshair. D selects Paint; E selects Erase.",
-    "v4_keyboard_help": "WASD to move · Q/E or arrows to orbit · +/− to zoom · 0 to fit",
+    "v4_keyboard_help": "WASD or arrows to move · Shift+arrows to orbit · +/− to zoom · 0 to fit",
     "v4_keyboard_top_help": "WASD or arrows to move · +/− to zoom · 0 to fit",
     "v4_keep_area_editing": "Keep editing",
     "v4_last_map_read_only": "Last known map · read only",

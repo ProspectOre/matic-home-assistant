@@ -5394,7 +5394,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(panel).toHaveAttribute("aria-modal", "false");
     await expect(panel).toContainText("Scroll to move the map · pinch to zoom · twist to rotate");
     await expect(panel).toContainText("right-drag or Shift-drag to rotate");
-    await expect(panel).toContainText("WASD to move · Q/E or arrows to orbit");
+    await expect(panel).toContainText("WASD or arrows to move · Shift+arrows to orbit");
     await expect(gallery.getByRole("complementary")).toHaveCount(1);
     const close = panel.getByRole("button", { name: "Close" });
     await expect(close).toBeFocused();
@@ -5402,6 +5402,22 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(panel).toHaveCount(0);
     await expect(help).toBeFocused();
     await expect(help).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("arrows pan in 3D and Shift+arrows orbit", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "ready" });
+    await gallery.getByRole("radio", { name: "3D", exact: true }).click();
+    const map = gallery.locator(".map-root");
+    await map.focus();
+    const before = (await snapshot(page)).cameras.three;
+    await page.keyboard.press("ArrowRight");
+    const panned = (await snapshot(page)).cameras.three;
+    expect(Math.hypot(panned.targetX - before.targetX, panned.targetZ - before.targetZ)).toBeGreaterThan(0.01);
+    expect(panned.yaw).toBeCloseTo(before.yaw, 4);
+    await page.keyboard.press("Shift+ArrowRight");
+    const orbited = (await snapshot(page)).cameras.three;
+    expect(orbited.yaw).not.toBeCloseTo(panned.yaw, 4);
+    expect(Math.hypot(orbited.targetX - panned.targetX, orbited.targetZ - panned.targetZ)).toBeLessThan(0.001);
   });
 
   test("keeps workflow navigation and Stop together in the inspector", async ({ page }) => {

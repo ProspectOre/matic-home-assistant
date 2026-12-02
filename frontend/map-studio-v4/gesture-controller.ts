@@ -677,7 +677,7 @@ export class GestureController {
     else if (key === "d" && state.workflow === "draw" && this.#callbacks.drawReady()) this.#dispatch({ type: "set-draw-tool", tool: "paint" });
     else if (key === "e" && state.workflow === "draw" && this.#callbacks.drawReady()) this.#dispatch({ type: "set-draw-tool", tool: "erase" });
     else if (["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(key)) {
-      if (topView(state) === "three" && !event.shiftKey) {
+      if (topView(state) === "three" && event.shiftKey) {
         const horizontal = key === "arrowleft" ? -24 : key === "arrowright" ? 24 : 0;
         const vertical = key === "arrowup" ? -20 : key === "arrowdown" ? 20 : 0;
         this.#renderer.orbitBy(horizontal, vertical);
