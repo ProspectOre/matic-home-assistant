@@ -26,7 +26,7 @@ from custom_components.matic_robot.const import (
     CONF_HERMES_CREDENTIAL,
     CONF_PAIRING_METHOD,
 )
-from tests.test_bluetooth_pairing import (
+from tests.bluetooth_pairing_fakes import (
     TARGET_PATH,
     TEST_ADDRESS,
     _candidate,
