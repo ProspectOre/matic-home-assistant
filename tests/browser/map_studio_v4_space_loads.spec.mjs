@@ -8,7 +8,7 @@ import { openCustomAreas } from "./map_studio_v4_space_nav.mjs";
 // or an intent enters a place without its root, so these open them directly.
 
 const LOADING = "Loading cleaning history…";
-const EMPTY = "Your cleans appear here after the first one.";
+const activityTimeline = (panel) => panel.getByRole("region", { name: "Activity timeline" });
 
 const mount = async (page, options = {}) => {
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", ...options });
@@ -28,13 +28,13 @@ const snapshot = (panel) => panel.evaluate((element) => {
 const emit = (panel, detail) => panel.locator("matic-map-canvas-v4").evaluate((element, intent) =>
   element.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: intent, bubbles: true, composed: true })), detail);
 
-test("Back from Map history shows Activity with its cleans, not a loading line", async ({ page }) => {
+test("Back from Map history shows the loaded Activity timeline, not a loading line", async ({ page }) => {
   const panel = await mount(page);
   await emit(panel, { type: "open-workflow", workflow: "history" });
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "history", runs: "idle" });
   await page.keyboard.press("Escape");
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
-  await expect(panel.getByText(EMPTY, { exact: true })).toBeVisible();
+  await expect(activityTimeline(panel)).toBeVisible();
   await expect(panel.getByText(LOADING, { exact: true })).toHaveCount(0);
 });
 
@@ -55,7 +55,7 @@ test("open-space loads Activity at its root and restores Plans at Your areas wit
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "areas", runs: "idle" });
   await emit(panel, { type: "open-space", space: "activity" });
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
-  await expect(panel.getByText(EMPTY, { exact: true })).toBeVisible();
+  await expect(activityTimeline(panel)).toBeVisible();
   await expect(panel.getByText(LOADING, { exact: true })).toHaveCount(0);
   await emit(panel, { type: "open-space", space: "plans" });
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "areas", areas: "ready" });
@@ -63,7 +63,7 @@ test("open-space loads Activity at its root and restores Plans at Your areas wit
   await expect(panel.getByRole("button", { name: "New area" })).toBeVisible();
 });
 
-test("a screen entered while leaving a saved map still reloads the live map reads its cleans after it", async ({ page }) => {
+test("a screen entered while leaving a saved map reloads the live map and Activity", async ({ page }) => {
   const panel = await mount(page);
   await emit(panel, { type: "open-workflow", workflow: "history" });
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.history.status)).toBe("ready");
@@ -83,6 +83,6 @@ test("a screen entered while leaving a saved map still reloads the live map read
   await expect.poll(() => page.evaluate(() => window.__heldRuns?.length ?? 0)).toBeGreaterThan(0);
   await page.evaluate(() => { window.__holdRuns = false; window.__heldRuns.splice(0).forEach((release) => release()); });
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
-  await expect(panel.getByText(EMPTY, { exact: true })).toBeVisible();
+  await expect(activityTimeline(panel)).toBeVisible();
   await expect(panel.getByText(LOADING, { exact: true })).toHaveCount(0);
 });
