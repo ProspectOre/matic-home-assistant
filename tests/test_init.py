@@ -144,6 +144,7 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         assert await async_setup(hass, {}) is True
 
     hass.http.async_register_static_paths.assert_awaited_once()
+    from custom_components.matic_robot.area_views import MaticAreaReviewView
     from custom_components.matic_robot.slam_history_view import (
         MaticSlamHistoryCurrentView,
     )
@@ -170,6 +171,10 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
     assert hass.data[DATA_RUN_THUMBNAIL_VIEW] in {
         call.args[0] for call in hass.http.register_view.call_args_list
     }
+    assert MaticAreaReviewView in {
+        call.args[0] for call in hass.http.register_view.call_args_list
+    }
+    assert MaticAreaReviewView.url == "/api/matic_robot/areas/{entry_id}/review"
     registered_paths = {
         config.url_path
         for config in hass.http.async_register_static_paths.await_args.args[0]
