@@ -92,6 +92,7 @@ export const syntheticScene = (): SceneModel => {
         center: room.center,
       })),
       roomIdentityAvailable: true,
+      roomInventoryComplete: true,
     },
   };
 };
