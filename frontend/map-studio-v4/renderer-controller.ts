@@ -1,70 +1,23 @@
 import { PERSPECTIVE_FIELD_OF_VIEW } from "./renderer-math";
-import { liveCameraKey, mapCameraIdentity } from "./camera-preferences";
+import { liveCameraKey } from "./camera-preferences";
 import type { AreaCircle, PoseModel, SceneModel } from "./backend-contracts";
-import type { CameraPreference, CoordinateEditCapture, MapQuality, MapView, WorkspaceState } from "./contracts";
+import type { CameraPreference, CoordinateEditCapture, MapView, WorkspaceState } from "./contracts";
 import type { RoomIdentityResult } from "./spatial-identity";
 import type { PoseMotion } from "./pose-motion";
 import { canShowExactPose, forcesTop, savedMapPosition, topView } from "./state";
 import { FrameGovernor } from "./frame-governor";
 import type { CanvasPalette } from "./theme-probe";
-import { RendererCamera, angle, type CameraOrigin, type CameraState, type MapPoint } from "./renderer-camera";
+import { RendererCamera, angle, type CameraState, type MapPoint } from "./renderer-camera";
 import { RendererGl, advanceUpload, samePointLayout, validDeltaBlocks, type GpuUpload } from "./renderer-gl";
 import { containsMapPoint, roomAt, roomCandidatesAt } from "./renderer-hit-test";
-import { RendererModules, type ModuleCallbacks } from "./renderer-modules";
-import { FallbackRaster, RendererOverlay, layersNeeded, roomColours } from "./renderer-overlays";
-
+import { RendererModules } from "./renderer-modules";
+import { layersNeeded, roomColours } from "./renderer-overlays";
+import { AUTO_TOUCH_CANVAS_PIXELS, AUTO_TOUCH_POINT_LIMIT, qualityScale, SAVED_MAP_SATURATION, sceneContext,
+  type RendererCallbacks, type RendererDiagnostics } from "./renderer-controller-core";
 export type { CameraState, MapPoint } from "./renderer-camera";
 export type { RendererModuleName, RendererModuleStatus } from "./renderer-modules";
-export type RendererSurfaceDetail = "limited" | "sampled" | null;
-
-export interface RendererDiagnostics {
-  readonly mode: "webgl2" | "canvas2d" | "unavailable";
-  readonly contextGeneration: number;
-  readonly sceneRevision: number | null;
-  readonly sourcePoints: number;
-  readonly renderedPoints: number;
-  readonly frameMs: number;
-  readonly detailScale: number;
-  readonly cameraDistance: number;
-  readonly fitDistance: number;
-  readonly fitActive: boolean;
-  readonly topPixelsPerMeter: number;
-}
-
-interface RendererCallbacks extends ModuleCallbacks {
-  readonly onCamera?: (
-    camera: CameraState,
-    zoomPercent: number,
-    origin?: CameraOrigin,
-  ) => void;
-  readonly onCameraPreferences?: (
-    cameras: Readonly<Partial<Record<MapView, CameraPreference>>>,
-  ) => void;
-  readonly onViewport?: () => void;
-  readonly onProblem?: (problem: string) => void;
-  readonly onMode?: (mode: RendererDiagnostics["mode"]) => void;
-  readonly onSurfaceDetail?: (detail: RendererSurfaceDetail) => void;
-}
-
-const qualityScale = (quality: MapQuality): number =>
-  quality === "efficient" ? .35 : quality === "balanced" ? .65 : 1;
-
 export { topView } from "./state";
-
-const sceneContext = (state: WorkspaceState): string => {
-  return `${state.dataMode}|${state.selection.entryId ?? "none"}|${state.selection.floorId}`
-    + `|${state.selection.historyId ?? "none"}|${mapCameraIdentity(state)}`;
-};
-
-// Touch-device qualification showed GPU/presentation delay despite short
-// JavaScript frames. Auto bounds the point workload and, because fill cost
-// grows with device pixels (150% zoom on a tablet: touch-to-present p95 86 ms
-// at full density, 74 ms within this budget), each canvas's backing store.
-const AUTO_TOUCH_POINT_LIMIT = 350_000;
-const AUTO_TOUCH_CANVAS_PIXELS = 1_100_000;
-// A saved map's photo is faded so it is not taken for the live map. Room
-// colors and the shapes over it keep their colour.
-const SAVED_MAP_SATURATION = 0.35;
+export type { RendererDiagnostics, RendererSurfaceDetail } from "./renderer-controller-core";
 
 export class RendererController {
   readonly #sceneCanvas: HTMLCanvasElement;
@@ -73,8 +26,18 @@ export class RendererController {
   readonly #points = new RendererGl();
   readonly #view: RendererCamera;
   readonly #modules: RendererModules;
-  readonly #raster: FallbackRaster;
-  readonly #overlay: RendererOverlay;
+  #raster: import("./renderer-fallback").FallbackRaster | null = null;
+  #fallbackLoad: Promise<void> | null = null;
+  #overlay: import("./renderer-overlay-view").RendererOverlay | null = null;
+  #overlayLoad: Promise<void> | null = null;
+  #palette: CanvasPalette = {
+    accent: [6, 120, 206], onAccent: [255, 255, 255], text: [38, 50, 56],
+    quiet: [75, 92, 105], plate: [250, 252, 253], roomFill: [231, 238, 242], forced: false,
+  };
+  #circlePreview: { readonly circles: readonly AreaCircle[]; readonly capture: CoordinateEditCapture } | null = null;
+  #lastSeenLabel = "Last seen during last clean";
+  #cursor: MapPoint | null = null;
+  #marker: MapPoint | null = null;
   /** The latest state, with the robot where the pose motion draws it. */
   #state: WorkspaceState | null = null;
   #stored: WorkspaceState | null = null;
@@ -130,21 +93,6 @@ export class RendererController {
       onCameraPreferences: callbacks.onCameraPreferences,
     });
     this.#modules = new RendererModules(callbacks, { disposed: () => this.#disposed, requestRender });
-    this.#raster = new FallbackRaster(this.#view, {
-      scene: () => this.#scene,
-      active: () => !this.#disposed && this.#state?.pageActive === true && this.#mode === "canvas2d",
-      rendered: (points) => { this.#renderedPoints = points; },
-      requestRender,
-    });
-    this.#overlay = new RendererOverlay(overlayCanvas, this.#view, this.#modules, this.#raster, {
-      scene: () => this.#scene,
-      state: () => this.#state,
-      fallback: () => this.#mode === "canvas2d",
-      robotInScene: () => this.#robot() !== null,
-      pixelRatio: () => this.#pixelRatio(),
-      requestRender: (scene) => this.requestRender(scene),
-      scheduleLayers: () => this.#scheduleLayers(),
-    });
     this.#sceneCanvas.addEventListener("webglcontextlost", this.#contextLost);
     this.#sceneCanvas.addEventListener("webglcontextrestored", this.#contextRestored);
     this.#initWebGl();
@@ -181,23 +129,28 @@ export class RendererController {
   }
 
   setCirclePreview(circles: readonly AreaCircle[] | null, capture?: CoordinateEditCapture): void {
-    this.#overlay.setCirclePreview(circles, capture);
+    this.#circlePreview = circles && capture ? { circles, capture } : null;
+    this.#overlay?.setCirclePreview(circles, capture);
   }
 
   setPalette(palette: CanvasPalette): void {
-    this.#overlay.setPalette(palette);
+    this.#palette = palette;
+    this.#overlay?.setPalette(palette);
   }
 
   setLastSeenLabel(label: string): void {
-    this.#overlay.setLastSeenLabel(label);
+    this.#lastSeenLabel = label;
+    this.#overlay?.setLastSeenLabel(label);
   }
 
   setCursor(point: MapPoint | null): void {
-    this.#overlay.setCursor(point);
+    this.#cursor = point;
+    this.#overlay?.setCursor(point);
   }
 
   setInspectMarker(point: MapPoint | null): void {
-    this.#overlay.setMarker(point);
+    this.#marker = point;
+    this.#overlay?.setMarker(point);
   }
 
   mapToScreen(point: MapPoint): MapPoint | null {
@@ -269,7 +222,7 @@ export class RendererController {
     const ownerChanged = Boolean(previous && (state.owner?.userKey !== previous.owner?.userKey
       || state.selection.entryId !== previous.selection.entryId));
     const cameraContextChanged = !holdingScene && context !== this.#sceneContext;
-    if (cameraContextChanged || (previous && topView(previous) !== view)) this.#overlay.clearLabels();
+    if (cameraContextChanged || (previous && topView(previous) !== view)) this.#overlay?.clearLabels();
     const liveKey = liveCameraKey(state);
     const liveCameraChanged = liveKey !== null && liveKey !== liveCameraKey(previous);
     this.#admittedScene = scene;
@@ -280,7 +233,7 @@ export class RendererController {
       if (scene === null || context !== this.#sceneContext || ownerChanged) this.#clearSceneOwnership();
       else {
         this.#cancelGpuUpload(true);
-        this.#raster.cancel();
+        this.#raster?.cancel();
       }
     } else if (scene !== null && context !== null) {
       // A held scene keeps its admitted context. Let its upload finish (or
@@ -492,14 +445,14 @@ export class RendererController {
 
   #clearSceneOwnership(): void {
     this.#cancelGpuUpload(true);
-    this.#raster.cancel();
+    this.#raster?.cancel();
     this.#points.deleteFrontBuffer();
     this.#points.deleteStagingBuffer();
     this.#scene = null;
     this.#sceneContext = null;
     this.#renderedPoints = 0;
     this.#points.initializedPoints = 0;
-    this.#overlay.clearLabels();
+    this.#overlay?.clearLabels();
     this.#surfaceGeometry?.clearDetail();
   }
 
@@ -573,7 +526,7 @@ export class RendererController {
     rebasePreferences = false,
     preferenceView: MapView | null = null,
   ): Partial<Record<MapView, CameraPreference>> | null {
-    this.#raster.cancel();
+    this.#raster?.cancel();
     if (!scene) {
       this.#renderedPoints = 0;
       this.#points.initializedPoints = 0;
@@ -674,13 +627,61 @@ export class RendererController {
       && (upload.staging ? this.#points.stagingBuffer === upload.buffer : this.#points.buffer === upload.buffer);
   }
 
+  #loadOverlay(): void {
+    if (this.#overlay || this.#overlayLoad || this.#disposed) return;
+    this.#overlayLoad = import("./renderer-overlay-view").then(({ RendererOverlay }) => {
+      if (this.#disposed) return;
+      this.#overlay = new RendererOverlay(this.#overlayCanvas, this.#view, this.#modules, {
+        scene: () => this.#scene,
+        state: () => this.#state,
+        fallback: () => this.#mode === "canvas2d",
+        fallbackCanvas: () => this.#raster?.canvas ?? null,
+        robotInScene: () => this.#robot() !== null,
+        pixelRatio: () => this.#pixelRatio(),
+        requestRender: (scene) => this.requestRender(scene),
+        scheduleLayers: () => this.#scheduleLayers(),
+      });
+      this.#overlay.setPalette(this.#palette);
+      this.#overlay.setLastSeenLabel(this.#lastSeenLabel);
+      this.#overlay.setCursor(this.#cursor);
+      this.#overlay.setMarker(this.#marker);
+      this.#overlay.setCirclePreview(this.#circlePreview?.circles ?? null, this.#circlePreview?.capture);
+      this.requestRender();
+    }).catch(() => {
+      this.#overlayLoad = null;
+    });
+  }
+
   #initFallback(): void {
-    this.#raster.cancel();
+    this.#raster?.cancel();
     this.#setMode("canvas2d");
-    if (!this.#raster.init()) {
-      this.#setMode("unavailable");
-      this.#callbacks.onProblem?.("renderer-unavailable");
+    if (this.#raster) {
+      if (!this.#raster.init()) this.#fallbackUnavailable();
+      else this.requestRender();
+      return;
     }
+    if (this.#fallbackLoad) return;
+    this.#fallbackLoad = import("./renderer-fallback").then(({ FallbackRaster }) => {
+      this.#fallbackLoad = null;
+      if (this.#disposed || this.#mode !== "canvas2d") return;
+      const raster = new FallbackRaster(this.#view, {
+        scene: () => this.#scene,
+        active: () => !this.#disposed && this.#state?.pageActive === true && this.#mode === "canvas2d",
+        rendered: (points) => { this.#renderedPoints = points; },
+        requestRender: () => this.requestRender(),
+      });
+      this.#raster = raster;
+      if (!raster.init()) this.#fallbackUnavailable();
+      else this.requestRender();
+    }).catch(() => {
+      this.#fallbackLoad = null;
+      if (!this.#disposed && this.#mode === "canvas2d") this.#fallbackUnavailable();
+    });
+  }
+
+  #fallbackUnavailable(): void {
+    this.#setMode("unavailable");
+    this.#callbacks.onProblem?.("renderer-unavailable");
   }
 
   #setMode(mode: RendererDiagnostics["mode"]): void {
@@ -768,10 +769,11 @@ export class RendererController {
     const matrix = this.#view.cameraMatrix(this.#view.current, this.#view.matrix);
     const moved = scene && matrix.some((value, index) => value !== this.#drawnMatrix[index]);
     if (moved) this.#drawnMatrix.set(matrix);
+    if (this.#scene && this.#state?.pageActive) this.#loadOverlay();
     const geometry = this.#overlayGeometry();
     if (scene && this.#mode === "webgl2") this.#renderWebGl(geometry);
     else if (scene) this.#renderFallback(geometry);
-    if (overlay) this.#overlay.render(geometry);
+    if (overlay) this.#overlay?.render(geometry);
     return moved;
   }
 
@@ -787,7 +789,7 @@ export class RendererController {
         this.#geometry = new layers.OverlayGeometry(null);
       }
     }
-    this.#geometry.update(this.#scene, this.#state, this.#overlay.palette);
+    this.#geometry.update(this.#scene, this.#state, this.#palette);
     return this.#geometry;
   }
 
@@ -808,7 +810,7 @@ export class RendererController {
     if (robot && world && typeof pose?.heading === "number") {
       robot.draw(this.#view.matrix, world[0], world[1], pose.heading,
         this.#view.viewport.height / (2 * (camera.orthographic ? camera.distance : Math.tan(PERSPECTIVE_FIELD_OF_VIEW / 2))),
-        this.#overlay.palette.accent);
+        this.#palette.accent);
     }
   }
 
@@ -820,7 +822,7 @@ export class RendererController {
   #robot(): import("./robot-model").RobotMesh | null {
     const gl = this.#points.gl;
     const module = this.#modules.robot;
-    if (this.#mode !== "webgl2" || !gl || !module || this.#overlay.palette.forced) return null;
+    if (this.#mode !== "webgl2" || !gl || !module || this.#palette.forced) return null;
     if (this.#robotMesh === undefined) {
       try {
         this.#robotMesh = new module.RobotMesh(gl);
@@ -881,11 +883,11 @@ export class RendererController {
   #renderFallback(geometry: import("./overlay-geometry").OverlayGeometry | null): void {
     const scene = this.#scene;
     if (this.#mode !== "canvas2d" || !scene || (geometry && roomColours(this.#state))) {
-      this.#raster.cancel();
+      this.#raster?.cancel();
       this.#renderedPoints = 0;
       return;
     }
-    this.#raster.update(scene);
+    this.#raster?.update(scene);
   }
 
   #setSurfaceNeeded(needed: boolean, supported = true): void {
@@ -928,7 +930,7 @@ export class RendererController {
   readonly #contextRestored = (): void => {
     const previousScene = this.#scene;
     const previousContext = this.#sceneContext;
-    this.#raster.cancel();
+    this.#raster?.cancel();
     this.#releaseWebGl();
     this.#initWebGl();
     const scene = this.#admittedScene;
@@ -988,8 +990,8 @@ export class RendererController {
     this.#cameraFollow?.dispose();
     if (this.#layersFrame !== null) window.cancelAnimationFrame(this.#layersFrame);
     this.#releaseWebGl();
-    this.#raster.dispose();
-    this.#overlay.dispose();
+    this.#raster?.dispose();
+    this.#overlay?.dispose();
     this.#scene = null;
     this.#state = this.#stored = null;
     this.#admittedScene = null;

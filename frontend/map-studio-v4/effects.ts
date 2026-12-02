@@ -54,6 +54,7 @@ import { scheduleAfterMapAdmission } from "./map-admission-gate";
 import { PageLifecycle } from "./page-lifecycle";
 import { WorkspaceSynchronizer } from "./workspace-synchronizer";
 import { RobotMotionController } from "./robot-motion-controller";
+import { runSelectedPlan } from "./plan-start";
 import { ResourceRequests } from "./resource-requests";
 import { SpatialResources, needsFloorList } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
@@ -973,6 +974,12 @@ export class EffectController {
   async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction, settled?: SaveSettled): Promise<void> {
     const id = typeof idOrAction === "string" ? idOrAction : idOrAction.id;
     if (this.#accessDenied && id !== "recheck-status") return;
+    if (id === "run-plan") {
+      await runSelectedPlan(this.#store, this.#requests, () => this.#plansEffects(),
+        () => !this.#disposed && !this.#accessDenied,
+        (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
+      return;
+    }
     switch (id) {
       case "toggle-deep-mop":
         await this.#write("setting-mutation", deepMopFailedNotice, (writes, context) => writes.setDeepMop(context));
@@ -1027,11 +1034,6 @@ export class EffectController {
         return;
       case "repeat-clean":
         await this.#motion.dispatch("vacuum", "send_command", { command: "redo_last_clean" });
-        return;
-      case "run-plan":
-        // Plans' effects hold the preflight; a plan only runs once its plans were read through them.
-        await (this.#plansLoaded ?? await this.#plansEffects())?.runPlan(() => this.#catalogWritesModule(),
-          (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
         return;
       case "clean-rooms": {
         await cleanAdmittedRooms(this.#store, {

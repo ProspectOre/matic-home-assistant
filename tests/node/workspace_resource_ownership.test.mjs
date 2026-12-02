@@ -661,11 +661,11 @@ test("a room-module failure after leaving Rooms is reported on return and explic
 
 let planModuleCode;
 let planGateSequence = 0;
-// `stallPlans` holds the Plans effects chunk forever, on mocked timers.
+// Hold the Plans effects chunk so Run must use the click-time plan snapshot.
 const heldPlanController = async (t, failModule = false, { stallPlans = false } = {}) => {
   const resolveDir = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
   planModuleCode ??= (await build({
-    stdin: { contents: 'export * from "./catalog-writes";', resolveDir, loader: "ts" },
+    stdin: { contents: 'export * from "./plans-effects";', resolveDir, loader: "ts" },
     bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
   })).outputFiles[0].text;
   const gate = deferred();
@@ -673,14 +673,16 @@ const heldPlanController = async (t, failModule = false, { stallPlans = false } 
   globalThis[gateKey] = gate.promise;
   const dataUrl = (code) => `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
   const moduleUrl = dataUrl(`await globalThis[${JSON.stringify(gateKey)}];\n${failModule
-    ? 'throw new Error("simulated catalog module failure");'
+    ? 'throw new Error("simulated Plans effects module failure");'
     : `export * from ${JSON.stringify(dataUrl(planModuleCode))};`}`);
   const result = await build({
     stdin: { contents: 'export { EffectController } from "./effects"; export { WorkspaceStore } from "./state";', resolveDir, loader: "ts" },
     bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
-    plugins: [{ name: "held-catalog-module", setup(compiler) {
-      compiler.onResolve({ filter: /^\.\/catalog-writes$/ }, () => ({ path: moduleUrl, external: true }));
-      if (stallPlans) compiler.onResolve({ filter: /^\.\/plans-effects$/ }, () => ({ path: dataUrl("await new Promise(() => {});"), external: true }));
+    plugins: [{ name: "held-plans-module", setup(compiler) {
+      compiler.onResolve({ filter: /^\.\/plans-effects$/ }, () => ({
+        path: stallPlans ? dataUrl("await new Promise(() => {});") : moduleUrl,
+        external: true,
+      }));
     } }],
   });
   const { EffectController, WorkspaceStore: Store } = await import(dataUrl(result.outputFiles[0].text));
@@ -733,7 +735,7 @@ const waitFor = async (predicate) => {
   assert.ok(predicate(), "expected asynchronous module continuation");
 };
 
-test("a held plan module claims pending immediately and coalesces duplicate Run clicks", async (t) => {
+test("a held Plans effects chunk claims pending immediately and coalesces duplicate Run clicks", async (t) => {
   const f = await heldPlanController(t);
   const first = f.effects.executeAction("run-plan");
   assert.equal(f.store.value.command, "pending");
@@ -749,13 +751,18 @@ test("a held plan module claims pending immediately and coalesces duplicate Run 
   await first;
 });
 
-test("a held plan module cannot start after its workflow, draft, generation or owner is retired", async (t) => {
-  for (const retire of ["leave", "draft", "generation", "dispose"]) await t.test(retire, async (subtest) => {
+test("a held Plans effects chunk cannot start after its captured state is retired", async (t) => {
+  for (const retire of ["leave", "draft", "draft-and-restore", "generation", "owner", "dispose"]) await t.test(retire, async (subtest) => {
     const f = await heldPlanController(subtest);
     const action = f.effects.executeAction("run-plan");
     if (retire === "leave") f.store.replace({ ...f.store.value, workflow: "none" });
-    if (retire === "draft") f.store.replace({ ...f.store.value, planDraft: { ...f.store.value.planDraft, name: "Changed" } });
+    if (retire === "draft" || retire === "draft-and-restore") {
+      const savedDraft = f.store.value.planDraft;
+      f.store.replace({ ...f.store.value, planDraft: { ...savedDraft, name: "Changed" } });
+      if (retire === "draft-and-restore") f.store.replace({ ...f.store.value, planDraft: savedDraft });
+    }
     if (retire === "generation") f.store.replace({ ...f.store.value, generation: f.store.value.generation + 1, command: "idle" });
+    if (retire === "owner") f.store.replace({ ...f.store.value, owner: { ...f.store.value.owner, userKey: "another-owner" }, command: "idle" });
     if (retire === "dispose") f.effects.dispose();
     f.gate.resolve();
     await action;
@@ -787,6 +794,22 @@ test("plan-module failure reports only to the captured workflow", async (t) => {
     assert.equal(f.store.value.notice?.key ?? null, leave ? null : "v4_notice_plan_preview_refresh_failed");
     assert.deepEqual(f.calls, []);
   });
+});
+
+test("editing a plan frees Run immediately and its cancelled check cannot clear a fresh click", async (t) => {
+  const f = await heldPlanController(t);
+  const original = f.store.value.planDraft;
+  const old = f.effects.executeAction("run-plan");
+  f.store.replace({ ...f.store.value, planDraft: { ...original, name: "Edited" } });
+  assert.equal(f.store.value.command, "idle");
+  f.store.replace({ ...f.store.value, planDraft: original });
+  const fresh = f.effects.executeAction("run-plan");
+  f.gate.resolve();
+  await waitFor(() => f.calls.includes("run_selected_plan"));
+  assert.equal(f.planReads(), 1);
+  assert.deepEqual(f.calls, ["run_selected_plan"]);
+  f.service.resolve();
+  await Promise.all([old, fresh]);
 });
 
 test("settling an old managed start cannot release a newer pending write", async (t) => {

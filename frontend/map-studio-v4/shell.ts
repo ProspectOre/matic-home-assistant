@@ -75,6 +75,7 @@ import {
   selectGlobalPrimaryAction,
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
+import type { DialogViewHost } from "./dialog-view";
 import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 
@@ -120,6 +121,9 @@ export class MaticMapShellV4 extends LitElement {
 
   static override styles = shellStyles;
 
+  readonly #dialogView = new LazyChunk(this, () => import("./dialog-view"));
+  #dialogStylesApplied = false;
+
   state: WorkspaceState = initialWorkspaceState();
   backend: MaticBackend | null = null;
   localize?: Localize;
@@ -154,6 +158,18 @@ export class MaticMapShellV4 extends LitElement {
 
   readonly #t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(this.localize, key, fallback, placeholders, this.dates);
+  readonly #dialogHost: DialogViewHost = {
+    t: this.#t,
+    cancel: () => this.#cancelTopLayer(),
+    closed: () => this.#dialogClosed(),
+    keepDraft: () => this.#keepDraft(),
+    dismiss: () => this.#dismissDialog(),
+    saveStarted: (token) => { this.#dialogSave = token; },
+    dispatchAction: (id, settled) => this.#dispatchAction(id, settled),
+    saveSettled: (token, saved) => this.#dialogSaveSettled(token, saved),
+    confirm: (dialog) => this.#confirmDialog(dialog),
+    requestUpdate: () => this.requestUpdate(),
+  };
   // The help popover (map-help.ts, in the views chunk) is the shell's: it
   // opens from the rail "?" and closes from Close, Escape (after the menu)
   // or a change of workflow or Full map. The canvas renders it
@@ -449,12 +465,20 @@ export class MaticMapShellV4 extends LitElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     this.#focusRoomCandidates();
-    // The dialog can render a render after the state that asks for it (its
-    // copy comes from the lazy views); showModal() then focuses its [autofocus].
+    if (this.#dialogView.status === "ready" && !this.#dialogStylesApplied) {
+      const styles = this.#dialogView.value?.dialogStyles;
+      if (styles) {
+        const root = this.renderRoot as ShadowRoot;
+        adoptStyles(root, [...root.adoptedStyleSheets, styles]);
+        this.#dialogStylesApplied = true;
+      }
+    }
+    // Load modal styling with the dialog before showModal makes it visible.
     const modal = this.renderRoot.querySelector("dialog");
-    if (modal && !modal.open) modal.showModal();
-    if (Boolean(modal) !== this.#liveInDialog) {
-      this.#liveInDialog = Boolean(modal);
+    if (modal && !modal.open && this.#dialogStylesApplied) modal.showModal();
+    const liveInDialog = Boolean(modal?.open);
+    if (liveInDialog !== this.#liveInDialog) {
+      this.#liveInDialog = liveInDialog;
       for (const region of ["_polite", "_alert"] as const) if (!this.#announced.has(region)) this[region] = "";
       this.requestUpdate();
     }
@@ -1377,6 +1401,7 @@ export class MaticMapShellV4 extends LitElement {
       confirmLabel: this.#t("v4_discard", "Discard"),
       action: "discard",
     } : state.dialog === null ? undefined : this.#views(state).value?.dialogCopy(state.dialog, state, this.localize);
+    if (dialog && this.#dialogView.status === "idle") this.#dialogView.request();
     // Discard changes? offers the save the primary would make, and holds every
     // button while that save is in flight.
     const busy = discard && (state.command === "pending" || this.#dialogSave !== null);
@@ -1392,7 +1417,8 @@ export class MaticMapShellV4 extends LitElement {
     const precisionOpen = drawReady && state.precisionOpen && state.workflow === "draw";
     // A modal dialog makes everything outside it inert, which would silence
     // the regions, so they render inside the open dialog instead (once).
-    const moving = Boolean(dialog) !== this.#liveInDialog;
+    const dialogReady = Boolean(dialog && this.#dialogView.status === "ready");
+    const moving = dialogReady !== this.#liveInDialog;
     const live = html`<div class="ms-sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : this._polite}</div>
         <div class="ms-sr-only" role="alert" aria-atomic="true">${moving ? "" : this._alert}</div>`;
     const toast = this._toast && shouldToast(this._toast, status, !state.fullMap && !(narrow && this.#sheet.detent === "peek"),
@@ -1566,55 +1592,12 @@ export class MaticMapShellV4 extends LitElement {
           </main>
         </div>
 
-        ${dialog ? nothing : live}
+        ${dialogReady ? nothing : live}
 
-        ${dialog ? html`
-          <dialog
-            class="ms-modal"
-            aria-labelledby="dialog-title"
-            aria-describedby="dialog-detail"
-            @cancel=${(event: Event) => { event.preventDefault(); this.#cancelTopLayer(); }}
-            @close=${this.#dialogClosed}
-          >
-            <h2 id="dialog-title" class="ms-modal__title">${discard ? html`<bdi dir="auto">${dialog.title}</bdi>` : dialog.title}</h2>
-            <div id="dialog-detail" class="ms-modal__body">
-              <p>${dialog.detail}</p>
-              ${dialog.consequence ? html`<p>${dialog.consequence}</p>` : nothing}
-              ${busy ? html`<p id="dialog-saving" role="status">${this.#t("v4_notice_saving", "Saving…")}</p>` : nothing}
-            </div>
-            ${live}
-            <div class="ms-modal__actions">
-              <button
-                class=${discard ? "ms-btn" : "ms-btn ms-btn--secondary"}
-                type="button"
-                autofocus
-                aria-disabled=${busy ? "true" : nothing}
-                aria-describedby=${busy ? "dialog-saving" : nothing}
-                @click=${discard ? this.#keepDraft : this.#dismissDialog}
-              >${dialog.cancelLabel}</button>
-              ${save ? html`<button
-                class="ms-btn ms-btn--secondary"
-                type="button"
-                aria-disabled=${busy ? "true" : nothing}
-                aria-describedby=${busy ? "dialog-saving" : nothing}
-                @click=${() => {
-                  if (busy) return;
-                  const token = {};
-                  this.#dialogSave = token;
-                  this.requestUpdate();
-                  this.#dispatchAction(save, (saved) => this.#dialogSaveSettled(token, saved));
-                }}
-              >${this.#t("v4_save", "Save")}</button>` : nothing}
-              <button
-                class="ms-btn ms-btn--primary ms-btn--danger"
-                type="button"
-                aria-disabled=${busy ? "true" : nothing}
-                aria-describedby=${busy ? "dialog-saving" : nothing}
-                @click=${() => { if (!busy) this.#confirmDialog(dialog); }}
-              >${dialog.confirmLabel}</button>
-            </div>
-          </dialog>
-        ` : nothing}
+        ${dialog ? this.#dialogView.value
+          ? this.#dialogView.value.renderDialog(this.#dialogHost, dialog, live, busy, discard, save)
+          : chunkStatus(this.#dialogView.status, this.localize, this.#retry)
+          : nothing}
       </div>
     `;
   }

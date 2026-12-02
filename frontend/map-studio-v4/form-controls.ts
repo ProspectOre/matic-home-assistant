@@ -6,6 +6,19 @@ import { switchStyles } from "./switch-styles";
 // because the shell's robot and floor selects need it at startup.
 export const formControls = css`
 ${switchStyles}
+.ms-field > input {
+--ms-local: var(--ms-surface-card);
+inline-size: 100%;
+min-block-size: var(--ms-control);
+padding-inline: var(--ms-space-3);
+border: 1px solid var(--ms-line-strong);
+border-radius: var(--ms-radius-sm);
+color: var(--ms-text);
+background: var(--ms-local);
+font: var(--ms-t-meta);
+}
+.ms-field > input:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 1px; border-color: var(--ms-resolved-indicator, var(--ms-accent)); }
+.ms-field > input:disabled { color: var(--ms-text-disabled); cursor: default; }
 .ms-field { display: grid; gap: var(--ms-space-1); color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 .ms-check { display: flex; gap: var(--ms-space-3); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-3); cursor: pointer; }
 .ms-check input { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); cursor: pointer; }
@@ -15,4 +28,5 @@ ${switchStyles}
 /* .ms-range: 44 px tall, no UA margin (MS-RESP-09), the indicator colour. */
 .ms-range { display: block; inline-size: 100%; min-block-size: var(--ms-control); margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-range:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
+@media (forced-colors: active) { .ms-field > input { border-color: ButtonBorder; } }
 `;

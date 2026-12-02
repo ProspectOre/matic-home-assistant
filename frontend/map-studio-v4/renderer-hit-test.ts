@@ -11,7 +11,6 @@ const catalogRoomIdentities = (state: WorkspaceState): readonly { readonly roomI
   ];
   return [...new Map(rooms.map((room) => [room.roomId, { roomId: room.roomId, name: room.name }])).values()];
 };
-
 /** The catalog room under a map point, when exactly one scene room contains it. */
 export const roomAt = (scene: SceneModel, state: WorkspaceState, map: MapPoint): string | null => {
   const cellX = map.x / scene.metadata.metersPerCell - scene.metadata.origin[0];
@@ -40,18 +39,4 @@ export const containsMapPoint = (scene: SceneModel, point: MapPoint): boolean =>
   const cellX = point.x / scene.metadata.metersPerCell - scene.metadata.origin[0];
   const cellY = point.y / scene.metadata.metersPerCell - scene.metadata.origin[1];
   return scene.metadata.rooms.some((room) => pointInPolygon(cellX, cellY, room.boundary));
-};
-
-/** Lower-cased names of the rooms the current workflow has selected. */
-export const selectedRoomNames = (state: WorkspaceState): Set<string> => {
-  const rooms = state.resources.plans.value?.rooms || state.resources.areas.value?.rooms || [];
-  // Rooms and plan draw their own selections; home draws none.
-  const selectedRoomIds = new Set(state.workflow === "plan"
-    ? state.planDraft.rooms.map((room) => room.roomId)
-    : state.workflow === "rooms" ? state.selection.roomIds : []);
-  const selectedNames = new Set<string>();
-  for (const room of rooms) {
-    if (selectedRoomIds.has(room.roomId)) selectedNames.add(room.name.toLocaleLowerCase());
-  }
-  return selectedNames;
 };

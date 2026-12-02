@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { controls } from "./controls";
+import { dialogStyles } from "./dialog-styles";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
 import { mopControl } from "./mop-control";
@@ -107,7 +108,7 @@ export class MaticRoomsViewV4 extends LitElement {
     _open: { state: true },
   };
 
-  static override styles = [tokens, base, controls, formControls, listStyles, css`
+  static override styles = [tokens, base, controls, dialogStyles, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .list-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
