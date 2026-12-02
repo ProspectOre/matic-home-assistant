@@ -34,6 +34,16 @@ const patchState = (gallery, patch) => gallery.evaluate((element, applied) => {
 
 const canvasOf = (gallery) => gallery.locator(CANVAS_TAG);
 const panelOf = (gallery) => gallery.getByRole("complementary", { name: "Cleaning panel" });
+const contrastRatio = (element) => element.evaluate((node) => {
+  const channels = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const luminance = (value) => channels(value).map((channel) => {
+    const normalized = channel / 255;
+    return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  const style = getComputedStyle(node);
+  const [foreground, background] = [luminance(style.color), luminance(style.backgroundColor)];
+  return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+});
 const helpButton = (gallery) => canvasOf(gallery).getByRole("button", { name: "How to move the map", exact: true });
 const helpDialog = (gallery) => canvasOf(gallery).getByRole("dialog", { name: "How to move the map" });
 const optionsButton = (gallery) => gallery.getByRole("button", { name: "Map options", exact: true });
@@ -1485,10 +1495,24 @@ test.describe("Accessibility", () => {
       const gallery = await load(page, "history-floors");
       const chip = chipOf(gallery);
       await expect(chip).toBeVisible();
+      if (label === "dark") {
+        const retry = gallery.getByRole("button", { name: "Retry access", exact: true });
+        await expect(retry).toHaveClass("ms-btn ms-btn--secondary");
+        expect(await contrastRatio(retry)).toBeGreaterThanOrEqual(4.5);
+      }
       await expectNoSeriousFinding(page, { forced: label === "forced colors" });
       if (label === "forced colors") expect(await chip.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe("solid");
     });
   }
+
+  test("History archive access action keeps measured contrast at 390 in light @mobile", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    const gallery = await loadGallery(page, { scenario: "history-floors", narrow: true });
+    const retry = gallery.getByRole("button", { name: "Retry access", exact: true });
+    await expect(retry).toHaveClass("ms-btn ms-btn--secondary");
+    expect(await contrastRatio(retry)).toBeGreaterThanOrEqual(4.5);
+    await expectNoSeriousFinding(page);
+  });
 });
 
 // The sheet detent and the status title are announced once each through
