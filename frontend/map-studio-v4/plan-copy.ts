@@ -11,11 +11,7 @@ export type Translate = (key: string, fallback: string, placeholders?: Readonly<
 /** A count as the language writes it. */
 export const formatNumber = (locale: string, value: number): string => new Intl.NumberFormat(locale).format(value);
 
-/**
- * A saved plan's entries in run order: a custom area, or null for the plan's
- * next room. Map Studio edits rooms only, so its areas come from the entries
- * as sent; one it can't read is left out.
- */
+/** Each room slot takes the next room in run order. Areas keep their saved positions. */
 const planEntrySlots = (entries: SavedPlan["entries"]): (PlanAreaEntry | null)[] =>
   (entries ?? []).map((entry) => entry.kind === "area" ? entry : null);
 

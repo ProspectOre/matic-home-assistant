@@ -57,8 +57,7 @@ export const draftForPlan = (plan: SavedPlan): WorkspaceState["planDraft"] => {
     occupancySensors: plan.occupancySensors,
     dirty: false,
     parkedRooms: [],
-    // The entries as sent: each custom area after the rooms before it. One
-    // Matic Map can't read is left out, as the plan views leave it out.
+    // An area's slot counts the rooms before it in the saved sequence.
     areas: (plan.entries ?? []).flatMap((entry) => {
       if (entry.kind !== "area") {
         slot += 1;
