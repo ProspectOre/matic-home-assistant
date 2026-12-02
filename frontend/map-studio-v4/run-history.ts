@@ -8,6 +8,7 @@ import { formatDateTime, formatDuration, formatList, translate } from "./localiz
 import type { MaticBackend } from "./backend";
 import { activityRooms, activityTimeline, filterActivityTimeline, groupActivityDays, type ActivityKindFilter } from "./activity-timeline-data";
 import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
+import { setPhotoLink } from "./photo-link";
 import { initialWorkspaceState } from "./state";
 import type { RunHistory, RunItem, RunItemResult, RunRecord } from "./run-history-data";
 import { runOutcomeLabel, smartStopTargetName } from "./last-clean";
@@ -30,7 +31,9 @@ class MaticRunHistoryV4 extends LitElement {
     _open: { state: true },
     _kind: { state: true },
     _room: { state: true },
+    _day: { state: true },
     _shown: { state: true },
+    _trailPosition: { state: true },
     _gallery: { state: true },
     _galleryStatus: { state: true },
     _previews: { state: true },
@@ -43,6 +46,7 @@ class MaticRunHistoryV4 extends LitElement {
 .filters { display: flex; flex-wrap: wrap; gap: var(--ms-space-1); }
 .filters .ms-btn { min-block-size: 2.75rem; }
 .room-filter { display: grid; gap: var(--ms-space-1); }
+.date-filter { display: grid; gap: var(--ms-space-1); }
 .day { display: grid; gap: var(--ms-space-2); }
 .day h3 { margin: 0; font: var(--ms-t-heading-sm); }
 .entry { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); min-inline-size: 0; }
@@ -54,6 +58,8 @@ class MaticRunHistoryV4 extends LitElement {
 .run-photo { display: grid; gap: var(--ms-space-1); min-inline-size: 0; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
 .run-photo img { inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .run-photo time { font: var(--ms-t-meta); }
+.trail-scrubber { display: grid; gap: var(--ms-space-1); }
+.trail-scrubber input { inline-size: 100%; min-block-size: 2.75rem; }
 .run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .run p { margin: 0; font: var(--ms-t-meta); }
@@ -77,7 +83,9 @@ class MaticRunHistoryV4 extends LitElement {
   _open: string | null = null;
   _kind: ActivityKindFilter = "all";
   _room: string | null = null;
+  _day: string | null = null;
   _shown = 50;
+  _trailPosition: number | null = null;
   _gallery: PhotoGallery | null = null;
   _galleryStatus: "idle" | "loading" | "ready" | "error" = "idle";
   _previews: Readonly<Record<string, string>> = {};
@@ -259,10 +267,31 @@ class MaticRunHistoryV4 extends LitElement {
       ${run.rooms.length || run.areas.length ? this.#items([...run.rooms, ...run.areas])
         : html`<p class="ms-meta">${this.#t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}
       ${next ? html`<p>${next}</p>` : nothing}
-      ${run.trail && this.state.dataMode === "live" ? html`<div><button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(shown)}
+      ${run.trail && this.state.dataMode === "live" ? html`<div class="stack"><button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(shown)}
         @click=${() => this.emit({ type: "show-trail", trail: shown ? null : run.trail })}
       >${this.#t("v4_run_show_trail", "Show trail on map")}</button></div>` : nothing}
+      ${run.trail && this.state.trail?.id === run.trail ? this.#trailScrubber() : nothing}
     `;
+  }
+
+  #trailScrubber() {
+    const trail = this.state.trail;
+    const points = trail?.segments.flat() ?? [];
+    if (!trail || points.length < 2) return nothing;
+    const position = Math.max(0, Math.min(this._trailPosition ?? points.length - 1, points.length - 1));
+    const point = points[position];
+    const valueText = typeof point?.[2] === "number"
+      ? formatDateTime(new Date(point[2] * 1000).toISOString(), this.dates)
+      : this.#t("v4_inspect_point_of", "{number} of {count}", { number: position + 1, count: points.length });
+    return html`<label class="trail-scrubber">${this.#t("v4_run_trail_scrub", "Clean trail")}
+      <input class="ms-range" type="range" min="0" max=${String(points.length - 1)} step="1" .value=${String(position)}
+        aria-valuetext=${valueText}
+        @input=${(event: Event) => {
+          const selected = Number((event.currentTarget as HTMLInputElement).value);
+          this._trailPosition = selected;
+          this.emit({ type: "inspect-trail-point", position: selected });
+        }}>
+    </label>`;
   }
 
   // The next run of a schedule set in the Matic app; read only, edited there.
@@ -297,8 +326,9 @@ class MaticRunHistoryV4 extends LitElement {
       ? this.state.resources.history.value : null;
     const all = activityTimeline(history?.runs ?? [], this._gallery, maps, this.dates ?? { language: "en", timeZone: "UTC" });
     const rooms = activityRooms(all, this.dates?.language ?? "en");
-    const filtered = filterActivityTimeline(all, this._kind, this._room).slice(0, this._shown);
-    const days = groupActivityDays(filtered);
+    const days = [...new Map(all.map((entry) => [entry.dayKey ?? "unknown", entry.dayHeading])).entries()];
+    const filtered = filterActivityTimeline(all, this._kind, this._room, this._day).slice(0, this._shown);
+    const grouped = groupActivityDays(filtered);
     return html`
       <section class="feed" aria-label=${this.#t("v4_activity_timeline", "Activity timeline")}>
         <div class="filters" role="group" aria-label=${this.#t("v4_activity_filter_kind", "Filter by type")}>
@@ -315,7 +345,13 @@ class MaticRunHistoryV4 extends LitElement {
             ${rooms.map((room) => html`<option dir="auto" value=${room} ?selected=${this._room?.toLocaleLowerCase() === room.toLocaleLowerCase()}>${room}</option>`)}
           </select>
         </label>` : nothing}
-        ${days.length ? days.map((day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
+        ${days.length ? html`<label class="date-filter">${this.#t("v4_activity_filter_day", "Day")}
+          <select class="ms-input" .value=${this._day ?? ""} @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
+            <option value="">${this.#t("v4_activity_all_days", "All days")}</option>
+            ${days.map(([key, heading]) => html`<option value=${key}>${heading}</option>`)}
+          </select>
+        </label>` : nothing}
+        ${grouped.length ? grouped.map((day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
           <h3 id=${`activity-${day.id}`}>${day.heading}</h3>
           ${repeat(day.items, (entry) => entry.id, (entry) => {
             if (entry.kind === "cleans") {
@@ -353,7 +389,7 @@ class MaticRunHistoryV4 extends LitElement {
           : this.state.resources.runs.status !== "ready" ? nothing : html`<p>${all.length
             ? this.#t("v4_activity_no_matches", "No activity matches these filters.")
             : this.#t("v4_activity_empty", "Your cleans appear here after the first one.")}</p>`}
-        ${this._shown < filterActivityTimeline(all, this._kind, this._room).length
+        ${this._shown < filterActivityTimeline(all, this._kind, this._room, this._day).length
           ? html`<button class="ms-btn ms-btn--secondary more" type="button" @click=${() => { this._shown += 50; }}>${this.#t("v4_activity_show_more", "Show more")}</button>` : nothing}
         ${this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
         ${this._galleryStatus === "error" ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_photos_unavailable", "Photos aren't available right now.")}</p>
@@ -371,7 +407,12 @@ class MaticRunHistoryV4 extends LitElement {
     return html`<section class="stack" aria-label=${this.#t("v4_run_photos_during", "Photos taken during this clean")}>
       <p>${this.#t("v4_run_photos_during", "Photos taken during this clean")}</p>
       <div class="run-photos">${photos.slice(0, 6).map((photo) => html`<button class="run-photo" type="button"
-        @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>
+        @click=${() => {
+          const entryId = this.state.resources.entry?.entryId;
+          if (!entryId) return;
+          setPhotoLink(entryId, photo.id);
+          this.emit({ type: "open-workflow", workflow: "photos" });
+        }}>
         ${this._previews[photo.id] ? html`<img src=${this._previews[photo.id]} alt=${photo.area ?? this.#t("v4_photo_alt", "Photo")} loading="lazy">` : nothing}
         <time datetime=${photo.capturedAt}>${formatDateTime(photo.capturedAt, this.dates)}</time>
       </button>`)}</div>

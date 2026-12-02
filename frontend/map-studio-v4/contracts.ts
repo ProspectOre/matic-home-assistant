@@ -628,6 +628,8 @@ export type WorkspaceIntent =
   | { readonly type: "reload-home-pins" }
   /** Draws a trail on the map, `live` for the run in progress; null hides it. */
   | { readonly type: "show-trail"; readonly trail: string | null }
+  /** Selects a point in the currently shown run trail from Activity's scrubber. */
+  | { readonly type: "inspect-trail-point"; readonly position: number }
   /** Photos' saved viewpoints for the map, or null while a read is under way. */
   | { readonly type: "show-photo-marks"; readonly marks: PhotoMarks | null }
   /** Starts, turns or ends placing a viewpoint on the map Photos shows. */
@@ -876,6 +878,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "move-home-pin": true,
   "reload-home-pins": true,
   "show-trail": true,
+  "inspect-trail-point": true,
   "show-photo-marks": true,
   "edit-viewpoint": true,
   "place-viewpoint": true,

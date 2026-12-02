@@ -138,9 +138,11 @@ export const filterActivityTimeline = (
   items: readonly ActivityItem[],
   kind: ActivityKindFilter,
   room: string | null,
+  day: string | null = null,
 ): readonly ActivityItem[] => items.filter((entry) =>
   (kind === "all" || entry.kind === kind)
-    && (!room || entry.roomNames.some((name) => name.toLocaleLowerCase() === room.toLocaleLowerCase())));
+    && (!room || entry.roomNames.some((name) => name.toLocaleLowerCase() === room.toLocaleLowerCase()))
+    && (!day || (day === "unknown" ? entry.dayKey === null : entry.dayKey === day)));
 
 export const activityRooms = (items: readonly ActivityItem[], language: string): readonly string[] => {
   const names = new Map<string, string>();

@@ -1,7 +1,8 @@
 import { html, nothing } from "lit";
+import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { PropertyValues } from "lit";
 import type { WorkspaceState } from "./contracts";
-import { ACTIVITY_SPACE_TAG } from "./element-tags";
+import { ACTIVITY_SPACE_TAG, ARCHIVE_WORKSPACE_TAG } from "./element-tags";
 import { formatDateTime } from "./localize";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
@@ -10,6 +11,7 @@ import { SpaceView } from "./space-view";
 // saved-map tools load as they open.
 export * from "./space-shell";
 
+const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
 
 const eventValue = (event: Event): string => (event.currentTarget as HTMLInputElement).value;
 
@@ -40,6 +42,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
   _historyPreviewPosition: number | null = null;
   readonly #runHistory = new LazyChunk(this, () => import("./run-history"));
   readonly #photos = new LazyChunk(this, () => import("./photo-gallery"));
+  readonly #archive = new LazyChunk(this, () => import("./archive-workspace"));
   #historySelectionKey = "";
   #historyRequestKey = "";
 
@@ -91,7 +94,9 @@ export class MaticActivitySpaceV4 extends SpaceView {
     // The live map could not be shown, so the last saved one is, until the
     // live map recovers by itself; the body says so once.
     const readOnlyLive = this.state.dataMode === "live" && this.state.floor.readOnly;
-    return html`${this.state.comparisonActive ? nothing : this.resource(resource, html`
+    const detail = this.state.host.administrator && this.state.host.connected && this.state.selection.historyId
+      ? this.#savedMapDetail() : nothing;
+    return html`${detail}${this.state.comparisonActive ? nothing : this.resource(resource, html`
       <div class="stack">
         ${readOnlyLive ? html`<p class="ms-meta">${this.t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.")}</p>` : nothing}
         ${(catalog?.floors.length || 0) > 1 ? html`
@@ -154,6 +159,14 @@ export class MaticActivitySpaceV4 extends SpaceView {
         ${held ? html`<p class="ms-sr-only" id="history-held-reason">${held}</p>` : nothing}
       </div>
     `, "history")}`;
+  }
+
+  #savedMapDetail() {
+    this.#archive.request();
+    if (this.#archive.status !== "ready") return chunkStatus(this.#archive.status, this.localize, this.retry);
+    return staticHtml`<${archiveWorkspaceTag} .state=${this.state} .backend=${this.backend}
+      .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}
+      .detailId=${this.state.selection.historyId ?? ""}></${archiveWorkspaceTag}>`;
   }
 
   // Activity's root is one timeline; filters open the same photo and map details.

@@ -642,6 +642,10 @@ export class MaticMapShellV4 extends LitElement {
       this.#intent({ type: "open-dialog", dialog: "discardDraft" });
       return;
     }
+    if (intent.type === "inspect-trail-point") {
+      this.renderRoot.querySelector<MaticMapCanvasV4>(MAP_CANVAS_TAG)?.inspectTrailPoint(intent.position);
+      return;
+    }
     this.#emit(intent);
   };
 
