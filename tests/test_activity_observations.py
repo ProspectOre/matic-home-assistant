@@ -21,7 +21,7 @@ from custom_components.matic_robot.client.observations import (
 )
 from custom_components.matic_robot.const import EVENT_ACTIVITY_OBSERVED
 from custom_components.matic_robot.llm import MaticRobotStatusAPI
-from tests.client.test_api_paths import _OpenMethod, _Stream
+from tests.client.api_path_fakes import _OpenMethod, _Stream
 
 
 def test_raw_transitions_are_bounded_detached_and_payload_free() -> None:

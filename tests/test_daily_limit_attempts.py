@@ -1,8 +1,8 @@
 """Attempts that end without verified completion leave the daily limit alone."""
 
 from custom_components.matic_robot.plan_model import CleaningRoom, room_cadence_identity
+from tests.daily_limit_support import ROOM_ID, SERIAL, _floor
 from tests.plans.fakes import memory_manager
-from tests.test_daily_room_limit import ROOM_ID, SERIAL, _floor
 
 
 async def test_failed_cancelled_and_skipped_attempts_do_not_count(hass):

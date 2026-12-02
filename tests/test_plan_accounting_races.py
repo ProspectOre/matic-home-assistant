@@ -118,7 +118,7 @@ async def test_reconcile_finish_and_next_start_preserve_exactly_once_credit(
     manager.repository.store.async_save = observe_store_write
 
     async def reconcile() -> bool:
-        return await manager.ledger.async_mark_native_completed(
+        return await manager.ledger.native.async_mark_completed(
             "synthetic-robot",
             "home",
             room,

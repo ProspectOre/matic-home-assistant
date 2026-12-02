@@ -67,7 +67,9 @@ async def _syncing(hass, *, processed=False, generation=None):
     plans = SimpleNamespace(
         control=SimpleNamespace(robot_generation=generation or (lambda _serial: 0)),
         ledger=SimpleNamespace(
-            async_process_native_history=AsyncMock(return_value=processed)
+            native=SimpleNamespace(
+                async_import_history=AsyncMock(return_value=processed)
+            )
         ),
     )
     sync = NativeHistorySync(hass, entry, session, plans, "synthetic")
@@ -139,7 +141,7 @@ async def test_native_result_enrichment_imports_each_revision_without_replay(has
 
     assert len(finished) == 1
     assert sync.acknowledged == "revision-2"
-    ledger = plans.ledger.async_process_native_history
+    ledger = plans.ledger.native.async_import_history
     assert ledger.await_count == 2
     assert ledger.await_args.args == (
         "synthetic",
@@ -173,21 +175,21 @@ async def test_failed_history_read_retries_after_one_heartbeat(hass):
     await _read_revision(hass, session, "revision-a")
     await hass.async_block_till_done()
     assert sync.acknowledged == "revision-0"
-    plans.ledger.async_process_native_history.assert_not_awaited()
+    plans.ledger.native.async_import_history.assert_not_awaited()
 
     async_fire_time_changed(hass, dt_util.utcnow() + session.heartbeat.interval)
     await hass.async_block_till_done()
 
     assert session.client.async_get_cleaning_session_snapshot.await_count == 2
-    plans.ledger.async_process_native_history.assert_awaited_once()
-    assert plans.ledger.async_process_native_history.await_args.args[2] == (record,)
+    plans.ledger.native.async_import_history.assert_awaited_once()
+    assert plans.ledger.native.async_import_history.await_args.args[2] == (record,)
     assert sync.acknowledged == "revision-a"
     await _stop(entry, session)
 
 
 async def test_rejected_import_retries_and_a_new_revision_cancels_the_wait(hass):
     session, sync, entry, plans = await _syncing(hass)
-    plans.ledger.async_process_native_history.side_effect = (None, None, False)
+    plans.ledger.native.async_import_history.side_effect = (None, None, False)
     record = CleaningSessionRecord(b"session", EMPTY_SESSION)
     session.client.async_get_cleaning_session_snapshot.return_value = (
         (record,),
@@ -209,7 +211,7 @@ async def test_rejected_import_retries_and_a_new_revision_cancels_the_wait(hass)
     await _read_revision(hass, session, "revision-b")
     await hass.async_block_till_done()
 
-    assert plans.ledger.async_process_native_history.await_count == 3
+    assert plans.ledger.native.async_import_history.await_count == 3
     assert sync.acknowledged == "revision-b"
     await _stop(entry, session)
 
@@ -251,8 +253,8 @@ async def test_older_session_revision_imports_when_latest_session_is_unchanged(
     await _read_revision(hass, session, "revision-b", latest)
     await hass.async_block_till_done()
 
-    assert plans.ledger.async_process_native_history.await_count == 2
-    assert plans.ledger.async_process_native_history.await_args.args[2] == (
+    assert plans.ledger.native.async_import_history.await_count == 2
+    assert plans.ledger.native.async_import_history.await_args.args[2] == (
         older_revised,
     )
     assert sync.acknowledged == "revision-b"
@@ -284,8 +286,8 @@ async def test_newer_revision_waiting_behind_import_is_not_lost(hass):
     await hass.async_block_till_done()
 
     assert reads == 2
-    plans.ledger.async_process_native_history.assert_awaited_once()
-    assert plans.ledger.async_process_native_history.await_args.args[2] == (new_record,)
+    plans.ledger.native.async_import_history.assert_awaited_once()
+    assert plans.ledger.native.async_import_history.await_args.args[2] == (new_record,)
     assert sync.acknowledged == "revision-b"
     await _stop(entry, session)
 
@@ -304,7 +306,7 @@ async def test_unload_during_history_read_prevents_import_and_ack(hass):
     release.set()
     await hass.async_block_till_done()
 
-    plans.ledger.async_process_native_history.assert_not_awaited()
+    plans.ledger.native.async_import_history.assert_not_awaited()
     assert sync.acknowledged == "revision-0"
     await session.async_stop()
 
@@ -321,7 +323,7 @@ async def test_floor_disappearing_during_history_read_prevents_import_and_ack(ha
     release.set()
     await hass.async_block_till_done()
 
-    plans.ledger.async_process_native_history.assert_not_awaited()
+    plans.ledger.native.async_import_history.assert_not_awaited()
     assert sync.acknowledged == "revision-0"
     await _stop(entry, session)
 
@@ -357,7 +359,7 @@ async def test_robot_removed_during_history_read_prevents_import(hass):
     release.set()
     await hass.async_block_till_done()
 
-    plans.ledger.async_process_native_history.assert_not_awaited()
+    plans.ledger.native.async_import_history.assert_not_awaited()
     assert sync.acknowledged == "revision-0"
     await _stop(entry, session)
 
@@ -371,9 +373,9 @@ async def test_native_reconciliation_recovery_is_lifecycle_bound() -> None:
         "expires_at": "2026-08-13T12:12:00+00:00",
     }
     plans = MagicMock()
-    plans.ledger.async_set_native_cleanings_enabled = AsyncMock()
+    plans.ledger.native.async_set_cleanings_enabled = AsyncMock()
     plans.recovery.recovery_run.return_value = None
-    plans.ledger.pending_native_reconciliation.return_value = None
+    plans.ledger.native.pending_reconciliation.return_value = None
     entry = SimpleNamespace(async_create_background_task=MagicMock())
     hass = MagicMock()
     session = MagicMock()
@@ -387,7 +389,7 @@ async def test_native_reconciliation_recovery_is_lifecycle_bound() -> None:
         target.close()
         return lifecycle_task
 
-    plans.ledger.pending_native_reconciliation.return_value = pending
+    plans.ledger.native.pending_reconciliation.return_value = pending
     # Without a task to hand over, there is nothing to register for cancelling.
     entry.async_create_background_task.side_effect = lambda _hass, target, _name: (
         target.close()
@@ -428,7 +430,7 @@ async def test_restart_recovery_credits_late_native_completion(hass) -> None:
         "expires_at": (now + timedelta(seconds=10)).isoformat(),
         "run_id": "synthetic-restart-run",
     }
-    pending = manager.ledger.pending_native_reconciliation("synthetic-serial")
+    pending = manager.ledger.native.pending_reconciliation("synthetic-serial")
     assert pending is not None
     native_record = CleaningSessionRecord(
         b"late-session",
@@ -461,7 +463,7 @@ async def test_restart_recovery_credits_late_native_completion(hass) -> None:
 
     sleep.assert_awaited_once_with(5)
     client.async_get_cleaning_session_records.assert_awaited_once()
-    assert manager.ledger.pending_native_reconciliation("synthetic-serial") is None
+    assert manager.ledger.native.pending_reconciliation("synthetic-serial") is None
     room_history = manager.history.snapshot("synthetic-serial")["plan_history"]["away"][
         "rooms"
     ][room.id]
@@ -487,7 +489,7 @@ async def test_restart_recovery_expires_marker_after_transport_error(hass) -> No
     }
     robot[STOP_FENCE_EXPIRES_AT] = (now + timedelta(seconds=1)).isoformat()
     manager.control.arm_stop_pending("synthetic-serial", -1)
-    pending = manager.ledger.pending_native_reconciliation("synthetic-serial")
+    pending = manager.ledger.native.pending_reconciliation("synthetic-serial")
     assert pending is not None
     client = SimpleNamespace(
         async_get_cleaning_session_records=AsyncMock(
@@ -512,7 +514,7 @@ async def test_restart_recovery_expires_marker_after_transport_error(hass) -> No
 
     sleep.assert_awaited_once_with(1)
     client.async_get_cleaning_session_records.assert_awaited_once()
-    assert manager.ledger.pending_native_reconciliation("synthetic-serial") is None
+    assert manager.ledger.native.pending_reconciliation("synthetic-serial") is None
     assert STOP_FENCE_EXPIRES_AT not in manager.repository.robot("synthetic-serial")
     manager.repository.store.async_save.assert_awaited_once()
 
@@ -531,7 +533,7 @@ async def test_restart_recovery_does_not_import_for_replacement_marker(
         "dispatched_at": (now - timedelta(seconds=5)).isoformat(),
         "expires_at": (now + timedelta(seconds=10)).isoformat(),
     }
-    pending = manager.ledger.pending_native_reconciliation("synthetic-serial")
+    pending = manager.ledger.native.pending_reconciliation("synthetic-serial")
     assert pending is not None
     replacement = {
         **pending,
@@ -556,9 +558,9 @@ async def test_restart_recovery_does_not_import_for_replacement_marker(
         patch(f"{SYNC}.dt_util.utcnow", return_value=now),
         patch(f"{SYNC}.asyncio.sleep", AsyncMock(side_effect=wait)),
         patch.object(
-            manager.ledger,
-            "async_import_native_history",
-            wraps=manager.ledger.async_import_native_history,
+            manager.ledger.native,
+            "async_import_history",
+            wraps=manager.ledger.native.async_import_history,
         ) as import_history,
     ):
         await async_watch_native_reconciliation(
@@ -573,7 +575,7 @@ async def test_restart_recovery_does_not_import_for_replacement_marker(
         replaced == "during_read"
     )
     assert (
-        manager.ledger.pending_native_reconciliation("synthetic-serial") == replacement
+        manager.ledger.native.pending_reconciliation("synthetic-serial") == replacement
     )
 
 

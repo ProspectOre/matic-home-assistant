@@ -99,3 +99,62 @@ def _restore_opportunity(
             target["last_opportunity"] = previous
         else:
             target.pop("last_opportunity", None)
+
+
+def close_unfinished_room_records(
+    robot: dict[str, Any],
+    *,
+    plan_id: str | None = None,
+    run_id: str | None = None,
+    ended_at: str | None = None,
+    recovered_at: str | None = None,
+    skipped: frozenset[str] = frozenset(),
+) -> list[dict[str, str]]:
+    """Close attempts lacking terminal evidence without inventing completion.
+
+    A room the owner skipped during ``run_id`` closes as skipped instead, and
+    its entry carries ``"result": "skipped"``.
+    """
+    closed = []
+    for record_plan_id, rotation in robot["rotations"].items():
+        if plan_id is not None and record_plan_id != plan_id:
+            continue
+        for room_id, record in rotation["rooms"].items():
+            previous = record.get("last_result")
+            if (
+                not isinstance(previous, str)
+                or previous not in {"running", "suspended", "verifying"}
+                or (run_id is not None and record.get("run_id") != run_id)
+            ):
+                continue
+            if room_id in skipped and run_id is not None and ended_at is not None:
+                global_room = robot["rooms"].get(room_id)
+                settle_room_record(
+                    record,
+                    global_room if isinstance(global_room, dict) else {},
+                    "skipped",
+                    run_id=run_id,
+                    settled_at=ended_at,
+                )
+            else:
+                record["last_result"] = "ended_unverified"
+                record["unverified_runs"] = stored_count(record, "unverified_runs") + 1
+            if ended_at is not None and room_id not in skipped:
+                record["last_ended_unverified"] = ended_at
+            if recovered_at is not None:
+                record["recovered_at"] = recovered_at
+                record["last_result_before_recovery"] = previous
+            closed.append(
+                {
+                    "plan_id": record_plan_id,
+                    "room_id": room_id,
+                    "room": str(record.get("name", room_id)),
+                    **{
+                        key: record[key]
+                        for key in ("cleaning_mode", "coverage_setting")
+                        if isinstance(record.get(key), str)
+                    },
+                    "result": record["last_result"],
+                }
+            )
+    return closed

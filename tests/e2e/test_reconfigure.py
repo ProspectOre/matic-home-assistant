@@ -142,7 +142,7 @@ def _silent_dial(simulator: RunningSimulator, monkeypatch: pytest.MonkeyPatch) -
         return certificate
 
     monkeypatch.setattr(
-        "custom_components.matic_robot.config_flow.async_fetch_peer_certificate",
+        "custom_components.matic_robot.config_flow_recovery.async_fetch_peer_certificate",
         fetch_then_stall,
     )
 

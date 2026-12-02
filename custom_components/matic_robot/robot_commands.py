@@ -346,7 +346,7 @@ class RobotCommands:
                     # Direct starts have no cadence accounting. Claim their UUID
                     # first so later history cannot take them for app cleans.
                     direct_session_id = uuid4()
-                    await self._plans.ledger.async_claim_native_session(
+                    await self._plans.ledger.native.async_claim_session(
                         serial_number, str(direct_session_id)
                     )
                     require_current_dispatch()

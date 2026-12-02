@@ -29,7 +29,7 @@ from collections.abc import Container, Iterable, Iterator, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from functools import cache
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any
 
 ROOT = Path(__file__).parents[1]
 PACKAGE = "custom_components.matic_robot"
@@ -58,19 +58,9 @@ PLAN_CORE = frozenset(
 PLATFORM = re.compile(r"^async def async_setup_entry\(", re.MULTILINE)
 
 
-class Limit(NamedTuple):
-    """A line ceiling and the record of what was larger when it was set."""
+MAX_FILE_LINES = 1000
+MAX_FUNCTION_LINES = 150
 
-    ceiling: int
-    record: Path
-    # What to do with code that would take a recorded entry past its size.
-    additions: str
-    # Whether an entry that shrank must have its recorded size lowered.
-    exact: bool
-
-
-FILES = Limit(1000, Path("scripts/oversize_files.txt"), "a new file", exact=False)
-FUNCTIONS = Limit(150, Path("scripts/long_functions.txt"), "a new function", exact=True)
 # Names Home Assistant reads from an integration's modules.
 HOOKS = frozenset(
     {
@@ -252,29 +242,13 @@ def private_name_violations(root: Path = ROOT) -> list[str]:
     return found
 
 
-def size_violations(
-    sizes: Mapping[str, int], baseline: Mapping[str, int], limit: Limit = FILES
-) -> list[str]:
-    """Return entries over the ceiling or their recorded size, and stale records."""
-    ceiling, record, additions, exact = limit
-    found = []
-    for name, lines in sorted(sizes.items()):
-        recorded = baseline.get(name)
-        if recorded is None and lines > ceiling:
-            found.append(f"{name}: {lines} lines, over the {ceiling} ceiling; split it")
-        elif recorded is not None and lines > recorded:
-            found.append(
-                f"{name}: {lines} lines, over its recorded {recorded}; "
-                f"put additions in {additions}"
-            )
-        elif recorded is not None and exact and ceiling < lines < recorded:
-            found.append(f"{record}: {name} is down to {lines} lines; record it")
-    found.extend(
-        f"{record}: {name} is within the ceiling or gone; delete its line"
-        for name in sorted(baseline)
-        if sizes.get(name, 0) <= ceiling
-    )
-    return found
+def size_violations(sizes: Mapping[str, int], ceiling: int) -> list[str]:
+    """List files or functions whose line count exceeds the ceiling."""
+    return [
+        f"{name}: {lines} lines, over the {ceiling} ceiling; split it"
+        for name, lines in sorted(sizes.items())
+        if lines > ceiling
+    ]
 
 
 def _definitions(tree: ast.Module) -> Iterator[tuple[str, DEFINITION, ast.AST]]:
@@ -462,11 +436,6 @@ def _code_sizes() -> dict[str, int]:
     }
 
 
-def _baseline(limit: Limit = FILES) -> dict[str, int]:
-    rows = (line.split() for line in (ROOT / limit.record).read_text().splitlines())
-    return {name: int(lines) for name, lines in rows}
-
-
 def _trees(directory: str) -> dict[str, ast.Module]:
     """Return the syntax tree of each hand-written Python file in a directory."""
     return {
@@ -482,10 +451,8 @@ def structure_violations() -> list[str]:
     return [
         *layer_violations(),
         *private_name_violations(),
-        *size_violations(_code_sizes(), _baseline()),
-        *size_violations(
-            function_lengths(integration), _baseline(FUNCTIONS), FUNCTIONS
-        ),
+        *size_violations(_code_sizes(), MAX_FILE_LINES),
+        *size_violations(function_lengths(integration), MAX_FUNCTION_LINES),
         *unused_violations(integration, _trees("scripts").values()),
     ]
 

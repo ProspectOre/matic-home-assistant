@@ -36,7 +36,7 @@ from .client import (
 )
 from .grouped_native_reconciliation import build_grouped_native_reconciliation
 from .leg_finish import async_end_after_current_room
-from .leg_settlement import LegSettlement, RoomResult, fire_room_event
+from .leg_settlement import LegSettlement
 from .managed_run import (
     NativeTaskEndedError,
     PlanCancelledError,
@@ -51,6 +51,7 @@ from .native_completion import RobotEnded
 from .plan_model import CleaningRoom
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort
+from .room_events import RoomEvents
 from .run_control import ManagedMotionReplacedError, evidence_is_current
 from .run_machine import CheckpointWrite, LegVerifying, RunEvent
 
@@ -199,7 +200,7 @@ class _GroupedRecord:
 
 
 @dataclass(slots=True, kw_only=True)
-class _LegRun:
+class _LegRun(RoomEvents):
     """One leg's owned native mission, from dispatch to credit or failure."""
 
     hass: HomeAssistant
@@ -256,22 +257,6 @@ class _LegRun:
             self.serial_number,
             self.robot.session_identity,
             lambda: self.native_identity,
-        )
-
-    @property
-    def plan_id(self) -> str:
-        return str(self.call.data["plan_id"])
-
-    def announce(self, room: CleaningRoom, result: RoomResult, **fields: str) -> None:
-        fire_room_event(
-            self.hass,
-            self.call,
-            self.entity_id,
-            room,
-            result,
-            run_id=self.run_id,
-            provenance=self.provenance,
-            **fields,
         )
 
     def bind_native_identity(self, identity: bytes | None) -> None:
@@ -347,7 +332,7 @@ class _LegRun:
                 floor_is_current=self.floor_is_current,
                 on_dispatch=self.mark_dispatch_attempted,
                 on_claim=lambda session_id: (
-                    self.manager.ledger.async_claim_native_session(
+                    self.manager.ledger.native.async_claim_session(
                         self.serial_number, session_id, run_id=self.run_id
                     )
                 ),

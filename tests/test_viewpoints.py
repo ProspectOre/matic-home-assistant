@@ -35,9 +35,9 @@ from custom_components.matic_robot.service_schemas import (
     SAVE_PHOTO_VIEWPOINT_SERVICE_SCHEMA,
 )
 from custom_components.matic_robot.viewpoints import Viewpoint, Viewpoints
+from tests.entity_test_support import _entry as _vacuum_entry
 from tests.plans.fakes import memory_manager
 from tests.test_camera_ai import _llm_context, _prepare_camera_tool
-from tests.test_entities import _entry as _vacuum_entry
 
 KITCHEN = Room("kitchen", "Kitchen", "kitchen", b"", ((0, 0), (2, 0), (2, 2), (0, 2)))
 STUDY = Room("study", "Study", "study", b"", ((2, 0), (4, 0), (4, 2), (2, 2)))

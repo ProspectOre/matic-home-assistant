@@ -29,8 +29,8 @@ from tests.plans.fakes import (
     plan_room,
     run_plan_call,
 )
+from tests.service_fakes import execution_call
 from tests.session_fakes import FakeRobot, run_step
-from tests.test_services import _execution_call
 from tests.wire_builders import _session_identity
 
 
@@ -42,7 +42,7 @@ async def test_room_cancellation_records_history_and_reraises() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -65,7 +65,7 @@ async def test_room_cancellation_records_history_and_reraises() -> None:
     ):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",
@@ -99,7 +99,7 @@ async def test_room_cancellation_preserves_low_charge_reason() -> None:
                 )
             ),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -122,7 +122,7 @@ async def test_room_cancellation_preserves_low_charge_reason() -> None:
     ):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",
@@ -189,7 +189,7 @@ async def test_room_handoff_after_returning_does_not_credit_completion(hass) -> 
     manager = SimpleNamespace(
         ledger=SimpleNamespace(
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -218,7 +218,7 @@ async def test_room_handoff_after_returning_does_not_credit_completion(hass) -> 
     ):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",
@@ -270,7 +270,7 @@ async def test_app_stop_after_partial_room_never_credits_or_advances(hass) -> No
             async_replace_managed_motion=AsyncMock(),
         ),
         ledger=SimpleNamespace(
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_started=AsyncMock(),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
@@ -286,7 +286,7 @@ async def test_app_stop_after_partial_room_never_credits_or_advances(hass) -> No
     with pytest.raises(ServiceValidationError):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",
@@ -336,7 +336,7 @@ async def test_room_failures_translate_client_errors_at_boundary(
         ),
         ledger=SimpleNamespace(
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -355,7 +355,7 @@ async def test_room_failures_translate_client_errors_at_boundary(
     ):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",
@@ -405,7 +405,7 @@ async def test_room_execution_uses_its_individual_settings() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -414,7 +414,7 @@ async def test_room_execution_uses_its_individual_settings() -> None:
         ),
     )
     room = CleaningRoom("room-study", "Study", "vacuum", "quick")
-    manager.ledger.async_claim_native_session = AsyncMock(side_effect=claim)
+    manager.ledger.native.async_claim_session = AsyncMock(side_effect=claim)
 
     with (
         patch(
@@ -478,7 +478,7 @@ async def test_room_timeout_is_failure_safe() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -541,7 +541,7 @@ async def test_room_completion_timeout_is_failure_safe() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -600,7 +600,7 @@ async def test_room_takeover_during_verification_is_failure_safe() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -656,7 +656,7 @@ async def test_room_recharge_waits_for_resume_before_unverified_handoff() -> Non
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -728,7 +728,7 @@ async def test_active_session_clearing_at_dock_is_not_completion_credit() -> Non
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),

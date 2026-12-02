@@ -30,6 +30,7 @@ from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.run_history import _ROOM_RESULTS
 from custom_components.matic_robot.run_machine import RoomSettled
 from custom_components.matic_robot.verified_completion import global_room
+from tests.entity_test_support import _entry
 from tests.plans.fakes import (
     LEG_OUTCOME,
     kitchen_leg_ends,
@@ -41,7 +42,6 @@ from tests.plans.fakes import (
     run_plan_call,
 )
 from tests.session_fakes import FakeRobot, run_step
-from tests.test_entities import _entry
 
 SERIAL = "synthetic-serial"
 

@@ -19,10 +19,8 @@ from tests.plans.fakes import (
     plan_room,
     run_plan_call,
 )
-from tests.session_fakes import FakeRobot, robot_port
+from tests.session_fakes import REPLACEMENT, ROOM, FakeRobot, robot_port
 from tests.wire_builders import _session_identity
-
-from .test_session_ownership import REPLACEMENT, ROOM
 
 
 async def test_managed_run_identity_outcome_and_activity_scope(hass) -> None:

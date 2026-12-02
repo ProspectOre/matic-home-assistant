@@ -54,6 +54,7 @@ test("Python workspace snapshot fixture is admitted by the frontend transport pa
         available: true,
         entry: {
           entryId: "synthetic-entry",
+          queueUrl: "/api/matic_robot/queue/synthetic-entry",
           runnerLocked: false,
           planRunning: false,
           nativeReconciliationPending: false,

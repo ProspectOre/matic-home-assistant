@@ -97,7 +97,9 @@ class PlanPublisher(Publisher):
             lock=lambda _serial: SimpleNamespace(locked=lambda: False),
             stop_pending=lambda _serial: False,
         )
-        self.ledger = SimpleNamespace(pending_native_reconciliation=lambda _s: None)
+        self.ledger = SimpleNamespace(
+            native=SimpleNamespace(pending_reconciliation=lambda _s: None)
+        )
 
     def plans(self, _serial_number: str) -> Any:
         return {key: dict(value) for key, value in self.plan_data.items()}

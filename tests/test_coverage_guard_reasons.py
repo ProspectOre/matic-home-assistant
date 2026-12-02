@@ -122,7 +122,7 @@ async def test_managed_room_projects_guard_to_event_and_localized_service_error(
     manager = SimpleNamespace(
         ledger=SimpleNamespace(
             async_mark_started=AsyncMock(return_value=True),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_failed=AsyncMock(),
         ),
         control=SimpleNamespace(
@@ -190,7 +190,7 @@ async def test_mixed_managed_leg_keeps_guard_reason_without_stop_or_credit(
     manager = SimpleNamespace(
         ledger=SimpleNamespace(
             async_mark_started=AsyncMock(return_value=True),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_failed=AsyncMock(),
         ),
         control=SimpleNamespace(
@@ -245,8 +245,8 @@ async def test_mixed_managed_leg_keeps_guard_reason_without_stop_or_credit(
 
 async def test_mixed_vacuum_boundary_preserves_localized_guard(hass) -> None:
     """Mixed coverage keeps a typed preflight error at the HA service edge."""
+    from tests.entity_test_support import _entry
     from tests.session_fakes import managed_clean_rooms
-    from tests.test_entities import _entry
 
     reason = CoverageGuardReason.NATIVE_SESSION_ACTIVE
     error = CoverageGuardError(reason)

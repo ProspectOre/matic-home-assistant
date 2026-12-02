@@ -29,7 +29,7 @@ from custom_components.matic_robot.llm import (
     async_register_matic_llm_api,
 )
 from custom_components.matic_robot.llm_common import NON_ADMIN_PROMPT
-from tests.test_llm import _context, _control_hass, _entry, _hass, _run
+from tests.llm_support import _context, _control_hass, _entry, _hass, _run
 
 _READ_TOOLS = [
     "MaticGetOperations",

@@ -247,7 +247,7 @@ def catalog_entry_projection(
         "plan_running": runtime.cleaning_plans.history.running_run(serial_number)
         is not None,
         "native_reconciliation_pending": (
-            runtime.cleaning_plans.ledger.pending_native_reconciliation(serial_number)
+            runtime.cleaning_plans.ledger.native.pending_reconciliation(serial_number)
             is not None
         ),
         "native_session_active": runtime.session.state.value.session_active,

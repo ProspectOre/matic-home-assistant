@@ -25,7 +25,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.matic_robot import config_flow, stop_return
+from custom_components.matic_robot import (
+    stop_return,
+)
 from custom_components.matic_robot.const import DOMAIN
 
 from .hermes_sim import (
@@ -173,9 +175,9 @@ async def test_revoked_credential_starts_reauthentication(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # CI has no Bluetooth adapter; the reauth form offers import pairing.
-    monkeypatch.setattr(
-        config_flow, "async_has_local_bluetooth_adapter", lambda hass: False
-    )
+    from tests.config_flow_support import set_local_adapter
+
+    set_local_adapter(monkeypatch, False)
     robot.credentials.clear()
     # The open state subscription outlives the credential; its successor is
     # refused, and that starts the flow without any read.

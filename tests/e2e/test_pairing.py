@@ -23,11 +23,13 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.matic_robot import config_flow
+from custom_components.matic_robot import config_flow_pairing as pairing_module
+from custom_components.matic_robot import config_flow_recovery as recovery_module
 from custom_components.matic_robot.client import HermesCredential
 from custom_components.matic_robot.client.proto.hermes_bot_info_pb2 import (
     BotInformation,
 )
+from custom_components.matic_robot.config_flow_common import CONF_ROBOT_ADDRESS
 from custom_components.matic_robot.const import (
     CONF_BLUETOOTH_ADDRESS,
     CONF_CERTIFICATE_FINGERPRINT,
@@ -36,6 +38,7 @@ from custom_components.matic_robot.const import (
     CONF_SERIAL_NUMBER,
     DOMAIN,
 )
+from tests.config_flow_support import set_local_adapter
 
 from .hermes_sim import RunningSimulator, SimulatedRobot
 from .sim_pairing import ADDRESS, PairingWindow, issue_token, user_data_app_ids
@@ -51,13 +54,15 @@ def window(robot: SimulatedRobot, monkeypatch: pytest.MonkeyPatch) -> PairingWin
     """Matic in Pairing mode, showing CODE, beside a local adapter."""
     window = PairingWindow(robot, CODE)
     monkeypatch.setattr(
-        config_flow, "async_request_bluetooth_credential", window.request_credential
+        pairing_module, "async_request_bluetooth_credential", window.request_credential
     )
     monkeypatch.setattr(
-        config_flow, "async_has_local_bluetooth_adapter", lambda _: True
+        recovery_module, "async_request_bluetooth_credential", window.request_credential
     )
+    set_local_adapter(monkeypatch, True)
     # A failed attempt that ends the flow never waits out the retry pause.
-    monkeypatch.setattr(config_flow, "PAIRING_RETRY_SECONDS", 0)
+    monkeypatch.setattr(pairing_module, "PAIRING_RETRY_SECONDS", 0)
+    monkeypatch.setattr(recovery_module, "PAIRING_RETRY_SECONDS", 0)
     return window
 
 
@@ -218,9 +223,7 @@ async def test_without_an_adapter_a_pairing_from_elsewhere_is_checked_live(
     # CI has no Bluetooth adapter, and the locked environment cannot import
     # Home Assistant's Bluetooth integration; tests/test_bluetooth_pairing.py
     # covers the adapter check itself.
-    monkeypatch.setattr(
-        config_flow, "async_has_local_bluetooth_adapter", lambda _: False
-    )
+    set_local_adapter(monkeypatch, False)
     menu = await _discover(hass, simulator)
     assert (menu["type"], menu["menu_options"]) == (
         FlowResultType.MENU,
@@ -290,9 +293,7 @@ async def test_a_pasted_reply_from_newer_firmware_is_checked_live(
     robot: SimulatedRobot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        config_flow, "async_has_local_bluetooth_adapter", lambda _: False
-    )
+    set_local_adapter(monkeypatch, False)
     requested = str(uuid4())
     # The token characteristic's reply, pasted as the community tool reads it.
     reply = issue_token(robot, requested, suffix=SUFFIX, name=NAME)
@@ -379,9 +380,7 @@ async def test_reconfigure_without_an_adapter_checks_a_pasted_pairing(
     config_entry: MockConfigEntry,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        config_flow, "async_has_local_bluetooth_adapter", lambda _: False
-    )
+    set_local_adapter(monkeypatch, False)
     config_entry.add_to_hass(hass)
     saved = dict(config_entry.data)
     pairing = await _reconfigure(hass, config_entry, "replace_local_access")
@@ -442,7 +441,7 @@ async def test_reconfigure_re_pins_a_reset_robot(
     )
     flow_id = recovery["flow_id"]
     address = {
-        config_flow.CONF_ROBOT_ADDRESS: {
+        CONF_ROBOT_ADDRESS: {
             "host": simulator.host,
             "port": simulator.port,
         }

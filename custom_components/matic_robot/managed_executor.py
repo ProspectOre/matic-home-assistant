@@ -24,7 +24,6 @@ from . import managed_leg as leg_execution
 from . import managed_observation as observation
 from .client import MaticError, RobotActivity, UserCommand
 from .const import DOMAIN, EVENT_PLAN_FINISHED, EVENT_PLAN_STARTED
-from .leg_settlement import fire_room_event
 from .managed_run import (
     PlanCancelledError,
     PreparedRoomDispatch,
@@ -44,6 +43,7 @@ from .plan_model import (
 from .plan_records import LastRun, RecoveryCheckpoint
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort
+from .room_events import RoomEvents
 from .run_control import ManagedMotionReplacedError
 from .run_history import smart_stop_target_snapshot
 from .run_machine import (
@@ -76,7 +76,7 @@ class _Handoff(NamedTuple):
 
 
 @dataclass(slots=True, kw_only=True)
-class _PlanRun:
+class _PlanRun(RoomEvents):
     """One managed run, from its admission under the lock to its end record."""
 
     hass: HomeAssistant
@@ -407,7 +407,7 @@ class _PlanRun:
                     floor_is_current=self.floor_is_current,
                     on_dispatch=starting,
                     on_claim=lambda session_id: (
-                        self.manager.ledger.async_claim_native_session(
+                        self.manager.ledger.native.async_claim_session(
                             self.serial_number, session_id, run_id=self.run_id
                         )
                     ),
@@ -717,14 +717,9 @@ class _PlanRun:
         await manager.ledger.async_mark_interrupted(
             serial_number, self.call.data["plan_id"], room, reason
         )
-        fire_room_event(
-            self.hass,
-            self.call,
-            self.entity_id,
+        self.announce(
             room,
             "interrupted",
-            run_id=self.run_id,
-            provenance=self.provenance,
             error=reason,
             reason_code="unexpected_exception",
             cause="internal",

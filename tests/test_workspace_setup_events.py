@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.matic_robot.workspace_socket import WorkspaceSocket
-from tests.test_workspace_socket import _connection, _emit, _Hass, _LifecycleEntry
+from tests.workspace_socket_fixtures import _connection, _emit, _Hass, _LifecycleEntry
 
 
 def test_activity_during_setup_keeps_the_entry_publishing() -> None:

@@ -785,7 +785,7 @@ async def test_late_native_history_credits_coverage_only_with_fresh_matching_ver
             "run_id": "late-run",
         },
     )
-    pending = manager.ledger.pending_native_reconciliation("serial")
+    pending = manager.ledger.native.pending_reconciliation("serial")
     assert pending is not None
     assert pending["coverage_evidence"] == _evidence().as_storage()
 
@@ -815,7 +815,7 @@ async def test_late_native_history_credits_coverage_only_with_fresh_matching_ver
         return verifier_result
 
     verifier = AsyncMock(side_effect=verify)
-    processed = await manager.ledger.async_process_native_history(
+    processed = await manager.ledger.native.async_import_history(
         "serial",
         FLOOR,
         [record],
@@ -836,7 +836,7 @@ async def test_late_native_history_credits_coverage_only_with_fresh_matching_ver
         assert (
             robot["rotations"]["home"]["rooms"][ROOM_ID].get("completed_runs", 0) == 0
         )
-        assert manager.ledger.pending_native_reconciliation("serial") is not None
+        assert manager.ledger.native.pending_reconciliation("serial") is not None
     else:
         assert processed is True
         expected = 0 if verifier_result is True and floor_outcome == "current" else 2
@@ -938,7 +938,7 @@ async def test_late_native_verifier_cannot_credit_after_pending_marker_changes(h
         robot["pending_native_reconciliation"]["coverage_setting"] = "standard"
         return True
 
-    assert await manager.ledger.async_import_native_history(
+    assert await manager.ledger.native.async_import_history(
         "serial",
         FLOOR,
         [record],

@@ -6,8 +6,8 @@ from unittest.mock import MagicMock
 import pytest
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.matic_robot import config_flow as flow_module
-from tests.test_config_flow_paths import ENTRY_DATA, _flow
+from custom_components.matic_robot.config_flow_common import CONF_IMPORT_CREDENTIAL
+from tests.config_flow_support import ENTRY_DATA, _flow
 
 pytestmark = pytest.mark.usefixtures("local_bluetooth_adapter")
 
@@ -40,7 +40,7 @@ async def test_legacy_pairing_import_choice_returns_to_pairing_form(hass) -> Non
     flow = _flow(hass)
     flow._pairing_data = {"host": "192.0.2.1", "port": 16320}
 
-    result = await flow.async_step_pair({flow_module.CONF_IMPORT_CREDENTIAL: True})
+    result = await flow.async_step_pair({CONF_IMPORT_CREDENTIAL: True})
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "pair"

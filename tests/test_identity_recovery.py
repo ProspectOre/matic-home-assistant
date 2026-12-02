@@ -16,7 +16,8 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.matic_robot import config_flow as flow_module
+from custom_components.matic_robot import config_flow_common as common_module
+from custom_components.matic_robot import config_flow_recovery as recovery_module
 from custom_components.matic_robot.bluetooth_pairing import (
     BluetoothBondRecoveryRequiredError,
     BluetoothBondResetFailedError,
@@ -36,11 +37,12 @@ from custom_components.matic_robot.client.exceptions import (
 )
 from custom_components.matic_robot.client.models import RobotInfo
 from custom_components.matic_robot.client.proto.hermes_auth_pb2 import TokenRequest
-from custom_components.matic_robot.config_flow import (
+from custom_components.matic_robot.config_flow import MaticRobotConfigFlow
+from custom_components.matic_robot.config_flow_common import (
+    CONF_IMPORT_CREDENTIAL,
     DifferentRobotError,
-    MaticRobotConfigFlow,
-    _async_fetch_recovery_certificate,
-    _async_recovery_identity,
+    fetch_recovery_certificate,
+    recovery_identity,
 )
 from custom_components.matic_robot.const import (
     CONF_BLUETOOTH_ADDRESS,
@@ -51,6 +53,7 @@ from custom_components.matic_robot.const import (
     CONF_SERIAL_NUMBER,
     DOMAIN,
 )
+from tests.config_flow_support import set_local_adapter
 from tests.test_config_flow_discovery_identity import _certificate
 
 SERIAL = "synthetic-serial"
@@ -157,16 +160,16 @@ def robot(hass, monkeypatch):
         await passkey_exchange.async_request_passkey()
         return BluetoothCredentialGrant(NEW_CREDENTIAL, **state.grant_facts)
 
-    monkeypatch.setattr(flow_module, "async_fetch_peer_certificate", state.fetch)
-    monkeypatch.setattr(flow_module, "MaticHermesClient", client_factory)
+    monkeypatch.setattr(common_module, "async_fetch_peer_certificate", state.fetch)
+    monkeypatch.setattr(recovery_module, "async_fetch_peer_certificate", state.fetch)
+    monkeypatch.setattr(common_module, "MaticHermesClient", client_factory)
+    monkeypatch.setattr(recovery_module, "MaticHermesClient", client_factory)
     monkeypatch.setattr(
-        flow_module, "async_request_bluetooth_credential", request_credential
+        recovery_module, "async_request_bluetooth_credential", request_credential
     )
-    monkeypatch.setattr(
-        flow_module, "async_has_local_bluetooth_adapter", lambda _hass: True
-    )
-    monkeypatch.setattr(flow_module, "PAIRING_ATTEMPTS", 1)
-    monkeypatch.setattr(flow_module.asyncio, "sleep", AsyncMock())
+    set_local_adapter(monkeypatch, True)
+    monkeypatch.setattr(recovery_module, "PAIRING_ATTEMPTS", 1)
+    monkeypatch.setattr(recovery_module.asyncio, "sleep", AsyncMock())
     monkeypatch.setattr(hass.config_entries, "async_schedule_reload", state.reload)
     return state
 
@@ -402,7 +405,7 @@ async def test_recovery_reports_rejected_and_expired_codes(
         raise BluetoothPairingIncompleteError("bond failed")
 
     monkeypatch.setattr(
-        flow_module, "async_request_bluetooth_credential", request_credential
+        recovery_module, "async_request_bluetooth_credential", request_credential
     )
     flow = _flow(hass, robot)
 
@@ -438,9 +441,7 @@ async def test_recovery_reports_bluetooth_failures_like_setup(
 async def test_recovery_needs_a_local_adapter_before_pairing(
     hass, robot, monkeypatch
 ) -> None:
-    monkeypatch.setattr(
-        flow_module, "async_has_local_bluetooth_adapter", lambda _hass: False
-    )
+    set_local_adapter(monkeypatch, False)
     flow = _flow(hass, robot)
 
     result = await flow.async_step_recover_identity(NEW_ADDRESS)
@@ -513,24 +514,24 @@ async def test_recovery_fetch_wrapper_keeps_other_failures_unreachable(
     refused = CannotConnectError("refused")
     refused.__cause__ = ConnectionRefusedError()
     monkeypatch.setattr(
-        flow_module, "async_fetch_peer_certificate", AsyncMock(side_effect=refused)
+        common_module, "async_fetch_peer_certificate", AsyncMock(side_effect=refused)
     )
 
     with pytest.raises(CannotConnectError) as caught:
-        await _async_fetch_recovery_certificate("192.0.2.9", 16320)
+        await fetch_recovery_certificate("192.0.2.9", 16320)
 
     assert caught.value is refused
 
 
 async def test_recovery_identity_compares_serial_before_hostname(monkeypatch) -> None:
     monkeypatch.setattr(
-        flow_module,
+        common_module,
         "async_fetch_peer_certificate",
         AsyncMock(return_value=_certificate(hostname="matic-other", serial="other")),
     )
 
     with pytest.raises(DifferentRobotError):
-        await _async_recovery_identity("192.0.2.9", 16320, ENTRY_DATA)
+        await recovery_identity("192.0.2.9", 16320, ENTRY_DATA)
 
 
 @pytest.mark.parametrize(
@@ -705,14 +706,12 @@ async def test_a_dialog_for_another_robot_does_not_block_recovery(hass, robot) -
 
 
 def _no_local_adapter(monkeypatch) -> None:
-    monkeypatch.setattr(
-        flow_module, "async_has_local_bluetooth_adapter", lambda _hass: False
-    )
+    set_local_adapter(monkeypatch, False)
 
 
 async def _choose_import(flow: MaticRobotConfigFlow, address=NEW_ADDRESS):
     form = await flow.async_step_recover_identity()
-    assert flow_module.CONF_IMPORT_CREDENTIAL not in form["data_schema"].schema
+    assert CONF_IMPORT_CREDENTIAL not in form["data_schema"].schema
     menu = await flow.async_step_recover_identity(address)
     if menu["type"] is FlowResultType.FORM:
         return menu
@@ -732,7 +731,7 @@ async def test_recovery_without_an_adapter_re_pins_with_an_imported_pairing(
     # Pre-flight ran before the paste was asked for.
     robot.fetch.assert_awaited_once_with("192.0.2.9", 16320)
     result = await flow.async_step_import_credential(
-        {flow_module.CONF_HERMES_CREDENTIAL: NEW_CREDENTIAL.to_storage()}
+        {CONF_HERMES_CREDENTIAL: NEW_CREDENTIAL.to_storage()}
     )
 
     assert result["type"] is FlowResultType.ABORT
@@ -761,13 +760,13 @@ async def test_recovery_with_an_adapter_offers_no_import(hass, robot) -> None:
     flow = _flow(hass, robot)
 
     form = await flow.async_step_recover_identity()
-    assert flow_module.CONF_IMPORT_CREDENTIAL not in form["data_schema"].schema
+    assert CONF_IMPORT_CREDENTIAL not in form["data_schema"].schema
     refused = await flow.async_step_recover_identity(
-        {**NEW_ADDRESS, flow_module.CONF_IMPORT_CREDENTIAL: True}
+        {**NEW_ADDRESS, CONF_IMPORT_CREDENTIAL: True}
     )
 
     assert refused["step_id"] == "recover_identity"
-    assert flow_module.CONF_IMPORT_CREDENTIAL not in refused["data_schema"].schema
+    assert CONF_IMPORT_CREDENTIAL not in refused["data_schema"].schema
     assert flow._import_mode is None
     assert flow._pairing_task is None
     _assert_nothing_written(hass, robot)
@@ -782,12 +781,12 @@ async def test_recovery_import_refused_by_the_robot_keeps_the_paste_field(
 
     await _choose_import(flow)
     result = await flow.async_step_import_credential(
-        {flow_module.CONF_HERMES_CREDENTIAL: NEW_CREDENTIAL.to_storage()}
+        {CONF_HERMES_CREDENTIAL: NEW_CREDENTIAL.to_storage()}
     )
 
     assert result["step_id"] == "import_credential"
     assert result["errors"] == {"base": "import_rejected"}
-    assert flow_module.CONF_HERMES_CREDENTIAL in result["data_schema"].schema
+    assert CONF_HERMES_CREDENTIAL in result["data_schema"].schema
     assert ir.async_get(hass).async_get_issue(DOMAIN, robot.issue_id) is not None
     _assert_nothing_written(hass, robot)
 
@@ -833,12 +832,12 @@ async def test_recovery_import_robot_failures_return_to_the_address(
 
     await _choose_import(flow)
     result = await flow.async_step_import_credential(
-        {flow_module.CONF_HERMES_CREDENTIAL: NEW_CREDENTIAL.to_storage()}
+        {CONF_HERMES_CREDENTIAL: NEW_CREDENTIAL.to_storage()}
     )
 
     assert result["step_id"] == "recover_identity"
     assert result["errors"] == {"base": expected}
-    assert flow_module.CONF_IMPORT_CREDENTIAL not in result["data_schema"].schema
+    assert CONF_IMPORT_CREDENTIAL not in result["data_schema"].schema
     assert flow._import_mode is None
     _assert_nothing_written(hass, robot)
 

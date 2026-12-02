@@ -21,7 +21,7 @@ from custom_components.matic_robot.photos import (
     MaticRobotPhotoView,
 )
 from custom_components.matic_robot.service_photos import signed_photo
-from tests.test_photo_tours import START, _photo, _saved
+from tests.photo_tour_fakes import START, _photo, _saved
 
 FULL = "/api/matic_robot/photo/e/photo-1"
 PREVIEW = "/api/matic_robot/photo/e/preview/photo-1"

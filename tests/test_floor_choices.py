@@ -13,7 +13,7 @@ from custom_components.matic_robot.client import MappedFloor
 from custom_components.matic_robot.slam_history_view import MaticSlamHistoryView
 from custom_components.matic_robot.slam_view_data import catalog_entry_projection
 from tests import runtime_fakes
-from tests.test_slam_scene import _entry, _hass, _request, _runtime
+from tests.scene_view_fixtures import _entry, _hass, _request, _runtime
 
 OTHER_FLOOR = "b" * 64
 

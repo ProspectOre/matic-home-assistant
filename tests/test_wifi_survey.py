@@ -29,7 +29,7 @@ from custom_components.matic_robot.wifi_survey import (
     WifiSurveyStore,
     survey_frame,
 )
-from tests.test_entities import _entry as _entities_entry
+from tests.entity_test_support import _entry as _entities_entry
 from tests.wire_builders import _bfield, _vfield
 
 PARTITION = b"partition-1"

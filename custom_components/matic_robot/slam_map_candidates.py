@@ -191,20 +191,16 @@ class MissionCandidates:
         # Older candidates yield first: the newest observed mission remains
         # authoritative until classified. The newest candidate only shrinks
         # once every other candidate is empty.
-        excess = self.raw_bytes - max_bytes
-        if excess <= 0:
-            return
-        oldest_first = iter(sorted(self.pending.values(), key=attrgetter("generation")))
-        while excess > 0:
-            pending = next(oldest_first)
-            previous_bytes = pending.raw_bytes
+        for pending in sorted(self.pending.values(), key=attrgetter("generation")):
+            excess = self.raw_bytes - max_bytes
+            if excess <= 0:
+                return
             self._bound_candidate(
                 pending,
                 max_tiles=max_tiles,
                 max_counter=max_counter,
-                max_bytes=max(0, previous_bytes - excess),
+                max_bytes=max(0, pending.raw_bytes - excess),
             )
-            excess -= previous_bytes - pending.raw_bytes
 
     @property
     def raw_bytes(self) -> int:

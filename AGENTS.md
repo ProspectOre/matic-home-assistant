@@ -42,14 +42,9 @@ A name with a leading underscore is private to the integration module that
 defines it: no other module in the integration imports it or reads it as
 `module._name`. Make a name another module needs public where it is defined.
 
-It also holds every code file to 1,000 lines. `scripts/oversize_files.txt`
-records each older, larger file at the size it may not exceed, so put new code
-and new tests in a new file.
-
-Every function in the integration is held to 150 lines, from `def` to its last
-line. `scripts/long_functions.txt` records each longer one, by file and
-qualified name, at its exact length: put additions in a new function, and
-when you shorten one, lower its number or delete its line.
+The size check limits hand-written code files, including tests, to 1,000 lines.
+Integration functions may span up to 150 lines from `def` to their last line.
+When a file or function approaches its limit, split it by responsibility.
 
 A function, class or module constant in the integration that only tests refer
 to fails the check: delete it with the tests of it. Names are matched without

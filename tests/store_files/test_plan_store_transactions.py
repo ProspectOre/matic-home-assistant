@@ -167,7 +167,7 @@ async def test_failed_history_reset_is_not_persisted_by_later_peer_write(
         ]["room-target"]
         assert before_record["completed_runs"] == 1
         before_record = before_record.copy()
-        marker = manager.ledger.pending_native_reconciliation(TARGET)
+        marker = manager.ledger.native.pending_reconciliation(TARGET)
         assert marker is not None
         original_write = Store._write_prepared_data
         failed = False
@@ -239,10 +239,10 @@ async def test_successful_history_reset_cancels_reconciliation_after_store_write
         assert watcher_state_during_reset_write == [False]
         await asyncio.gather(watcher, return_exceptions=True)
         assert watcher.cancelled()
-        assert manager.ledger.pending_native_reconciliation(TARGET) is None
+        assert manager.ledger.native.pending_reconciliation(TARGET) is None
         reloaded = CleaningPlanManager(hass)
         await reloaded.async_load()
-        assert reloaded.ledger.pending_native_reconciliation(TARGET) is None
+        assert reloaded.ledger.native.pending_reconciliation(TARGET) is None
         assert "target-plan" not in reloaded.repository.robot(TARGET)["rotations"]
     finally:
         if not watcher.done():

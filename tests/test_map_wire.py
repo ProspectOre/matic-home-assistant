@@ -47,12 +47,12 @@ from custom_components.matic_robot.slam_view_data import (
     catalog_entry_projection,
     map_session_key,
 )
+from tests.scene_view_fixtures import _entry, _hass, _json_request, _request, _runtime
 from tests.test_floor_types import _request as _floor_request
 from tests.test_floor_types import _runtime as _floor_runtime
 from tests.test_run_history_view import _query
 from tests.test_slam_history import _scene
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
-from tests.test_slam_scene import _entry, _hass, _json_request, _request, _runtime
 
 
 async def test_catalog_bytes() -> None:

@@ -65,7 +65,7 @@ async def _kitchen_reconciled_mid_run(hass):
         ),
     )
     marker = dict(manager.repository.robot("serial")["pending_native_reconciliation"])
-    assert await manager.ledger.async_import_native_history("serial", FLOOR, [record])
+    assert await manager.ledger.native.async_import_history("serial", FLOOR, [record])
     return manager, checkpoint, record, marker
 
 
@@ -82,7 +82,7 @@ async def test_native_history_counts_a_room_once(hass) -> None:
     # The credit was saved before its marker was cleared.
     robot["pending_native_reconciliation"] = marker
 
-    assert await manager.ledger.async_import_native_history("serial", FLOOR, [record])
+    assert await manager.ledger.native.async_import_history("serial", FLOOR, [record])
 
     assert "pending_native_reconciliation" not in robot
     assert _tally(manager) == (1, [KITCHEN.room_id])

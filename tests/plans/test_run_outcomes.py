@@ -501,7 +501,7 @@ async def test_managed_terminal_matrix_uses_real_room_history_and_events(
     assert manager.control.lock("serial").locked() is False
     if scenario in {"interrupted", "unload"}:
         assert (
-            manager.ledger.pending_native_reconciliation("serial")["run_id"]
+            manager.ledger.native.pending_reconciliation("serial")["run_id"]
             == (last_run["run_id"])
         )
 

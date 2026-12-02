@@ -22,9 +22,9 @@ from custom_components.matic_robot.run_stop_policy import ManagedStopPolicy
 from custom_components.matic_robot.service_option_sequence import (
     resolve_option_sequence,
 )
+from tests.entity_test_support import _entry as entity_entry
 from tests.plans.fakes import memory_manager
-from tests.test_entities import _entry as entity_entry
-from tests.test_services import _area_binding, _area_floor_plan
+from tests.service_fakes import area_binding, area_floor_plan
 
 
 def _entry(floor_plan) -> SimpleNamespace:
@@ -40,7 +40,7 @@ def test_transient_room_uses_managed_preview_and_keeps_smart_stop(
     hass: HomeAssistant,
 ) -> None:
     manager = memory_manager(hass)
-    floor_plan = _area_floor_plan()
+    floor_plan = area_floor_plan()
     entry = _entry(floor_plan)
     room = floor_plan.rooms[0]
     result = resolve_option_sequence(
@@ -78,7 +78,7 @@ def test_transient_area_review_is_not_catalog_data_and_disappears_after_restart(
     hass: HomeAssistant,
 ) -> None:
     manager = memory_manager(hass)
-    floor_plan = _area_floor_plan()
+    floor_plan = area_floor_plan()
     entry = _entry(floor_plan)
     area_ref = "r" * 43
     manager.transient_area_reviews[area_ref] = {
@@ -87,7 +87,7 @@ def test_transient_area_review_is_not_catalog_data_and_disappears_after_restart(
         "user_id": "alice",
         "floor_token": plan_floor_token(floor_plan),
         "map_identity": "mission-current",
-        "map_binding": _area_binding(floor_plan),
+        "map_binding": area_binding(floor_plan),
         "name": "Desk",
         "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
         "outline": None,

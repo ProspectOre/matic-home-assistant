@@ -7,8 +7,8 @@ import asyncio
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
-from tests import test_photo_tours
-from tests.test_photo_tours import (
+from tests import photo_tour_fakes
+from tests.photo_tour_fakes import (
     DOCKED,
     MOVING,
     _commands,
@@ -20,9 +20,8 @@ from tests.test_photo_tours import (
     _run_rooms,
 )
 
-# The photo tour tests' fake clock and recorded robot commands, both autouse.
-clock = test_photo_tours.clock
-robot_commands = test_photo_tours.robot_commands
+clock = photo_tour_fakes.clock
+robot_commands = photo_tour_fakes.robot_commands
 
 
 async def test_unload_during_docking_stops_the_tour_before_the_dock_is_sent() -> None:

@@ -178,73 +178,12 @@ def test_private_name_of_another_module_is_reported(
     ]
 
 
-@pytest.mark.parametrize(
-    ("sizes", "baseline", "violations"),
-    [
-        ({"a.py": check.FILES.ceiling}, {}, []),
-        ({"old.py": 1500}, {"old.py": 1500}, []),
-        ({"old.py": 1200}, {"old.py": 1500}, []),
-        ({"a.py": 1001}, {}, ["a.py: 1001 lines, over the 1000 ceiling; split it"]),
-        (
-            {"old.py": 1501},
-            {"old.py": 1500},
-            ["old.py: 1501 lines, over its recorded 1500; put additions in a new file"],
-        ),
-        (
-            {"old.py": 900},
-            {"old.py": 1500, "gone.py": 1100},
-            [
-                f"{check.FILES.record}: {name} is within the ceiling or gone; "
-                "delete its line"
-                for name in ("gone.py", "old.py")
-            ],
-        ),
-    ],
-)
-def test_file_sizes_are_held_to_the_ceiling_or_their_record(
-    sizes: dict[str, int], baseline: dict[str, int], violations: list[str]
-) -> None:
-    assert check.size_violations(sizes, baseline) == violations
-
-
-RUN = f"{PACKAGE}/run.py::Runner.run"
-LONG = check.FUNCTIONS.ceiling + 50
-
-
-@pytest.mark.parametrize(
-    ("lengths", "baseline", "violations"),
-    [
-        ({RUN: check.FUNCTIONS.ceiling}, {}, []),
-        ({RUN: LONG}, {RUN: LONG}, []),
-        ({RUN: LONG}, {}, [f"{RUN}: {LONG} lines, over the 150 ceiling; split it"]),
-        (
-            {RUN: LONG + 1},
-            {RUN: LONG},
-            [
-                f"{RUN}: {LONG + 1} lines, over its recorded {LONG}; "
-                "put additions in a new function"
-            ],
-        ),
-        (
-            {RUN: LONG - 1},
-            {RUN: LONG},
-            [f"{check.FUNCTIONS.record}: {RUN} is down to {LONG - 1} lines; record it"],
-        ),
-        (
-            {RUN: check.FUNCTIONS.ceiling},
-            {RUN: LONG, "gone.py::run": LONG},
-            [
-                f"{check.FUNCTIONS.record}: {name} is within the ceiling or gone; "
-                "delete its line"
-                for name in (RUN, "gone.py::run")
-            ],
-        ),
-    ],
-)
-def test_function_lengths_are_held_to_the_ceiling_and_their_exact_record(
-    lengths: dict[str, int], baseline: dict[str, int], violations: list[str]
-) -> None:
-    assert check.size_violations(lengths, baseline, check.FUNCTIONS) == violations
+@pytest.mark.parametrize("ceiling", [check.MAX_FILE_LINES, check.MAX_FUNCTION_LINES])
+def test_size_limits_allow_the_ceiling_and_report_larger_entries(ceiling: int) -> None:
+    sizes = {"over": ceiling + 1, "below": ceiling - 1, "limit": ceiling}
+    assert check.size_violations(sizes, ceiling) == [
+        f"over: {ceiling + 1} lines, over the {ceiling} ceiling; split it"
+    ]
 
 
 def test_functions_are_measured_under_their_qualified_names() -> None:
@@ -415,20 +354,17 @@ def test_kept_test_only_names_pass_until_they_are_used_or_gone() -> None:
     ]
 
 
-def test_structure_rules_read_the_checkout_and_its_records(
+def test_structure_rules_read_the_checkout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    body = "    pass\n" * check.FUNCTIONS.ceiling
+    body = "    pass\n" * check.MAX_FUNCTION_LINES
     _write(
         tmp_path,
         {
             f"{PACKAGE}/run.py": f"def run():\n{body}\n\nrun()\n",
-            f"{PACKAGE}/old.py": f"def old():\n{body}\n\nold()\n",
             f"{PACKAGE}/client/proto/pb2.py": f"def generated():\n{body}",
             "scripts/tool.py": "used_by_a_script()\n",
             f"{PACKAGE}/plans.py": "def used_by_a_script(): ...\ndef unused(): ...\n",
-            str(check.FILES.record): "big.py 1200\n",
-            str(check.FUNCTIONS.record): f"{PACKAGE}/old.py::old 151\n",
         },
     )
     monkeypatch.setattr(check, "ROOT", tmp_path)
@@ -439,7 +375,7 @@ def test_structure_rules_read_the_checkout_and_its_records(
     assert check.structure_violations() == [
         "a layer",
         "a private name",
-        "big.py: 1201 lines, over its recorded 1200; put additions in a new file",
+        "big.py: 1201 lines, over the 1000 ceiling; split it",
         f"{PACKAGE}/run.py::run: 151 lines, over the 150 ceiling; split it",
         f"{PACKAGE}/plans.py::unused: only tests refer to it; "
         "delete it and their uses of it",

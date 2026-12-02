@@ -42,8 +42,8 @@ from custom_components.matic_robot.plan_room_repairs import (
 from custom_components.matic_robot.plan_views import MaticPlansView
 from custom_components.matic_robot.service_execution import _require_unchanged_plan
 from custom_components.matic_robot.service_plans import normalize_saved_room
-from tests.test_plan_entries import _floor, _room
-from tests.test_slam_scene import _entry, _hass, _request
+from tests.plan_entry_support import _floor, _room
+from tests.scene_view_fixtures import _entry, _hass, _request
 from tests.test_view_wire import _plans_runtime
 
 # The Matic app re-created the study with a new ID and removed the hall.

@@ -369,7 +369,7 @@ async def test_restart_reconciliation_preserves_mode_admission(
             ),
         ),
     )
-    await restarted.ledger.async_import_native_history(
+    await restarted.ledger.native.async_import_history(
         "synthetic-serial", floor, [record]
     )
     state = restarted.history.snapshot("synthetic-serial")
@@ -381,7 +381,7 @@ async def test_restart_reconciliation_preserves_mode_admission(
         assert result["cleaning_mode"] == mode
         assert result["coverage_setting"] == "standard"
     assert state["native_reconciliation_pending"] is (valid_marker and not completed)
-    await restarted.ledger.async_import_native_history(
+    await restarted.ledger.native.async_import_history(
         "synthetic-serial", floor, [record]
     )
     assert restarted.history.snapshot("synthetic-serial")["plan_history"][
@@ -475,7 +475,7 @@ async def test_seven_room_partial_session_credits_only_completed_requested_modes
         ),
     )
     records = (CleaningSessionRecord(b"synthetic-leg", session),)
-    assert await manager.ledger.async_import_native_history("synthetic", floor, records)
+    assert await manager.ledger.native.async_import_history("synthetic", floor, records)
     history = manager.repository.robot("synthetic")["rooms"]
     for name in ("study", "gallery", "atrium", "den", "pantry"):
         assert history[name]["last_opportunity"] == session.ended_at
@@ -483,7 +483,7 @@ async def test_seven_room_partial_session_credits_only_completed_requested_modes
         assert history[name].get("completed_runs", 0) == 0
     for name in ("store", "utility"):
         assert not history.get(name, {}).get("last_opportunity")
-    assert not await manager.ledger.async_import_native_history(
+    assert not await manager.ledger.native.async_import_history(
         "synthetic", floor, records
     )
 

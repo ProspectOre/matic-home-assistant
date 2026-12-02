@@ -52,6 +52,7 @@ from .slam_snapshot import (
     enforce_collection_bounds,
     entry_bytes,
     increment_count,
+    stored_bytes,
     tile_key,
 )
 
@@ -161,7 +162,7 @@ class SlamMapStore:
         self._mission_id = loaded.mission_id
         self._entries = loaded.entries
         self._structure_entries = loaded.structure_entries
-        self._active_raw_bytes = loaded.raw_bytes
+        self._active_raw_bytes = stored_bytes(self._entries, self._structure_entries)
         self._digests = loaded.digests
         self._decode = SharedDecode()
         self._truncated = loaded.truncated

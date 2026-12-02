@@ -31,9 +31,9 @@ const mount = async (page, options = {}) => {
   await expect(panel.getByRole("button", { name: "Layers", exact: true })).toBeVisible();
   const mapKey = panel.locator(".map-key");
   const narrow = (page.viewportSize()?.width ?? 0) <= 600;
-  if (narrow && await mapKey.evaluate((element) => element.open)) await mapKey.locator("summary").click();
+  if (narrow) await mapKey.locator("summary").click();
   await selectMapView(panel, "2D photo");
-  if (narrow && !(await mapKey.evaluate((element) => element.open))) await mapKey.locator("summary").click();
+  if (narrow) await mapKey.locator("summary").click();
   // The fixture's scene has one point, so set a stable frame for the whole floor.
   const canvas = panel.locator("matic-map-canvas-v4");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().view)).toBe("top");

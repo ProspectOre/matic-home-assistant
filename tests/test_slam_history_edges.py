@@ -1,12 +1,9 @@
-"""Error-path and quota coverage for durable saved-map history."""
+"""Saved-map history tests grouped by store, archive, and expiry behavior."""
 
 from __future__ import annotations
 
 import asyncio
-import base64
-import hashlib
 import json
-import zlib
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
@@ -33,43 +30,13 @@ from custom_components.matic_robot.slam_history import (
 )
 from custom_components.matic_robot.slam_history_format import (
     _oldest_disposable_snapshot_index,
-    _validate_coverage,
     build_snapshot,
     decode_history_state,
     enforce_history_bounds,
     valid_name,
 )
+from tests.slam_history_fixtures import _add, _capture, _scene
 from tests.test_slam_map import synthetic_slam_entry
-
-
-def _scene(page_x: int = 0) -> bytes:
-    return encode_slam_scene((decode_slam_tile(synthetic_slam_entry(page_x=page_x)),))
-
-
-def _broken_archive(scene: bytes, **overrides):
-    compressed = zlib.compress(scene)
-    item = {
-        "source_id": "source-1",
-        "created_at": "2026-07-26T12:00:00+00:00",
-        "name": "Kitchen",
-        "sha256": hashlib.sha256(compressed).hexdigest(),
-        "scene_zlib_base64": base64.b64encode(compressed).decode("ascii"),
-        "frame": {},
-    }
-    item.update(overrides)
-    return {"format": "matic-map-archive", "version": 1, "records": [item]}
-
-
-async def _add(store: SlamHistoryStore, page_x: int = 0, minute: int = 0) -> str:
-    now = datetime(2026, 7, 26, tzinfo=UTC) + timedelta(minutes=minute)
-    assert await store.async_add(_scene(page_x), page_x + 1, created_at=now)
-    return store.catalog()[-1].record_id
-
-
-async def _capture(store: SlamHistoryStore, action: str, request_id: str) -> None:
-    await store.async_mutate(
-        action, (), request_id=request_id, expected_generation=store.generation
-    )
 
 
 async def test_history_mutation_errors_and_all_lifecycle_actions(hass) -> None:
@@ -361,35 +328,6 @@ async def test_history_scene_survives_unrelated_catalog_mutation(hass) -> None:
     await store.async_shutdown()
 
 
-async def test_history_trash_expiry_watcher_tracks_deadline_and_shutdown(hass) -> None:
-    store = SlamHistoryStore(hass, "history-expiry-watcher")
-    await store.async_load()
-    record_id = await _add(store)
-    await store.async_mutate(
-        "delete",
-        [record_id],
-        expected_generation=store.generation,
-        request_id="trash-for-expiry",
-        now=datetime.now(UTC) - timedelta(seconds=2),
-    )
-    store._snapshots = [
-        replace(item, deleted_until=datetime.now(UTC) - timedelta(seconds=1))
-        if item.record_id == record_id
-        else item
-        for item in store._snapshots
-    ]
-    expired = asyncio.Event()
-    remove_listener = store.async_add_listener(expired.set)
-    expiry = asyncio.create_task(store.async_expire_trash_until_closed())
-    try:
-        await asyncio.wait_for(expired.wait(), timeout=1)
-        assert store.catalog() == ()
-    finally:
-        remove_listener()
-        await store.async_shutdown()
-        await asyncio.wait_for(expiry, timeout=1)
-
-
 async def test_history_capacity_block_is_separate_and_recovers(hass) -> None:
     store = SlamHistoryStore(hass, "history-capacity-state")
     await store.async_load()
@@ -427,38 +365,6 @@ async def test_history_capacity_block_is_separate_and_recovers(hass) -> None:
     await store.async_shutdown()
 
 
-async def test_history_trash_expiry_retries_storage_errors_with_backoff(hass) -> None:
-    store = SlamHistoryStore(hass, "history-expiry-retry")
-    await store.async_load()
-    record_id = await _add(store)
-    await store.async_mutate(
-        "delete",
-        [record_id],
-        expected_generation=store.generation,
-        request_id="trash-for-retry",
-    )
-    store._snapshots = [
-        replace(item, deleted_until=datetime.now(UTC) - timedelta(seconds=1))
-        for item in store._snapshots
-    ]
-    attempts = 0
-
-    async def fail_once(*, now=None):
-        nonlocal attempts
-        attempts += 1
-        if attempts == 1:
-            raise OSError("transient storage failure")
-        store._closed = True
-        store._expiry_changed.set()
-        return 0
-
-    with patch.object(store, "async_expire_trash", fail_once):
-        expiry = asyncio.create_task(store.async_expire_trash_until_closed())
-        await asyncio.wait_for(expiry, timeout=3)
-    assert attempts == 2
-    await store.async_shutdown()
-
-
 @pytest.mark.parametrize(
     ("action", "ids"),
     [(None, ["x"]), ("rename", []), ("rename", [None]), ("rename", ["x", "x"])],
@@ -469,179 +375,6 @@ async def test_history_mutation_rejects_malformed_selection(hass, action, ids) -
     with pytest.raises(ValueError, match="invalid-history-mutation"):
         await store.async_mutate(
             action, ids, expected_generation=0, request_id="invalid", name="Name"
-        )
-    await store.async_shutdown()
-
-
-async def test_history_archive_export_validation_and_size_limits(hass) -> None:
-    store = SlamHistoryStore(hass, "history-export-errors")
-    await store.async_load()
-    record_id = await _add(store)
-    generation = store.generation
-    for ids, expected, error in (
-        ([], generation, "invalid-history-export-selection"),
-        ([record_id, record_id], generation, "invalid-history-export-selection"),
-        ([record_id], True, "invalid-history-export-selection"),
-        (["missing"], generation, "history-record-not-found"),
-    ):
-        with pytest.raises(ValueError, match=error):
-            await store.async_export(ids, expected_generation=expected)
-    with pytest.raises(ValueError, match="generation-conflict"):
-        await store.async_export([record_id], expected_generation=generation - 1)
-    await store.async_export([record_id], expected_generation=generation)
-    await store.async_mutate(
-        "delete",
-        [record_id],
-        expected_generation=store.generation,
-        request_id="export-trash",
-    )
-    with pytest.raises(ValueError, match="record-not-found"):
-        await store.async_export([record_id], expected_generation=store.generation)
-
-    active = SlamHistoryStore(hass, "history-export-json-size")
-    await active.async_load()
-    active_id = await _add(active)
-    record = active.catalog()[0]
-    encoded_len = len(base64.b64encode(record.compressed))
-    with patch.object(history_format, "MAX_ARCHIVE_BYTES", encoded_len + 1):
-        with pytest.raises(ValueError, match="archive-too-large"):
-            await active.async_export(
-                [active_id], expected_generation=active.generation
-            )
-    await store.async_shutdown()
-    await active.async_shutdown()
-
-
-@pytest.mark.parametrize(
-    "archive",
-    [
-        None,
-        {"format": "other", "version": 1, "records": []},
-        {"format": "matic-map-archive", "version": 2, "records": []},
-        {"format": "matic-map-archive", "version": 1, "records": [], "extra": 1},
-        {"format": "matic-map-archive", "version": 1, "records": "not-list"},
-        {"format": "matic-map-archive", "version": 1, "records": []},
-        {"format": "matic-map-archive", "version": 1, "records": [None]},
-    ],
-)
-async def test_history_archive_rejects_invalid_envelopes(hass, archive) -> None:
-    store = SlamHistoryStore(hass, "history-invalid-archive")
-    await store.async_load()
-    with pytest.raises(ValueError, match="invalid-history-archive"):
-        await store.async_import(archive, expected_generation=0, request_id="invalid")
-    await store.async_shutdown()
-
-
-@pytest.mark.parametrize(
-    "override, message",
-    [
-        ({"scene_zlib_base64": "%%%"}, "invalid-history-archive-record"),
-        ({"sha256": "0" * 64}, "invalid-history-archive-record"),
-        ({"created_at": "2026-07-26T12:00:00"}, "invalid-history-archive-record"),
-        ({"created_at": "0001-01-01T00:00:00+23:59"}, "invalid-history-archive-record"),
-        ({"created_at": "9999-12-31T23:59:59-23:59"}, "invalid-history-archive-record"),
-        ({"source_id": "x" * 129}, "invalid-history-archive-record"),
-        ({"unknown": "field"}, "invalid-history-archive-record"),
-        (
-            {"scene_zlib_base64": base64.b64encode(b"broken-zlib").decode()},
-            "invalid-history-archive-record",
-        ),
-    ],
-)
-async def test_history_archive_rejects_corrupt_records(hass, override, message) -> None:
-    store = SlamHistoryStore(hass, "history-corrupt-archive")
-    await store.async_load()
-    archive = _broken_archive(_scene(), **override)
-    with pytest.raises(ValueError, match=message):
-        await store.async_import(archive, expected_generation=0, request_id="corrupt")
-    assert store.catalog() == ()
-    await store.async_shutdown()
-
-
-async def test_history_archive_import_json_quota_rollback_and_idempotent_race(
-    hass,
-) -> None:
-    store = SlamHistoryStore(hass, "history-import-rollback")
-    await store.async_load()
-    archive = _broken_archive(_scene())
-    with pytest.raises(ValueError, match="invalid-history-archive"):
-        await store.async_import(
-            {"records": [object()]}, expected_generation=0, request_id="bad-json"
-        )
-
-    quota_store = SlamHistoryStore(hass, "history-import-quota")
-    await quota_store.async_load()
-    await _add(quota_store)
-    with patch.object(history_format, "MAX_HISTORY_ITEMS", 1):
-        with pytest.raises(ValueError, match="quota-exceeded"):
-            await quota_store.async_import(
-                archive, expected_generation=quota_store.generation, request_id="quota"
-            )
-    assert len(quota_store.catalog()) == 1
-    await quota_store.async_shutdown()
-
-    store._store.async_save = AsyncMock(side_effect=OSError("disk full"))
-    with pytest.raises(OSError, match="disk full"):
-        await store.async_import(
-            archive, expected_generation=0, request_id="rollback-import"
-        )
-    assert store.catalog() == ()
-    assert store.generation == 0
-
-    store._store.async_save = AsyncMock()
-    starts = 0
-    both_started = asyncio.Event()
-    release = asyncio.Event()
-    executor = hass.async_add_executor_job
-
-    async def delayed_decode(function, *args):
-        nonlocal starts
-        if function.__name__ == "import_records":
-            starts += 1
-            if starts == 2:
-                both_started.set()
-            await release.wait()
-        return await executor(function, *args)
-
-    with patch.object(hass, "async_add_executor_job", delayed_decode):
-        first = asyncio.create_task(
-            store.async_import(archive, expected_generation=0, request_id="raced")
-        )
-        second = asyncio.create_task(
-            store.async_import(archive, expected_generation=0, request_id="raced")
-        )
-        await asyncio.wait_for(both_started.wait(), 2)
-        release.set()
-        first_result, second_result = await asyncio.gather(first, second)
-    assert first_result == second_result
-    assert len(store.catalog()) == 1
-    await store.async_shutdown()
-
-
-async def test_history_import_generation_and_request_identity_conflicts(hass) -> None:
-    store = SlamHistoryStore(hass, "history-import-conflicts")
-    await store.async_load()
-    archive = _broken_archive(_scene())
-    with pytest.raises(ValueError, match="invalid-history-archive"):
-        await store.async_import(archive, expected_generation=True, request_id="bool")
-    with pytest.raises(ValueError, match="invalid-history-archive"):
-        await store.async_import(archive, expected_generation=0, request_id="")
-    with pytest.raises(ValueError, match="invalid-history-archive"):
-        await store.async_import(
-            {
-                "format": "matic-map-archive",
-                "version": 1,
-                "records": [],
-                "bad": object(),
-            },
-            expected_generation=0,
-            request_id="obj",
-        )
-
-    await store.async_import(archive, expected_generation=0, request_id="same-id")
-    with pytest.raises(ValueError, match="request-id-reused"):
-        await store.async_import(
-            _broken_archive(_scene(1)), expected_generation=0, request_id="same-id"
         )
     await store.async_shutdown()
 
@@ -705,144 +438,6 @@ async def test_history_capture_refuses_unusable_capacity_and_bounds_reservation(
         store._reserve_capture = lambda *_args: []
         assert await store.async_add(_scene(), 1) is False
     await store.async_shutdown()
-
-
-async def test_history_trash_expiry_without_matches_and_snapshot_compress_bound(hass):
-    store = SlamHistoryStore(hass, "history-no-expiry")
-    await store.async_load()
-    record_id = await _add(store)
-    await store.async_mutate(
-        "delete", [record_id], expected_generation=store.generation, request_id="trash"
-    )
-    assert await store.async_expire_trash(now=datetime.now(UTC)) == 0
-    await store.async_shutdown()
-
-    with patch.object(history_format, "MAX_HISTORY_COMPRESSED_BYTES", 1):
-        with pytest.raises(DecodeError, match="storage bounds"):
-            build_snapshot(_scene(), 1, datetime.now(UTC), None)
-
-
-async def test_history_export_rejects_selected_compressed_record_over_archive_cap(hass):
-    store = SlamHistoryStore(hass, "history-export-cap")
-    await store.async_load()
-    record_id = await _add(store)
-    with patch.object(history_format, "MAX_ARCHIVE_BYTES", 1):
-        with pytest.raises(ValueError, match="archive-too-large"):
-            await store.async_export([record_id], expected_generation=store.generation)
-    await store.async_shutdown()
-
-
-async def test_history_import_rejects_stale_or_closed_store(hass):
-    archive = _broken_archive(_scene())
-    store = SlamHistoryStore(hass, "history-import-stale")
-    await store.async_load()
-    with pytest.raises(ValueError, match="generation-conflict"):
-        await store.async_import(archive, expected_generation=1, request_id="stale")
-    await store.async_shutdown()
-
-    closed = SlamHistoryStore(hass, "history-import-closed")
-    await closed.async_load()
-    await closed.async_shutdown()
-    with pytest.raises(ValueError, match="generation-conflict"):
-        await closed.async_import(archive, expected_generation=0, request_id="closed")
-
-
-async def test_history_import_second_commit_rechecks_generation_and_idempotency(hass):
-    archive = _broken_archive(_scene())
-    store = SlamHistoryStore(hass, "history-import-generation-recheck")
-    await store.async_load()
-    started = asyncio.Event()
-    release = asyncio.Event()
-    executor = hass.async_add_executor_job
-
-    async def delayed_decode(function, *args):
-        if function.__name__ == "import_records":
-            started.set()
-            await release.wait()
-        return await executor(function, *args)
-
-    with patch.object(hass, "async_add_executor_job", delayed_decode):
-        importing = asyncio.create_task(
-            store.async_import(
-                archive, expected_generation=0, request_id="generation-recheck"
-            )
-        )
-        await started.wait()
-        await _capture(store, "pause_capture", "generation-change")
-        release.set()
-        with pytest.raises(ValueError, match="generation-conflict"):
-            await importing
-    await store.async_shutdown()
-
-    reused = SlamHistoryStore(hass, "history-import-reused-race-edges")
-    await reused.async_load()
-    archives = [_broken_archive(_scene()), _broken_archive(_scene(1))]
-    count = 0
-    both_started = asyncio.Event()
-    release_decode = asyncio.Event()
-
-    async def wait_for_both(function, *args):
-        nonlocal count
-        if function.__name__ == "import_records":
-            count += 1
-            if count == 2:
-                both_started.set()
-            await release_decode.wait()
-        return await executor(function, *args)
-
-    with patch.object(hass, "async_add_executor_job", wait_for_both):
-        tasks = [
-            asyncio.create_task(
-                reused.async_import(
-                    candidate, expected_generation=0, request_id="same-id"
-                )
-            )
-            for candidate in archives
-        ]
-        await asyncio.wait_for(both_started.wait(), 2)
-        release_decode.set()
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-    assert sum(isinstance(item, ValueError) for item in results) == 1
-    assert len(reused.catalog()) == 1
-    await reused.async_shutdown()
-
-
-def test_history_coverage_validation_rejects_shape_digest_and_stream_errors():
-    tile = SlamStructureTile(0, 0, "a" * 64, bytes(1024), b"")
-    base = _coverage_metadata((tile,), 0, 0, 32, 32)
-    assert _validate_coverage(base, [0, 0], 0.015, [32, 32])["diff_eligible"]
-    assert not _validate_coverage({**base, "version": 2}, [0, 0], 0.015, [32, 32])[
-        "diff_eligible"
-    ]
-    expanded = {**base, "span_cells": [4097, 1025]}
-    assert (
-        _validate_coverage(expanded, [0, 0], 0.015, [4097, 1025])["status"]
-        == "too_large"
-    )
-    for coverage in (
-        {**base, "observed_cells": True},
-        {**base, "mask_sha256": "0" * 64},
-        {
-            **base,
-            "mask_zlib_base64": base64.b64encode(b"bad-zlib").decode(),
-            "mask_sha256": hashlib.sha256(b"bad-zlib").hexdigest(),
-        },
-        {
-            **base,
-            "mask_zlib_base64": base64.b64encode(
-                zlib.compress(bytes(128)) + b"tail"
-            ).decode(),
-            "mask_sha256": hashlib.sha256(
-                zlib.compress(bytes(128)) + b"tail"
-            ).hexdigest(),
-        },
-    ):
-        assert (
-            _validate_coverage(coverage, [0, 0], 0.015, [32, 32])["status"] == "invalid"
-        )
-    assert not _validate_coverage(
-        {**base, "observed_cells": 0}, [0, 0], 0.015, [32, 32]
-    )["diff_eligible"]
 
 
 def test_history_name_bounds_and_loaded_item_bounds():
@@ -941,80 +536,3 @@ def test_structure_coverage_skips_tiles_outside_scene_and_headers_are_checked():
         parse_slam_scene_header(b"short")
     with pytest.raises(DecodeError, match="invalid"):
         parse_slam_scene_header(bytes(24))
-
-
-async def test_history_trash_expiry_watcher_wakes_for_catalog_change(hass) -> None:
-    """A catalog notification restarts the deadline wait before expiry."""
-    store = SlamHistoryStore(hass, "history-expiry-wakeup")
-    await store.async_load()
-    record_id = await _add(store)
-    await store.async_mutate(
-        "delete",
-        [record_id],
-        expected_generation=store.generation,
-        request_id="trash-for-wakeup",
-    )
-    store._snapshots = [
-        replace(item, deleted_until=datetime.now(UTC) + timedelta(seconds=0.05))
-        for item in store._snapshots
-    ]
-    expiry = asyncio.create_task(store.async_expire_trash_until_closed())
-    await asyncio.sleep(0)
-    store._expiry_changed.set()
-    await asyncio.sleep(0)
-    store._closed = True
-    store._expiry_changed.set()
-    await asyncio.wait_for(expiry, timeout=1)
-    store._closed = False
-    await store.async_shutdown()
-
-
-async def test_history_trash_expiry_watcher_returns_when_closed_at_deadline(
-    hass,
-) -> None:
-    """A closed store exits after its current deadline wait completes."""
-    store = SlamHistoryStore(hass, "history-expiry-closed")
-    await store.async_load()
-    record_id = await _add(store)
-    await store.async_mutate(
-        "delete",
-        [record_id],
-        expected_generation=store.generation,
-        request_id="trash-for-close",
-    )
-    store._snapshots = [
-        replace(item, deleted_until=datetime.now(UTC) + timedelta(seconds=0.05))
-        for item in store._snapshots
-    ]
-    expiry = asyncio.create_task(store.async_expire_trash_until_closed())
-    await asyncio.sleep(0.005)
-    store._closed = True
-    await asyncio.wait_for(expiry, timeout=1)
-    await store.async_shutdown()
-
-
-async def test_history_trash_expiry_watcher_propagates_cancellation(hass) -> None:
-    """Cancellation during an expiry operation is never swallowed."""
-    store = SlamHistoryStore(hass, "history-expiry-cancel")
-    await store.async_load()
-    record_id = await _add(store)
-    await store.async_mutate(
-        "delete",
-        [record_id],
-        expected_generation=store.generation,
-        request_id="trash-for-cancel",
-    )
-    store._snapshots = [
-        replace(item, deleted_until=datetime.now(UTC) - timedelta(seconds=1))
-        for item in store._snapshots
-    ]
-
-    async def cancelled_expiry():
-        raise asyncio.CancelledError
-
-    with patch.object(store, "async_expire_trash", cancelled_expiry):
-        expiry = asyncio.create_task(store.async_expire_trash_until_closed())
-        with pytest.raises(asyncio.CancelledError):
-            await expiry
-    store._set_capacity_blocked(False)
-    await store.async_shutdown()

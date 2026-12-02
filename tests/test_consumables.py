@@ -26,7 +26,7 @@ from custom_components.matic_robot.client.models import (
     RobotTelemetry,
 )
 from custom_components.matic_robot.client.wire import WireField, packed_varints
-from tests.test_entities import _entry
+from tests.entity_test_support import _entry
 from tests.wire_builders import _bfield, _vfield
 
 PASS_START = 1_782_432_000  # 2026-06-26 UTC

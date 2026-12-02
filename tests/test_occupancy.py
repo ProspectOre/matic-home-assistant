@@ -35,16 +35,16 @@ from custom_components.matic_robot.service_schemas import (
     SAVED_PLAN_SERVICE_SCHEMA,
 )
 from tests.plans.fakes import memory_manager
-from tests.session_fakes import FakeRobot, robot_client, robot_port
-from tests.test_services import (
-    _area_floor_plan,
-    _registered_handler,
-    _registered_services,
+from tests.scene_view_fixtures import _entry as _scene_entry
+from tests.scene_view_fixtures import _hass as _scene_hass
+from tests.scene_view_fixtures import _request as _scene_request
+from tests.scene_view_fixtures import _runtime as _scene_runtime
+from tests.service_fakes import (
+    area_floor_plan,
+    registered_handler,
+    registered_services,
 )
-from tests.test_slam_scene import _entry as _scene_entry
-from tests.test_slam_scene import _hass as _scene_hass
-from tests.test_slam_scene import _request as _scene_request
-from tests.test_slam_scene import _runtime as _scene_runtime
+from tests.session_fakes import FakeRobot, robot_client, robot_port
 
 KITCHEN = CleaningRoom("room-kitchen", "Kitchen", "vacuum", "standard")
 STUDY = CleaningRoom("room-study", "Study", "vacuum", "quick")
@@ -318,7 +318,7 @@ def test_save_plan_schema_accepts_occupancy_settings() -> None:
 
 async def test_save_plan_stores_occupancy_settings_for_its_rooms(hass) -> None:
     manager = memory_manager(hass)
-    services = await _registered_services(hass, manager)
+    services = await registered_services(hass, manager)
     call = ServiceCall(
         hass,
         DOMAIN,
@@ -341,7 +341,7 @@ async def test_save_plan_stores_occupancy_settings_for_its_rooms(hass) -> None:
         "custom_components.matic_robot.service_context.saved_plan_context",
         return_value=context,
     ):
-        result = await _registered_handler(services, "save_plan")(call)
+        result = await registered_handler(services, "save_plan")(call)
 
     assert result["plan"]["occupancy_aware"] is True
     assert result["plan"]["occupancy_sensors"] == {
@@ -350,7 +350,7 @@ async def test_save_plan_stores_occupancy_settings_for_its_rooms(hass) -> None:
 
 
 def _floor_plan():
-    floor_plan = _area_floor_plan()
+    floor_plan = area_floor_plan()
     boundary = floor_plan.rooms[0].boundary
     return replace(
         floor_plan,
@@ -362,7 +362,7 @@ def _floor_plan():
 
 
 async def _plan_services(hass, manager):
-    services = await _registered_services(hass, manager)
+    services = await registered_services(hass, manager)
     floor_plan = _floor_plan()
     robot = FakeRobot()
     entry = SimpleNamespace(
@@ -426,11 +426,11 @@ async def test_preview_and_run_hold_occupied_rooms(hass) -> None:
             AsyncMock(side_effect=execute),
         ) as run,
     ):
-        preview = await _registered_handler(services, "preview_plan")(
+        preview = await registered_handler(services, "preview_plan")(
             _plan_call(hass, "preview_plan")
         )
         read_holds.return_value = holds
-        await _registered_handler(services, "run_selected_plan")(
+        await registered_handler(services, "run_selected_plan")(
             _plan_call(hass, "run_selected_plan")
         )
 
@@ -466,7 +466,7 @@ async def test_run_refuses_when_every_room_is_held(hass) -> None:
         ) as run,
         pytest.raises(ServiceValidationError) as raised,
     ):
-        await _registered_handler(services, "run_selected_plan")(
+        await registered_handler(services, "run_selected_plan")(
             _plan_call(hass, "run_selected_plan")
         )
     assert raised.value.translation_key == "plan_rooms_held"
@@ -490,7 +490,7 @@ async def test_preview_of_unknown_plan_reads_no_occupancy(hass) -> None:
         patch("custom_components.matic_robot.service_plans.occupancy_holds") as read,
         pytest.raises(ServiceValidationError) as raised,
     ):
-        await _registered_handler(services, "preview_plan")(call)
+        await registered_handler(services, "preview_plan")(call)
     assert raised.value.translation_key == "unknown_plan"
     read.assert_not_called()
 

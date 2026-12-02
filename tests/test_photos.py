@@ -18,7 +18,7 @@ from custom_components.matic_robot.client import snaps
 from custom_components.matic_robot.client.commands import UserCommand
 from custom_components.matic_robot.client.models import HermesCollectionEntry
 from custom_components.matic_robot.client.snaps import decode_instamatic_snap
-from tests.test_entities import _entry as _entities_entry
+from tests.entity_test_support import _entry as _entities_entry
 from tests.wire_builders import _bfield, _session_identity, _vfield
 
 PHOTO_ID = UUID("12345678-1234-5678-1234-567812345678")

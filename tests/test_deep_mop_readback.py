@@ -22,7 +22,7 @@ from custom_components.matic_robot.client.coverage_goals import (
     coverage_readback_matches,
 )
 from custom_components.matic_robot.client.exceptions import MaticError
-from tests.test_mixed_coverage import (
+from tests.mixed_coverage_fakes import (
     PARTITION,
     ROOMS,
     _normal_coverage_fixture,

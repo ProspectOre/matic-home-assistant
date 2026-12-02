@@ -63,7 +63,7 @@ def _record(
 
 async def _imported(hass, record: CleaningSessionRecord):
     manager = memory_manager(hass)
-    await manager.ledger.async_import_native_history("robot", GROUND, [record])
+    await manager.ledger.native.async_import_history("robot", GROUND, [record])
     return manager.history.snapshot("robot")
 
 

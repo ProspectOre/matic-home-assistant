@@ -28,7 +28,7 @@ from custom_components.matic_robot.slam_decoded_map import PageDigests, page_dig
 from custom_components.matic_robot.slam_render import (
     render_slam_map,
 )
-from tests.slam_store_probes import resident_bytes, saved_snapshot, stored_bytes
+from tests.slam_store_probes import resident_bytes, saved_snapshot
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 
@@ -59,7 +59,10 @@ async def test_large_floor_survives_layer_order_and_reload(hass, structure_first
     assert store.health.layer_overlap == 1
     assert not store.health.truncated
     assert store.health.dropped_photo_tiles == store.health.dropped_structure_tiles == 0
-    assert stored_bytes(store._entries, store._structure_entries) > 16 * 1024**2
+    assert (
+        snapshot_codec.stored_bytes(store._entries, store._structure_entries)
+        > 16 * 1024**2
+    )
     await store.async_shutdown()
     restored = storage.SlamMapStore(hass, "large-floor")
     await restored.async_load()
@@ -159,7 +162,7 @@ def test_large_floor_hard_count_and_shared_byte_boundaries():
     digests = PageDigests()
     digests.layer(False).update(dict.fromkeys(photo, b"photo"))
     digests.layer(True).update(dict.fromkeys(structure, b"structure"))
-    raw_bytes = stored_bytes(photo, structure)
+    raw_bytes = snapshot_codec.stored_bytes(photo, structure)
     assert raw_bytes < storage.MAX_STORED_BYTES
     assert (
         snapshot_codec.enforce_collection_bounds(
@@ -180,7 +183,7 @@ def test_large_floor_hard_count_and_shared_byte_boundaries():
         raw_bytes=raw_bytes,
         max_tiles=MAX_SLAM_TILES,
         max_bytes=raw_bytes - 1,
-    ) == (1, 1, stored_bytes(photo, structure))
+    ) == (1, 1, snapshot_codec.stored_bytes(photo, structure))
     assert (
         photo.keys()
         == structure.keys()
@@ -191,7 +194,7 @@ def test_large_floor_hard_count_and_shared_byte_boundaries():
     tiny = replace(pairs[0][0], value=b"x")
     photo = {f"{i}:0": tiny for i in range(MAX_SLAM_TILES + 1)}
     structure = dict(photo)
-    raw_bytes = stored_bytes(photo, structure)
+    raw_bytes = snapshot_codec.stored_bytes(photo, structure)
     digests = PageDigests()
     digests.layer(False).update(dict.fromkeys(photo, b"photo"))
     digests.layer(True).update(dict.fromkeys(structure, b"structure"))
@@ -202,7 +205,7 @@ def test_large_floor_hard_count_and_shared_byte_boundaries():
         raw_bytes=raw_bytes,
         max_tiles=MAX_SLAM_TILES,
         max_bytes=storage.MAX_STORED_BYTES,
-    ) == (1, 1, stored_bytes(photo, structure))
+    ) == (1, 1, snapshot_codec.stored_bytes(photo, structure))
     assert len(photo) == len(structure) == MAX_SLAM_TILES
     assert photo.keys() == structure.keys()
 
@@ -546,8 +549,8 @@ async def test_candidates_share_one_floor_byte_budget(hass):
     store.set_expected_mission_id(1)
     active = floor_entries(16, mission_id=1)
     await replay(store, active)
-    active_bytes = stored_bytes(store._entries, store._structure_entries)
-    pair_bytes = stored_bytes({"a": active[0][0]}, {"a": active[0][1]})
+    active_bytes = snapshot_codec.stored_bytes(store._entries, store._structure_entries)
+    pair_bytes = snapshot_codec.stored_bytes({"a": active[0][0]}, {"a": active[0][1]})
     budget = pair_bytes * 10
     with patch.object(storage, "MAX_CANDIDATE_BYTES", budget):
         # Photo-only candidates never promote; each alone fits the budget.

@@ -102,7 +102,7 @@ def _entry_update_listener(
             loaded_entry_data = dict(updated.data)
             hass.config_entries.async_schedule_reload(updated.entry_id)
             return
-        await plans.ledger.async_set_native_cleanings_enabled(
+        await plans.ledger.native.async_set_cleanings_enabled(
             serial_number, updated.options.get(CONF_INCLUDE_NATIVE_CLEANINGS, True)
         )
 
@@ -174,7 +174,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
         plans = hass.data[DOMAIN][DATA_PLAN_MANAGER]
         serial_number = str(entry.data[CONF_SERIAL_NUMBER])
         plans.control.activate_robot(serial_number)
-        await plans.ledger.async_set_native_cleanings_enabled(
+        await plans.ledger.native.async_set_cleanings_enabled(
             serial_number, entry.options.get(CONF_INCLUDE_NATIVE_CLEANINGS, True)
         )
         entry.async_on_unload(

@@ -14,7 +14,7 @@ from custom_components.matic_robot.wifi_survey import (
     WifiSurveyStore,
     survey_frame,
 )
-from tests.test_entities import _entry
+from tests.entity_test_support import _entry
 
 # tests.test_entities._floor_plan: mission 7, Kitchen x 0 to 2 m, Study x 2 to 4 m,
 # both y 0 to 3 m.

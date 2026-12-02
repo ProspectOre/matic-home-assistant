@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { loadGallery } from "./map_studio_v4_gallery_fixture.mjs";
+import { loadGallery } from "./map_studio_v4_gallery.mjs";
 
 test("an Activity link reveals and focuses a filtered run beyond the first page", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "runs" });

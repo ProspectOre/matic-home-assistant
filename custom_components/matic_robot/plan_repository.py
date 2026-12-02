@@ -153,6 +153,14 @@ class PlanRepository:
 
         return remove_listener
 
+    def rotation(self, serial_number: str, plan_id: str) -> dict[str, Any]:
+        rotations = self.robot(serial_number)["rotations"]
+        rotation = rotations.get(plan_id)
+        if not isinstance(rotation, dict):
+            rotation = {"rooms": {}}
+            rotations[plan_id] = rotation
+        return cast(dict[str, Any], rotation)
+
     def robot(self, serial_number: str) -> dict[str, Any]:
         """Return the committed robot, or inside ``commit`` this task's draft."""
         # A task started inside the commit copies its context, so also check

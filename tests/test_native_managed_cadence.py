@@ -39,7 +39,7 @@ async def test_native_retraction_preserves_a_later_managed_completion(hass):
     cutoff = (dt_util.utcnow() - timedelta(hours=1)).isoformat()
     robot["native_cleanings"] = {"enabled": True, "since": cutoff}
     schedule["native_since"] = cutoff
-    await manager.ledger.async_import_native_history("serial", floor, [native])
+    await manager.ledger.native.async_import_history("serial", floor, [native])
     assert schedule["progress"] == {"mop": 1, "coverage": 1}
 
     _rooms, snapshots = manager.cadence.resolve_cadence(
@@ -62,7 +62,7 @@ async def test_native_retraction_preserves_a_later_managed_completion(hass):
     assert schedule["progress"] == {"mop": 2, "coverage": 2}
 
     cancelled = replace(native, session=replace(native.session, stop_reason="stopped"))
-    await manager.ledger.async_import_native_history("serial", floor, [cancelled])
+    await manager.ledger.native.async_import_history("serial", floor, [cancelled])
 
     assert schedule["progress"] == {"mop": 1, "coverage": 1}
     assert robot["rooms"][room.room_id]["completed_runs"] == 1

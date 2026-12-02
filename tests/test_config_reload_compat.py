@@ -26,7 +26,7 @@ def loaded_entry(hass, monkeypatch):
     )
     entry.add_to_hass(hass)
     plans = MagicMock()
-    plans.ledger.async_set_native_cleanings_enabled = AsyncMock()
+    plans.ledger.native.async_set_cleanings_enabled = AsyncMock()
     entry.async_on_unload(
         entry.add_update_listener(
             _entry_update_listener(entry, plans, "synthetic-serial")
@@ -56,7 +56,7 @@ async def test_discovery_updates_reload_once_and_options_remain_live(
     await hass.async_block_till_done()
     assert entry.data["host"] == "192.0.2.2"
     reload.assert_called_once_with(entry.entry_id)
-    plans.ledger.async_set_native_cleanings_enabled.assert_not_awaited()
+    plans.ledger.native.async_set_cleanings_enabled.assert_not_awaited()
     assert "has an update listener" not in caplog.text
 
     hass.config_entries.async_update_entry(
@@ -64,7 +64,7 @@ async def test_discovery_updates_reload_once_and_options_remain_live(
     )
     await hass.async_block_till_done()
     reload.assert_called_once()
-    plans.ledger.async_set_native_cleanings_enabled.assert_awaited_once_with(
+    plans.ledger.native.async_set_cleanings_enabled.assert_awaited_once_with(
         "synthetic-serial", False
     )
 
@@ -87,7 +87,7 @@ async def test_recovery_updates_or_retries_and_reloads_once(
     assert result["reason"] == reason
     assert entry.data["host"] == host
     reload.assert_called_once_with(entry.entry_id)
-    plans.ledger.async_set_native_cleanings_enabled.assert_not_awaited()
+    plans.ledger.native.async_set_cleanings_enabled.assert_not_awaited()
     assert "has an update listener" not in caplog.text
 
 
@@ -119,5 +119,5 @@ async def test_unchanged_discovery_does_not_reload(hass, loaded_entry, caplog):
         flow._abort_if_configured_with_updates(dict(entry.data))
     await hass.async_block_till_done()
     reload.assert_not_called()
-    plans.ledger.async_set_native_cleanings_enabled.assert_not_awaited()
+    plans.ledger.native.async_set_cleanings_enabled.assert_not_awaited()
     assert "has an update listener" not in caplog.text

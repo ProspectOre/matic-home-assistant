@@ -562,7 +562,7 @@ async def test_area_start_publishes_the_area_without_touching_room_records(
     )
 
     # Nothing is published without the run that owns the area.
-    await manager.ledger.async_mark_area_started("serial", "away", _AREA, run_id="run")
+    await manager.ledger.areas.async_mark_started("serial", "away", _AREA, run_id="run")
     assert manager.history.snapshot("serial")["active_plan"] is None
     await manager.ledger.async_begin_run(
         "serial",
@@ -573,12 +573,12 @@ async def test_area_start_publishes_the_area_without_touching_room_records(
         service="run_selected_plan",
         stop_policy=ManagedStopPolicy(areas=frozenset({"rug"})),
     )
-    await manager.ledger.async_mark_area_started(
+    await manager.ledger.areas.async_mark_started(
         "serial", "away", _AREA, run_id="other"
     )
     assert manager.history.snapshot("serial")["active_plan"] is None
 
-    await manager.ledger.async_mark_area_started("serial", "away", _AREA, run_id="run")
+    await manager.ledger.areas.async_mark_started("serial", "away", _AREA, run_id="run")
     active = manager.repository.robot("serial")["active_plan"]
     assert active == {
         "plan_id": "away",
@@ -597,23 +597,23 @@ async def test_area_start_publishes_the_area_without_touching_room_records(
     manager.repository.robot("serial")["active_plan"]["started"] = (
         "2026-01-01T00:00:00+00:00"
     )
-    await manager.ledger.async_mark_area_started("serial", "away", _AREA, run_id="run")
+    await manager.ledger.areas.async_mark_started("serial", "away", _AREA, run_id="run")
     assert manager.history.snapshot("serial")["active_plan"]["started"] == (
         "2026-01-01T00:00:00+00:00"
     )
     mat = AreaLeg("mat", "Mat", "vacuum", "quick", "f" * 64)
-    await manager.ledger.async_mark_area_started("serial", "away", mat, run_id="run")
+    await manager.ledger.areas.async_mark_started("serial", "away", mat, run_id="run")
     assert manager.history.snapshot("serial")["active_plan"]["started"] != (
         "2026-01-01T00:00:00+00:00"
     )
 
     # Only the same run's same area can clear it.
-    await manager.ledger.async_mark_area_finished("serial", _AREA, run_id="run")
-    await manager.ledger.async_mark_area_finished("serial", mat, run_id="other")
+    await manager.ledger.areas.async_mark_finished("serial", _AREA, run_id="run")
+    await manager.ledger.areas.async_mark_finished("serial", mat, run_id="other")
     assert manager.history.snapshot("serial")["active_plan"]["area_id"] == "mat"
-    await manager.ledger.async_mark_area_finished("serial", mat, run_id="run")
+    await manager.ledger.areas.async_mark_finished("serial", mat, run_id="run")
     assert manager.history.snapshot("serial")["active_plan"] is None
-    await manager.ledger.async_mark_area_finished("serial", mat, run_id="run")
+    await manager.ledger.areas.async_mark_finished("serial", mat, run_id="run")
     assert manager.history.snapshot("serial")["active_plan"] is None
 
 
@@ -623,7 +623,7 @@ async def test_area_start_without_frozen_stop_policy_omits_it(hass) -> None:
         "serial", "away", "run", 0, trigger="user", service="run_selected_plan"
     )
     manager.repository.robot("serial")["last_run"].pop("smart_stop_entries")
-    await manager.ledger.async_mark_area_started("serial", "away", _AREA, run_id="run")
+    await manager.ledger.areas.async_mark_started("serial", "away", _AREA, run_id="run")
     assert "smart_stop_entries" not in manager.history.snapshot("serial")["active_plan"]
 
 
@@ -635,7 +635,7 @@ async def test_restart_keeps_an_active_area_without_inventing_a_room(
     await manager.ledger.async_begin_run(
         "serial", "away", "run", 0, trigger="user", service="run_selected_plan"
     )
-    await manager.ledger.async_mark_area_started("serial", "away", _AREA, run_id="run")
+    await manager.ledger.areas.async_mark_started("serial", "away", _AREA, run_id="run")
     if recoverable:
         await manager.recovery.async_set_recovery_checkpoint(
             "serial", "run", {"version": 1, "rooms": [], "phase": "accepted"}
@@ -674,7 +674,7 @@ async def test_stop_during_an_area_finishes_the_area_or_stops_now(
             areas=frozenset({"rug"}) if finish_current_room else frozenset()
         ),
     )
-    await manager.ledger.async_mark_area_started("serial", "away", _AREA, run_id="run")
+    await manager.ledger.areas.async_mark_started("serial", "away", _AREA, run_id="run")
     cancel = manager.control.prepare_run("serial")
     lock = manager.control.lock("serial")
     await lock.acquire()

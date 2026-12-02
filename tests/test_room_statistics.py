@@ -18,8 +18,8 @@ from custom_components.matic_robot.client.models import (
     Room,
 )
 from custom_components.matic_robot.stores import CleaningHistory
+from tests.entity_test_support import _entry as entity_entry
 from tests.plans.fakes import memory_manager
-from tests.test_entities import _entry as entity_entry
 
 
 def _floor(*names: tuple[str, str]) -> FloorPlan:
@@ -55,13 +55,13 @@ def _record(
 
 
 async def _import_history(manager, serial_number, floor_plan, records, **kwargs):
-    return await manager.ledger.async_import_native_history(
+    return await manager.ledger.native.async_import_history(
         serial_number, floor_plan, records, **kwargs
     )
 
 
 async def _process_history(manager, serial_number, floor_plan, records, **kwargs):
-    return await manager.ledger.async_process_native_history(
+    return await manager.ledger.native.async_import_history(
         serial_number, floor_plan, records, **kwargs
     )
 

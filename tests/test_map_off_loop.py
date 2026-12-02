@@ -41,9 +41,9 @@ from custom_components.matic_robot.slam_history_view import (
 )
 from custom_components.matic_robot.slam_render import render_slam_map
 from custom_components.matic_robot.slam_scene import _encode_scene
+from tests.entity_test_support import _state
+from tests.scene_view_fixtures import _entry, _hass, _json_request, _request, _runtime
 from tests.slam_textured_map import textured_map, textured_photo_entry
-from tests.test_entities import _state
-from tests.test_slam_scene import _entry, _hass, _json_request, _request, _runtime
 
 
 def _plan() -> FloorPlan:

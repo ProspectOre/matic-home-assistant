@@ -24,7 +24,7 @@ from custom_components.matic_robot.client.exceptions import MaticError
 from custom_components.matic_robot.client.hermes_commands import (
     _log_mixed_readback_timeout,
 )
-from tests.test_mixed_coverage import coverage_plan_from_command
+from tests.mixed_coverage_fakes import coverage_plan_from_command
 
 LOGGER = "custom_components.matic_robot.client.hermes_commands"
 

@@ -71,7 +71,9 @@ these owners around one repository:
 | [Cadence](../custom_components/matic_robot/plan_cadence.py) | Room schedule policy, progress and reservations; each room's effective settings come from its [resolution](../custom_components/matic_robot/cadence_resolution.py). |
 | [Catalog](../custom_components/matic_robot/plan_catalog.py) | Saved plans and areas, rotation and previews. |
 | [Run control](../custom_components/matic_robot/run_control.py) | One actor per robot for its run, motion ownership, cancellation, stop fences and whether Smart Stop is pending; background start. |
-| [Ledger](../custom_components/matic_robot/plan_ledger.py) | Run checkpoints, room accounting and native-history commits; the current target, which the executor reads; a stopped run's close at the dock, after its `plan_finished`. |
+| [Plan ledger](../custom_components/matic_robot/plan_ledger.py) | Run checkpoints, room accounting, the executor’s current target, and closure at the dock after `plan_finished`. |
+| [Area run ledger](../custom_components/matic_robot/area_run_ledger.py) | Accepted, finished and interrupted custom-area sessions. |
+| [Native history ledger](../custom_components/matic_robot/native_history_ledger.py) | Native cleaning-session claims, history imports and late completion evidence. |
 | [History](../custom_components/matic_robot/plan_history.py) | Managed history projections for entities, assistant tools and Matic Map, and duration estimates. Nothing that runs a plan reads the projection. |
 | [Recovery](../custom_components/matic_robot/plan_recovery.py) | Recovery checkpoints and dispatch evidence. |
 | [Execution planning](../custom_components/matic_robot/execution_planning.py) | Execution previews and rotation target selection. |
@@ -110,15 +112,14 @@ serve photos and previews, and the [photo guide](photo-tours.md) has the limits.
 
 ## Map Studio
 
-The frontend's [HA adapter](../frontend/map-studio-v4/hass-adapter.ts) projects Home Assistant state, with the current room and run status from their sensors and the managed run, its target and its Smart Stop phase from the `run` summary that History publishes on the Cleaning history sensor;
-the [workspace store and coherence machine](../frontend/map-studio-v4/state.ts)
-manage state, identity and admission. The [effect controller](../frontend/map-studio-v4/effects.ts)
-routes Home Assistant admission and actions around that shared state. Separate
+The [HA adapter](../frontend/map-studio-v4/hass-adapter.ts) reads room and run sensors, including the managed run's target and Smart Stop phase from Cleaning history.
+The [workspace store](../frontend/map-studio-v4/workspace-store.ts) tracks state and robot identity. The [effect controller](../frontend/map-studio-v4/effects.ts) loads
+[workspace actions](../frontend/map-studio-v4/workspace-action-effects.ts), [home shortcuts](../frontend/map-studio-v4/home-pin-admission.ts),
+[the live queue](../frontend/map-studio-v4/queue-live-effects.ts) and [room previews](../frontend/map-studio-v4/room-preview-controller.ts) on demand. Separate
 controllers own [workspace synchronization](../frontend/map-studio-v4/workspace-synchronizer.ts),
 [catalog resources](../frontend/map-studio-v4/catalog-resources.ts),
 [spatial reads and recovery](../frontend/map-studio-v4/spatial-resources.ts),
-[motion](../frontend/map-studio-v4/robot-motion-controller.ts), room previews,
-home shortcuts and run history. The [sheet controller](../frontend/map-studio-v4/sheet-controller.ts)
+[motion](../frontend/map-studio-v4/robot-motion-controller.ts) and run history. The [sheet controller](../frontend/map-studio-v4/sheet-controller.ts)
 owns sheet interaction. The [renderer](../frontend/map-studio-v4/renderer-controller.ts)
 owns the canvases and the frame loop; its camera, GPU resources, overlays,
 robot mesh and hit-testing are modules beside it, held to a [frame cost](performance-frame-cost.md).
@@ -137,7 +138,7 @@ and [SLAM](../custom_components/matic_robot/slam_render.py) renderers produce lo
 
 [Area binding](../custom_components/matic_robot/area_binding.py) relates saved
 areas to a verified floor through the v7 binding, the only one it writes. Separate modules handle bounded
-[geometry](../custom_components/matic_robot/area_binding_geometry.py), floor-scoped [Repairs](../custom_components/matic_robot/area_binding_repairs.py)
+[geometry](../custom_components/matic_robot/area_binding_geometry.py), saved-frame and boundary [comparison](../custom_components/matic_robot/area_binding_comparison.py), floor-scoped [Repairs](../custom_components/matic_robot/area_binding_repairs.py)
 and the [bindings 0.5 saved](../custom_components/matic_robot/area_binding_legacy.py), read through their exact v7 form
 until the startup upgrade stores it. Any older binding is invalid and its area must be redrawn.
 

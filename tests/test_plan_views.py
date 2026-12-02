@@ -22,7 +22,7 @@ from custom_components.matic_robot.plan_model import (
     resolve_rooms,
 )
 from custom_components.matic_robot.plan_views import MaticPlansView
-from tests.test_slam_scene import _entry, _hass, _request
+from tests.scene_view_fixtures import _entry, _hass, _request
 from tests.test_view_wire import _plans_runtime
 
 

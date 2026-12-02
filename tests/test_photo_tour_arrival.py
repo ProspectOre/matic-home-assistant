@@ -14,8 +14,8 @@ from custom_components.matic_robot.client import RobotPose
 from custom_components.matic_robot.photo_tours import TourStop
 from custom_components.matic_robot.robot_controls import RobotControls
 from custom_components.matic_robot.viewpoints import Viewpoint
-from tests import test_photo_tours
-from tests.test_photo_tours import (
+from tests import photo_tour_fakes
+from tests.photo_tour_fakes import (
     DOCKED,
     MOVING,
     _entry,
@@ -32,9 +32,8 @@ FACING_AWAY = RobotPose(3.0, 1.0, 0, 7, heading=math.pi / 2)
 ELSEWHERE = RobotPose(3.6, 1.0, 0, 7, heading=-math.pi / 2)
 STUDY = _parked_in("Study")
 
-# The photo tour tests' fake clock and recorded robot commands, both autouse.
-clock = test_photo_tours.clock
-robot_commands = test_photo_tours.robot_commands
+clock = photo_tour_fakes.clock
+robot_commands = photo_tour_fakes.robot_commands
 
 
 class _Robot:

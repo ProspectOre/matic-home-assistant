@@ -6,9 +6,18 @@ export const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 
 // `narrow` renders the phone layout in a 390 by 844 page unless `viewport`
 // names another size; a null `viewport` keeps the project's own.
-export async function loadGallery(page, { scenario = "ready", narrow = false, viewport = narrow ? { width: 390, height: 844 } : null } = {}) {
+export async function loadGallery(
+  page,
+  {
+    scenario = "ready",
+    narrow = false,
+    viewport = narrow ? { width: 390, height: 844 } : null,
+    beforeMount,
+  } = {},
+) {
   if (viewport) await page.setViewportSize(viewport);
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  await beforeMount?.();
   await page.evaluate(async () => {
     window.__galleryModule = await import("/map_studio_v4-review/review.js");
   });
@@ -25,6 +34,12 @@ export async function loadGallery(page, { scenario = "ready", narrow = false, vi
 }
 
 export const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
+
+export const patchState = (gallery, patch) => gallery.evaluate((element, applied) => {
+  element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), ...applied });
+}, patch);
+
+export const panelOf = (gallery) => gallery.getByRole("complementary", { name: "Cleaning panel" });
 
 export async function openMapView(gallery) {
   const menu = gallery.getByRole("group", { name: "Map view", exact: true });

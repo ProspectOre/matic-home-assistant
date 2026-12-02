@@ -20,7 +20,8 @@ from custom_components.matic_robot.slam_map_store import (
     MAX_STORED_BYTES,
     SlamMapStore,
 )
-from tests.slam_store_probes import resident_bytes, stored_bytes
+from custom_components.matic_robot.slam_snapshot import stored_bytes
+from tests.slam_store_probes import resident_bytes
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 
@@ -94,23 +95,27 @@ async def test_resident_byte_accounting_after_candidate_pruning_and_byte_evictio
     hass, monkeypatch
 ):
     store = SlamMapStore(hass, "byte-pruning")
-    missions = store._missions
     store.set_expected_mission_id(1)
     await store.async_add(synthetic_slam_entry(mission_id=1))
     await store.async_add_structure(synthetic_structure_entry(mission_id=1))
 
     for mission in (2, 3, 4):
         await store.async_add(synthetic_slam_entry(mission_id=mission))
-    assert [candidate.mission_id for candidate in missions.pending.values()] == [3, 4]
+    assert [candidate.mission_id for candidate in store._missions.pending.values()] == [
+        3,
+        4,
+    ]
     assert resident_bytes(store) == stored_bytes(
         store._entries, store._structure_entries
     ) + sum(
         stored_bytes(candidate.entries, candidate.structure_entries)
-        for candidate in missions.pending.values()
+        for candidate in store._missions.pending.values()
     )
 
     store.set_expected_mission_id(3)
-    assert [candidate.mission_id for candidate in missions.pending.values()] == [3]
+    assert [candidate.mission_id for candidate in store._missions.pending.values()] == [
+        3
+    ]
     structure = synthetic_structure_entry(mission_id=3)
     await store.async_add_structure(structure)
     assert store.mission_identity.mission_id == 3

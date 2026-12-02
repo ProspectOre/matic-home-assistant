@@ -538,7 +538,7 @@ test.describe("Your areas with plans", () => {
 test.describe("custom area plan saves", () => {
   // `window.planEffects(scenario)`: an EffectController over a gallery
   // scenario with a synced robot and a current map; `run.calls` lists
-  // [service, data] per Home Assistant call (as map_studio_v4.spec.mjs).
+  // [service, data] per Home Assistant service call.
   async function loadPlanEffects(page) {
     const bundle = await build({
       stdin: {

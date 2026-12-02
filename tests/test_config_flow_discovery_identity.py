@@ -19,8 +19,9 @@ from cryptography.x509.oid import NameOID
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from custom_components.matic_robot import config_flow as flow_module
 from custom_components.matic_robot import config_flow_discovery as discovery_module
+from custom_components.matic_robot import config_flow_pairing as pairing_module
+from custom_components.matic_robot import config_flow_recovery as recovery_module
 from custom_components.matic_robot.client.exceptions import (
     CertificateMismatchError,
     InvalidRobotCertificateError,
@@ -113,17 +114,19 @@ def _endpoint(monkeypatch, certificate: bytes, info: RobotInfo) -> MagicMock:
         "async_fetch_peer_certificate",
         AsyncMock(return_value=certificate),
     )
-    monkeypatch.setattr(
-        flow_module,
-        "async_fetch_peer_certificate",
-        AsyncMock(return_value=certificate),
-    )
+    for module in (pairing_module, recovery_module):
+        monkeypatch.setattr(
+            module,
+            "async_fetch_peer_certificate",
+            AsyncMock(return_value=certificate),
+        )
     client = MagicMock()
     client.return_value.__aenter__ = AsyncMock(
         return_value=SimpleNamespace(async_get_info=AsyncMock(return_value=info))
     )
     client.return_value.__aexit__ = AsyncMock(return_value=None)
-    monkeypatch.setattr(flow_module, "MaticHermesClient", client)
+    for module in (pairing_module, recovery_module):
+        monkeypatch.setattr(module, "MaticHermesClient", client)
     return client
 
 
@@ -208,7 +211,7 @@ async def test_unbound_discovery_never_reaches_protocol_or_bluetooth(
 ) -> None:
     client = _endpoint(monkeypatch, _certificate(), _info())
     bluetooth = AsyncMock()
-    monkeypatch.setattr(flow_module, "async_request_bluetooth_credential", bluetooth)
+    monkeypatch.setattr(pairing_module, "async_request_bluetooth_credential", bluetooth)
     flow = _flow(hass)
     await flow.async_step_zeroconf(discovery)
 

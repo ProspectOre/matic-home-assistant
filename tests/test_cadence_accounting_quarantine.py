@@ -14,10 +14,10 @@ from custom_components.matic_robot.plan_model import (
     room_cadence_identity,
 )
 from custom_components.matic_robot.plan_views import MaticPlansView
+from tests.cadence_test_support import _floor
 from tests.plans.fakes import memory_manager
-from tests.test_cadence_manager import _floor
+from tests.scene_view_fixtures import _entry, _hass, _request, _runtime
 from tests.test_completion_ledger import _snapshot
-from tests.test_slam_scene import _entry, _hass, _request, _runtime
 
 
 async def _configured(hass, count=1):

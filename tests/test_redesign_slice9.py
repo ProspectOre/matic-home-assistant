@@ -10,7 +10,7 @@ from custom_components.matic_robot import binary_sensor, button, camera, select,
 from custom_components.matic_robot.const import DOMAIN, MATIC_MAP_URL_PATH
 from custom_components.matic_robot.entity import MaticEntity
 from custom_components.matic_robot.repair_placeholders import map_deep_link
-from tests.test_entities import _entry
+from tests.entity_test_support import _entry
 
 
 def test_device_page_links_to_matic_map_using_instance_base_url() -> None:

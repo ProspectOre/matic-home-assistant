@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import custom_components.matic_robot.area_binding_repairs as area_binding_repairs_module
+from custom_components.matic_robot import area_binding_comparison as comparison
 from custom_components.matic_robot import area_binding_geometry as geometry
 from custom_components.matic_robot.area_binding import (
     AreaBindingStatus,
@@ -21,21 +22,21 @@ from custom_components.matic_robot.area_binding_repairs import (
 )
 from custom_components.matic_robot.client.models import FloorPlan, MappedFloor
 from custom_components.matic_robot.const import DOMAIN
-from tests.test_area_binding import _floor_plan, _scoped_area
+from tests.area_binding_fixtures import example_floor_plan, make_scoped_area
 
 
 def _area(floor_plan: FloorPlan | None = None) -> dict[str, object]:
     """An area without room frames, so any map change needs review."""
     with (
-        patch.object(geometry, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1),
+        patch.object(comparison, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1),
         patch.object(geometry, "translation_room_anchors", return_value=[]),
     ):
-        return _scoped_area(floor_plan)
+        return make_scoped_area(floor_plan)
 
 
 def test_area_issue_sync_deduplicates_updates_and_exposes_only_stale_count() -> None:
     hass = MagicMock()
-    floor_plan = _floor_plan()
+    floor_plan = example_floor_plan()
     current = _area(floor_plan)
     legacy = {
         "name": "Private litter location",
@@ -96,7 +97,7 @@ def test_area_issue_sync_deduplicates_updates_and_exposes_only_stale_count() -> 
 
 def test_area_issue_sync_shares_geometry_budget_across_saved_areas() -> None:
     hass = MagicMock()
-    original = _floor_plan()
+    original = example_floor_plan()
     changed = replace(
         original,
         rooms=(
@@ -107,7 +108,7 @@ def test_area_issue_sync_shares_geometry_budget_across_saved_areas() -> None:
             original.rooms[1],
         ),
     )
-    areas = {f"area-{index}": _scoped_area(original) for index in range(3)}
+    areas = {f"area-{index}": make_scoped_area(original) for index in range(3)}
 
     with (
         patch(
@@ -138,7 +139,7 @@ def test_area_issue_sync_shares_geometry_budget_across_saved_areas() -> None:
 
 def test_area_issue_sync_preserves_unknown_state_and_clears_verified_state() -> None:
     hass = MagicMock()
-    floor_plan = _floor_plan()
+    floor_plan = example_floor_plan()
     issue_id = custom_area_issue_id("entry")
     with (
         patch(
@@ -175,7 +176,7 @@ def test_area_issue_sync_preserves_unknown_state_and_clears_verified_state() -> 
 @pytest.mark.parametrize("blocked", [False, True])
 def test_reviewable_map_drift_does_not_raise_a_global_repair(blocked: bool) -> None:
     hass = MagicMock()
-    original = _floor_plan()
+    original = example_floor_plan()
     area = {
         **_area(original),
         "circles": [{"x": 0.5, "y": 0.5, "radius": 0.1}],
@@ -220,13 +221,13 @@ def test_reviewable_map_drift_does_not_raise_a_global_repair(blocked: bool) -> N
 def test_area_issue_sync_ignores_areas_bound_to_other_mapped_floors() -> None:
     hass = MagicMock()
     active = replace(
-        _floor_plan(),
+        example_floor_plan(),
         mapped_floors=(
             MappedFloor(42, "Main", "1" * 64),
             MappedFloor(84, "Workshop", "2" * 64),
         ),
     )
-    other = replace(_floor_plan(), mission_id=84)
+    other = replace(example_floor_plan(), mission_id=84)
     with (
         patch(
             "custom_components.matic_robot.area_binding_repairs.ir.async_create_issue"
@@ -252,10 +253,10 @@ def test_area_issue_sync_ignores_areas_bound_to_other_mapped_floors() -> None:
 def test_area_issue_sync_repairs_areas_bound_to_retired_missions() -> None:
     hass = MagicMock()
     active = replace(
-        _floor_plan(),
+        example_floor_plan(),
         mapped_floors=(MappedFloor(42, "Main", "1" * 64),),
     )
-    retired = replace(_floor_plan(), mission_id=84)
+    retired = replace(example_floor_plan(), mission_id=84)
     with patch(
         "custom_components.matic_robot.area_binding_repairs.ir.async_create_issue"
     ) as create:
@@ -272,10 +273,10 @@ def test_area_issue_sync_repairs_areas_bound_to_retired_missions() -> None:
 def test_area_issue_sync_removes_retired_floor_scoped_issue() -> None:
     hass = MagicMock()
     active = replace(
-        _floor_plan(),
+        example_floor_plan(),
         mapped_floors=(MappedFloor(42, "Main", "1" * 64),),
     )
-    retired = replace(_floor_plan(), mission_id=84)
+    retired = replace(example_floor_plan(), mission_id=84)
     retired_issue_id = area_binding_repairs_module._custom_area_issue_id_for_mission(
         "entry", 84
     )
@@ -305,13 +306,13 @@ def test_area_issue_sync_removes_retired_floor_scoped_issue() -> None:
 def test_area_issue_sync_preserves_current_floor_scoped_issue_keys() -> None:
     hass = MagicMock()
     active = replace(
-        _floor_plan(),
+        example_floor_plan(),
         mapped_floors=(
             MappedFloor(42, "Main", "1" * 64),
             MappedFloor(84, "Workshop", "2" * 64),
         ),
     )
-    secondary = replace(_floor_plan(), mission_id=84)
+    secondary = replace(example_floor_plan(), mission_id=84)
     legacy_id = custom_area_issue_id("entry")
     secondary_issue_id = area_binding_repairs_module._custom_area_issue_id_for_mission(
         "entry", 84
@@ -349,7 +350,9 @@ def test_area_issue_sync_preserves_primary_issue_on_secondary_floor() -> None:
         MappedFloor(42, "Main", "1" * 64),
         MappedFloor(84, "Workshop", "2" * 64),
     )
-    secondary = replace(_floor_plan(), mission_id=84, mapped_floors=mapped_floors)
+    secondary = replace(
+        example_floor_plan(), mission_id=84, mapped_floors=mapped_floors
+    )
     with (
         patch(
             "custom_components.matic_robot.area_binding_repairs.ir.async_create_issue"
@@ -371,7 +374,7 @@ def test_area_issue_sync_preserves_primary_issue_on_secondary_floor() -> None:
 
 def test_area_issue_sync_reuses_legacy_key_for_primary_floor_change() -> None:
     hass = MagicMock()
-    original = _floor_plan()
+    original = example_floor_plan()
     active = replace(
         original,
         rooms=(
@@ -404,7 +407,7 @@ def test_area_issue_sync_reuses_legacy_key_for_primary_floor_change() -> None:
 
 def test_area_issue_sync_scopes_secondary_floor_change() -> None:
     hass = MagicMock()
-    original = replace(_floor_plan(), mission_id=84)
+    original = replace(example_floor_plan(), mission_id=84)
     active = replace(
         original,
         rooms=(
@@ -484,9 +487,9 @@ def test_delete_custom_area_issue_withdraws_floor_scoped_keys() -> None:
     ],
 )
 def test_bindings_older_than_0_5_ask_for_a_redraw(binding: dict) -> None:
-    floor_plan = _floor_plan()
+    floor_plan = example_floor_plan()
     area = {
-        **_scoped_area(floor_plan),
+        **make_scoped_area(floor_plan),
         "map_binding": {**geometry.floor_identity(floor_plan), **binding},
     }
     assert area_binding_status(area, floor_plan) is AreaBindingStatus.INVALID

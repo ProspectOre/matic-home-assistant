@@ -74,7 +74,7 @@ async def _async_reconcile_grouped_history(
     """Import exact session evidence until this dispatch settles or expires."""
     deadline = monotonic() + OEM_STOP_RECONCILIATION_SECONDS
     while monotonic() < deadline:
-        current = manager.ledger.pending_native_reconciliation(serial_number)
+        current = manager.ledger.native.pending_reconciliation(serial_number)
         if current is None or any(
             current.get(key) != pending[key]
             for key in ("plan_id", "run_id", "dispatched_at", "session_hash")
@@ -83,7 +83,7 @@ async def _async_reconcile_grouped_history(
         try:
             records = await robot.session_history()
             floor_plan = current_entity_floor_plan(hass, entity_id)
-            await manager.ledger.async_import_native_history(
+            await manager.ledger.native.async_import_history(
                 serial_number,
                 floor_plan,
                 records,
@@ -97,7 +97,7 @@ async def _async_reconcile_grouped_history(
         )
     dispatched_at = dt_util.parse_datetime(pending["dispatched_at"])
     assert dispatched_at is not None
-    await manager.ledger.async_clear_native_reconciliation(
+    await manager.ledger.native.async_clear_reconciliation(
         serial_number, pending["plan_id"], pending["room_id"], dispatched_at
     )
 
@@ -238,7 +238,7 @@ async def _async_reconcile_native_stop(
         )
         if match is not None:
             record, duration = match
-            pending = manager.ledger.pending_native_reconciliation(serial_number)
+            pending = manager.ledger.native.pending_reconciliation(serial_number)
             coverage_evidence = coverage_evidence_from_storage(
                 pending.get("coverage_evidence") if pending is not None else None
             )
@@ -255,7 +255,7 @@ async def _async_reconcile_native_stop(
                 )
             except HomeAssistantError:
                 current_floor = current_room_identity = None
-            completed = await manager.ledger.async_mark_native_completed(
+            completed = await manager.ledger.native.async_mark_completed(
                 serial_number,
                 reconciliation.plan_id,
                 room,
@@ -289,7 +289,7 @@ async def _async_reconcile_native_stop(
                 _LOGGER.debug("Native Matic completion reconciled after OEM STOP")
             return
         await asyncio.sleep(OEM_STOP_RECONCILIATION_POLL_SECONDS)
-    await manager.ledger.async_clear_native_reconciliation(
+    await manager.ledger.native.async_clear_reconciliation(
         serial_number,
         reconciliation.plan_id,
         room.room_id,
@@ -306,7 +306,7 @@ async def _async_expire_native_reconciliation(
 ) -> None:
     """Expire a durable marker when no safe history baseline exists."""
     await asyncio.sleep(OEM_STOP_RECONCILIATION_SECONDS)
-    await manager.ledger.async_clear_native_reconciliation(
+    await manager.ledger.native.async_clear_reconciliation(
         serial_number,
         reconciliation.plan_id,
         room.room_id,

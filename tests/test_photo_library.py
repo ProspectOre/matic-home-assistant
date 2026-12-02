@@ -35,8 +35,8 @@ from custom_components.matic_robot.photo_library import (
     StarLimitError,
     async_remove_photos,
 )
+from tests.entity_test_support import _entry as _entities_entry
 from tests.hermes_fakes import watch
-from tests.test_entities import _entry as _entities_entry
 from tests.test_photos import PREVIEW, WEBP, _bfield, _key, _timestamp, _value
 
 ENTRY_ID = "entry"

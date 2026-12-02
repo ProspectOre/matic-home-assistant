@@ -11,62 +11,22 @@ from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 
-from .const import DOMAIN
 from .coverage_accounting import async_confirm_completed_coverage
 from .managed_run import PlanCancelledError
 from .native_completion import RobotEnded
 from .plan_model import CleaningRoom
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort
+from .room_events import RoomEvents
 from .run_machine import CheckpointWrite, RoomSettled, RunEvent
-
-type RoomResult = Literal[
-    "started",
-    "completed",
-    "skipped",
-    "ended_unverified",
-    "cancelled",
-    "interrupted",
-    "failed",
-]
 
 _OWNERSHIP_CHANGED = "Run ownership changed before the room result could be recorded"
 
 
-def fire_room_event(
-    hass: HomeAssistant,
-    call: ServiceCall,
-    entity_id: str,
-    room: CleaningRoom,
-    result: RoomResult,
-    *,
-    run_id: str | None,
-    provenance: str,
-    **fields: str,
-) -> None:
-    """Announce one room's outcome as the ``matic_robot_room_<result>`` event."""
-    hass.bus.async_fire(
-        f"{DOMAIN}_room_{result}",
-        {
-            ATTR_ENTITY_ID: entity_id,
-            "plan_id": call.data["plan_id"],
-            "room_id": room.room_id,
-            "room": room.name,
-            "cleaning_mode": room.cleaning_mode,
-            "coverage_setting": room.coverage_setting,
-            "run_id": run_id,
-            "provenance": provenance,
-            **fields,
-        },
-        context=call.context,
-    )
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
-class LegSettlement:
+class LegSettlement(RoomEvents):
     """An ended leg's history verdicts and the run that records them."""
 
     hass: HomeAssistant
@@ -95,22 +55,6 @@ class LegSettlement:
     record_unverified: Callable[[CleaningRoom], Awaitable[bool]]
     # Rooms a restarted run settled before Home Assistant stopped.
     settled_room_ids: Collection[str] = ()
-
-    @property
-    def plan_id(self) -> str:
-        return str(self.call.data["plan_id"])
-
-    def announce(self, room: CleaningRoom, result: RoomResult, **fields: str) -> None:
-        fire_room_event(
-            self.hass,
-            self.call,
-            self.entity_id,
-            room,
-            result,
-            run_id=self.run_id,
-            provenance=self.provenance,
-            **fields,
-        )
 
     async def async_settle_uncredited(
         self,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from custom_components.matic_robot import sensor
-from tests.test_entities import _entry
+from tests.entity_test_support import _entry
 
 
 async def test_update_entity_asks_the_heartbeat_for_a_read() -> None:
