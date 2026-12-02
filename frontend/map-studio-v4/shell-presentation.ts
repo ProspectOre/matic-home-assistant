@@ -36,7 +36,7 @@ export const mapOffsets = (fullMap: boolean, narrow: boolean, draw: boolean, she
 
 // How managed_executor.py matches a firmware room phrase to a room's ID or
 // name: case, spacing and a leading "the" aside.
-const roomKey = (name: string | null): string => name?.toLowerCase().replace(/\s+/gu, " ").trim().replace(/^the /u, "") ?? "";
+export const roomKey = (name: string | null): string => name?.toLowerCase().replace(/\s+/gu, " ").trim().replace(/^the /u, "") ?? "";
 
 // A live map that failed to load with no saved map to stand in reads as
 // unavailable, like a map Home Assistant holds back.
