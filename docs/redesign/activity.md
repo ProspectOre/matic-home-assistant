@@ -9,7 +9,7 @@ settings.
 ## The timeline
 
 Grouped by day, newest first. Filters: All, Cleans, Photos, Maps, plus a room
-filter that the room card opens directly.
+and day filter. The room card opens the matching room directly.
 
 ```
 Today
@@ -65,9 +65,9 @@ A saved map opens dated and read-only, with no robot. Its actions:
   both maps with one camera, a slider to reveal one over the other, and
   changed and unknown regions marked. Today comparison needs two ticked rows
   in an administrator storage list; here it's one tap from any saved map.
-  "Now" means the newest saved map, with its date shown (**panel**). Saving
-  the current map on demand first, so "now" is truly current, is
-  **backend**: today Home Assistant saves maps only on its own.
+  "Now" saves the current map on demand before comparing; an unavailable or
+  incomplete current map leaves the selected map and comparison unchanged.
+  The saved snapshot date is shown (**panel**, **backend**).
 - **Keep** (protects it from automatic removal) and **Delete** (to Recently
   deleted, restorable for 24 hours).
 
