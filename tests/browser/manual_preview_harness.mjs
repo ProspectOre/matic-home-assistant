@@ -5,6 +5,7 @@ export const bundle = await build({
     contents: `export { MaticBackend } from "./frontend/map-studio-v4/backend";
       export { QueueActionController } from "./frontend/map-studio-v4/queue-action-controller";
       export { EffectController } from "./frontend/map-studio-v4/effects";
+      export { toggleRoom } from "./frontend/map-studio-v4/room-selection";
       export { MAX_ROOM_SEQUENCE_SIZE } from "./frontend/map-studio-v4/contracts";
       export { WorkspaceStore, manualRoomPreviewKey, selectGoToRoomAction } from "./frontend/map-studio-v4/state";
       export { notice } from "./frontend/map-studio-v4/contracts";

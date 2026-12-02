@@ -26,7 +26,7 @@ async function loadGallery(page, { scenario = "ready", narrow = false, viewport 
 async function loadStoreHarness(page) {
   const bundle = await build({
     stdin: {
-      contents: 'export { WorkspaceStore } from "./frontend/map-studio-v4/state"; export { selectPrimaryAction } from "./frontend/map-studio-v4/workflow-actions"; export { createGalleryState, withGalleryRoomPreview } from "./frontend/map-studio-v4-review/gallery-state"; export { RendererController } from "./frontend/map-studio-v4/renderer-controller"; export { GestureController } from "./frontend/map-studio-v4/gesture-controller"; export { roomsSummary, roomTapAnnouncement } from "./frontend/map-studio-v4/rooms-view"; export { extendLiveTrail, watchRuns } from "./frontend/map-studio-v4/run-history-data";',
+      contents: 'export { WorkspaceStore } from "./frontend/map-studio-v4/state"; export { toggleRoom } from "./frontend/map-studio-v4/room-selection"; export { selectPrimaryAction } from "./frontend/map-studio-v4/workflow-actions"; export { createGalleryState, withGalleryRoomPreview } from "./frontend/map-studio-v4-review/gallery-state"; export { RendererController } from "./frontend/map-studio-v4/renderer-controller"; export { GestureController } from "./frontend/map-studio-v4/gesture-controller"; export { roomsSummary, roomTapAnnouncement } from "./frontend/map-studio-v4/rooms-view"; export { extendLiveTrail, watchRuns } from "./frontend/map-studio-v4/run-history-data";',
       resolveDir: process.cwd(),
     },
     bundle: true, format: "esm", write: false,
@@ -232,7 +232,7 @@ test.describe("map parity and announcements", () => {
     await paintOverlayOnCanvas(page);
     await loadStoreHarness(page);
     const result = await page.evaluate(async (harness) => {
-      const { RendererController, GestureController, WorkspaceStore, createGalleryState } = await import(harness);
+      const { RendererController, GestureController, WorkspaceStore, createGalleryState, toggleRoom } = await import(harness);
       const out = {};
       const mount = (state) => {
         const canvas = document.createElement("canvas"), overlay = document.createElement("canvas");
@@ -253,7 +253,7 @@ test.describe("map parity and announcements", () => {
         });
         renderer.setState(store.value);
         let taps = 0;
-        const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, onRoom: (roomId) => { taps += 1; store.dispatch({ type: "toggle-room", roomId }); }, onCircles: () => {}, onCirclePreview: () => {} });
+        const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, onRoom: (roomId) => { taps += 1; toggleRoom(store, roomId); }, onCircles: () => {}, onCirclePreview: () => {} });
         const bounds = canvas.getBoundingClientRect();
         const tap = (x, y) => {
           for (const type of ["pointerdown", "pointerup"]) canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, pointerType: "mouse", clientX: x, clientY: y, bubbles: true }));
@@ -336,12 +336,13 @@ test("map taps select run and plan rooms in both views and clear old deletion no
     export { RendererController } from "./frontend/map-studio-v4/renderer-controller";
     export { GestureController } from "./frontend/map-studio-v4/gesture-controller";
     export { WorkspaceStore } from "./frontend/map-studio-v4/state";
+    export { toggleRoom } from "./frontend/map-studio-v4/room-selection";
     export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";
   `, resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });
   await page.route("**/room-taps.js", route => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
   await page.goto("/");
   const results = await page.evaluate(async () => {
-    const { RendererController, GestureController, WorkspaceStore, createGalleryState } = await import("/room-taps.js");
+    const { RendererController, GestureController, WorkspaceStore, createGalleryState, toggleRoom } = await import("/room-taps.js");
     const results = [];
     for (const workflow of ["rooms", "plan"]) for (const view of ["top", "three"]) {
       const canvas = document.createElement("canvas"), overlay = document.createElement("canvas");
@@ -355,7 +356,7 @@ test("map taps select run and plan rooms in both views and clear old deletion no
       const renderer = new RendererController(canvas, overlay);
       renderer.setState(store.value);
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, onRoom: roomId => store.dispatch({ type: "toggle-room", roomId }), onCircles: () => {}, onCirclePreview: () => {} });
+      const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, onRoom: roomId => workflow === "rooms" ? toggleRoom(store, roomId) : store.dispatch({ type: "toggle-room", roomId }), onCircles: () => {}, onCirclePreview: () => {} });
       const bounds = canvas.getBoundingClientRect();
       let hit;
       for (let y = 20; y < 520 && !hit; y += 10) for (let x = 20; x < 700 && !hit; x += 10) {

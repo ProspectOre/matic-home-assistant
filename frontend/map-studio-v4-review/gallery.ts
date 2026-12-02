@@ -9,6 +9,7 @@ import { SHELL_TAG } from "../map-studio-v4/element-tags";
 import { GALLERY_SCENARIOS, type GalleryScenario } from "./gallery-scenarios";
 import { createGalleryState, galleryWifiSurvey, withGalleryRoomPreview } from "./gallery-state";
 import { activityFixtureBackend, setActivityFixtureScenario } from "./activity-fixtures";
+import { selectAllRooms, toggleRoom } from "../map-studio-v4/room-selection";
 import "../map-studio-v4/shell";
 import { WorkspaceStore, areaSelection } from "../map-studio-v4/state";
 
@@ -138,6 +139,14 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     // anywhere but an area's own screen starts with no area selected.
     const previous = this.#store.value;
     const before = previous.workflow;
+    if (event.detail.type === "toggle-room" && before === "rooms") {
+      toggleRoom(this.#store, event.detail.roomId);
+      return;
+    }
+    if (event.detail.type === "select-all-rooms") {
+      selectAllRooms(this.#store);
+      return;
+    }
     if (event.detail.type === "open-workflow" && event.detail.workflow === "draw" && before !== "draw" && before !== "areaReview") {
       this.#store.replace({ ...this.#store.value, ...areaSelection(this.#store.value, null) });
     }

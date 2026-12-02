@@ -1,4 +1,4 @@
-import { cleanAdmittedRooms } from "./room-clean-admission";
+import { cleanAdmittedRooms, cleanEverything } from "./room-clean-admission";
 import type { CatalogWriteContext, CatalogWriteHelpers } from "./catalog-writes";
 import type {
   AcknowledgeQueueUncertainAction,
@@ -181,14 +181,9 @@ export class WorkspaceActionEffects {
         await (await c.loadRoomPreview())?.cleanAreaOnce();
         return;
       }
-      case "clean-everything": {
-        const { generation, workflow } = c.store.value;
-        const rooms = (await c.workflow.loadPlans({ force: true, inPlace: true }))?.rooms.map(({ roomId }) => roomId);
-        const preview = rooms?.length ? await c.loadRoomPreview() : null;
-        const state = c.store.value;
-        if (rooms && state.generation === generation && state.workflow === workflow) await preview?.clean(rooms);
+      case "clean-everything":
+        await cleanEverything(c.store, () => c.workflow.loadPlans({ force: true, inPlace: true }), c.loadRoomPreview);
         return;
-      }
       case "go-to-room": {
         const roomIds = c.store.value.selection.roomIds;
         if (roomIds.length === 1) await c.motion.dispatch("matic_robot", "go_to_room", { room: roomIds[0] });

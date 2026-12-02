@@ -335,7 +335,17 @@ export class RoomPreviewController {
     const entityId = this.#callbacks.projection()?.vacuumEntityId;
     const catalog = this.#store.value.resources.plans.value;
     if (!identity || !entityId || !catalog || roomIds.length === 0) return;
-    const current = (): boolean => !this.#callbacks.disposed() && capture(this.#store.value) === identity;
+    const current = (state: WorkspaceState): boolean => !this.#callbacks.disposed() && capture(state) === identity;
+    let active = true;
+    let unsubscribe = (): void => {};
+    unsubscribe = this.#store.subscribe((state) => {
+      if (!current(state)) {
+        active = false;
+        this.#requests.cancel("clean-everything");
+        this.#manualPreviewPreflight = false;
+        unsubscribe();
+      }
+    });
     // Home starts a fresh clean with this robot's defaults. The composer
     // owns its own overrides, which can be retained while it is closed.
     const { cleaningMode, coverageSetting } = catalog.cleaningDefaults;
@@ -344,7 +354,8 @@ export class RoomPreviewController {
     const controller = this.#requests.begin("clean-everything");
     try {
       const preview = await this.#backend.previewRoomSequence(entityId, rooms, false, controller.signal);
-      if (controller.signal.aborted || !current() || preview.entryId !== this.#store.value.selection.entryId) return;
+      if (!active || controller.signal.aborted || !current(this.#store.value)
+        || preview.entryId !== this.#store.value.selection.entryId) return;
       if (preview.blocker || preview.rooms.length === 0) {
         this.#store.dispatch({ type: "result", notice: this.#notices.cleanEverythingBlocked });
         return;
@@ -357,10 +368,11 @@ export class RoomPreviewController {
         preview_token: preview.previewToken,
       });
     } catch (error) {
-      if (!helpers.isAbort(error) && !controller.signal.aborted && current()) {
+      if (active && !helpers.isAbort(error) && !controller.signal.aborted && current(this.#store.value)) {
         this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewFailed });
       }
     } finally {
+      unsubscribe();
       this.#requests.release("clean-everything", controller);
       this.#manualPreviewPreflight = false;
     }

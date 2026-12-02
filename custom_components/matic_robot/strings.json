@@ -424,6 +424,7 @@
     "v4_copy_failed": "The summary could not be copied. Select the text to copy it by hand.",
     "v4_map_tools": "Map tools",
     "v4_clear": "Clear",
+    "v4_select_all_rooms": "Select all",
     "v4_choose_plan_detail": "Tap a plan to see its next run.",
     "v4_edit_plan": "Edit plan",
     "v4_new_plan": "New plan",

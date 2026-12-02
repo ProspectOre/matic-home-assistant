@@ -230,7 +230,7 @@ try {
         }
         for (let index = 0; index < 5; index++) await planJourney();
         for (let index = 0; index < 10; index++) {
-          await gallery.getByRole("button", { name: /^(One-time clean|Choose rooms)/ }).click();
+          await gallery.getByRole("button", { name: /^(One-time clean|Clean rooms|Choose rooms)/ }).click();
           await settle(page, "rooms:open");
           await button(/^Back to (all tasks|Home)$/u).click();
           await settle(page, "rooms:back");
