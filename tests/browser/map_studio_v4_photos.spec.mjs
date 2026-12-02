@@ -328,3 +328,33 @@ test("each viewpoint is a pin with a wedge facing its heading on the mirrored ma
   expect(result.placing.some(([name]) => name === "fillText")).toBe(false);
   expect(result.unplaced).toBe(0);
 });
+
+test("changing robots clears photo filters and retires outstanding star changes", async ({ page }) => {
+  const panel = await mountPanel(page, GALLERY);
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.getByRole("combobox", { name: "Room or viewpoint" }).selectOption("Kitchen");
+  await gallery.getByRole("button", { name: "Starred only" }).click();
+  await gallery.locator(".shot").click();
+  await gallery.evaluate((element) => {
+    const backend = element.backend;
+    const read = backend.photoGallery.bind(backend);
+    const previous = element.entryId;
+    backend.photoGallery = async (_entry, signal) => {
+      const catalog = await read(previous, signal);
+      return { ...catalog, albums: catalog.albums.map((album) => ({ ...album,
+        photos: album.photos.map((photo) => ({ ...photo, area: null })),
+      })) };
+    };
+    window.previousStar = Promise.withResolvers();
+    backend.starPhoto = () => window.previousStar.promise;
+  });
+  await gallery.getByRole("dialog").getByRole("button", { name: "Star", exact: true, pressed: true }).click();
+  await gallery.evaluate((element) => { element.entryId = "another-entry"; });
+  await expect(gallery.getByRole("combobox", { name: "Room or viewpoint" })).toHaveCount(0);
+  await expect(gallery.getByRole("button", { name: "Starred only" })).toHaveAttribute("aria-pressed", "false");
+  await expect(gallery.locator(".shot")).toHaveCount(3);
+  await page.evaluate(() => window.previousStar.resolve(false));
+  await gallery.getByRole("button", { name: "Starred only" }).click();
+  await expect(gallery.locator(".shot")).toHaveCount(1);
+});
