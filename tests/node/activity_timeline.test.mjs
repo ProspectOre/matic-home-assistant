@@ -5,7 +5,7 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays } from "./activity-timeline-data"; export { parseRunHistory } from "./run-history-data";',
+    contents: 'export { activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays } from "./activity-timeline-data"; export { parseRunHistory, runPhotoInterval } from "./run-history-data";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },
@@ -15,7 +15,7 @@ const { outputFiles } = await build({
   format: "esm",
   target: "es2022",
 });
-const { activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays, parseRunHistory } = await import(
+const { activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays, parseRunHistory, runPhotoInterval } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
@@ -43,6 +43,13 @@ const gallery = {
 };
 const dates = { language: "en-US", timeZone: "America/Los_Angeles" };
 const now = new Date("2026-12-01T17:00:00Z");
+
+test("photo association requires a known end unless the run is explicitly running", () => {
+  const start = Date.parse("2026-12-01T16:00:00Z");
+  assert.equal(runPhotoInterval(run("finished", "2026-12-01T16:00:00Z"), start + 60_000), null);
+  assert.deepEqual(runPhotoInterval({ ...run("running", "2026-12-01T16:00:00Z"), outcome: "running" }, start + 60_000), [start, start + 60_000]);
+  assert.deepEqual(runPhotoInterval({ ...run("ended", "2026-12-01T16:00:00Z"), endedAt: "2026-12-01T16:10:00Z" }), [start, start + 10 * 60_000]);
+});
 
 test("timeline merges real records newest first and groups by local day", () => {
   const entries = activityTimeline([

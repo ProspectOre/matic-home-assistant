@@ -363,8 +363,8 @@ test("the Activity timeline reaches Photos after its photo-load error and saved 
   await expect(heading(panel, "Photos")).toBeVisible();
   await panel.getByRole("button", { name: "Back to Activity", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
-  // Each row takes focus back when its place closes (MS-KEY-01).
-  await expect(panel.getByRole("button", { name: /^Photos/ })).toBeFocused();
+  // The selected filter is the stable focus return after the workflow replaces the timeline.
+  await expect(timeline.getByRole("button", { name: "Photos", exact: true })).toBeFocused();
   await openSavedMaps(panel);
   await expect(heading(panel, "Map history")).toBeVisible();
   await page.keyboard.press("Escape");

@@ -20,7 +20,8 @@ export async function openPhotos(root) {
   await timeline.getByRole("button", { name: "Photos", exact: true }).click();
   const tour = timeline.getByRole("button", { name: /^Photo tour/ }).first();
   const open = timeline.getByRole("button", { name: "Open Photos", exact: true });
-  if (await tour.count()) await tour.click();
+  await expect(tour.or(open)).toBeVisible();
+  if (await tour.isVisible()) await tour.click();
   else await open.click();
 }
 

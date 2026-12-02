@@ -49,6 +49,14 @@ export interface RunHistory {
   readonly runs: readonly RunRecord[];
 }
 
+/** Bounds photos to a known run interval; only an explicitly running run may end now. */
+export const runPhotoInterval = (run: RunRecord, now = Date.now()): readonly [number, number] | null => {
+  if (!run.startedAt) return null;
+  const start = Date.parse(run.startedAt);
+  const end = run.endedAt ? Date.parse(run.endedAt) : run.outcome === "running" ? now : NaN;
+  return Number.isFinite(start) && Number.isFinite(end) && end >= start ? [start, end] : null;
+};
+
 /**
  * Map metres, then the robot's own time of that pose in epoch seconds
  * (run_history.py). Trails saved before times were kept have none.
