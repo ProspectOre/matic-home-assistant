@@ -86,6 +86,10 @@ test("the layer toggles and key fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const panel = await mount(page, { initialAreasCatalog: AREAS });
   await openLayers(panel);
+  const sheet = panel.locator(".map-control-panel[aria-label='Layers']");
+  const row = quick(panel, "floor-types");
+  await expect(row).toBeVisible();
+  expect((await row.boundingBox()).width).toBeGreaterThan((await sheet.boundingBox()).width * 0.8);
   await quick(panel, "floor-types").click();
   await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent", "No-go zone", "Zone set in the Matic app", "Room names"]);
   for (const target of [panel.locator(".map-tools"), panel.locator(".map-key")]) {
@@ -95,7 +99,12 @@ test("the layer toggles and key fit a phone", async ({ page }) => {
   await page.screenshot({ path: test.info().outputPath("layers-mobile.png") });
   // Help lives in View with Fit.
   await panel.getByRole("button", { name: "View", exact: true }).click();
-  await panel.getByRole("button", { name: "Map controls", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Layers", exact: true })).toHaveAttribute("aria-expanded", "false");
+  const view = panel.locator(".map-control-panel[aria-label='Map view']");
+  const helpAction = view.getByRole("button", { name: "Map controls", exact: true });
+  await expect(helpAction).toBeVisible();
+  expect((await helpAction.boundingBox()).width).toBeGreaterThan((await view.boundingBox()).width * 0.8);
+  await helpAction.click();
   const help = await panel.getByRole("dialog", { name: "How to move the map", exact: true }).boundingBox();
   const tools = await panel.locator(".map-tools").boundingBox();
   expect(help.y).toBeGreaterThanOrEqual(tools.y + tools.height);
