@@ -23,9 +23,16 @@ git fetch origin tag v0.5.4
 | downgrade | older | Starts the integration on the newer stores without starting a run. Requires no error, Matic Map listing the converted area as invalid without circles and the v1 area as current after 0.5.4 converts it, and the version-1 map-history reader leaving v2 unread with its bytes unchanged (0.5.4 keeps a temporary, empty history). |
 | restore | older | Runs the plan on the matching pre-upgrade version-1 backup. |
 
-The drill also saves and executes a separate custom-area plan. It checks area identity,
-geometry and binding, saved plans and completion history across phases, plus the map-history
-migration, refusal and restored backup. No run starts during the downgrade phase.
+The drill saves and executes a separate custom-area plan, plus one-room and one-area
+plans for Smart Stop. After the older runtime seed has finished its planned runs, the
+harness adds legacy plan-wide Smart Stop fields to those two synthetic plans, enabled
+with a 73% room threshold. The upgrade phase must migrate that setting to an enabled
+room entry at 73% and an enabled custom-area entry. The drill derives this expected
+shape from the legacy plans independently, compares the upgraded and downgraded stores
+to it, and requires the restored backup to match the original plan shapes exactly. It
+checks area identity, geometry and binding, saved plans and completion history across
+phases, plus the map-history migration, refusal and restored backup. No run starts
+during the downgrade phase.
 The seed maps a Home Assistant Area to a room, and the drill checks that the upgrade moves
 the floor catalogs into `matic_robot.floor_catalogs.<entry>` while leaving 0.5's copy, less
 its floor scope, in the vacuum's entity options. 0.5.4 restores its floor scope when it starts
@@ -47,9 +54,11 @@ plan file below 1.13 the script runs three phases instead: seed, then
 `refused` on this checkout (the integration does not start and raises the
 Repair; every `matic_robot.*` store file must be byte for byte as seeded),
 then restore on the same files, where 0.5.0 settles its interrupted run and
-runs the plan. 0.4.8 cannot be seeded: the simulator harness does not load on
-its code. Its refusal, with and without a plan file, is covered on written
-store files by `tests/e2e/test_minimum_upgrade.py`.
+runs the room plans. Custom-area plans are skipped because 0.5.0 predates
+the release that can execute them in this harness. 0.4.8 cannot be
+seeded: the simulator harness does not load on its code. Its refusal, with and
+without a plan file, is covered on written store files by
+`tests/e2e/test_minimum_upgrade.py`.
 
 ## What 0.5.4 to 0.6 does
 
@@ -76,8 +85,10 @@ store files by `tests/e2e/test_minimum_upgrade.py`.
 - Restoring the pre-upgrade backup brings back the 0.5.4 state exactly,
   including the interrupted run, which 0.5.4 settles the same way.
 
-The last recorded runs, on November 20, 2026: v0.5.4 and v0.5.5 passed all
-four phases and v0.5.0 passed the refusal drill. Run the drill again before a 0.6 release.
+The current Smart Stop drill passed v0.5.4 and v0.5.5 through all four phases and
+v0.5.0 through refusal and restored room-plan execution. The v0.5.0 restore skips the
+custom-area plans, which predate its plan-store support. Run the drill again before a
+0.6 release.
 
 ## Not covered
 
