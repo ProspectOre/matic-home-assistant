@@ -1285,6 +1285,14 @@
           "name": "Vacuum coverage",
           "description": "How thoroughly the robot vacuums this room or area."
         },
+        "smart_stop": {
+          "name": "Smart Stop",
+          "description": "When enabled, Stop can finish this room or custom area before the robot docks."
+        },
+        "smart_stop_threshold": {
+          "name": "Smart Stop threshold",
+          "description": "Rooms only. When Smart Stop is on, finish the room after it reaches this percentage of its estimated cleaning time."
+        },
         "cadence": {
           "name": "Room schedule",
           "description": "Rooms only. Mop or run a vacuum rotation every few cleans instead of every clean. Leave empty to keep the room's current schedule."
@@ -2538,19 +2546,19 @@
         },
         "rooms": {
           "name": "Rooms, areas and settings",
-          "description": "Rooms and saved custom areas in cleaning order. Give each one a room or an area, not both, with its own cleaning mode and vacuum coverage. Custom areas run every time the plan runs."
+          "description": "Rooms and saved custom areas in cleaning order, each with its own cleaning mode, vacuum coverage and Smart Stop setting. Rooms can also set a percentage threshold; custom areas run every time the plan runs."
         },
         "return_to_base": {
           "name": "Return to dock when finished",
           "description": "Send the robot to its dock after all selected rooms finish."
         },
         "finish_current_room": {
-          "name": "Smart Stop",
-          "description": "When you press Stop, finish the current room once it has reached the chosen share of its estimated time. The next room will not start."
+          "name": "Legacy Smart Stop",
+          "description": "Deprecated. Used when a room or custom area omits its Smart Stop setting."
         },
         "finish_current_room_threshold": {
-          "name": "Smart Stop threshold",
-          "description": "The share of estimated room time required to finish the room after you press Stop. The estimate uses earlier successful runs with the same room settings."
+          "name": "Legacy Smart Stop threshold",
+          "description": "Deprecated. Used when a room omits its Smart Stop threshold."
         },
         "occupancy_aware": {
           "name": "Hold occupied rooms",

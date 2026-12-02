@@ -173,7 +173,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     runBehavior: planDefaults.run_behavior,
     rooms: [],
     returnToBase: planDefaults.return_to_base,
-    finishCurrentRoom: planDefaults.finish_current_room, finishCurrentRoomThreshold: planDefaults.finish_current_room_threshold,
+    finishCurrentRoom: undefined, finishCurrentRoomThreshold: planDefaults.finish_current_room_threshold,
     occupancyAware: planDefaults.occupancy_aware,
     occupancySensors: {},
     dirty: false,
