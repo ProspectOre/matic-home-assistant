@@ -1352,9 +1352,9 @@ export class MaticMapShellV4 extends LitElement {
         labelKey: "v4_clean_area_once",
         kind: "neutral",
         enabled: state.draw.circles.length > 0 && canStartMotion(state) && canEditCoordinates(state),
-        ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_save_area_draw" }
+        ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
           : canStartMotion(state) && canEditCoordinates(state) ? {}
-              : { reason: "Can't clean this area until the map and robot are ready.", reasonKey: "v4_reason_run_area" }),
+              : { reason: "Can't clean this area until the map and robot are ready.", reasonKey: "v4_reason_run_area_unavailable" }),
       }
       : null;
     // The one Draw hint, above the sheet's tool rows so it reads at peek. The
