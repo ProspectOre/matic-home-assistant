@@ -1164,6 +1164,7 @@ export class MaticMapShellV4 extends LitElement {
       openRobot: this.#openRobot,
       shortcuts: (held) => this.#shortcuts(state, held),
       queue: () => this.#queueControls(state),
+      loadRuns: () => { void this.#dispatchAction("load-runs"); },
     });
   }
 

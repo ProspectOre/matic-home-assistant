@@ -311,6 +311,10 @@ export class EffectController {
       }
       if (state.activity === "cleaning" && state.optionalUiReady
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
+      if (state.workflow === "none" && state.optionalUiReady && state.activity !== "cleaning"
+        && state.resources.runs.status === "idle" && canReadFloorResources(state)) {
+        void this.#runResources().then((resources) => resources?.loadRuns());
+      }
       this.#spatialResources.discoverFloors();
       this.#ensureQueueActions(state);
       if (this.#roomPreview) this.#roomPreview.reconcile();
@@ -999,6 +1003,12 @@ export class EffectController {
         return;
       case "resume":
         await this.#motion.dispatch("vacuum", "send_command", { command: "resume" });
+        return;
+      case "load-runs":
+        await (await this.#runResources())?.loadRuns();
+        return;
+      case "repeat-clean":
+        await this.#motion.dispatch("vacuum", "send_command", { command: "redo_last_clean" });
         return;
       case "run-plan":
         // Plans' effects hold the preflight; a plan only runs once its plans were read through them.

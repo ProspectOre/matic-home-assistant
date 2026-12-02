@@ -48,8 +48,8 @@ for (const [label, viewport] of [["phone", { width: 390, height: 844 }], ["wide"
   test(`the Clean bar sits under the Now bar with three ways to start (${label})${label === "phone" ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await stage(page, viewport);
     await expect(bar(gallery)).toBeVisible();
-    // Repeat joins in Task C2; until then, two ways in this order.
-    await expect(bar(gallery).getByRole("button")).toHaveText(["Clean everything", "Choose rooms"]);
+    await expect(bar(gallery).getByRole("button").nth(0)).toHaveText("Clean everything");
+    await expect(bar(gallery).getByRole("button").nth(1)).toHaveText("Choose rooms");
     for (const button of [cleanEverything(gallery), chooseRooms(gallery)]) {
       await expect(button).not.toHaveAttribute("aria-disabled", /.*/);
       await expect(button).toHaveClass(/ms-btn/);
@@ -74,6 +74,23 @@ for (const [label, viewport] of [["phone", { width: 390, height: 844 }], ["wide"
     await expect(chooseRooms(gallery)).toBeFocused();
   });
 }
+
+test("Repeat and last clean use the newest ended run with a robot record", async ({ page }) => {
+  const gallery = await stage(page, { width: 390, height: 844 });
+  const run = { id: "robot-run", source: "home_assistant", startedAt: "2026-12-01T08:00:00Z",
+    endedAt: "2026-12-01T08:30:00Z", planName: null, outcome: "finished", ending: "finished",
+    rooms: [{ name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: "robot-run" };
+  await patch(gallery, "state", { resources: { ...(await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources)),
+    runs: { status: "ready", value: { entryId: "synthetic-entry", mapSessionKey: null, robotHistory: true, runs: [run] }, problem: null } } });
+  const repeat = gallery.getByRole("button", { name: "Repeat", exact: true });
+  await expect(repeat).toBeVisible();
+  const lastClean = gallery.getByRole("button", { name: /Last clean/ });
+  await expect(lastClean).toBeVisible();
+  await repeat.click();
+  await expect.poll(() => page.evaluate(() => window.__actions)).toContain("repeat-clean");
+  await lastClean.click();
+  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().selection.runId)).toBe("robot-run");
+});
 
 // Every room id of the robot's floor, from the catalog Home Assistant sends.
 async function loadEffectHarness(page) {
@@ -234,6 +251,7 @@ for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400%
       expect(button.start).toBeGreaterThanOrEqual(-0.5);
       expect(button.end).toBeGreaterThanOrEqual(-0.5);
     }
-    await expect(bar(gallery).getByRole("button")).toHaveText(["Clean everything", "Choose rooms"]);
+    await expect(bar(gallery).getByRole("button").nth(0)).toHaveText("Clean everything");
+    await expect(bar(gallery).getByRole("button").nth(1)).toHaveText("Choose rooms");
   });
 }

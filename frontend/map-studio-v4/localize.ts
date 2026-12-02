@@ -71,3 +71,13 @@ export const formatDateTime = (value: string, dates?: DateFormat): string => {
     }
   }
 };
+
+export const formatRelativeDate = (value: string, dates?: DateFormat): string => {
+  const date = new Date(value);
+  const today = new Date();
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((day(date) - day(today)) / 86_400_000);
+  if (days === -1) return "yesterday";
+  if (days === 0) return "today";
+  return formatDateTime(value, dates);
+};
