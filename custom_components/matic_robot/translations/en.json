@@ -786,7 +786,6 @@
     "v4_queue_unavailable": "The current room queue isn't available yet.",
     "v4_queue_updated": "Updated {time}",
     "v4_queue_waiting": "Waiting",
-    "v4_inspect_clean_room": "Clean",
     "v4_mode_mop": "Mop",
     "v4_mode_vacuum": "Vacuum",
     "v4_mode_vacuum_mop": "Vacuum and mop",

@@ -123,10 +123,8 @@ const runProjection = (value: unknown, timing: HassEntityLike | undefined) => {
   if (typeof runId !== "string" || !RUN_ID.test(runId) || !Number.isSafeInteger(rooms) || !Number.isSafeInteger(completed)
     || (completed as number) < 0 || (completed as number) > (rooms as number)) return {};
   const raw = isRecord(rawTarget) ? rawTarget as Unchecked<RunTarget> : null;
-  const targetKind: "room" | "area" | null = raw?.kind === "room" ? "room"
-    : raw?.kind === "area" ? "area" : null;
-  const target = raw && targetKind && typeof raw.id === "string"
-    ? { kind: targetKind, id: raw.id, name: raw.name } : null;
+  const target = raw && (raw.kind === "room" || raw.kind === "area") && typeof raw.id === "string"
+    ? raw as RunTarget : null;
   const rawSmartStopEnabled = (value as Unchecked<RunSummary>).smart_stop_enabled;
   const smartStopEnabled = typeof rawSmartStopEnabled === "boolean" ? rawSmartStopEnabled : undefined;
   const phase = SMART_STOP_PHASES.has(rawPhase) ? rawPhase as SmartStopPhase : null;

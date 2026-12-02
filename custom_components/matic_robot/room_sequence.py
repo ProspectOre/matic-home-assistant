@@ -186,6 +186,7 @@ def saved_plan_preview_token(
         "return_to_base",
         "finish_current_room",
         "finish_current_room_threshold",
+        "smart_stop_entries",
         "start_timeout",
         "completion_timeout",
     )

@@ -1114,10 +1114,8 @@ export class MaticMapShellV4 extends LitElement {
   #queueControls(state: WorkspaceState) {
     const rooms = readyPlans(state)?.rooms ?? [];
     const plansReady = state.resources.plans.status === "ready";
-    const activeArea = state.smartStop?.kind === "area"
-      || (state.lastRun?.outcome === "running" && state.lastRun.target?.kind === "area");
-    if (state.activity !== "cleaning" || (state.smartStop && !activeArea)
-      || (plansReady && rooms.length === 0 && !activeArea)) {
+    const activeArea = state.smartStop?.kind === "area" || state.lastRun?.target?.kind === "area";
+    if (state.activity !== "cleaning" || (!activeArea && (state.smartStop || (plansReady && rooms.length === 0)))) {
       return nothing;
     }
     if (!state.optionalUiReady) {

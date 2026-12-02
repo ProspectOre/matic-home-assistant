@@ -74,12 +74,12 @@ export const nowBar = (p: {
   readonly pillExit?: TemplateResult;
 }): TemplateResult => {
   const t = (key: string, fallback: string): string => translate(p.localize, key, fallback);
-  const label = (action: NowAction): string => action.id === "pause" ? t("v4_action_pause", "Pause")
-    : action.id === "resume" ? t("v4_action_resume", "Resume")
-      : action.id === "stop" && action.finishLabel === "room" ? t("v4_action_finish_room", "Finish after this room")
-        : action.id === "stop" && action.finishLabel === "area" ? t("v4_action_finish_area", "Finish after this area")
-          : action.id === "stop" ? t("v4_action_stop", "Stop")
-            : t("v4_action_stop_now_dock", "Stop now & dock");
+  const label = (action: NowAction): string => action.finishLabel
+    ? t(`v4_action_finish_${action.finishLabel}`, `Finish after this ${action.finishLabel}`)
+    : action.id === "pause" ? t("v4_action_pause", "Pause")
+      : action.id === "resume" ? t("v4_action_resume", "Resume")
+        : action.id === "stop" ? t("v4_action_stop", "Stop")
+          : t("v4_action_stop_now_dock", "Stop now & dock");
   const detail = [p.status.detail, p.status.estimate].filter(Boolean).join(" · ");
   // A disabled button says why through the status and its detail.
   const why = detail ? "now-status now-detail" : "now-status";
@@ -91,7 +91,7 @@ export const nowBar = (p: {
     ${p.actions.map((action) => { const { id, enabled } = action; const buttonLabel = label(action); return html`<button
       class=${id === "stop" || id === "stop-now" ? "ms-btn ms-btn--primary ms-btn--danger" : "ms-btn ms-btn--secondary"}
       type="button"
-      aria-label=${id === "stop" ? (action.finishLabel ? buttonLabel : t("v4_stop_cleaning_label", "Stop cleaning")) : nothing}
+      aria-label=${id === "stop" && !action.finishLabel ? t("v4_stop_cleaning_label", "Stop cleaning") : nothing}
       aria-disabled=${enabled ? nothing : "true"}
       aria-describedby=${enabled ? nothing : why}
       @click=${() => { if (enabled) p.onAction(id); }}

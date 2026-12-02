@@ -96,10 +96,8 @@ export class EffectController {
   readonly #requests = new ResourceRequests();
   readonly #unsentWrites = new Map<string, AbortController>();
   #projection: HassProjection | null = null;
-  #queuePolling: InstanceType<typeof import("./queue-polling").QueuePollingController> | null = null;
-  #queueActionAdmission: InstanceType<typeof import("./queue-action-admission").QueueActionAdmission> | null = null;
+  #queueLive: InstanceType<typeof import("./queue-live").QueueLiveController> | null = null;
   #queueLiveLoad: Promise<void> | null = null;
-  #queueLiveRetry: ReturnType<typeof setTimeout> | null = null;
   #preferenceUser = "";
   #disposed = false;
   #hostConnected = true;
@@ -336,29 +334,14 @@ export class EffectController {
       && state.host.administrator;
   }
 
-  #queueLiveEligible(state: WorkspaceState): boolean {
-    return !this.#disposed && !this.#accessDenied && state.pageActive
-      && state.host.connected && state.host.administrator && state.host.robotConnected
-      && state.activity === "cleaning" && state.optionalUiReady && this.#projection !== null;
-  }
-
   #observeQueueLive(state: WorkspaceState): void {
-    // Revoke timers, requests and action admission on each store transition.
-    this.#queuePolling?.observe(state);
-    this.#queueActionAdmission?.observe(state);
-    if (!this.#queueLiveEligible(state) || this.#queuePolling || this.#queueLiveLoad
-      || this.#queueLiveRetry !== null) return;
-    this.#queueLiveLoad = import("./queue-live").then(({ QueueActionAdmission, QueuePollingController }) => {
+    this.#queueLive?.observe(state);
+    if (this.#disposed || state.activity !== "cleaning" || !state.optionalUiReady
+      || this.#queueLive || this.#queueLiveLoad) return;
+    this.#queueLiveLoad = import("./queue-live").then(({ QueueLiveController }) => {
       this.#queueLiveLoad = null;
-      const current = this.#store.value;
-      if (!this.#queueLiveEligible(current)) return;
-      this.#queuePolling = new QueuePollingController({
-        store: this.#store, backend: this.#backend, requests: this.#requests,
-        disposed: () => this.#disposed,
-        accessDenied: () => this.#accessDenied,
-      });
-      this.#queueActionAdmission = new QueueActionAdmission({
-        store: this.#store, backend: this.#backend, helpers: CATALOG_WRITE_HELPERS,
+      this.#queueLive = new QueueLiveController({
+        store: this.#store, backend: this.#backend, requests: this.#requests, helpers: CATALOG_WRITE_HELPERS,
         getWrites: () => this.#catalogWritesModule(),
         projection: () => {
           const projection = this.#projection;
@@ -367,19 +350,9 @@ export class EffectController {
         allowed: () => !this.#accessDenied,
         disposed: () => this.#disposed,
       });
-      this.#observeQueueLive(current);
+      this.#queueLive.observe(this.#store.value);
     }).catch(() => {
-      this.#queueLiveLoad = null;
-      if (!this.#queueLiveEligible(this.#store.value)) return;
-      const current = this.#store.value;
-      this.#queueLiveRetry = setTimeout(() => {
-        this.#queueLiveRetry = null;
-        this.#store.dispatch({ type: "result", queueControllerStatus: "idle" });
-        this.#observeQueueLive(this.#store.value);
-      }, 2_000);
-      this.#store.dispatch({ type: "result", resources: { queue: resource(
-        "error", current.resources.queue.value, "queue-module-load-failed",
-      ) }, queueControllerStatus: "error" });
+      if (!this.#disposed) this.#store.dispatch({ type: "result", queueControllerStatus: "error" });
     });
   }
 
@@ -1137,7 +1110,7 @@ export class EffectController {
         return;
       case "acknowledge-queue-uncertain":
         if (typeof idOrAction !== "string" && idOrAction.id === "acknowledge-queue-uncertain") {
-          this.#queueActionAdmission?.recover(idOrAction);
+          this.#queueLive?.recover(idOrAction);
         }
         return;
       case "delete-schedule":
@@ -1152,15 +1125,13 @@ export class EffectController {
   }
 
   #changeQueue(action: QueueChangeAction): Promise<void> {
-    return this.#queueActionAdmission?.change(action) ?? Promise.resolve();
+    return this.#queueLive?.change(action) ?? Promise.resolve();
   }
 
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
-    if (this.#queueLiveRetry !== null) clearTimeout(this.#queueLiveRetry);
-    this.#queueLiveRetry = null;
-    this.#queuePolling?.dispose();
+    this.#queueLive?.dispose();
     this.#pageLifecycle.dispose();
     // Revoke admission before aborting requests; the store survives a detached panel.
     // Controller-owned flags end with this instance.
@@ -1168,7 +1139,6 @@ export class EffectController {
     this.#storeUnsubscribe?.();
     this.#storeUnsubscribe = null;
     this.#entry.dispose();
-    this.#queueActionAdmission?.dispose();
     this.#store.dispatch({ type: "result", manualRoomPreview: resource("idle", null), rechecking: false, queueControllerStatus: "idle" });
     this.#catalog.stopPolling();
     this.#spatialResources.dispose();

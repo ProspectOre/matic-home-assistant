@@ -43,6 +43,7 @@ from .plan_model import (
 from .plan_repository import (
     PlanRepository,
 )
+from .run_stop_policy import ManagedStopPolicy
 
 
 class ExecutionPlanner:
@@ -162,6 +163,7 @@ class ExecutionPlanner:
             **({"held_rooms": held} if held else {}),
             **self._missing_rooms(serial_number, plan, room_map, missing),
             **({"daily_limit_held_rooms": daily_held} if daily_held else {}),
+            **ManagedStopPolicy.from_plan(plan).stored(),
             "return_to_base": bool(plan_setting(plan, "return_to_base")),
             "finish_current_room": bool(plan_setting(plan, "finish_current_room")),
             "finish_current_room_threshold": int(
