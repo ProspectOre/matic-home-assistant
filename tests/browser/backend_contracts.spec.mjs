@@ -651,7 +651,7 @@ test("saved-plan preview parsing accepts plans with custom areas", async ({ page
     const parse = (preview) => {
       const candidate = structuredClone(payload);
       candidate.plans[0].entries = [
-        { kind: "area", area_id: "rug", cleaning_mode: "mop", coverage_setting: "quick" },
+        { kind: "area", area_id: "rug", name: "Rug", cleaning_mode: "mop", coverage_setting: "quick" },
         { kind: "room", room_id: "room-a" },
       ];
       candidate.plans[0].next_run_preview = preview;
