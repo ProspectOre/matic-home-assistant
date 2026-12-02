@@ -22,6 +22,7 @@ from .native_history import (
 from .plan_model import (
     MANUAL_ROOM_SEQUENCE_PLAN_NAME,
     is_manual_room_sequence_plan_id,
+    normalize_plan_smart_stop,
     normalize_run_outcome,
     normalize_run_provenance,
     stored_count,
@@ -46,6 +47,7 @@ def parse_robot(robot: dict[str, Any]) -> bool:
 def _repair_legacy_fields(robot: dict[str, Any]) -> bool:
     """Rewrite fields older releases saved; nothing in 0.6 writes them."""
     changed = False
+    changed = _normalize_saved_plan_smart_stop(robot["plans"]) or changed
     for rotation in robot["rotations"].values():
         for record in rotation["rooms"].values():
             changed = normalize_duration_profiles(record) or changed
@@ -76,6 +78,19 @@ def _repair_legacy_fields(robot: dict[str, Any]) -> bool:
             and is_manual_room_sequence_plan_id(record.get("plan_id"))
         ):
             record["plan_name"] = MANUAL_ROOM_SEQUENCE_PLAN_NAME
+            changed = True
+    return changed
+
+
+def _normalize_saved_plan_smart_stop(plans: dict[str, Any]) -> bool:
+    """Move each stored plan's legacy stop policy onto its entries."""
+    changed = False
+    for plan_id, plan in tuple(plans.items()):
+        if not isinstance(plan, dict):
+            continue
+        normalized = normalize_plan_smart_stop(plan)
+        if normalized != plan:
+            plans[plan_id] = normalized
             changed = True
     return changed
 
