@@ -6,7 +6,6 @@ from typing import Any, cast
 
 from homeassistant import config_entries
 
-from .bluetooth_pairing import async_has_local_bluetooth_adapter
 from .const import BLUETOOTH_HELP_URL
 
 
@@ -54,7 +53,9 @@ class PairingImportFlow:
 
     def _import_available(self: Any) -> bool:
         """Return whether this host must import a pairing made elsewhere."""
-        return not async_has_local_bluetooth_adapter(self.hass)
+        # Keep the adapter capability check on the flow itself so existing HA
+        # callers and tests observe one injectable source of truth.
+        return not self._has_local_bluetooth_adapter()
 
     async def async_step_advanced_options(
         self: Any, user_input: dict[str, Any] | None = None

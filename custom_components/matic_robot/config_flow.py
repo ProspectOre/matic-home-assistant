@@ -226,6 +226,11 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
     """Configure a certificate-pinned local Matic robot."""
 
     VERSION = 1
+
+    def _has_local_bluetooth_adapter(self) -> bool:
+        """Expose the adapter capability through the flow's owning module."""
+        return async_has_local_bluetooth_adapter(self.hass)
+
     MINOR_VERSION = 5
 
     @staticmethod

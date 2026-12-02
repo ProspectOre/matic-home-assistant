@@ -82,11 +82,9 @@ REPO = Path(__file__).resolve().parents[1]
 
 def _set_adapter(monkeypatch, present: bool) -> None:
     monkeypatch.setattr(
-        "custom_components.matic_robot.config_flow_pairing_import.async_has_local_bluetooth_adapter",
+        flow_module,
+        "async_has_local_bluetooth_adapter",
         lambda _hass: present,
-    )
-    monkeypatch.setattr(
-        flow_module, "async_has_local_bluetooth_adapter", lambda _hass: present
     )
 
 
