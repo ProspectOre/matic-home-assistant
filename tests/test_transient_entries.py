@@ -19,7 +19,9 @@ from custom_components.matic_robot.plan_model import (
 )
 from custom_components.matic_robot.robot_commands import CleanPlanArea, RobotCommands
 from custom_components.matic_robot.run_stop_policy import ManagedStopPolicy
-from custom_components.matic_robot.service_execution import _resolve_option_sequence
+from custom_components.matic_robot.service_option_sequence import (
+    resolve_option_sequence,
+)
 from tests.plans.fakes import memory_manager
 from tests.test_entities import _entry as entity_entry
 from tests.test_services import _area_binding, _area_floor_plan
@@ -41,7 +43,7 @@ def test_transient_room_uses_managed_preview_and_keeps_smart_stop(
     floor_plan = _area_floor_plan()
     entry = _entry(floor_plan)
     room = floor_plan.rooms[0]
-    result = _resolve_option_sequence(
+    result = resolve_option_sequence(
         manager,
         "serial",
         entry,
@@ -107,7 +109,7 @@ def test_transient_area_review_is_not_catalog_data_and_disappears_after_restart(
         "return_to_base": True,
     }
     with pytest.raises(ServiceValidationError, match="Review the custom area again"):
-        _resolve_option_sequence(
+        resolve_option_sequence(
             manager,
             "serial",
             entry,
@@ -118,7 +120,7 @@ def test_transient_area_review_is_not_catalog_data_and_disappears_after_restart(
             user_id="mallory",
         )
 
-    result = _resolve_option_sequence(
+    result = resolve_option_sequence(
         manager,
         "serial",
         entry,

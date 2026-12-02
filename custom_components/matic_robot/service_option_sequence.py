@@ -40,7 +40,7 @@ def _cadence_reasons(room: Mapping[str, Any]) -> list[str]:
     ]
 
 
-def _sequence_preview_entries(preview: Mapping[str, Any]) -> list[dict[str, Any]]:
+def sequence_preview_entries(preview: Mapping[str, Any]) -> list[dict[str, Any]]:
     entries = preview.get("entries")
     if not isinstance(entries, list):
         return []
@@ -53,7 +53,7 @@ def _sequence_preview_entries(preview: Mapping[str, Any]) -> list[dict[str, Any]
     ]
 
 
-def _sequence_preview_rooms(preview: Mapping[str, Any]) -> list[dict[str, Any]]:
+def sequence_preview_rooms(preview: Mapping[str, Any]) -> list[dict[str, Any]]:
     rooms = preview.get("rooms")
     if not isinstance(rooms, list):
         return []
@@ -106,7 +106,11 @@ def _preview_option_sequence(
             room_map,
             plan_id,
             floor_token=plan_floor_token(floor_plan),
-            room_identities=room_identities,
+            room_identities={
+                room_id: identity
+                for room_id, identity in room_identities.items()
+                if identity is not None
+            },
             intelligent=False,
             floor_plan=floor_plan,
             use_shared_schedule=bool(data.get("use_room_schedule", False)),
@@ -147,7 +151,7 @@ def _preview_option_sequence(
     return {"plan": plan, "preview": preview, "areas": transient_areas, "refs": refs}
 
 
-def _resolve_option_sequence(
+def resolve_option_sequence(
     manager: CleaningPlanManager,
     serial_number: str,
     entry: MaticConfigEntry,
@@ -171,125 +175,23 @@ def _resolve_option_sequence(
     }
     request_entries: list[dict[str, Any]] = []
     for item in data["entries"]:
-        mode = str(item["cleaning_mode"])
-        coverage = str(item["coverage_setting"])
-        if "room" in item:
-            room_id = resolve_room_id(str(item["room"]), room_map)
-            if room_id in room_ids:
-                raise validation_error("A room can appear only once", "duplicate_rooms")
-            room_ids.add(room_id)
-            rooms.append(
-                {
-                    "room_id": room_id,
-                    "cleaning_mode": mode,
-                    "coverage_setting": coverage,
-                    "smart_stop": bool(item.get("smart_stop", False)),
-                    "smart_stop_threshold": int(item.get("smart_stop_threshold", 50)),
-                    "cadence_identity": room_identities.get(room_id),
-                }
-            )
-            entries.append({"kind": "room", "room_id": room_id})
-            request_entries.append(
-                {
-                    "kind": "room",
-                    "room_id": room_id,
-                    "cleaning_mode": mode,
-                    "coverage_setting": coverage,
-                    "smart_stop": bool(item.get("smart_stop", False)),
-                    "smart_stop_threshold": int(item.get("smart_stop_threshold", 50)),
-                }
-            )
-            continue
-
-        if "area_ref" in item:
-            area_ref = str(item["area_ref"])
-            review = manager.transient_area_reviews.get(area_ref)
-            if not isinstance(review, dict):
-                raise validation_error(
-                    "Review the custom area again before cleaning",
-                    "area_review_expired",
-                )
-            if (
-                review.get("entry_id") != entry.entry_id
-                or review.get("serial_number") != serial_number
-                or review.get("user_id") != user_id
-                or review.get("floor_token") != plan_floor_token(floor_plan)
-                or review.get("map_identity")
-                != entry.runtime_data.slam_map.mission_identity
-                or float(review.get("expires_at", 0)) <= time.monotonic()
-                or (review.get("consumed") is True and not allow_consumed_refs)
-            ):
-                raise validation_error(
-                    "Review the custom area again before cleaning", "area_review_stale"
-                )
-            if (
-                item.get("name") != review.get("name")
-                or mode != review.get("cleaning_mode")
-                or coverage != review.get("coverage_setting")
-            ):
-                raise validation_error(
-                    "The reviewed custom area settings changed", "area_review_stale"
-                )
-            area_id = (
-                "__transient_area_" + hashlib.sha256(area_ref.encode()).hexdigest()[:32]
-            )
-            refs.append(area_ref)
-            transient_areas[area_id] = {
-                "id": area_id,
-                "name": str(review["name"]),
-                "schema_version": review.get("schema_version", AREA_SCHEMA_VERSION),
-                "circles": list(review["circles"]),
-                "outline": review.get("outline"),
-                "map_binding": review["map_binding"],
-                "cleaning_mode": mode,
-                "coverage_setting": coverage,
-            }
-        else:
-            try:
-                area_id = manager.catalog.area(serial_number, str(item["area"]))["id"]
-            except KeyError as err:
-                raise validation_error(
-                    "A custom area in this one-time clean no longer exists",
-                    "plan_area_missing",
-                ) from err
-            area = manager.catalog.area(serial_number, area_id)
-            from .service_plans import validated_area_command
-
-            _floor, _circles, resolved_mode, resolved_coverage = validated_area_command(
-                area, floor_plan, mode, coverage
-            )
-            mode, coverage = resolved_mode.value, resolved_coverage.value
-        if area_id in area_ids:
-            raise validation_error(
-                "A custom area can appear only once", "duplicate_plan_areas"
-            )
-        area_ids.add(area_id)
-        entries.append(
-            {
-                "kind": "area",
-                "area_id": area_id,
-                "cleaning_mode": mode,
-                "coverage_setting": coverage,
-                "smart_stop": bool(item.get("smart_stop", False)),
-            }
-        )
-        request_entries.append(
-            {
-                "kind": "area",
-                "area_id": area_id,
-                "cleaning_mode": mode,
-                "coverage_setting": coverage,
-                "smart_stop": bool(item.get("smart_stop", False)),
-                **(
-                    {
-                        "area_ref_sha256": hashlib.sha256(
-                            str(item["area_ref"]).encode()
-                        ).hexdigest()
-                    }
-                    if "area_ref" in item
-                    else {}
-                ),
-            }
+        _append_option_sequence_entry(
+            manager,
+            serial_number,
+            entry,
+            floor_plan,
+            room_map,
+            item,
+            user_id,
+            allow_consumed_refs,
+            room_identities,
+            rooms,
+            entries,
+            request_entries,
+            transient_areas,
+            refs,
+            room_ids,
+            area_ids,
         )
 
     return _preview_option_sequence(
@@ -307,3 +209,180 @@ def _resolve_option_sequence(
         transient_areas,
         refs,
     )
+
+
+def _append_option_sequence_entry(
+    manager: CleaningPlanManager,
+    serial_number: str,
+    entry: MaticConfigEntry,
+    floor_plan: FloorPlan,
+    room_map: Mapping[str, str],
+    item: Mapping[str, Any],
+    user_id: str | None,
+    allow_consumed_refs: bool,
+    room_identities: Mapping[str, str | None],
+    rooms: list[dict[str, Any]],
+    entries: list[dict[str, Any]],
+    request_entries: list[dict[str, Any]],
+    transient_areas: dict[str, dict[str, Any]],
+    refs: list[str],
+    room_ids: set[str],
+    area_ids: set[str],
+) -> None:
+    """Resolve one entry and append its shared-planner representation."""
+    mode = str(item["cleaning_mode"])
+    coverage = str(item["coverage_setting"])
+    smart_stop = bool(item.get("smart_stop", False))
+    if "room" in item:
+        room_id = resolve_room_id(str(item["room"]), room_map)
+        if room_id in room_ids:
+            raise validation_error("A room can appear only once", "duplicate_rooms")
+        room_ids.add(room_id)
+        rooms.append(
+            {
+                "room_id": room_id,
+                "cleaning_mode": mode,
+                "coverage_setting": coverage,
+                "smart_stop": smart_stop,
+                "smart_stop_threshold": int(item.get("smart_stop_threshold", 50)),
+                "cadence_identity": room_identities.get(room_id),
+            }
+        )
+        entries.append({"kind": "room", "room_id": room_id})
+        request_entries.append(
+            {
+                "kind": "room",
+                "room_id": room_id,
+                "cleaning_mode": mode,
+                "coverage_setting": coverage,
+                "smart_stop": smart_stop,
+                "smart_stop_threshold": int(item.get("smart_stop_threshold", 50)),
+            }
+        )
+        return
+
+    area_ref = str(item["area_ref"]) if "area_ref" in item else None
+    if area_ref is not None:
+        area_id, area_name = _resolve_transient_area(
+            manager,
+            serial_number,
+            entry,
+            floor_plan,
+            area_ref,
+            item,
+            mode,
+            coverage,
+            user_id,
+            allow_consumed_refs,
+        )
+        review = manager.transient_area_reviews[area_ref]
+        transient_areas[area_id] = {
+            "id": area_id,
+            "name": area_name,
+            "schema_version": review.get("schema_version", AREA_SCHEMA_VERSION),
+            "circles": list(review["circles"]),
+            "outline": review.get("outline"),
+            "map_binding": review["map_binding"],
+            "cleaning_mode": mode,
+            "coverage_setting": coverage,
+        }
+        refs.append(area_ref)
+    else:
+        area_id, mode, coverage = _resolve_saved_area(
+            manager, serial_number, floor_plan, item, mode, coverage
+        )
+    if area_id in area_ids:
+        raise validation_error(
+            "A custom area can appear only once", "duplicate_plan_areas"
+        )
+    area_ids.add(area_id)
+    entries.append(
+        {
+            "kind": "area",
+            "area_id": area_id,
+            "cleaning_mode": mode,
+            "coverage_setting": coverage,
+            "smart_stop": smart_stop,
+        }
+    )
+    request_entries.append(
+        {
+            "kind": "area",
+            "area_id": area_id,
+            "cleaning_mode": mode,
+            "coverage_setting": coverage,
+            "smart_stop": smart_stop,
+            **(
+                {"area_ref_sha256": hashlib.sha256(area_ref.encode()).hexdigest()}
+                if area_ref is not None
+                else {}
+            ),
+        }
+    )
+
+
+def _resolve_transient_area(
+    manager: CleaningPlanManager,
+    serial_number: str,
+    entry: MaticConfigEntry,
+    floor_plan: FloorPlan,
+    area_ref: str,
+    item: Mapping[str, Any],
+    mode: str,
+    coverage: str,
+    user_id: str | None,
+    allow_consumed_refs: bool,
+) -> tuple[str, str]:
+    """Verify one user-bound review ref and return its ephemeral identity."""
+    review = manager.transient_area_reviews.get(area_ref)
+    if not isinstance(review, dict):
+        raise validation_error(
+            "Review the custom area again before cleaning", "area_review_expired"
+        )
+    if (
+        review.get("entry_id") != entry.entry_id
+        or review.get("serial_number") != serial_number
+        or review.get("user_id") != user_id
+        or review.get("floor_token") != plan_floor_token(floor_plan)
+        or review.get("map_identity") != entry.runtime_data.slam_map.mission_identity
+        or float(review.get("expires_at", 0)) <= time.monotonic()
+        or (review.get("consumed") is True and not allow_consumed_refs)
+    ):
+        raise validation_error(
+            "Review the custom area again before cleaning", "area_review_stale"
+        )
+    if (
+        item.get("name") != review.get("name")
+        or mode != review.get("cleaning_mode")
+        or coverage != review.get("coverage_setting")
+    ):
+        raise validation_error(
+            "The reviewed custom area settings changed", "area_review_stale"
+        )
+    area_id = "__transient_area_" + hashlib.sha256(area_ref.encode()).hexdigest()[:32]
+    return area_id, str(review["name"])
+
+
+def _resolve_saved_area(
+    manager: CleaningPlanManager,
+    serial_number: str,
+    floor_plan: FloorPlan,
+    item: Mapping[str, Any],
+    mode: str,
+    coverage: str,
+) -> tuple[str, str, str]:
+    """Validate a saved area reference against the current map."""
+    try:
+        area_id = manager.catalog.area(serial_number, str(item["area"]))["id"]
+    except KeyError as err:
+        raise validation_error(
+            "A custom area in this one-time clean no longer exists",
+            "plan_area_missing",
+        ) from err
+    area = manager.catalog.area(serial_number, area_id)
+    from .service_plans import validated_area_command
+
+    _floor, _circles, resolved_mode, resolved_coverage = validated_area_command(
+        area, floor_plan, mode, coverage
+    )
+    return area_id, resolved_mode.value, resolved_coverage.value
