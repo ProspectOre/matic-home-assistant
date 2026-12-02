@@ -71,6 +71,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Robot commands
 
+- **Cleaning defaults.** Actions that omit cleaning mode or vacuum coverage now
+  use the robot's configured defaults. Existing automations that relied on
+  omitted fields now follow those settings instead of the former vacuum-and-mop
+  and standard-coverage defaults. Explicit action settings are unchanged.
 - **Send to sink.** `vacuum.send_command` with `command: sink_summon` sends the
   robot to the sink location saved in the Matic app and waits up to 15 minutes
   for a refill. Sent during a clean, the robot keeps its task and carries on

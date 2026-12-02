@@ -192,12 +192,12 @@ ROOM_CADENCE_SCHEMA = probatio.Schema(
 
 _ROOM_FIELDS = {
     probatio.Required("room"): cv.string,
-    probatio.Optional("cleaning_mode", default=CleaningMode.BOTH.value): probatio.In(
+    probatio.Optional("cleaning_mode"): probatio.In(
         [value.value for value in CleaningMode]
     ),
-    probatio.Optional(
-        "coverage_setting", default=CoverageSetting.OPTIMAL.value
-    ): probatio.In([value.value for value in CoverageSetting]),
+    probatio.Optional("coverage_setting"): probatio.In(
+        [value.value for value in CoverageSetting]
+    ),
 }
 SAVED_ROOM_SCHEMA = probatio.Schema(_ROOM_FIELDS)
 SAVED_PLAN_ROOM_SCHEMA = probatio.Schema(

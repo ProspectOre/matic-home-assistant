@@ -14,7 +14,7 @@ from homeassistant.core import (
 )
 
 from . import service_context as context
-from .client import MaticError, QueueAction
+from .client import CleaningMode, CoverageSetting, MaticError, QueueAction
 from .managed_run import (
     validation_error,
 )
@@ -110,16 +110,28 @@ async def _async_change_queue(
 ) -> None:
     """Change one room's place in the clean that is running."""
     action = QUEUE_COMMANDS[command]
-    params = {"room": call.data["room"]}
-    if "cleaning_mode" in call.data:
-        params["cleaning_mode"] = call.data["cleaning_mode"]
-    if "coverage_setting" in call.data:
-        params["coverage"] = call.data["coverage_setting"]
-    options = queue_options(params) if action is QueueAction.CLEAN_AGAIN else {}
+
+    def options(robot: RobotControls) -> dict[str, Any]:
+        if action is not QueueAction.CLEAN_AGAIN:
+            return {}
+        defaults = robot.clean_options({})
+        return queue_options(
+            {
+                "cleaning_mode": call.data.get("cleaning_mode")
+                or defaults["cleaning_mode"],
+                "coverage": call.data.get("coverage_setting")
+                or defaults["coverage_setting"],
+            }
+        )
+
     await _async_each_robot(
         hass,
         entity_ids,
-        lambda robot: robot.async_change_queue(action, call.data["room"], **options),
+        lambda robot: robot.async_change_queue(
+            action,
+            call.data["room"],
+            **options(robot),
+        ),
     )
 
 
@@ -136,8 +148,14 @@ async def _async_clean_area(
     commands = RobotControls(hass, entry, entity_id)
     area_command = partial(
         validated_area_command,
-        cleaning_mode=call.data.get("cleaning_mode"),
-        coverage_setting=call.data.get("coverage_setting"),
+        cleaning_mode=call.data.get("cleaning_mode")
+        or CleaningMode(
+            getattr(entry.runtime_data, "cleaning_mode", CleaningMode.BOTH)
+        ).value,
+        coverage_setting=call.data.get("coverage_setting")
+        or CoverageSetting(
+            getattr(entry.runtime_data, "coverage_setting", CoverageSetting.OPTIMAL)
+        ).value,
     )
     fence = await commands.async_admit_motion()
     area = _saved_area(manager, serial_number, call.data["area"])

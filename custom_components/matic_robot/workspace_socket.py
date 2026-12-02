@@ -262,6 +262,7 @@ class WorkspaceSocket:
         tracked.source_state["session"] = self._session_state(session)
         tracked.source_state["zones"] = session.telemetry.value.zones
         tracked.source_state["plans"] = plans.catalog.plans(serial_number)
+        tracked.source_state["cleaning_defaults"] = self._cleaning_defaults(runtime)
         tracked.source_state["areas"] = plans.catalog.areas(serial_number)
         tracked.source_state["scene"] = scene_snapshot_key(runtime)
         tracked.source_state["scene_boundary"] = self._scene_boundary_state(runtime)
@@ -342,6 +343,18 @@ class WorkspaceSocket:
             revisions["areas"] = _next_resource_revision(revisions.get("areas", 0))
             resources.append("areas")
         self._invalidate(entry_id, resources, bump_resources=["plan_state"])
+
+    @callback
+    def cleaning_defaults_changed(self, entry_id: str) -> None:
+        """Refresh the plans resource after a robot default changes."""
+        tracked = self._tracked_entries.get(entry_id)
+        if tracked is None or tracked.sources_closed:
+            return
+        current = self._cleaning_defaults(tracked.entry.runtime_data)
+        if current == tracked.source_state.get("cleaning_defaults"):
+            return
+        tracked.source_state["cleaning_defaults"] = current
+        self._invalidate(entry_id, ["plans"])
 
     def _async_session_changed(self, entry_id: str) -> None:
         """Publish only status or operational state changes from the session."""
@@ -485,6 +498,11 @@ class WorkspaceSocket:
     def _session_state(session: RobotSession) -> tuple[bool, RobotOperationalState]:
         """Return reachability and operational state for change detection."""
         return session.error.value is None, session.state.value.operational
+
+    @staticmethod
+    def _cleaning_defaults(runtime: MaticRuntimeData) -> tuple[str, str]:
+        """Return the entry's validated configured cleaning defaults."""
+        return runtime.cleaning_mode.value, runtime.coverage_setting.value
 
     @staticmethod
     def _scene_boundary_state(runtime: MaticRuntimeData) -> tuple[object, ...]:

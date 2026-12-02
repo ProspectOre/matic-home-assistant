@@ -1011,6 +1011,8 @@ async def test_manual_sequence_omits_held_room_and_binds_preview_token(hass):
             return_to_base=True,
             use_room_schedule=False,
             override_room_schedule=False,
+            default_cleaning_mode="vacuum_and_mop",
+            default_coverage_setting="standard",
         )
 
     before = preview()

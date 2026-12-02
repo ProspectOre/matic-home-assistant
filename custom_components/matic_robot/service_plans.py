@@ -269,6 +269,9 @@ def normalize_saved_room(
     room: dict[str, Any],
     room_map: dict[str, str],
     kept: Mapping[str, Mapping[str, Any]] | None = None,
+    *,
+    default_cleaning_mode: str = CleaningMode.BOTH.value,
+    default_coverage_setting: str = CoverageSetting.OPTIMAL.value,
 ) -> dict[str, Any]:
     """Resolve one mapped room and preserve its individual preferences.
 
@@ -280,6 +283,18 @@ def normalize_saved_room(
     stored = (kept or {}).get(identifier := str(raw["room"]))
     if stored is not None:
         room_map = {**room_map, identifier: identifier}
+    raw.setdefault(
+        "cleaning_mode",
+        stored.get("cleaning_mode", default_cleaning_mode)
+        if stored is not None
+        else default_cleaning_mode,
+    )
+    raw.setdefault(
+        "coverage_setting",
+        stored.get("coverage_setting", default_coverage_setting)
+        if stored is not None
+        else default_coverage_setting,
+    )
     raw["room_id"] = resolve_room_id(identifier, room_map)
     resolved = resolve_rooms([raw], room_map)[0]
     normalized = {

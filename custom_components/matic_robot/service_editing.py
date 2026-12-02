@@ -14,6 +14,7 @@ from homeassistant.core import (
 from homeassistant.util import slugify
 
 from . import service_context as context
+from .client import CleaningMode, CoverageSetting
 from .managed_run import (
     validation_error,
 )
@@ -253,7 +254,25 @@ async def _async_save_plan(
         if "area" in item:
             entries.append(normalize_saved_area(manager, serial_number, entry, item))
             continue
-        room = normalize_saved_room(item, room_map, kept)
+        room = normalize_saved_room(
+            item,
+            room_map,
+            kept,
+            default_cleaning_mode=CleaningMode(
+                getattr(
+                    getattr(entry, "runtime_data", None),
+                    "cleaning_mode",
+                    CleaningMode.BOTH,
+                )
+            ).value,
+            default_coverage_setting=CoverageSetting(
+                getattr(
+                    getattr(entry, "runtime_data", None),
+                    "coverage_setting",
+                    CoverageSetting.OPTIMAL,
+                )
+            ).value,
+        )
         rooms.append(room)
         entries.append({"kind": "room", "room_id": room["room_id"]})
     plan = {

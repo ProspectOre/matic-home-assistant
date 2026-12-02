@@ -61,6 +61,17 @@ Keep every action; group and describe them by job:
 Removing or renaming an action is a breaking change and stays out of this
 proposal; the 0.6 removals already used the release-note path.
 
+## Smart Stop (PRO-229)
+
+Smart Stop is configured per saved plan entry. Each room or area entry has a
+`smart_stop` boolean, default `false`; room entries also have an integer
+`smart_stop_threshold` from 0 to 100, default 50. There is no plan-wide
+control. With Smart Stop off, Stop docks immediately and leaves the plan's
+progress unchanged. With it on, a room finishes when its estimated progress is
+unknown or at least its threshold; an area always finishes. Legacy
+`finish_current_room` and `finish_current_room_threshold` plan inputs remain
+accepted but deprecated, and seed only entry settings that were not supplied.
+
 ## Assist and MCP
 
 Tool names and descriptions use the same words as the panel ("Clean
