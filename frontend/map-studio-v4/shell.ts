@@ -1,18 +1,15 @@
 import { SheetController } from "./sheet-controller";
-import { LitElement, adoptStyles, nothing } from "lit";
+import { LitElement, adoptStyles } from "lit";
 import { shellStyles } from "./shell-styles";
-import { html, unsafeStatic } from "lit/static-html.js";
 import type { PropertyValues } from "lit";
 
 import type {
   DateFormat,
   AcknowledgeQueueUncertainAction,
   DeleteSharedCadenceAction,
-  HomePin,
   Localize,
   NoticePlaceholders,
   NoticeTone,
-  NoButtonAction,
   PrimaryAction,
   QueueChangeAction,
   ResetCadenceAction,
@@ -26,58 +23,32 @@ import type {
 import {
   MAP_CANVAS_TAG,
   PLAN_TOOLS_TAG,
-  PRECISION_CONTROLS_TAG,
   SHELL_TAG,
   SPACE_TAGS,
 } from "./element-tags";
 
-import { LazyChunk, chunkStatus, reloadInto, takeResume, type ChunkStatus, type ChunkStatusCopy } from "./lazy-chunk";
+import { LazyChunk, reloadInto, takeResume, type ChunkStatus, type ChunkStatusCopy } from "./lazy-chunk";
 import type { MaticBackend } from "./backend";
 import { isNativeSelectControl } from "./gesture-controller";
 import { RovingFocusController } from "./roving-focus";
 import { opaque, readColors, resolveFill, resolveTone, rgba, watchTheme, type Channel } from "./theme-probe";
-import {
-  icon,
-  iconBack,
-  iconChevronDown,
-  iconChevronUp,
-  iconClose,
-  iconDiagnostics,
-  iconMenu,
-  iconNoticeError,
-  iconNoticeSuccess,
-  iconNoticeWarning,
-  iconExitFullMap,
-  iconFullMap,
-} from "./icons";
-import {
-  WORKSPACE_ACTION_EVENT,
-  WORKSPACE_INTENT_EVENT,
-  type MaticMapCanvasV4,
-} from "./map-canvas";
 import { deepActiveElement, isVisible } from "./shell-focus";
+import { WORKSPACE_ACTION_EVENT, WORKSPACE_INTENT_EVENT, type MaticMapCanvasV4 } from "./map-canvas";
 import "./map-canvas";
 import { translate } from "./localize";
-import { homeOffersRooms, renderHomeRoot } from "./home-root";
 import type { RendererModuleStatus } from "./renderer-controller";
 
 import { needsDraftConfirmation } from "./draft-navigation";
 import { parentOf, spaceOf, spaceTarget, type Space } from "./spaces";
-import { spaceTabs } from "./space-tabs";
 import {
-  deleteSubject,
   hasStoppableWork,
-  heldReasonKey,
   initialWorkspaceState,
-  canStartMotion,
-  canEditCoordinates,
-  isSelectedRobotUnavailable,
-  selectGoToRoomAction,
-  selectGlobalPrimaryAction,
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
-import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
-import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
+import { spacesClosed, statusCopy } from "./shell-presentation";
+import { renderShell } from "./shell-template";
+import { ShellWorkspaceView } from "./shell-workspace-view";
+import { ShellHomeSurface } from "./shell-home-surface";
 
 type SpaceModule = typeof import("./space-shell");
 
@@ -90,18 +61,9 @@ const AREA_PREVIEW_STATUS_COPY: ChunkStatusCopy = {
   failed: { key: "v4_area_preview_failed", fallback: "The map preview isn't available, so you can't review or save this area. Reload the page to try again." },
 };
 
-const mapCanvasTag = unsafeStatic(MAP_CANVAS_TAG);
-const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
 // The open workflow's chunk and element: its space's, or robot settings' from any space.
 const chunkOf = (state: WorkspaceState): Space | "robot" => state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state);
 
-// The notice rule: glyph per tone, and how long each toast stays.
-const NOTICE_ICONS: Readonly<Record<NoticeTone, string>> = {
-  info: iconDiagnostics,
-  success: iconNoticeSuccess,
-  warning: iconNoticeWarning,
-  error: iconNoticeError,
-};
 const TOAST_MS: Readonly<Record<NoticeTone, number>> = { info: 6000, success: 4000, warning: 6000, error: 10000 };
 
 export class MaticMapShellV4 extends LitElement {
@@ -115,7 +77,6 @@ export class MaticMapShellV4 extends LitElement {
     _polite: { state: true },
     _alert: { state: true },
     _toast: { state: true },
-    _queueRoom: { state: true },
   };
 
   static override styles = shellStyles;
@@ -134,6 +95,13 @@ export class MaticMapShellV4 extends LitElement {
 
   constructor() {
     super();
+    this.#homeSurface = new ShellHomeSurface({
+      state: () => this.state, t: this.#t, localize: () => this.localize, dates: () => this.dates,
+      home: this.#home, extras: this.#homeExtras, retry: this.#retry, intent: this.#intent,
+      dispatchAction: (action) => this.#dispatchAction(action), openWorkflow: (workflow) => this.#workflow(workflow),
+      openRobot: this.#openRobot, requestUpdate: () => this.requestUpdate(), updateComplete: () => this.updateComplete,
+      focusPanel: () => this.#focusPanel(), renderRoot: this.renderRoot as ShadowRoot, setPinRun: (id) => { this.#pinRun = id; },
+    });
     new RovingFocusController(this, {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
       items: "button",
@@ -174,15 +142,13 @@ export class MaticMapShellV4 extends LitElement {
   #liveInDialog = false;
   protected _toast: WorkspaceNotice | null = null;
   // The room the Change this clean controls act on; "" follows the robot.
-  protected _queueRoom = "";
-  protected _queueCleaningMode: WorkspaceState["selection"]["cleaningMode"] | null = null;
-  protected _queueCoverageSetting: WorkspaceState["selection"]["coverageSetting"] | null = null;
   // A chunk loads when the first view that needs it opens: a space's with its
   // first workflow (Home's with a shortcut or a queue too), the outline editor
   // with Draw. The shell builds the editor and hands it to the canvas, so the
   // sheet is the one place a failure of either, building included, is said.
   readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
   readonly #homeExtras = new LazyChunk(this, () => import("./home-clean-history"));
+  readonly #homeSurface!: ShellHomeSurface;
   readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
   readonly #activity = new LazyChunk(this, () => this.#space(import("./activity-space")));
   readonly #robot = new LazyChunk(this, () => this.#space(import("./robot-settings")));
@@ -222,16 +188,11 @@ export class MaticMapShellV4 extends LitElement {
   // Where a saved dialog goes once the dialog has closed: two dismissals in
   // one task would race the browser history traversal the first one starts.
   #afterDialog: WorkspaceIntent | "reload" | null = null;
-  // Whether Home offered Choose rooms, enabled, at its last render.
-  #roomsOffered = false;
-  /** The home launcher last pressed; it takes focus back when its workflow closes. */
-  #homeLauncher: string | null = null;
   // A plan shortcut's run, until it starts (then home) or its view is left.
   // Home stays on screen meanwhile (owner, 2026-10-14): Run plan needs the
   // plan's Run view in the store (effects.ts run-plan), never on screen.
   #pinRun: string | null = null;
-  #editingHomeShortcuts = false;
-  #shortcutsOwner: string | null = null;
+  #workspaceView: ShellWorkspaceView | null = null;
   #workflowStyled = false;
   #candidateFocusPending = false;
   // The tab pressed. It keeps focus, as tabs do, and the sheet's height unless its place starts at peek.
@@ -431,15 +392,6 @@ export class MaticMapShellV4 extends LitElement {
 
   // The slot's Close clears the notice; the toast's control only hides the
   // toast, so it is named for that.
-  #noticeBody(notice: WorkspaceNotice, close: () => void, label: string) {
-    return html`${icon(NOTICE_ICONS[notice.tone])}<span class="notice-text">${this.#t(notice.key, notice.fallback, notice.placeholders)}</span><button
-      class="ms-btn ms-btn--icon"
-      type="button"
-      aria-label=${label}
-      @click=${close}
-    >${icon(iconClose)}</button>`;
-  }
-
   protected override updated(changed: PropertyValues<this>): void {
     this.#focusRoomCandidates();
     // The dialog can render a render after the state that asks for it (its
@@ -565,7 +517,8 @@ export class MaticMapShellV4 extends LitElement {
       // so the sheet does not cover the map it needs.
       if (previous && tabbed && previous.workflow !== this.state.workflow) {
         this.#sheet.resetForWorkflow(this.state, true, "peek");
-        this.#announce("_polite", this.#workflowCopy(this.state).title);
+        const view = this.#workspaceView;
+        if (view) this.#announce("_polite", view.workflowCopy(this.state).title);
         // WebKit does not focus a tapped button; at peek the tab bar is gone.
         void this.updateComplete.then(() => (isVisible(tabbed) ? tabbed.focus({ preventScroll: true }) : this.#focusPanel()));
       }
@@ -580,7 +533,7 @@ export class MaticMapShellV4 extends LitElement {
         void this.updateComplete.then(() => {
           if (previous.workflow === "robot" && (state.workflow === parentOf(previous)
             || state.selection.entryId !== previous.selection.entryId)) return this.#focusPanel(".robot-name");
-          if (state.workflow === "none") return this.#focusHomeLauncher();
+          if (state.workflow === "none") return this.#homeSurface.focusLauncher();
           const root = state.workflow === "plans" || state.workflow === "runs";
           if (!root && previous.workflow !== "plan" && previous.workflow !== "draw" && previous.workflow !== "areaReview") return this.#focusPanel();
           requestAnimationFrame(() => {
@@ -665,7 +618,7 @@ export class MaticMapShellV4 extends LitElement {
   // not come through here.
   #workflow(workflow: Workflow, launcher?: EventTarget | null): void {
     this.#resume = null;
-    this.#homeLauncher = null;
+    this.#homeSurface.clearLauncher();
     this.#leave({ type: "open-workflow", workflow }, launcher);
   }
 
@@ -690,7 +643,7 @@ export class MaticMapShellV4 extends LitElement {
       this.#resume = null;
       return;
     }
-    if (workflow === "rooms" ? !this.#roomsOffered : spacesClosed(this.state) || (workflow === "photos" && !this.backend)) return;
+    if (workflow === "rooms" ? !this.#homeSurface.roomsOffered : spacesClosed(this.state) || (workflow === "photos" && !this.backend)) return;
     if (/^(rooms|plans|areas|runs|photos|history|robot)$/u.test(workflow)) {
       this.#resume = null;
       this.#workflow(workflow as Workflow);
@@ -852,7 +805,7 @@ export class MaticMapShellV4 extends LitElement {
   // A tab opens its space where it was left (spaces.ts spacePlace); a draft asks first.
   readonly #openSpace = (space: Space, launcher: EventTarget | null): void => {
     this.#resume = null;
-    this.#homeLauncher = null;
+    this.#homeSurface.clearLauncher();
     const intent: WorkspaceIntent = { type: "open-space", space };
     this.#tabbed = launcher instanceof HTMLElement && spaceTarget(this.state, intent) !== this.state.workflow
       && !needsDraftConfirmation(this.state, intent) ? launcher : null;
@@ -863,7 +816,7 @@ export class MaticMapShellV4 extends LitElement {
   // and leave Full map as they open (state.ts open-robot-settings).
   readonly #openRobot = (event: Event): void => {
     this.#resume = null;
-    this.#homeLauncher = null;
+    this.#homeSurface.clearLauncher();
     this.#leave({ type: "open-robot-settings" }, event.currentTarget);
   };
 
@@ -979,621 +932,33 @@ export class MaticMapShellV4 extends LitElement {
 
   // ---- Templates ----------------------------------------------------------
 
-  #actionButton(action: PrimaryAction | NoButtonAction, classes: string, reasonId: string) {
-    if (!("label" in action)) return nothing;
-    const label = action.labelKey ? this.#t(action.labelKey, action.label, action.labelPlaceholders) : action.label;
-    const reason = !action.enabled && action.reason
-      ? (action.reasonKey
-        ? this.#shared()?.actionReason(this.#t, action, reasonId === "primary-reason", this.#intent)
-          ?? this.#t(action.reasonKey, action.reason, action.reasonPlaceholders)
-        : action.reason)
-      : null;
-    // A link primary opens its page itself.
-    if (action.kind === "link") return html`<a class=${classes} href=${action.href ?? "#"}>${label}</a>`;
-    return html`
-      <button
-        class=${classes}
-        type="button"
-        aria-disabled=${action.enabled ? nothing : "true"}
-        aria-describedby=${reason ? reasonId : nothing}
-        data-redraw=${action.id === "redraw" ? "" : nothing}
-        aria-label=${action.id === "run-plan" ? this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: this.state.planDraft.name }) : nothing}
-        @click=${() => this.#action(action)}
-      >${label}</button>
-      ${reason ? html`<p class="action-reason" id=${reasonId}>${reason}</p>` : nothing}
-    `;
-  }
-
-
-  #actionBar(state: WorkspaceState, primary: PrimaryAction | NoButtonAction | null, secondary: PrimaryAction | null, tertiary: PrimaryAction | null) {
-    // The rooms in run order, then the dock.
-    const summary = primary?.enabled && state.workflow === "rooms" && primary.id === "clean-rooms"
-      ? this.#home.value?.roomsSummary(this.#t, state) ?? ""
-      : "";
-    const editing = state.workflow === "plan" && state.planView === "edit";
-    // Draw pairs Cancel with its primary too.
-    const drawing = state.workflow === "draw" && !secondary;
-    // The area review pairs Redraw, first, with its primary.
-    const reviewing = secondary?.id === "redraw";
-    // No bar when it would be empty: idle home has none.
-    if (!summary && !editing && !drawing && !(primary && "label" in primary) && !secondary && !tertiary) return nothing;
-    const leave = (intent: WorkspaceIntent, launcher: EventTarget | null) => this.#leave(intent, launcher);
-    const second = secondary ? this.#actionButton(secondary, "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary", "secondary-reason") : nothing;
-    return html`
-      <div class=${editing || drawing || reviewing ? "action-bar paired" : "action-bar"}>
-        ${summary ? html`<p class="action-summary">${summary}</p>` : nothing}
-        ${editing ? this.#plans.value?.planCancel(state, primary, this.#t, leave) : drawing ? this.#plans.value?.drawCancel(state, this.#t, leave) : nothing}
-        ${reviewing ? second : nothing}
-        ${primary ? this.#actionButton(primary, "ms-btn ms-btn--block ms-btn--lg ms-btn--primary", "primary-reason") : nothing}
-        ${reviewing ? nothing : second}
-        ${tertiary ? this.#actionButton(tertiary, "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary", "tertiary-reason") : nothing}
-      </div>
-    `;
-  }
-
-  // A Home launcher's tap; the press records which launcher takes focus back.
-  #launch(workflow: Workflow, disabled = false): () => void {
-    return () => {
-      if (disabled) return;
-      this.#workflow(workflow);
-      this.#homeLauncher = workflow;
-    };
-  }
-
-  // Back on home: the launcher that opened the workflow, if it is still shown,
-  // else the heading.
-  #focusHomeLauncher(): void {
-    const key = this.#homeLauncher;
-    this.#homeLauncher = null;
-    const target = key ? this.renderRoot.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(key)}"]`) : null;
-    if (isVisible(target)) target.focus({ preventScroll: true });
-    else this.#focusPanel();
-  }
-
-  #floorSwitcher(state: WorkspaceState) {
-    const historyFloors = state.resources.history.value?.floors || [];
-    const floorChoices = historyFloors.length
-      ? historyFloors.map((floor, index) => ({
-        id: floor.active ? "current" : floor.id,
-        label: `${floor.label || (floor.active
-          ? this.#t("v4_current_floor", "Current floor")
-          : this.#t("v4_saved_floor", "Saved floor {number}", { number: floor.ordinal ?? index + 1 }))}${
-          !floor.active && floor.snapshots.length === 0
-            ? ` · ${this.#t("v4_floor_not_captured", "No saved map for this floor yet")}`
-            : ""
-        }`,
-        disabled: !floor.active && floor.snapshots.length === 0,
-      }))
-      : [{ id: state.selection.floorId, label: state.floor.displayName, disabled: false }];
-    if (floorChoices.length <= 1) return nothing;
-    return html`
-      <select
-        class="ms-select"
-        slot="floor"
-        data-map-control
-        name="map-floor"
-        aria-label=${this.#t("v4_choose_floor", "Choose floor")}
-        .value=${state.selection.floorId}
-        @change=${(event: Event) => this.#intent({
-          type: "set-floor",
-          floorId: (event.currentTarget as HTMLSelectElement).value,
-        })}
-      >${floorChoices.map((floor) => html`
-        <option value=${floor.id} ?selected=${floor.id === state.selection.floorId} ?disabled=${floor.disabled}>${floor.label}</option>
-      `)}</select>
-    `;
-  }
-
-  // While the robot cleans a room, any room of the floor can be skipped, moved
-  // next or cleaned again (docs/queue-changes.md). The integration refuses a
-  // change the robot's queue can't take, and the notice says why.
-  #queueControls(state: WorkspaceState) {
-    const rooms = readyPlans(state)?.rooms ?? [];
-    const plansReady = state.resources.plans.status === "ready";
-    if (state.activity !== "cleaning" || state.smartStop || (plansReady && rooms.length === 0)) {
-      return nothing;
-    }
-    if (!state.optionalUiReady) {
-      return state.host.administrator && state.host.connected && state.pageActive
-        ? this.#queueLoading() : nothing;
-    }
-    if (!state.map.available && state.resources.plans.status !== "error") return this.#queueHeld();
-    const render = this.#home.value?.queueControls;
-    if (render) {
-      if (plansReady && state.queueControllerStatus !== "ready") {
-        if (state.queueControllerStatus === "error") return this.#queueLoading(chunkStatus("failed", this.localize, this.#retry));
-        if (state.queueControllerStatus === "loading") return this.#queueLoading();
-        return this.#queueHeld();
-      }
-      return render({ state, roomId: this._queueRoom,
-        queueMode: this._queueCleaningMode,
-        queueSetting: this._queueCoverageSetting,
-        ...(this.localize === undefined ? {} : { localize: this.localize }),
-        ...(this.dates === undefined ? {} : { dates: this.dates }),
-        setRoom: (roomId) => {
-          this._queueRoom = roomId;
-          this._queueCleaningMode = null;
-          this._queueCoverageSetting = null;
-          this.requestUpdate();
-        },
-        setQueueSettings: (mode, setting) => {
-          this._queueCleaningMode = mode;
-          this._queueCoverageSetting = setting;
-          this.requestUpdate();
-        },
-        currentState: () => this.state,
-        dispatch: (action) => this.#dispatchAction(action), retry: this.#retry });
-    }
-    if (this.#home.status === "failed") {
-      return chunkStatus(this.#home.status, this.localize, this.#retry);
-    }
-    if (this.#home.status === "idle") this.#home.request();
-    return this.#queueLoading();
-  }
-
-  #queueLoading(status: unknown = chunkStatus("loading", this.localize, this.#retry)) {
-    return html`<section class="queue" aria-labelledby="queue-heading">
-      <h3 class="ms-section-heading" id="queue-heading">${this.#t("v4_queue_heading", "Change this clean")}</h3>
-      ${status}
-    </section>`;
-  }
-
-  #queueHeld() {
-    return this.#queueLoading(html`<p class="loading" role="status">${this.#t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
-  }
-
-  // Home's root (home-root.ts); it records whether Home offers Choose rooms
-  // for a reload's resume.
-  #entry(state: WorkspaceState) {
-    this.#roomsOffered = homeOffersRooms(state);
-    return renderHomeRoot({
-      state,
-      t: this.#t,
-      dates: this.dates,
-      dispatch: this.#intent,
-      dispatchAction: (id) => this.#dispatchAction(id),
-      launch: (workflow, held) => this.#launch(workflow, held),
-      openRobot: this.#openRobot,
-      shortcuts: (held) => this.#shortcuts(state, held),
-      queue: () => this.#queueControls(state),
-      extras: (host, repeat, held) => {
-        this.#homeExtras.request();
-        if (!repeat && this.#homeExtras.status === "failed") return chunkStatus("failed", this.localize, this.#retry);
-        return this.#homeExtras.value?.renderHomeExtras(host, repeat, held);
-      },
-    });
-  }
-
-  // The saved plans and areas this user pinned (owner, 2026-10-13), drawn by
-  // the views chunk, which loads only when there is a shortcut or a failed
-  // read to show.
-  #shortcuts(state: WorkspaceState, held: boolean) {
-    const { status, pins } = state.homePins;
-    const owner = state.owner && state.selection.entryId ? JSON.stringify([state.owner.userKey, state.selection.entryId]) : null;
-    if (owner !== this.#shortcutsOwner || !pins.length) this.#editingHomeShortcuts = false;
-    this.#shortcutsOwner = owner;
-    if (status !== "error" && !pins.length) return nothing;
-    this.#home.request();
-    return this.#home.value?.homeShortcuts({
-      state,
-      t: this.#t,
-      held,
-      editing: this.#editingHomeShortcuts,
-      canReorder: pins.every((pin) => (pin.kind === "plan"
-        ? state.resources.plans : state.resources.areas).status === "ready"),
-      toggleEditing: () => { this.#editingHomeShortcuts = !this.#editingHomeShortcuts; this.requestUpdate(); },
-      move: (pin, direction) => {
-        this.#intent({ type: "move-home-pin", pin, direction });
-        return this.updateComplete.then(() => undefined);
-      },
-      emit: this.#intent,
-      run: (pin: HomePin) => {
-        // Run plan needs its Run view (effects.ts run-plan), which home
-        // stands in for until the run starts. Clean this area runs from here.
-        if (pin.kind === "plan") {
-          this.#pinRun = pin.id;
-          this.#intent({ type: "select-plan", planId: pin.id, origin: "home" });
-        } else this.#intent({ type: "select-area", areaId: pin.id });
-        this.#homeLauncher = `run:${pin.kind}:${pin.id}`;
-        this.#dispatchAction(pin.kind === "plan" ? "run-plan" : "run-area");
-      },
-      open: (pin: HomePin) => {
-        this.#homeLauncher = `open:${pin.kind}:${pin.id}`;
-        this.#intent(pin.kind === "plan" ? { type: "select-plan", planId: pin.id, origin: "home" }
-          : { type: "select-area", areaId: pin.id, workflow: "areaReview" });
-      },
-    }) ?? nothing;
-  }
-
-  #workflowBody(state: WorkspaceState, narrow: boolean) {
-    if (state.workflow === "none") return this.#entry(state);
-    const tools = this.#tools(state.workflow);
-    if (tools !== "ready") {
-      // A phone's draw sheet rests at peek, with the body below it, so the
-      // line, loading or failed, sits in .sheet-tools, above the drawing tools
-      // so they stay put when it goes.
-      return narrow && state.workflow === "draw"
-        ? nothing
-        : chunkStatus(tools, this.localize, this.#retry, this.#workflowStatusCopy(state.workflow));
-    }
-    const tag = unsafeStatic(SPACE_TAGS[chunkOf(state)]);
-    return html`<${tag}
-      .state=${state}
-      .backend=${this.backend}
-      .localize=${this.localize}
-      .dates=${this.dates}
-      .retry=${this.#retry}
-      .narrow=${narrow}
-      .mapCanvas=${state.workflow === "robot" ? this.renderRoot.querySelector(".map-canvas") : null}
-      @matic-workspace-intent=${this.#captureDialogLauncher}
-      @matic-plan-run=${(event: CustomEvent<{ readonly planId: string }>) => {
-        this.#intent({ type: "select-plan", planId: event.detail.planId });
-        this.#dispatchAction("run-plan");
-      }}
-    ></${tag}>`;
-  }
-
-  // The heading and notice slot sit outside the scroller, so they stay put
-  // and never cover a control the body scrolls into view.
-  // Back: a chevron with the parent's name, to where Escape and browser Back
-  // go (spaces.ts parentOf). A space's root has none, and Edit has Cancel.
-  #back(state: WorkspaceState) {
-    const parent = parentOf(state);
-    if (parent === null || (state.workflow === "plan" && state.planView === "edit")) return nothing;
-    // A redraw goes back to its area by the area's own name.
-    const name = parent === "areaReview" ? state.areaDraft.name : this.#workflowCopy({ ...state, workflow: parent }).title;
-    return html`<button
-      class="panel-back ms-btn ms-btn--secondary"
-      type="button"
-      aria-label=${this.#t("v4_back_to", "Back to {name}", { name })}
-      data-dialog-launcher="discardDraft"
-      @click=${(event: Event) => this.#leave(parent === "areaReview"
-        ? { type: "select-area", areaId: state.areaDraft.id, workflow: "areaReview" } : { type: "open-workflow", workflow: parent },
-      event.currentTarget)}
-    >${icon(iconBack, { directional: true })}<span class="ms-btn__label"><bdi>${name}</bdi></span></button>`;
-  }
-
-  #panelTop(state: WorkspaceState) {
-    const plan = state.workflow === "plan";
-    const title = this.#workflowCopy(state).title;
-    return html`
-      <div class="panel-top">
-        <div class="panel-heading">
-          ${this.#back(state)}
-          <h2 id="workspace-title" class=${state.workflow === "none" ? "ms-sr-only" : nothing} tabindex="-1">${(plan && this.#plans.value?.planTitle(state, title, this.#t)) || (state.workflow === "areaReview" && state.areaDraft.id !== null ? html`<bdi>${title}</bdi>` : title)}</h2>
-          ${plan ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
-        </div>
-        ${state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
-      </div>
-    `;
-  }
-
-  #panel(state: WorkspaceState, narrow: boolean) {
-    const { description } = this.#workflowCopy(state);
-    // Home's demoted cards need a reason even when its visible copy is concise.
-    const heldReason = state.workflow === "none" && !description && state.smartStop && homeState(state) === "read-only"
-      ? this.#t("v4_live_read_only_held_reason", "Cleaning is unavailable while the map is read only.")
-      : "";
-    return html`
-      ${description ? html`<p class="panel-description" id=${state.workflow === "none" ? "home-reason" : nothing}>${description}</p>` : nothing}
-      ${heldReason ? html`<span class="ms-sr-only" id="home-reason">${heldReason}</span>` : nothing}
-      ${this.#workflowBody(state, narrow)}
-    `;
-  }
-
-  #workflowCopy(state: WorkspaceState): { readonly title: string; readonly description: string } {
-    if (state.workflow === "none") return homeWorkflowCopy(state, this.localize);
-    const copy = this.#shared(state)?.workflowCopy(state, this.localize);
-    if (copy) return copy;
-    const title = state.workflow === "plan"
-      ? state.planView === "run" ? state.planDraft.name
-        : state.planDraft.id ? this.#t("v4_edit_plan", "Edit plan") : this.#t("v4_new_plan", "New plan")
-      : state.workflow === "rooms" ? this.#t("v4_choose_rooms", "Choose rooms")
-        : state.workflow === "draw" ? this.#t("v4_draw_area", "Draw an area")
-          : state.workflow === "plans" ? this.#t("v4_space_plans", "Plans")
-            : state.workflow === "areas" ? this.#t("v4_your_areas", "Your areas")
-              : state.workflow === "areaReview" ? this.#t("v4_name_this_area", "Name this area")
-                : state.workflow === "history" ? this.#t("v4_map_history", "Map history")
-                  : state.workflow === "robot" ? robotName(state) ?? this.#t("v4_robot_settings", "Robot settings")
-                    : state.workflow === "photos" ? this.#t("v4_photos", "Photos")
-                      : this.#t("v4_space_activity", "Activity");
-    return { title, description: "" };
-  }
-
-  // Keep a single workflow panel: the same element is a wide grid column or
-  // narrow bottom sheet. Duplicate hidden panels break launcher focus return
-  // and make primary actions ambiguous.
   protected override render() {
-    // Home stands in for the Run view while a shortcut's run starts (#pinRun).
-    const state: WorkspaceState = this.#pinRun ? { ...this.state, workflow: "none" } : this.state;
-    const narrow = this.#sheet.narrow ?? state.narrowHint;
-    const compact = narrow && this.#sheet.compact;
-    const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
-    const status = statusCopy(state, this.localize, this.dates);
-    const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
-      onAction: (id: NowActionId) => this.#dispatchAction(id),
-      onOpen: status.history && state.lastRun ? () => this.#intent({ type: "open-run", runId: state.lastRun!.runId }) : null };
-    const now = nowBar(nowParts);
-    // No access, no robot or the selected one gone: Home says so, and no space opens.
-    const tabs = spacesClosed(state) ? nothing : spaceTabs(spaceOf(state.workflow, state), narrow, this.#t, this.#openSpace);
-    const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
-    const robot = selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
-    const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
-      ?? this.#shared(state)?.selectPrimaryAction(state)
-      ?? { id: "workflow-loading", enabled: false };
-    const drawOverlayReady = !state.map.available || this.#drawOverlayStatus === "ready";
-    const primary: typeof selectedPrimary = !drawOverlayReady && (selectedPrimary.id === "review-area" || selectedPrimary.id === "save-area")
-      ? { ...selectedPrimary, enabled: false,
-        reason: "Wait for map drawing to load before reviewing or saving this area.",
-        reasonKey: "v4_draw_overlay_action_unavailable" } as typeof selectedPrimary
-      : selectedPrimary;
-    // The area review pairs Redraw with its primary, held with the command's reason.
-    const held = heldReasonKey(state);
-    const redraw: PrimaryAction | null = state.workflow === "areaReview"
-      ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
-      : null;
-    const secondary = redraw ?? selectGoToRoomAction(state);
-    const tertiary: PrimaryAction | null = state.workflow === "areaReview" && state.areaDraft.id === null
-      ? {
-        id: "clean-area-once",
-        label: "Clean once",
-        labelKey: "v4_clean_area_once",
-        kind: "neutral",
-        enabled: state.draw.circles.length > 0 && canStartMotion(state) && canEditCoordinates(state),
-        ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_save_area_draw" }
-          : canStartMotion(state) && canEditCoordinates(state) ? {}
-              : { reason: "Can't clean this area until the map and robot are ready.", reasonKey: "v4_reason_run_area" }),
-      }
-      : null;
-    // The one Draw hint, above the sheet's tool rows so it reads at peek. The
-    // sheet grows upwards, so its arrival with the views chunk moves no tool.
-    const sheetHint = narrow && state.workflow === "draw" && this.#plans.value?.drawHint(this.#t, state);
-    const canToggleWorkspace = state.fullMap || (
-      state.host.administrator && state.host.robotCount > 0 && state.map.available
-    );
-    const plan = state.workflow === "plan";
-    // The shell asks before a draft is lost, so its copy is here: a draft can
-    // be dirty in Draw while the views chunk failed. Every other dialog opens
-    // from a control in the views chunk, which carries its copy.
-    const discard = state.dialog === "discardDraft";
-    // The saved plan or area by its saved name, else a new one.
-    const saved = discard ? deleteSubject(state, plan ? "confirmDeletePlan" : "confirmDeleteArea")?.name : undefined;
-    const dialog: DialogPresentation | undefined = discard ? {
-      title: this.#t("v4_discard_title", "Discard changes?"),
-      detail: saved === undefined
-        ? plan
-          ? this.#t("v4_discard_new_plan_detail", "This new plan hasn't been saved, and discarding it can't be undone.")
-          : this.#t("v4_discard_new_area_detail", "This new area hasn't been saved, and discarding it can't be undone.")
-        : plan
-          ? this.#t("v4_discard_plan_detail", "Your changes to \"{name}\" haven't been saved, and discarding them can't be undone.", { name: saved })
-          : this.#t("v4_discard_area_detail", "Your changes to \"{name}\" haven't been saved, and discarding them can't be undone.", { name: saved }),
-      cancelLabel: this.#t("v4_keep_area_editing", "Keep editing"),
-      confirmLabel: this.#t("v4_discard", "Discard"),
-      action: "discard",
-    } : state.dialog === null ? undefined : this.#views(state).value?.dialogCopy(state.dialog, state, this.localize);
-    // Discard changes? offers the save the primary would make, and holds every
-    // button while that save is in flight.
-    const busy = discard && (state.command === "pending" || this.#dialogSave !== null);
-    const save = discard && (primary.id === "save-plan" || primary.id === "save-area") && (primary.enabled || busy) ? primary.id : null;
-    const showDrawTools = narrow && state.workflow === "draw";
-    const [sheetOffset, toastOffset] = mapOffsets(state.fullMap, narrow, state.workflow === "draw", this.#sheet.offset);
-    const help = !this._helpOpen ? null : this.#mapHelpView.value
-      ? this.#mapHelpView.value.renderMapHelp({ state, coarse: window.matchMedia("(any-pointer: coarse)").matches, t: this.#t, close: () => this.#closeHelp(true) })
-      : chunkStatus(this.#mapHelpView.status, this.localize, this.#retry);
-    const drawReady = this.#plans.status === "ready" && this.#outline.status === "ready"
-      && this.#drawTools.status === "ready"
-      && (!state.map.available || this.#drawOverlayStatus === "ready");
-    const precisionOpen = drawReady && state.precisionOpen && state.workflow === "draw";
-    // A modal dialog makes everything outside it inert, which would silence
-    // the regions, so they render inside the open dialog instead (once).
-    const moving = Boolean(dialog) !== this.#liveInDialog;
-    const live = html`<div class="ms-sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : this._polite}</div>
-        <div class="ms-sr-only" role="alert" aria-atomic="true">${moving ? "" : this._alert}</div>`;
-    const toast = this._toast && shouldToast(this._toast, status, !state.fullMap && !(narrow && this.#sheet.detent === "peek"),
-      this.#t(this._toast.key, this._toast.fallback, this._toast.placeholders)) ? this._toast : null;
-    return html`
-      <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} @keydown=${this.#keyboard}>
-        <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToMap}>${this.#t("v4_skip_to_map", "Skip to the map")}</button>
-        <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToWorkspace}>${this.#t("v4_skip_to_workspace", "Skip to the panel")}</button>
-        <div class="app">
-          <header class="app-bar">
-            <button
-              class="nav nav--menu ms-btn ms-btn--icon"
-              type="button"
-              aria-label=${this.#t("v4_open_navigation", "Open Home Assistant sidebar")}
-              title=${this.#t("v4_open_navigation", "Open Home Assistant sidebar")}
-              @click=${this.#toggleNavigation}
-            >${icon(iconMenu)}</button>
-            <h1 class="title">${this.#t("map_studio_title", "Matic Map")}</h1>
-            ${robot === null ? nothing : html`<button
-              class="robot-name ms-btn"
-              type="button"
-              title=${this.#t("v4_robot_settings", "Robot settings")}
-              data-dialog-launcher="discardDraft"
-              @click=${this.#openRobot}
-            ><bdi>${robot}</bdi></button>`}
-
-            <span class="spacer"></span>
-            ${canToggleWorkspace ? html`
-              <button
-                class="workspace-toggle ms-btn ms-btn--icon"
-                type="button"
-                aria-label=${this.#t("v4_full_map", "Full map")}
-                aria-pressed=${String(state.fullMap)}
-                title=${this.#t("v4_full_map", "Full map")}
-                @click=${this.#toggleWorkspace}
-              >${icon(iconFullMap)}</button>
-            ` : nothing}
-          </header>
-
-          <main class=${`workspace ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
-            <div class="canvas">
-              <${mapCanvasTag}
-                class="map-canvas"
-                style=${sheetOffset}
-                @matic-workspace-intent=${this.#mapIntent}
-                @matic-map-help=${this.#mapHelp}
-                .state=${state}
-                .scheme=${this.scheme}
-                .localize=${this.localize}
-                .dates=${this.dates}
-                .outlineEditor=${this.#outline.value}
-                .renderDrawTools=${this.#drawTools.value?.renderDrawTools}
-                .drawReady=${drawReady}
-                .onDrawOverlayStatus=${this.#drawOverlayStatusChanged}
-                .retry=${this.#retry}
-                .narrow=${narrow}
-                ?data-short=${compact && fullSheet}
-                ?data-sheet-full=${fullSheet}
-                .help=${help}
-                .recipes=${state.workflow === "draw" ? this.#plans.value?.drawRecipes(this.#t) ?? null : null}
-              >${this.#floorSwitcher(state)}
-                ${fullSheet ? html`
-                  <button class="sheet-scrim" slot="scrim" data-map-control type="button"
-                    aria-label=${this.#t("v4_collapse_sheet", "Collapse panel")}
-                    @click=${() => this.#sheet.setDetent("peek")}
-                  ></button>
-                ` : nothing}
-              </${mapCanvasTag}>
-              ${state.roomCandidates.length ? html`<div style="position:absolute;inset-block-start:4rem;inset-inline-start:.75rem;max-inline-size:calc(100% - 1.5rem);z-index:6"
-                @keydown=${(event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); this.#intent({ type: "show-room-candidates", roomIds: [] }); } }}
-              >${(this.#candidates.request(), this.#candidates.value?.renderRoomCandidates(state, this.#intent, this.#t)) ?? nothing}</div>` : nothing}
-              <div
-                class="notice notice-toast"
-                data-notice-toast
-                role="region"
-                aria-label=${this.#t("v4_notifications", "Notifications")}
-                data-tone=${toast?.tone ?? nothing}
-                style=${toastOffset}
-                ?hidden=${!toast}
-                @pointerenter=${this.#holdToast}
-                @focusin=${this.#holdToast}
-                @pointerleave=${this.#releaseToast}
-                @focusout=${this.#releaseToast}
-              >${toast ? this.#noticeBody(toast, this.#closeToast, this.#t("v4_hide_notification", "Hide notification")) : nothing}</div>
-            </div>
-
-            <aside
-              id="map-workspace"
-              class=${narrow ? "inspector mobile-sheet" : "inspector"}
-              data-detent=${narrow ? this.#sheet.detent : nothing}
-              data-workflow=${state.workflow}
-              aria-label=${this.#t("v4_map_workspace", "Cleaning panel")}
-            >
-              ${narrow ? html`
-                <div
-                  class="sheet-grip"
-                  @pointerdown=${this.#sheet.gripDown}
-                  @pointermove=${this.#sheet.gripMove}
-                  @pointerup=${this.#sheet.gripUp}
-                  @pointercancel=${this.#sheet.gripUp}
-                >
-                  <span class="sheet-handle" role="presentation"></span>
-                  ${state.fullMap ? nothing : now}
-                  ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
-                  ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
-                    class="ms-btn ms-btn--icon ms-btn--sm"
-                    type="button"
-                    aria-label=${step < 0 ? this.#t("v4_show_less", "Collapse panel") : this.#t("v4_show_more", "Expand panel")}
-                    aria-controls="sheet-panel"
-                    ?disabled=${this.#helpReturnsFull || this.#sheet.detent === (step < 0 ? "peek" : "full")}
-                    @click=${() => this.#sheet.step(step)}
-                  >${icon(step < 0 ? iconChevronDown : iconChevronUp)}</button>`)}
-                </div>
-                ${showDrawTools ? html`
-                  <div class="sheet-tools">
-                    ${chunkStatus(this.#tools("draw"), this.localize, this.#retry, this.#workflowStatusCopy("draw"))}
-                    ${sheetHint ? html`<p class="draw-hint sheet-hint">${sheetHint}</p>` : nothing}
-                    ${precisionOpen ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
-                    ${drawReady ? this.#drawTools.value?.renderDrawTools(state, { intent: this.#intent, openBrush: () => this.#intent({ type: "set-precision-open", value: !this.state.precisionOpen }), t: this.#t }, "grid") : nothing}
-                  </div>
-                ` : nothing}
-                <div
-                  class="sheet-panel"
-                  id="sheet-panel"
-                  @pointerdown=${this.#sheet.bodyDown}
-                  @pointermove=${this.#sheet.bodyMove}
-                  @pointerup=${this.#sheet.bodyUp}
-                  @pointercancel=${this.#sheet.bodyUp}
-                >
-                  ${this.#panelTop(state)}
-                  <div class="sheet-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                </div>
-                ${compact ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
-                ${this.#sheet.detent === "peek" ? nothing : tabs}
-              ` : html`
-                ${state.fullMap ? nothing : html`${now}${tabs}`}
-                <section class="workflow">
-                  ${this.#panelTop(state)}
-                  <div class="workflow-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                  ${this.#actionBar(state, primary, secondary, tertiary)}
-                </section>
-              `}
-            </aside>
-
-            ${state.fullMap ? html`
-              ${nowBar({ ...nowParts,
-                pillExit: html`<button
-                  class="now-exit ms-btn ms-btn--lg ms-btn--secondary"
-                  type="button"
-                  title=${this.#t("v4_exit_full_map", "Exit full map")}
-                  @click=${this.#exitFullMap}
-                >${icon(iconExitFullMap)}<span class="ms-btn__label${narrow ? " ms-sr-only" : ""}">${this.#t("v4_exit_full_map", "Exit full map")}</span></button>` })}
-            ` : nothing}
-          </main>
-        </div>
-
-        ${dialog ? nothing : live}
-
-        ${dialog ? html`
-          <dialog
-            class="ms-modal"
-            aria-labelledby="dialog-title"
-            aria-describedby="dialog-detail"
-            @cancel=${(event: Event) => { event.preventDefault(); this.#cancelTopLayer(); }}
-            @close=${this.#dialogClosed}
-          >
-            <h2 id="dialog-title" class="ms-modal__title">${discard ? html`<bdi dir="auto">${dialog.title}</bdi>` : dialog.title}</h2>
-            <div id="dialog-detail" class="ms-modal__body">
-              <p>${dialog.detail}</p>
-              ${dialog.consequence ? html`<p>${dialog.consequence}</p>` : nothing}
-              ${busy ? html`<p id="dialog-saving" role="status">${this.#t("v4_notice_saving", "Saving…")}</p>` : nothing}
-            </div>
-            ${live}
-            <div class="ms-modal__actions">
-              <button
-                class=${discard ? "ms-btn" : "ms-btn ms-btn--secondary"}
-                type="button"
-                autofocus
-                aria-disabled=${busy ? "true" : nothing}
-                aria-describedby=${busy ? "dialog-saving" : nothing}
-                @click=${discard ? this.#keepDraft : this.#dismissDialog}
-              >${dialog.cancelLabel}</button>
-              ${save ? html`<button
-                class="ms-btn ms-btn--secondary"
-                type="button"
-                aria-disabled=${busy ? "true" : nothing}
-                aria-describedby=${busy ? "dialog-saving" : nothing}
-                @click=${() => {
-                  if (busy) return;
-                  const token = {};
-                  this.#dialogSave = token;
-                  this.requestUpdate();
-                  this.#dispatchAction(save, (saved) => this.#dialogSaveSettled(token, saved));
-                }}
-              >${this.#t("v4_save", "Save")}</button>` : nothing}
-              <button
-                class="ms-btn ms-btn--primary ms-btn--danger"
-                type="button"
-                aria-disabled=${busy ? "true" : nothing}
-                aria-describedby=${busy ? "dialog-saving" : nothing}
-                @click=${() => { if (!busy) this.#confirmDialog(dialog); }}
-              >${dialog.confirmLabel}</button>
-            </div>
-          </dialog>
-        ` : nothing}
-      </div>
-    `;
+    const workspaceView = new ShellWorkspaceView({
+      state: this.state, dates: this.dates, t: this.#t, localize: this.localize,
+      home: this.#home, plans: this.#plans, shared: (state) => this.#shared(state),
+      intent: this.#intent, action: (action) => this.#action(action), leave: (intent, launcher) => this.#leave(intent, launcher),
+      entry: (state) => this.#homeSurface.entry(state), tools: (workflow) => this.#tools(workflow),
+      workflowStatusCopy: (workflow) => this.#workflowStatusCopy(workflow), retry: this.#retry,
+      dispatchAction: (action, settled) => this.#dispatchAction(action, settled), closeNotice: this.#closeNotice,
+      captureDialogLauncher: (event) => this.#captureDialogLauncher(event), backend: this.backend, renderRoot: this.renderRoot as ShadowRoot,
+    });
+    this.#workspaceView = workspaceView;
+    return renderShell({
+      state: this.state, pinRun: this.#pinRun, sheet: this.#sheet, localize: this.localize, dates: this.dates, scheme: this.scheme,
+      helpOpen: this._helpOpen, helpReturnsFull: this.#helpReturnsFull, polite: this._polite, alert: this._alert, toast: this._toast,
+      liveInDialog: this.#liveInDialog, dialogSave: this.#dialogSave, drawOverlayStatus: this.#drawOverlayStatus, outline: this.#outline,
+      drawTools: this.#drawTools, plans: this.#plans, home: this.#home, candidates: this.#candidates, mapHelpView: this.#mapHelpView,
+      views: (state) => this.#views(state), shared: (state) => this.#shared(state), t: this.#t, intent: this.#intent, dispatchAction: this.#dispatchAction,
+      workspaceView,
+      keyboard: this.#keyboard, skipToMap: this.#skipToMap, skipToWorkspace: this.#skipToWorkspace, toggleNavigation: this.#toggleNavigation,
+      toggleWorkspace: this.#toggleWorkspace, openRobot: this.#openRobot, openSpace: this.#openSpace, mapIntent: this.#mapIntent, mapHelp: this.#mapHelp,
+      drawOverlayStatusChanged: this.#drawOverlayStatusChanged, retry: this.#retry, exitFullMap: this.#exitFullMap, closeHelp: (restore) => this.#closeHelp(restore),
+      closeToast: this.#closeToast, holdToast: this.#holdToast, releaseToast: this.#releaseToast, cancelTopLayer: this.#cancelTopLayer,
+      dialogClosed: this.#dialogClosed, keepDraft: this.#keepDraft, dismissDialog: this.#dismissDialog, confirmDialog: (presentation) => this.#confirmDialog(presentation),
+      dialogSaveSettled: this.#dialogSaveSettled, onDialogSave: (token) => { this.#dialogSave = token; },
+      tools: (workflow) => this.#tools(workflow), workflowStatusCopy: (workflow) => this.#workflowStatusCopy(workflow),
+      requestUpdate: () => this.requestUpdate(),
+    });
   }
 }
 
