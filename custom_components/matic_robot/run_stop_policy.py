@@ -6,7 +6,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .plan_model import normalize_plan_smart_stop
+from .plan_model import (
+    bounded_stop_threshold,
+    managed_stop_policy,
+    normalize_plan_smart_stop,
+)
 from .plan_schema import RunTarget
 
 
@@ -47,6 +51,26 @@ class ManagedStopPolicy:
                 and entry.get("kind") == "area"
                 and entry.get("smart_stop") is True
             ),
+        )
+
+    @classmethod
+    def for_admission(
+        cls,
+        plan: Mapping[str, Any],
+        legacy_enabled: bool | None,
+        legacy_threshold: int | None,
+    ) -> ManagedStopPolicy:
+        """Preserve explicit plan-wide settings supplied by older run callers."""
+        if legacy_enabled is None and legacy_threshold is None:
+            return cls.from_plan(plan)
+        enabled, threshold = managed_stop_policy(plan)
+        return cls(
+            legacy=(
+                enabled if legacy_enabled is None else legacy_enabled,
+                threshold
+                if legacy_threshold is None
+                else bounded_stop_threshold(legacy_threshold),
+            )
         )
 
     def for_target(self, target: RunTarget) -> tuple[bool, int | None]:

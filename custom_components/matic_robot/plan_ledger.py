@@ -48,8 +48,6 @@ from .plan_catalog import PlanCatalog
 from .plan_model import (
     AreaLeg,
     CleaningRoom,
-    bounded_stop_threshold,
-    managed_stop_policy,
     normalize_run_outcome,
     normalize_run_provenance,
     plan_floor_token,
@@ -478,26 +476,11 @@ class PlanLedger:
         async def commit(_lease: MetadataLockLease) -> None:
             async with self.repository.commit(serial_number) as robot:
                 safe_provenance = normalize_run_provenance(provenance or trigger)
-                plan = robot["plans"].get(plan_id, {})
-                policy = stop_policy
-                if policy is None and (
-                    finish_current_room is not None
-                    or finish_current_room_threshold is not None
-                ):
-                    # Older callers supplied the run's frozen settings separately.
-                    enabled, threshold = managed_stop_policy(plan)
-                    policy = ManagedStopPolicy(
-                        legacy=(
-                            enabled
-                            if finish_current_room is None
-                            else finish_current_room,
-                            threshold
-                            if finish_current_room_threshold is None
-                            else bounded_stop_threshold(finish_current_room_threshold),
-                        )
-                    )
-                if policy is None:
-                    policy = ManagedStopPolicy.from_plan(plan)
+                policy = stop_policy or ManagedStopPolicy.for_admission(
+                    robot["plans"].get(plan_id, {}),
+                    finish_current_room,
+                    finish_current_room_threshold,
+                )
                 robot["last_run"] = {
                     "run_id": run_id,
                     "plan_id": plan_id,
