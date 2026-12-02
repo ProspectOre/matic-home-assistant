@@ -6,10 +6,10 @@ Open **Matic Map** in the Home Assistant sidebar to plan, clean and browse maps.
 
 ## Saved plans
 
-Open the **Plans** tab, then choose **Create a plan**. A plan saves
-its rooms and custom areas in order, each with a cleaning mode and vacuum
-coverage and their own **Smart Stop** settings. The plan sets **Cleaning
-order** (**Smart Order** or **Saved order**) and **Return to the dock when finished**. New rooms use the robot’s default cleaning mode and vacuum coverage.
+Open **Plans**, then choose **Create a plan**. Each room or custom area has a cleaning mode,
+vacuum coverage and its own **Smart Stop** switch (off by default). Entries use the robot’s **Default cleaning mode**
+and **Default vacuum coverage** unless you change them. The plan sets **Cleaning order**
+(**Smart Order** or **Saved order**) and **Return to the dock when finished**.
 
 <a id="run-and-edit"></a>
 The **Run** view previews the next run: its order, each room's settings and any
