@@ -172,7 +172,6 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     runBehavior: planDefaults.run_behavior,
     rooms: [],
     returnToBase: planDefaults.return_to_base,
-    finishCurrentRoom: undefined, finishCurrentRoomThreshold: planDefaults.finish_current_room_threshold,
     occupancyAware: planDefaults.occupancy_aware,
     occupancySensors: {},
     dirty: false,
@@ -310,24 +309,25 @@ export const draftForPlan = (plan: SavedPlan): WorkspaceState["planDraft"] => {
       })
       : plan.rooms).map((room) => ({ ...room })),
     returnToBase: plan.returnToBase,
-    finishCurrentRoom: plan.finishCurrentRoom,
-    finishCurrentRoomThreshold: plan.finishCurrentRoomThreshold,
     occupancyAware: plan.occupancyAware,
     occupancySensors: plan.occupancySensors,
     dirty: false,
     parkedRooms: [],
     // The entries as sent: each custom area after the rooms before it. One
     // Matic Map can't read is left out, as the plan views leave it out.
-    areas: (Array.isArray(plan.entries) ? plan.entries as (Record<string, unknown> | null)[] : []).flatMap((entry) => {
-      if (entry?.kind !== "area") {
+    areas: (plan.entries ?? []).flatMap((entry) => {
+      if (entry.kind !== "area") {
         slot += 1;
         return [];
       }
-      const { area_id: areaId, name, cleaning_mode: cleaningMode, coverage_setting: coverageSetting } = entry;
-      return typeof areaId === "string" && /^(vacuum|mop|vacuum_and_mop)$/u.test(String(cleaningMode))
-        && /^(quick|standard|heavy_duty)$/u.test(String(coverageSetting))
-        ? [{ areaId, name: typeof name === "string" && name ? name : areaId, cleaningMode, coverageSetting, slot } as PlanDraftArea]
-        : [];
+      return [{
+        areaId: entry.areaId,
+        name: entry.name,
+        cleaningMode: entry.cleaningMode,
+        coverageSetting: entry.coverageSetting,
+        smartStop: entry.smartStop,
+        slot,
+      } satisfies PlanDraftArea];
     }),
   };
 };
@@ -625,6 +625,8 @@ const reduceIntent = (
                 roomId: intent.roomId,
                 cleaningMode: state.selection.cleaningMode,
                 coverageSetting: state.selection.coverageSetting,
+                smartStop: false,
+                smartStopThreshold: 50,
               },
             ],
         },

@@ -11,13 +11,13 @@ Three ways to start, in one row under the Now bar:
 
 | Button | Does | Tag |
 | --- | --- | --- |
-| **Clean everything** | Cleans every room on the robot's floor with the robot's default cleaning mode and coverage, through the same preview and run as Choose rooms (ruling C-1). | panel |
+| **Clean everything** | Cleans every room with the robot's defaults. Calls `matic_robot.clean` without rooms. | panel |
 | **Choose rooms** | Switches the map to 2D room colors and starts a selection. | panel |
 | **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Hidden when the robot has no finished clean. | panel |
 
 Shortcuts sit under it as tiles (a plan or custom area with one Run button
 each; Run starts it at once). Then one line for the next scheduled run from
-`calendar.matic_native_schedules` ("Matic app schedule · Tue 9:00 · 4 rooms") and
+`calendar.matic_native_schedules` ("Robot schedule · Tue 9:00 · 4 rooms") and
 one for the last clean's result ("Last clean · 7 of 8 rooms · stopped: low
 battery"), which opens its run in Activity. Both are **panel** reads.
 
@@ -37,17 +37,16 @@ Office                                        ×
 Kitchen, Living room, Office, then back to the dock
 ```
 
-- **Settings** is one row ("Vacuum · Optimal"), starting from the robot's
-  default cleaning mode and coverage. It opens a small sheet with cleaning
-  mode and vacuum coverage for the whole clean, and "Set per room" to give a
-  room its own. A room with its own setting shows it on its row.
+- **Settings** is one row ("Vacuum · Optimal"). It opens a small sheet with
+  cleaning mode and vacuum coverage for the whole clean, and "Set per room"
+  to give a room its own. A room with its own setting shows it on its row.
 - **What wins** is shown, not implied: when a room schedule makes a room mop
   this time, its row says "Mop due" and the setting sheet says "Kitchen's
   room schedule adds mopping this time."
 - **Save as plan** sits in the composer's overflow. One-time cleans and plans
-  share the same model, so anything a plan can do (Smart Order, Return to
-  the dock, Hold occupied rooms, and Smart Stop for each room) can be set for
-  one clean under "Options". This removes the difference in how a clean ends
+  share the same model, so anything a plan can do (Intelligent rotation,
+  Smart Stop, Return to dock, Hold occupied rooms) can be switched on for one
+  clean under "Options". This removes the difference in how a clean ends
   depending on how it started. **backend**: `matic_robot.clean` takes only
   rooms, cleaning mode, vacuum coverage and `ordered`, so the options need a
   run of an unsaved plan through the plan executor. Until then "Options"
@@ -63,8 +62,7 @@ Cleaned yesterday · Mop due
 [ Clean ]  [ Go to room ]  [ Photos ]  [ Activity ]
 ```
 
-Clean uses the robot's default cleaning mode and coverage; Go to room drives
-there without cleaning.
+Clean uses the room's own setting; Go to room drives there without cleaning.
 Photos and Activity open Activity filtered to that room. Last cleaned and due
 come from run history and the plan preview (**panel**; the per-room "last
 cleaned" field is already computed for the disabled per-room sensors, so a
@@ -93,18 +91,9 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
   `backend-contracts.ts` today (**backend**). Until it is, the list shows the
   current room and the plan's remaining rooms for plan runs, and only the
   current room for cleans started elsewhere, with the menus unchanged.
-- When the current room or custom area has Smart Stop on, the overflow
-  offers "Finish after this room"; otherwise Stop docks at once.
+- Smart Stop sits in the overflow: "Finish after this room".
 - Go to room, Stay put and Send to sink live in the Now bar's overflow while
   idle or cleaning.
-
-The integration saves each room’s switch and percent, and each custom area’s
-switch, with that plan. It keeps a copy for the run when the run starts.
-On Stop, an entry with Smart Stop off docks immediately without reading progress.
-A room with Smart Stop on finishes first if its estimated progress reaches its
-percent or no estimate is available. Below the percent it docks immediately.
-A custom area with Smart Stop on finishes first. The robot then docks without
-starting the next entry. Editing the plan changes the next run.
 
 ## Plans
 
@@ -112,35 +101,39 @@ The Plans tab lists plans and custom areas:
 
 ```
 Plans
-Daily clean        4 rooms · next: today 9:00       [Run]
-Weekend deep       6 rooms · Smart Order            [Run]
+Daily clean        4 rooms · Smart Order      [Run]
+Weekend deep       6 rooms · Saved order      [Run]
 Custom areas
-Under the table    Vacuum · Quick                   [Clean]
 + New plan   + Draw an area
 ```
+
+The plan row opens its next-run detail; Run starts that plan from the list.
+There is no scheduled clock time unless Home Assistant provides one.
 
 A plan opens to its next run: the rooms in order (numbered only in Saved
 order), each room's effective setting and due work, the map highlighting
 them, and Run. "Edit" opens a form in four short groups, each closed to a
 one-line summary:
 
-1. **Rooms**, chosen on the map or list, with order and per-room settings:
-   cleaning mode, vacuum coverage, Smart Stop (on or off, with a percent for
-   a room) and the room's daily clean limit, which
-   applies in every plan and one-time clean. A row shows what differs.
-2. **Cleaning order**: Smart Order or Saved order.
+1. **Rooms**, chosen on the map or list, with order and per-room settings.
+2. **Order**: Intelligent rotation or Saved order.
 3. **Rules**, each off by default and one line when on: Room schedules ("Mop
-   Kitchen every 3 cleans"), Hold occupied rooms ("Uses 2 sensors"), When
-   finished ("Back to the dock · Smart Stop in 3 rooms").
+   Kitchen every 3 cleans"), Hold occupied rooms ("Uses 2 sensors"), Daily
+   limit ("Once a day"), and Smart Stop ("Smart Stop in 2 rooms and 1 custom
+   area"). In a room's settings, Smart Stop is per plan: its slider says
+   "Finish the room if it's at least 80% done". A custom area's switch says
+   "Finish the area first". On the next-run view, only entries with Smart
+   Stop on show their threshold or area label.
 4. **On Home**: show this plan as a Home shortcut.
 
 Room schedules keep "Across all plans" as the default. Joining, leaving and
 Reset move into the room schedule's own sheet; the plan form shows only the
-summary line.
+summary line. "When finished" keeps only Return to the dock. Smart Stop uses
+the setting on each room and custom area in this plan, independent of that
+entry's setting in another plan.
 
 ## Robot settings, not cleaning settings
 
-Default cleaning mode and coverage, Double-pass mopping, Wi-Fi survey and
-photo privacy live in robot settings. A clean shows them only as effects
-("Double-pass mopping is on"). [Settings](settings.md) lists where each
-setting lives.
+Double-pass mopping, the default daily clean limit, Wi-Fi survey and photo
+privacy move to robot settings. A clean shows them only as effects ("Double-
+pass mopping is on").

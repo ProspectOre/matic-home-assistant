@@ -5503,21 +5503,11 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
   }
 
-  test("the finish threshold shows only while Finish the current room is on", async ({ page }) => {
-    const { gallery } = await editDaily(page, { finishCurrentRoom: false, finishCurrentRoomThreshold: 60 });
-    await gallery.getByText("When a run ends", { exact: true }).click();
-    const finish = gallery.getByRole("switch", { name: "Smart Stop" });
-    await expect(finish).toHaveAttribute("aria-checked", "false");
-    await expect(finish).toHaveAccessibleDescription("When you press Stop, finish the room if it's reached 60% of its estimated time. Areas and rooms without an estimate finish first. You can still stop now and dock.");
-    await expect(gallery.getByRole("slider")).toHaveCount(0);
-    await finish.click();
-    await expect(finish).toHaveAttribute("aria-checked", "true");
-    const slider = gallery.getByRole("slider", { name: "Finish after 60% of estimated room time" });
-    await expect(slider).toHaveAttribute("aria-valuetext", "60%");
-    await slider.fill("80");
-    await expect.poll(async () => (await snapshot(page)).planDraft.finishCurrentRoomThreshold).toBe(80);
-    await expect(gallery.getByRole("slider", { name: "Finish after 80% of estimated room time" })).toHaveAttribute("aria-valuetext", "80%");
-    await finish.click();
+  test("When finished has only the return-to-dock setting; Smart Stop is per entry", async ({ page }) => {
+    const { gallery } = await editDaily(page);
+    await gallery.getByText("When finished", { exact: true }).click();
+    await expect(gallery.getByRole("switch", { name: "Return to the dock when finished" })).toHaveAttribute("aria-checked", "true");
+    await expect(gallery.getByRole("switch", { name: /^Smart Stop for / })).toHaveCount(0);
     await expect(gallery.getByRole("slider")).toHaveCount(0);
     const dock = gallery.getByRole("switch", { name: "Return to the dock when finished" });
     await expect(dock).toHaveAttribute("aria-checked", "true");
@@ -5536,11 +5526,11 @@ test.describe("Map Studio v0.4 foundation", () => {
   });
 
   test("a save holds every Edit control with one shared reason", async ({ page }) => {
-    const { gallery, rooms } = await editDaily(page, { runBehavior: "ordered", finishCurrentRoom: true, dirty: true },
+    const { gallery, rooms } = await editDaily(page, { runBehavior: "ordered", dirty: true },
       { command: "pending", pendingAction: "save-plan", expandedRoom: "room-a" });
     const held = "Waiting for Home Assistant to save the plan.";
     await expect(gallery.getByText(held, { exact: true }).first()).toBeVisible();
-    await gallery.getByText("When a run ends", { exact: true }).click();
+    await gallery.getByText("When finished", { exact: true }).click();
     const controls = [
       gallery.getByRole("textbox", { name: "Plan name" }),
       gallery.getByRole("radiogroup", { name: "Cleaning order" }).getByRole("radio", { name: "Smart Order", exact: true }),
@@ -5548,8 +5538,8 @@ test.describe("Map Studio v0.4 foundation", () => {
       rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }),
       rooms.getByRole("button", { name: "Move Kitchen later", exact: true }),
       rooms.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true }),
+      rooms.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true }),
       gallery.getByRole("switch", { name: "Return to the dock when finished" }),
-      gallery.getByRole("slider"),
     ];
     for (const control of controls) {
       await expect(control).toHaveAttribute("aria-disabled", "true");
