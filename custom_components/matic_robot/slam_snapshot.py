@@ -112,6 +112,7 @@ class LoadedSnapshot:
     # latch from bounds smaller than this build applies may be cleared by a
     # complete live replay; one from the current bounds cannot.
     bounds: tuple[int, int]
+    raw_bytes: int
     # The retained set recovery was armed with, when a snapshot persisted one.
     baseline: RecoveryBaseline | None = None
     # Content digests of the loaded pages.
@@ -190,7 +191,9 @@ def _decode_stored_entry(
 def decode_snapshot(stored: object, limits: SnapshotLimits) -> LoadedSnapshot:
     """Decode and bound one private cache snapshot away from the event loop."""
     if not isinstance(stored, Mapping):
-        return LoadedSnapshot(None, None, {}, {}, False, 0, 0, 1, True, limits.bounds)
+        return LoadedSnapshot(
+            None, None, {}, {}, False, 0, 0, 1, True, limits.bounds, raw_bytes=0
+        )
     stored_mission = _stored_mission_token(stored.get("mission_token"))
     mission_token = stored_mission
     truncated = stored.get("truncated") is True
@@ -322,8 +325,9 @@ def decode_snapshot(stored: object, limits: SnapshotLimits) -> LoadedSnapshot:
         invalid,
         dirty,
         bounds,
-        baseline,
-        digests,
+        raw_bytes=raw_bytes,
+        baseline=baseline,
+        digests=digests,
     )
 
 
@@ -441,17 +445,6 @@ def increment_count(value: int, amount: int = 1, *, maximum: int) -> int:
 
 def entry_bytes(entry: HermesCollectionEntry | None) -> int:
     return 0 if entry is None else len(entry.key) + len(entry.value)
-
-
-def stored_bytes(
-    entries: Mapping[str, HermesCollectionEntry],
-    structure_entries: Mapping[str, HermesCollectionEntry],
-) -> int:
-    return sum(
-        entry_bytes(item)
-        for collection in (entries, structure_entries)
-        for item in collection.values()
-    )
 
 
 def _spatial_victim(
