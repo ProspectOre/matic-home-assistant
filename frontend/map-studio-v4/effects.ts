@@ -1,5 +1,4 @@
 import type { RoomPreviewController, RoomPreviewHelpers } from "./room-preview-controller";
-import { cleanAdmittedRooms, cleanAreaOnce, cleanEverything } from "./one-time-clean-effects";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
 import { CHUNK_TIMEOUT_MS, resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
@@ -1034,16 +1033,19 @@ export class EffectController {
           (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
         return;
       case "clean-rooms":
-        return cleanAdmittedRooms(this.#store, {
-          disposed: () => this.#disposed,
-          vacuumEntityId: () => this.#projection?.vacuumEntityId,
-          loadPreview: () => this.#loadRoomPreview(),
-        });
-      case "clean-area-once":
-        return cleanAreaOnce(() => this.#loadRoomPreview());
       case "clean-everything":
-        return cleanEverything(this.#store,
-          () => this.loadPlans({ force: true, inPlace: true }), () => this.#loadRoomPreview());
+        return import("./one-time-clean-effects").then(({ executeOneTimeCleanAction }) => executeOneTimeCleanAction(
+          id,
+          this.#store,
+          {
+            loadPlans: () => this.loadPlans({ force: true, inPlace: true }),
+            loadPreview: () => this.#loadRoomPreview(),
+            disposed: () => this.#disposed,
+            vacuumEntityId: () => this.#projection?.vacuumEntityId,
+          },
+        ));
+      case "clean-area-once":
+        return (await this.#loadRoomPreview())?.cleanAreaOnce();
       case "go-to-room": {
         const roomIds = this.#store.value.selection.roomIds;
         if (roomIds.length === 1) await this.#motion.dispatch("matic_robot", "go_to_room", { room: roomIds[0] });

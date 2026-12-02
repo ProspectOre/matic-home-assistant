@@ -9,6 +9,12 @@ interface RoomCleanAdmissionCallbacks {
   readonly loadPreview: () => Promise<RoomPreviewController | null> | null;
 }
 
+type OneTimeCleanAction = "clean-rooms" | "clean-everything";
+
+interface OneTimeCleanCallbacks extends RoomCleanAdmissionCallbacks {
+  readonly loadPlans: () => Promise<PlansCatalog | null>;
+}
+
 /** Keep a selected-room clean tied to the admission that authorized its click. */
 export const cleanAdmittedRooms = async (
   store: WorkspaceStore,
@@ -43,14 +49,6 @@ export const cleanAdmittedRooms = async (
   }
 };
 
-/** Keep Home one-time clean actions outside the workspace effect dispatcher. */
-export const cleanAreaOnce = async (
-  loadPreview: () => Promise<RoomPreviewController | null> | null,
-): Promise<void> => {
-  const preview = await loadPreview();
-  await preview?.cleanAreaOnce();
-};
-
 export const cleanEverything = async (
   store: WorkspaceStore,
   loadPlans: () => Promise<PlansCatalog | null>,
@@ -61,4 +59,17 @@ export const cleanEverything = async (
   const preview = rooms?.length ? await loadPreview() : null;
   const state = store.value;
   if (rooms && state.generation === generation && state.workflow === workflow) await preview?.clean(rooms);
+};
+
+export const executeOneTimeCleanAction = (
+  action: OneTimeCleanAction,
+  store: WorkspaceStore,
+  callbacks: OneTimeCleanCallbacks,
+): Promise<void> => {
+  switch (action) {
+    case "clean-rooms":
+      return cleanAdmittedRooms(store, callbacks);
+    case "clean-everything":
+      return cleanEverything(store, callbacks.loadPlans, callbacks.loadPreview);
+  }
 };
