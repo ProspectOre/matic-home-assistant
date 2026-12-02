@@ -14,7 +14,7 @@ for (const coherence of ["degraded", "unavailable"]) {
       await page.evaluate(({ panelTag, coherence, pending }) => {
         const state = document.querySelector(panelTag).getWorkspaceSnapshot();
         const element = document.createElement("matic-map-shell-v4");
-        element.state = { ...state, coherence,
+        element.state = { ...state, coherence, optionalUiReady: true,
           homePins: pending === "preferences"
             ? { status: "loading", pins: [] }
             : { status: "ready", pins: [{ kind: "area", id: "missing-area" }] },

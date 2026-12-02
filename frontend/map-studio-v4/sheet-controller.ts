@@ -174,6 +174,10 @@ export class SheetController {
     for (const scroller of this.#host.renderRoot.querySelectorAll(SCROLLERS)) {
       for (const element of [scroller, ...scroller.children]) this.#scrollerResizeObserver?.observe(element);
     }
+    // ResizeObserver's first delivery is asynchronous and can arrive after a
+    // keyboard reaches an overflowing region on mobile. Set the initial stops
+    // from the layout already committed, then keep the observer for changes.
+    this.#syncScrollers();
   }
 
   /** The sheet goes where `state`'s workflow starts; with `only`, just when it starts there. */

@@ -10527,12 +10527,13 @@ test.describe("Map Studio accessibility baselines", () => {
   // space root has Back, so a pinned top overflows with nothing to Tab to only
   // on a root whose title outgrows half a small phone's sheet.
   const LONG_TITLE = "Plans for every room, custom area and floor of this home, ".repeat(3).trim();
-  const openScroller = async (page, scenario, width, height, longTitle = null) => {
+  const openScroller = async (page, scenario, width, height, longTitle = null, longEmptyDescription = null) => {
     await page.setViewportSize({ width, height });
     const gallery = await loadGallery(page, { scenario, narrow: width < 1024 });
-    if (longTitle) await gallery.evaluate((element, long) => {
-      element.localize = (key) => (key.endsWith(".v4_space_plans") ? long : key);
-    }, longTitle);
+    if (longTitle || longEmptyDescription) await gallery.evaluate((element, values) => {
+      element.localize = (key) => key.endsWith(".v4_space_plans") ? values.title
+        : key.endsWith(".v4_no_rooms_plans") ? values.emptyDescription : key;
+    }, { title: longTitle, emptyDescription: longEmptyDescription });
     await settleWorkspace(gallery);
     await gallery.locator(".stage").evaluate((stage) => {
       Object.assign(stage.style, { blockSize: "100dvh", minBlockSize: "0", maxInlineSize: "none" });
@@ -10563,9 +10564,12 @@ test.describe("Map Studio accessibility baselines", () => {
       const { heading, body } = await openScroller(page, scenario, width, height);
       return scrollerState(which === "body" ? body : heading, which === "top");
     };
-    // A held home has an empty body under its heading, so the
-    // text-only body is the Rooms view's empty description.
-    expect(await scroller("rooms-empty", 360, 480, "body"), "rooms-empty body on a small phone").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "region", named: true });
+    // A long localized empty description makes the text-only body overflow
+    // without adding controls that would already make it keyboard reachable.
+    const longEmptyDescription = "This floor has no rooms yet. Name rooms in the Matic app to see them here. "
+      .repeat(8);
+    const empty = await openScroller(page, "rooms-empty", 360, 480, null, longEmptyDescription);
+    expect(await scrollerState(empty.body, false), "rooms-empty body with long localized copy").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "region", named: true });
     expect(await scroller("plans", 360, 480, "body"), "plans body on a small phone").toEqual({ overflows: true, focusableChild: true, tabindex: null, role: "region", named: true });
     expect(await scroller("access", 1440, 900, "body"), "access body on a desktop").toEqual({ overflows: false, focusableChild: false, tabindex: null, role: "region", named: true });
     const { heading } = await openScroller(page, "plans", 360, 480, LONG_TITLE);
@@ -10574,7 +10578,9 @@ test.describe("Map Studio accessibility baselines", () => {
   });
 
   test("a focused tab-stop scroller shows a 2 px ring inset 2 px and stays a tab stop until it loses focus @mobile", async ({ page }) => {
-    const { gallery, body } = await openScroller(page, "rooms-empty", 360, 480);
+    const longEmptyDescription = "This floor has no rooms yet. Name rooms in the Matic app to see them here. "
+      .repeat(8);
+    const { gallery, body } = await openScroller(page, "rooms-empty", 360, 480, null, longEmptyDescription);
     await expect(body).toHaveAttribute("tabindex", "0");
     await body.focus();
     expect(await body.evaluate((element) => {
