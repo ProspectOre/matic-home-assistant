@@ -89,7 +89,15 @@ HOOKS = frozenset(
     }
 )
 # Names only tests reference that stay anyway, each with the reason.
-TEST_ONLY: dict[str, str] = {}
+_ADVANCED_IMPORT_STEP = (
+    "custom_components/matic_robot/config_flow_pairing_import.py::"
+    "PairingImportFlow.async_step_advanced_options"
+)
+TEST_ONLY: dict[str, str] = {
+    _ADVANCED_IMPORT_STEP: (
+        "Home Assistant dispatches config-flow menu selections by step name."
+    ),
+}
 DEFINITION = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 CODE_SUFFIXES = {".js", ".mjs", ".py", ".ts"}
 GENERATED = "custom_components/matic_robot/client/proto/"

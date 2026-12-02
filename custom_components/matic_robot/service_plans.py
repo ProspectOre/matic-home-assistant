@@ -67,12 +67,26 @@ def validated_area_command(
             (float(item["x"]), float(item["y"]), float(item["radius"]))
             for item in area["circles"]
         ]
-        mode_value = cleaning_mode or area["cleaning_mode"]
-        coverage_value = coverage_setting or area["coverage_setting"]
-        if not isinstance(mode_value, str) or not isinstance(coverage_value, str):
+        stored_mode = area["cleaning_mode"]
+        stored_coverage = area["coverage_setting"]
+        if not isinstance(stored_mode, str) or not isinstance(stored_coverage, str):
             raise TypeError("cleaning settings must be strings")
-        mode = CleaningMode(mode_value)
-        coverage = CoverageSetting(coverage_value)
+        if cleaning_mode is not None and not isinstance(
+            cleaning_mode, str | CleaningMode
+        ):
+            raise TypeError("cleaning mode must be a string or CleaningMode")
+        if coverage_setting is not None and not isinstance(
+            coverage_setting, str | CoverageSetting
+        ):
+            raise TypeError("coverage must be a string or CoverageSetting")
+        saved_mode = CleaningMode(stored_mode)
+        saved_coverage = CoverageSetting(stored_coverage)
+        mode = saved_mode if cleaning_mode is None else CleaningMode(cleaning_mode)
+        coverage = (
+            saved_coverage
+            if coverage_setting is None
+            else CoverageSetting(coverage_setting)
+        )
     except (KeyError, TypeError, ValueError) as err:
         raise validation_error(
             "The saved custom area is invalid", "invalid_area"

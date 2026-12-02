@@ -14,7 +14,6 @@ from custom_components.matic_robot import firmware_reports as reports
 from custom_components.matic_robot.client.models import HermesCollectionEntry
 from custom_components.matic_robot.firmware import (
     ANALYSIS_VERSION,
-    MAX_HISTORY,
     WIRE_SHAPE_NESTED_PATHS,
     FirmwareTracker,
     _compare_snapshots,

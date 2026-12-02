@@ -214,8 +214,13 @@ export class WorkspaceActionEffects {
         return;
       }
       case "run-area": {
-        const area = c.store.value.selection.areaId;
-        if (area) await c.motion.dispatch("matic_robot", "clean_area", { area });
+        const state = c.store.value;
+        const area = state.resources.areas.value?.areas.find((saved) => saved.id === state.selection.areaId);
+        if (area) await c.motion.dispatch("matic_robot", "clean_area", {
+          area: area.id,
+          cleaning_mode: area.cleaningMode,
+          coverage_setting: area.coverageSetting,
+        });
         return;
       }
       case "review-area":
