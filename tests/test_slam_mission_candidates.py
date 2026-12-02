@@ -19,6 +19,7 @@ from custom_components.matic_robot.slam_map_store import (
     CANDIDATE_CLASSIFICATION_SECONDS,
     SlamMapStore,
 )
+from custom_components.matic_robot.slam_snapshot import entry_bytes
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 
@@ -716,6 +717,26 @@ async def test_slam_map_store_promotes_confirmed_mission_and_ignores_retired(
     assert (await store.async_decoded_map()).tiles[0].mission_token == candidate_token
 
 
+async def test_first_selected_floor_promotes_candidate_without_retiring_active_token(
+    hass,
+) -> None:
+    store = SlamMapStore(hass, "first-selected-floor-candidate")
+    store.set_expected_mission_id(1)
+    token = (await store.async_add(synthetic_slam_entry(mission_id=2))).mission_token
+    await store.async_add_structure(synthetic_structure_entry(mission_id=2))
+
+    assert store._mission_token is None
+    assert token in store._missions.pending
+    assert token not in store._missions.retired
+
+    store.set_expected_mission_id(2)
+
+    assert store._mission_token == token
+    assert store._mission_id == 2
+    assert not store._missions.pending
+    assert token not in store._missions.retired
+
+
 async def test_slam_map_store_does_not_promote_older_incomplete_candidate(
     hass,
 ) -> None:
@@ -764,6 +785,32 @@ async def test_slam_map_store_bounds_candidate_missions_and_pages(hass) -> None:
     assert store.health.truncated is True
     assert store.health.dropped_photo_tiles == 1
     assert len(store._missions.pending) <= 2
+
+
+async def test_candidate_byte_bound_preserves_newest_mission_when_total_exceeds_limit(
+    hass,
+) -> None:
+    store = SlamMapStore(hass, "candidate-byte-bound-entry")
+    store.set_expected_mission_id(1)
+    page_bytes = entry_bytes(synthetic_slam_entry(mission_id=2)) + entry_bytes(
+        synthetic_structure_entry(mission_id=2)
+    )
+    limit = page_bytes * 2 - 1
+    with patch.object(slam_map_store_module, "MAX_CANDIDATE_BYTES", limit):
+        for mission_id in (2, 3):
+            await store.async_add(synthetic_slam_entry(mission_id=mission_id))
+            await store.async_add_structure(
+                synthetic_structure_entry(mission_id=mission_id)
+            )
+
+    oldest, newest = store._missions.pending.values()
+    assert oldest.raw_bytes == 0
+    assert oldest.truncated
+    assert oldest.dropped_photo_tiles == 1
+    assert oldest.dropped_structure_tiles == 1
+    assert newest.raw_bytes == page_bytes
+    assert not newest.truncated
+    assert store._missions.raw_bytes <= limit
 
 
 async def test_return_floor_retains_supported_map_before_selection_catches_up(hass):
