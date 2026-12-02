@@ -364,9 +364,12 @@ class MaticRunHistoryV4 extends LitElement {
               </button>
             </article>`;
           })}
-        </section>`) : this.state.resources.runs.status !== "ready" ? nothing : html`<p>${all.length
-          ? this.#t("v4_activity_no_matches", "No activity matches these filters.")
-          : this.#t("v4_activity_empty", "Your cleans appear here after the first one.")}</p>`}
+        </section>`) : this._kind === "photos" && this._galleryStatus === "ready" && !this._gallery?.albums.length
+          ? html`<div><p>${this.#t("v4_activity_photos_empty", "No photos are saved yet.")}</p>
+            <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button></div>`
+          : this.state.resources.runs.status !== "ready" ? nothing : html`<p>${all.length
+            ? this.#t("v4_activity_no_matches", "No activity matches these filters.")
+            : this.#t("v4_activity_empty", "Your cleans appear here after the first one.")}</p>`}
         ${this._shown < filterActivityTimeline(all, this._kind, this._room).length
           ? html`<button class="ms-btn ms-btn--secondary more" type="button" @click=${() => { this._shown += 50; }}>${this.#t("v4_activity_show_more", "Show more")}</button>` : nothing}
         ${this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
