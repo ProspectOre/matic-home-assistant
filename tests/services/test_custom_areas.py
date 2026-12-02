@@ -110,7 +110,7 @@ async def test_clean_area_uses_only_private_saved_geometry(hass) -> None:
     client.async_start_custom_coverage.assert_awaited_once_with(
         floor_plan,
         [(1.0, 2.0, 0.35)],
-        cleaning_mode=CleaningMode.VACUUM,
+        cleaning_mode=CleaningMode.MOP,
         coverage_setting=CoverageSetting.HEAVY_DUTY,
     )
     session.heartbeat.async_request_refresh.assert_awaited_once()
@@ -200,8 +200,8 @@ async def test_custom_area_native_completion_does_not_advance_shared_cadence(
     client.async_start_custom_coverage.assert_awaited_once_with(
         floor_plan,
         [(1.0, 2.0, 0.35)],
-        cleaning_mode=CleaningMode.VACUUM,
-        coverage_setting=CoverageSetting.OPTIMAL,
+        cleaning_mode=CleaningMode.MOP,
+        coverage_setting=CoverageSetting.HEAVY_DUTY,
     )
     assert manager.history.snapshot("serial")["native_reconciliation_pending"] is False
 

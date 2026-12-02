@@ -570,11 +570,11 @@ def test_the_shell_root_renders_one_dialog() -> None:
         for name, text in sources.items()
         if "<dialog" in text
     }
-    assert sites == dict.fromkeys({"shell.ts", *isolated}, 1)
+    assert sites == dict.fromkeys({"shell-template.ts", *isolated}, 1)
     for name in isolated:
         assert "extends LitElement" in sources[name]
         assert "createRenderRoot(" not in sources[name]
-    assert 'this.renderRoot.querySelector("dialog")' in sources["shell.ts"]
+    assert "<dialog" not in sources["shell.ts"]
 
 
 def test_toast_has_one_placement_rule() -> None:

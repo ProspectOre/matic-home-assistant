@@ -1,5 +1,7 @@
 """Manual room sequencing applies robot cleaning defaults."""
 
+from homeassistant.util import dt as dt_util
+
 from custom_components.matic_robot.room_sequence import resolve_room_sequence
 from tests import test_daily_room_limit as limit_tests
 
@@ -35,7 +37,7 @@ async def test_manual_sequence_omits_held_room_and_binds_preview_token(hass):
         limit=1,
         require_current=lambda: True,
     )
-    now = limit_tests.dt_util.utcnow()
+    now = dt_util.utcnow()
     limit_tests.daily_room_limit.record_completion(
         manager.repository.robot(limit_tests.SERIAL),
         limit_tests.ROOM_ID,

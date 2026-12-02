@@ -9,6 +9,7 @@ from dataclasses import replace
 
 import pytest
 
+import custom_components.matic_robot.area_binding_comparison as abcmp
 import custom_components.matic_robot.area_binding_geometry as abg
 from custom_components.matic_robot.area_binding import (
     AreaBindingStatus,
@@ -130,12 +131,12 @@ def _locally_refined(plan: FloorPlan, *, shift_x: float = 0.015) -> FloorPlan:
 def _area(plan: FloorPlan, *, anchored_bounded: bool = False) -> dict:
     circles = [{"x": 1.0, "y": 3.0, "radius": 0.2}]
     if anchored_bounded:
-        original = abg.MAX_LOCAL_SEGMENT_MATCH_SEGMENTS
-        abg.MAX_LOCAL_SEGMENT_MATCH_SEGMENTS = 1
+        original = abcmp.MAX_LOCAL_SEGMENT_MATCH_SEGMENTS
+        abcmp.MAX_LOCAL_SEGMENT_MATCH_SEGMENTS = 1
         try:
             binding = binding_for_area(plan, circles)
         finally:
-            abg.MAX_LOCAL_SEGMENT_MATCH_SEGMENTS = original
+            abcmp.MAX_LOCAL_SEGMENT_MATCH_SEGMENTS = original
         assert "sha256" in binding["local"]
     else:
         binding = binding_for_area(plan, circles)
@@ -335,11 +336,11 @@ def test_strong_saved_frame_rejects_incomplete_association_evidence(
     else:
         current = translation_room_anchors(plan, area["circles"])
         monkeypatch.setattr(
-            abg,
+            abcmp,
             "translation_room_anchors",
             lambda *a, **kw: [current[0], current[0]],
         )
-    assert not abg.saved_room_frames_have_strong_witnesses(
+    assert not abcmp.saved_room_frames_have_strong_witnesses(
         anchors, area["circles"], plan, room_geometry_index(plan)
     )
 
@@ -351,7 +352,7 @@ def test_v6_strong_proof_budget_failure_stays_blocked(monkeypatch) -> None:
     def exhausted(*args, **kwargs):
         raise GeometryTooComplex("witness budget exhausted")
 
-    monkeypatch.setattr(abg, "room_has_strong_frame_witnesses", exhausted)
+    monkeypatch.setattr(abcmp, "room_has_strong_frame_witnesses", exhausted)
     assert (
         area_binding_status(area, _locally_refined(plan))
         is AreaBindingStatus.GEOMETRY_CHANGED
@@ -418,7 +419,7 @@ def test_bounded_shape_multiplicity_through_local_refinement(
     circles = [{"x": 1.0, "y": 3.0, "radius": 0.2}]
     if mutation in {"remove", "unchanged"}:
         circles.append(dict(circles[0]))
-    monkeypatch.setattr(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1)
+    monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1)
     binding = binding_for_area(plan, circles)
     assert "sha256" in binding["local"]
     area = {
@@ -468,7 +469,7 @@ def test_large_unchanged_room_retains_fallback_after_remote_change(
     original = FloorPlan(42, "partition", b"partition", (_room(boundary),))
     circles = [{"x": 1.0, "y": 0.3, "radius": 0.2}]
     if bounded:
-        monkeypatch.setattr(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1)
+        monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1)
     area = {
         "schema_version": AREA_SCHEMA_VERSION,
         "circles": circles,
@@ -521,7 +522,7 @@ def test_late_witness_failure_preserves_geometry_changed(monkeypatch):
     def exhausted(*args, **kwargs):
         raise GeometryTooComplex("late optional proof unavailable")
 
-    monkeypatch.setattr(abg, "saved_room_frames_have_strong_witnesses", exhausted)
+    monkeypatch.setattr(abcmp, "saved_room_frames_have_strong_witnesses", exhausted)
     assert (
         area_binding_status(area, _locally_refined(plan))
         is AreaBindingStatus.GEOMETRY_CHANGED
@@ -618,7 +619,7 @@ def test_v6_aggregate_local_mismatch_requires_strong_proof_for_every_room(
         {"x": 33.0, "y": 30.0, "radius": 0.2},
         {"x": 40.0, "y": 0.3, "radius": 0.2},
     ]
-    monkeypatch.setattr(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 0)
+    monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 0)
     area = {
         "schema_version": AREA_SCHEMA_VERSION,
         "circles": circles,
@@ -655,7 +656,7 @@ def test_v6_aggregate_local_mismatch_requires_strong_proof_for_every_room(
 
     with pytest.MonkeyPatch.context() as proof_patch:
         proof_patch.setattr(
-            abg,
+            abcmp,
             "room_has_strong_frame_witnesses",
             prove_all_rooms,
         )
@@ -663,7 +664,7 @@ def test_v6_aggregate_local_mismatch_requires_strong_proof_for_every_room(
     assert len(strong_room_keys) == 2
     with pytest.MonkeyPatch.context() as guard_patch:
         guard_patch.setattr(
-            abg,
+            abcmp,
             "room_has_strong_frame_witnesses",
             lambda *args, **kwargs: True,
         )
@@ -713,7 +714,7 @@ def test_frame_valid_dense_room_mixes_with_strong_refinement_proof(
         {"x": 33.0, "y": 30.0, "radius": 0.2},
         {"x": 40.0, "y": 0.3, "radius": 0.2},
     ]
-    monkeypatch.setattr(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 0)
+    monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 0)
     area = {
         "schema_version": AREA_SCHEMA_VERSION,
         "circles": circles,
@@ -769,8 +770,8 @@ def test_frame_valid_dense_room_mixes_with_strong_refinement_proof(
     )
 
     events = []
-    bounds = abg.room_anchor_bounds_match
-    frame = abg.room_frame_matches
+    bounds = abcmp.room_anchor_bounds_match
+    frame = abcmp.room_frame_matches
     strong = abg.room_has_strong_frame_witnesses
 
     def track_bounds(saved, current):
@@ -786,8 +787,8 @@ def test_frame_valid_dense_room_mixes_with_strong_refinement_proof(
         events.append(("witness", saved["room_key"]))
         return strong(saved, current, geometry)
 
-    monkeypatch.setattr(abg, "room_anchor_bounds_match", track_bounds)
-    monkeypatch.setattr(abg, "room_frame_matches", track_frame)
+    monkeypatch.setattr(abcmp, "room_anchor_bounds_match", track_bounds)
+    monkeypatch.setattr(abcmp, "room_frame_matches", track_frame)
     monkeypatch.setattr(abg, "room_has_strong_frame_witnesses", track_strong)
     unchanged = deepcopy(area)
     assert area_binding_status(area, refreshed) is AreaBindingStatus.CURRENT
