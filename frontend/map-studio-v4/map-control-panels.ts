@@ -75,9 +75,9 @@ export const renderViewPanel = ({ state, taskView, rideDisabled, helpOpen, t, in
 export const renderLayersPanel = ({ state, t, intent }: MapControlPanelsContext): TemplateResult => html`
   ${styles}
   <div class="map-control-panel ms-surface ms-surface--overlay" role="group" aria-label=${t("v4_layers_button", "Layers")}>
-    ${state.dataMode === "live" ? layerRow("trail", t("v4_robot_trail", "Trail"), state.trail?.id === "live", "trail", () => intent({ type: "show-trail", trail: state.trail?.id === "live" ? null : "live" })) : nothing}
+    ${state.dataMode === "live" ? layerRow("trail", t("v4_robot_trail", "Robot trail"), state.trail?.id === "live", "trail", () => intent({ type: "show-trail", trail: state.trail?.id === "live" ? null : "live" })) : nothing}
     ${state.resources.entry?.wifiHeatmapUrl ? layerRow("wifi", t("v4_wifi_signal", "Wi-Fi signal"), Boolean(state.wifiSignal), "wifi", () => intent({ type: "toggle-wifi-signal" }), t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.")) : nothing}
     ${state.resources.entry?.floorTypesUrl ? layerRow("floor-types", t("v4_floor_types", "Carpet and vents"), Boolean(state.floorTypes), "carpet", () => intent({ type: "toggle-floor-types" }), t("v4_floor_types_legend", "Brown is carpet, blue is a vent")) : nothing}
-    ${state.dataMode === "live" && state.selection.floorId === "current" ? layerRow("zones", t("v4_no_go_zones", "No-go zones"), state.zonesVisible, "zones", () => intent({ type: "toggle-zones" }), t("v4_key_no_go", "Shaded outline")) : nothing}
+    ${state.dataMode === "live" && state.selection.floorId === "current" ? layerRow("zones", t("v4_no_go_zones", "No-go zones"), state.zonesVisible, "zones", () => intent({ type: "toggle-zones" }), t("v4_layer_no_go_note", "Shaded outline")) : nothing}
     ${layerRow("labels", t("v4_room_names", "Room names"), state.labelsVisible, "labels", () => intent({ type: "toggle-labels" }), t("v4_layer_room_names_note", "Names shown on the map"))}
   </div>`;
