@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      import { notice } from "./contracts";
+      import { entryFloorKey, entryMissionKey } from "./backend-contracts";
+      import { admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion } from "./state";
+      import { resource, isAbort, problemCode } from "./resource-state";
+      export const previewHelpers = { notice, entryFloorKey, entryMissionKey, admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion, resource, isAbort, problemCode };
+      export { RoomPreviewController } from "./room-preview-controller";
+      export { WorkspaceStore } from "./state";
+      export { ResourceRequests } from "./resource-requests";
+    `,
+    resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
+    loader: "ts",
+  },
+  bundle: true,
+  write: false,
+  platform: "node",
+  format: "esm",
+  target: "es2022",
+});
+const { RoomPreviewController, WorkspaceStore, ResourceRequests, previewHelpers } = await import(
+  `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`
+);
+
+const deferred = () => {
+  let resolve;
+  const promise = new Promise((yes) => { resolve = yes; });
+  return { promise, resolve };
+};
+const entryFor = (overrides = {}) => ({
+  entryId: "robot-a", sceneUrl: "/scene", historyUrl: "/history",
+  areasUrl: "/areas", plansUrl: "/plans", wifiHeatmapUrl: null, floorTypesUrl: null,
+  mapRevision: 10, mapSceneEpoch: "epoch-a", mapFloorCoherent: true,
+  mapSessionVerified: true, mapSessionKey: "session-a", selectedFloorOrdinal: 1,
+  mapFloorOrdinal: 1, mapComplete: true, mapTruncated: false, historyFloorCount: 1,
+  health: "ready", ...overrides,
+});
+const fixture = () => {
+  const store = new WorkspaceStore();
+  const requests = new ResourceRequests();
+  const entry = entryFor();
+  const host = { connected: true, administrator: true, robotConnected: true, robotCount: 1 };
+  store.replace({ ...store.value,
+    generation: 1,
+    host: { ...store.value.host, ...host },
+    coherence: "current",
+    selection: { ...store.value.selection, entryId: entry.entryId },
+    map: { available: true, complete: true, floorCoherent: true, sessionVerified: true, exactPose: false },
+    resources: { ...store.value.resources, entry },
+  });
+  const callbacks = { disposed: () => false, pageActive: () => true, projection: () => ({ entryKey: entry.entryId, host }) };
+  return { store, requests, entry, callbacks };
+};
+const areaReviewState = (f) => {
+  const state = f.store.value;
+  f.store.replace({ ...state,
+    workflow: "areaReview", activity: "idle",
+    map: { available: true, complete: true, floorCoherent: true, sessionVerified: true, exactPose: false },
+    selection: { ...state.selection, entryId: f.entry.entryId },
+    draw: { ...state.draw, circles: [{ x: 1, y: 2, radius: 0.35 }] },
+    areaDraft: { ...state.areaDraft, name: "Desk" },
+    host: { connected: true, administrator: true, robotConnected: true, robotCount: 1 },
+    resources: { ...state.resources, entry: f.entry },
+    coherence: "current",
+  });
+};
+const roomPreviewOwner = (f, reviewTransientArea) => new RoomPreviewController(f.store, {
+  reviewTransientArea,
+  previewRoomSequence: async () => { assert.fail("retired review must not preview"); },
+}, f.requests, {
+  ...f.callbacks,
+  projection: () => ({ ...f.callbacks.projection(), vacuumEntityId: "vacuum.robot" }),
+  dispatchMotion: async () => { assert.fail("retired review must not clean"); },
+}, previewHelpers);
+
+test("leaving area review cancels only its transient clean lease", async () => {
+  const f = fixture();
+  areaReviewState(f);
+  const unrelated = f.requests.begin("unrelated-read");
+  const read = deferred();
+  let reviewSignal;
+  const owner = roomPreviewOwner(f, (_url, _draft, signal) => {
+    reviewSignal = signal;
+    return read.promise;
+  });
+
+  const cleaning = owner.cleanAreaOnce();
+  assert.ok(reviewSignal);
+  assert.equal(f.requests.current("area-review").signal, reviewSignal);
+  f.store.replace({ ...f.store.value, workflow: "none" });
+  owner.reconcile();
+
+  assert.equal(reviewSignal.aborted, true);
+  assert.equal(f.requests.has("area-review"), false);
+  assert.equal(unrelated.signal.aborted, false);
+  read.resolve({ areaRef: "synthetic-area-reference", name: "Desk" });
+  await cleaning;
+});
+
+test("area review leases expire when their draft or map mission changes", async () => {
+  const f = fixture();
+  areaReviewState(f);
+  const reads = [];
+  const owner = roomPreviewOwner(f, () => {
+    const read = deferred();
+    reads.push({ ...read, signal: f.requests.current("area-review")?.signal });
+    return read.promise;
+  });
+
+  const draftReview = owner.cleanAreaOnce();
+  assert.equal(reads[0].signal?.aborted, false);
+  f.store.replace({ ...f.store.value, areaDraft: { ...f.store.value.areaDraft, name: "Changed" } });
+  owner.reconcile();
+  assert.equal(reads[0].signal?.aborted, true);
+  reads[0].resolve({ areaRef: "synthetic-area-reference", name: "Desk" });
+  await draftReview;
+
+  const mapReview = owner.cleanAreaOnce();
+  f.store.replace({ ...f.store.value, resources: {
+    ...f.store.value.resources,
+    entry: { ...f.entry, mapSessionKey: "session-b", mapSceneEpoch: "epoch-b" },
+  } });
+  owner.reconcile();
+  assert.equal(reads[1].signal?.aborted, true);
+  reads[1].resolve({ areaRef: "synthetic-area-reference", name: "Changed" });
+  await mapReview;
+});

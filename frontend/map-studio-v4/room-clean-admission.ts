@@ -7,6 +7,7 @@ interface RoomCleanAdmissionCallbacks {
   readonly disposed: () => boolean;
   readonly vacuumEntityId: () => string | null | undefined;
   readonly loadPreview: () => Promise<RoomPreviewController | null> | null;
+  readonly actionCurrent?: () => boolean;
 }
 
 /** Keep a selected-room clean tied to the admission that authorized its click. */
@@ -18,6 +19,7 @@ export const cleanAdmittedRooms = async (
   const admitted = admittedManualRoomPreview(initial);
   const entityId = callbacks.vacuumEntityId();
   const current = (state: typeof initial): boolean => !callbacks.disposed()
+    && (callbacks.actionCurrent?.() ?? true)
     && state.workflow === "rooms" && canStartMotion(state)
     && admittedManualRoomPreview(state) === admitted
     && state.manualRoomPreviewRetry === initial.manualRoomPreviewRetry

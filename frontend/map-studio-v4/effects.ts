@@ -54,6 +54,7 @@ import { RobotMotionController } from "./robot-motion-controller";
 import { cleanAdmittedRooms } from "./room-clean-admission";
 import { runSelectedPlan } from "./plan-start";
 import { ResourceRequests } from "./resource-requests";
+import { executeOneTimeCleanAction } from "./one-time-clean-action";
 import { SpatialResources, needsFloorList } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
 
