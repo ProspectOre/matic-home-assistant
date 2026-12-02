@@ -1055,7 +1055,7 @@ test.describe("Area review", () => {
     await expect(bar.getByRole("button")).toHaveText(["Redraw", "Clean this area"]);
     const remove = panel.getByRole("button", { name: "Delete", exact: true });
     await expect(remove).toHaveClass(/ms-row--danger/);
-    expect(await panel.locator(".workflow-body .stack > :last-child").evaluate((last) => last.textContent.trim())).toBe("Delete");
+    expect(await remove.evaluate((button) => button.parentElement?.lastElementChild === button)).toBe(true);
     await remove.click();
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
     await expect(dialog).toBeVisible();
@@ -1069,16 +1069,18 @@ test.describe("Area review", () => {
     const gallery = await loadGallery(page, { scenario: "area-review-rebind" });
     const panel = panelOf(gallery);
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Check Entryway");
-    const body = panel.locator(".workflow-body .stack");
-    await expect(body.locator("> :first-child")).toHaveText("The map changed since this area was saved. Inspect its saved circle coverage on the current map, then confirm to update the saved map binding. Redraw it if the coverage is uncertain.");
-    await expect(body.locator("> :first-child")).toHaveAttribute("data-tone", "warning");
+    const review = panel.getByRole("region", { name: "Check Entryway", exact: true });
+    const warning = review.getByRole("status");
+    await expect(warning).toHaveText("The map changed since this area was saved. Inspect its saved circle coverage on the current map, then confirm to update the saved map binding. Redraw it if the coverage is uncertain.");
+    await expect(warning).toHaveAttribute("data-tone", "warning");
     const confirm = gallery.locator(".action-bar").getByRole("button", { name: "Confirm area on current map", exact: true });
     await expect(confirm).toBeEnabled();
     const state = await snapshot(page);
     await patchState(gallery, { areaDraft: { ...state.areaDraft, status: "stale", canRebind: false } });
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Entryway");
-    await expect(body.locator("> :first-child")).toHaveText("Home Assistant can't use this area as it was saved, so redraw it.");
-    await expect(body.locator("> :first-child")).toHaveRole("alert");
+    const staleReview = panel.getByRole("region", { name: "Entryway", exact: true });
+    const redrawNotice = staleReview.getByRole("alert");
+    await expect(redrawNotice).toHaveText("Home Assistant can't use this area as it was saved, so redraw it.");
     await expect(gallery.locator(".action-bar").getByRole("button", { name: "Clean this area", exact: true })).toHaveAccessibleDescription("Can't clean this area until you redraw it.");
   });
 
