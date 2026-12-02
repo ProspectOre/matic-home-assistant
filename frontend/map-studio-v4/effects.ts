@@ -13,6 +13,7 @@ import {
   type AcknowledgeQueueUncertainAction,
   type QueueChangeAction,
   type SaveSettled,
+  type WorkspaceIntent,
   type WorkspaceNotice,
   type WorkspaceState,
   type Workflow,
@@ -275,7 +276,15 @@ export class EffectController {
       projection: () => this.#projection,
       disposed: () => this.#disposed,
       refreshCatalog: () => { void this.refreshCatalog(true); },
-      failureNotice: async (error) => {
+      failureNotice: async (error, request) => {
+        const refusal = (error ?? {}) as Record<string, unknown>;
+        if (request.domain === "vacuum" && request.service === "send_command"
+          && request.data.command === "redo_last_clean"
+          && refusal.translation_domain === "matic_robot"
+          && refusal.translation_key === "daily_room_limit_requires_managed") {
+          return notice("error", "v4_repeat_daily_limit",
+            "A room has a daily clean limit. Choose rooms to start a clean that respects it.");
+        }
         const writes = await this.#catalogWritesModule();
         return writes?.coverageGuardNotice(CATALOG_WRITE_HELPERS.notice, error)
           ?? actionUnconfirmedNotice;
@@ -311,6 +320,10 @@ export class EffectController {
       }
       if (state.activity === "cleaning" && state.optionalUiReady
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
+      if (state.workflow === "none" && state.optionalUiReady && state.activity !== "cleaning"
+        && state.resources.runs.status === "idle" && canReadFloorResources(state)) {
+        void this.#runResources().then((resources) => resources?.loadRuns());
+      }
       this.#spatialResources.discoverFloors();
       this.#ensureQueueActions(state);
       if (this.#roomPreview) this.#roomPreview.reconcile();
@@ -583,6 +596,7 @@ export class EffectController {
       currentArea: projection.currentArea,
       robotRun: projection.robotRun,
       deepMop: projection.deepMop,
+      roomsLastCleaned: projection.roomsLastCleaned ?? {},
       lastRun: projection.lastRun ?? null,
       heldRunId: projection.activity !== "paused" ? null
         : projection.lastRun?.outcome === "running" ? projection.lastRun.runId : this.#store.value.heldRunId,
@@ -792,7 +806,7 @@ export class EffectController {
     // Do not advertise Stop from the old session's operational projection.
     // A fresh authenticated read or HA identity change restores that owner.
     this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null,
-      lastRun: null, heldRunId: null, homePins: initialWorkspaceState().homePins });
+      lastRun: null, roomsLastCleaned: {}, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
 
   #bindBackendAccess(): void {
@@ -946,6 +960,18 @@ export class EffectController {
     }
   }
 
+  async actOnInspectedRoom(intent: Extract<WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void> {
+    const state = this.#store.value;
+    if (this.#accessDenied || state.workflow !== "none" || !canStartMotion(state)
+      || !state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
+    if (intent.type === "go-to-inspected-room") {
+      await this.#motion.dispatch("matic_robot", "go_to_room", { room: intent.roomId });
+      return;
+    }
+    const preview = await this.#loadRoomPreview();
+    if (this.#store.value.generation === state.generation) await preview?.cleanInspectedRoom(intent.roomId);
+  }
+
   executeAction(id: string, settled?: SaveSettled): Promise<void>;
   executeAction(action: ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction): Promise<void>;
   async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction, settled?: SaveSettled): Promise<void> {
@@ -1000,6 +1026,12 @@ export class EffectController {
       case "resume":
         await this.#motion.dispatch("vacuum", "send_command", { command: "resume" });
         return;
+      case "load-runs":
+        await (await this.#runResources())?.loadRuns();
+        return;
+      case "repeat-clean":
+        await this.#motion.dispatch("vacuum", "send_command", { command: "redo_last_clean" });
+        return;
       case "run-plan":
         // Plans' effects hold the preflight; a plan only runs once its plans were read through them.
         await (this.#plansLoaded ?? await this.#plansEffects())?.runPlan(() => this.#catalogWritesModule(),
@@ -1035,6 +1067,16 @@ export class EffectController {
         }
         // The controller now owns the fresh server preflight and its fences.
         if (active && current(this.#store.value)) await preview?.clean();
+        return;
+      }
+      // Every room on the robot's floor through Rooms' preflight (ruling C-1),
+      // unless Home changed while the room list loaded.
+      case "clean-everything": {
+        const { generation, workflow } = this.#store.value;
+        const rooms = (await this.loadPlans({ force: true, inPlace: true }))?.rooms.map(({ roomId }) => roomId);
+        const preview = rooms?.length ? await this.#loadRoomPreview() : null;
+        const state = this.#store.value;
+        if (rooms && state.generation === generation && state.workflow === workflow) await preview?.clean(rooms);
         return;
       }
       case "go-to-room": {

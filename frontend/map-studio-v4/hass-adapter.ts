@@ -97,6 +97,13 @@ const maticEntryKey = (entity: HassEntityLike): string | null => {
   return typeof key === "string" && key.length > 0 ? key : null;
 };
 
+const roomCompletionTimes = (value: unknown): Readonly<Record<string, string>> => {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(Object.entries(value).flatMap(([id, record]) =>
+    isRecord(record) && typeof record.at === "string" && Number.isFinite(Date.parse(record.at))
+      ? [[id, record.at]] : []));
+};
+
 const RUN_ID = /^[a-zA-Z0-9_-]{1,128}$/u;
 // A Record keyed by the generated union fails the build when a phase is added or removed.
 const SMART_STOP_PHASES: ReadonlySet<unknown> = new Set(Object.keys({
@@ -277,6 +284,7 @@ export class HassAdapter {
       entryKey: selectedEntryKey,
       robotLabel,
       robots: choices,
+      roomsLastCleaned: roomCompletionTimes(history?.last_completed_by_room),
       lastRun,
       smartStop,
       nextSchedule: schedules.get(selectedEntryKey ?? "") ?? null,

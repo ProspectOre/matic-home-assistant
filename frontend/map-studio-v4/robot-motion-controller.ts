@@ -12,7 +12,13 @@ interface MotionCallbacks {
   readonly projection: () => HassProjection | null;
   readonly disposed: () => boolean;
   readonly refreshCatalog: () => void;
-  readonly failureNotice: (error: unknown) => Promise<WorkspaceNotice>;
+  readonly failureNotice: (error: unknown, request: MotionRequest) => Promise<WorkspaceNotice>;
+}
+
+interface MotionRequest {
+  readonly domain: string;
+  readonly service: string;
+  readonly data: Readonly<Record<string, unknown>>;
 }
 
 const STOP_UNCONFIRMED = notice(
@@ -106,7 +112,7 @@ export class RobotMotionController {
       if (stopping) {
         failureNotice = STOP_UNCONFIRMED;
       } else {
-        const writes = await this.#callbacks.failureNotice(error);
+        const writes = await this.#callbacks.failureNotice(error, { domain, service, data });
         if (!current()) return;
         failureNotice = writes;
       }

@@ -359,15 +359,13 @@ test("the room summary and selection chip take their rooms and count from placeh
 
   // Found by class: the summary is a plain paragraph with no role or name.
   await expect(gallery.locator(".action-summary")).toHaveText(`${list}, danach zurück zum Dock`);
-  // The chip has no role or name of its own; its text is the contract. The
-  // Rooms list header carries the same count.
-  await expect(gallery.locator("matic-map-canvas-v4").getByText("Gewählt: 3 Räume", { exact: true })).toBeVisible();
-  await expect(gallery.locator(".list-header").getByText("Gewählt: 3 Räume", { exact: true })).toBeVisible();
+  // The map chip was removed; the Rooms composer header owns the visible
+  // count, formatted through the plan summary's count placeholder.
   const dock = await localizeCalls(page, "v4_clean_rooms_summary");
   expect(dock.at(-1).placeholders).toEqual({ rooms: list });
-  // Counts arrive written for the locale.
-  const chip = await localizeCalls(page, "v4_rooms_selected");
-  expect(chip.at(-1).placeholders).toEqual({ count: "3" });
+  const count = await localizeCalls(page, "v4_plan_summary_rooms");
+  expect(count.at(-1).placeholders).toEqual({ count: "3" });
+  await expect(gallery.locator(".list-header h3")).toHaveText("3 rooms");
 });
 
 test("the Now bar names the room a paused robot holds in from a placeholder", async ({ page }) => {

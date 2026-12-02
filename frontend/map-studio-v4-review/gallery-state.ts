@@ -713,6 +713,14 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return { ...state, coherence: "degraded" };
     // The home plan card's third line kinds: due
     // work in two rooms, a paused plan, a blocked run.
+    // The last managed clean stopped early. An older robot record can be
+    // repeated, and the next scheduled clean has a name but no room count.
+    case "home-room-card":
+    case "home-daily-summary":
+      return {
+        ...state,
+        nextSchedule: { name: "Weekday clean", startsAt: "2026-11-03T09:00:00-08:00", detail: null },
+      };
     case "home-plan-due": {
       const saved = savedDailyPlan();
       const rooms = saved.rooms.map((room, index): PlanRoom => index === 0

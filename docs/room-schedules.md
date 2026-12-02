@@ -71,7 +71,7 @@ aliases are rejected because completion and recovery are recorded per room.
 
 ## Daily clean limit
 
-A room can also cap how often it's cleaned in a day. In **Clean rooms**, open
+A room can also cap how often it's cleaned in a day. In **Choose rooms**, open
 **Settings for {room}** and set **Daily clean limit** to 1 to 100 per day, or
 **No daily limit**.
 

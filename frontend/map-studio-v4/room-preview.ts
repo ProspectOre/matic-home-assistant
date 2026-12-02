@@ -4,7 +4,8 @@ import type { HassLike } from "./contracts";
 import type { CleaningMode, CoverageSetting, ManualRoomSequencePreview, ManualRoomSequencePreviewRoom, NextRunPreviewRoom } from "./backend-contracts";
 
 type Connection = NonNullable<HassLike["connection"]>;
-type Room = { readonly room: string; readonly cleaning_mode: CleaningMode; readonly coverage_setting: CoverageSetting };
+// A room without a mode or coverage cleans with the robot's defaults.
+type Room = { readonly room: string; readonly cleaning_mode?: CleaningMode; readonly coverage_setting?: CoverageSetting };
 const MAX_OUTSTANDING_ROOM_PREVIEW_WIRES = 2;
 const roomPreviewWireCountByConnection = new WeakMap<object, number>();
 
@@ -105,10 +106,10 @@ export const requestRoomPreview = async (
         service: "preview_room_sequence",
         target: { entity_id: entityId },
         service_data: {
-          rooms: rooms.map((room) => ({
-            room: room.room,
-            cleaning_mode: room.cleaning_mode,
-            coverage_setting: room.coverage_setting,
+          rooms: rooms.map(({ room, cleaning_mode, coverage_setting }) => ({
+            room,
+            ...(cleaning_mode ? { cleaning_mode } : {}),
+            ...(coverage_setting ? { coverage_setting } : {}),
           })),
           use_room_schedule: true,
           override_room_schedule: overrideRoomSchedule,

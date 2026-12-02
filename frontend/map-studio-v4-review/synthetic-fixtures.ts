@@ -138,6 +138,7 @@ const dailyPreviewRooms = () => rooms.slice(0, 3).map((room) => ({
 }));
 
 export const syntheticPlans = (): PlansCatalog => ({
+  cleaningDefaults: { cleaningMode: "vacuum", coverageSetting: "standard" },
   rooms: rooms.map(({ roomId, name }) => ({ roomId, name })),
   selectedPlan: "daily",
   plans: [{

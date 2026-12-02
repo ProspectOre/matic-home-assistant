@@ -37,7 +37,7 @@ test("a stale close traversal does not dismiss Draw opened from Home", async ({ 
   });
   await spaceTab(panel, "Home").click();
   await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("none");
-  await expect(panel.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__historyTraversal.deltas)).toEqual([-1]);
 
   // The Plans tab restores the space where it was left, Your areas.

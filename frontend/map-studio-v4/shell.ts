@@ -48,7 +48,6 @@ import {
   iconNoticeError,
   iconNoticeSuccess,
   iconNoticeWarning,
-  iconRobot,
   iconExitFullMap,
   iconFullMap,
 } from "./icons";
@@ -60,15 +59,13 @@ import {
 import { deepActiveElement, isVisible } from "./shell-focus";
 import "./map-canvas";
 import { translate } from "./localize";
-import { shelfRow } from "./shelf-row";
-import { homeRetry, liveMapFailed } from "./home-retry";
+import { homeOffersRooms, renderHomeRoot } from "./home-root";
 import type { RendererModuleStatus } from "./renderer-controller";
 
 import { needsDraftConfirmation } from "./draft-navigation";
 import { parentOf, spaceOf, spaceTarget, type Space } from "./spaces";
 import { spaceTabs } from "./space-tabs";
 import {
-  canShowLiveMap,
   deleteSubject,
   hasStoppableWork,
   heldReasonKey,
@@ -182,6 +179,7 @@ export class MaticMapShellV4 extends LitElement {
   // with Draw. The shell builds the editor and hands it to the canvas, so the
   // sheet is the one place a failure of either, building included, is said.
   readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
+  readonly #homeExtras = new LazyChunk(this, () => import("./home-clean-history"));
   readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
   readonly #activity = new LazyChunk(this, () => this.#space(import("./activity-space")));
   readonly #robot = new LazyChunk(this, () => this.#space(import("./robot-settings")));
@@ -228,7 +226,7 @@ export class MaticMapShellV4 extends LitElement {
   // Where a saved dialog goes once the dialog has closed: two dismissals in
   // one task would race the browser history traversal the first one starts.
   #afterDialog: WorkspaceIntent | "reload" | null = null;
-  // Whether Home offered Clean rooms, enabled, at its last render.
+  // Whether Home offered Choose rooms, enabled, at its last render.
   #roomsOffered = false;
   /** The home launcher last pressed; it takes focus back when its workflow closes. */
   #homeLauncher: string | null = null;
@@ -466,7 +464,7 @@ export class MaticMapShellV4 extends LitElement {
     if (changed.has("state")) {
       const tabbed = this.#tabbed;
       this.#tabbed = null;
-      // Home's render records whether it offers Clean rooms (#roomsOffered),
+      // Home's render records whether it offers Choose rooms (#roomsOffered),
       // so consume a reload resume only after the current state has rendered.
       this.#resumeWorkflow();
       const previous = changed.get("state") as WorkspaceState | undefined;
@@ -685,7 +683,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   // Once the floor is located, reopens the resumed workflow as a tap would,
-  // only while it is offered: Rooms while Home offers Clean rooms, Photos with
+  // only while it is offered: Rooms while Home offers Choose rooms, Photos with
   // the backend, a space's list or robot settings while the spaces are open.
   // Otherwise the user stays on Home. Opening anything first drops it.
   #resumeWorkflow(): void {
@@ -1055,7 +1053,7 @@ export class MaticMapShellV4 extends LitElement {
     `;
   }
 
-  // An entry row's tap; the press records which launcher takes focus back.
+  // A Home launcher's tap; the press records which launcher takes focus back.
   #launch(workflow: Workflow, disabled = false): () => void {
     return () => {
       if (disabled) return;
@@ -1072,12 +1070,6 @@ export class MaticMapShellV4 extends LitElement {
     const target = key ? this.renderRoot.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(key)}"]`) : null;
     if (isVisible(target)) target.focus({ preventScroll: true });
     else this.#focusPanel();
-  }
-
-  // `described` links a held control to the home reason, which only the held
-  // home states render, so a row disabled on its own never points at it.
-  #shelfRow(label: string, glyph: string, workflow: Workflow, detail?: string, disabled = false, described = false, classes = "ms-row") {
-    return shelfRow(this.#launch(workflow, disabled), label, glyph, workflow, detail, disabled, described, classes);
   }
 
   #floorSwitcher(state: WorkspaceState) {
@@ -1159,71 +1151,31 @@ export class MaticMapShellV4 extends LitElement {
     return this.#queueLoading(html`<p class="loading" role="status">${this.#t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
   }
 
-  // Home: the body under the Now bar and the description. The cleaning
-  // choices are demoted, never hidden, while the robot is busy or the map is
-  // not ready, and they share the one reason the description states
-  // (MS-HOME-03). Plans, Activity and robot settings are the tabs' and the
-  // robot name's; a problem or a lost connection shows only its line.
+  // Home's root (home-root.ts); it records whether Home offers Choose rooms
+  // for a reload's resume.
   #entry(state: WorkspaceState) {
-    const t = this.#t;
-    this.#roomsOffered = false;
-    const kind = homeState(state);
-    switch (kind) {
-      case "reconnecting":
-      case "offline":
-      case "read-only":
-        if (canShowLiveMap(state) && state.host.robotCount > 0 && !isSelectedRobotUnavailable(state)) break;
-        return nothing;
-      // The robot's name opens the switcher too; Home offers it, as nothing else here works.
-      case "robot-unavailable":
-        return html`<div class="home-actions"><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft"
-          @click=${this.#openRobot}>${t("v4_choose_robot", "Choose robot")}</button></div>`;
-      case "administrator":
-      case "setup":
-      case "problem":
-        return nothing;
-      default:
-        break;
-    }
-    const held = kind !== "ready";
-    const failed = liveMapFailed(state);
-    const retry = failed || kind === "map-unavailable" || kind === "map-limited"
-      ? homeRetry(state, t, () => this.#dispatchAction("recheck-status")) : nothing;
-    const queue = kind === "busy" ? this.#queueControls(state) : nothing;
-    const pins = state.homePins.pins;
-    const waiting = (status: string) => status === "idle" || status === "loading";
-    // A failed map never loads the catalogs a pinned shortcut waits for.
-    const pending = !failed && (waiting(state.homePins.status) || state.homePins.status === "ready" && pins.some((pin) =>
-      pin.kind === "plan"
-        ? waiting(state.resources.plans.status) && !state.resources.plans.value?.plans.some((plan) => plan.id === pin.id)
-        : waiting(state.resources.areas.status) && !state.resources.areas.value?.areas.some((area) => area.id === pin.id)));
-    const plans = readyPlans(state);
-    const noRooms = plans !== null && plans.rooms.length === 0;
-    const roomsDisabled = held || noRooms;
-    this.#roomsOffered = !roomsDisabled;
-    // Pinned shortcuts start cleaning in one tap, so they get their own
-    // section first (owner, 2026-10-14); Clean rooms below opens a screen.
-    const shortcuts = pending ? nothing : this.#shortcuts(state, held);
-    return html`
-      ${retry}
-      ${queue}
-      ${pending ? html`
-        <div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>
-      ` : html`
-      ${shortcuts === nothing ? nothing : html`${shortcuts}<h3 class="ms-section-heading">${t("v4_more_ways_heading", "More ways to clean")}</h3>`}
-      <div class="quick-actions" role="group" aria-label=${t("v4_cleaning_choices", "Cleaning choices")}>
-        ${this.#shelfRow(t("v4_clean_rooms", "Clean rooms"), iconRobot, "rooms",
-          // Disabled on its own (no named rooms), it says why; held, the home reason does.
-          !held && noRooms ? t("v4_no_rooms_reason", "Can't clean rooms until you name them in the Matic app.") : t("v4_rooms_quick_detail", "Pick rooms and clean them now."),
-          roomsDisabled, held, shortcuts === nothing ? "ms-row ms-row--card ms-row--featured" : "ms-row ms-row--card")}
-      </div>
-      `}
-    `;
+    this.#roomsOffered = homeOffersRooms(state);
+    return renderHomeRoot({
+      state,
+      t: this.#t,
+      dates: this.dates,
+      dispatch: this.#intent,
+      dispatchAction: (id) => this.#dispatchAction(id),
+      launch: (workflow, held) => this.#launch(workflow, held),
+      openRobot: this.#openRobot,
+      shortcuts: (held) => this.#shortcuts(state, held),
+      queue: () => this.#queueControls(state),
+      extras: (host, repeat, held) => {
+        this.#homeExtras.request();
+        if (!repeat && this.#homeExtras.status === "failed") return chunkStatus("failed", this.localize, this.#retry);
+        return this.#homeExtras.value?.renderHomeExtras(host, repeat, held);
+      },
+    });
   }
 
   // The saved plans and areas this user pinned (owner, 2026-10-13), drawn by
   // the views chunk, which loads only when there is a shortcut or a failed
-  // read to show. A shortcut's tap is its screen's own primary action.
+  // read to show.
   #shortcuts(state: WorkspaceState, held: boolean) {
     const { status, pins } = state.homePins;
     const owner = state.owner && state.selection.entryId ? JSON.stringify([state.owner.userKey, state.selection.entryId]) : null;
@@ -1253,6 +1205,11 @@ export class MaticMapShellV4 extends LitElement {
         } else this.#intent({ type: "select-area", areaId: pin.id });
         this.#homeLauncher = `run:${pin.kind}:${pin.id}`;
         this.#dispatchAction(pin.kind === "plan" ? "run-plan" : "run-area");
+      },
+      open: (pin: HomePin) => {
+        this.#homeLauncher = `open:${pin.kind}:${pin.id}`;
+        this.#intent(pin.kind === "plan" ? { type: "select-plan", planId: pin.id, origin: "home" }
+          : { type: "select-area", areaId: pin.id, workflow: "areaReview" });
       },
     }) ?? nothing;
   }

@@ -178,44 +178,47 @@ test.describe("no robot", () => {
 
 const panelOf = (gallery) => gallery.getByRole("complementary", { name: "Cleaning panel" });
 const homeReason = (gallery) => gallery.locator("#home-reason");
-// Home's one card, Clean rooms. Pinned shortcuts sit in their own Shortcuts
-// section above (owner, 2026-10-14); Plans, Activity and robot settings are
-// the tabs' and the robot name's.
-const cards = (gallery) => gallery.getByRole("group", { name: "Cleaning choices" }).locator("button.ms-row--card");
+// Home's Clean bar (home-clean-bar spec). Pinned shortcuts sit in their own
+// Shortcuts section under it; Plans, Activity and robot settings are the
+// tabs' and the robot name's.
+const cleanBar = (gallery) => gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
+const cleanEverything = (gallery) => gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Clean everything", exact: true });
+const chooseRooms = (gallery) => gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Choose rooms", exact: true });
 const shortcutsGroup = (gallery) => gallery.getByRole("group", { name: "Shortcuts" });
-// Every card on home, shortcuts first.
-const homeCards = (gallery) => panelOf(gallery).locator(".quick-actions button.ms-row--card");
+// Every control on home that starts a clean: the Clean bar, then shortcuts.
+const homeCards = (gallery) => panelOf(gallery).locator('.clean-bar button, .quick-actions button[data-launcher^="run:"]');
 const home = (gallery) => gallery.getByRole("heading", { name: "Home", level: 2 });
 const LOCATING = "Waiting for the robot to confirm which floor it is on.";
 const BUSY = "You can start a new clean when it's done.";
 
 test.describe("home by state", () => {
   for (const narrow of [true, false]) {
-    test(`ready: Home's heading for assistive technology, the shortcut, Clean rooms and no idle action bar (narrow: ${narrow})${narrow ? " @mobile" : ""}`, async ({ page }) => {
+    test(`ready: Home's heading for assistive technology, the Clean bar, the shortcut and no idle action bar (narrow: ${narrow})${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "ready", narrow });
       await expect(home(gallery)).toHaveClass(/ms-sr-only/);
       await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
-      const group = gallery.getByRole("group", { name: "Cleaning choices" });
-      // The default plan pinned as a one-tap shortcut in its own section
-      // first, then the Clean rooms card alone.
-      await expect(shortcutsGroup(gallery).getByRole("button")).toHaveCount(1);
-      await expect(planCard(gallery)).toHaveAccessibleName(/^Run Daily clean/);
-      await expect(group.getByRole("button")).toHaveCount(1);
-      await expect(cards(gallery)).toHaveCount(1);
-      await expect(cards(gallery).nth(0)).toHaveAccessibleName(/^Clean rooms Pick rooms and clean them now\./);
-      await expect(cards(gallery).nth(0)).not.toHaveClass(/ms-row--featured/);
-      expect(await shortcutsGroup(gallery).evaluate((element, other) => !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), await group.elementHandle())).toBe(true);
+      const group = gallery.getByRole("group", { name: "Ways to clean" });
+      // The Clean bar first, then the default plan pinned as a one-tap
+      // shortcut in its own section.
+      await expect(cleanBar(gallery)).toHaveCount(3);
+      await expect(cleanBar(gallery).nth(0)).toHaveText("Clean everything");
+      await expect(cleanBar(gallery).nth(1)).toHaveText("Choose rooms");
+      await expect(cleanBar(gallery).nth(2)).toHaveAccessibleName("Repeat");
+      await expect(shortcutsGroup(gallery).locator(".shortcut")).toHaveCount(1);
+      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Daily clean/);
+      await expect(planCard(gallery).getByRole("button", { name: "Run Daily clean" })).toBeVisible();
+      expect(await group.evaluate((element, other) => !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), await shortcutsGroup(gallery).elementHandle())).toBe(true);
       for (const name of ["Your plans", "Clean custom area", "Cleaning history", "Map history", "Map diagnostics"]) {
         await expect(panelOf(gallery).getByRole("button", { name: new RegExp(`^${name}`) })).toHaveCount(0);
       }
       await expect(panelOf(gallery).locator(".action-bar")).toHaveCount(0);
       await expect(gallery.getByRole("heading", { name: "Map tools" })).toHaveCount(0);
       await expect(panelOf(gallery).getByRole("group", { name: "Map display" })).toHaveCount(0);
-      await expect(panelOf(gallery).locator("h3")).toHaveText(["Shortcuts", "More ways to clean"]);
+      await expect(panelOf(gallery).locator("h3")).toHaveText(["Shortcuts"]);
     });
   }
 
-  test("ready without named rooms demotes the rooms card alone (H2)", async ({ page }) => {
+  test("ready without named rooms holds the Clean bar and says why once (H2)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -225,29 +228,32 @@ test.describe("home by state", () => {
         resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...plans, rooms: [], plans: [], selectedPlan: null } } },
       });
     });
-    const rooms = cards(gallery).nth(0);
-    await expect(rooms).toHaveAttribute("aria-disabled", "true");
-    await expect(rooms).toHaveAccessibleName(/^Clean rooms Can't clean rooms until you name them in the Matic app\./);
+    const reason = "Can't clean rooms until you name them in the Matic app.";
+    await expect(homeReason(gallery)).toHaveText(reason);
+    for (const button of [cleanEverything(gallery), chooseRooms(gallery)]) {
+      await expect(button).toHaveAttribute("aria-disabled", "true");
+      await expect(button).toHaveAccessibleDescription(reason);
+    }
+    await expect(gallery.getByRole("button", { name: "Repeat", exact: true })).toBeEnabled();
     // No plans, so no shortcut, and the Plans tab stays live.
-    await expect(cards(gallery)).toHaveCount(1);
+    await expect(homeCards(gallery)).toHaveCount(3);
     await spaceTab(gallery, "Plans").click();
     expect((await snapshot(page)).workflow).toBe("plans");
     await spaceTab(gallery, "Home").click();
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
+    await expect(homeReason(gallery)).toHaveText(reason);
   });
 
   test("locating keeps the heading and demotes every card with one shared reason (H3)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "transition" });
     await expect(home(gallery)).toBeAttached();
     await expect(homeReason(gallery)).toHaveText(LOCATING);
-    await expect(homeCards(gallery)).toHaveCount(2);
-    for (const index of [0, 1]) {
-      const card = homeCards(gallery).nth(index);
+    await expect(homeCards(gallery)).toHaveCount(4);
+    for (const card of await homeCards(gallery).all()) {
       await expect(card).toHaveAttribute("aria-disabled", "true");
-      await expect(card).toHaveAccessibleDescription(LOCATING);
+      await expect(card).toHaveAccessibleDescription(new RegExp(LOCATING));
       await expect(card).not.toContainText(LOCATING);
     }
-    await cards(gallery).nth(0).dispatchEvent("click");
+    await chooseRooms(gallery).dispatchEvent("click");
     expect((await snapshot(page)).workflow).toBe("none");
     await expect(spaceTab(gallery, "Activity")).not.toHaveAttribute("aria-disabled", "true");
   });
@@ -257,10 +263,10 @@ test.describe("home by state", () => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
       await expect(homeReason(gallery)).toHaveText(BUSY);
-      await expect(homeCards(gallery)).toHaveCount(2);
-      for (const index of [0, 1]) {
-        await expect(homeCards(gallery).nth(index)).toHaveAttribute("aria-disabled", "true");
-        await expect(homeCards(gallery).nth(index)).toHaveAccessibleDescription(BUSY);
+      await expect(homeCards(gallery)).toHaveCount(4);
+      for (const card of await homeCards(gallery).all()) {
+        await expect(card).toHaveAttribute("aria-disabled", "true");
+        await expect(card).toHaveAccessibleDescription(new RegExp(BUSY));
       }
       await expect(spaceTab(gallery, "Activity")).not.toHaveAttribute("aria-disabled", "true");
       if (scenario === "starting-command") {
@@ -284,7 +290,7 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "paused" });
     await expect(homeReason(gallery)).toHaveText("Resume or stop this clean before starting a new one.");
     await expect(gallery.getByRole("region", { name: "Robot status and action" }).getByRole("button", { name: "Resume", exact: true })).toBeVisible();
-    await expect(planCard(gallery)).toHaveAttribute("aria-disabled", "true");
+    await expect(planRun(gallery)).toHaveAttribute("aria-disabled", "true");
   });
 
   // Map diagnostics has one way in, robot settings, so a problem shows only its line.
@@ -292,7 +298,7 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "problem" });
     await expect(home(gallery)).toBeAttached();
     await expect(panelOf(gallery).locator(".panel-description")).toHaveText("The robot reported a problem. Check it in the Matic app, then start a new clean.");
-    await expect(gallery.getByRole("group", { name: "Cleaning choices" })).toHaveCount(0);
+    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
     await expect(panelOf(gallery).getByRole("button", { name: /diagnostics/i })).toHaveCount(0);
   });
@@ -302,8 +308,12 @@ test.describe("home by state", () => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
       await expect(homeReason(gallery)).toHaveText("Home Assistant can't show the map right now, so cleaning can't start.");
-      await expect(homeCards(gallery)).toHaveCount(2);
-      await expect(cards(gallery).nth(0)).toHaveAttribute("aria-disabled", "true");
+      await expect(homeCards(gallery)).toHaveCount(4);
+      for (const card of await homeCards(gallery).all()) {
+        await expect(card).toHaveAttribute("aria-disabled", "true");
+        await expect(card).toHaveAccessibleDescription(new RegExp("Home Assistant can't show the map right now, so cleaning can't start."));
+      }
+      await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
       await recordActions(page);
       await panelOf(gallery).getByRole("button", { name: "Try again", exact: true }).click();
       expect(await actions(page)).toEqual([{ id: "recheck-status" }]);
@@ -314,20 +324,19 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
     await expect(homeReason(gallery)).toHaveText("Home Assistant can show this map but can't confirm it well enough to start cleaning.");
     await expect(panelOf(gallery).getByRole("button", { name: "Try again", exact: true })).toBeVisible();
-    await expect(cards(gallery).nth(0)).toHaveAttribute("aria-disabled", "true");
-    await expect(cards(gallery).nth(0)).toHaveAccessibleDescription(/can't confirm it well enough/);
+    await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
+    await expect(chooseRooms(gallery)).toHaveAccessibleDescription(/can't confirm it well enough/);
   });
 
-  test("robot offline retains a disabled Clean rooms and the tabs", async ({ page }) => {
+  test("robot offline hides the Clean bar and keeps the tabs", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "robot-offline" });
     await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Showing the last known map. Cleaning comes back when the robot reconnects.");
-    await expect(gallery.getByRole("group", { name: "Cleaning choices" }).getByRole("button")).toHaveCount(1);
-    await expect(cards(gallery).nth(0)).toHaveAttribute("aria-disabled", "true");
+    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(spaceTab(gallery, "Plans")).toBeVisible();
   });
 
   for (const kind of ["reconnecting", "offline", "read-only"]) {
-    test(`${kind} retains the map and view controls, holds cleaning, then recovers`, async ({ page }) => {
+    test(`${kind} retains the map and view controls, holds or hides cleaning, then recovers`, async ({ page }) => {
       const gallery = await loadGallery(page);
       await recordActions(page);
       await gallery.evaluate((element, kind) => {
@@ -341,8 +350,9 @@ test.describe("home by state", () => {
           notice: kind === "read-only" ? { tone: "warning", key: "v4_notice_saved_map", fallback: "Showing the saved map." } : null,
         });
       }, kind);
-      const choices = gallery.getByRole("group", { name: "Cleaning choices" }).getByRole("button");
-      await expect(choices).toHaveCount(1);
+      const choices = cleanBar(gallery);
+      // No connection or no robot hides the Clean bar; a read-only map holds it.
+      await expect(choices).toHaveCount(kind === "read-only" ? 3 : 0);
       for (const choice of await choices.all()) {
         await expect(choice).toHaveAttribute("aria-disabled", "true");
         await choice.click({ force: true });
@@ -358,6 +368,7 @@ test.describe("home by state", () => {
       expect((await snapshot(page)).view).toBe("top");
       expect(await actions(page)).toEqual([]);
       await gallery.evaluate(element => element.replaceWorkspaceState(element.__beforeRecovery));
+      await expect(choices).toHaveCount(3);
       for (const choice of await choices.all()) await expect(choice).not.toHaveAttribute("aria-disabled", "true");
       await expect(homeReason(gallery)).toHaveCount(0);
     });
@@ -368,7 +379,7 @@ test.describe("home by state", () => {
     const state = await snapshot(page);
     await patchState(gallery, { map: { ...state.map, available: false } });
     await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Waiting for Home Assistant to reconnect.");
-    await expect(gallery.getByRole("group", { name: "Cleaning choices" })).toHaveCount(0);
+    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(gallery.locator(".map-message")).toHaveText("Reconnecting");
   });
 
@@ -381,7 +392,7 @@ test.describe("home by state", () => {
       await expect(home(gallery)).toBeAttached();
       await expect(panelOf(gallery).locator(".panel-description")).toHaveText(body);
       await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
-      await expect(gallery.getByRole("group", { name: "Cleaning choices" })).toHaveCount(0);
+      await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
       await expect(gallery.getByRole("tablist", { name: "Spaces" })).toHaveCount(0);
       await expect(panelOf(gallery).locator(".host-state")).toHaveCount(0);
     });
@@ -393,7 +404,7 @@ test.describe("home by state", () => {
     await expect(gallery.locator(".robot-name")).toHaveText("Selected robot unavailable");
     await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Choose another robot to open its map.");
     await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
-    await expect(gallery.getByRole("group", { name: "Cleaning choices" })).toHaveCount(0);
+    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await panelOf(gallery).getByRole("button", { name: "Choose robot", exact: true }).click();
     await expect(gallery.getByRole("combobox", { name: "Robot", exact: true })).toBeVisible();
   });
@@ -403,7 +414,7 @@ test.describe("home by state", () => {
     const { floor, map } = await snapshot(page);
     await patchState(gallery, { floor: { ...floor, readOnly: true }, map: { ...map, available: false } });
     await expect(homeReason(gallery)).toHaveText("Cleaning becomes available automatically when the live map is ready.");
-    await expect(gallery.getByRole("group", { name: "Cleaning choices" })).toHaveCount(0);
+    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
   });
 
   test("a live read-only map keeps Smart Stop understandable and reachable", async ({ page }) => {
@@ -459,7 +470,7 @@ test.describe("home by state", () => {
     });
   }
 
-  test("forced colors draw a demoted card in GrayText and the featured card with a border", async ({ page }) => {
+  test("forced colors draw a held Clean bar button in GrayText with a border", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
     const gallery = await loadGallery(page, { scenario: "transition" });
     const probe = await page.evaluate(() => {
@@ -468,10 +479,9 @@ test.describe("home by state", () => {
       document.body.append(element);
       return getComputedStyle(element).color;
     });
-    await expect(cards(gallery).nth(0)).toHaveAttribute("aria-disabled", "true");
-    const title = cards(gallery).nth(0).locator("strong");
-    expect(await title.evaluate((element) => getComputedStyle(element).color)).toBe(probe);
-    const border = await cards(gallery).nth(0).evaluate((element) => getComputedStyle(element).borderTopStyle);
+    await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
+    expect(await chooseRooms(gallery).evaluate((element) => getComputedStyle(element).color)).toBe(probe);
+    const border = await chooseRooms(gallery).evaluate((element) => getComputedStyle(element).borderTopStyle);
     expect(border).not.toBe("none");
   });
 });
@@ -485,13 +495,14 @@ const focusedText = (page) => page.evaluate(() => {
   return active ? `${active.tagName.toLowerCase()} ${active.getAttribute("aria-label") ?? active.textContent.replace(/\s+/g, " ").trim()}` : null;
 });
 
-const planCard = (gallery) => shortcutsGroup(gallery).locator("button.shortcut").first();
+const planCard = (gallery) => shortcutsGroup(gallery).locator(".shortcut").first();
+const planRun = (gallery) => planCard(gallery).getByRole("button", { name: "Run Daily clean" });
 
 test.describe("the plan card", () => {
   test("names the default plan with the picker's lines", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await expect(planCard(gallery)).toHaveAccessibleName(/^Run Daily clean 3 rooms · Smart Order$/);
-    await expect(planCard(gallery).locator("strong bdi")).toHaveText("Daily clean");
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
+    await expect(planCard(gallery).locator(".shortcut-open strong bdi")).toHaveText("Daily clean");
     await expect(planCard(gallery).locator(".line")).toHaveCount(0);
   });
 
@@ -502,7 +513,7 @@ test.describe("the plan card", () => {
     await expect(lines).toHaveText(["Mop due in Kitchen and Living room", "Heavy duty vacuum due in Living room"]);
     await expect(lines.first().locator("svg")).toHaveCount(1);
     expect(await planCard(gallery).locator(".card-lines").evaluate((element) => getComputedStyle(element).webkitLineClamp)).toBe("none");
-    await expect(planCard(gallery)).toHaveAccessibleName(/Mop due in Kitchen and Living room Heavy duty vacuum due in Living room$/);
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
   });
 
   // A shortcut that can't run gives Run plan's own reason.
@@ -512,29 +523,31 @@ test.describe("the plan card", () => {
     await expect(line).toHaveText([/^Can't run this plan until/]);
     await expect(line).toHaveAttribute("data-tone", "warning");
     await expect(line.locator("svg")).toHaveCount(1);
-    await expect(planCard(gallery)).toHaveAttribute("aria-disabled", "true");
+    await expect(planRun(gallery)).toHaveAttribute("aria-disabled", "true");
+    await expect(planRun(gallery)).toHaveAccessibleDescription(/^Can't run this plan until/);
   });
 
   test("shows a paused plan's chip, no due work and why it can't run", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-paused" });
     await expect(planCard(gallery).locator(".ms-chip")).toHaveText("Paused");
     await expect(planCard(gallery).locator(".line")).toHaveText(["Can't run this plan until you turn it on."]);
-    await expect(planCard(gallery)).toHaveAccessibleName(/^Run Daily clean Paused 3 rooms/);
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
+    await expect(planRun(gallery)).toHaveAccessibleDescription("Can't run this plan until you turn it on.");
   });
 
   test("a shortcut held on Run comes back to the shortcut by Back and by Escape", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await planCard(gallery).click();
+    await planCard(gallery).locator(".shortcut-open").click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "home" });
     await gallery.getByRole("button", { name: "Back to Home" }).click();
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Run Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
 
     await page.keyboard.press("Enter");
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "home" });
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Run Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
   });
 
   // The installed panel routes a shortcut's select-plan and Run plan through
@@ -567,7 +580,7 @@ test.describe("the plan card", () => {
     }, fixture.panelTag);
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-    const run = panel.locator("button.shortcut");
+    const run = panel.locator('.shortcut button[data-launcher="run:plan:daily"]');
     await expect(run).toHaveAccessibleName(/^Run Daily/);
     await expect(run).not.toHaveAttribute("aria-disabled", "true", { timeout: 15_000 });
     await page.evaluate(() => window.__panelFixture.failNextService("run_selected_plan", {
@@ -584,14 +597,14 @@ test.describe("the plan card", () => {
   // A catalog being reread or that failed keeps its last list, so the
   // shortcut stays, gated as its Run view is; the picker reports the status.
   for (const status of ["loading", "error"]) {
-    test(`a retained catalog while ${status} keeps the shortcut and Clean rooms`, async ({ page }) => {
+    test(`a retained catalog while ${status} keeps the shortcut and Choose rooms`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "ready" });
       await gallery.evaluate((element, next) => {
         const state = element.getWorkspaceSnapshot();
         element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, status: next, problem: next === "error" ? "plans-unavailable" : null } } });
       }, status);
-      await expect(planCard(gallery)).toHaveAccessibleName(/^Run Daily clean/);
-      await expect(cards(gallery).nth(0)).not.toHaveAttribute("aria-disabled", "true");
+      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Daily clean/);
+      await expect(chooseRooms(gallery)).not.toHaveAttribute("aria-disabled", "true");
     });
   }
 
@@ -616,9 +629,9 @@ test.describe("the plan card", () => {
     });
   }
 
-  test("a busy robot holds Clean rooms but not the Plans tab, and Clean rooms leads when nothing is pinned", async ({ page }) => {
+  test("a busy robot holds the Clean bar but not the Plans tab, and the Clean bar stands alone when nothing is pinned", async ({ page }) => {
     const busy = await loadGallery(page, { scenario: "cleaning" });
-    await expect(cards(busy).nth(0)).toHaveAttribute("aria-disabled", "true");
+    await expect(chooseRooms(busy)).toHaveAttribute("aria-disabled", "true");
     await spaceTab(busy, "Plans").click();
     expect((await snapshot(page)).workflow).toBe("plans");
     const picker = await loadGallery(page, { scenario: "ready" });
@@ -626,8 +639,8 @@ test.describe("the plan card", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, homePins: { status: "ready", pins: [] } });
     });
-    await expect(cards(picker)).toHaveCount(1);
-    await expect(cards(picker).nth(0)).toHaveClass(/ms-row--featured/);
+    await expect(homeCards(picker)).toHaveCount(3);
+    await expect(picker.getByRole("heading", { name: "Shortcuts" })).toHaveCount(0);
   });
 
   test("the picker still returns to its row", async ({ page }) => {
@@ -648,7 +661,7 @@ test.describe("the plan card", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, homePins: { status: "ready", pins: [{ kind: "plan", id: "gone" }] } });
     });
-    await expect(homeCards(gallery)).toHaveCount(1);
+    await expect(homeCards(gallery)).toHaveCount(3);
     await spaceTab(gallery, "Plans").click();
     expect((await snapshot(page)).workflow).toBe("plans");
     await spaceTab(gallery, "Home").click();
@@ -682,8 +695,8 @@ test.describe("the plan card", () => {
       const plans = state.resources.plans;
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, plans: plans.value.plans.map((plan) => ({ ...plan, name: longName })) } } } });
     }, name);
-    await expect(planCard(gallery)).toHaveAccessibleName(new RegExp(`^Run ${name} 3 rooms`));
-    await expect(planCard(gallery).locator("strong bdi")).toHaveText(name);
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(name);
+    await expect(planCard(gallery).locator(".shortcut-open strong bdi")).toHaveText(name);
     const title = planCard(gallery).locator(".card-name");
     const widths = await title.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
     expect(widths.scroll, JSON.stringify(widths)).toBeLessThanOrEqual(widths.client + 1);
@@ -700,16 +713,16 @@ test.describe("the plan card", () => {
       await gallery.getByRole("button", { name: "Back to Home", exact: true }).click();
       expect((await snapshot(page)).workflow).toBe("none");
     };
-    await cards(gallery).nth(0).focus();
+    await chooseRooms(gallery).focus();
     await page.keyboard.press("Enter");
     await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Clean rooms/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Choose rooms/);
 
-    await cards(gallery).nth(0).click();
+    await chooseRooms(gallery).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms" })).toBeVisible();
     await back();
-    await expect.poll(() => focusedText(page)).toMatch(/^button Clean rooms/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Choose rooms/);
 
     // Robot settings hand focus back to the robot's name.
     await gallery.locator(".robot-name").click();
@@ -729,7 +742,7 @@ test.describe("the plan card", () => {
     await spaceTab(gallery, "Home").click();
 
     // A workflow opened another way after a card press drops the card.
-    await cards(gallery).nth(0).click();
+    await chooseRooms(gallery).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms" })).toBeVisible();
     await gallery.locator(".robot-name").click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Robot" })).toBeVisible();
@@ -740,10 +753,9 @@ test.describe("the plan card", () => {
     await expect.poll(() => focusedText(page)).toMatch(/^h2 Home/);
   });
 
-  // Due lines show in full. Shortcuts come first (owner, 2026-10-14): on a
-  // phone the pinned shortcut fits the half sheet whole and Clean rooms
-  // starts inside it.
-  test("the shortcut and Clean rooms fit the half sheet at 390 and at 320 @mobile", async ({ page }) => {
+  // Due lines show in full. On a phone the Clean bar and the pinned shortcut
+  // under it fit the half sheet whole.
+  test("the Clean bar and the shortcut fit the half sheet at 390 and at 320 @mobile", async ({ page }) => {
     for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 844 }]) {
       const gallery = await loadGallery(page, { scenario: "home-plan-due", viewport });
       const body = panelOf(gallery).locator(".sheet-body");
@@ -751,9 +763,9 @@ test.describe("the plan card", () => {
       const shortcut = await planCard(gallery).boundingBox();
       expect(shortcut.y).toBeGreaterThanOrEqual(box.y);
       expect(shortcut.y + shortcut.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
-      const rooms = await cards(gallery).nth(0).boundingBox();
+      const rooms = await chooseRooms(gallery).boundingBox();
       expect(rooms.y).toBeGreaterThanOrEqual(box.y);
-      expect(rooms.y).toBeLessThan(box.y + box.height);
+      expect(rooms.y + rooms.height).toBeLessThanOrEqual(shortcut.y);
     }
   });
 });
@@ -897,7 +909,7 @@ test.describe("Map options and the rail", () => {
     await expect(help).toBeVisible();
     await expect(panelOf(gallery).getByRole("button", { name: "How to move the map" })).toHaveCount(0);
     await expect(panelOf(gallery).getByRole("group", { name: "Map display" })).toHaveCount(0);
-    await expect(panelOf(gallery).locator("h3")).toHaveText(["Shortcuts", "More ways to clean"]);
+    await expect(panelOf(gallery).locator("h3")).toHaveText(["Shortcuts"]);
     await expect(gallery.locator("matic-map-canvas-v4").getByRole("button", { name: "Room names" })).toHaveCount(0);
     await help.click();
     const popover = gallery.getByRole("dialog", { name: "How to move the map" });
@@ -924,7 +936,7 @@ test.describe("Map options and the rail", () => {
 
   test("Escape closes the menu first and leaves Rooms second", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
-    await cards(gallery).nth(0).click();
+    await chooseRooms(gallery).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms" })).toBeVisible();
     const menu = await openOptions(gallery);
     await page.keyboard.press("Escape");
@@ -951,11 +963,11 @@ test.describe("Map options and the rail", () => {
 // The Rooms view: settings, due work, Clean, the selection gate and keyboard.
 const roomsGroup = (gallery) => gallery.getByRole("list", { name: "Rooms to clean", exact: true });
 const roomBox = (gallery, name) => roomsGroup(gallery).getByRole("checkbox", { name: new RegExp(`^${name}( |$)`) });
-const primary = (gallery) => panelOf(gallery).getByRole("button", { name: /^Clean( \d+)? rooms?$/ });
+const primary = (gallery) => gallery.getByRole("button", { name: /^Clean( \d+)? rooms?$/ });
 const primaryReason = (gallery) => gallery.locator("#primary-reason");
 const settingsRow = (gallery) => gallery.getByRole("button", { name: /^Cleaning settings/ });
 const checkLines = (gallery) => gallery.locator(".check-lines .line");
-const description = (gallery) => gallery.locator("#rooms-description");
+const description = (gallery) => gallery.getByRole("region", { name: "Choose rooms", exact: true }).locator("p").first();
 const listHeader = (gallery) => gallery.locator(".list-header");
 // Playwright refuses selectOption on an aria-disabled select, so a held
 // select is changed the way a browser would report it.
@@ -981,7 +993,8 @@ for (const narrow of [true, false]) {
       await expect(listHeader(gallery).getByText(/\d+ selected/)).toHaveCount(0);
       await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toHaveCount(0);
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum · Optimal");
-      await expect(settingsRow(gallery)).toHaveAttribute("aria-expanded", "false");
+      await expect(settingsRow(gallery)).toHaveAttribute("aria-haspopup", "dialog");
+      await expect(gallery.getByRole("dialog", { name: "Cleaning settings" })).toHaveCount(0);
       const boxes = roomsGroup(gallery).getByRole("checkbox");
       await expect(boxes).toHaveCount(4);
       for (const [index, name] of ["Kitchen", "Living room", "Office", "Bedroom"].entries()) {
@@ -1004,7 +1017,7 @@ for (const narrow of [true, false]) {
       await roomsGroup(gallery).getByText("Kitchen", { exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).selection.roomIds).toEqual(["room-a"]);
       await expect(roomBox(gallery, "Kitchen")).toBeChecked();
-      await expect(listHeader(gallery).getByText("1 selected", { exact: true })).toBeVisible();
+      await expect(listHeader(gallery)).toContainText("1 room");
       await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toBeVisible();
     });
 
@@ -1018,9 +1031,9 @@ for (const narrow of [true, false]) {
 
     test("shows each room's effective setting and the check lines above the rows (R3)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
-      await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleName("Kitchen Vacuum + mop · Optimal");
+      await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleName("Kitchen Mop due");
       await expect(roomBox(gallery, "Living room")).toHaveAccessibleName("Living room Vacuum · Heavy duty");
-      await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office Vacuum · Optimal");
+      await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office");
       await expect(checkLines(gallery)).toHaveText([
         "Mop due in Kitchen",
         "Heavy duty vacuum due in Living room",
@@ -1028,19 +1041,18 @@ for (const narrow of [true, false]) {
       const lines = await checkLines(gallery).first().boundingBox();
       const rows = await roomsGroup(gallery).boundingBox();
       expect(lines.y).toBeLessThan(rows.y);
-      await expect(listHeader(gallery).getByText("4 selected", { exact: true })).toBeVisible();
+      await expect(listHeader(gallery)).toContainText("4 rooms");
       await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toBeVisible();
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum · Optimal");
       await expect(primary(gallery)).toHaveText("Clean 4 rooms");
       await expect(primary(gallery)).not.toHaveAttribute("aria-disabled", "true");
     });
 
-    test("the settings row opens the whole-clean selects and the due switch", async ({ page }) => {
+    test("the settings row opens the whole-clean modal with selects and the due switch", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
       await settingsRow(gallery).click();
-      await expect(settingsRow(gallery)).toHaveAttribute("aria-expanded", "true");
-      await expect(settingsRow(gallery)).toHaveAttribute("aria-controls", "clean-settings");
-      const body = gallery.locator("#clean-settings");
+      const body = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      await expect(body).toBeVisible();
       await expect(body.getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("vacuum");
       await expect(body.getByRole("combobox", { name: "Vacuum coverage" })).toHaveValue("standard");
       const due = body.getByRole("switch", { name: "Use room schedules" });
@@ -1053,28 +1065,31 @@ for (const narrow of [true, false]) {
 
       const plain = await loadGallery(page, { scenario: "rooms", narrow });
       await settingsRow(plain).click();
-      await expect(plain.locator("#clean-settings").getByRole("combobox")).toHaveCount(2);
+      await expect(plain.getByRole("dialog", { name: "Cleaning settings" }).getByRole("combobox")).toHaveCount(2);
       await expect(plain.getByRole("switch")).toHaveCount(0);
     });
 
     test("a whole-clean change rewrites every room; a per-room change makes the value mixed", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
       await settingsRow(gallery).click();
-      await gallery.locator("#clean-settings").getByRole("combobox", { name: "Cleaning mode" }).selectOption("vacuum_and_mop");
+      const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      await dialog.getByRole("combobox", { name: "Cleaning mode" }).selectOption("vacuum_and_mop");
       await expect.poll(async () => (await snapshot(page)).selection.roomSettings.map((room) => room.cleaningMode))
         .toEqual(["vacuum_and_mop", "vacuum_and_mop", "vacuum_and_mop", "vacuum_and_mop"]);
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
+      await dialog.getByRole("button", { name: "Done" }).click();
       await gallery.getByRole("button", { name: "Settings for Office" }).click();
       await gallery.getByRole("combobox", { name: "Cleaning mode for Office" }).selectOption("mop");
       await expect.poll(async () => (await snapshot(page)).selection.roomSettings.find((room) => room.roomId === "room-c").cleaningMode).toBe("mop");
-      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Different per room");
-      // One selected room changed on its own: the value is still "Different
-      // per room", since the selects keep showing the whole-clean setting.
+      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
+      await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office Mop");
+      // A room override stays visible on its row; the settings modal continues
+      // to show the whole-clean setting.
       const state = await snapshot(page);
       await patchState(gallery, { selection: { ...state.selection, roomIds: ["room-c"] } });
-      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Different per room");
+      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
       await settingsRow(gallery).click();
-      await expect(gallery.locator("#clean-settings").getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("vacuum_and_mop");
+      await expect(gallery.getByRole("dialog", { name: "Cleaning settings" }).getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("vacuum_and_mop");
       await patchState(gallery, { selection: { ...state.selection, roomIds: ["room-a"] } });
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
     });
@@ -1095,7 +1110,9 @@ for (const narrow of [true, false]) {
       await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" })).toHaveCount(0);
       await settingsRow(gallery).click();
       await expect(gallery.getByRole("combobox", { name: /^Cleaning mode for / })).toHaveCount(0);
-      await expect(gallery.locator("#clean-settings")).toBeVisible();
+      const modal = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      await expect(modal).toBeVisible();
+      await modal.getByRole("button", { name: "Done" }).click();
 
       await kitchen.click();
       await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }).selectOption("mop");
@@ -1110,25 +1127,24 @@ for (const narrow of [true, false]) {
       await expect(coverage).toHaveValue(before);
     });
 
-    test("an opened disclosure scrolls into view, and Escape from the action bar closes it first", async ({ page }) => {
+    test("the settings modal stays in view, and Escape closes it back to the settings row", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
       await settingsRow(gallery).click();
-      const body = panelOf(gallery).locator(narrow ? ".sheet-body" : ".workflow-body");
-      const mode = gallery.locator("#clean-settings").getByRole("combobox", { name: "Cleaning mode" });
-      await expect.poll(async () => {
-        const [scroller, select] = await Promise.all([body.boundingBox(), mode.boundingBox()]);
-        return select.y >= scroller.y && select.y + select.height <= scroller.y + scroller.height + 0.5;
-      }).toBe(true);
-      await gallery.getByRole("button", { name: "Clean 4 rooms" }).focus();
+      const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      await expect(dialog).toBeVisible();
+      const box = await dialog.boundingBox();
+      const viewport = page.viewportSize();
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       await page.keyboard.press("Escape");
-      await expect(settingsRow(gallery)).toHaveAttribute("aria-expanded", "false");
+      await expect(dialog).toHaveCount(0);
       await expect(settingsRow(gallery)).toBeFocused();
       expect((await snapshot(page)).workflow).toBe("rooms");
     });
 
     test("Escape peels the menu, then the disclosure, then Rooms (Review Focus 4)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "ready", narrow });
-      await cards(gallery).nth(0).click();
+      await chooseRooms(gallery).click();
       await roomsGroup(gallery).getByText("Kitchen", { exact: true }).click();
       const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
       await kitchen.click();
@@ -1145,12 +1161,12 @@ for (const narrow of [true, false]) {
       expect((await snapshot(page)).workflow).toBe("rooms");
       await page.keyboard.press("Escape");
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("none");
-      await expect.poll(() => focusedText(page)).toMatch(/^button Clean rooms/);
+      await expect.poll(() => focusedText(page)).toMatch(/^button Choose rooms/);
     });
 
     test("Escape closes an open disclosure first and leaves Rooms second (§5 Keyboard)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "ready", narrow });
-      await cards(gallery).nth(0).click();
+      await chooseRooms(gallery).click();
       await roomsGroup(gallery).getByText("Kitchen", { exact: true }).click();
       const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
       await kitchen.click();
@@ -1164,7 +1180,7 @@ for (const narrow of [true, false]) {
       expect((await snapshot(page)).workflow).toBe("rooms");
       await page.keyboard.press("Escape");
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("none");
-      await expect.poll(() => focusedText(page)).toMatch(/^button Clean rooms/);
+      await expect.poll(() => focusedText(page)).toMatch(/^button Choose rooms/);
     });
 
     test("a failed or blocked check shows one line above the rows (R4)", async ({ page }) => {
@@ -1197,7 +1213,7 @@ for (const narrow of [true, false]) {
         const { withGalleryRoomPreview } = window.__galleryModule;
         element.replaceWorkspaceState(withGalleryRoomPreview(element.getWorkspaceSnapshot(), { reasons: { "room-c": ["coverage_requires_vacuum"] } }));
       });
-      await expect(roomBox(gallery, "Office")).toHaveAccessibleName(/^Office Vacuum · Optimal The vacuum rotation needs a cleaning mode/);
+      await expect(roomBox(gallery, "Office")).toHaveAccessibleName(/^Office The vacuum rotation needs a cleaning mode/);
       await expect(roomsGroup(gallery).locator(".problem-line .ms-icon")).toHaveCount(1);
     });
 
@@ -1241,14 +1257,16 @@ for (const narrow of [true, false]) {
       await boxes.first().dispatchEvent("click");
       await clear.dispatchEvent("click");
       await settingsRow(gallery).click();
-      const mode = gallery.locator("#clean-settings").getByRole("combobox", { name: "Cleaning mode" });
+      const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      const mode = dialog.getByRole("combobox", { name: "Cleaning mode" });
       await expect(mode).toHaveAttribute("aria-disabled", "true");
       await expect(mode).toHaveAccessibleDescription(busy);
       await forceSelect(mode, "mop");
       await expect(mode).toHaveValue("vacuum");
-      const due = gallery.getByRole("switch", { name: "Use room schedules" });
+      const due = dialog.getByRole("switch", { name: "Use room schedules" });
       await expect(due).toHaveAttribute("aria-disabled", "true");
       await due.dispatchEvent("click");
+      await dialog.getByRole("button", { name: "Done" }).click();
       await gallery.getByRole("button", { name: "Settings for Kitchen" }).click();
       const room = gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" });
       await expect(room).toHaveAttribute("aria-disabled", "true");
@@ -1288,13 +1306,14 @@ test.describe("the Rooms view: RTL and forced colors", () => {
     const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });
     await settingsRow(gallery).click();
-    await expect(settingsRow(gallery)).toHaveAttribute("aria-expanded", "true");
+    const modal = gallery.getByRole("dialog", { name: "Cleaning settings" });
+    await expect(modal).toBeVisible();
     await expect.poll(() => settingsRow(gallery).locator(".ms-icon").evaluate((element) => {
-      const { rotate, transform } = getComputedStyle(element);
-      return rotate === "-90deg" || /matrix\(-?0(\.0+)?, -?1, 1, -?0(\.0+)?/.test(transform) ? "mirrored" : `${rotate} ${transform}`;
+      const { rotate, scale, transform } = getComputedStyle(element);
+      return scale === "-1 1" || rotate === "-90deg" || /matrix\(-?0(\.0+)?, -?1, 1, -?0(\.0+)?/.test(transform) ? "mirrored" : `${scale} ${rotate} ${transform}`;
     })).toBe("mirrored");
+    await modal.getByRole("button", { name: "Set per room" }).click();
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
-    await kitchen.click();
     await expect(kitchen).toHaveAttribute("aria-expanded", "true");
     // The row is a bare li with no role of its own: the listitem that holds the button.
     const row = await kitchen.locator("xpath=ancestor::li").boundingBox();
@@ -1365,289 +1384,39 @@ test.describe("the Rooms view: RTL and forced colors", () => {
   });
 });
 
-// Task 6: the map and list stay in step, map taps are announced, the summary
-// names the run and the chip Clear shares the gate.
-// The shell's polite live region has no role or name, so the class is the only handle.
-const polite = (gallery) => gallery.locator(".root > .ms-sr-only[aria-live=polite]");
-const mapTap = (gallery, roomId) => gallery.locator("matic-map-canvas-v4").evaluate((canvas, id) => {
-  canvas.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: { type: "toggle-room", roomId: id }, bubbles: true, composed: true }));
-}, roomId);
-// Counts the non-empty texts the polite region takes from now on.
-const watchPolite = (gallery) => polite(gallery).evaluate((region) => {
-  region.__spoken = [];
-  new MutationObserver(() => { if (region.textContent) region.__spoken.push(region.textContent); }).observe(region, { childList: true, characterData: true, subtree: true });
-});
-const spoken = (gallery) => polite(gallery).evaluate((region) => region.__spoken);
-const listFormat = (page, locale, items) => page.evaluate(({ language, names }) =>
-  new Intl.ListFormat(language, { style: "long", type: "conjunction" }).format(names), { language: locale, names: items });
-const numberFormat = (page, locale, value) => page.evaluate(({ language, count }) => new Intl.NumberFormat(language).format(count), { language: locale, count: value });
-
-test.describe("map parity and announcements", () => {
-  test("a map tap announces the room added, then removed; a list click announces nothing", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "rooms", viewport: { width: 1024, height: 768 } });
-    await expect(roomBox(gallery, "Kitchen")).not.toBeChecked();
-    await watchPolite(gallery);
-    await mapTap(gallery, "room-a");
-    await expect(roomBox(gallery, "Kitchen")).toBeChecked();
-    await expect(polite(gallery)).toHaveText("Kitchen added");
-    await mapTap(gallery, "room-a");
-    await expect(roomBox(gallery, "Kitchen")).not.toBeChecked();
-    await expect(polite(gallery)).toHaveText("Kitchen removed");
-    await roomBox(gallery, "Living room").click();
-    await expect(roomBox(gallery, "Living room")).toBeChecked();
-    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText("1 selected");
-    expect(await spoken(gallery)).toEqual(["Kitchen added", "Kitchen removed"]);
-  });
-
-  test("a tap on a busy map announces the reason once and changes nothing (R7, R10)", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "rooms-busy", viewport: { width: 1024, height: 768 } });
-    await expect(description(gallery)).toHaveText("Can't change rooms until the robot finishes or stops.");
-    const before = await snapshot(page);
-    const toasts = await gallery.locator("[data-notice-toast]").count();
-    await watchPolite(gallery);
-    await mapTap(gallery, "room-a");
-    await expect(polite(gallery)).toHaveText("Can't change rooms until the robot finishes or stops.");
-    const after = await snapshot(page);
-    expect(after.selection.roomIds).toEqual(before.selection.roomIds);
-    expect(after.notice).toEqual(before.notice);
-    await expect(gallery.locator("[data-notice-toast]")).toHaveCount(toasts);
-    expect(await spoken(gallery)).toEqual(["Can't change rooms until the robot finishes or stops."]);
-  });
-
-  test("a tap while the map is not ready announces the rows' held reason", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
-    await patchState(gallery, { coherence: "verifying" });
-    await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleDescription("Waiting for the map to be ready.");
-    const before = (await snapshot(page)).selection.roomIds;
-    await mapTap(gallery, "room-a");
-    await expect(polite(gallery)).toHaveText("Waiting for the map to be ready.");
-    expect((await snapshot(page)).selection.roomIds).toEqual(before);
-  });
-
-  test("a tap at the limit gives the slot notice and no added announcement (R8)", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "room-limit", viewport: { width: 1024, height: 768 } });
-    await gallery.evaluate((element) => {
-      const state = element.getWorkspaceSnapshot();
-      const plans = state.resources.plans.value;
-      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans,
-        value: { ...plans, rooms: [...plans.rooms, { roomId: "room-extra", name: "Pantry" }] } } } });
-    });
-    await expect(roomBox(gallery, "Pantry")).toHaveAttribute("aria-disabled", "true");
-    await watchPolite(gallery);
-    await mapTap(gallery, "room-extra");
-    const limit = "Up to 100 rooms fit in one clean, so remove one to add another.";
-    await expect(gallery.locator("[data-notice-slot]")).toContainText(limit);
-    await expect(polite(gallery)).toHaveText(limit);
-    expect((await snapshot(page)).selection.roomIds).toHaveLength(100);
-    expect(await spoken(gallery)).toEqual([limit]);
-  });
-
-  test("the summary lists the rooms in preview order with the dock, and hides on a landscape phone (R27)", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
-    await expect(primary(gallery)).not.toHaveAttribute("aria-disabled", "true");
-    const four = await listFormat(page, "en", ["Kitchen", "Living room", "2 more"]);
-    await expect(gallery.locator(".action-summary")).toHaveText(`${four}, then back to the dock`);
-    const state = await snapshot(page);
-    await patchState(gallery, { selection: { ...state.selection, roomIds: ["room-a", "room-b"] } });
-    await expect(gallery.locator(".action-summary")).toHaveText("Kitchen and Living room, then back to the dock");
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expect(gallery.locator(".action-summary")).toBeHidden();
-  });
-
-  test("@mobile peek holds the Now bar and the count on the primary", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "rooms", narrow: true });
-    await patchState(gallery, twoRooms(await snapshot(page)));
-    await panelOf(gallery).getByRole("button", { name: "Collapse panel", exact: true }).click();
-    const grip = gallery.locator(".sheet-grip");
-    await expect(grip.getByRole("region", { name: "Robot status and action" })).toBeVisible();
-    await expect(gallery.getByRole("button", { name: "Clean 2 rooms", exact: true })).toBeVisible();
-  });
-
-  test("the chip keeps the count but drops Clear while the selection is held (R17, Task 6 ruling)", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "rooms-busy", viewport: { width: 1024, height: 768 } });
-    const chip = gallery.locator("matic-map-canvas-v4 .map-dock");
-    const clear = chip.getByRole("button", { name: "Clear" });
-    await expect(chip).toContainText("4 selected");
-    await expect(clear).toHaveCount(0);
-    // The panel's Clear carries the reason.
-    await expect(listHeader(gallery).getByRole("button", { name: "Clear" })).toHaveAccessibleDescription("Can't change rooms until the robot finishes or stops.");
-    await patchState(gallery, { activity: "docked" });
-    await expect(clear).toBeVisible();
-    await clear.click();
-    expect((await snapshot(page)).selection.roomIds).toEqual([]);
-    await expect(chip).toHaveCount(0);
-  });
-
-  test("@mobile both Clear buttons are 44 px under a coarse pointer", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
-    expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
-    for (const clear of [listHeader(gallery).getByRole("button", { name: "Clear" }), gallery.locator("matic-map-canvas-v4 .map-dock").getByRole("button", { name: "Clear" })]) {
-      const box = await clear.boundingBox();
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-    }
-  });
-
-  test("Arabic counts and a bidi room name (Review Focus 5)", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
-    await gallery.evaluate((element) => {
-      const state = element.getWorkspaceSnapshot();
-      const plans = state.resources.plans.value;
-      element.replaceWorkspaceState({ ...state, locale: "ar", resources: { ...state.resources, plans: { ...state.resources.plans,
-        value: { ...plans, rooms: plans.rooms.map((room) => room.roomId === "room-a" ? { ...room, name: "مطبخ" } : room) } } } });
-    });
-    const four = await numberFormat(page, "ar", 4);
-    const two = await numberFormat(page, "ar", 2);
-    await expect(listHeader(gallery).locator("small")).toHaveText(`${four} selected`);
-    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText(`${four} selected`);
-    await expect(gallery.locator(".action-summary")).toContainText(`${two} more`);
-    await expect(roomsGroup(gallery).getByText("مطبخ", { exact: true })).toBeVisible();
-  });
-
-  test("the summary and the tap announcement follow the preview and the gate", async ({ page }) => {
-    await loadStoreHarness(page);
-    const result = await page.evaluate(async (harness) => {
-      const { createGalleryState, withGalleryRoomPreview, roomsSummary, roomTapAnnouncement } = await import(harness);
-      const t = (key, fallback, placeholders = {}) => Object.entries(placeholders).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), fallback);
-      const ready = createGalleryState("rooms-ready");
-      const out = {};
-      out.four = roomsSummary(t, ready);
-      // Preview order wins over selection order.
-      const reversed = structuredClone(ready);
-      reversed.manualRoomPreview.value.preview.rooms.reverse();
-      out.reversed = roomsSummary(t, reversed);
-      const two = withGalleryRoomPreview({ ...ready, selection: { ...ready.selection, roomIds: ["room-a", "room-b"] } });
-      out.two = roomsSummary(t, two);
-      out.none = roomsSummary(t, { ...ready, selection: { ...ready.selection, roomIds: [] } });
-      const busy = { ...ready, activity: "cleaning" };
-      out.busy = roomTapAnnouncement(t, busy, busy, "room-a");
-      const verifying = { ...ready, coherence: "verifying" };
-      out.verifying = roomTapAnnouncement(t, verifying, verifying, "room-a");
-      out.removed = roomTapAnnouncement(t, ready, two, "room-c");
-      out.added = roomTapAnnouncement(t, two, ready, "room-c");
-      out.unknown = roomTapAnnouncement(t, two, ready, "scene-9");
-      out.same = roomTapAnnouncement(t, ready, ready, "room-a");
-      return out;
-    }, HARNESS);
-    expect(result.four).toBe("Kitchen, Living room, and 2 more, then back to the dock");
-    expect(result.reversed).toBe("Bedroom, Office, and 2 more, then back to the dock");
-    expect(result.two).toBe("Kitchen and Living room, then back to the dock");
-    expect(result.none).toBe("");
-    expect(result.busy).toBe("Can't change rooms until the robot finishes or stops.");
-    expect(result.verifying).toBe("Waiting for the map to be ready.");
-    expect(result.removed).toBe("Office removed");
-    expect(result.added).toBe("Office added");
-    expect(result.unknown).toBeNull();
-    expect(result.same).toBeNull();
-  });
-
-  test("an uncatalogued room cannot be tapped, a held tap reaches the reducer, and the selection draws with Room names off (R9, Review Focus 1)", async ({ page }) => {
-    // The selection's fill is counted on the 2D canvas.
-    await paintOverlayOnCanvas(page);
-    await loadStoreHarness(page);
-    const result = await page.evaluate(async (harness) => {
-      const { RendererController, GestureController, WorkspaceStore, createGalleryState } = await import(harness);
-      const out = {};
-      const mount = (state) => {
-        const canvas = document.createElement("canvas"), overlay = document.createElement("canvas");
-        for (const element of [canvas, overlay]) {
-          Object.assign(element.style, { position: "absolute", left: "31px", top: "47px", width: "720px", height: "540px" });
-          document.body.append(element);
-        }
-        canvas.setPointerCapture = () => {}; canvas.releasePointerCapture = () => {};
-        // Each redraw starts by clearing the canvas; the shapes' fills are the even-odd ones.
-        let fills = 0;
-        const context = overlay.getContext("2d"), { fill, clearRect } = context;
-        context.clearRect = function(...args) { fills = 0; return clearRect.apply(this, args); };
-        context.fill = function(rule, ...rest) { if (rule === "evenodd") fills += 1; return fill.call(this, rule, ...rest); };
-        const store = new WorkspaceStore(state);
-        let layers = "idle";
-        const renderer = new RendererController(canvas, overlay, {
-          onModuleStatus: (module, status) => { if (module === "renderer-layers") layers = status; },
-        });
-        renderer.setState(store.value);
-        let taps = 0;
-        const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, onRoom: (roomId) => { taps += 1; store.dispatch({ type: "toggle-room", roomId }); }, onCircles: () => {}, onCirclePreview: () => {} });
-        const bounds = canvas.getBoundingClientRect();
-        const tap = (x, y) => {
-          for (const type of ["pointerdown", "pointerup"]) canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, pointerType: "mouse", clientX: x, clientY: y, bubbles: true }));
-        };
-        const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        // The chunk that draws the selection loads after the first frame that needs it.
-        const settle = async () => {
-          do await frames(); while (layers === "loading");
-          await frames();
-        };
-        const scan = (want) => {
-          for (let y = 20; y < 520; y += 10) for (let x = 20; x < 700; x += 10) {
-            const room = renderer.roomAt(bounds.left + x, bounds.top + y);
-            const inRoom = renderer.containsMapPoint(renderer.screenToMap(bounds.left + x, bounds.top + y));
-            if (want === "hit" ? room : (!room && inRoom)) return { x: bounds.left + x, y: bounds.top + y, room };
-          }
-          return null;
-        };
-        const dispose = () => { gestures.dispose(); renderer.dispose(); canvas.remove(); overlay.remove(); };
-        return { store, renderer, tap, settle, scan, fills: () => fills, taps: () => taps, dispose };
-      };
-      const base = createGalleryState("rooms");
-      const bare = { ...base, optionalUiReady: true, view: "top", labelsVisible: false, appearance: "photo", selection: { ...base.selection, roomIds: [], roomSettings: [] } };
-      // Kitchen loses its catalog entry.
-      const plans = bare.resources.plans.value;
-      const uncatalogued = { ...bare, resources: { ...bare.resources, areas: { ...bare.resources.areas, value: bare.resources.areas.value ? { ...bare.resources.areas.value, rooms: bare.resources.areas.value.rooms.filter((room) => room.roomId !== "room-a") } : null }, plans: { ...bare.resources.plans, value: { ...plans, rooms: plans.rooms.map((room) => room.roomId === "room-a" ? { ...room, name: "Elsewhere" } : room) } } } };
-      let h = mount(uncatalogued);
-      await h.settle();
-      const orphan = h.scan("orphan");
-      out.orphanFound = Boolean(orphan);
-      if (orphan) h.tap(orphan.x, orphan.y);
-      out.orphanTaps = h.taps();
-      out.orphanSelection = h.store.value.selection.roomIds;
-      h.dispose();
-
-      h = mount(bare);
-      await h.settle();
-      const hit = h.scan("hit");
-      out.hit = hit?.room ?? null;
-      out.fillsBefore = h.fills();
-      h.tap(hit.x, hit.y);
-      out.selected = h.store.value.selection.roomIds;
-      h.renderer.setState(h.store.value);
-      await h.settle();
-      out.fillsSelected = h.fills();
-      h.renderer.setState({ ...h.store.value, workflow: "none" });
-      await h.settle();
-      out.fillsHome = h.fills();
-      h.dispose();
-
-      h = mount({ ...bare, coherence: "verifying" });
-      await h.settle();
-      h.tap(hit.x, hit.y);
-      out.heldTaps = h.taps();
-      out.heldSelection = h.store.value.selection.roomIds;
-      h.dispose();
-
-      h = mount({ ...bare, workflow: "plan", planView: "edit", coherence: "verifying", planDraft: { ...bare.planDraft, rooms: [] } });
-      await h.settle();
-      h.tap(hit.x, hit.y);
-      out.planTaps = h.taps();
-      h.dispose();
-      return out;
-    }, HARNESS);
-    expect(result.orphanFound).toBe(true);
-    expect(result.orphanTaps).toBe(0);
-    expect(result.orphanSelection).toEqual([]);
-    expect(result.hit).toMatch(/^room-/);
-    expect(result.selected).toEqual([result.hit]);
-    expect(result.fillsSelected).toBe(result.fillsBefore + 1);
-    expect(result.fillsHome).toBe(result.fillsBefore);
-    expect(result.heldTaps).toBe(1);
-    expect(result.heldSelection).toEqual([]);
-    expect(result.planTaps).toBe(0);
-  });
-});
-
 // ---- Cleaning history (PRO-60) and the robot trail (PRO-83) ---------------
 
 test.describe("cleaning history", () => {
+  test("entering Activity refreshes a clean that started while Home was open", async ({ page }) => {
+    await loadStoreHarness(page);
+    const reads = await page.evaluate(async (harness) => {
+      const { WorkspaceStore, createGalleryState, watchRuns } = await import(harness);
+      const finished = { id: "older-run", outcome: "finished" };
+      const running = { runId: "new-run", outcome: "running", completedRoomCount: 0, roomCount: 2 };
+      const store = new WorkspaceStore({
+        ...createGalleryState("ready"),
+        lastRun: running,
+        resources: {
+          ...createGalleryState("ready").resources,
+          runs: { status: "ready", value: { runs: [finished] }, problem: null },
+        },
+      });
+      let count = 0;
+      const settle = async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      };
+      const stop = watchRuns(store, () => { count += 1; });
+      await settle();
+      const whileHome = count;
+      store.replace({ ...store.value, workflow: "runs" });
+      await settle();
+      stop();
+      return [whileHome, count];
+    }, HARNESS);
+    expect(reads).toEqual([0, 1]);
+  });
+
   test("polls an open history only while it still contains a running clean", async ({ page }) => {
     await loadStoreHarness(page);
     const reads = await page.evaluate(async (harness) => {

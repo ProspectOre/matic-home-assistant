@@ -260,6 +260,13 @@ const estimateSeconds = (value: unknown): number | null =>
 export const parsePlansCatalog = (value: unknown): PlansCatalog => {
   const payload: Unchecked<wire.PlansCatalog> = objectValue(value, "invalid-plans");
   if (!Array.isArray(payload.plans) || payload.plans.length > 256) throw new ContractError("invalid-plan-list");
+  const defaults: Unchecked<wire.CleaningDefaults> = payload.cleaning_defaults === undefined
+    ? { cleaning_mode: "vacuum", coverage_setting: "standard" }
+    : objectValue(payload.cleaning_defaults, "invalid-cleaning-defaults");
+  const cleaningDefaults = {
+    cleaningMode: parseCleaningMode(defaults.cleaning_mode),
+    coverageSetting: parseCoverage(defaults.coverage_setting),
+  };
   const rawRooms = payload.rooms;
   const rooms = parseRooms(rawRooms, false).map((room, index): PlansCatalog["rooms"][number] => {
     const raw = Array.isArray(rawRooms) ? rawRooms[index] : undefined;
@@ -283,11 +290,14 @@ export const parsePlansCatalog = (value: unknown): PlansCatalog => {
   });
   return {
     rooms,
+    cleaningDefaults,
     ...(payload.entry_id === undefined ? {} : { entryId: boundedString(payload.entry_id, 128, "invalid-entry-id") }),
     ...(payload.floor_token === undefined ? {} : { floorToken: boundedString(payload.floor_token, 128, "invalid-floor-token") }),
     selectedPlan: selectedId(payload.selected_plan, "invalid-selected-plan"),
     plans: payload.plans.map((candidate) => {
-      const plan: Unchecked<wire.SavedPlan> = objectValue(candidate, "invalid-plan");
+      // Earlier 0.6 catalogs put Smart Stop on the whole plan.
+      const plan: Unchecked<wire.SavedPlan & { finish_current_room: boolean; finish_current_room_threshold: number }> =
+        objectValue(candidate, "invalid-plan");
       if (!Array.isArray(plan.rooms) || plan.rooms.length > MAX_LEGACY_PLAN_ROOM_SEQUENCE_SIZE || !Array.isArray(plan.room_order)) {
         throw new ContractError("invalid-plan-rooms");
       }
@@ -303,8 +313,10 @@ export const parsePlansCatalog = (value: unknown): PlansCatalog => {
         roomOrder: plan.room_order.slice(0, MAX_LEGACY_PLAN_ROOM_SEQUENCE_SIZE).map((roomId) =>
           boundedString(roomId, 128, "invalid-room-order")),
         returnToBase: booleanValue(plan.return_to_base, "invalid-return-to-base"),
-        finishCurrentRoom: booleanValue(plan.finish_current_room, "invalid-finish-room"),
-        finishCurrentRoomThreshold: boundedInteger(plan.finish_current_room_threshold, 0, 100, "invalid-finish-threshold"),
+        finishCurrentRoom: plan.finish_current_room === undefined
+          ? undefined : booleanValue(plan.finish_current_room, "invalid-finish-room"),
+        finishCurrentRoomThreshold: plan.finish_current_room_threshold === undefined
+          ? 50 : boundedInteger(plan.finish_current_room_threshold, 0, 100, "invalid-finish-threshold"),
         occupancyAware: plan.occupancy_aware === undefined ? false : booleanValue(plan.occupancy_aware, "invalid-occupancy-aware"),
         occupancySensors: occupancySensors(plan.occupancy_sensors),
         ...(nextRunPreview === undefined ? {} : { nextRunPreview }),

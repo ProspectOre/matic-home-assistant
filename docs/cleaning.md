@@ -94,14 +94,14 @@ and saved maps.
 
 ## One-time cleaning
 
-On **Home**, choose **Clean rooms**, then tick rooms on the map or in the
-list. **Cleaning settings** picks vacuum, mop or both, and the vacuum coverage
-for the whole clean; **Settings for {room}** changes one room, including its
-[daily clean limit](room-schedules.md#daily-clean-limit). Vacuum coverage is **Quick**,
-**Optimal** or **Heavy duty** and doesn't change mopping; use the robot's
-**Double-pass mopping** setting for an extra mop pass. When a room's schedule
-has work due, **Use room schedules** is on and the clean includes it; turn it
-off to use only your settings ([room schedules](room-schedules.md#one-time-room-cleans)).
+On **Home**, **Clean everything** cleans every room on the robot's floor with
+your **Cleaning settings**, room schedules and daily limits, then docks;
+**Repeat** starts the clean named on the button. **Choose rooms** lets you select rooms
+on the map or in the list. Tap the settings row to choose vacuum, mop or both; **Set per room** changes one room,
+including its [daily clean limit](room-schedules.md#daily-clean-limit). Coverage is **Quick**, **Optimal** or
+**Heavy duty** and doesn't change mopping; the robot's **Double-pass mopping**
+adds a mop pass. When a room's schedule has work due, **Use room schedules**
+includes it; turn it off to use only your settings ([room schedules](room-schedules.md#one-time-room-cleans)).
 The line above the button lists the rooms in order, then "back to the dock",
 and says when the clean needs more than one part. Pause, Resume and Stop are in
 the [Now bar](map.md#now-bar).
