@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,8 @@ DRILL = "tests/e2e/upgrade_drill.py"
 HARNESS = ("tests/e2e",)
 PLAN = "evening"
 AREA_PLAN = "entry-area"
+SMART_STOP_PLAN = "smart-stop-room"
+SMART_STOP_AREA_PLAN = "smart-stop-area"
 ENTRY_ID = "matic-upgrade-drill"
 SCOPE = "matic_floor_scope"
 CATALOG_KEYS = (SCOPE, "matic_floor_catalogs", "matic_unscoped_catalog")
@@ -159,6 +162,8 @@ def plan_state(config: Path) -> dict[str, Any]:
         "minor_version": store["minor_version"],
         "plan": robot["plans"][PLAN],
         "area_plan": robot["plans"][AREA_PLAN],
+        "smart_stop_plan": robot["plans"][SMART_STOP_PLAN],
+        "smart_stop_area_plan": robot["plans"][SMART_STOP_AREA_PLAN],
         "completed_runs": {
             room_id: record["completed_runs"]
             for room_id, record in robot["rotations"][PLAN]["rooms"].items()
@@ -188,6 +193,18 @@ def plan_state(config: Path) -> dict[str, Any]:
         },
         "slam_history": history,
     }
+
+
+def seed_legacy_smart_stop(config: Path) -> None:
+    """Add old persisted plan-wide settings after the older runtime seed runs."""
+    path = config / ".storage" / "matic_robot.plans"
+    store = json.loads(path.read_text())
+    (robot,) = store["data"]["robots"].values()
+    for plan_id in (SMART_STOP_PLAN, SMART_STOP_AREA_PLAN):
+        plan = robot["plans"][plan_id]
+        plan["finish_current_room"] = True
+        plan["finish_current_room_threshold"] = 73
+    path.write_text(json.dumps(store))
 
 
 def history_path(config: Path) -> Path:
@@ -260,13 +277,39 @@ def compare_floor_catalogs(states: dict[str, dict[str, Any]]) -> None:
 
 
 def compare_plans(states: dict[str, dict[str, Any]]) -> None:
-    """Raise unless every phase kept the saved plans, areas and run counts."""
+    """Compare each phase with its independently expected plan representation.
+
+    0.6 migrates the old plan-wide Smart Stop pair into per-entry settings,
+    so comparing the literal seed and upgraded shapes would reject a valid
+    migration. The backup restore must still match the original legacy shape.
+    """
     seed = states["seed"]
+    migrated_plans = {
+        "plan": _expected_smart_stop_migration(seed["plan"]),
+        "area_plan": _expected_smart_stop_migration(seed["area_plan"]),
+        "smart_stop_plan": _expected_smart_stop_migration(seed["smart_stop_plan"]),
+        "smart_stop_area_plan": _expected_smart_stop_migration(
+            seed["smart_stop_area_plan"]
+        ),
+    }
     for phase, state in states.items():
-        if state["plan"] != seed["plan"]:
-            raise DrillFailed(f"{phase} changed the saved plan")
-        if state.get("area_plan") != seed.get("area_plan"):
-            raise DrillFailed(f"{phase} changed the saved custom-area plan")
+        if phase in {"seed", "restore"}:
+            expected = {
+                "plan": seed["plan"],
+                "area_plan": seed["area_plan"],
+                "smart_stop_plan": seed["smart_stop_plan"],
+                "smart_stop_area_plan": seed["smart_stop_area_plan"],
+            }
+        else:
+            expected = migrated_plans
+        for key, description in (
+            ("plan", "saved plan"),
+            ("area_plan", "saved custom-area plan"),
+            ("smart_stop_plan", "saved Smart Stop plan"),
+            ("smart_stop_area_plan", "saved Smart Stop area plan"),
+        ):
+            if state.get(key) != expected[key]:
+                raise DrillFailed(f"{phase} changed the {description}")
         for room_id, runs in seed["completed_runs"].items():
             if state["completed_runs"].get(room_id, 0) < runs:
                 raise DrillFailed(f"{phase} lost completed runs for {room_id}")
@@ -279,6 +322,31 @@ def compare_plans(states: dict[str, dict[str, Any]]) -> None:
                     raise DrillFailed(
                         f"{phase} lost {scope} completed runs for area {area_id}"
                     )
+
+
+def _expected_smart_stop_migration(plan: dict[str, Any]) -> dict[str, Any]:
+    """Derive the documented 0.6 entry policy from an older stored plan."""
+    expected = deepcopy(plan)
+    enabled = expected.pop("finish_current_room", False) is True
+    threshold = expected.pop("finish_current_room_threshold", 50)
+    if (
+        not isinstance(threshold, int)
+        or isinstance(threshold, bool)
+        or not 0 <= threshold <= 100
+    ):
+        threshold = 50
+    rooms = expected.get("rooms", [])
+    if isinstance(rooms, list):
+        for room in rooms:
+            if isinstance(room, dict):
+                room.setdefault("smart_stop", enabled)
+                room.setdefault("smart_stop_threshold", threshold)
+    entries = expected.get("entries", [])
+    if isinstance(entries, list):
+        for entry in entries:
+            if isinstance(entry, dict) and entry.get("kind") == "area":
+                entry.setdefault("smart_stop", enabled)
+    return expected
 
 
 def compare(states: dict[str, dict[str, Any]]) -> None:
@@ -312,6 +380,44 @@ def compare(states: dict[str, dict[str, Any]]) -> None:
             raise DrillFailed("restored SLAM history backup lost legacy records")
 
 
+def require_smart_stop_evidence(states: dict[str, dict[str, Any]]) -> None:
+    """Require the upgrade phase to exercise both per-entry policy types."""
+    seed = states["seed"]
+    upgraded = states["upgrade"]
+    room_policy = next(
+        (
+            room
+            for room in upgraded["smart_stop_plan"].get("rooms", [])
+            if isinstance(room, dict)
+            and room.get("smart_stop") is True
+            and room.get("smart_stop_threshold") not in (None, 50)
+        ),
+        None,
+    )
+    area_policy = next(
+        (
+            entry
+            for entry in upgraded["smart_stop_area_plan"].get("entries", [])
+            if isinstance(entry, dict)
+            and entry.get("kind") == "area"
+            and entry.get("smart_stop") is True
+        ),
+        None,
+    )
+    if (
+        seed["smart_stop_plan"].get("finish_current_room") is not True
+        or room_policy is None
+    ):
+        raise DrillFailed(
+            "upgrade did not preserve an enabled nondefault room threshold"
+        )
+    if (
+        seed["smart_stop_area_plan"].get("finish_current_room") is not True
+        or area_policy is None
+    ):
+        raise DrillFailed("upgrade did not preserve the enabled custom-area switch")
+
+
 def require_area_evidence(states: dict[str, dict[str, Any]]) -> None:
     """Require the seed phase to exercise a saved and completed custom area."""
     seed = states["seed"]
@@ -328,7 +434,14 @@ def require_area_evidence(states: dict[str, dict[str, Any]]) -> None:
         raise DrillFailed("seed did not complete the saved area in the managed plan")
 
 
-def run_phase(checkout: Path, phase: str, config: Path) -> None:
+def run_phase(
+    checkout: Path,
+    phase: str,
+    config: Path,
+    *,
+    skip_area_plan: bool = False,
+    skip_smart_stop_area_plan: bool = False,
+) -> None:
     """Run one drill phase with the integration from ``checkout``."""
     result = subprocess.run(
         [
@@ -342,7 +455,14 @@ def run_phase(checkout: Path, phase: str, config: Path) -> None:
             "no:cacheprovider",
         ],
         cwd=checkout,
-        env={**os.environ, "MATIC_DRILL_CONFIG": str(config)},
+        env={
+            **os.environ,
+            "MATIC_DRILL_CONFIG": str(config),
+            "MATIC_DRILL_SKIP_AREA_PLAN": "1" if skip_area_plan else "0",
+            "MATIC_DRILL_SKIP_SMART_STOP_AREA_PLAN": (
+                "1" if skip_smart_stop_area_plan else "0"
+            ),
+        },
         capture_output=True,
         text=True,
         check=False,
@@ -384,10 +504,18 @@ def drill(tag: str, work: Path) -> dict[str, dict[str, Any]]:
             stores = integration_stores(live)
             run_phase(ROOT, "refused", live)
             require_unchanged_stores(stores, live)
-            run_phase(older, "restore", live)
+            run_phase(
+                older,
+                "restore",
+                live,
+                skip_area_plan=True,
+                skip_smart_stop_area_plan=True,
+            )
             states["restore"] = plan_state(live)
             compare_plans(states)
             return states
+        seed_legacy_smart_stop(live)
+        states["seed"] = plan_state(live)
         shutil.copytree(live, backup)
         run_phase(ROOT, "upgrade", live)
         states["upgrade"] = plan_state(live)
@@ -405,6 +533,7 @@ def drill(tag: str, work: Path) -> dict[str, dict[str, Any]]:
         )
     require_area_evidence(states)
     compare(states)
+    require_smart_stop_evidence(states)
     compare_floor_catalogs(states)
     return states
 
