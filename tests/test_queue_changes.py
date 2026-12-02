@@ -29,6 +29,10 @@ from custom_components.matic_robot.client.coverage_goals import (
 )
 from custom_components.matic_robot.client.exceptions import MaticError
 from custom_components.matic_robot.client.models import FloorPlan, Room
+from custom_components.matic_robot.client.queue_snapshot import (
+    _visits,
+    decode_queue_snapshot,
+)
 from custom_components.matic_robot.client.wire import (
     bytes_fields,
     first_bytes,
@@ -269,6 +273,33 @@ def test_plan_goals_keep_order_and_round_ids():
         CoveragePlanGoal(ROUND, (QUEUED, 1, 0, 0, 0)),
     )
     assert [goal.region_id for goal in goals] == [CURRENT, THIRD, QUEUED]
+
+
+def test_queue_snapshot_keeps_only_current_suffix_and_room_settings():
+    payload = _plan((VECTORS / "prioritize3.pb").read_bytes())
+
+    snapshot = decode_queue_snapshot(payload, current_region_id=THIRD)
+
+    assert snapshot.current_region_id == THIRD
+    assert [room.region_id for room in snapshot.rooms] == [THIRD, QUEUED]
+    assert all(room.cleaning_mode is CleaningMode.VACUUM for room in snapshot.rooms)
+    assert all(
+        room.coverage_setting is CoverageSetting.OPTIMAL for room in snapshot.rooms
+    )
+
+
+def test_queue_snapshot_preserves_repeated_noncontiguous_room_visits():
+    visits = _visits(
+        (
+            CoveragePlanGoal(ROUND, (CURRENT, 1, 0, 0, 0)),
+            CoveragePlanGoal(ROUND, (CURRENT, 1, 0, 0, 1)),
+            CoveragePlanGoal(ROUND, (QUEUED, 1, 0, 0, 0)),
+            CoveragePlanGoal(NEW, (CURRENT, 1, 0, 0, 0)),
+        )
+    )
+
+    assert [region for region, _ in visits] == [CURRENT, QUEUED, CURRENT]
+    assert len(visits[0][1]) == 2
 
 
 def test_plan_goals_reject_empty_oversized_and_crowded_plans():

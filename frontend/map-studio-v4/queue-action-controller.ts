@@ -240,7 +240,13 @@ export class QueueActionController {
     ledger.operations.set(key, operation);
     this.#store.dispatch({ type: "result", notice: null });
     notifyLedger(ledger);
-    const request = this.#backend.service("matic_robot", action.change, { room: action.roomId }, identity.entityId);
+    const request = this.#backend.service("matic_robot", action.change, {
+      room: action.roomId,
+      ...(action.change === "clean_room_again" && action.cleaningMode
+        ? { cleaning_mode: action.cleaningMode } : {}),
+      ...(action.change === "clean_room_again" && action.coverageSetting
+        ? { coverage_setting: action.coverageSetting } : {}),
+    }, identity.entityId);
     operation.timer = setTimeout(() => markQueueUncertain(ledger, helpers, operation), QUEUE_CONFIRMATION_WINDOW_MS);
     const ledgerReference = new WeakRef(ledger);
     const operationReference = new WeakRef(operation);

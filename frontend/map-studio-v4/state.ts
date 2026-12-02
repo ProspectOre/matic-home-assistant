@@ -147,6 +147,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     pose: emptyResource(),
     history: emptyResource(),
     plans: emptyResource(),
+    queue: emptyResource(),
     areas: emptyResource(),
     runs: emptyResource(),
   },
