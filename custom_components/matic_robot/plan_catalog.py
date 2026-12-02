@@ -55,6 +55,7 @@ from .plan_model import (
     RoomSequenceLimitError,
     is_manual_room_sequence_plan_id,
     next_manual_room_sequence_plan_id,
+    normalize_plan_smart_stop,
     plan_area_fingerprint,
     plan_entries,
     relink_plan_rooms,
@@ -399,7 +400,7 @@ class PlanCatalog:
         plans = robot["plans"]
         if plan_id not in plans:
             _assert_plan_can_be_added(plans, plan_id)
-        saved_plan = deepcopy(dict(plan))
+        saved_plan = normalize_plan_smart_stop(plan, inherited_plan=plans.get(plan_id))
         raw_rooms = saved_plan.get("rooms", [])
         previous_rooms: Sequence[object] = ()
         if _is_room_sequence(raw_rooms):
@@ -418,7 +419,9 @@ class PlanCatalog:
             _normalize_room(save, edits, raw_room)
         saved_plan["rooms"] = edits.rooms
         saved_plan["entries"] = self.normalized_plan_entries(
-            robot, saved_plan.get("entries"), edits.rooms
+            robot,
+            saved_plan.get("entries"),
+            edits.rooms,
         )
         edits.reset_private_progress.update(
             set(save.prior_rooms) - {room["room_id"] for room in edits.rooms}
@@ -451,7 +454,13 @@ class PlanCatalog:
         rooms: Sequence[Mapping[str, Any]],
     ) -> list[dict[str, Any]]:
         """Validate the entry order against the saved rooms and areas."""
-        entries = plan_entries({"rooms": list(rooms), "entries": raw_entries})
+        entries = plan_entries(
+            {"rooms": list(rooms), "entries": raw_entries},
+            include_smart_stop=True,
+        )
+        for entry in entries:
+            if entry["kind"] == "area":
+                entry["smart_stop"] = entry.get("smart_stop") is True
         area_ids = [entry["area_id"] for entry in entries if entry["kind"] == "area"]
         if len(area_ids) > MAX_ROOM_SEQUENCE_SIZE:
             raise PlanAreaLimitError(
@@ -732,6 +741,10 @@ def _normalize_room(save: _PlanSave, edits: _CadenceEdits, raw_room: object) -> 
     room = deepcopy(dict(raw_room))
     room_id = str(room.get("room_id", ""))
     inherited = save.prior_rooms.get(room_id, {})
+    room["smart_stop"] = room.get("smart_stop", inherited.get("smart_stop", False))
+    room["smart_stop_threshold"] = room.get(
+        "smart_stop_threshold", inherited.get("smart_stop_threshold", 50)
+    )
     off_map = is_sha256_hex(save.floor_token) and room_id not in save.room_identities
     if inherited and off_map:
         # A map edit removed this room; runs skip it and it keeps its stored row.

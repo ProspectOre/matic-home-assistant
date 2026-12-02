@@ -3997,6 +3997,8 @@ async def test_plan_crud_is_complete(hass) -> None:
                         "room": "room-study",
                         "cleaning_mode": "vacuum",
                         "coverage_setting": "quick",
+                        "smart_stop": False,
+                        "smart_stop_threshold": 40,
                     },
                     {
                         "room": "Kitchen",
@@ -4004,6 +4006,8 @@ async def test_plan_crud_is_complete(hass) -> None:
                         "coverage_setting": "standard",
                     },
                 ],
+                "finish_current_room": True,
+                "finish_current_room_threshold": 70,
             }
         ),
     )
@@ -4022,6 +4026,12 @@ async def test_plan_crud_is_complete(hass) -> None:
         plans = await _registered_handler(services, "list_plans")(listing)
         deleted = await _registered_handler(services, "delete_plan")(delete)
     assert saved["plan"]["id"] == "away_cleaning"
+    assert saved["plan"]["rooms"][0]["smart_stop"] is False
+    assert saved["plan"]["rooms"][0]["smart_stop_threshold"] == 40
+    assert saved["plan"]["rooms"][1]["smart_stop"] is True
+    assert saved["plan"]["rooms"][1]["smart_stop_threshold"] == 70
+    assert "finish_current_room" not in saved["plan"]
+    assert "finish_current_room_threshold" not in saved["plan"]
     assert [room["room_id"] for room in plans["plans"][0]["rooms"]] == [
         "room-study",
         "room-kitchen",

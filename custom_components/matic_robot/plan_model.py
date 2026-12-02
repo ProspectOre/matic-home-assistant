@@ -6,13 +6,14 @@ import hashlib
 import json
 import struct
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass
 from itertools import accumulate
 from typing import Any, Final, Literal, TypedDict, cast
 
 from .client import CleaningMode, CoverageSetting, FloorPlan
 from .const import MAX_ROOM_SEQUENCE_SIZE
-from .plan_schema import MissingRoom
+from .plan_schema import MissingRoom, RunTarget
 from .room_identity import room_cadence_identity as room_cadence_identity
 
 _PLAN_FLOOR_TOKEN_DOMAIN = b"matic-managed-plan-floor-v2\0"
@@ -59,6 +60,94 @@ def plan_setting(plan: Mapping[str, Any], name: str) -> Any:
     """Return a saved plan's setting, or its default when the plan omits it."""
     defaults: Mapping[str, object] = PLAN_SETTING_DEFAULTS
     return plan.get(name, defaults[name])
+
+
+def normalize_plan_smart_stop(
+    plan: Mapping[str, Any], *, inherited_plan: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """Normalize per-entry Smart Stop, including legacy save fields.
+
+    Explicit entry values win. Otherwise, legacy plan-level fields supply the
+    fallback; partial replacements without those fields inherit from the
+    prior plan. The returned plan never contains the legacy keys.
+    """
+    normalized = deepcopy(dict(plan))
+    legacy_enabled = plan.get("finish_current_room")
+    legacy_threshold = plan.get("finish_current_room_threshold")
+    prior_rooms = {
+        str(room["room_id"]): room
+        for room in (inherited_plan or {}).get("rooms", [])
+        if isinstance(room, Mapping) and room.get("room_id")
+    }
+    raw_rooms = normalized.get("rooms")
+    if isinstance(raw_rooms, list):
+        rooms: list[object] = []
+        for raw_room in raw_rooms:
+            if not isinstance(raw_room, Mapping):
+                rooms.append(raw_room)
+                continue
+            room = dict(raw_room)
+            prior = prior_rooms.get(str(room.get("room_id", "")), {})
+            fallback_enabled = (
+                legacy_enabled
+                if isinstance(legacy_enabled, bool)
+                else prior.get("smart_stop", False)
+            )
+            fallback_threshold = (
+                legacy_threshold
+                if _valid_smart_stop_threshold(legacy_threshold)
+                else prior.get("smart_stop_threshold", 50)
+            )
+            room["smart_stop"] = (
+                room.get("smart_stop")
+                if isinstance(room.get("smart_stop"), bool)
+                else fallback_enabled is True
+            )
+            room["smart_stop_threshold"] = (
+                room.get("smart_stop_threshold")
+                if _valid_smart_stop_threshold(room.get("smart_stop_threshold"))
+                else fallback_threshold
+                if _valid_smart_stop_threshold(fallback_threshold)
+                else 50
+            )
+            rooms.append(room)
+        normalized["rooms"] = rooms
+
+    prior_area_flags = {
+        str(item["area_id"]): item.get("smart_stop") is True
+        for item in (inherited_plan or {}).get("entries", [])
+        if isinstance(item, Mapping)
+        and item.get("kind") == "area"
+        and item.get("area_id")
+    }
+    raw_entries = normalized.get("entries")
+    if isinstance(raw_entries, list):
+        entries: list[object] = []
+        for raw_entry in raw_entries:
+            if not isinstance(raw_entry, Mapping) or raw_entry.get("kind") != "area":
+                entries.append(raw_entry)
+                continue
+            item = dict(raw_entry)
+            fallback = (
+                legacy_enabled
+                if isinstance(legacy_enabled, bool)
+                else prior_area_flags.get(str(item.get("area_id", "")), False)
+            )
+            item["smart_stop"] = (
+                item.get("smart_stop")
+                if isinstance(item.get("smart_stop"), bool)
+                else fallback is True
+            )
+            entries.append(item)
+        normalized["entries"] = entries
+    normalized.pop("finish_current_room", None)
+    normalized.pop("finish_current_room_threshold", None)
+    return normalized
+
+
+def _valid_smart_stop_threshold(value: object) -> bool:
+    """Whether a threshold is an integer percent in the supported range."""
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100
 
 
 MANUAL_ROOM_SEQUENCE_PLAN_ID = "__matic_manual_room_sequence__"
@@ -243,7 +332,15 @@ def effective_room_settings(room: CleaningRoom) -> tuple[str, str]:
 
 _ROOM_ENTRY_KEYS = frozenset({"kind", "room_id"})
 
-_AREA_ENTRY_KEYS = frozenset({"kind", "area_id", "cleaning_mode", "coverage_setting"})
+_AREA_ENTRY_KEYS = frozenset(
+    {
+        "kind",
+        "area_id",
+        "cleaning_mode",
+        "coverage_setting",
+        "smart_stop",
+    }
+)
 
 CLEANING_MODES = frozenset(mode.value for mode in CleaningMode)
 
@@ -273,7 +370,10 @@ def _validated_entries(raw: object) -> list[dict[str, Any]]:
             if isinstance(room_id, str) and room_id:
                 entries.append({"kind": "room", "room_id": room_id})
                 continue
-        if kind == "area" and set(item) == _AREA_ENTRY_KEYS:
+        if kind == "area" and set(item) in {
+            _AREA_ENTRY_KEYS,
+            _AREA_ENTRY_KEYS - {"smart_stop"},
+        }:
             area_id = item["area_id"]
             if (
                 isinstance(area_id, str)
@@ -289,12 +389,18 @@ def _validated_entries(raw: object) -> list[dict[str, Any]]:
                         "coverage_setting": item["coverage_setting"],
                     }
                 )
+                if "smart_stop" in item:
+                    if not isinstance(item["smart_stop"], bool):
+                        raise ValueError("plan entries are invalid")
+                    entries[-1]["smart_stop"] = item["smart_stop"]
                 continue
         raise ValueError("plan entries are invalid")
     return entries
 
 
-def plan_entries(plan: Mapping[str, Any]) -> list[dict[str, Any]]:
+def plan_entries(
+    plan: Mapping[str, Any], *, include_smart_stop: bool = False
+) -> list[dict[str, Any]]:
     """Return a plan's ordered room and custom-area entries.
 
     ``rooms`` keeps every room's settings and cadence exactly as before areas
@@ -306,6 +412,12 @@ def plan_entries(plan: Mapping[str, Any]) -> list[dict[str, Any]]:
     if raw is None:
         return [{"kind": "room", "room_id": room_id} for room_id in room_ids]
     entries = _validated_entries(raw)
+    for entry in entries:
+        if entry["kind"] == "area":
+            if include_smart_stop:
+                entry["smart_stop"] = entry.get("smart_stop") is True
+            else:
+                entry.pop("smart_stop", None)
     if [entry["room_id"] for entry in entries if entry["kind"] == "room"] != room_ids:
         raise ValueError("plan entries do not match its rooms")
     return entries
@@ -554,6 +666,7 @@ class PlanStopDecision:
     behavior: Literal["not_running", "immediate", "after_room"]
     estimated_progress: int | None = None
     threshold: int | None = None
+    target: RunTarget | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -656,6 +769,63 @@ def managed_stop_policy(value: object) -> tuple[bool, int]:
         bool(plan_setting(value, "finish_current_room")),
         bounded_stop_threshold(plan_setting(value, "finish_current_room_threshold")),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class ManagedStopPolicy:
+    """A run's immutable room thresholds and enabled custom areas.
+
+    An omitted target has Smart Stop off. Runs saved by older releases used
+    the same pair for every target and must keep that behavior after restart.
+    """
+
+    rooms: tuple[tuple[str, int], ...] = ()
+    areas: frozenset[str] = frozenset()
+    legacy: tuple[bool, int] | None = None
+
+    @classmethod
+    def from_plan(cls, plan: Mapping[str, Any]) -> ManagedStopPolicy:
+        settings = normalize_plan_smart_stop(plan)
+        return cls(
+            tuple(
+                sorted(
+                    (room["room_id"], room["smart_stop_threshold"])
+                    for room in settings.get("rooms", [])
+                    if room.get("smart_stop") is True
+                )
+            ),
+            frozenset(
+                entry["area_id"]
+                for entry in settings.get("entries", [])
+                if entry.get("kind") == "area" and entry.get("smart_stop") is True
+            ),
+        )
+
+    def for_target(self, target: RunTarget) -> tuple[bool, int | None]:
+        """Areas do not expose a progress estimate."""
+        if self.legacy is not None:
+            enabled, threshold = self.legacy
+            return enabled, threshold if target["kind"] == "room" else None
+        if target["kind"] == "area":
+            return target["id"] in self.areas, None
+        for room_id, threshold in self.rooms:
+            if room_id == target["id"]:
+                return True, threshold
+        return False, None
+
+    def stored(self) -> dict[str, Any]:
+        if self.legacy is not None:
+            enabled, threshold = self.legacy
+            return {
+                "finish_current_room": enabled,
+                "finish_current_room_threshold": threshold,
+            }
+        return {
+            "smart_stop_entries": {
+                "rooms": dict(self.rooms),
+                "areas": sorted(self.areas),
+            }
+        }
 
 
 def has_frozen_stop_policy(value: object) -> bool:

@@ -1,0 +1,254 @@
+"""Per-entry Smart Stop preferences stay within their saved plan."""
+
+from copy import deepcopy
+
+import probatio
+import pytest
+
+from custom_components.matic_robot.plan_model import plan_entries
+from custom_components.matic_robot.plan_views import _preview_steps
+from custom_components.matic_robot.plans import CleaningPlanManager
+from custom_components.matic_robot.service_schemas import SAVE_PLAN_SCHEMA
+from tests.plans.fakes import memory_manager
+
+
+def _room(*, smart_stop=None, threshold=None):
+    room = {
+        "room_id": "room-kitchen",
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+    }
+    if smart_stop is not None:
+        room["smart_stop"] = smart_stop
+    if threshold is not None:
+        room["smart_stop_threshold"] = threshold
+    return room
+
+
+def _area(*, smart_stop=None):
+    area = {
+        "kind": "area",
+        "area_id": "area-office",
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+    }
+    if smart_stop is not None:
+        area["smart_stop"] = smart_stop
+    return area
+
+
+def test_save_plan_schema_validates_per_entry_smart_stop_fields():
+    base = {
+        "entity_id": ["vacuum.test"],
+        "name": "Home",
+        "rooms": [{"room": "Kitchen"}],
+    }
+    parsed = SAVE_PLAN_SCHEMA(
+        {
+            **base,
+            "rooms": [
+                {"room": "Kitchen", "smart_stop": True, "smart_stop_threshold": 0},
+                {"area": "Office", "smart_stop": False},
+            ],
+            "finish_current_room": True,
+            "finish_current_room_threshold": 70,
+        }
+    )
+    assert parsed["rooms"][0]["smart_stop_threshold"] == 0
+    assert parsed["rooms"][1]["smart_stop"] is False
+
+    for invalid in (True, -1, 101):
+        with pytest.raises(probatio.Invalid):
+            SAVE_PLAN_SCHEMA(
+                {
+                    **base,
+                    "rooms": [{"room": "Kitchen", "smart_stop_threshold": invalid}],
+                }
+            )
+    with pytest.raises(probatio.Invalid):
+        SAVE_PLAN_SCHEMA(
+            {**base, "rooms": [{"area": "Office", "smart_stop_threshold": 70}]}
+        )
+
+
+def test_next_run_preview_projects_each_entries_smart_stop_settings():
+    steps = _preview_steps(
+        [
+            {
+                "kind": "room",
+                "room_id": "room-kitchen",
+                "name": "Kitchen",
+                "cleaning_mode": "vacuum",
+                "coverage_setting": "standard",
+                "cadence": {},
+            },
+            {
+                "kind": "area",
+                "area_id": "area-office",
+                "name": "Office",
+                "cleaning_mode": "vacuum",
+                "coverage_setting": "standard",
+            },
+        ],
+        {
+            "rooms": [_room(smart_stop=True, threshold=80)],
+            "entries": [_area(smart_stop=True)],
+        },
+    )
+
+    assert steps[0]["smart_stop"] is True
+    assert steps[0]["smart_stop_threshold"] == 80
+    assert steps[1]["smart_stop"] is True
+
+
+async def test_entry_settings_are_plan_local_and_survive_partial_replacement(hass):
+    manager = memory_manager(hass)
+    manager.repository.robot("serial")["areas"]["area-office"] = {"name": "Office"}
+
+    await manager.catalog.async_save_plan(
+        "serial",
+        "morning",
+        {
+            "name": "Morning",
+            "rooms": [_room(smart_stop=True, threshold=80)],
+            "entries": [
+                {"kind": "room", "room_id": "room-kitchen"},
+                _area(smart_stop=True),
+            ],
+        },
+    )
+    await manager.catalog.async_save_plan(
+        "serial",
+        "evening",
+        {
+            "name": "Evening",
+            "rooms": [_room()],
+            "entries": [{"kind": "room", "room_id": "room-kitchen"}, _area()],
+        },
+        select=False,
+    )
+
+    before_edit = deepcopy(manager.catalog.plan("serial", "morning"))
+    await manager.catalog.async_save_plan(
+        "serial",
+        "morning",
+        {
+            **before_edit,
+            "name": "Morning renamed",
+            "rooms": [
+                {
+                    "room_id": "room-kitchen",
+                    "cleaning_mode": "mop",
+                    "coverage_setting": "standard",
+                }
+            ],
+            "entries": [
+                {"kind": "room", "room_id": "room-kitchen"},
+                {
+                    "kind": "area",
+                    "area_id": "area-office",
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "standard",
+                },
+            ],
+        },
+    )
+
+    morning = manager.catalog.plan("serial", "morning")
+    evening = manager.catalog.plan("serial", "evening")
+    assert morning["rooms"][0]["smart_stop"] is True
+    assert morning["rooms"][0]["smart_stop_threshold"] == 80
+    assert plan_entries(morning, include_smart_stop=True)[1]["smart_stop"] is True
+    assert evening["rooms"][0]["smart_stop"] is False
+    assert evening["rooms"][0]["smart_stop_threshold"] == 50
+    assert plan_entries(evening, include_smart_stop=True)[1]["smart_stop"] is False
+
+
+async def test_smart_stop_settings_round_trip_through_plan_storage(hass):
+    manager = CleaningPlanManager(hass)
+    await manager.async_load()
+    manager.repository.robot("serial")["areas"]["area-office"] = {"name": "Office"}
+
+    await manager.catalog.async_save_plan(
+        "serial",
+        "morning",
+        {
+            "name": "Morning",
+            "rooms": [_room(smart_stop=True, threshold=80)],
+            "entries": [
+                {"kind": "room", "room_id": "room-kitchen"},
+                _area(smart_stop=True),
+            ],
+        },
+    )
+
+    reloaded = CleaningPlanManager(hass)
+    await reloaded.async_load()
+    saved = reloaded.catalog.plan("serial", "morning")
+    assert (
+        saved["rooms"][0]["smart_stop"],
+        saved["rooms"][0]["smart_stop_threshold"],
+    ) == (
+        True,
+        80,
+    )
+    assert plan_entries(saved, include_smart_stop=True)[1]["smart_stop"] is True
+
+
+async def test_legacy_plan_save_fields_fill_only_unspecified_entry_fields(hass):
+    manager = memory_manager(hass)
+    manager.repository.robot("serial")["areas"]["area-office"] = {"name": "Office"}
+
+    await manager.catalog.async_save_plan(
+        "serial",
+        "legacy",
+        {
+            "name": "Legacy",
+            "finish_current_room": True,
+            "finish_current_room_threshold": 65,
+            "rooms": [
+                _room(),
+                {
+                    **_room(),
+                    "room_id": "room-study",
+                    "smart_stop": False,
+                },
+            ],
+            "entries": [
+                {"kind": "room", "room_id": "room-kitchen"},
+                {"kind": "room", "room_id": "room-study"},
+                _area(),
+            ],
+        },
+    )
+
+    saved = manager.catalog.plan("serial", "legacy")
+    assert saved["rooms"][0]["smart_stop"] is True
+    assert saved["rooms"][0]["smart_stop_threshold"] == 65
+    assert saved["rooms"][1]["smart_stop"] is False
+    assert saved["rooms"][1]["smart_stop_threshold"] == 65
+    assert plan_entries(saved, include_smart_stop=True)[2]["smart_stop"] is True
+    assert "finish_current_room" not in saved
+    assert "finish_current_room_threshold" not in saved
+
+
+async def test_legacy_plan_defaults_and_partial_legacy_pair(hass):
+    manager = memory_manager(hass)
+    await manager.catalog.async_save_plan(
+        "serial", "legacy-off", {"name": "Off", "rooms": [_room()]}
+    )
+    await manager.catalog.async_save_plan(
+        "serial",
+        "legacy-threshold",
+        {
+            "name": "Threshold only",
+            "finish_current_room_threshold": 0,
+            "rooms": [_room()],
+        },
+        select=False,
+    )
+
+    default = manager.catalog.plan("serial", "legacy-off")["rooms"][0]
+    threshold = manager.catalog.plan("serial", "legacy-threshold")["rooms"][0]
+    assert (default["smart_stop"], default["smart_stop_threshold"]) == (False, 50)
+    assert (threshold["smart_stop"], threshold["smart_stop_threshold"]) == (False, 0)
