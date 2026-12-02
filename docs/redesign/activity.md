@@ -44,6 +44,12 @@ Photos from this clean  [▢][▢]
 - **Clean again** repeats this clean (`redo_last_clean` when it is the last
   one; otherwise the same rooms and settings with `matic_robot.clean`).
   "Clean the missed rooms" appears when rooms weren't reached. **panel**.
+- A Smart Stop ending names the room or custom area that finished, as in
+  "Smart Stop finished Kitchen, then docked." Older run records without a
+  target keep the existing room-only wording. On 2026-12-01, the owner decided
+  Smart Stop is set per room or custom area in each plan; the plan-level switch
+  goes away. This supersedes both earlier drafts recorded in
+  [PRO-229](https://linear.app/prospectore/issue/PRO-229/smart-stop-per-room-and-custom-area-in-each-plan).
 - The trail uses the run's stored trail and the existing Earlier and Later
   stepping, as a scrubber. **panel**.
 - "Photos from this clean" are photos taken between its start and end,

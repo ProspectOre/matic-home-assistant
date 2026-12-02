@@ -14,7 +14,12 @@ export async function openCustomAreas(root) {
 // Photos: the Activity root's Photos row.
 export async function openPhotos(root) {
   await spaceTab(root, "Activity").click();
-  await root.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
+  const timeline = root.getByRole("region", { name: "Activity timeline" });
+  await timeline.getByRole("button", { name: "Photos", exact: true }).click();
+  const tour = timeline.getByRole("button", { name: /^Photo tour/ }).first();
+  const open = timeline.getByRole("button", { name: "Open Photos", exact: true });
+  if (await tour.count()) await tour.click();
+  else await open.click();
 }
 
 // Map history: the Activity root's Saved maps row.

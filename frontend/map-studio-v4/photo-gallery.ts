@@ -54,6 +54,8 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _viewerError: { state: true },
     _starring: { state: true },
     _shown: { state: true },
+    _roomFilter: { state: true },
+    _starredOnly: { state: true },
     _linkMissing: { state: true },
   };
 
@@ -61,10 +63,14 @@ export class MaticPhotoGalleryV4 extends LitElement {
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ms-space-2); }
+.filters label { display: grid; flex: 1 1 9rem; gap: var(--ms-space-1); }
+.filters select, .filters button { min-block-size: 2.75rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
-.shot { display: block; inline-size: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; cursor: pointer; }
+.shot { position: relative; display: grid; align-content: start; inline-size: 100%; min-block-size: 2.75rem; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; color: inherit; text-align: start; cursor: pointer; }
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
-.shot img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.shot img { display: block; inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.caption { display: block; padding: var(--ms-space-1); font: var(--ms-t-meta); overflow-wrap: anywhere; }
 .viewer { inset: 0; inline-size: 100vw; max-inline-size: none; block-size: 100dvh; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; border-radius: 0; background: rgb(0 0 0 / 0.94); color: #fff; touch-action: pan-y; }
 .viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--ms-space-2); }
 /* Light controls on the dark viewer; the shared ones are drawn for the panel's surface. */
@@ -78,7 +84,6 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--ms-space-2); min-block-size: 0; }
 .pair figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--ms-space-1); margin: 0; min-block-size: 0; }
 .pair figcaption { font: var(--ms-t-meta); text-align: center; }
-.shot { position: relative; }
 .shot .ms-chip { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); }
 @starting-style { .viewer { translate: 0; } }
 .viewer::backdrop { background: rgb(0 0 0 / 0.6); }
@@ -111,6 +116,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   _starring = false;
   /** How many of the newest photos the grid shows. */
   _shown = PAGE;
+  _roomFilter: string | null = null;
+  _starredOnly = false;
   /** A link named a photo the library no longer holds. */
   _linkMissing = false;
   #controller: AbortController | null = null;
@@ -177,7 +184,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._gallery = gallery;
       this._load = "ready";
       this.emit({ type: "show-photo-marks", marks: photoMarks(gallery) });
-      const previews = this.#readPreviews(0);
+      const previews = this.#readPreviews(this.#photos().slice(0, PAGE));
       void this.#openLinked(true);
       await previews;
     } catch {
@@ -186,11 +193,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   /** Reads the previews of one page of photos, a few at a time; a failed one leaves its tile blank. */
-  async #readPreviews(from: number): Promise<void> {
+  async #readPreviews(photos: readonly GalleryPhoto[]): Promise<void> {
     const { backend } = this;
     const signal = this.#controller?.signal;
     if (!backend || !signal) return;
-    const queue = this.#photos().slice(from, from + PAGE);
+    const queue = photos.filter((photo) => !(photo.id in this._previews));
     const reader = async (): Promise<void> => {
       for (let photo = queue.shift(); photo && !signal.aborted; photo = queue.shift()) {
         const blob = await backend.photo(photo.previewUrl, signal).catch(() => null);
@@ -203,7 +210,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   async #more(): Promise<void> {
     const from = this._shown;
     this._shown += PAGE;
-    void this.#readPreviews(from);
+    void this.#readPreviews(this.#filteredPhotos().slice(from, this._shown));
     // The last page removes the button; keep focus on the first photo it added.
     if (this.#photos().length > this._shown) return;
     await this.updateComplete;
@@ -224,11 +231,28 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     return this.#timeline;
   }
 
+  #filteredPhotos(): readonly GalleryPhoto[] {
+    return this.#photos().filter((photo) => (!this._roomFilter || photo.area === this._roomFilter)
+      && (!this._starredOnly || photo.starred));
+  }
+
+  #roomOptions(): readonly string[] {
+    return [...new Set(this.#photos().flatMap((photo) => photo.area ? [photo.area] : []))]
+      .sort((left, right) => left.localeCompare(right, this.dates?.language || "en", { sensitivity: "base" }));
+  }
+
+  #filterChanged(room: string | null, starred: boolean): void {
+    this._roomFilter = room;
+    this._starredOnly = starred;
+    this._shown = PAGE;
+    void this.#readPreviews(this.#filteredPhotos().slice(0, PAGE));
+  }
+
   /** The newest `_shown` photos, in runs of consecutive photos from one album. */
   #sections(): readonly { album: PhotoAlbum; photos: GalleryPhoto[] }[] {
     const albumOf = new Map(this._gallery?.albums.flatMap((album) => album.photos.map((photo) => [photo.id, album] as const)));
     const sections: { album: PhotoAlbum; photos: GalleryPhoto[] }[] = [];
-    for (const photo of this.#photos().slice(0, this._shown)) {
+    for (const photo of this.#filteredPhotos().slice(0, this._shown)) {
       const album = albumOf.get(photo.id)!;
       const last = sections.at(-1);
       if (last?.album === album) last.photos.push(photo);
@@ -246,6 +270,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   async #openLinked(fresh = false): Promise<void> {
     const link = photoLink();
     if (!link || link.entryId !== this.entryId || !this._gallery) return;
+    this._roomFilter = null;
+    this._starredOnly = false;
     const photos = this.#photos();
     const index = photos.findIndex((photo) => photo.id === link.photoId);
     if (index < 0 && !fresh) return this.#read();
@@ -254,7 +280,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     if (index < 0) return;
     for (let from = this._shown; from <= index; from += PAGE) {
       this._shown = from + PAGE;
-      void this.#readPreviews(from);
+      void this.#readPreviews(photos.slice(from, this._shown));
     }
     void this.#show(photos[index]!);
     await this.updateComplete;
@@ -382,6 +408,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           ? this.#t("v4_photos_starred_caption", "{caption}, starred", { caption: this.#caption(photo) }) : this.#caption(photo)}
           @click=${(event: Event) => void this.#show(photo, event.currentTarget as HTMLElement)}>
           ${this._previews[photo.id] ? html`<img src=${this._previews[photo.id]} alt="">` : nothing}
+          <span class="caption">${this.#caption(photo)}</span>
           ${photo.starred ? html`<span class="ms-chip" aria-hidden="true">★</span>` : nothing}
         </button></li>`)}</ul>
     </section>`;
@@ -452,11 +479,25 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         <button class="ms-btn" type="button" @click=${() => void this.#read()}>${this.#t("v4_retry", "Try again")}</button></div>`;
     }
     const { albums, viewpoints } = this._gallery;
+    const photos = this.#filteredPhotos();
+    const rooms = this.#roomOptions();
     return html`<div class="stack">
       ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}
-      ${albums.length ? this.#sections().map(({ album, photos }) => this.#album(album, photos))
-        : html`<p class="ms-meta">${this.#t("v4_photos_empty", "No photos yet. Press Take photo, or run a photo tour from an automation.")}</p>`}
-      ${this.#photos().length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
+      ${this.#photos().length ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
+        ${rooms.length ? html`<label>${this.#t("v4_photos_filter_room", "Room or viewpoint")}
+          <select class="ms-select" .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
+            <option value="">${this.#t("v4_photos_all_rooms", "All rooms and viewpoints")}</option>
+            ${rooms.map((room) => html`<option dir="auto" value=${room}>${room}</option>`)}
+          </select>
+        </label>` : nothing}
+        <button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(this._starredOnly)}
+          @click=${() => this.#filterChanged(this._roomFilter, !this._starredOnly)}>${this.#t("v4_photos_filter_starred", "Starred only")}</button>
+      </div>` : nothing}
+      ${this.#sections().map(({ album, photos: sectionPhotos }) => this.#album(album, sectionPhotos))}
+      ${!photos.length ? html`<p class="ms-meta">${albums.length
+        ? this.#t("v4_photos_no_matches", "No photos match these filters.")
+        : this.#t("v4_photos_empty", "No photos yet. Press Take photo, or run a photo tour from an automation.")}</p>` : nothing}
+      ${photos.length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
       <matic-viewpoint-editor-v4 .backend=${this.backend} .entryId=${this.entryId} .localize=${this.localize} .dates=${this.dates}
         .emit=${this.emit} .viewpoints=${viewpoints} .marks=${this.marks} @viewpoints-changed=${this.#viewpointsChanged}></matic-viewpoint-editor-v4>
       ${this._open ? this.#viewer(this._open) : nothing}

@@ -9,8 +9,8 @@ import { openPhotos as openPhotosRow } from "./map_studio_v4_space_nav.mjs";
 // swipe, and a read that fetches nothing but this robot's photo routes.
 
 const ROUTE = "/api/matic_robot/photo/synthetic-entry";
-const shot = (id, capturedAt, { area = "Kitchen", source = "home_assistant" } = {}) => ({
-  photo_id: id, captured_at: capturedAt, source, starred: false, area,
+const shot = (id, capturedAt, { area = "Kitchen", source = "home_assistant", starred = false } = {}) => ({
+  photo_id: id, captured_at: capturedAt, source, starred, area,
   pose: { x: 1, y: 2, heading: 0.5, mission_id: 7 },
   url: `${ROUTE}/${id}`, preview_url: `${ROUTE}/preview/${id}`,
 });
@@ -23,7 +23,7 @@ const GALLERY = {
     { viewpoint_id: "v2", name: "Landing", mission_id: 8, x: 0, y: 0, heading: 0, room_id: "r9" },
   ],
   albums: [
-    { album: "tour-2", photos: [shot("p3", "2026-11-19T18:02:00+00:00", { area: "Hall" }), shot("p2", "2026-11-19T18:00:00+00:00")] },
+    { album: "tour-2", photos: [shot("p3", "2026-11-19T18:02:00+00:00", { area: "Hall" }), shot("p2", "2026-11-19T18:00:00+00:00", { starred: true })] },
     { album: "manual", photos: [shot("p1", "2026-11-18T09:00:00+00:00", { area: null, source: "matic_app" })] },
   ],
 };
@@ -60,6 +60,7 @@ test("Photos lists albums newest first and the viewer steps through every photo"
     mapSessionKey: "a".repeat(64), viewpoints: [{ id: "v1", name: "Back door", x: 1, y: 2, heading: 0.5 }], draft: null,
   });
   await expect(gallery.locator(".shot img")).toHaveCount(3);
+  await expect(gallery.locator(".caption")).toHaveText([/^Hall · /, /^Kitchen · /, /^From the Matic app · /]);
   expect((await photoReads(page)).sort()).toEqual([`${ROUTE}/preview/p1`, `${ROUTE}/preview/p2`, `${ROUTE}/preview/p3`]);
 
   const shots = gallery.locator(".shot");
@@ -89,6 +90,27 @@ test("Photos lists albums newest first and the viewer steps through every photo"
   await expect(shots.nth(0)).toBeFocused();
   const reads = (await photoReads(page)).filter((path) => !path.includes("/preview/"));
   expect(reads).toEqual([`${ROUTE}/p3`, `${ROUTE}/p2`, `${ROUTE}/p1`, `${ROUTE}/p2`]);
+});
+
+test("the photo grid filters by room and star without losing captions", async ({ page }) => {
+  const panel = await mountPanel(page, GALLERY);
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  const shots = gallery.locator(".shot");
+  const room = gallery.getByLabel("Room or viewpoint");
+  await room.selectOption("Kitchen");
+  await expect(shots).toHaveCount(1);
+  await expect(gallery.locator(".caption")).toHaveText(/^Kitchen · /);
+  await gallery.getByRole("button", { name: "Starred only" }).click();
+  await expect(shots).toHaveCount(1);
+  await expect(shots.first()).toHaveAccessibleName(/^Kitchen · .*starred$/);
+  await room.selectOption("Hall");
+  await expect(shots).toHaveCount(0);
+  await expect(gallery.getByText("No photos match these filters.")).toBeVisible();
+  await gallery.getByRole("button", { name: "Starred only" }).click();
+  await expect(shots).toHaveCount(1);
+  await room.selectOption("");
+  await expect(shots).toHaveCount(3);
 });
 
 test("on a phone the viewer fills the screen and a swipe turns the photo", async ({ page }) => {
