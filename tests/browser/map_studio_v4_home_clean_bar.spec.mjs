@@ -325,7 +325,7 @@ test("Clean everything from the packaged panel with nothing pinned", async ({ pa
     .toEqual(["clean_room_sequence"]);
   const [[preview], [clean]] = await page.evaluate(() => [window.__panelFixture.roomPreviews, window.__panelFixture.serviceCalls]);
   const sent = rooms.map((room) => ({ room, ...WIRE.plans.cleaning_defaults }));
-  expect(preview.rooms).toEqual(sent);
+  expect(preview.entries).toEqual(sent.map((room) => ({ ...room, smart_stop: false, smart_stop_threshold: 50 })));
   expect(clean.data.rooms).toEqual(sent);
   expect(clean.data).toMatchObject({ return_to_base: true, use_room_schedule: true });
 });
