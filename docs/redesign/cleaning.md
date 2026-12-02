@@ -11,13 +11,13 @@ Three ways to start, in one row under the Now bar:
 
 | Button | Does | Tag |
 | --- | --- | --- |
-| **Clean everything** | Cleans every room with the robot's defaults. Calls `matic_robot.clean` without rooms. | panel |
+| **Clean everything** | Previews and cleans the rooms on the current floor with the same settings as Choose rooms. Room schedules and daily limits apply. | panel |
 | **Choose rooms** | Switches the map to 2D room colors and starts a selection. | panel |
-| **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Hidden when the robot has no finished clean. | panel |
+| **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Names the latest ended clean with a robot record. Hidden until one is available. | panel |
 
 Shortcuts sit under it as tiles (a plan or custom area with one Run button
 each; Run starts it at once). Then one line for the next scheduled run from
-`calendar.matic_native_schedules` ("Robot schedule · Tue 9:00 · 4 rooms") and
+`calendar.matic_native_schedules` ("Robot schedule · Tue 9:00 · Weekday clean") and
 one for the last clean's result ("Last clean · 7 of 8 rooms · stopped: low
 battery"), which opens its run in Activity. Both are **panel** reads.
 
@@ -63,7 +63,7 @@ Cleaned yesterday · Mop due
 ```
 
 Clean uses the room's own setting; Go to room drives there without cleaning.
-Photos and Activity open Activity filtered to that room. Last cleaned and due
+Slice 6 adds Photos and Activity, each opening Activity filtered to that room. Last cleaned and due
 come from run history and the plan preview (**panel**; the per-room "last
 cleaned" field is already computed for the disabled per-room sensors, so a
 panel read may need a **backend** field).

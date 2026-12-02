@@ -10,7 +10,8 @@ Picture Entity card.
 
 Three tabs, under the [Now bar](#now-bar) or at the foot of a raised phone
 sheet, hold the panel. **Home** has **Clean everything**, **Choose rooms**
-and your shortcuts, **Plans** your plans and **Custom areas**, and **Activity** holds **Photos**,
+and **Repeat** when the robot has a finished clean it can repeat. Below your shortcuts,
+Home shows the next robot schedule and last finished clean. Tap the clean for details. **Plans** holds your plans and **Custom areas**; **Activity** holds **Photos**,
 **Saved maps** and past [cleans](#activity). Each tab opens where you left it,
 and **Back** names the screen it returns to.
 
@@ -21,9 +22,7 @@ details for support. Robots sharing a name add their area, device or entity ID.
 ## Move around
 
 Choose **3D** for the photographic map or **2D** for a top-down view, which
-can show the photo or room colors. Room colors never give two neighbouring
-rooms the same color, and the colors stay apart for the common kinds of color
-blindness; rooms that don't touch can share one, so the names tell them apart.
+can show the photo or room colors. Neighbouring rooms use distinct colors. Names identify rooms that share a color.
 
 | Input | Move | Zoom | Turn or tilt |
 | --- | --- | --- | --- |
@@ -34,7 +33,7 @@ A two-finger gesture keeps doing what it started until you lift your fingers.
 **Map zoom** takes 100 to 1000% or a preset, and **Fit map** recenters the
 floor. The **?** on the map lists the mouse, touch or keyboard controls for the
 input you're using, plus the drawing controls while you draw. Click a room on
-either view to select it; the map and the room list stay in step.
+either view for its card. While choosing rooms, a tap toggles the room in your clean.
 
 In a home with more than one mapped floor, the floor menu on the map lists them
 and the live map follows the robot to the floor it is on. If the map doesn't
@@ -77,8 +76,8 @@ The card's actions match what the robot is doing:
 - **Robot**: its status and **Follow the robot**. Pause, Resume and Stop are
   in the Now bar.
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
-  while **Carpet and vents** is on, and **Choose for a clean** while a clean
-  can start.
+  while **Carpet and vents** is on. Choose **Clean** to clean the room or
+  **Go to room** to send the robot there.
 - **Zone**: its kind, size and the rooms it lies in.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step

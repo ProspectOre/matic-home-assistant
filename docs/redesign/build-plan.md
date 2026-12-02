@@ -41,6 +41,10 @@ can start at once except for its deep links.
 
 Browser tests assert these counts so they can't regress.
 
+Slice 3 uses the managed room sequence for Clean everything. Repeat uses the
+latest ended clean with a robot record. The schedule row shows its name.
+Room Photos and Activity actions arrive with the room filters in slice 6.
+
 ## Bytes
 
 The startup graph is 98,122 of 98,304 gzip bytes (`node

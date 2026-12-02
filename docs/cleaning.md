@@ -97,8 +97,8 @@ and saved maps.
 
 On **Home**, **Clean everything** cleans every room on the robot's floor with
 your **Cleaning settings**, room schedules and daily limits, then docks;
-**Choose rooms** cleans the rooms you tick. **Cleaning settings** picks vacuum,
-mop or both and the vacuum coverage; **Settings for {room}** changes one room,
+**Repeat** starts the clean named on the button. **Choose rooms** lets you select rooms
+on the map or in the list. Tap the settings row to choose vacuum, mop or both; **Set per room** changes one room,
 including its [daily clean limit](room-schedules.md#daily-clean-limit). Coverage is **Quick**, **Optimal** or
 **Heavy duty** and doesn't change mopping; the robot's **Double-pass mopping**
 adds a mop pass. When a room's schedule has work due, **Use room schedules**
