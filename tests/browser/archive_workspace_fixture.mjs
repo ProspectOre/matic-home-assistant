@@ -36,7 +36,7 @@ export async function mountArchive(page, { detail = false } = {}) {
     history.floors = [history.floors[0]];
     history.floors[0].snapshots = rows.map((row) => ({ id: row.id, createdAt: row.created_at, revision: row.revision,
       pointCount: row.point_count, sceneUrl: row.scene_url }));
-    const control = { capture: null, captureError: null, pendingCapture: null, deny: false, failReadback: false, ambiguousDelete: false, deleteApplied: false,
+    const control = { capture: null, captureError: null, pendingCapture: null, deny: false, failReadback: false, missingCaptureCatalog: false, ambiguousDelete: false, deleteApplied: false,
       capacityBlocked: false, capturePaused: false, generation: 7, acknowledged: false, exportGate: null,
       calls: [], sceneReads: [], events: [], downloads: [], urls: [] };
     const backend = {
@@ -61,7 +61,7 @@ export async function mountArchive(page, { detail = false } = {}) {
               pointCount: row.point_count, sceneUrl: row.scene_url });
             control.generation += 1;
           }
-          return result;
+          return control.missingCaptureCatalog ? result : { ...result, catalog: wireCatalog() };
         }
         if (operation === "export") return new Promise((resolve) => { control.exportGate = resolve; });
         if (control.deny) throw Object.assign(new Error("denied"), { status: 403 });

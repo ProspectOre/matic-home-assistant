@@ -100,12 +100,6 @@ export interface HistorySnapshot extends HistoryMetadata {
   readonly scene_url: string;
 }
 
-/** The exact retained map returned after an explicit capture commits. */
-export interface HistoryCaptureResponse {
-  readonly snapshot: HistorySnapshot;
-  readonly created: boolean;
-}
-
 /** The live floor has no ordinal; a saved floor has no live flag. */
 export interface HistoryFloor {
   readonly id: string;
@@ -303,6 +297,13 @@ export interface HistoryManagement {
   readonly capacity_blocked: boolean;
   readonly usage: HistoryUsage;
   readonly records: readonly HistoryRecord[];
+}
+
+/** The exact retained map returned after an explicit capture commits. */
+export interface HistoryCaptureResponse {
+  readonly snapshot: HistorySnapshot;
+  readonly created: boolean;
+  readonly catalog?: HistoryManagement;
 }
 
 /** A change to saved maps; the view also takes `trash` and `delete_all`. */
