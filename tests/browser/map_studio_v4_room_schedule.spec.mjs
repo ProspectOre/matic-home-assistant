@@ -159,7 +159,7 @@ test.describe("room schedule model", () => {
       const left = m.scheduleModel(t, "en", input({ ...shared, scope: "plan" }, room(shared), g({ nextMopIn: 2 }), catalogRoom));
       return [model.sharedHint, model.joinPending, model.participating, model.explanation,
         m.withInterval(input(shared, room(shared), undefined, catalogRoom), "mop", 4)?.mopEveryN, left.explanation, left.mop.status];`);
-    expect(result).toEqual([false, false, true, "Changes apply to every plan using Kitchen's smart cleaning settings.", 4,
+    expect(result).toEqual([false, false, true, "Changes apply to every plan using Kitchen's room schedule.", 4,
       "Saving starts new progress for this plan only, and other plans keep the shared schedule.", null]);
   });
 
@@ -797,7 +797,7 @@ test.describe("next clean, Advanced and joining", () => {
     const gallery = await loadGallery(page, { scenario: "plan-schedule-available" });
     await patchState(page, `({ ...s, resources: { ...s.resources, plans: { ...s.resources.plans, value: { ...s.resources.plans.value, rooms: s.resources.plans.value.rooms.map(r => r.roomId !== "room-c" ? r : { ...r, sharedCadence: { ...r.sharedCadence, mopEveryN: 1 } }) } } } })`);
     const schedule = gallery.getByRole("group", { name: "Room schedule for Office" });
-    await expect(schedule.getByText(/New smart cleaning stays in this plan/)).toBeVisible();
+    await expect(schedule.getByText("Office's shared setting mops every clean. New room schedules stay in this plan; use Advanced to join the existing setting.", { exact: true })).toBeVisible();
     await schedule.getByText("Advanced", { exact: true }).click();
     await expect(schedule.getByRole("radio", { name: "In this plan only" })).toBeChecked();
     await expect(schedule.getByRole("radio", { name: "Across all plans (recommended)" })).not.toBeChecked();
@@ -822,7 +822,7 @@ test.describe("next clean, Advanced and joining", () => {
   test("the next-clean switch brings work forward and its label names it", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
-    await expect(schedule.getByText("Changes apply to every plan using Kitchen's smart cleaning settings.", { exact: true })).toBeVisible();
+    await expect(schedule.getByText("Changes apply to every plan using Kitchen's room schedule.", { exact: true })).toBeVisible();
     const next = schedule.getByRole("switch", { name: "Mop on the next clean" });
     await expect(next).toHaveAccessibleDescription("Do it once on the next clean, then resume the usual pattern.");
     await expect(next).toHaveAttribute("aria-checked", "false");

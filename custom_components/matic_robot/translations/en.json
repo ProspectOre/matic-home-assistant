@@ -2219,7 +2219,7 @@
     },
     "plan_room_missing": {
       "title": "{name}: plans need room updates",
-      "description": "These plans skip rooms a map edit removed or gave new IDs. Open each linked plan in Matic Map, choose Edit, move a room to its replacement or remove it, then save; this Repair clears when every plan uses current rooms."
+      "description": "These plans skip rooms a map edit removed or gave new IDs: {plans}. Open each linked plan in Matic Map, choose Edit, move a room to its replacement or remove it, then save; this Repair clears when every plan uses current rooms."
     },
     "custom_area_map_changed": {
       "title": "{name}: areas need review",
