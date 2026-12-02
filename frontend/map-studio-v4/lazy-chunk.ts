@@ -25,6 +25,7 @@ export class LazyChunk<T> implements ReactiveController {
   value: T | undefined;
   readonly #host: ReactiveControllerHost;
   readonly #load: () => Promise<T>;
+  #request: Promise<T | undefined> | undefined;
   #expire: (() => void) | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -35,8 +36,11 @@ export class LazyChunk<T> implements ReactiveController {
   }
 
   /** Starts the load once. */
-  request(): void {
-    if (this.status === "idle") void this.#start();
+  request(): Promise<T | undefined> {
+    if (this.status === "ready") return Promise.resolve(this.value);
+    if (this.status === "failed") return Promise.resolve(undefined);
+    if (!this.#request) this.#request = this.#start();
+    return this.#request;
   }
 
   hostConnected(): void {
@@ -53,7 +57,7 @@ export class LazyChunk<T> implements ReactiveController {
     this.#timer = setTimeout(() => this.#expire?.(), CHUNK_TIMEOUT_MS);
   }
 
-  async #start(): Promise<void> {
+  async #start(): Promise<T | undefined> {
     this.status = "loading";
     this.#arm();
     try {
@@ -62,11 +66,14 @@ export class LazyChunk<T> implements ReactiveController {
         new Promise<never>((_, reject) => { this.#expire = reject; }),
       ]);
       this.status = "ready";
+      return this.value;
     } catch {
       this.status = "failed";
+      return undefined;
+    } finally {
+      clearTimeout(this.#timer);
+      this.#host.requestUpdate();
     }
-    clearTimeout(this.#timer);
-    this.#host.requestUpdate();
   }
 }
 

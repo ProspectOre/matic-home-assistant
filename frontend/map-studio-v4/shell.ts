@@ -73,6 +73,7 @@ export class MaticMapShellV4 extends LitElement {
     localize: { attribute: false },
     dates: { attribute: false },
     scheme: { attribute: false },
+    roomSelectionStatus: { attribute: false },
     _helpOpen: { state: true },
     _polite: { state: true },
     _alert: { state: true },
@@ -86,6 +87,7 @@ export class MaticMapShellV4 extends LitElement {
   localize?: Localize;
   /** How the panel shows timestamps; set by the panel, not part of the snapshot. */
   dates?: DateFormat;
+  roomSelectionStatus: ChunkStatus = "idle";
   /**
    * The light or dark scheme the panel picked from Home Assistant ("" for the
    * device's). It changes no document attribute or media query, so watchTheme
@@ -101,6 +103,7 @@ export class MaticMapShellV4 extends LitElement {
       dispatchAction: this.#dispatchAction, openWorkflow: (workflow) => this.#workflow(workflow),
       openRobot: this.#openRobot, requestUpdate: () => this.requestUpdate(), updateComplete: () => this.updateComplete,
       focusPanel: () => this.#focusPanel(), renderRoot: () => this.renderRoot as ShadowRoot, setPinRun: (id) => { this.#pinRun = id; },
+      roomSelectionStatus: () => this.roomSelectionStatus, retryRoomSelection: (event) => this.#retry(event, "rooms"),
     });
     new RovingFocusController(this, {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
@@ -183,6 +186,7 @@ export class MaticMapShellV4 extends LitElement {
   #workspaceLauncher: HTMLElement | null = null;
   // What Discard goes on to: the intent that asked, or Try again's reload.
   #pendingNavigation: WorkspaceIntent | "reload" | null = null;
+  #reloadWorkflow: Workflow | null = null;
   // The save Discard changes? started; only that save's own answer settles it.
   #dialogSave: object | null = null;
   // Where a saved dialog goes once the dialog has closed: two dismissals in
@@ -658,9 +662,11 @@ export class MaticMapShellV4 extends LitElement {
 
   // Every Try again (chunkStatus) reloads the page, which loses a dirty
   // draft, so it asks first, as every other way out of the workflow does.
-  readonly #retry = (event: Event): void => {
+  readonly #retry = (event: Event, resumeWorkflow = this.state.workflow): void => {
+    this.#reloadWorkflow = resumeWorkflow;
     if (!needsDraftConfirmation(this.state, { type: "open-workflow", workflow: "none" })) {
-      reloadInto(this.state.workflow);
+      this.#reloadWorkflow = null;
+      reloadInto(resumeWorkflow);
       return;
     }
     this.#dialogLauncher = event.currentTarget as HTMLElement;
@@ -703,7 +709,9 @@ export class MaticMapShellV4 extends LitElement {
     const pending = this.#pendingNavigation;
     this.#pendingNavigation = null;
     if (pending === "reload") {
-      reloadInto(this.state.workflow);
+      const workflow = this.#reloadWorkflow ?? this.state.workflow;
+      this.#reloadWorkflow = null;
+      reloadInto(workflow);
       return;
     }
     // A plan chosen while an area is drawn (a link) discards the area as leaving it would.

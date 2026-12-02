@@ -12,6 +12,7 @@ import type {
   WorkspaceAction,
   WorkspaceIntent,
   WorkspaceState,
+  Workflow,
 } from "./contracts";
 import { isWorkspaceIntent } from "./contracts";
 import { PANEL_TAG, SHELL_TAG } from "./element-tags";
@@ -20,7 +21,7 @@ import { MaticBackend } from "./backend";
 import { EffectController } from "./effects";
 import { LayerHistoryController, LINK_HASH } from "./layer-history";
 import { LayerRestore, rememberLayer } from "./layer-choices";
-import { takeResume } from "./lazy-chunk";
+import { LazyChunk, takeResume, type ChunkStatus } from "./lazy-chunk";
 import type { PhotoLinkOpener } from "./photo-link";
 import { POSE_MOTION_EVENT, type PoseMotionRequest } from "./map-canvas";
 import type { PoseMotion } from "./pose-motion";
@@ -30,6 +31,14 @@ import { initialWorkspaceState, WorkspaceStore } from "./state";
 import { editViewpoint, placeViewpoint } from "./viewpoint-draft";
 
 const shellTag = unsafeStatic(SHELL_TAG);
+type RoomSelectionModule = typeof import("./room-selection");
+type RoomSelectionContext = Readonly<{
+  workflow: Workflow;
+  revision: number;
+  generation: number;
+  entryId: string | null;
+  effects: EffectController | null;
+}>;
 
 // Home Assistant never loads an integration's `common` translations for a
 // custom panel, so the panel asks once per connection and language. A rejected
@@ -74,8 +83,9 @@ class MaticMapPanelV4 extends LitElement {
 
   readonly #adapter = new HassAdapter();
   readonly #store = new WorkspaceStore(this._workspace);
-  #roomSelection: typeof import("./room-selection") | null = null;
-  #roomSelectionLoad?: Promise<typeof import("./room-selection")>;
+  readonly #roomSelection = new LazyChunk(this, () => import("./room-selection"));
+  #roomSelectionStatus: ChunkStatus = "idle";
+  #observedNavigationRevision = this.#store.navigationRevision;
   #projection: HassProjection | null = null;
   #unsubscribe: (() => void) | null = null;
   #backend: MaticBackend | null = null;
@@ -186,6 +196,10 @@ class MaticMapPanelV4 extends LitElement {
     this.#fitViewport();
     this.#requestCommonTranslations();
     this.#unsubscribe = this.#store.subscribe((state) => {
+      if (this.#observedNavigationRevision !== this.#store.navigationRevision) {
+        this.#observedNavigationRevision = this.#store.navigationRevision;
+        this.#setRoomSelectionStatus("idle");
+      }
       this._workspace = state;
       if (state.optionalUiReady) this.#loadOptional();
       if (state.selection.entryId !== this.#projection?.entryKey) {
@@ -209,6 +223,7 @@ class MaticMapPanelV4 extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#setRoomSelectionStatus("idle");
     this.#stopViewport?.();
     this.#stopViewport = null;
     // A detached panel drops its waiting retry and the failed pair with it, so
@@ -330,20 +345,31 @@ class MaticMapPanelV4 extends LitElement {
     }
     if (intent.type === "open-workflow" && intent.workflow !== "none") {
       if (intent.workflow === "rooms") {
-        void this.#loadRoomSelection().then(() => this.#effects?.openWorkflow(intent.workflow));
+        const context = this.#roomSelectionContext();
+        this.#withRoomSelection(context, () => context.effects?.openWorkflow(intent.workflow));
       } else {
         void this.#effects?.openWorkflow(intent.workflow);
       }
       return;
     }
     if (intent.type === "toggle-room" && this.#store.value.workflow === "rooms") {
-      if (this.#roomSelection) this.#roomSelection.toggleRoom(this.#store, intent.roomId);
-      else void this.#loadRoomSelection().then(({ toggleRoom }) => toggleRoom(this.#store, intent.roomId));
+      const context = this.#roomSelectionContext();
+      if (this.#roomSelection.value) {
+        if (this.#roomSelectionCurrent(context)) this.#roomSelection.value.toggleRoom(this.#store, intent.roomId);
+      } else this.#withRoomSelection(context, (module) => {
+        if (this.#store.value.workflow === "rooms") module.toggleRoom(this.#store, intent.roomId);
+      });
       return;
     }
     if (intent.type === "select-all-rooms") {
-      if (this.#roomSelection) this.#roomSelection.selectAllRooms(this.#store);
-      else void this.#loadRoomSelection().then(({ selectAllRooms }) => selectAllRooms(this.#store));
+      const context = this.#roomSelectionContext();
+      if (this.#roomSelection.value) {
+        if (this.#roomSelectionCurrent(context) && this.#store.value.workflow === "rooms") {
+          this.#roomSelection.value.selectAllRooms(this.#store);
+        }
+      } else this.#withRoomSelection(context, (module) => {
+        if (this.#store.value.workflow === "rooms") module.selectAllRooms(this.#store);
+      });
       return;
     }
     if (intent.type === "clean-inspected-room" || intent.type === "go-to-inspected-room") {
@@ -448,10 +474,44 @@ class MaticMapPanelV4 extends LitElement {
     this.#store.dispatch(intent);
   };
 
-  #loadRoomSelection(): Promise<typeof import("./room-selection")> {
-    return this.#roomSelectionLoad ??= import("./room-selection").then((module) => {
-      this.#roomSelection = module;
-      return module;
+  #roomSelectionContext(): RoomSelectionContext {
+    const state = this.#store.value;
+    return {
+      workflow: state.workflow,
+      revision: this.#store.navigationRevision,
+      generation: state.generation,
+      entryId: state.selection.entryId,
+      effects: this.#effects,
+    };
+  }
+
+  #roomSelectionCurrent(context: RoomSelectionContext): boolean {
+    const state = this.#store.value;
+    return this.isConnected && context.effects !== null && this.#effects === context.effects
+      && context.revision === this.#store.navigationRevision && context.workflow === state.workflow
+      && context.generation === state.generation && context.entryId === state.selection.entryId;
+  }
+
+  #setRoomSelectionStatus(status: ChunkStatus): void {
+    if (this.#roomSelectionStatus === status) return;
+    this.#roomSelectionStatus = status;
+    this.requestUpdate();
+  }
+
+  async #loadRoomSelection(context: RoomSelectionContext): Promise<RoomSelectionModule | null> {
+    if (!this.#roomSelectionCurrent(context)) return null;
+    this.#setRoomSelectionStatus(this.#roomSelection.status === "failed" ? "failed" : "loading");
+    const module = await this.#roomSelection.request();
+    if (!this.#roomSelectionCurrent(context)) return null;
+    this.#setRoomSelectionStatus(module ? "ready" : "failed");
+    return module ?? null;
+  }
+
+  #withRoomSelection(context: RoomSelectionContext, action: (module: RoomSelectionModule) => void | Promise<void>): void {
+    void this.#loadRoomSelection(context).then(async (module) => {
+      if (module && this.#roomSelectionCurrent(context)) await action(module);
+    }).catch(() => {
+      if (this.#roomSelectionCurrent(context)) this.#setRoomSelectionStatus("failed");
     });
   }
 
@@ -490,6 +550,7 @@ class MaticMapPanelV4 extends LitElement {
         .localize=${this.hass?.localize}
         .dates=${this.#projection?.dates}
         .scheme=${this.#scheme}
+        .roomSelectionStatus=${this.#roomSelectionStatus}
         @matic-workspace-intent=${this.#intent}
         @matic-workspace-action=${this.#action}
       ></${shellTag}>

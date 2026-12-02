@@ -1,6 +1,6 @@
 import { html, nothing } from "lit";
 import type { HomePin, Localize, DateFormat, NoticePlaceholders, WorkspaceState, Workflow, WorkspaceIntent } from "./contracts";
-import type { LazyChunk } from "./lazy-chunk";
+import type { ChunkStatus, LazyChunk } from "./lazy-chunk";
 import { chunkStatus } from "./lazy-chunk";
 import type { QueueChangeAction, AcknowledgeQueueUncertainAction, ResetCadenceAction, DeleteSharedCadenceAction } from "./contracts";
 import { homeOffersRooms, renderHomeRoot } from "./home-root";
@@ -15,6 +15,8 @@ export interface ShellHomeSurfaceHost {
   readonly home: LazyChunk<typeof import("./home-space")>;
   readonly extras: LazyChunk<typeof import("./home-clean-history")>;
   readonly retry: (event: Event) => void;
+  readonly retryRoomSelection: (event: Event) => void;
+  readonly roomSelectionStatus: () => ChunkStatus;
   readonly intent: (intent: WorkspaceIntent) => void;
   readonly dispatchAction: (action: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction) => void;
   readonly openWorkflow: (workflow: Workflow) => void;
@@ -60,7 +62,7 @@ export class ShellHomeSurface {
 
   entry(state: WorkspaceState) {
     this.#roomsOffered = homeOffersRooms(state);
-    return renderHomeRoot({
+    const home = renderHomeRoot({
       state,
       t: this.#host.t,
       dates: this.#host.dates(),
@@ -76,6 +78,10 @@ export class ShellHomeSurface {
         return this.#host.extras.value?.renderHomeExtras(host, repeat, held);
       },
     });
+    const roomSelectionStatus = this.#host.roomSelectionStatus();
+    return html`${roomSelectionStatus === "loading" || roomSelectionStatus === "failed"
+      ? chunkStatus(roomSelectionStatus, this.#host.localize(), this.#host.retryRoomSelection)
+      : nothing}${home}`;
   }
 
   queueControls(state: WorkspaceState) {

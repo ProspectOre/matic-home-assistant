@@ -158,8 +158,9 @@ test("a whole-clean change becomes the default and rewrites every selected room"
     ["room-b", "vacuum_and_mop", "heavy_duty"],
   ]);
   store.dispatch({ type: "clear-selection" });
-  const { roomIds, cleaningMode, coverageSetting } = store.value.selection;
-  assert.deepEqual([roomIds.length, cleaningMode, coverageSetting], [0, "vacuum_and_mop", "heavy_duty"]);
+  const { roomIds, roomSettings, cleaningMode, coverageSetting } = store.value.selection;
+  assert.deepEqual([roomIds, roomSettings, cleaningMode, coverageSetting], [[], [], "vacuum_and_mop", "heavy_duty"]);
+  assert.equal(store.value.manualRoomPreview.status, "idle");
 });
 
 test("Select all appends this floor's remaining rooms with their whole-clean defaults", () => {
@@ -293,6 +294,25 @@ test("discarding returns a saved plan to Run and a new plan to the picker", () =
   { workflow: "plans", planView: "run", planId: null, draft: { id: null, dirty: false } });
 });
 
+test("discarding a new area clears its draft and manual drawing", () => {
+  const initial = createGalleryState("draw");
+  const store = new WorkspaceStore({
+    ...initial,
+    workflow: "areaReview",
+    areaDraft: { ...initial.areaDraft, id: null, name: "Unsaved area", dirty: true },
+    draw: { ...initial.draw, circles: [{ x: 1, y: 2, radius: 0.4 }], dirty: true, strokeCount: 1 },
+    selection: { ...initial.selection, areaId: "unsaved-area" },
+  });
+  store.dispatch({ type: "discard-draft" });
+  assert.equal(store.value.workflow, "areas");
+  assert.equal(store.value.areaDraft.id, null);
+  assert.equal(store.value.areaDraft.name, "");
+  assert.equal(store.value.areaDraft.dirty, false);
+  assert.deepEqual(store.value.draw.circles, []);
+  assert.equal(store.value.draw.dirty, false);
+  assert.equal(store.value.selection.areaId, null);
+});
+
 test("dismissing steps Edit to Run, then Run or a new plan to the picker", () => {
   const dismiss = { type: "dismiss-top-layer" };
   has(run("plan-saved-intelligent", [{ type: "set-plan-view", view: "edit", roomId: "room-a" }, dismiss]), { workflow: "plan", planView: "run", expandedRoom: null });
@@ -400,15 +420,19 @@ test("parentOf gives one Back rule", () => {
 
 test("open-space keeps each space's place", () => {
   const store = new WorkspaceStore(createGalleryState("ready"));
+  store.dispatch({ type: "open-workflow", workflow: "rooms" });
+  toggleRoom(store, "room-a");
+  const selectedRooms = store.value.selection.roomIds;
   store.dispatch({ type: "open-workflow", workflow: "plans" });
   store.dispatch({ type: "select-plan", planId: "daily" });
   store.dispatch({ type: "open-space", space: "home" });
-  assert.equal(store.value.workflow, "none");
+  assert.equal(store.value.workflow, "rooms");
   store.dispatch({ type: "open-space", space: "activity" });
   assert.equal(store.value.workflow, "runs");
   store.dispatch({ type: "open-space", space: "plans" });
   assert.deepEqual([store.value.workflow, store.value.selection.planId], ["plan", "daily"]);
-  assert.deepEqual(store.value.places, { home: "none", plans: "plan", activity: "runs" });
+  assert.deepEqual(store.value.selection.roomIds, selectedRooms);
+  assert.deepEqual(store.value.places, { home: "rooms", plans: "plan", activity: "runs" });
   // A new plan has no Run view to come back to, so its space opens at the picker.
   store.dispatch({ type: "select-plan", planId: null });
   store.dispatch({ type: "open-space", space: "home" });
