@@ -45,9 +45,9 @@ Kitchen, Living room, Office, then back to the dock
   this time, its row says "Mop due" and the setting sheet says "Kitchen's
   room schedule adds mopping this time."
 - **Save as plan** sits in the composer's overflow. One-time cleans and plans
-  share the same model, so anything a plan can do (Smart Order,
-  Smart Stop, Return to the dock, Hold occupied rooms) can be switched on for one
-  clean under "Options". This removes the difference in how a clean ends
+  share the same model, so anything a plan can do (Smart Order, Return to
+  the dock, Hold occupied rooms, and Smart Stop for each room) can be set for
+  one clean under "Options". This removes the difference in how a clean ends
   depending on how it started. **backend**: `matic_robot.clean` takes only
   rooms, cleaning mode, vacuum coverage and `ordered`, so the options need a
   run of an unsaved plan through the plan executor. Until then "Options"
@@ -134,16 +134,5 @@ summary line.
 
 Default cleaning mode and coverage, Double-pass mopping, Wi-Fi survey and
 photo privacy live in robot settings. A clean shows them only as effects
-("Double-pass mopping is on").
-
-## Where each setting lives
-
-Each setting has one home, read by every surface (owner, 2026-12-01).
-
-| Setting | Set in | Used by |
-| --- | --- | --- |
-| Cleaning mode, vacuum coverage | Robot default; a plan's room; a one-time clean's sheet | The robot default seeds every new plan room, one-time clean, Clean everything and room card Clean, and every action that omits them |
-| Smart Stop | A plan's room (on or off and a percent) or custom area (on or off) | That plan's runs; one-time cleans once they run as unsaved plans |
-| Daily clean limit | The room, edited from a plan's room or the composer | Every plan and one-time clean started from Home Assistant |
-| Room schedule | The room's schedule sheet (shared) or a plan (this plan only) | Every run that counts toward it |
-| Cleaning order, Return to the dock, Hold occupied rooms | The plan | That plan's runs; blueprints run a plan in its own order |
+("Double-pass mopping is on"). [Settings](settings.md) lists where each
+setting lives.

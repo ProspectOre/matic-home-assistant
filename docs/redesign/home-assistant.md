@@ -34,8 +34,6 @@ These change defaults; existing installs keep what they have.
   ("Smart cleaning" and "cadence" go); "Matic app schedules", not "Robot
   schedules"; "Cleaning history" for past runs across the entity, panel and
   docs. Action IDs, fields and wire values keep their names.
-- **Blueprints** run a plan in its own cleaning order instead of forcing
-  Smart Order.
 - **Device trigger names** in household words: "Room ended unconfirmed"
   becomes "Room result not confirmed"; "Room confirmed late" becomes "Room
   result confirmed after the clean". Trigger types stay the same, so

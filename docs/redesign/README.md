@@ -2,7 +2,7 @@
 
 [Audit](audit.md) · [Structure](structure.md) · [Cleaning](cleaning.md) ·
 [Map](map.md) · [Activity](activity.md) · [Home Assistant](home-assistant.md) ·
-[Visual system](visual-system.md) · [Build plan](build-plan.md)
+[Visual system](visual-system.md) · [Settings](settings.md) · [Build plan](build-plan.md)
 
 A greenfield proposal for the whole Matic experience: Matic Map, the device
 page, actions, Repairs and setup. It is a design for the owner to approve, not
@@ -30,8 +30,9 @@ unlinked screens. The [audit](audit.md) has the evidence.
    repeats) and Activity (what happened). Everything else is a detail of one
    of these or a robot setting.
 4. **Defaults first, rules on request.** A clean starts with sensible settings
-   in one or two taps. Room schedules, holds and daily clean limits are rules
-   you add to a plan, and Smart Stop is set per room; each reads as one line.
+   in one or two taps. Room schedules and holds are rules you add to a plan;
+   Smart Stop and the daily clean limit are set per room. Each reads as one
+   line.
 5. **Say less, show more.** Status is a sentence of at most eight words. A row
    has a title and at most one short detail. Disabled reasons are one
    sentence. Pictures, progress and order carry the rest.
