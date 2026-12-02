@@ -297,7 +297,7 @@ test("robot settings open from the robot name and Back returns to the space", as
   const panel = await mountPanel(page);
   const name = await page.evaluate(() => window.__spacesPanel.getWorkspaceSnapshot().robots[0].label);
   await tab(panel, "Plans").click();
-  const robot = panel.getByRole("banner").getByRole("button", { name, exact: true });
+  const robot = panel.getByRole("banner").getByRole("button", { name: `Settings ${name}`, exact: true });
   await expect(robot).toHaveAttribute("title", "Robot settings");
   await robot.click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
@@ -309,10 +309,24 @@ test("robot settings open from the robot name and Back returns to the space", as
   await expect(robot).toBeFocused();
 });
 
+test("the settings action shows its purpose and robot at 320px @mobile", async ({ page }) => {
+  const gallery = await stage(page, "steps=ready", { width: 320, height: 720 });
+  const button = gallery.getByRole("banner").getByRole("button", { name: /^Settings .+/ });
+  const caption = button.getByText("Settings", { exact: true });
+  await expect(caption).toBeVisible();
+  expect(await caption.evaluate((node) => {
+    const label = node.getBoundingClientRect();
+    const control = node.parentElement.getBoundingClientRect();
+    return label.left >= control.left && label.right <= control.right && control.right <= innerWidth;
+  })).toBe(true);
+  await button.click();
+  await expect(gallery.getByRole("button", { name: "Back to Home", exact: true })).toBeVisible();
+});
+
 test("the robot switcher is a row of robot settings when there are two robots", async ({ page }) => {
   const gallery = await stage(page, "steps=multi-robot", { width: 1280, height: 800 });
   await expect(gallery.getByRole("combobox", { name: "Choose robot" })).toHaveCount(0);
-  await gallery.getByRole("banner").getByRole("button", { name: "Robot", exact: true }).click();
+  await gallery.getByRole("banner").getByRole("button", { name: "Settings Robot", exact: true }).click();
   await expect(heading(gallery, "Robot")).toBeVisible();
   const choose = gallery.getByRole("combobox", { name: "Robot", exact: true });
   await expect(choose.locator("option")).toHaveText(["Robot", "Second robot"]);
@@ -328,7 +342,8 @@ test("map diagnostics has one entry", async ({ page }) => {
   await expect(gallery.getByRole("menu")).toBeVisible();
   await expect(diagnostics).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await gallery.getByRole("banner").getByRole("button", { name: "Robot", exact: true }).click();
+  // Map details is reached from Robot settings, not the map display menu.
+  await gallery.getByRole("banner").getByRole("button", { name: "Settings Robot", exact: true }).click();
   await expect(diagnostics).toHaveCount(1);
   await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
   await diagnostics.click();
@@ -336,7 +351,18 @@ test("map diagnostics has one entry", async ({ page }) => {
   await expect(gallery.getByRole("button", { name: "Copy summary", exact: true })).toBeVisible();
 });
 
-test("the Activity root reaches photos and saved maps", async ({ page }) => {
+test("Maps & storage opens from administrator robot settings", async ({ page }) => {
+  const panel = await mountPanel(page);
+  const name = await page.evaluate(() => window.__spacesPanel.getWorkspaceSnapshot().robots[0].label);
+  await panel.getByRole("banner").getByRole("button", { name: `Settings ${name}`, exact: true }).click();
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
+  const row = panel.getByRole("button", { name: /^Maps & storage/ });
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(panel.getByRole("heading", { name: "Maps & storage", exact: true })).toBeVisible();
+});
+
+test("the Activity timeline reaches Photos after its photo-load error and saved maps", async ({ page }) => {
   const panel = await mountPanel(page);
   await tab(panel, "Activity").click();
   await expect(heading(panel, "Activity")).toBeVisible();
