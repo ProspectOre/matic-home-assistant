@@ -99,6 +99,36 @@ for (const narrow of [false, true]) {
   });
 }
 
+
+for (const width of [1024, 1100]) {
+  test(`Choosing rooms chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const gallery = await loadGallery(page, { scenario: "rooms" });
+    await gallery.evaluate(element => {
+      const state = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({ ...state,
+        selection: { ...state.selection, roomIds: ["room-a", "room-b"] } });
+    });
+    const chip = gallery.getByRole("group", { name: "Choosing rooms" });
+    await expect(chip).toBeVisible();
+    await expect(gallery.getByRole("radio", { name: "2D", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(gallery.getByRole("radio", { name: "3D", exact: true })).toBeDisabled();
+    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
+    const chipBox = await chip.boundingBox();
+    for (const selector of [".map-context", ".map-tools", ".appearance-switch", ".map-extras"]) {
+      const box = await gallery.locator(selector).boundingBox();
+      expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
+        && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y, selector).toBe(false);
+    }
+    await gallery.getByRole("button", { name: "Fit the whole map on screen", exact: true }).click();
+    await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom).toBe(1);
+    await chip.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(chip).toHaveCount(0);
+    await gallery.evaluate((element) => element.setScenario("draw"));
+    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
+    await expect(gallery.getByRole("toolbar", { name: "Draw area tools" })).toBeVisible();
+  });
+}
 test("Done does what Back does (Review Focus 5)", async ({ page }) => {
   const rooms = [
     { id: "room-a", name: "Kitchen", center: [30, 40], boundary: [[0, 0], [50, 0], [50, 80], [0, 80]] },
