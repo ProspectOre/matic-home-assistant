@@ -321,10 +321,10 @@ class PlanRepository:
     async def async_mutate_and_save(
         self,
         serial_number: str,
-        mutate: Callable[[], _MetadataResult],
+        mutate: Callable[[], _MetadataResult | None],
         *,
         domain_locks: Sequence[asyncio.Lock] = (),
-        after_commit: Callable[[_MetadataResult | None], None] | None = None,
+        after_commit: Callable[[_MetadataResult], None] | None = None,
         finish_during_unload: bool = False,
     ) -> _MetadataResult | None:
         """Commit a sticky robot mutation and notify unless it returns ``None``.
@@ -397,7 +397,6 @@ class PlanRepository:
         idle = self.metadata_admission_idle.get(serial_number)
         if idle is None:
             idle = asyncio.Event()
-            idle.set()
             self.metadata_admission_idle[serial_number] = idle
         self.metadata_admissions[serial_number] = (
             self.metadata_admissions.get(serial_number, 0) + 1
@@ -408,7 +407,7 @@ class PlanRepository:
         remaining = self.metadata_admissions.get(serial_number, 0) - 1
         if remaining <= 0:
             self.metadata_admissions.pop(serial_number, None)
-            self.metadata_admission_idle[serial_number].set()
+            self.metadata_admission_idle.pop(serial_number).set()
         else:
             self.metadata_admissions[serial_number] = remaining
 
@@ -549,23 +548,22 @@ class PlanRepository:
         only needs each worker to finish and release the state lock before
         unloading or removing the robot.
         """
-        idle = self.metadata_admission_idle.get(serial_number)
         while True:
-            if idle is not None:
-                await idle.wait()
-            # A finished worker stays listed until its done callback runs, and
-            # awaiting only finished work never yields to let that callback run.
+            if self.metadata_admissions.get(serial_number):
+                await self.metadata_admission_idle[serial_number].wait()
+                continue
+            # A worker can be done before its callback removes it. Awaiting it
+            # again would never yield for that callback.
             tasks = tuple(
                 task
                 for task in self.metadata_persistence_tasks.get(serial_number, ())
                 if not task.done()
             )
-            if not tasks and not self.metadata_admissions.get(serial_number):
+            if not tasks:
                 return
-            if tasks:
-                await asyncio.gather(
-                    *(asyncio.shield(task) for task in tasks), return_exceptions=True
-                )
+            await asyncio.gather(
+                *(asyncio.shield(task) for task in tasks), return_exceptions=True
+            )
 
     def notify_listeners(self, serial_number: str) -> None:
         for listener in tuple(self.listeners.get(serial_number, ())):

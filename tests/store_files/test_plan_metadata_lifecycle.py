@@ -12,7 +12,10 @@ from homeassistant.exceptions import HomeAssistantError
 import custom_components.matic_robot.const as const_module
 import custom_components.matic_robot.plan_storage as plan_storage_module
 from custom_components.matic_robot import plans as plans_module
-from custom_components.matic_robot.plan_repository import MetadataAdmissionClosedError
+from custom_components.matic_robot.plan_repository import (
+    MetadataAdmissionClosedError,
+    MetadataLockLease,
+)
 from custom_components.matic_robot.plans import CleaningPlanManager
 
 SERIAL = "synthetic-metadata-lifecycle-robot"
@@ -24,6 +27,34 @@ AREA = {
     "coverage_setting": "optimal",
     "map_binding": {"schema_version": 1, "mission_id": 42},
 }
+
+
+async def test_drain_follows_a_new_admission_between_wakeup_and_resume(hass) -> None:
+    repository = CleaningPlanManager(hass).repository
+    repository.begin_metadata_admission(SERIAL)
+    drain = asyncio.create_task(repository.async_wait_metadata_persistence(SERIAL))
+    await asyncio.sleep(0)
+    repository.end_metadata_admission(SERIAL)
+    repository.begin_metadata_admission(SERIAL)
+    try:
+        await asyncio.sleep(0)
+        assert not drain.done()
+    finally:
+        repository.end_metadata_admission(SERIAL)
+        await asyncio.wait_for(drain, timeout=3)
+    assert SERIAL not in repository.metadata_admission_idle
+
+
+async def test_released_lease_cannot_unlock_a_later_owner() -> None:
+    lock = asyncio.Lock()
+    lease = MetadataLockLease()
+    await lock.acquire()
+    lease.add(lock)
+    lease.release(lock)
+    async with lock:
+        lease.release(lock)
+        lease.release_all()
+        assert lock.locked()
 
 
 async def test_closed_metadata_admission_rejects_area_and_plan_writes(hass) -> None:

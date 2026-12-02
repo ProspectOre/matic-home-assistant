@@ -164,6 +164,7 @@ async def test_native_history_after_robot_removal_cannot_recreate_data(hass) -> 
     assert (
         await manager.ledger.native.async_import_history("removed", None, ())
     ) is None
+    assert manager.repository.robot("removed")["plans"] == {}
     assert "removed" not in manager.repository.data["robots"]
 
 

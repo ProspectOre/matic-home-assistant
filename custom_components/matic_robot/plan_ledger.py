@@ -398,11 +398,10 @@ class PlanLedger:
                 ),
             }
 
-        def notify_docked(event_data: dict[str, Any] | None) -> None:
-            if event_data is not None:
-                self.repository.hass.bus.async_fire(
-                    EVENT_PLAN_DOCKED, event_data, context=context
-                )
+        def notify_docked(event_data: dict[str, Any]) -> None:
+            self.repository.hass.bus.async_fire(
+                EVENT_PLAN_DOCKED, event_data, context=context
+            )
 
         result = await self.repository.async_mutate_and_save(
             serial_number, mutate, after_commit=notify_docked
