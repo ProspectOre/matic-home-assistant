@@ -144,6 +144,7 @@ const parseTransfer = (buffer: ArrayBuffer): ParsedScene => {
     || span.length !== 2
     || !span.every((value) => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65_536)
   ) fail();
+  const roomIdentityAvailable = Array.isArray(payload.rooms) && payload.rooms.length <= 256;
   const rawRooms = Array.isArray(payload.rooms) ? payload.rooms.slice(0, 256) : [];
   const roomIds = new Set<string>();
   const rooms = rawRooms.flatMap((candidate, index) => {
@@ -165,11 +166,13 @@ const parseTransfer = (buffer: ArrayBuffer): ParsedScene => {
     const [centerX, centerY] = center;
     if (typeof centerX !== "number" || !Number.isFinite(centerX)
       || typeof centerY !== "number" || !Number.isFinite(centerY)) return [];
-    const id = typeof room.room_id === "string" && /^room_[a-f0-9]{16}$/u.test(room.room_id)
-      && !roomIds.has(room.room_id) ? room.room_id : `scene-room-${index + 1}`;
-    roomIds.add(id);
+    const identityVerified = typeof room.room_id === "string"
+      && /^room_[a-f0-9]{16}$/u.test(room.room_id) && !roomIds.has(room.room_id);
+    const id = identityVerified ? room.room_id as string : `scene-room-${index + 1}`;
+    if (identityVerified) roomIds.add(id);
     return [{
       id,
+      identityVerified,
       name,
       boundary,
       center: [centerX, centerY] as const,
@@ -195,6 +198,7 @@ const parseTransfer = (buffer: ArrayBuffer): ParsedScene => {
       span: sceneSpan,
       sampleStep,
       rooms,
+      roomIdentityAvailable,
     },
     ...(tileIndex ? { tileIndex } : {}),
   };

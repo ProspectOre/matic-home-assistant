@@ -108,6 +108,8 @@ export const entryIdentity = (entry: MapEntry): string => [
 
 export interface SceneRoom {
   readonly id: string;
+  /** False when the wire scene did not carry a unique stable room ID. */
+  readonly identityVerified: boolean;
   readonly name: string;
   readonly boundary: readonly (readonly [number, number])[];
   readonly center: readonly [number, number];
@@ -132,6 +134,8 @@ export interface SceneMetadata {
   readonly span: readonly [number, number];
   readonly sampleStep: number;
   readonly rooms: readonly SceneRoom[];
+  /** False for older or malformed scene metadata without an explicit room list. */
+  readonly roomIdentityAvailable: boolean;
   readonly coverage?: SceneComparisonCoverage;
 }
 

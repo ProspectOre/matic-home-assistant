@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from functools import partial
+from hashlib import sha256
 
 from google.protobuf.message import DecodeError
 from homeassistant.core import HomeAssistant
@@ -18,6 +19,7 @@ from .scene_encoding import (
     encode_slam_scene,
 )
 from .slam_history import SlamHistoryStore
+from .slam_history_format import SlamHistorySnapshot
 from .slam_map_store import MAP_SETTLE_SECONDS, SlamMapIdentity, SlamMapStore
 
 
@@ -116,3 +118,64 @@ def _mission_matches_floor_plan(
     identity: SlamMapIdentity | None, floor_plan: FloorPlan | None
 ) -> bool:
     return identity is not None and identity.matches_floor_plan(floor_plan)
+
+
+async def async_capture_current_slam_history(
+    hass: HomeAssistant,
+    slam_map: SlamMapStore,
+    history: SlamHistoryStore,
+    floor_plan: FloorPlan | None,
+) -> tuple[SlamHistorySnapshot, bool] | None:
+    """Persist one stable, complete live map for an explicit user request.
+
+    Equivalent content reuses the retained record and its original timestamp.
+    The scene bytes never leave the existing authenticated scene route.
+    """
+    if not slam_map.map_complete or not slam_map.floor_plan_is_current(floor_plan):
+        return None
+    revision = slam_map.revision
+    identity = slam_map.mission_identity
+    if identity is None or not _mission_matches_floor_plan(identity, floor_plan):
+        return None
+    try:
+        scene = await _async_history_scene(hass, slam_map, floor_plan)
+    except DecodeError:
+        return None
+    if (
+        revision != slam_map.revision
+        or identity != slam_map.mission_identity
+        or not slam_map.map_complete
+        or not slam_map.floor_plan_is_current(floor_plan)
+    ):
+        return None
+    snapshot_id = sha256(scene).hexdigest()[:24]
+    existing = next(
+        (
+            snapshot
+            for snapshot in history.catalog()
+            if snapshot.snapshot_id == snapshot_id
+            and snapshot.mission_token == identity.mission_token
+            and snapshot.retention != "trash"
+        ),
+        None,
+    )
+    if existing is not None:
+        return existing, False
+    added = await history.async_add(
+        scene,
+        revision,
+        mission_token=identity.mission_token,
+        explicit=True,
+    )
+    # Another request may have committed this same scene while encoding.
+    persisted = next(
+        (
+            snapshot
+            for snapshot in history.catalog()
+            if snapshot.snapshot_id == snapshot_id
+            and snapshot.mission_token == identity.mission_token
+            and snapshot.retention != "trash"
+        ),
+        None,
+    )
+    return (persisted, added) if persisted is not None else None
