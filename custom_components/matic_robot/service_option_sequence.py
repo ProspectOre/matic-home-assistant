@@ -236,7 +236,7 @@ def _append_option_sequence_entry(
     if "room" in item:
         room_id = resolve_room_id(str(item["room"]), room_map)
         if room_id in room_ids:
-            raise validation_error("A room can appear only once", "duplicate_rooms")
+            raise validation_error("A room appears more than once", "duplicate_room")
         room_ids.add(room_id)
         rooms.append(
             {
@@ -293,7 +293,7 @@ def _append_option_sequence_entry(
         )
     if area_id in area_ids:
         raise validation_error(
-            "A custom area can appear only once", "duplicate_plan_areas"
+            "A custom area appears more than once", "duplicate_area"
         )
     area_ids.add(area_id)
     entries.append(
