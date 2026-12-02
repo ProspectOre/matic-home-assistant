@@ -1,3 +1,4 @@
+import { selectMapView } from "./map_studio_v4_gallery.mjs";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
@@ -197,7 +198,7 @@ test("@safety synthetic page lifecycle revokes late live reads and revalidates b
   const beforeSuspend = await panel.evaluate((element) => element.getWorkspaceSnapshot());
   const generation = beforeSuspend.generation;
   // This scenario checks retention of the top-view camera; Home now starts in 3D.
-  await panel.getByRole("radio", { name: "2D", exact: true }).click();
+  await selectMapView(panel, "2D photo");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().view)).toBe("top");
   const mapRoot = panel.locator("matic-map-shell-v4").locator("matic-map-canvas-v4").locator(".map-root");
   await mapRoot.focus();

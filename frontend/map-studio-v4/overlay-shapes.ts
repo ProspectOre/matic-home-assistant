@@ -178,7 +178,7 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
   if (state.dataMode === "live" && state.selection.floorId === "current") {
     // Read-only: no-go zones are shaded and outlined; zones the robot made
     // itself, whose meaning is not known, get only a dashed outline.
-    for (const zone of state.resources.areas.value?.zones ?? []) {
+    for (const zone of state.zonesVisible !== false ? state.resources.areas.value?.zones ?? [] : []) {
       const rings = [zone.outline, ...zone.holes].map(fromMeters);
       const noGo = zone.kind === "no_go";
       if (noGo) shapes.push({ kind: "fill", rings, colour: palette.text, alpha: .22, height: 0 });

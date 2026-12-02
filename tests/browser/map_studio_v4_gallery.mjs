@@ -26,6 +26,30 @@ export async function loadGallery(page, { scenario = "ready", narrow = false, vi
 
 export const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
 
+export async function selectMapView(gallery, name) {
+  const choices = gallery.getByRole("group", { name: "Map view" });
+  if (!(await choices.isVisible().catch(() => false))) await gallery.getByRole("button", { name: "View", exact: true }).click();
+  const choice = name === "3D"
+    ? choices.getByRole("button", { name: /^3D/ })
+    : choices.getByRole("button", { name, exact: true });
+  await choice.click();
+  return choice;
+}
+
+export async function fitMap(gallery) {
+  const choices = gallery.getByRole("group", { name: "Map view" });
+  if (!(await choices.isVisible().catch(() => false))) await gallery.getByRole("button", { name: "View", exact: true }).click();
+  await choices.getByRole("button", { name: "Fit map", exact: true }).click();
+}
+
+export async function openMapDetails(gallery) {
+  const workflow = await gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow);
+  if (workflow !== "robot") await gallery.locator(".robot-name").click();
+  const button = gallery.getByRole("button", { name: "Map details", exact: true });
+  await button.click();
+  return gallery.getByRole("menu", { name: "Map details" });
+}
+
 // Waits until the workflow's views have loaded and the next frame has painted.
 export async function settleWorkspace(gallery) {
   const { workflow } = await gallery.evaluate((element) => element.getWorkspaceSnapshot());

@@ -41,6 +41,7 @@ interface RendererCallbacks extends ModuleCallbacks {
     cameras: Readonly<Partial<Record<MapView, CameraPreference>>>,
   ) => void;
   readonly onViewport?: () => void;
+  readonly onMotionChange?: (moving: boolean) => void;
   readonly onProblem?: (problem: string) => void;
   readonly onMode?: (mode: RendererDiagnostics["mode"]) => void;
   readonly onSurfaceDetail?: (detail: RendererSurfaceDetail) => void;
@@ -80,6 +81,7 @@ export class RendererController {
   #stored: WorkspaceState | null = null;
   #motion: PoseMotion | null = null;
   #unwatchMotion: (() => void) | null = null;
+  #motionActive = false;
   #scene: SceneModel | null = null;
   #sceneContext: string | null = null;
   #admittedScene: SceneModel | null = null;
@@ -166,6 +168,10 @@ export class RendererController {
 
   get camera(): CameraState {
     return { ...this.#view.current };
+  }
+
+  get robotMoving(): boolean {
+    return this.#motion?.moving() ?? false;
   }
 
   setCamera(camera: CameraState, notify = true): void {
@@ -420,7 +426,17 @@ export class RendererController {
   setMotion(motion: PoseMotion | null): void {
     this.#unwatchMotion?.();
     this.#motion = motion;
-    this.#unwatchMotion = motion?.subscribe(() => this.#requestFrame()) ?? null;
+    this.#publishMotion(motion?.moving() ?? false);
+    this.#unwatchMotion = motion?.subscribe(() => {
+      this.#publishMotion(motion.moving());
+      this.#requestFrame();
+    }) ?? null;
+  }
+
+  #publishMotion(moving: boolean): void {
+    if (moving === this.#motionActive) return;
+    this.#motionActive = moving;
+    this.#callbacks.onMotionChange?.(moving);
   }
 
   /** `pose` where the motion draws it at `now`, when the motion is on that pose's map. */
@@ -734,6 +750,7 @@ export class RendererController {
     if (this.#governor.begin(time, this.#state?.quality === "auto" && this.#mode === "webgl2")) this.#sceneDirty = true;
     // The frame that draws the newest sample asks for no other.
     const moving = this.#move(time);
+    this.#publishMotion(moving);
     const drawn = this.#sceneDirty || this.#overlayDirty ? this.#render() : null;
     if (this.#governor.end(time, drawn === true, drawn === null) || moving) this.#requestFrame();
   };
