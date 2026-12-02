@@ -20,8 +20,7 @@ from custom_components.matic_robot.slam_map_store import (
     MAX_STORED_BYTES,
     SlamMapStore,
 )
-from custom_components.matic_robot.slam_snapshot import stored_bytes
-from tests.slam_store_probes import resident_bytes
+from tests.slam_store_probes import resident_bytes, stored_bytes
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 

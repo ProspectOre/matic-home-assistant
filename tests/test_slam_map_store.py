@@ -17,7 +17,7 @@ from custom_components.matic_robot.slam_map_store import (
     MAX_HEALTH_COUNTER,
     SlamMapStore,
 )
-from tests.slam_store_probes import saved_snapshot
+from tests.slam_store_probes import saved_snapshot, stored_bytes
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 
@@ -266,7 +266,7 @@ async def test_unchanged_raw_tile_replacement_cannot_exceed_cache_byte_limit(
         await store.async_add(entry)
         await store.async_add(replacement)
 
-    assert snapshot_codec.stored_bytes(store._entries, {}) <= byte_limit
+    assert stored_bytes(store._entries, {}) <= byte_limit
     assert store.tile_count == 0
     assert store.health.truncated is True
 
