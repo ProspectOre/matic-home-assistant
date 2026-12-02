@@ -276,7 +276,15 @@ export class EffectController {
       projection: () => this.#projection,
       disposed: () => this.#disposed,
       refreshCatalog: () => { void this.refreshCatalog(true); },
-      failureNotice: async (error) => {
+      failureNotice: async (error, request) => {
+        const refusal = (error ?? {}) as Record<string, unknown>;
+        if (request.domain === "vacuum" && request.service === "send_command"
+          && request.data.command === "redo_last_clean"
+          && refusal.translation_domain === "matic_robot"
+          && refusal.translation_key === "daily_room_limit_requires_managed") {
+          return notice("error", "v4_repeat_daily_limit",
+            "A room has a daily clean limit. Choose rooms to start a clean that respects it.");
+        }
         const writes = await this.#catalogWritesModule();
         return writes?.coverageGuardNotice(CATALOG_WRITE_HELPERS.notice, error)
           ?? actionUnconfirmedNotice;
