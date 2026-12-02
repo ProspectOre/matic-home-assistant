@@ -195,7 +195,7 @@ class MaticArchivePanelV4 extends LitElement {
             ${choices.map((choice) => html`<option value=${choice.id}>${choice.name || formatDateTime(choice.createdAt, this.dates)} · ${formatDateTime(choice.createdAt, this.dates)}</option>`)}
           </select>
         </label>
-        <button type="button" ?disabled=${this.busy || !this._otherDate || !row.sceneUrl}
+        <button type="button" data-map-action="compare-date" ?disabled=${this.busy || !this._otherDate || !row.sceneUrl}
           @click=${() => { if (this._otherDate) this.onCompare([row.id, this._otherDate]); }}>${this.#t("v4_archive_compare_date", "Compare with…")}</button>
         <button type="button" ?disabled=${this.busy} @click=${() => kept ? this.#confirm("unkeep", [row.id]) : this.#act("keep", [row.id])}>
           ${kept ? this.#t("v4_archive_unkeep", "Unkeep") : this.#t("v4_archive_keep", "Keep")}

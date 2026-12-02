@@ -25,7 +25,7 @@ Yesterday
 | --- | --- | --- | --- | --- |
 | Clean | Plan name, or the rooms | Rooms done of total, duration; the ending only when it wasn't a normal finish | Run detail | panel (run history) |
 | Photo tour or photo | Album name, count | Up to three thumbnails | The album | panel (photo gallery) |
-| Map change | "Map updated" | Rooms whose cells changed, when comparison can tell | Saved map | panel for the item; **backend** for the room-level change summary |
+| Map change | "Map updated" | Rooms whose cells changed, when both maps contain verified coverage and stable room identity; otherwise the difference stays unknown | Saved map | panel |
 
 Clean items started in the Matic app or by a Matic app schedule are shown the
 same way, with "Started in the Matic app" in the detail.
@@ -61,13 +61,9 @@ Photos from this clean  [▢][▢]
 
 A saved map opens dated and read-only, with no robot. Its actions:
 
-- **Compare with now**, or **Compare with…** another date. Comparison shows
-  both maps with one camera, a slider to reveal one over the other, and
-  changed and unknown regions marked. Today comparison needs two ticked rows
-  in an administrator storage list; here it's one tap from any saved map.
-  "Now" saves the current map on demand before comparing; an unavailable or
-  incomplete current map leaves the selected map and comparison unchanged.
-  The saved snapshot date is shown (**panel**, **backend**).
+- **Compare with…** another date. Comparison shows both maps with one camera,
+  a slider to reveal one over the other, and changed and unknown regions
+  marked. Both selected snapshot dates are shown (**panel**, **backend**).
 - **Keep** (protects it from automatic removal) and **Delete** (to Recently
   deleted, restorable for 24 hours).
 

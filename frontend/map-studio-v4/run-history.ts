@@ -46,7 +46,7 @@ class MaticRunHistoryV4 extends LitElement {
 .room-filter { display: grid; gap: var(--ms-space-1); }
 .date-filter { display: grid; gap: var(--ms-space-1); }
 .day { display: grid; gap: var(--ms-space-2); }
-.day h3 { margin: 0; font: var(--ms-t-heading-sm); }
+.day h3 { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .entry { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); min-inline-size: 0; }
 .entry > button { min-inline-size: 0; text-align: start; }
 .thumbs { display: flex; gap: var(--ms-space-1); overflow: hidden; }
@@ -223,8 +223,9 @@ class MaticRunHistoryV4 extends LitElement {
         const marker = "\uE000";
         const phrase = this.#t("v4_run_smart_stop_target", "Smart Stop finished {target}, then docked.", { target: marker });
         const position = phrase.indexOf(marker);
-        const name = target.name || this.#t(target.kind === "room" ? "v4_smart_stop_room" : "v4_smart_stop_custom_area",
-          target.kind === "room" ? "the room" : "the custom area");
+        const name = target.name || (target.kind === "room"
+          ? this.#t("v4_smart_stop_room", "the room")
+          : this.#t("v4_smart_stop_custom_area", "the custom area"));
         return position < 0 ? phrase : html`${phrase.slice(0, position)}<bdi>${name}</bdi>${phrase.slice(position + marker.length)}`;
       }
       case "replaced": return this.#t("v4_run_replaced", "Another clean took over");
@@ -349,11 +350,15 @@ class MaticRunHistoryV4 extends LitElement {
     return html`
       <section class="feed" aria-label=${this.#t("v4_activity_timeline", "Activity timeline")}>
         <div class="filters" role="group" aria-label=${this.#t("v4_activity_filter_kind", "Filter by type")}>
-          ${(["all", "cleans", "photos", "maps"] as const).map((kind) => {
-            const labels = { all: "All", cleans: "Cleans", photos: "Photos", maps: "Maps" };
+          ${([
+            ["all", this.#t("v4_activity_all", "All")],
+            ["cleans", this.#t("v4_activity_cleans", "Cleans")],
+            ["photos", this.#t("v4_activity_photos", "Photos")],
+            ["maps", this.#t("v4_activity_maps", "Maps")],
+          ] as const).map(([kind, label]) => {
             return html`<button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(this._kind === kind)}
               data-launcher=${kind}
-              @click=${() => { this._kind = kind; this._shown = 50; }}>${this.#t(`v4_activity_${kind}`, labels[kind])}</button>`;
+              @click=${() => { this._kind = kind; this._shown = 50; }}>${label}</button>`;
           })}
         </div>
         ${rooms.length ? html`<label class="room-filter">${this.#t("v4_activity_filter_room", "Room")}
@@ -409,10 +414,10 @@ class MaticRunHistoryV4 extends LitElement {
         ${this._shown < filterActivityTimeline(all, this._kind, this._room, this._day).length
           ? html`<button class="ms-btn ms-btn--secondary more" type="button" @click=${() => { this._shown += 50; }}>${this.#t("v4_activity_show_more", "Show more")}</button>` : nothing}
         ${this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
-        ${this._galleryStatus === "error" ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_photos_unavailable", "Photos aren't available right now.")}</p>
+        ${this._galleryStatus === "error" ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_photos_unavailable", "Home Assistant can't load photos right now. Try again.")}</p>
           <button class="ms-btn ms-btn--secondary" type="button" @click=${this.#retryGallery}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}
         ${this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
-          ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_maps_unavailable", "Saved maps aren't available right now.")}</p>
+          ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_maps_unavailable", "Home Assistant can't load saved maps right now. Try again.")}</p>
             <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "refresh-history" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}
       </section>
     `;
@@ -421,8 +426,8 @@ class MaticRunHistoryV4 extends LitElement {
   #runPhotos(run: RunRecord) {
     const photos = this.#photosForRun(run);
     if (!photos.length) return nothing;
-    return html`<section class="stack" aria-label=${this.#t("v4_run_photos_during", "Photos taken during this clean")}>
-      <p>${this.#t("v4_run_photos_during", "Photos taken during this clean")}</p>
+    return html`<section class="stack" aria-label=${this.#t("v4_run_photos_during", "Photos captured during this run")}>
+      <p>${this.#t("v4_run_photos_during", "Photos captured during this run")}</p>
       <div class="run-photos">${photos.slice(0, 6).map((photo) => html`<button class="run-photo" type="button"
         @click=${() => {
           const entryId = this.state.resources.entry?.entryId;

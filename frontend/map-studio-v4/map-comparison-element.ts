@@ -242,19 +242,27 @@ export class MaticMapComparisonV4 extends LitElement {
       this.#pairScenes = [first, second];
       this.#pairRecords = records;
       const decision = comparisonDecision(records[0], records[1]);
-      if (decision.eligible && this.#recordFrameMatches(records[0], first) && this.#recordFrameMatches(records[1], second)) {
+      const recordFramesMatch = this.#recordFrameMatches(records[0], first) && this.#recordFrameMatches(records[1], second);
+      if (decision.eligible && recordFramesMatch) {
         const coverageA = first.metadata.coverage, coverageB = second.metadata.coverage;
         if (coverageA && coverageB) {
-          const [maskA, maskB] = await Promise.all([decodeCoverageMask(coverageA), decodeCoverageMask(coverageB)]);
-          if (controller.signal.aborted || serial !== this.#requestSerial) return;
-          this.#grid = classifyStructuralGrid(first, second, maskA, maskB);
+          try {
+            const [maskA, maskB] = await Promise.all([decodeCoverageMask(coverageA), decodeCoverageMask(coverageB)]);
+            if (controller.signal.aborted || serial !== this.#requestSerial) return;
+            this.#grid = classifyStructuralGrid(first, second, maskA, maskB);
+          } catch {
+            // A damaged optional mask must not hide otherwise readable maps.
+            this.#grid = null;
+          }
         }
       }
       if (controller.signal.aborted || serial !== this.#requestSerial) return;
       this.#status = "ready";
       this.#setStatus(this.#grid
         ? { key: "v4_comparison_ready", fallback: "The maps line up and show the same parts of the floor." }
-        : this.#registered
+        : (decision.eligible || decision.reason === "coverage-unverified" || (this.#registered && !recordFramesMatch))
+          ? { key: "v4_comparison_unknown_coverage", fallback: "Map coverage details are unavailable or incomplete, so differences are unknown." }
+          : this.#registered
           ? { key: "v4_comparison_aligned_no_shared", fallback: "The maps line up, but don't show enough of the same floor to count differences." }
           : { key: "v4_comparison_unaligned", fallback: "These maps can be viewed side by side. They don't line up, so differences can't be counted." });
       this.requestUpdate();
