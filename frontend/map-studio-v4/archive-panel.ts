@@ -215,7 +215,7 @@ class MaticArchivePanelV4 extends LitElement {
       const row = catalog?.records.find((candidate) => candidate.id === this.detailId && candidate.retention !== "trash" && candidate.sceneUrl);
       return html`<div class="stack" aria-busy=${String(this.busy)}>
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
-        ${this._message ? html`<p role="status" aria-live="polite">${this._message}</p>` : nothing}
+        ${this.message ? html`<p role="status" aria-live="polite">${this.message}</p>` : nothing}
         ${row ? this.#detail(row) : catalog
           ? html`<p role="status">${this.#t("v4_archive_detail_missing", "This saved map is no longer available. Refresh saved maps to check again.")}</p>
             <button type="button" ?disabled=${this.busy} @click=${() => this.onRefresh()}>${this.#t("v4_archive_refresh", "Refresh")}</button>`
