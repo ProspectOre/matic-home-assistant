@@ -81,7 +81,9 @@ export class ShellHomeSurface {
   queueControls(state: WorkspaceState) {
     const rooms = readyPlans(state)?.rooms ?? [];
     const plansReady = state.resources.plans.status === "ready";
-    if (state.activity !== "cleaning" || state.smartStop || (plansReady && rooms.length === 0)) return nothing;
+    const activeArea = state.smartStop?.kind === "area"
+      || (state.lastRun?.outcome === "running" && state.lastRun.target?.kind === "area");
+    if (state.activity !== "cleaning" || (!activeArea && (state.smartStop || (plansReady && rooms.length === 0)))) return nothing;
     if (!state.optionalUiReady) {
       return state.host.administrator && state.host.connected && state.pageActive
         ? this.queueLoading() : nothing;

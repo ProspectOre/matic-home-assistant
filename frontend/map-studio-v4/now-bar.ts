@@ -25,8 +25,9 @@ const stopInFlight = (state: WorkspaceState): boolean =>
 const finishLabel = (state: WorkspaceState): "room" | "area" | undefined => {
   const run = state.lastRun;
   const target = run?.target;
-  if (run?.outcome !== "running" || run.smartStopEnabled !== true || !target?.name
-    || !state.currentArea || roomKey(target.name) !== roomKey(state.currentArea)) return undefined;
+  if (run?.outcome !== "running" || run.smartStopEnabled !== true || !target
+    || (target.kind === "room" && (!target.name || !state.currentArea
+      || roomKey(target.name) !== roomKey(state.currentArea)))) return undefined;
   return target.kind;
 };
 
@@ -90,7 +91,7 @@ export const nowBar = (p: {
     ${p.actions.map((action) => { const { id, enabled } = action; const buttonLabel = label(action); return html`<button
       class=${id === "stop" || id === "stop-now" ? "ms-btn ms-btn--primary ms-btn--danger" : "ms-btn ms-btn--secondary"}
       type="button"
-      aria-label=${id === "stop" ? (action.finishLabel === "room" ? t("v4_action_finish_room", "Finish after this room") : action.finishLabel === "area" ? t("v4_action_finish_area", "Finish after this area") : t("v4_stop_cleaning_label", "Stop cleaning")) : nothing}
+      aria-label=${id === "stop" ? (action.finishLabel ? buttonLabel : t("v4_stop_cleaning_label", "Stop cleaning")) : nothing}
       aria-disabled=${enabled ? nothing : "true"}
       aria-describedby=${enabled ? nothing : why}
       @click=${() => { if (enabled) p.onAction(id); }}

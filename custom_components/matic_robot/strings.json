@@ -806,6 +806,8 @@
     "v4_run_item_unconfirmed": "Not confirmed",
     "v4_run_item_skipped": "Skipped",
     "v4_run_item_unreachable": "Couldn't reach",
+    "v4_queue_active_area": "Cleaning custom area: {area}",
+    "v4_queue_active_area_unknown": "Cleaning a custom area",
     "v4_queue_heading": "Change this clean",
     "v4_queue_add_room": "Add room",
     "v4_queue_cleaning_mode": "Cleaning mode",
