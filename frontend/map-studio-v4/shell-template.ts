@@ -9,7 +9,7 @@ import type { SheetController } from "./sheet-controller";
 import type { ChunkStatus, ChunkStatusCopy, LazyChunk } from "./lazy-chunk";
 import type { Space } from "./spaces";
 import type { DialogPresentation } from "./dialog-copy";
-import type { RendererModuleStatus } from "./renderer-controller";
+import type { RendererModuleStatus } from "./renderer-modules";
 import type { OutlineEditor } from "./outline-editor";
 import { MAP_CANVAS_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
 import { icon, iconChevronDown, iconChevronUp, iconExitFullMap, iconFullMap, iconMenu } from "./icons";

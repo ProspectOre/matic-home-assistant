@@ -1,71 +1,22 @@
 import { PERSPECTIVE_FIELD_OF_VIEW } from "./renderer-math";
-import { liveCameraKey, mapCameraIdentity } from "./camera-preferences";
+import { liveCameraKey } from "./camera-preferences";
 import type { AreaCircle, PoseModel, SceneModel } from "./backend-contracts";
-import type { CameraPreference, CoordinateEditCapture, MapQuality, MapView, WorkspaceState } from "./contracts";
+import type { CameraPreference, CoordinateEditCapture, MapView, WorkspaceState } from "./contracts";
 import type { RoomIdentityResult } from "./spatial-identity";
 import type { PoseMotion } from "./pose-motion";
 import { canShowExactPose, forcesTop, savedMapPosition, topView } from "./state";
 import { FrameGovernor } from "./frame-governor";
 import type { CanvasPalette } from "./theme-probe";
-import { RendererCamera, angle, type CameraOrigin, type CameraState, type MapPoint } from "./renderer-camera";
+import { RendererCamera, angle, type CameraState, type MapPoint } from "./renderer-camera";
 import { RendererGl, advanceUpload, samePointLayout, validDeltaBlocks, type GpuUpload } from "./renderer-gl";
 import { containsMapPoint, roomAt, roomCandidatesAt } from "./renderer-hit-test";
-import { RendererModules, type ModuleCallbacks } from "./renderer-modules";
+import { RendererModules } from "./renderer-modules";
 import { layersNeeded, roomColours } from "./renderer-overlays";
+import { AUTO_TOUCH_CANVAS_PIXELS, AUTO_TOUCH_POINT_LIMIT, qualityScale, SAVED_MAP_SATURATION, sceneContext,
+  type RendererCallbacks, type RendererDiagnostics } from "./renderer-controller-core";
 
 export type { CameraState, MapPoint } from "./renderer-camera";
-export type { RendererModuleName, RendererModuleStatus } from "./renderer-modules";
-export type RendererSurfaceDetail = "limited" | "sampled" | null;
-
-export interface RendererDiagnostics {
-  readonly mode: "webgl2" | "canvas2d" | "unavailable";
-  readonly contextGeneration: number;
-  readonly sceneRevision: number | null;
-  readonly sourcePoints: number;
-  readonly renderedPoints: number;
-  readonly frameMs: number;
-  readonly detailScale: number;
-  readonly cameraDistance: number;
-  readonly fitDistance: number;
-  readonly fitActive: boolean;
-  readonly topPixelsPerMeter: number;
-}
-
-interface RendererCallbacks extends ModuleCallbacks {
-  readonly onCamera?: (
-    camera: CameraState,
-    zoomPercent: number,
-    origin?: CameraOrigin,
-  ) => void;
-  readonly onCameraPreferences?: (
-    cameras: Readonly<Partial<Record<MapView, CameraPreference>>>,
-  ) => void;
-  readonly onViewport?: () => void;
-  readonly onMotionChange?: (moving: boolean) => void;
-  readonly onProblem?: (problem: string) => void;
-  readonly onMode?: (mode: RendererDiagnostics["mode"]) => void;
-  readonly onSurfaceDetail?: (detail: RendererSurfaceDetail) => void;
-}
-
-const qualityScale = (quality: MapQuality): number =>
-  quality === "efficient" ? .35 : quality === "balanced" ? .65 : 1;
-
 export { topView } from "./state";
-
-const sceneContext = (state: WorkspaceState): string => {
-  return `${state.dataMode}|${state.selection.entryId ?? "none"}|${state.selection.floorId}`
-    + `|${state.selection.historyId ?? "none"}|${mapCameraIdentity(state)}`;
-};
-
-// Touch-device qualification showed GPU/presentation delay despite short
-// JavaScript frames. Auto bounds the point workload and, because fill cost
-// grows with device pixels (150% zoom on a tablet: touch-to-present p95 86 ms
-// at full density, 74 ms within this budget), each canvas's backing store.
-const AUTO_TOUCH_POINT_LIMIT = 350_000;
-const AUTO_TOUCH_CANVAS_PIXELS = 1_100_000;
-// A saved map's photo is faded so it is not taken for the live map. Room
-// colors and the shapes over it keep their colour.
-const SAVED_MAP_SATURATION = 0.35;
 
 export class RendererController {
   readonly #sceneCanvas: HTMLCanvasElement;

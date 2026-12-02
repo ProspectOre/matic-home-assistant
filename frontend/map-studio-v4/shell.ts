@@ -36,7 +36,7 @@ import { deepActiveElement, isVisible } from "./shell-focus";
 import { WORKSPACE_ACTION_EVENT, WORKSPACE_INTENT_EVENT, type MaticMapCanvasV4 } from "./map-canvas";
 import "./map-canvas";
 import { translate } from "./localize";
-import type { RendererModuleStatus } from "./renderer-controller";
+import type { RendererModuleStatus } from "./renderer-modules";
 
 import { needsDraftConfirmation } from "./draft-navigation";
 import { parentOf, spaceOf, spaceTarget, type Space } from "./spaces";
