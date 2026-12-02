@@ -573,7 +573,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await expect(wifi).toBeVisible();
   await wifi.click();
   await expect(wifi).toHaveAttribute("aria-pressed", "true");
-  await expect(wifi).toContainText("The robot measures Wi-Fi while cleaning.");
+  await expect(wifi).toContainText("Wi-Fi surveying is off.");
 
   const enabled = await callWifiSurveyService(page, "turn_on");
   expect(enabled.status).toBe(200);
