@@ -337,7 +337,7 @@ class NativeHistoryLedger:
         room_identity: str | None = None,
         verified_coverage_receipt: CoverageReceipt | None = None,
         floor_plan: FloorPlan | None = None,
-        changed: Callable[[], None] | None = None,
+        changed: Callable[[], None],
     ) -> bool:
         """Reconcile late completion inside its native-history commit."""
         robot = self.repository.robot(serial_number)
@@ -351,8 +351,7 @@ class NativeHistoryLedger:
             return False
         if native_history.native_reconciliation_expired(pending):
             robot.pop("pending_native_reconciliation", None)
-            if changed is not None:
-                changed()
+            changed()
             return False
         if (
             pending["plan_id"] != plan_id
@@ -363,8 +362,7 @@ class NativeHistoryLedger:
             return False
         if native_history.native_reconciliation_was_committed(robot, pending):
             robot.pop("pending_native_reconciliation", None)
-            if changed is not None:
-                changed()
+            changed()
             return False
         completed_value = (
             completed_at
@@ -399,8 +397,7 @@ class NativeHistoryLedger:
         native_history.remember_native_reconciliation(robot, pending)
         native_history.repair_native_reconciled_run(robot, pending, plan_id)
         robot.pop("pending_native_reconciliation", None)
-        if changed is not None:
-            changed()
+        changed()
         return True
 
     async def async_clear_reconciliation(
@@ -445,13 +442,11 @@ class NativeHistoryLedger:
     ) -> AsyncIterator[dict[str, Any]]:
         """Commit native-history evidence; replacement motion waits for it."""
         done = asyncio.Event()
-        saves = self.repository.native_history_saves.setdefault(serial_number, set())
-        saves.add(done)
+        # Both callers own the robot state lock throughout this commit.
+        self.repository.native_history_saves[serial_number] = done
         try:
             async with self.repository.commit(serial_number) as robot:
                 yield robot
         finally:
-            saves.discard(done)
-            if not saves:
-                self.repository.native_history_saves.pop(serial_number, None)
+            del self.repository.native_history_saves[serial_number]
             done.set()

@@ -58,6 +58,18 @@ def _plan_area_vacuum(hass, area: dict | None = None):
     return entry, manager, RobotCommands(hass, entry, None), command
 
 
+async def test_one_time_area_dispatches_from_the_run_without_a_saved_area(hass) -> None:
+    entry, manager, commands, command = _plan_area_vacuum(hass)
+    area = manager.repository.robot("synthetic-serial")["areas"].pop("rug")
+    manager.catalog.transient_definitions.register(
+        "synthetic-serial", "once", {}, {"rug": area}
+    )
+    await commands.async_start_plan_leg(command)
+    kwargs = entry.runtime_data.session.client.async_start_custom_coverage.await_args
+    assert kwargs.args[1] == [(1.0, 2.0, 0.35)]
+    assert "rug" not in manager.catalog.areas("synthetic-serial")
+
+
 async def test_plan_area_command_starts_its_owned_custom_coverage(hass) -> None:
     entry, manager, commands, command = _plan_area_vacuum(hass)
     client = entry.runtime_data.session.client

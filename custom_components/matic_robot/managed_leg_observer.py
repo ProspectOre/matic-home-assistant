@@ -54,14 +54,13 @@ class LegOutcomeObserver:
         self._observed_any = initial_observed
         self._terminal_pending = False
         self._suppress_pause = suppress_pause or initial_suspended
-        self._pause_open = self._suppress_pause
         # One suspension write owns a native pause episode: a low-charge
         # RETURNING after PAUSED, before the room reports CLEANING, must not
         # enqueue a second outcome carrying the same resume event.
         self._pause_episode_handled = self._suppress_pause
         self.resume_event = asyncio.Event()
         self._active_pause_resume_event = (
-            self.resume_event if self._pause_open else None
+            self.resume_event if self._suppress_pause else None
         )
         self._suppress_initial_suspend_state = initial_suspended
         self._overflowed = False
@@ -114,8 +113,7 @@ class LegOutcomeObserver:
             return
         if activity is RobotActivity.PAUSED:
             self._terminal_pending = False
-            if not self._pause_open:
-                self._pause_open = True
+            if self._active_pause_resume_event is None:
                 self._active_pause_resume_event = asyncio.Event()
             if not self._suppress_pause and not self._pause_episode_handled:
                 self._pause_episode_handled = True
@@ -126,11 +124,10 @@ class LegOutcomeObserver:
             return
         if activity is RobotActivity.CLEANING:
             self._terminal_pending = False
-            if self._pause_open:
-                if self._active_pause_resume_event is not None:
-                    self._active_pause_resume_event.set()
+            if self._active_pause_resume_event is not None:
+                self._active_pause_resume_event.set()
+                self._active_pause_resume_event = None
                 self._suppress_pause = False
-                self._pause_open = False
             self._pause_episode_handled = False
             self._suppress_initial_suspend_state = False
             return
@@ -154,8 +151,7 @@ class LegOutcomeObserver:
                     if low_charge:
                         return
                 if low_charge:
-                    if not self._pause_open:
-                        self._pause_open = True
+                    if self._active_pause_resume_event is None:
                         self._active_pause_resume_event = asyncio.Event()
                 if not low_charge or not self._pause_episode_handled:
                     if low_charge:

@@ -109,7 +109,7 @@ class PlanRepository:
         self.state_locks: dict[str, asyncio.Lock] = {}
         self.plan_write_locks: dict[str, asyncio.Lock] = {}
         self.store_lock = asyncio.Lock()
-        self.native_history_saves: dict[str, set[asyncio.Event]] = {}
+        self.native_history_saves: dict[str, asyncio.Event] = {}
         self.metadata_persistence_tasks: dict[str, set[asyncio.Task[Any]]] = {}
         self.metadata_admissions: dict[str, int] = {}
         self.metadata_admission_idle: dict[str, asyncio.Event] = {}

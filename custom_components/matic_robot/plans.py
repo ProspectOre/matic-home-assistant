@@ -195,8 +195,8 @@ class CleaningPlanManager:
         await self.control.async_cancel_and_wait(serial_number)
         await self.control.async_close_command_admission_and_wait(serial_number)
         await self.repository.async_close_metadata_admission_and_wait(serial_number)
-        for done in tuple(self.repository.native_history_saves.get(serial_number, ())):
-            await done.wait()
+        if pending := self.repository.native_history_saves.get(serial_number):
+            await pending.wait()
 
         async def commit(_lease: MetadataLockLease) -> bool:
             return await self.repository.async_remove(serial_number)

@@ -211,7 +211,7 @@ async def test_remove_robot_waits_for_pending_native_history_save(hass) -> None:
     manager.repository.data = {"robots": {"removed": {}}}
     manager.control.async_cancel_and_wait = AsyncMock()
     pending = asyncio.Event()
-    manager.repository.native_history_saves["removed"] = {pending}
+    manager.repository.native_history_saves["removed"] = pending
 
     removal = asyncio.create_task(manager.async_remove_robot("removed"))
     await asyncio.sleep(0)

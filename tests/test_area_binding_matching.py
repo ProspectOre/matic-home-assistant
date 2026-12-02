@@ -552,8 +552,22 @@ def test_minimum_cost_flow_rejects_nonnegative_path() -> None:
     graph: list[list[list[int]]] = [[], []]
     _add_flow_edge(graph, 0, 1, 0)
 
-    assert _minimum_cost_maximum_flow(graph, 0, 1, stop_at_nonnegative=True) == 0
+    work: list[int] = []
+    _minimum_cost_maximum_flow(graph, 0, 1, charge_work=work.append)
+    assert sum(work) > 0
     assert graph[0][0][2] == 1
+
+
+def test_matching_reconsiders_a_queued_target_when_a_cheaper_path_reaches_it() -> None:
+    graph: list[list[list[int]]] = [[], [], [], []]
+    _add_flow_edge(graph, 0, 1, 0)
+    _add_flow_edge(graph, 0, 2, -1)
+    _add_flow_edge(graph, 1, 2, -2)
+    _add_flow_edge(graph, 2, 3, -1)
+    work: list[int] = []
+    _minimum_cost_maximum_flow(graph, 0, 3, charge_work=work.append)
+    assert graph[0][0][2] == 0
+    assert graph[0][1][2] == 1
 
 
 def test_area_binding_fails_closed_when_segment_matching_exhausts_budget() -> None:

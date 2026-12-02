@@ -951,14 +951,12 @@ class RunControl:
         self, serial_number: str, removed: bool
     ) -> None:
         """Save a durable-marker removal before replacement motion dispatches."""
-        pending_saves = tuple(
-            self.repository.native_history_saves.get(serial_number, ())
-        )
-        if removed or pending_saves:
+        pending_save = self.repository.native_history_saves.get(serial_number)
+        if removed or pending_save:
             self.repository.reconciliation_removal_pending.add(serial_number)
         if serial_number in self.repository.reconciliation_removal_pending:
-            for done in pending_saves:
-                await done.wait()
+            if pending_save is not None:
+                await pending_save.wait()
             # An import that saved while this command waited can bring its
             # marker back. Remove it again before persisting ownership.
             self.repository.revoke(serial_number, "pending_native_reconciliation")

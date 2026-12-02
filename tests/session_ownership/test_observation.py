@@ -133,13 +133,31 @@ async def test_unmatched_cleaning_does_not_resume_an_observed_pause(hass, curren
         await hass.async_block_till_done()
         await asyncio.sleep(0)
         assert not observer.resume_event.is_set()
-        assert observer._pause_open
         assert not resume.done()
 
         robot.show("cleaning", current_area=ROOM.name)
         await hass.async_block_till_done()
         await asyncio.wait_for(resume, 1)
-        assert not observer._pause_open
+        assert observer.resume_event.is_set()
+    finally:
+        observer.close()
+
+
+async def test_suspended_leg_reports_an_ordinary_return_only_once(hass):
+    robot = FakeRobot()
+    robot.show("returning")
+    observer = LegOutcomeObserver(
+        robot.port(), [ROOM], ROOM, initial_observed=True, initial_suspended=True
+    )
+    try:
+        assert (await observer.next())[0] is RoomRunOutcome.HANDOFF_CANDIDATE
+        robot.show("idle")
+        robot.show("idle")
+        robot.show("cleaning", current_area=ROOM.name)
+        robot.show("idle")
+        await hass.async_block_till_done()
+        assert (await observer.next())[0] is RoomRunOutcome.STOPPED_IN_PLACE
+        assert observer._queue.empty()
     finally:
         observer.close()
 

@@ -266,7 +266,6 @@ def _local_segment_correspondence(
         graph,
         source,
         sink,
-        stop_at_nonnegative=True,
         charge_work=charge_work,
     )
     matches_list = []
@@ -671,14 +670,11 @@ def _minimum_cost_maximum_flow(
     source: int,
     sink: int,
     *,
-    stop_at_nonnegative: bool = False,
-    charge_work: Callable[[int], None] | None = None,
-) -> int:
-    """Return the cost of a unit-capacity minimum-cost maximum flow."""
-    total_cost = 0
+    charge_work: Callable[[int], None],
+) -> None:
+    """Match unit-capacity paths while another match reduces the total cost."""
     while True:
-        if charge_work is not None:
-            charge_work(len(graph) * 4)
+        charge_work(len(graph) * 4)
         distances: list[int | None] = [None] * len(graph)
         previous_nodes = [-1] * len(graph)
         previous_edges = [-1] * len(graph)
@@ -687,15 +683,13 @@ def _minimum_cost_maximum_flow(
         queued = [False] * len(graph)
         queued[source] = True
         while queue:
-            if charge_work is not None:
-                charge_work(1)
+            charge_work(1)
             node = queue.popleft()
             queued[node] = False
             distance = distances[node]
             assert distance is not None
             for edge_index, edge in enumerate(graph[node]):
-                if charge_work is not None:
-                    charge_work(1)
+                charge_work(1)
                 target, _reverse, capacity, cost = edge
                 candidate = distance + cost
                 target_distance = distances[target]
@@ -709,19 +703,17 @@ def _minimum_cost_maximum_flow(
                         queue.append(target)
                         queued[target] = True
         if previous_nodes[sink] == -1:
-            return total_cost
+            return
         sink_distance = distances[sink]
         assert sink_distance is not None
-        if stop_at_nonnegative and sink_distance >= 0:
-            return total_cost
+        if sink_distance >= 0:
+            return
 
         node = sink
         while node != source:
-            if charge_work is not None:
-                charge_work(1)
+            charge_work(1)
             previous = previous_nodes[node]
             edge = graph[previous][previous_edges[node]]
             edge[2] = 0
             graph[node][edge[1]][2] = 1
-            total_cost += edge[3]
             node = previous
