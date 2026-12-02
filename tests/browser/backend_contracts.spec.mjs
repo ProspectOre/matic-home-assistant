@@ -268,6 +268,43 @@ test("cadence flags preserve supplied booleans and default omitted flags to fals
   expect(result).toEqual({ supplied: [true, false, false, true], omitted: [false, false, false, false] });
 });
 
+test("plan catalog validates robot cleaning defaults and supports older servers", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async () => {
+    const { parsePlansCatalog } = await import("/backend-contracts.js");
+    const payload = {
+      selected_plan: null,
+      rooms: [],
+      plans: [],
+      cleaning_defaults: { cleaning_mode: "mop", coverage_setting: "heavy_duty" },
+    };
+    const configured = parsePlansCatalog(payload).cleaningDefaults;
+    const olderPayload = { selected_plan: null, rooms: [], plans: [] };
+    const older = parsePlansCatalog(olderPayload).cleaningDefaults;
+    const rejects = (cleaningDefaults) => {
+      try {
+        parsePlansCatalog({ ...payload, cleaning_defaults: cleaningDefaults });
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    return {
+      configured,
+      older,
+      rejectsBadMode: rejects({ cleaning_mode: "deep_clean", coverage_setting: "standard" }),
+      rejectsBadCoverage: rejects({ cleaning_mode: "vacuum", coverage_setting: "eco" }),
+    };
+  });
+
+  expect(result).toEqual({
+    configured: { cleaningMode: "mop", coverageSetting: "heavy_duty" },
+    older: { cleaningMode: "vacuum", coverageSetting: "standard" },
+    rejectsBadMode: true,
+    rejectsBadCoverage: true,
+  });
+});
+
 test("plan catalog reads occupancy settings and held rooms", async ({ page }) => {
   await load(page);
   const result = await page.evaluate(async payload => {
