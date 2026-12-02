@@ -48,9 +48,9 @@ from .service_names import (
     SERVICE_STOP_INTELLIGENT_CLEANING,
 )
 from .service_option_sequence import (
-    _resolve_option_sequence,
-    _sequence_preview_entries,
-    _sequence_preview_rooms,
+    resolve_option_sequence,
+    sequence_preview_entries,
+    sequence_preview_rooms,
 )
 from .service_plans import (
     plan_occupancy_holds,
@@ -405,7 +405,7 @@ async def _async_clean_option_sequence(
     plan_id = manager.catalog.reserve_manual_room_sequence_plan_id(serial_number)
     user_id = call.context.user_id
     try:
-        resolved = _resolve_option_sequence(
+        resolved = resolve_option_sequence(
             manager,
             serial_number,
             entry,
@@ -531,7 +531,7 @@ def _require_unchanged_option_sequence(
     """Refuse dispatch if the reviewed entries or their map changed."""
     current_floor = _current_floor_plan(entry)
     current_room_map = {room.id: room.name for room in current_floor.rooms}
-    current = _resolve_option_sequence(
+    current = resolve_option_sequence(
         manager,
         serial_number,
         entry,
@@ -584,7 +584,7 @@ async def _async_preview_room_sequence(
             serial_number
         )
         try:
-            resolved_options = _resolve_option_sequence(
+            resolved_options = resolve_option_sequence(
                 manager,
                 serial_number,
                 entry,
@@ -599,8 +599,8 @@ async def _async_preview_room_sequence(
                 "entry_id": preview["entry_id"],
                 "floor_token": preview["floor_token"],
                 "preview_token": preview["preview_token"],
-                "rooms": _sequence_preview_rooms(preview),
-                "entries": _sequence_preview_entries(preview),
+                "rooms": sequence_preview_rooms(preview),
+                "entries": sequence_preview_entries(preview),
                 "mission_boundaries": preview.get("mission_boundaries", []),
                 "blocker": preview.get("blocker"),
                 "daily_limit_held_rooms": preview.get("daily_limit_held_rooms", []),
