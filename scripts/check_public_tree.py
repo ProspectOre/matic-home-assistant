@@ -121,7 +121,11 @@ def public_files(root: Path = ROOT) -> Iterator[Path]:
         yield from (
             directory / name
             for name in filenames
-            if name not in EXCLUDED_PARTS and not name.endswith(".egg-info")
+            if not (
+                (name in EXCLUDED_PARTS or name.endswith(".egg-info"))
+                and (directory / name).is_symlink()
+                and (directory / name).is_dir()
+            )
         )
 
 
