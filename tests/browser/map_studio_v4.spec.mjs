@@ -771,8 +771,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const inspector = gallery.locator(".inspector");
-    await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
-    await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
+    const roomsGroup = inspector.locator('[data-plan-edit-group="rooms"]');
+    await roomsGroup.locator(" > summary").click();
+    await expect(roomsGroup).toHaveAttribute("open", "");
     // A room's schedule is inside its settings.
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     // Reset lives in the room's "More for {room}" menu.
@@ -835,6 +836,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const inspector = gallery.locator(".inspector");
+    await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     await expect(inspector.getByRole("group", { name: "Room schedule for Kitchen" })).toBeVisible();
     await expect(inspector).toContainText("Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.");
@@ -934,6 +936,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         planDraft: { ...state.planDraft, id: null, name: "Capacity check", rooms: selected, dirty: false },
       });
     }, GALLERY_TAG);
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     const planRooms = gallery.getByRole("list", { name: "Rooms", exact: true });
     const planChoices = planRooms.getByRole("checkbox");
     await expect(planChoices).toHaveCount(101);
@@ -5425,7 +5428,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...state, workflow: "plan", planView: "edit", ...extra, planDraft: { ...state.planDraft, ...patch } });
     }, { tag: GALLERY_TAG, patch, extra });
     await settleWorkspace(gallery);
-    await gallery.locator("details[data-plan-edit-group]").evaluateAll((groups) => {
+    await gallery.locator("details.edit-group[data-plan-edit-group]").evaluateAll((groups) => {
       for (const group of groups) group.open = true;
     });
     return { gallery, rooms: gallery.getByRole("list", { name: "Rooms", exact: true }) };
@@ -5502,6 +5505,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         return draftRooms.length;
       }, { tag: GALLERY_TAG, cadence });
       expect(rooms).toBe(3);
+      await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
       const settings = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
       await expect(settings.getByText(line, { exact: true })).toBeVisible();
       // The second room has no schedule of its own: it keeps its mode line and shows no schedule line.
@@ -5628,6 +5632,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await openPlanPicker(gallery);
       await gallery.getByRole("button", { name: /^Daily clean/ }).click();
       await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+      await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
       const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
       await rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
       const cadence = rooms.getByRole("group", { name: "Room schedule for Kitchen" });
@@ -10256,6 +10261,14 @@ test.describe("plan shell", () => {
     expect(await review.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     await review.click();
     expect(await snapshot(page)).toMatchObject({ planView: "edit", expandedRoom: "room-a" });
+    const rooms = gallery.locator('[data-plan-edit-group="rooms"]');
+    await expect(rooms).toHaveAttribute("open", "");
+    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toBeVisible();
+    await rooms.locator(" > summary").click();
+    await expect(rooms).not.toHaveAttribute("open", "");
+    await intent(page, { type: "patch-plan-draft", patch: { name: "Daily clean updated" } });
+    await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily clean updated");
+    await expect(rooms).not.toHaveAttribute("open", "");
   });
 
   test("the picker and Run open at half height and Edit at full, again on each view change", async ({ page }) => {
