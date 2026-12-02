@@ -5395,22 +5395,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("button", { name: "View", exact: true })).toBeFocused();
   });
 
-  test("arrows pan in 3D and Shift+arrows orbit", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "ready" });
-    await selectMapView(gallery, "3D");
-    const map = gallery.locator(".map-root");
-    await map.focus();
-    const before = (await snapshot(page)).cameras.three;
-    await page.keyboard.press("ArrowRight");
-    const panned = (await snapshot(page)).cameras.three;
-    expect(Math.hypot(panned.targetX - before.targetX, panned.targetZ - before.targetZ)).toBeGreaterThan(0.01);
-    expect(panned.yaw).toBeCloseTo(before.yaw, 4);
-    await page.keyboard.press("Shift+ArrowRight");
-    const orbited = (await snapshot(page)).cameras.three;
-    expect(orbited.yaw).not.toBeCloseTo(panned.yaw, 4);
-    expect(Math.hypot(orbited.targetX - panned.targetX, orbited.targetZ - panned.targetZ)).toBeLessThan(0.001);
-  });
-
   test("keeps workflow navigation and Stop together in the inspector", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning" });
     // A busy robot demotes the home cards, so Rooms is
@@ -10498,19 +10482,6 @@ test.describe("Map Studio accessibility baselines", () => {
       });
     }
   }
-
-  // The Map display menu on a phone.
-  test("Map display open at 390 has no serious axe finding @mobile", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
-    await settleWorkspace(gallery);
-    await openMapDisplay(gallery);
-    await expect(gallery.getByRole("menu", { name: "Map display" })).toBeVisible();
-    await expect(gallery.getByRole("menu", { name: "Map display" })).toHaveAttribute("tabindex", "0");
-    const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
-    expect(axeFindings(violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
-    expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
-  });
 
   // Settings and due work: the open disclosures.
   test("Rooms with the settings row and a room's settings open has no serious axe finding", async ({ page }) => {

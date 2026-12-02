@@ -195,7 +195,7 @@ const zoneDetails = (context: InspectContext, { zone }: Extract<Inspected, { kin
   const rooms = [...new Set(zone.roomIds.flatMap((id) => names.get(id) ?? []))];
   const area = ringArea(zone.outline) - zone.holes.reduce((sum, hole) => sum + ringArea(hole), 0);
   return {
-    title: zone.kind === "no_go" ? t("v4_key_no_go", "No-go zone") : t("v4_key_robot_zone", "Robot zone, purpose unknown"),
+    title: zone.kind === "no_go" ? t("v4_key_no_go", "No-go zone") : t("v4_key_robot_zone", "Zone set in the Matic app"),
     rows: [size(context, area), ...rooms.length
       ? [[t("v4_inspect_rooms", "Rooms"), formatList(state.locale, rooms)] as const] : []],
     actions: [],
