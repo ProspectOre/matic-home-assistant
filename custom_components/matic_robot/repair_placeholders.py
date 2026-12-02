@@ -15,7 +15,7 @@ FALLBACK_ROBOT_NAME = "Matic (Unofficial)"
 
 def map_deep_link(section: Literal["plans", "room"], item_id: str | None = None) -> str:
     """Build a private-data-safe relative link handled by Matic Map."""
-    route = section
+    route: str = section
     if item_id is not None:
         route += f"/{quote(item_id, safe='')}"
     return f"/{MATIC_MAP_URL_PATH}#{route}"

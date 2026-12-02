@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.matic_robot import slam_history_format as history_format
+from custom_components.matic_robot.client import CleaningMode, CoverageSetting
 from custom_components.matic_robot.client.models import (
     FloorPlan,
     MappedFloor,
@@ -146,6 +147,8 @@ async def test_three_robot_map_history_workspace_and_plan_isolation(hass) -> Non
             slam_map=slam_map,
             slam_history=history,
             cleaning_plans=plans,
+            cleaning_mode=CleaningMode.BOTH,
+            coverage_setting=CoverageSetting.OPTIMAL,
         )
         entries.append(_Entry(entry_id, runtime))
         stores[entry_id] = (slam_map, history, floor_plan, serial)

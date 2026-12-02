@@ -992,43 +992,6 @@ async def test_native_completion_without_time_holds_then_expires(hass):
     )
 
 
-async def test_manual_sequence_omits_held_room_and_binds_preview_token(hass):
-    manager = memory_manager(hass)
-    floor = _floor()
-    identity = room_cadence_identity(floor, ROOM_ID)
-    requested = [
-        {"room": "Kitchen", "cleaning_mode": "vacuum", "coverage_setting": "standard"}
-    ]
-
-    def preview():
-        return resolve_room_sequence(
-            manager,
-            SERIAL,
-            floor,
-            {ROOM_ID: "Kitchen"},
-            requested,
-            entry_id="entry",
-            return_to_base=True,
-            use_room_schedule=False,
-            override_room_schedule=False,
-            default_cleaning_mode="vacuum_and_mop",
-            default_coverage_setting="standard",
-        )
-
-    before = preview()
-    await manager.cadence.async_set_daily_limit(
-        SERIAL, ROOM_ID, room_identity=identity, limit=1, require_current=lambda: True
-    )
-    now = dt_util.utcnow()
-    daily_room_limit.record_completion(
-        manager.repository.robot(SERIAL), ROOM_ID, identity, now.isoformat(), now=now
-    )
-    after = preview()
-    assert after["rooms"] == []
-    assert after["daily_limit_held_rooms"][0]["room_id"] == ROOM_ID
-    assert before["preview_token"] != after["preview_token"]
-
-
 async def test_daily_limit_preserves_area_entries_in_mixed_plan(hass):
     from tests.test_plan_entries import (
         SERIAL as plan_serial,

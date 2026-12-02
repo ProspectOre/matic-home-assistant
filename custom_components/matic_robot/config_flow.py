@@ -51,7 +51,9 @@ from .config_flow_discovery import (
     fallback_robot_name,
     robot_label,
 )
+from .config_flow_pairing_import import PairingImportFlow
 from .const import (
+    BLUETOOTH_HELP_URL,
     CONF_BLUETOOTH_ADDRESS,
     CONF_CERTIFICATE_FINGERPRINT,
     CONF_HERMES_CREDENTIAL,
@@ -75,10 +77,6 @@ CONF_PASSKEY = "passkey"
 CONF_ROBOT_ADDRESS = "robot_address"
 CONF_RECOVER_IDENTITY = "recover_identity"
 CONF_IMPORT_CREDENTIAL = "import_credential"
-BLUETOOTH_HELP_URL = (
-    "https://github.com/ProspectOre/matic-home-assistant/"
-    "blob/main/docs/hermes-pairing.md#home-assistant-container"
-)
 # The one place that links the community pairing tool, so the link can change
 # without a release.
 IMPORT_HELP_URL = (
@@ -224,7 +222,7 @@ async def _async_verify_recovered_robot(
     return identity.fingerprint
 
 
-class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=DOMAIN):
     """Configure a certificate-pinned local Matic robot."""
 
     VERSION = 1
@@ -323,73 +321,6 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._bond_recovery_candidates.clear()
         self._reset_bond_path = None
         self._reset_bond_paths.clear()
-
-    def _show_pairing_form(
-        self,
-        step_id: str,
-        errors: dict[str, str] | None = None,
-    ) -> config_entries.ConfigFlowResult:
-        """Show local pairing or place credential import under Advanced options.
-
-        Import availability depends only on the host, never on how the flow
-        was started, so reauthentication offers it when local pairing cannot
-        run too.
-        """
-        if self._import_available():
-            mode = "reauth" if step_id == "reauth_confirm" else "setup"
-            self._advanced_import_route = (step_id, mode)
-            return self.async_show_menu(
-                step_id=step_id,
-                menu_options=["advanced_options"],
-                description_placeholders={
-                    "adapter_note": (
-                        "This Home Assistant has no Bluetooth adapter it can use "
-                        "directly. Bluetooth proxies cannot pair the robot. "
-                    ),
-                    "help_url": BLUETOOTH_HELP_URL,
-                },
-            )
-        return self.async_show_form(
-            step_id=step_id,
-            errors=errors,
-            data_schema=None,
-            description_placeholders={
-                "adapter_note": "",
-                "help_url": BLUETOOTH_HELP_URL,
-            },
-        )
-
-    def _import_available(self) -> bool:
-        """Return whether this host must import a pairing made elsewhere."""
-        return not async_has_local_bluetooth_adapter(self.hass)
-
-    async def async_step_advanced_options(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Open the experimental import only after the user chooses Advanced."""
-        del user_input
-        if self._advanced_import_route is None:
-            return self.async_abort(reason="pairing_session_expired")
-        step_id, mode = self._advanced_import_route
-        self._advanced_import_route = None
-        return await self._async_choose_import(step_id, mode)
-
-    async def _async_choose_import(
-        self, step_id: str, mode: str
-    ) -> config_entries.ConfigFlowResult:
-        """Open the import step, or the pairing form again if it is not offered.
-
-        The offer is checked again on submit: a client can send the field
-        without the form having shown it, and an adapter can appear between
-        showing the form and submitting it. Either way pairing here works,
-        so the form is shown again without the option.
-        """
-        if not self._import_available():
-            if step_id == "recover_identity":
-                return self._show_recovery_form()
-            return self._show_pairing_form(step_id)
-        self._import_mode = mode
-        return await self.async_step_import_credential()
 
     def _show_import_form(
         self, errors: dict[str, str] | None = None
