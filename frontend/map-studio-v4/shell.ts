@@ -915,6 +915,16 @@ export class MaticMapShellV4 extends LitElement {
     if (launcher) this.#dialogLauncher = launcher;
   }
 
+  #spaceIntent(event: Event): void {
+    const intent = (event as CustomEvent<WorkspaceIntent>).detail;
+    if (intent?.type === "inspect-trail-point") {
+      event.stopPropagation();
+      this.#intent(intent);
+      return;
+    }
+    this.#captureDialogLauncher(event);
+  }
+
   // Focus after a dialog: its launcher, else where the views say (a schedule
   // Reset's room), else the dialog's launcher found again.
   #dialogReturn(state: WorkspaceState): HTMLElement | null {
@@ -1225,7 +1235,7 @@ export class MaticMapShellV4 extends LitElement {
       .retry=${this.#retry}
       .narrow=${narrow}
       .mapCanvas=${state.workflow === "robot" ? this.renderRoot.querySelector(".map-canvas") : null}
-      @matic-workspace-intent=${this.#captureDialogLauncher}
+      @matic-workspace-intent=${this.#spaceIntent}
       @matic-plan-run=${(event: CustomEvent<{ readonly planId: string }>) => {
         this.#intent({ type: "select-plan", planId: event.detail.planId });
         this.#dispatchAction("run-plan");

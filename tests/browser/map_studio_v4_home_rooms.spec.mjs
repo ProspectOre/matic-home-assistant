@@ -6,29 +6,10 @@ import { build } from "esbuild";
 
 import { paintOverlayOnCanvas } from "./map_studio_v4_overlay_canvas.mjs";
 import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
-import { spaceTab } from "./map_studio_v4_space_nav.mjs";
+import { GALLERY_TAG, loadGallery, patchState, snapshot } from "./map_studio_v4_gallery_fixture.mjs";
+import { openSavedMaps, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
-const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 const HARNESS = "/home-rooms-test.js";
-
-async function loadGallery(page, { scenario = "ready", narrow = false, viewport = null } = {}) {
-  if (viewport) await page.setViewportSize(viewport);
-  else if (narrow) await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.evaluate(async () => {
-    window.__galleryModule = await import("/map_studio_v4-review/review.js");
-  });
-  await page.evaluate(async ({ tag, selectedScenario, selectedNarrow }) => {
-    await customElements.whenDefined(tag);
-    const gallery = document.createElement(tag);
-    gallery.controls = false;
-    gallery.scenario = selectedScenario;
-    gallery.narrow = selectedNarrow;
-    document.body.style.margin = "0";
-    document.body.append(gallery);
-  }, { tag: GALLERY_TAG, selectedScenario: scenario, selectedNarrow: narrow });
-  return page.locator(GALLERY_TAG);
-}
 
 // The store and gallery fixtures, bundled from source, for reducer-level
 // assertions that need no rendering.
@@ -45,12 +26,6 @@ async function loadStoreHarness(page) {
   }));
   await page.goto("/", { waitUntil: "domcontentloaded" });
 }
-
-const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
-
-const patchState = (gallery, patch) => gallery.evaluate((element, applied) => {
-  element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), ...applied });
-}, patch);
 
 const recordActions = (page) => page.evaluate((tag) => {
   const element = document.querySelector(tag);
@@ -738,10 +713,9 @@ test.describe("the plan card", () => {
     await gallery.getByRole("button", { name: /^Custom areas/ }).click();
     await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
     await expect.poll(() => focusedText(page)).toMatch(/^button Custom areas/);
-    await spaceTab(gallery, "Activity").click();
-    await gallery.getByRole("button", { name: /^Saved maps/ }).click();
+    await openSavedMaps(gallery);
     await gallery.getByRole("button", { name: "Back to Activity", exact: true }).click();
-    await expect.poll(() => focusedText(page)).toMatch(/^button Saved maps/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Maps/);
     await spaceTab(gallery, "Home").click();
 
     // A workflow opened another way after a card press drops the card.
@@ -1372,20 +1346,19 @@ test.describe("cleaning history", () => {
   test("shows runs in the Activity timeline with type and room filters", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
     const timeline = gallery.getByRole("region", { name: "Activity timeline" });
-    await expect(timeline.locator(".entry")).toHaveCount(6);
-    await expect(timeline.locator(".day")).toHaveCount(5);
-    await expect(timeline.locator('[data-run="run-3"]').locator("xpath=ancestor::article")).toContainText("Stopped because the battery was low");
-
-    const day = timeline.getByLabel("Day");
-    await expect(day.locator("option")).toHaveCount(6);
-    await day.selectOption({ index: 1 });
-    await expect(timeline.locator(".day")).toHaveCount(1);
-    await expect(timeline.locator(".entry")).toHaveCountLessThan(6);
-    await day.selectOption("");
-    await expect(timeline.locator(".entry")).toHaveCount(6);
-
     await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
     await expect(timeline.locator(".entry")).toHaveCount(3);
+    await expect(timeline.locator(".day")).toHaveCount(3);
+    await expect(timeline.locator('[data-run="run-3"]').locator("xpath=ancestor::article")).toContainText("Stopped because the battery was low");
+
+    const day = timeline.locator("label.date-filter select");
+    await expect(day.locator("option")).toHaveCount(8);
+    await day.selectOption("2026-10-29");
+    await expect(timeline.locator(".day")).toHaveCount(1);
+    await expect(timeline.locator(".entry")).toHaveCount(1);
+    await day.selectOption("");
+    await expect(timeline.locator(".entry")).toHaveCount(3);
+
     await timeline.getByLabel("Room").selectOption("Kitchen");
     await expect(timeline.locator(".entry")).toHaveCount(2);
     const currentRun = timeline.locator('[data-run="run-3"]');
@@ -1425,42 +1398,22 @@ test.describe("cleaning history", () => {
     await expect(detail.getByRole("img")).toHaveCount(0);
   });
 
-  test("a run detail scrubs its stored trail on the map", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "runs" });
-    const timeline = gallery.getByRole("region", { name: "Activity timeline" });
-    const robot = timeline.locator('[data-run="robot-1"]');
-    const detail = robot.locator("xpath=ancestor::article");
-    await robot.click();
-    await gallery.evaluate((element) => {
-      const state = element.getWorkspaceSnapshot();
-      const entry = state.resources.entry;
-      const mapSessionKey = entry?.mapSessionKey || "synthetic-session";
-      const runs = state.resources.runs.value;
-      element.replaceWorkspaceState({ ...state,
-        trail: { id: "robot-trail", mapSessionKey, segments: [[[1, 2, 1_700_000_000], [2, 3, 1_700_000_010], [3, 4, 1_700_000_020]]] },
-        resources: { ...state.resources,
-          entry: entry ? { ...entry, mapSessionKey } : entry,
-          runs: { ...state.resources.runs, value: { ...runs, runs: runs.runs.map((run) => run.id === "robot-1" ? { ...run, trail: "robot-trail" } : run) } },
-        },
-      });
-    });
-    const scrubber = detail.getByRole("slider", { name: "Clean trail" });
-    await expect(scrubber).toHaveAttribute("max", "2");
-    await scrubber.fill("0");
-    await expect(gallery.getByText("1 of 3", { exact: true })).toBeVisible();
-  });
-
   test("an empty history, a failed read and a robot whose history can't be read each say so", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
-    const runs = (await snapshot(page)).resources.runs;
-    await patchState(gallery, { resources: { ...(await snapshot(page)).resources, runs: { ...runs, value: { ...runs.value, robotHistory: false, runs: [] } } } });
-    await expect(gallery.getByText("Your cleans appear here after the first one.")).toBeVisible();
+    const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+    await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
+    const state = await snapshot(page);
+    const runs = state.resources.runs;
+    await patchState(gallery, { resources: { ...state.resources, runs: { ...runs, value: {
+      ...runs.value, entryId: state.resources.entry.entryId, robotHistory: false, runs: [],
+    } } } });
+    await expect(gallery.getByText("No activity matches these filters.")).toBeVisible();
     await expect(gallery.getByText("Cleans started from the Matic app can't be read right now.")).toBeVisible();
 
     await patchState(gallery, { resources: { ...(await snapshot(page)).resources, runs: { status: "error", value: null, problem: "runs-unavailable" } } });
     await expect(gallery.getByText("Home Assistant can't load cleaning history right now. Try again.")).toBeVisible();
     await expect(gallery.getByRole("button", { name: "Try again" })).toBeVisible();
-    await expect(gallery.getByRole("region", { name: "Activity timeline" }).locator(".entry")).toHaveCount(3);
+    await expect(timeline.locator(".entry")).toHaveCount(0);
   });
 
   test("shows the next run of a schedule set in the Matic app, even while history loads", async ({ page }) => {

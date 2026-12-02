@@ -47,6 +47,8 @@ const validTime = (value: string | null): number | null => {
 
 const dayParts = (value: Date, format: DateFormat): Record<string, string> =>
   Object.fromEntries(new Intl.DateTimeFormat(format.language, {
+    calendar: "gregory",
+    numberingSystem: "latn",
     timeZone: format.timeZone,
     year: "numeric",
     month: "2-digit",

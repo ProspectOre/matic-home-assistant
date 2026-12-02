@@ -564,7 +564,7 @@ test.describe("Full map", () => {
     await expect(optionsMenu(gallery).getByRole("menuitem")).toHaveText(["Map zoom"]);
   });
 
-  // Map details' one entry is a row of robot settings, so Full map reaches it by the robot's name too.
+  // Map details is a row of robot settings, so Full map reaches it by the robot's name too.
   test("the robot's name leaves Full map for robot settings and Map details", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
     await installFullscreen(page);
