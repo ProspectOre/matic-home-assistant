@@ -6,9 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import probatio
 import pytest
 from homeassistant.core import Context, ServiceCall
-from homeassistant.exceptions import (
-    ServiceValidationError,
-)
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.matic_robot.client.commands import (
     CleaningMode,
@@ -24,11 +22,8 @@ from custom_components.matic_robot.plan_model import (
     RoomSequenceLimitError,
 )
 from custom_components.matic_robot.robot_controls import RobotControls
-from custom_components.matic_robot.room_sequence import (
-    _resolve_room_id as _resolve_sequence_room_id,
-)
-from custom_components.matic_robot.room_sequence import (
-    resolve_room_sequence,
+from custom_components.matic_robot.service_option_sequence import (
+    resolve_option_sequence,
 )
 from custom_components.matic_robot.service_plans import (
     resolve_room_id,
@@ -54,9 +49,9 @@ from tests.session_fakes import robot_client
 def test_room_sequence_default_resolver_uses_canonical_reference_rules() -> None:
     room_map = {"room-office": "Office"}
 
-    assert _resolve_sequence_room_id(" ROOM-OFFICE ", room_map) == "room-office"
-    with pytest.raises(ValueError, match="missing"):
-        _resolve_sequence_room_id("missing", room_map)
+    assert resolve_room_id(" ROOM-OFFICE ", room_map) == "room-office"
+    with pytest.raises(ServiceValidationError, match="Unknown Matic room: missing"):
+        resolve_room_id("missing", room_map)
 
 
 def test_room_service_schemas_share_the_bounded_sequence_size() -> None:
@@ -111,19 +106,28 @@ def test_room_service_schemas_share_the_bounded_sequence_size() -> None:
 
 
 def test_room_sequence_resolver_rejects_oversized_internal_requests() -> None:
-    with pytest.raises(RoomSequenceLimitError, match="at most 100 rooms"):
-        resolve_room_sequence(
+    with pytest.raises(RoomSequenceLimitError, match="at most 100 entries"):
+        resolve_option_sequence(
             None,
             "serial",
             None,
+            None,
             {},
-            [{"room": str(index)} for index in range(MAX_ROOM_SEQUENCE_SIZE + 1)],
-            entry_id="entry",
-            return_to_base=True,
-            use_room_schedule=False,
-            override_room_schedule=False,
-            default_cleaning_mode="vacuum_and_mop",
-            default_coverage_setting="standard",
+            {
+                "entries": [
+                    {
+                        "room": str(index),
+                        "cleaning_mode": "vacuum_and_mop",
+                        "coverage_setting": "standard",
+                    }
+                    for index in range(MAX_ROOM_SEQUENCE_SIZE + 1)
+                ],
+                "return_to_base": True,
+                "use_room_schedule": False,
+                "override_room_schedule": False,
+            },
+            plan_id="oversized",
+            user_id=None,
         )
 
 

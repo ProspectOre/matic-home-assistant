@@ -353,6 +353,58 @@ async def test_one_time_mixed_sequence_runs_a_reviewed_area_between_rooms(
     assert len(plan.coverage_commands()) == 3
 
 
+async def test_clean_once_runs_only_the_reviewed_transient_area(
+    matic_map: MaticMap, plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    reviewed = await matic_map.review_one_time_area("One-time desk")
+    entries = [
+        {
+            "area_ref": reviewed["area_ref"],
+            "name": reviewed["name"],
+            "cleaning_mode": "vacuum",
+            "coverage_setting": "standard",
+            "smart_stop": False,
+        }
+    ]
+    preview = await matic_map.call(
+        "preview_room_sequence", response=True, entries=entries, return_to_base=True
+    )
+    assert [(item["kind"], item["name"]) for item in preview["entries"]] == [
+        ("area", "One-time desk")
+    ]
+
+    reply = asyncio.create_task(
+        matic_map.send(
+            "clean_room_sequence",
+            response=True,
+            wait=True,
+            entries=entries,
+            return_to_base=True,
+            preview_token=preview["preview_token"],
+        )
+    )
+    async with asyncio.timeout(20):
+        while (
+            robot.session is None
+            or robot.session.current_visit is None
+            or len(plan.coverage_commands()) != 1
+        ):
+            await plan.poll()
+    visit = robot.session.current_visit
+    assert visit is not None and visit.custom_area and visit.room is None
+    assert visit.circles == ((1.0, 0.75, 0.25),)
+    robot.finish_room()
+    await plan.poll()
+    robot.finish_session()
+    await plan.poll()
+    robot.arrive_at_dock()
+    await plan.poll()
+    async with asyncio.timeout(10):
+        assert (await reply)["success"] is True
+    assert len(plan.coverage_commands()) == 1
+    assert [name for name, _ in plan.area_events] == ["area_started", "area_finished"]
+
+
 async def test_deleting_a_plan_removes_it_unless_it_is_running(
     matic_map: MaticMap,
     plan: PlanRun,

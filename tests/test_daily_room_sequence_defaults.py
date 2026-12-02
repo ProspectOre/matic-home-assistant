@@ -1,8 +1,13 @@
 """Manual room sequencing keeps daily limits across legacy room inputs."""
 
+from types import SimpleNamespace
+
 from homeassistant.util import dt as dt_util
 
-from custom_components.matic_robot.room_sequence import resolve_room_sequence
+from custom_components.matic_robot.service_option_sequence import (
+    option_sequence_request,
+    resolve_option_sequence,
+)
 from tests import test_daily_room_limit as limit_tests
 
 

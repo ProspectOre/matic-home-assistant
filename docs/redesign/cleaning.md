@@ -66,10 +66,9 @@ Cleaned yesterday · Mop due
 ```
 
 Clean uses the robot's default cleaning mode and coverage. Go to room drives there without cleaning.
-Slice 6 adds Photos and Activity, each opening Activity filtered to that room. Last cleaned and due
-come from run history and the plan preview (**panel**; the per-room "last
-cleaned" field is already computed for the disabled per-room sensors, so a
-panel read may need a **backend** field).
+Slice 6 adds Photos and Activity filtered to the room. Last cleaned and due use
+run history and plan previews (**panel**; the existing field may need a
+**backend** read for Map Studio).
 
 ## While cleaning (the live queue)
 
@@ -89,11 +88,8 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
   in this clean (with its setting).
 - The changes wait for the robot to confirm, then the list moves. A refused
   change shows its reason on the row, not as a page notice.
-- This needs the robot's own queue in the panel. The integration already
-  reads it to confirm queue changes (`queue-changes.md`); it's not in
-  `backend-contracts.ts` today (**backend**). Until it is, the list shows the
-  current room and the plan's remaining rooms for plan runs, and only the
-  current room for cleans started elsewhere, with the menus unchanged.
+- The robot queue is not in `backend-contracts.ts` yet (**backend**), so the
+  list shows remaining plan rooms or only the current room; menus stay unchanged.
 - In a mixed plan, when the robot is cleaning a custom area, the queue names
   that area as the current item and hides room selectors and queue actions.
 - When the current room or custom area has Smart Stop on, the Now bar button
