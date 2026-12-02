@@ -20,7 +20,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, MockUs
 
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.service_context import register_robot_action
-from tests.test_services import _registered_services
+from tests.service_fakes import registered_services
 
 # Every action but the two firmware research actions, which work offline.
 ROBOT_ACTIONS = {
@@ -118,7 +118,7 @@ async def _call(hass: HomeAssistant, target: dict, **kwargs) -> object:
 
 async def test_every_robot_action_is_a_platform_entity_service() -> None:
     hass = SimpleNamespace(data={})
-    services = await _registered_services(hass)
+    services = await registered_services(hass)
     handlers = {
         item.args[1]: item.args[2] for item in services.async_register.call_args_list
     }

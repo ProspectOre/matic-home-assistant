@@ -23,6 +23,12 @@ from custom_components.matic_robot.robot_controls import (
     RobotControls,
     ensure_current_room_allows_photo,
 )
+from tests.service_fakes import (
+    reachable_entry,
+    registered_handler,
+    registered_services,
+    service_session,
+)
 from tests.session_fakes import FakeRobot, set_operational
 from tests.test_entities import _entry
 from tests.test_llm import _control_hass, _run
@@ -34,12 +40,6 @@ from tests.test_photo_tours import (
     clock,  # noqa: F401  # The tour tests' fake clock.
 )
 from tests.test_photo_tours import _entry as _tour_entry
-from tests.test_services import (
-    _reachable_entry,
-    _registered_handler,
-    _registered_services,
-    _session,
-)
 
 
 def _unreachable(entry) -> None:
@@ -157,10 +157,12 @@ async def test_tour_sends_no_snap_to_a_robot_lost_after_arrival() -> None:
 async def test_robot_actions_skip_an_unreachable_robot() -> None:
     """Like the vacuum action they replaced, they send nothing to it."""
     hass = SimpleNamespace(data={})
-    services = await _registered_services(hass)
+    services = await registered_services(hass)
     robot = FakeRobot()
     robot.show("unavailable")
-    entry = SimpleNamespace(runtime_data=SimpleNamespace(session=_session(robot=robot)))
+    entry = SimpleNamespace(
+        runtime_data=SimpleNamespace(session=service_session(robot=robot))
+    )
     sent = AsyncMock()
     call = ServiceCall(
         hass, DOMAIN, "go_to_room", {"entity_id": ["vacuum.test"], "room": "Study"}
@@ -176,15 +178,15 @@ async def test_robot_actions_skip_an_unreachable_robot() -> None:
         ),
         patch.object(RobotControls, "async_go_to_room", sent),
     ):
-        await _registered_handler(services, "go_to_room")(call)
+        await registered_handler(services, "go_to_room")(call)
 
     sent.assert_not_awaited()
 
 
 async def test_robot_actions_send_to_every_robot_and_raise_the_first_failure() -> None:
     hass = SimpleNamespace(data={})
-    services = await _registered_services(hass)
-    entries = {"vacuum.one": _reachable_entry(), "vacuum.two": _reachable_entry()}
+    services = await registered_services(hass)
+    entries = {"vacuum.one": reachable_entry(), "vacuum.two": reachable_entry()}
     rooms: list[str] = []
 
     async def go(self, room: str) -> None:
@@ -210,7 +212,7 @@ async def test_robot_actions_send_to_every_robot_and_raise_the_first_failure() -
         patch.object(RobotControls, "async_go_to_room", go),
         pytest.raises(HomeAssistantError, match="first"),
     ):
-        await _registered_handler(services, "go_to_room")(call)
+        await registered_handler(services, "go_to_room")(call)
 
     assert rooms == ["vacuum.one", "vacuum.two"]
 

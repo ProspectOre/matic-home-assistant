@@ -8,7 +8,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.photo_tours import TourStop
-from tests.test_services import _registered_handler, _registered_services
+from tests.service_fakes import registered_handler, registered_services
 
 SERVICE = "custom_components.matic_robot.service_photos"
 
@@ -25,7 +25,7 @@ async def _run(
     With ``tour_error``, the tour fails that way for the first robot only.
     """
     hass = SimpleNamespace(data={})
-    services = await _registered_services(hass)
+    services = await registered_services(hass)
     call = ServiceCall(
         hass,
         DOMAIN,
@@ -59,7 +59,7 @@ async def _run(
         ),
     ):
         try:
-            response = await _registered_handler(services, "run_photo_tour")(call)
+            response = await registered_handler(services, "run_photo_tour")(call)
         except HomeAssistantError as err:
             response = err
     assert [c.args[0] for c in checked.call_args_list] == [

@@ -7,10 +7,23 @@ import pytest
 from homeassistant.core import ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSION
 from custom_components.matic_robot.client import CleaningMode, CoverageSetting
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.robot_controls import RobotControls
-from tests import test_services as service_tests
+from custom_components.matic_robot.service_schemas import (
+    CLEAN_AREA_SERVICE_SCHEMA,
+    SAVE_PLAN_SCHEMA,
+)
+from tests.plans.fakes import memory_manager
+from tests.service_fakes import (
+    area_binding,
+    area_floor_plan,
+    registered_handler,
+    registered_services,
+    service_session,
+)
+from tests.session_fakes import robot_client
 
 
 def test_direct_clean_omissions_resolve_to_the_configured_robot_defaults() -> None:
@@ -33,13 +46,13 @@ def test_direct_clean_omissions_resolve_to_the_configured_robot_defaults() -> No
 
 
 async def test_save_plan_seeds_rooms_from_robot_defaults(hass) -> None:
-    manager = service_tests.memory_manager(hass)
-    floor_plan = service_tests._area_floor_plan()
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
     room = floor_plan.rooms[0]
     entry = SimpleNamespace(
         entry_id="entry-defaults",
         runtime_data=SimpleNamespace(
-            session=service_tests._session(floor_plan=floor_plan),
+            session=service_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
             ),
@@ -47,12 +60,12 @@ async def test_save_plan_seeds_rooms_from_robot_defaults(hass) -> None:
             coverage_setting=CoverageSetting.HEAVY_DUTY,
         ),
     )
-    services = await service_tests._registered_services(hass, manager)
+    services = await registered_services(hass, manager)
     call = ServiceCall(
         hass,
         DOMAIN,
         "save_plan",
-        service_tests.SAVE_PLAN_SCHEMA(
+        SAVE_PLAN_SCHEMA(
             {
                 "entity_id": ["vacuum.test"],
                 "name": "New plan",
@@ -65,7 +78,7 @@ async def test_save_plan_seeds_rooms_from_robot_defaults(hass) -> None:
         "custom_components.matic_robot.service_context.saved_plan_context",
         return_value=("vacuum.test", entry, "serial", {room.id: room.name}),
     ):
-        saved = await service_tests._registered_handler(services, "save_plan")(call)
+        saved = await registered_handler(services, "save_plan")(call)
 
     assert saved["plan"]["rooms"] == [
         {
@@ -79,38 +92,38 @@ async def test_save_plan_seeds_rooms_from_robot_defaults(hass) -> None:
 
 
 async def test_clean_area_reports_unknown_stale_and_missing_map(hass) -> None:
-    manager = service_tests.memory_manager(hass)
-    floor_plan = service_tests._area_floor_plan()
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
     await manager.catalog.async_save_area(
         "serial",
         "broken",
         {
-            "schema_version": service_tests.AREA_SCHEMA_VERSION,
+            "schema_version": AREA_SCHEMA_VERSION,
             "name": "Broken",
             "circles": [{}],
             "cleaning_mode": "vacuum",
             "coverage_setting": "standard",
-            "map_binding": service_tests._area_binding(floor_plan),
+            "map_binding": area_binding(floor_plan),
         },
     )
     await manager.catalog.async_save_area(
         "serial",
         "invalid_settings",
         {
-            "schema_version": service_tests.AREA_SCHEMA_VERSION,
+            "schema_version": AREA_SCHEMA_VERSION,
             "name": "Invalid settings",
             "circles": [{}],
             "cleaning_mode": "vacuum",
             "coverage_setting": "standard",
-            "map_binding": service_tests._area_binding(floor_plan),
+            "map_binding": area_binding(floor_plan),
         },
     )
-    services = await service_tests._registered_services(hass, manager)
-    session = service_tests._session(floor_plan=floor_plan, refresh=AsyncMock())
+    services = await registered_services(hass, manager)
+    session = service_session(floor_plan=floor_plan, refresh=AsyncMock())
     entry = SimpleNamespace(
         runtime_data=SimpleNamespace(
             cleaning_plans=manager,
-            client=service_tests.robot_client(
+            client=robot_client(
                 async_start_custom_coverage=AsyncMock(),
                 async_get_active_cleaning_session_state=AsyncMock(return_value=False),
             ),
@@ -120,15 +133,13 @@ async def test_clean_area_reports_unknown_stale_and_missing_map(hass) -> None:
     context = ("vacuum.test", entry, "serial", {"office": "Office"})
 
     async def invoke(area: str) -> None:
-        call = service_tests.ServiceCall(
+        call = ServiceCall(
             hass,
-            service_tests.DOMAIN,
+            DOMAIN,
             "clean_area",
-            service_tests.CLEAN_AREA_SERVICE_SCHEMA(
-                {"entity_id": ["vacuum.test"], "area": area}
-            ),
+            CLEAN_AREA_SERVICE_SCHEMA({"entity_id": ["vacuum.test"], "area": area}),
         )
-        await service_tests._registered_handler(services, "clean_area")(call)
+        await registered_handler(services, "clean_area")(call)
 
     with patch(
         "custom_components.matic_robot.service_context.saved_plan_context",

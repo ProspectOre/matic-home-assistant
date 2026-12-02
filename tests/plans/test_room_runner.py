@@ -29,8 +29,8 @@ from tests.plans.fakes import (
     plan_room,
     run_plan_call,
 )
+from tests.service_fakes import execution_call
 from tests.session_fakes import FakeRobot, run_step
-from tests.test_services import _execution_call
 from tests.wire_builders import _session_identity
 
 
@@ -65,7 +65,7 @@ async def test_room_cancellation_records_history_and_reraises() -> None:
     ):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",
@@ -122,7 +122,7 @@ async def test_room_cancellation_preserves_low_charge_reason() -> None:
     ):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",
@@ -218,7 +218,7 @@ async def test_room_handoff_after_returning_does_not_credit_completion(hass) -> 
     ):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",
@@ -286,7 +286,7 @@ async def test_app_stop_after_partial_room_never_credits_or_advances(hass) -> No
     with pytest.raises(ServiceValidationError):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",
@@ -355,7 +355,7 @@ async def test_room_failures_translate_client_errors_at_boundary(
     ):
         await async_run_room_leg(
             hass,
-            _execution_call(hass),
+            execution_call(hass),
             manager,
             "vacuum.test",
             "serial",

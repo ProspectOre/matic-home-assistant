@@ -12,20 +12,20 @@ from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSI
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.robot_commands import RobotCommands
 from tests.plans.fakes import memory_manager
-from tests.session_fakes import robot_client
-from tests.test_services import (
-    _area_binding,
-    _area_floor_plan,
-    _registered_handler,
-    _registered_services,
-    _session,
+from tests.service_fakes import (
+    area_binding,
+    area_floor_plan,
+    registered_handler,
+    registered_services,
+    service_session,
 )
+from tests.session_fakes import robot_client
 
 
 @pytest.mark.parametrize("waiting_stage", ["preflight", "lock", "persist"])
 async def test_stop_fences_a_pending_custom_area(hass, waiting_stage: str) -> None:
     manager = memory_manager(hass)
-    floor = _area_floor_plan()
+    floor = area_floor_plan()
     await manager.catalog.async_save_area(
         "serial",
         "test_area",
@@ -35,10 +35,10 @@ async def test_stop_fences_a_pending_custom_area(hass, waiting_stage: str) -> No
             "circles": [{"x": 1.0, "y": 1.0, "radius": 0.35}],
             "cleaning_mode": "vacuum",
             "coverage_setting": "quick",
-            "map_binding": _area_binding(floor, y=1.0),
+            "map_binding": area_binding(floor, y=1.0),
         },
     )
-    services = await _registered_services(hass, manager)
+    services = await registered_services(hass, manager)
     client = robot_client(
         async_start_custom_coverage=AsyncMock(),
         async_get_active_cleaning_session_state=AsyncMock(return_value=False),
@@ -46,7 +46,7 @@ async def test_stop_fences_a_pending_custom_area(hass, waiting_stage: str) -> No
     entry = SimpleNamespace(
         runtime_data=SimpleNamespace(
             client=client,
-            session=_session(floor_plan=floor, refresh=AsyncMock()),
+            session=service_session(floor_plan=floor, refresh=AsyncMock()),
             cleaning_plans=manager,
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -85,7 +85,7 @@ async def test_stop_fences_a_pending_custom_area(hass, waiting_stage: str) -> No
             manager.control, "async_persist_reconciliation_removal", side_effect=persist
         ),
     ):
-        task = asyncio.create_task(_registered_handler(services, "clean_area")(call))
+        task = asyncio.create_task(registered_handler(services, "clean_area")(call))
         await entered.wait()
         manager.control.request_stop("serial")
         release.set()

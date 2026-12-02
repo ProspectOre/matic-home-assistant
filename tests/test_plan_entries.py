@@ -42,7 +42,7 @@ from custom_components.matic_robot.service_schemas import (
     SAVE_PLAN_SCHEMA,
 )
 from tests.plans.fakes import memory_manager
-from tests.test_services import _registered_handler, _registered_services
+from tests.service_fakes import registered_handler, registered_services
 
 SERIAL = "serial"
 ROOM_MAP = {"room-kitchen": "Kitchen", "room-study": "Study", "room-hall": "Hall"}
@@ -609,13 +609,13 @@ def _call(hass, service: str, data: dict) -> ServiceCall:
 
 
 async def _handler(hass, manager, service: str, schema, data: dict, floor=None):
-    services = await _registered_services(hass, manager)
+    services = await registered_services(hass, manager)
     floor = floor or _floor()
     with patch(
         "custom_components.matic_robot.service_context.saved_plan_context",
         return_value=_context(floor),
     ):
-        return await _registered_handler(services, service)(
+        return await registered_handler(services, service)(
             _call(hass, service, schema({"entity_id": ["vacuum.test"], **data}))
         )
 
@@ -751,7 +751,7 @@ async def test_running_a_plan_with_areas_hands_its_run_order_to_the_executor(
         },
         select=False,
     )
-    services = await _registered_services(hass, manager)
+    services = await registered_services(hass, manager)
     entry = SimpleNamespace(
         entry_id="entry",
         runtime_data=SimpleNamespace(
@@ -773,7 +773,7 @@ async def test_running_a_plan_with_areas_hands_its_run_order_to_the_executor(
             AsyncMock(),
         ) as execute,
     ):
-        await _registered_handler(services, "run_selected_plan")(
+        await registered_handler(services, "run_selected_plan")(
             _call(hass, "run_selected_plan", {"plan": plan, **cleaning_order})
         )
 
@@ -809,7 +809,7 @@ async def test_running_a_room_only_plan_keeps_its_legacy_executor_call(hass) -> 
     await manager.catalog.async_save_plan(
         SERIAL, "home", {"name": "Home", "rooms": [_room("room-kitchen")]}
     )
-    services = await _registered_services(hass, manager)
+    services = await registered_services(hass, manager)
     entry = SimpleNamespace(
         entry_id="entry",
         runtime_data=SimpleNamespace(
@@ -830,7 +830,7 @@ async def test_running_a_room_only_plan_keeps_its_legacy_executor_call(hass) -> 
             AsyncMock(),
         ) as execute,
     ):
-        await _registered_handler(services, "run_selected_plan")(
+        await registered_handler(services, "run_selected_plan")(
             _call(hass, "run_selected_plan", {"plan": "Home"})
         )
 
@@ -841,13 +841,13 @@ async def test_running_a_room_only_plan_keeps_its_legacy_executor_call(hass) -> 
 async def test_preview_plan_service_returns_typed_entries(hass) -> None:
     floor = _floor()
     manager = await _mixed_manager(hass, floor)
-    services = await _registered_services(hass, manager)
+    services = await registered_services(hass, manager)
 
     with patch(
         "custom_components.matic_robot.service_context.saved_plan_context",
         return_value=_context(floor),
     ):
-        preview = await _registered_handler(services, "preview_plan")(
+        preview = await registered_handler(services, "preview_plan")(
             _call(hass, "preview_plan", {"plan": "Mixed"})
         )
 
