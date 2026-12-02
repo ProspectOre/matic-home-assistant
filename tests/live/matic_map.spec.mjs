@@ -767,3 +767,51 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
     expect((await robotState(robot)).commands).toHaveLength(commandCount);
   }
 });
+
+test("leaving a saved plan during its fresh read cancels Run before it reaches the robot", async ({ sharedPage: page, robot }) => {
+  await expectReadyToClean(page, robot);
+  await spaceTab(page, "Plans").click();
+  await page.getByRole("button", { name: "Create a plan", exact: true }).click();
+  await page.getByRole("textbox", { name: "Plan name" }).fill("Kitchen check");
+  const rooms = page.locator('[data-plan-edit-group="rooms"]');
+  if (await rooms.getAttribute("open") === null) await rooms.locator("summary").click();
+  await rooms.getByRole("checkbox", { name: /Kitchen/ }).check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const run = page.getByRole("button", { name: "Run plan Kitchen check", exact: true });
+  await expect(run).toBeVisible();
+  const before = (await robot.state()).commands;
+  const pending = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const plansUrl = /\/api\/matic_robot\/plans\/[^/?]+(?:\?.*)?$/;
+  const delivered = Promise.withResolvers();
+  const hold = async (route) => {
+    const response = await route.fetch();
+    pending.resolve();
+    await release.promise;
+    await route.fulfill({ response });
+    delivered.resolve();
+  };
+  await page.route(plansUrl, hold, { times: 1 });
+  try {
+    await run.click();
+    await pending.promise;
+    await spaceTab(page, "Home").click();
+  } finally {
+    release.resolve();
+  }
+  await delivered.promise;
+  await expect.poll(async () => (await workspaceState(page)).command).toBe("idle");
+  expect((await robot.state()).commands).toEqual(before);
+
+  await spaceTab(page, "Plans").click();
+  await run.click();
+  await expect.poll(async () => (await robot.state()).phase).toBe("cleaning");
+  const started = await robot.state();
+  expect(started.current_area).toBe("Kitchen");
+  const commands = started.commands.slice(before.length).filter(({ channel }) => channel === "user_command");
+  expect(commands).toHaveLength(1);
+  await robot.step("finish_room");
+  await robot.step("finish_session");
+  await robot.step("arrive_at_dock");
+  await expect.poll(async () => (await robot.state()).phase).toBe("docked");
+});
