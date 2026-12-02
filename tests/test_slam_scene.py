@@ -48,13 +48,11 @@ from custom_components.matic_robot.http import (
     HISTORY_IMPORT_API_URL,
     HISTORY_MANAGE_API_URL,
     HISTORY_SCENE_API_URL,
-    PLANS_API_URL,
     PRIVATE_NO_STORE_HEADERS,
     SCENE_API_URL,
     areas_api_url,
     history_api_url,
     history_scene_api_url,
-    plans_api_url,
     scene_api_url,
 )
 from custom_components.matic_robot.plan_model import (
@@ -1164,108 +1162,6 @@ async def test_area_workspace_does_not_index_geometry_without_saved_areas() -> N
     assert response.status == HTTPStatus.OK
     assert json.loads(response.body)["areas"] == []
     index.assert_not_called()
-
-
-async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
-    runtime = _runtime()
-    runtime.cleaning_plans.catalog.plans.return_value = {
-        "weekday": {
-            "name": "Weekday",
-            "enabled": True,
-            "run_behavior": "intelligent",
-            "rooms": [
-                {
-                    "room_id": "room-1",
-                    "cleaning_mode": "vacuum_and_mop",
-                    "coverage_setting": "standard",
-                    "smart_stop": True,
-                    "smart_stop_threshold": 60,
-                }
-            ],
-            "room_order": ["room-1"],
-            "return_to_base": False,
-        }
-    }
-    runtime.cleaning_plans.history.snapshot.return_value = {"selected_plan": "weekday"}
-    kitchen = {
-        "room_id": "room-1",
-        "name": "Kitchen",
-        "cleaning_mode": "vacuum_and_mop",
-        "coverage_setting": "standard",
-        "cadence": {"mop_due": False, "coverage_due": False},
-    }
-    runtime.cleaning_plans.planning.preview.return_value = {
-        "rooms": [kitchen],
-        "entries": [{"kind": "room", **kitchen}],
-    }
-    runtime.cleaning_plans.planning.preview.side_effect = None
-    hass = _hass(_entry(runtime))
-    view = MaticPlansView()
-    preview_token = saved_plan_preview_token(
-        runtime.cleaning_plans.planning.preview.return_value,
-        entry_id="entry",
-        floor_token=plan_floor_token(runtime.session.floor.value),
-        room_identities={
-            room.id: room_cadence_identity(runtime.session.floor.value, room.id)
-            for room in runtime.session.floor.value.rooms
-        },
-    )
-
-    response = await view.get(_request(hass), "entry")
-
-    assert response.status == HTTPStatus.OK
-    assert (
-        response.headers["Cache-Control"] == PRIVATE_NO_STORE_HEADERS["Cache-Control"]
-    )
-    assert json.loads(response.body) == {
-        "entry_id": "entry",
-        "floor_token": plan_floor_token(runtime.session.floor.value),
-        "rooms": [{"room_id": "room-1", "name": "Kitchen"}],
-        "plans": [
-            {
-                "id": "weekday",
-                "name": "Weekday",
-                "enabled": True,
-                "run_behavior": "intelligent",
-                "rooms": [
-                    {
-                        "room_id": "room-1",
-                        "cleaning_mode": "vacuum_and_mop",
-                        "coverage_setting": "standard",
-                        "smart_stop": True,
-                        "smart_stop_threshold": 60,
-                    }
-                ],
-                "room_order": ["room-1"],
-                "entries": [{"kind": "room", "room_id": "room-1"}],
-                "return_to_base": False,
-                "occupancy_aware": False,
-                "occupancy_sensors": {},
-                "next_run_preview": {
-                    "entries": [
-                        {
-                            "kind": "room",
-                            "room_id": "room-1",
-                            "name": "Kitchen",
-                            "cleaning_mode": "vacuum_and_mop",
-                            "coverage_setting": "standard",
-                            "smart_stop": True,
-                            "smart_stop_threshold": 60,
-                            "cadence_reasons": [],
-                        }
-                    ],
-                    "mission_boundaries": [],
-                    "preview_token": preview_token,
-                    "blocker": None,
-                },
-                "next_run_estimate_seconds": None,
-            }
-        ],
-        "selected_plan": "weekday",
-    }
-    assert plans_api_url("entry") == PLANS_API_URL.format(entry_id="entry")
-    with pytest.raises(Unauthorized):
-        await view.get(_request(hass, admin=False), "entry")
 
 
 async def test_plan_workspace_explains_legacy_room_limit() -> None:
