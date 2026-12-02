@@ -1,3 +1,4 @@
+import { textContrastRatios } from "./text-contrast.mjs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
@@ -6340,48 +6341,11 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
 
     const asLocator = (target) => (typeof target === "string" ? gallery.locator(target) : target);
-    const contrastRatios = async (selector) => asLocator(selector).evaluateAll((elements) => {
-      const channel = (value) => {
-        const normalized = value / 255;
-        return normalized <= 0.04045
-          ? normalized / 12.92
-          : ((normalized + 0.055) / 1.055) ** 2.4;
-      };
-      // Computed transition colours may use oklab, not RGB. Let the browser
-      // resolve CSS colours to sRGB before applying the WCAG luminance formula.
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 1;
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      const luminance = (color) => {
-        context.clearRect(0, 0, 1, 1);
-        context.fillStyle = color;
-        context.fillRect(0, 0, 1, 1);
-        const rgb = context.getImageData(0, 0, 1, 1).data;
-        return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
-      };
-      // Walk up to the first ancestor that actually paints a background, so
-      // text that sits directly on a surface (.action-reason, .action-summary,
-      // .now-detail) is measured against what it is really drawn over.
-      const painted = (element) => {
-        let node = element.closest("button, select") ?? element.parentElement;
-        while (node && node !== document.body) {
-          const color = getComputedStyle(node).backgroundColor;
-          if (color && color !== "rgba(0, 0, 0, 0)" && color !== "transparent") return color;
-          node = node.parentElement ?? node.getRootNode()?.host ?? null;
-        }
-        return "rgb(255, 255, 255)";
-      };
-      return elements.map((element) => {
-        const foreground = luminance(getComputedStyle(element).color);
-        const background = luminance(painted(element));
-        return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
-      });
-    });
     // evaluateAll does not wait, and the Draw list renders in the lazily
     // loaded workflow chunk, so wait for the rows before measuring them.
     const expectContrast = async (selector) => {
       await asLocator(selector).first().waitFor();
-      const ratios = await contrastRatios(selector);
+      const ratios = await textContrastRatios(asLocator(selector));
       expect(ratios.length, `${selector} rendered`).toBeGreaterThan(0);
       expect(Math.min(...ratios), `${selector} contrast ${JSON.stringify(ratios)}`).toBeGreaterThanOrEqual(4.5);
     };
