@@ -63,6 +63,7 @@ reason in the PR.
 
 ## Qualification
 
+- For each shared task, follow the [Matic app comparison](../testing.md#compare-a-task-with-the-matic-app) and record the outcome for that slice.
 - The interface stage (`scripts/walkthrough_cells.json`) gets rows for the
   new spaces, including photos, saved maps, comparison, Wi-Fi and the live
   queue, which it doesn't stage today.
