@@ -311,25 +311,70 @@ test("robot settings open from the robot name and Back returns to the space", as
   await expect(robot).toBeFocused();
 });
 
-test("the settings action shows its purpose and robot at 320px @mobile", async ({ page }) => {
+test("the settings action and long robot name fit at 320px @mobile", async ({ page }) => {
   const gallery = await stage(page, "steps=ready", { width: 320, height: 720 });
+  const robotName = "Main house west wing vacuum unit 4A; living room";
+  await gallery.evaluate((element, label) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({
+      ...state,
+      robots: state.robots.map((robot) => ({ ...robot, label })),
+    });
+  }, robotName);
   const button = gallery.getByRole("banner").getByRole("button", { name: /^Settings .+/ });
   const caption = button.getByText("Settings", { exact: true });
   await expect(caption).toBeVisible();
+  await expect(button).toHaveAccessibleName(`Settings ${robotName}`);
   const metrics = await caption.evaluate((node) => {
     const label = node.getBoundingClientRect();
     const control = node.parentElement.getBoundingClientRect();
+    const controlStyle = getComputedStyle(node.parentElement);
+    const robot = node.parentElement.querySelector("bdi");
+    const robotBounds = robot.getBoundingClientRect();
+    const bar = node.getRootNode().querySelector(".app-bar");
+    const adjacent = [...bar.children]
+      .filter((candidate) => candidate !== node.parentElement)
+      .map((candidate) => {
+        const bounds = candidate.getBoundingClientRect();
+        return {
+          name: candidate.className?.baseVal ?? candidate.className ?? candidate.tagName,
+          left: bounds.left,
+          right: bounds.right,
+          fits: bounds.left >= 0 && bounds.right <= innerWidth,
+        };
+      });
     return {
       labelWithinControl: label.left >= control.left && label.right <= control.right,
       controlWithinViewport: control.right <= innerWidth,
+      robotNameWithinControl: robotBounds.left >= control.left && robotBounds.right <= control.right,
+      robotNameEllipsized: robot.scrollWidth > robot.clientWidth,
+      adjacentControlsWithinViewport: adjacent.every((control) => control.fits),
+      documentDoesNotScrollHorizontally: document.documentElement.scrollWidth <= innerWidth,
+      widths: {
+        document: [document.documentElement.scrollWidth, innerWidth],
+        bar: [bar.scrollWidth, bar.clientWidth],
+      },
       label: { left: label.left, right: label.right },
       control: { left: control.left, right: control.right },
+      controlStyle: {
+        paddingInline: controlStyle.paddingInline,
+        minInlineSize: controlStyle.minInlineSize,
+        maxInlineSize: controlStyle.maxInlineSize,
+        flex: controlStyle.flex,
+        display: controlStyle.display,
+      },
+      robot: { left: robotBounds.left, right: robotBounds.right, scrollWidth: robot.scrollWidth, clientWidth: robot.clientWidth },
+      adjacent,
       viewportWidth: innerWidth,
     };
   });
   expect(metrics, JSON.stringify(metrics)).toMatchObject({
     labelWithinControl: true,
     controlWithinViewport: true,
+    robotNameWithinControl: true,
+    robotNameEllipsized: true,
+    adjacentControlsWithinViewport: true,
+    documentDoesNotScrollHorizontally: true,
   });
   await button.click();
   await expect(gallery.getByRole("button", { name: "Back to Home", exact: true })).toBeVisible();
