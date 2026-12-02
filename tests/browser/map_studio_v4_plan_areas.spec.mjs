@@ -633,6 +633,26 @@ test.describe("custom area plan saves", () => {
     expect(result.entries.find((entry) => entry.area === "dining")).toMatchObject({ smart_stop: false });
   });
 
+  test("pausing a plan preserves each room's threshold and each area's switch", async ({ page }) => {
+    await loadPlanEffects(page);
+    const result = await page.evaluate(async () => {
+      const run = await window.planEffects("plan-run-smart-stop");
+      await run.effects.setPlanEnabled(false);
+      run.effects.dispose();
+      return run.calls;
+    });
+    expect(result).toHaveLength(1);
+    const [[service, data]] = result;
+    expect(service).toBe("save_plan");
+    expect(data.enabled).toBe(false);
+    expect(data).not.toHaveProperty("finish_current_room");
+    expect(data).not.toHaveProperty("finish_current_room_threshold");
+    expect(data.rooms.find((entry) => entry.room === "room-a")).toMatchObject({ smart_stop: true, smart_stop_threshold: 80 });
+    const area = data.rooms.find((entry) => entry.area === "entryway");
+    expect(area).toMatchObject({ smart_stop: true });
+    expect(area).not.toHaveProperty("smart_stop_threshold");
+  });
+
   test("Save is held while an area in a changed plan needs attention", async ({ page }) => {
     await loadPlanEffects(page);
     const result = await page.evaluate(async () => {

@@ -88,6 +88,33 @@ async def _stop(hass: HomeAssistant, **data: object) -> None:
     )
 
 
+async def test_stop_docks_for_an_off_room_even_when_another_plan_finishes_it(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    for plan_id, enabled in (("deep", True), ("arrival", False)):
+        await plan.call(
+            DOMAIN,
+            "save_plan",
+            plan_id=plan_id,
+            name=plan_id,
+            run_behavior="ordered",
+            rooms=[
+                {"room": "Kitchen", "smart_stop": enabled, "smart_stop_threshold": 0},
+                {"room": "Study", "smart_stop": True, "smart_stop_threshold": 80},
+            ],
+        )
+    await plan.start_service("run_selected_plan", plan="arrival")
+    first = len(robot.received())
+    await _stop(plan.hass)
+    async with asyncio.timeout(10):
+        while DOCK_PAYLOAD not in robot.received()[first:]:
+            await plan.poll()
+    assert robot.received()[first:] == [STOP_PAYLOAD, DOCK_PAYLOAD]
+    robot.arrive_at_dock()
+    assert (await plan.outcome())["completed_room_count"] == 0
+    assert (await _docked(plan))["outcome"] == "stopped_docked"
+
+
 async def test_stop_finishes_the_current_room_and_skips_the_rest(
     plan: PlanRun, robot: SimulatedRobot, hass: HomeAssistant, floor: SimFloor
 ) -> None:
