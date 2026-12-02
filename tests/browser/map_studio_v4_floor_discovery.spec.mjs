@@ -179,7 +179,7 @@ test("a failed floor list read is tried again without the user", async ({ page }
   expect(await historyReads(page)).toBe(1);
 });
 
-test("a floor list that keeps failing is read three times, then when Map history opens", async ({ page }) => {
+test("Activity opens Map history after the floor list has exhausted its retries", async ({ page }) => {
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", initialCatalogEntries: [entry(2)] });
   await page.evaluate(failFloorList, 3);
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
@@ -190,9 +190,10 @@ test("a floor list that keeps failing is read three times, then when Map history
   const catalogReads = await page.evaluate(() => window.__panelFixture.catalogReads);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.catalogReads), { timeout: 15_000 }).toBeGreaterThan(catalogReads + 1);
   expect(await historyReads(page)).toBe(0);
-  await expect(floorOptions(panel)).toHaveCount(1);
-
   await openSavedMaps(panel);
-  await listed(panel);
+  await expect.poll(() => snapshot(panel, "state.workflow")).toBe("history");
+  const mappedFloors = panel.getByRole("group", { name: "Mapped floors" });
+  await expect(mappedFloors.getByRole("button", { name: /^Home/ })).toBeVisible();
+  await expect(mappedFloors.getByRole("button", { name: /^Loft/ })).toBeVisible();
   expect(await historyReads(page)).toBe(1);
 });

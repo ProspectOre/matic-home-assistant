@@ -560,8 +560,8 @@ test.describe("Full map", () => {
     await expect(optionsMenu(gallery).getByRole("menuitem")).toHaveText(["Map zoom"]);
   });
 
-  // Map diagnostics' one entry is a row of robot settings, so Full map reaches it by the robot's name too.
-  test("the robot's name leaves Full map for robot settings and Map diagnostics", async ({ page }) => {
+  // Map details is a row of robot settings, so Full map reaches it by the robot's name too.
+  test("the robot's name leaves Full map for robot settings and Map details", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
     await installFullscreen(page);
     await fullMapToggle(gallery).click();
@@ -573,7 +573,7 @@ test.describe("Full map", () => {
     }).toEqual([false, "robot"]);
     expect(await page.evaluate(() => window.__fs.exits)).toBe(1);
     await expect(gallery.getByRole("heading", { level: 2, name: "Robot", exact: true })).toBeFocused();
-    await expect(gallery.getByRole("button", { name: /^Map diagnostics/ })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: /^Map details/ })).toBeVisible();
 
     // From robot settings in Full map, the robot's name still leaves Full map.
     await fullMapToggle(gallery).click();
