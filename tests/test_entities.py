@@ -961,7 +961,19 @@ async def test_history_payload_matches_the_panel_contract(hass, active) -> None:
     manager.repository.store.async_save = AsyncMock()
     robot = manager.repository.robot("synthetic-serial")
     robot["plans"] = {
-        "daily": {"name": "Daily", "enabled": True, "rooms": [{}, {}, {}]}
+        "daily": {
+            "name": "Daily",
+            "enabled": True,
+            "rooms": [
+                {
+                    "room_id": "room-kitchen",
+                    "smart_stop": True,
+                    "smart_stop_threshold": 50,
+                },
+                {},
+                {},
+            ],
+        }
     }
     await manager.ledger.async_begin_run(
         "synthetic-serial",
