@@ -262,39 +262,39 @@ RUN_SELECTED_PLAN_SCHEMA = cv.make_entity_service_schema(
 )
 
 
+_SEQUENCE_ENTRY_SCHEMAS = {
+    "room": SAVED_PLAN_ROOM_SCHEMA,
+    "area": SAVED_PLAN_AREA_SCHEMA,
+    "area_ref": probatio.Schema(
+        {
+            probatio.Required("area_ref"): probatio.All(
+                cv.string, probatio.Length(min=32, max=128)
+            ),
+            probatio.Required("name"): probatio.All(
+                cv.string, probatio.Length(min=1, max=128)
+            ),
+            probatio.Optional(
+                "cleaning_mode", default=CleaningMode.BOTH.value
+            ): probatio.In([value.value for value in CleaningMode]),
+            probatio.Optional(
+                "coverage_setting", default=CoverageSetting.OPTIMAL.value
+            ): probatio.In([value.value for value in CoverageSetting]),
+            probatio.Optional("smart_stop", default=False): cv.boolean,
+        }
+    ),
+}
+
+
 def _sequence_entry(value: object) -> dict[str, Any]:
-    """Validate an option-bearing transient room or custom-area entry."""
+    """Validate one room, saved area, or reviewed outline by its identity."""
     if not isinstance(value, Mapping):
         raise probatio.Invalid("a sequence entry must be an object")
-    if "room" in value:
-        if "area" in value or "area_ref" in value:
-            raise probatio.Invalid("Use one room or area identity per entry")
-        return dict(SAVED_PLAN_ROOM_SCHEMA(value))
-    if "area_ref" in value:
-        if "area" in value or "room" in value:
-            raise probatio.Invalid("Use one room or area identity per entry")
-        return dict(
-            probatio.Schema(
-                {
-                    probatio.Required("area_ref"): probatio.All(
-                        cv.string, probatio.Length(min=32, max=128)
-                    ),
-                    probatio.Required("name"): probatio.All(
-                        cv.string, probatio.Length(min=1, max=128)
-                    ),
-                    probatio.Optional(
-                        "cleaning_mode", default=CleaningMode.BOTH.value
-                    ): probatio.In([value.value for value in CleaningMode]),
-                    probatio.Optional(
-                        "coverage_setting", default=CoverageSetting.OPTIMAL.value
-                    ): probatio.In([value.value for value in CoverageSetting]),
-                    probatio.Optional("smart_stop", default=False): cv.boolean,
-                }
-            )(value)
-        )
-    if "area" in value:
-        return dict(SAVED_PLAN_AREA_SCHEMA(value))
-    raise probatio.Invalid("a sequence entry needs a room or area")
+    identities = value.keys() & _SEQUENCE_ENTRY_SCHEMAS.keys()
+    if not identities:
+        raise probatio.Invalid("a sequence entry needs a room or area")
+    if len(identities) != 1:
+        raise probatio.Invalid("Use one room or area identity per entry")
+    return dict(_SEQUENCE_ENTRY_SCHEMAS[identities.pop()](value))
 
 
 def _room_sequence_request(data: dict[str, Any]) -> dict[str, Any]:

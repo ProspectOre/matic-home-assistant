@@ -67,6 +67,25 @@ def test_small_single_room_frame_shift_stays_reviewable(offset):
     assert area == before
 
 
+@pytest.mark.parametrize(
+    ("field", "override"),
+    [
+        ("cleaning_mode", False),
+        ("coverage_setting", False),
+        ("cleaning_mode", True),
+        ("coverage_setting", True),
+    ],
+)
+def test_area_command_rejects_malformed_stored_and_requested_settings(field, override):
+    floor = _floor()
+    area = _area(floor)
+    request = {"cleaning_mode": None, "coverage_setting": None}
+    (request if override else area)[field] = 7
+    with pytest.raises(ServiceValidationError) as error:
+        validated_area_command(area, floor, **request)
+    assert error.value.translation_key == "invalid_area"
+
+
 def test_successive_small_changes_cannot_walk_the_saved_frame():
     area = _area(_floor())
     for offset in (0.005, 0.010, 0.015):
