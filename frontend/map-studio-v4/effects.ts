@@ -1,7 +1,7 @@
 import type { RoomPreviewController, RoomPreviewHelpers } from "./room-preview-controller";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
-import { CHUNK_TIMEOUT_MS, resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
+import { loadEffectsChunk, resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
 import {
   notice,
   type HassProjection,
@@ -51,6 +51,8 @@ import { scheduleAfterMapAdmission } from "./map-admission-gate";
 import { PageLifecycle } from "./page-lifecycle";
 import { WorkspaceSynchronizer } from "./workspace-synchronizer";
 import { RobotMotionController } from "./robot-motion-controller";
+import { cleanAdmittedRooms } from "./room-clean-admission";
+import { runSelectedPlan } from "./plan-start";
 import { ResourceRequests } from "./resource-requests";
 import { SpatialResources, needsFloorList } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
@@ -69,7 +71,6 @@ const ROOM_PREVIEW_HELPERS: RoomPreviewHelpers = {
 
 // Effects name every notice by its key; views translate it at render time.
 const actionUnconfirmedNotice = notice("error", "v4_notice_action_unconfirmed", "Home Assistant can't confirm that command, so check the robot before trying again.");
-
 
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
 
@@ -422,7 +423,7 @@ export class EffectController {
   async #resumePins(): Promise<void> { this.#pins?.resume(); }
 
   #plansEffects(): Promise<InstanceType<typeof import("./plans-effects").PlansEffects> | null> {
-    return this.#plans ??= this.#effectsChunk(import("./plans-effects")).then((loaded) => loaded && !this.#disposed
+    return this.#plans ??= loadEffectsChunk(import("./plans-effects")).then((loaded) => loaded && !this.#disposed
       ? this.#plansLoaded = new loaded.PlansEffects(this.#store, this.#backend, this.#coherence, this.#requests, {
         disposed: () => this.#disposed,
         pageActive: () => this.#pageLifecycle.active,
@@ -431,7 +432,7 @@ export class EffectController {
   }
 
   #activityEffects(): Promise<InstanceType<typeof import("./activity-effects").ActivityEffects> | null> {
-    return this.#activity ??= this.#effectsChunk(import("./activity-effects")).then((loaded) => loaded && !this.#disposed
+    return this.#activity ??= loadEffectsChunk(import("./activity-effects")).then((loaded) => loaded && !this.#disposed
       ? this.#activityLoaded = new loaded.ActivityEffects(this.#store, this.#coherence, this.#spatialResources, {
         disposed: () => this.#disposed,
         refreshCatalog: (force) => this.refreshCatalog(force),
@@ -445,17 +446,6 @@ export class EffectController {
     const activity = this.#activityLoaded ?? await this.#activityEffects();
     if (!activity) this.#unavailable("history", "history-module-unavailable");
     return activity;
-  }
-
-  /**
-   * A space's effects chunk, or null once it failed or still loads after
-   * CHUNK_TIMEOUT_MS. As for a view's chunk (lazy-chunk.ts), the failure is
-   * final for the page and Try again reloads it.
-   */
-  #effectsChunk<T>(loading: Promise<T>): Promise<T | null> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const stalled = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), CHUNK_TIMEOUT_MS); });
-    return Promise.race([loading.catch(() => null), stalled]).finally(() => clearTimeout(timer));
   }
 
   /** Reports a failed effects chunk on the read it stops; whether it said so. */
@@ -930,7 +920,6 @@ export class EffectController {
         },
         loadHomePins: () => this.loadHomePins(),
         loadRuns: async () => { await (await this.#runResources())?.loadRuns(); },
-        plansEffects: () => this.#plansLoaded ? Promise.resolve(this.#plansLoaded) : this.#plansEffects(),
         catalogWritesModule: () => this.#catalogWritesModule(),
         loadRoomPreview: () => this.#loadRoomPreview(),
         changeQueue: (action) => this.#queueLive?.change(action) ?? Promise.resolve(),
@@ -950,7 +939,6 @@ export class EffectController {
     settled?.(false);
   }
 
-  // Browsers cache failed module loads until the page reloads.
   #catalogWritesModule(): Promise<CatalogWrites | null> { return this.#catalogWrites ??= import("./catalog-writes").catch(() => null); }
 
   async actOnInspectedRoom(intent: Extract<WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void> {
@@ -964,6 +952,14 @@ export class EffectController {
     settled?: SaveSettled,
   ): Promise<void> {
     if (this.#disposed || (this.#accessDenied && idOrAction !== "recheck-status")) return Promise.resolve();
+    if (idOrAction === "clean-rooms") return cleanAdmittedRooms(this.#store, {
+      disposed: () => this.#disposed,
+      vacuumEntityId: () => this.#projection?.vacuumEntityId,
+      loadPreview: () => this.#loadRoomPreview(),
+    });
+    if (idOrAction === "run-plan") return runSelectedPlan(this.#store, this.#requests,
+      () => this.#projection?.vacuumEntityId, () => this.#plansEffects(),
+      (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
     const control = typeof idOrAction === "string" ? this.#motion.runControl(idOrAction) : undefined;
     return control ?? this.#withWorkspaceActions((actions) => actions.executeAction(idOrAction, settled), settled);
   }

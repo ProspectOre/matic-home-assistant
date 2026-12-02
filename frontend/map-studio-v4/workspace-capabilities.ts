@@ -128,11 +128,13 @@ export const canReadFloorResources = (state: WorkspaceState): boolean =>
   && state.host.robotConnected
   && !state.floor.readOnly;
 
-export const canStartMotion = (state: WorkspaceState): boolean =>
+export const robotReadyToStart = (state: WorkspaceState): boolean =>
   canEditCoordinates(state)
   && !state.managedLock
-  && state.command === "idle"
   && (state.activity === "idle" || state.activity === "docked");
+
+export const canStartMotion = (state: WorkspaceState): boolean =>
+  state.command === "idle" && robotReadyToStart(state);
 
 type Reason = { readonly reason: string; readonly reasonKey: string };
 

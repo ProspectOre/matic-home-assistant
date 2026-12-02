@@ -1,14 +1,13 @@
-import type { AreasCatalog, PlansCatalog } from "./backend-contracts";
+import { runnablePlanPreview } from "./backend-contracts";
+import { planPreviewRefreshFailed } from "./plan-start";
+import { notice, type WorkspaceNotice } from "./contracts";
+import type { AreasCatalog, NextRunPreview, PlansCatalog } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
-import { notice } from "./contracts";
-import { canReadFloorResources, canStartMotion, type CoherenceMachine, type WorkspaceStore } from "./state";
+import { canReadFloorResources, type CoherenceMachine, type WorkspaceStore } from "./state";
 import type { ResourceRequests } from "./resource-requests";
 import { resource } from "./shared-primitives";
 import { areasNeeded } from "./workflow-loads";
 import { PlanCatalogResources } from "./plan-catalog-resources";
-
-const planPreviewMissingNotice = notice("warning", "v4_notice_plan_preview_missing", "The next-run preview isn't ready; reload your plans, then try again.");
-const planPreviewRefreshFailedNotice = notice("warning", "v4_notice_plan_preview_refresh_failed", "The next-run preview didn't refresh; check the plan, then try again.");
 
 interface PlansEffectCallbacks {
   readonly disposed: () => boolean;
@@ -17,8 +16,7 @@ interface PlansEffectCallbacks {
 }
 
 /**
- * The Plans space's effects: reading the saved plans and areas, and Run
- * plan's preview check. They load as a chunk of their own the first time
+ * Reads saved plans and areas. These effects load the first time
  * anything reads them (EffectController), which is Plans, Rooms, a cleaning's
  * queue or a home shortcut.
  */
@@ -51,69 +49,17 @@ export class PlansEffects {
     return canReadFloorResources(this.#store.value) ? this.#plans.loadPlans(options) : Promise.resolve(null);
   }
 
-  /**
-   * Run plan (EffectController.executeAction): it checks the next-run preview
-   * the plan shows is still current, then starts it. `writes` loads the
-   * catalog writes; `start` sends the command.
-   */
-  async runPlan(
-    writes: () => Promise<typeof import("./catalog-writes") | null>,
-    start: (plan: string, token: string) => Promise<void>,
-  ): Promise<void> {
-    const initial = this.#store.value;
-    const plan = initial.selection.planId || initial.resources.plans.value?.selectedPlan;
-    if (!plan || initial.workflow !== "plan" || !initial.planDraft.enabled
-      || initial.resources.plans.status !== "ready" || initial.command !== "idle"
-      || !canStartMotion(initial) || !initial.selection.entryId) return;
-    const entryId = initial.selection.entryId;
-    const generation = initial.generation;
-    const displayedPreview = initial.resources.plans.value?.plans
-      .find((candidate) => candidate.id === plan)?.nextRunPreview;
-    if (!displayedPreview || !/^[0-9a-f]{64}$/u.test(displayedPreview.previewToken ?? "")) {
-      this.#store.dispatch({ type: "result", notice: planPreviewMissingNotice });
-      return;
+  async checkRunPreview(plan: string, displayed: NextRunPreview): Promise<WorkspaceNotice | null> {
+    const catalog = await this.loadPlans({ force: true, inPlace: true });
+    if (!catalog) return planPreviewRefreshFailed;
+    const saved = catalog.plans.find((candidate) => candidate.id === plan);
+    if (saved && !saved.enabled) return notice("warning", "v4_reason_run_plan_paused", "Can't run this plan until you turn it on.");
+    const preview = saved?.nextRunPreview;
+    if (!runnablePlanPreview(preview)) {
+      return notice("warning", "v4_notice_plan_preview_none", "This plan has no next-run preview; review its rooms and schedules.");
     }
-    this.#store.dispatch({ type: "result", command: "pending", pendingAction: "run-plan", notice: null });
-    // This read owns a pending preflight, not a transmitted command.
-    // Page/floor invalidation cancels it without abandoning a running job.
-    // The read is fresh and in place, so Run plan keeps its view and reason.
-    const preflight = this.#requests.begin("plan-preflight");
-    try {
-      const module = await writes();
-      if (!module) {
-        const latest = this.#store.value;
-        if (!preflight.signal.aborted && !this.#callbacks.disposed() && latest.selection.entryId === entryId
-          && latest.generation === generation && latest.workflow === "plan"
-          && latest.selection.planId === initial.selection.planId
-          && (latest.selection.planId || latest.resources.plans.value?.selectedPlan) === plan
-          && latest.planDraft === initial.planDraft) this.#store.dispatch({ type: "result", notice: planPreviewRefreshFailedNotice });
-        return;
-      }
-      await module.runPlanPreflight({
-        plan, displayedPreview, entryId, generation,
-        selectedPlanId: initial.selection.planId,
-        planDraft: initial.planDraft,
-        signal: preflight.signal,
-        disposed: this.#callbacks.disposed,
-        store: this.#store,
-        loadPlans: () => this.loadPlans({ force: true, inPlace: true }),
-        releaseRead: () => this.#requests.release("plan-preflight", preflight),
-        failure: planPreviewRefreshFailedNotice,
-        notice,
-        start: (token) => start(plan, token),
-      });
-    } catch {
-      const latest = this.#store.value;
-      if (!this.#callbacks.disposed() && latest.selection.entryId === entryId && latest.generation === generation
-        && latest.command === "pending" && latest.pendingAction === "run-plan") {
-        this.#store.dispatch({ type: "result", command: "idle", notice: planPreviewRefreshFailedNotice });
-      }
-    } finally {
-      this.#requests.release("plan-preflight", preflight);
-      const latest = this.#store.value;
-      if (!this.#callbacks.disposed() && latest.selection.entryId === entryId && latest.generation === generation
-        && latest.command === "pending" && latest.pendingAction === "run-plan") this.#store.dispatch({ type: "result", command: "idle" });
-    }
+    return JSON.stringify(displayed) === JSON.stringify(preview) ? null
+      : notice("info", "v4_notice_plan_preview_changed", "The next run changed; check it before you run the plan.");
   }
 
   resumeAreas(): void {

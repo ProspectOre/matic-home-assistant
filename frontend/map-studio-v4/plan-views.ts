@@ -1,3 +1,4 @@
+import { runnablePlanPreview } from "./backend-contracts";
 import { LitElement, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -318,7 +319,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const preview = plan.nextRunPreview;
     const blocker = preview?.blocker ?? null;
     const paused = !draft.enabled;
-    const ready = !paused && Boolean(preview && !blocker && /^[0-9a-f]{64}$/u.test(preview.previewToken ?? ""));
+    const ready = !paused && runnablePlanPreview(preview);
     const ordered = plan.runBehavior === "ordered";
     // The server preview orders every room and area; boundaries count both.
     const steps = ready && preview ? preview.steps : [];

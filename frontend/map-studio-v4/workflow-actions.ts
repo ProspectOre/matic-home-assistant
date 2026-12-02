@@ -1,3 +1,4 @@
+import { runnablePlanPreview } from "./backend-contracts";
 import { VALUE_MARK, isolatedValue } from "./localized-value";
 import { html, nothing } from "lit";
 import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-contracts";
@@ -159,7 +160,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
     }
     const plan = state.resources.plans.value?.plans.find((candidate) => candidate.id === state.planDraft.id);
     const blocker = plan?.nextRunPreview?.blocker;
-    const previewReady = Boolean(plan?.nextRunPreview && !blocker && /^[0-9a-f]{64}$/u.test(plan.nextRunPreview.previewToken ?? ""));
+    const previewReady = runnablePlanPreview(plan?.nextRunPreview);
     return {
       id: "run-plan", label: "Run plan", labelKey: "v4_action_run_plan", kind: "primary",
       enabled: canStartMotion(state) && state.planDraft.enabled && previewReady,

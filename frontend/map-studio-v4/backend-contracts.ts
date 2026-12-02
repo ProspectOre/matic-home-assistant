@@ -380,6 +380,12 @@ export interface NextRunPreview {
   readonly previewToken?: string;
 }
 
+export function runnablePlanPreview(
+  preview: NextRunPreview | undefined,
+): preview is NextRunPreview & { readonly previewToken: string } {
+  return Boolean(preview && !preview.blocker && /^[0-9a-f]{64}$/u.test(preview.previewToken ?? ""));
+}
+
 export interface ManualRoomSequencePreviewRoom extends NextRunPreviewRoom {
   readonly cadenceProgress?: RoomCadenceProgress;
 }

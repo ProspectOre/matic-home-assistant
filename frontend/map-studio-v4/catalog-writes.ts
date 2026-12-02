@@ -1,7 +1,7 @@
 // Plan, area, robot-setting and queue writes. effects.ts loads this module
 // only when one of those controls is used, keeping it out of startup.
 import type { DeleteSharedCadenceAction, HassProjection, PlanDraft, PlanOrigin, ResetCadenceAction, WorkspaceNotice, WorkspaceState } from "./contracts";
-import type { AreasCatalog, PlansCatalog, NextRunPreview, Unchecked } from "./backend-contracts";
+import type { AreasCatalog, PlansCatalog, Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 import type { MaticBackend } from "./backend";
 import type { WorkspaceStore } from "./state";
@@ -656,69 +656,4 @@ const planWriter = (context: CatalogWriteContext) => {
     }
   };
   return { current, send };
-};
-
-
-interface PlanPreflightContext {
-  readonly plan: string;
-  readonly displayedPreview: NextRunPreview;
-  readonly entryId: string;
-  readonly generation: number;
-  readonly selectedPlanId: string | null;
-  readonly planDraft: PlanDraft;
-  readonly signal: AbortSignal;
-  readonly disposed: () => boolean;
-  readonly store: WorkspaceStore;
-  readonly loadPlans: () => Promise<PlansCatalog | null>;
-  readonly releaseRead: () => void;
-  readonly failure: WorkspaceNotice;
-  readonly notice: CatalogWriteHelpers["notice"];
-  readonly start: (previewToken: string) => Promise<void>;
-}
-
-/** Recheck the captured plan before crossing the robot command boundary. */
-export const runPlanPreflight = async (context: PlanPreflightContext): Promise<void> => {
-  const { plan, store, displayedPreview, notice } = context;
-  const current = (): boolean => {
-    const latest = store.value;
-    return !context.signal.aborted && !context.disposed()
-      && latest.selection.entryId === context.entryId && latest.generation === context.generation
-      && latest.workflow === "plan" && latest.selection.planId === context.selectedPlanId
-      && (latest.selection.planId || latest.resources.plans.value?.selectedPlan) === plan
-      && latest.planDraft === context.planDraft;
-  };
-  let pendingOwned = true;
-  const releasePending = (): void => {
-    if (!pendingOwned) return;
-    pendingOwned = false;
-    const latest = store.value;
-    if (!context.disposed() && latest.selection.entryId === context.entryId
-      && latest.generation === context.generation && latest.command === "pending"
-      && latest.pendingAction === "run-plan") store.dispatch({ type: "result", command: "idle" });
-  };
-  // The module itself can finish loading after a floor, plan or owner change.
-  if (!current()) return;
-  let catalog: PlansCatalog | null;
-  try {
-    catalog = await context.loadPlans();
-  } finally {
-      context.releaseRead();
-  }
-  if (!current()) return;
-  releasePending();
-  if (!catalog) {
-    store.dispatch({ type: "result", notice: context.failure });
-    return;
-  }
-  const preview = catalog.plans.find((candidate) => candidate.id === plan)?.nextRunPreview;
-  const token = preview?.previewToken ?? "";
-  if (!preview || preview.blocker || !/^[0-9a-f]{64}$/u.test(token)) {
-    store.dispatch({ type: "result", notice: notice("warning", "v4_notice_plan_preview_none", "This plan has no next-run preview; review its rooms and schedules.") });
-    return;
-  }
-  if (JSON.stringify(displayedPreview) !== JSON.stringify(preview)) {
-    store.dispatch({ type: "result", notice: notice("info", "v4_notice_plan_preview_changed", "The next run changed; check it before you run the plan.") });
-    return;
-  }
-  await context.start(token);
 };

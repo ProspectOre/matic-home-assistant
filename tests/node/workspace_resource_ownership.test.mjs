@@ -665,7 +665,7 @@ let planGateSequence = 0;
 const heldPlanController = async (t, failModule = false, { stallPlans = false } = {}) => {
   const resolveDir = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
   planModuleCode ??= (await build({
-    stdin: { contents: 'export * from "./catalog-writes";', resolveDir, loader: "ts" },
+    stdin: { contents: 'export * from "./plans-effects";', resolveDir, loader: "ts" },
     bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
   })).outputFiles[0].text;
   const gate = deferred();
@@ -673,14 +673,13 @@ const heldPlanController = async (t, failModule = false, { stallPlans = false } 
   globalThis[gateKey] = gate.promise;
   const dataUrl = (code) => `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
   const moduleUrl = dataUrl(`await globalThis[${JSON.stringify(gateKey)}];\n${failModule
-    ? 'throw new Error("simulated catalog module failure");'
+    ? 'throw new Error("simulated plans module failure");'
     : `export * from ${JSON.stringify(dataUrl(planModuleCode))};`}`);
   const result = await build({
     stdin: { contents: 'export { EffectController } from "./effects"; export { WorkspaceStore } from "./state";', resolveDir, loader: "ts" },
     bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
-    plugins: [{ name: "held-catalog-module", setup(compiler) {
-      compiler.onResolve({ filter: /^\.\/catalog-writes$/ }, () => ({ path: moduleUrl, external: true }));
-      if (stallPlans) compiler.onResolve({ filter: /^\.\/plans-effects$/ }, () => ({ path: dataUrl("await new Promise(() => {});"), external: true }));
+    plugins: [{ name: "held-plans-module", setup(compiler) {
+      compiler.onResolve({ filter: /^\.\/plans-effects$/ }, () => ({ path: moduleUrl, external: true }));
     } }],
   });
   const { EffectController, WorkspaceStore: Store } = await import(dataUrl(result.outputFiles[0].text));
@@ -750,18 +749,35 @@ test("a held plan module claims pending immediately and coalesces duplicate Run 
 });
 
 test("a held plan module cannot start after its workflow, draft, generation or owner is retired", async (t) => {
-  for (const retire of ["leave", "draft", "generation", "dispose"]) await t.test(retire, async (subtest) => {
+  for (const retire of ["leave", "draft", "undo draft", "return to plan", "generation", "dispose"]) await t.test(retire, async (subtest) => {
     const f = await heldPlanController(subtest);
     const action = f.effects.executeAction("run-plan");
-    if (retire === "leave") f.store.replace({ ...f.store.value, workflow: "none" });
-    if (retire === "draft") f.store.replace({ ...f.store.value, planDraft: { ...f.store.value.planDraft, name: "Changed" } });
+    const original = f.store.value;
+    if (retire === "leave" || retire === "return to plan") f.store.replace({ ...f.store.value, workflow: "none" });
+    if (retire === "draft" || retire === "undo draft") f.store.replace({ ...f.store.value, planDraft: { ...f.store.value.planDraft, name: "Changed" } });
+    if (retire === "undo draft" || retire === "return to plan") {
+      f.store.replace({ ...f.store.value, workflow: original.workflow, planDraft: original.planDraft });
+    }
     if (retire === "generation") f.store.replace({ ...f.store.value, generation: f.store.value.generation + 1, command: "idle" });
     if (retire === "dispose") f.effects.dispose();
+    f.service.resolve();
     f.gate.resolve();
     await action;
     assert.equal(f.planReads(), 0);
     assert.deepEqual(f.calls, []);
   });
+});
+
+test("retiring a plan check cannot clear a second Run waiting on the same module", async (t) => {
+  const f = await heldPlanController(t);
+  const old = f.effects.executeAction("run-plan");
+  f.store.dispatch({ type: "result", command: "idle" });
+  const next = f.effects.executeAction("run-plan");
+  f.gate.resolve();
+  f.service.resolve();
+  await Promise.all([old, next]);
+  assert.equal(f.planReads(), 1);
+  assert.deepEqual(f.calls, ["run_selected_plan"]);
 });
 
 test("a Plans effects chunk still loading after 20 seconds fails the plans read with Try again's reload", async (t) => {
@@ -918,6 +934,7 @@ test("a room click waiting for its module is retired by changed admission bounda
       if (retire === "generation") f.store.replace({ ...f.store.value, generation: before.generation + 1 });
       if (retire === "retry") f.store.dispatch({ type: "retry-room-preview" });
       if (retire === "dispose") f.effects.dispose();
+      f.service.resolve();
       f.gate.resolve();
       await action;
       assert.deepEqual(f.calls, [], "the retired click cannot dispatch after loading");

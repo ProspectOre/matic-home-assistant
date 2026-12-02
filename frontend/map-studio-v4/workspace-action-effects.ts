@@ -1,4 +1,4 @@
-import { cleanAdmittedRooms, cleanEverything } from "./room-clean-admission";
+import { cleanEverything } from "./room-clean-admission";
 import type { CatalogWriteContext, CatalogWriteHelpers } from "./catalog-writes";
 import type {
   AcknowledgeQueueUncertainAction,
@@ -25,7 +25,6 @@ import {
 } from "./state";
 
 type CatalogWrites = typeof import("./catalog-writes");
-type PlansEffects = InstanceType<typeof import("./plans-effects").PlansEffects>;
 
 const planSaveFailedNotice = notice("error", "v4_notice_plan_save_failed", "Home Assistant can't confirm the plan was saved, so check your plans, then try again.");
 const planDeleteFailedNotice = notice("error", "v4_notice_plan_delete_failed", "The plan wasn't deleted; try again.");
@@ -60,7 +59,6 @@ export interface WorkspaceActionCallbacks {
   readonly clearPinImportFailure: () => void;
   readonly loadHomePins: () => Promise<void>;
   readonly loadRuns: () => Promise<void>;
-  readonly plansEffects: () => Promise<PlansEffects | null>;
   readonly catalogWritesModule: () => Promise<CatalogWrites | null>;
   readonly loadRoomPreview: () => Promise<RoomPreviewController | null> | null;
   readonly changeQueue: (action: QueueChangeAction) => Promise<void>;
@@ -165,17 +163,6 @@ export class WorkspaceActionEffects {
         return;
       case "repeat-clean":
         await c.motion.dispatch("vacuum", "send_command", { command: "redo_last_clean" });
-        return;
-      case "run-plan":
-        await (await c.plansEffects())?.runPlan(c.catalogWritesModule,
-          (plan, token) => c.motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
-        return;
-      case "clean-rooms":
-        await cleanAdmittedRooms(c.store, {
-          disposed: c.disposed,
-          vacuumEntityId: () => c.projection()?.vacuumEntityId,
-          loadPreview: c.loadRoomPreview,
-        });
         return;
       case "clean-area-once": {
         await (await c.loadRoomPreview())?.cleanAreaOnce();

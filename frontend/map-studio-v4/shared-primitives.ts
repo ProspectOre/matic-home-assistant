@@ -5,6 +5,13 @@ import type { ResourceState, ResourceStamp } from "./contracts";
 // EffectController). Twenty seconds matches the Locating timer.
 export const CHUNK_TIMEOUT_MS = 20_000;
 
+/** A failed or stalled effects chunk stays unavailable until the page reloads. */
+export function loadEffectsChunk<T>(loading: Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stalled = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), CHUNK_TIMEOUT_MS); });
+  return Promise.race([loading.catch(() => null), stalled]).finally(() => clearTimeout(timer));
+}
+
 export const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value));
 
