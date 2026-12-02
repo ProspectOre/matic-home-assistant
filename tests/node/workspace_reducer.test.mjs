@@ -58,6 +58,38 @@ test("a result replaces the fields it names and merges the nested objects", () =
   assert.equal(after.planDraft, before.planDraft);
 });
 
+test("leaving Choose rooms for Home discards only its temporary selection", () => {
+  const ready = createGalleryState("rooms-ready");
+  const selected = {
+    ...ready,
+    workflow: "rooms",
+    selection: {
+      ...ready.selection,
+      roomIds: ["room-a"],
+      roomSettings: [{ roomId: "room-a", cleaningMode: "mop", coverageSetting: "standard" }],
+    },
+    manualRoomPreview: { ...ready.manualRoomPreview, status: "ready" },
+  };
+  const defaults = { cleaningMode: selected.selection.cleaningMode, coverageSetting: selected.selection.coverageSetting };
+  for (const exit of [
+    reduceWorkspace(selected, { type: "open-workflow", workflow: "none" }),
+    reduceWorkspace(selected, { type: "dismiss-top-layer" }),
+  ]) {
+    assert.deepEqual(exit.selection.roomIds, []);
+    assert.deepEqual(exit.selection.roomSettings, []);
+    assert.equal(exit.manualRoomPreview.status, "idle");
+    assert.deepEqual({ cleaningMode: exit.selection.cleaningMode, coverageSetting: exit.selection.coverageSetting }, defaults);
+  }
+  const plan = reduceWorkspace(selected, { type: "open-workflow", workflow: "plans" });
+  assert.deepEqual(plan.selection.roomIds, ["room-a"]);
+  assert.deepEqual(plan.selection.roomSettings, selected.selection.roomSettings);
+
+  const replaced = new WorkspaceStore(selected);
+  replaced.replace({ ...selected, workflow: "none" });
+  assert.deepEqual(replaced.value.selection.roomIds, []);
+  assert.deepEqual(replaced.value.selection.roomSettings, []);
+});
+
 test("a transition also changes what the user has open", () => {
   const before = createGalleryState("plan-saved-intelligent");
   const after = reduceWorkspace(before, {

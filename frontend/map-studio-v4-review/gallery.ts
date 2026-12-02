@@ -139,10 +139,12 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     const before = previous.workflow;
     if (event.detail.type === "toggle-room" && before === "rooms") {
       toggleRoom(this.#store, event.detail.roomId);
+      this.#refreshRoomPreview();
       return;
     }
     if (event.detail.type === "select-all-rooms") {
       selectAllRooms(this.#store);
+      this.#refreshRoomPreview();
       return;
     }
     if (event.detail.type === "open-workflow" && event.detail.workflow === "draw" && before !== "draw" && before !== "areaReview") {
@@ -177,6 +179,12 @@ export class MaticMapStudioGalleryV4 extends LitElement {
         });
       }
     }
+    if (this.#store.value.workflow === "rooms") {
+      this.#store.replace(withGalleryRoomPreview(this.#store.value));
+    }
+  }
+
+  #refreshRoomPreview(): void {
     if (this.#store.value.workflow === "rooms") {
       this.#store.replace(withGalleryRoomPreview(this.#store.value));
     }

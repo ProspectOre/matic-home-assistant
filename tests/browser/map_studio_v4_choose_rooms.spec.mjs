@@ -155,14 +155,23 @@ test("Done does what Back does (Review Focus 5)", async ({ page }) => {
     const depth = () => page.evaluate(() => window.history.state?.maticMapLayer?.depth);
     await expect.poll(depth).toBe(1);
     const length = await page.evaluate(() => window.history.length);
+    const defaults = await panel.evaluate((element) => {
+      const { cleaningMode, coverageSetting } = element.getWorkspaceSnapshot().selection;
+      return { cleaningMode, coverageSetting };
+    });
     if (how === "Back") await panel.getByRole("button", { name: "Back to Home", exact: true }).click();
+    else if (how === "browser back") await page.goBack();
     else await done(panel).click();
     await expect.poll(() => page.evaluate(() => window.__roomsPanel.getWorkspaceSnapshot().workflow)).toBe("none");
     await expect.poll(depth).toBe(0);
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const { workflow, fullMap, dialog, notice, selection } = await page.evaluate(() => window.__roomsPanel.getWorkspaceSnapshot());
     return {
-      state: { workflow, fullMap, dialog, notice, roomIds: selection.roomIds, roomSettings: selection.roomSettings },
+      state: {
+        workflow, fullMap, dialog, notice, roomIds: selection.roomIds,
+        roomSettings: selection.roomSettings, cleaningMode: selection.cleaningMode,
+        coverageSetting: selection.coverageSetting, defaults,
+      },
       focus: await focusedText(page),
       history: { depth: await depth(), stepsBack: length - await page.evaluate(() => window.history.length) },
       chip: await chip(panel).count(),
@@ -170,9 +179,20 @@ test("Done does what Back does (Review Focus 5)", async ({ page }) => {
   };
   const back = await leave("Back");
   const viaDone = await leave("Done");
+  const browserBack = await leave("browser back");
   expect(viaDone).toEqual(back);
-  expect(back.state.roomIds).toEqual(["room-a", "room-b"]);
+  expect(browserBack.state).toEqual(back.state);
+  expect(back.state.roomIds).toEqual([]);
+  expect(back.state.roomSettings).toEqual([]);
+  expect(back.state.cleaningMode).toBe(back.state.defaults.cleaningMode);
+  expect(back.state.coverageSetting).toBe(back.state.defaults.coverageSetting);
   expect(back.chip).toBe(0);
+
+  const panel = page.locator(fixture.panelTag);
+  await panel.locator("matic-map-shell-v4").first().evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
+    { detail: { type: "open-workflow", workflow: "rooms" }, bubbles: true, composed: true })));
+  await expect.poll(() => page.evaluate(() => window.__roomsPanel.getWorkspaceSnapshot().workflow)).toBe("rooms");
+  for (const name of ["Kitchen", "Office"]) await expect(roomsGroup(panel).getByRole("checkbox", { name: new RegExp(`^${name}`) })).not.toBeChecked();
 });
 
 test("Done in the full map leaves Choose rooms and keeps the full map", async ({ page }) => {
@@ -182,7 +202,7 @@ test("Done in the full map leaves Choose rooms and keeps the full map", async ({
   const state = await snapshot(page);
   expect(state.workflow).toBe("none");
   expect(state.fullMap).toBe(true);
-  expect(state.selection.roomIds).toEqual(["room-a", "room-b", "room-c", "room-d"]);
+  expect(state.selection.roomIds).toEqual([]);
 });
 
 for (const narrow of [false, true]) {
@@ -261,6 +281,28 @@ test("what wins is shown", async ({ page }) => {
   await settingsDialog(gallery).getByRole("combobox", { name: "Cleaning mode", exact: true }).selectOption("vacuum_and_mop");
   await expect(settingsDialog(gallery)).not.toContainText(why);
   await expect(rooms.nth(0)).not.toHaveAccessibleName(/Mop due/);
+});
+
+test("room selection refreshes the gallery preview", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready" });
+  await patchState(gallery, {
+    workflow: "rooms",
+    selection: { ...(await snapshot(page)).selection, roomIds: [], roomSettings: [] },
+  });
+  const available = await page.evaluate(() => document.querySelector("matic-map-studio-gallery-v0-4-0")
+    .getWorkspaceSnapshot().resources.plans.value.rooms.map(({ roomId }) => roomId));
+  const send = (detail) => gallery.locator("matic-map-shell-v4").evaluate((shell, value) => shell.dispatchEvent(
+    new CustomEvent("matic-workspace-intent", { detail: value, bubbles: true, composed: true }),
+  ), detail);
+  const previewRooms = async () => page.evaluate(() => document.querySelector("matic-map-studio-gallery-v0-4-0")
+    .getWorkspaceSnapshot().manualRoomPreview.value.preview.rooms.map(({ roomId }) => roomId));
+
+  await send({ type: "toggle-room", roomId: available[0] });
+  await expect.poll(previewRooms).toEqual([available[0]]);
+  await send({ type: "select-all-rooms" });
+  await expect.poll(previewRooms).toEqual(available);
+  await send({ type: "toggle-room", roomId: available[0] });
+  await expect.poll(previewRooms).toEqual(available.slice(1));
 });
 
 test("Save as plan opens a new plan with these rooms", async ({ page }) => {

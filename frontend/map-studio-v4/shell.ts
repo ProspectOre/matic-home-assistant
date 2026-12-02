@@ -110,6 +110,7 @@ export class MaticMapShellV4 extends LitElement {
     localize: { attribute: false },
     dates: { attribute: false },
     scheme: { attribute: false },
+    roomSelectionStatus: { attribute: false },
     _helpOpen: { state: true },
     _polite: { state: true },
     _alert: { state: true },
@@ -124,6 +125,7 @@ export class MaticMapShellV4 extends LitElement {
   localize?: Localize;
   /** How the panel shows timestamps; set by the panel, not part of the snapshot. */
   dates?: DateFormat;
+  roomSelectionStatus: ChunkStatus = "idle";
   /**
    * The light or dark scheme the panel picked from Home Assistant ("" for the
    * device's). It changes no document attribute or media query, so watchTheme
@@ -221,6 +223,7 @@ export class MaticMapShellV4 extends LitElement {
   #workspaceLauncher: HTMLElement | null = null;
   // What Discard goes on to: the intent that asked, or Try again's reload.
   #pendingNavigation: WorkspaceIntent | "reload" | null = null;
+  #reloadWorkflow: Workflow | null = null;
   // The save Discard changes? started; only that save's own answer settles it.
   #dialogSave: object | null = null;
   // Where a saved dialog goes once the dialog has closed: two dismissals in
@@ -709,15 +712,18 @@ export class MaticMapShellV4 extends LitElement {
 
   // Every Try again (chunkStatus) reloads the page, which loses a dirty
   // draft, so it asks first, as every other way out of the workflow does.
-  readonly #retry = (event: Event): void => {
+  readonly #retry = (event: Event, resumeWorkflow: Workflow = this.state.workflow): void => {
     if (!needsDraftConfirmation(this.state, { type: "open-workflow", workflow: "none" })) {
-      reloadInto(this.state.workflow);
+      reloadInto(resumeWorkflow);
       return;
     }
     this.#dialogLauncher = event.currentTarget as HTMLElement;
     this.#pendingNavigation = "reload";
+    this.#reloadWorkflow = resumeWorkflow;
     this.#intent({ type: "open-dialog", dialog: "discardDraft" });
   };
+
+  readonly #retryRoomSelection = (event: Event): void => this.#retry(event, "rooms");
 
   readonly #drawOverlayStatusChanged = (status: RendererModuleStatus): void => {
     if (this.#drawOverlayStatus === status) return;
@@ -754,7 +760,8 @@ export class MaticMapShellV4 extends LitElement {
     const pending = this.#pendingNavigation;
     this.#pendingNavigation = null;
     if (pending === "reload") {
-      reloadInto(this.state.workflow);
+      reloadInto(this.#reloadWorkflow ?? this.state.workflow);
+      this.#reloadWorkflow = null;
       return;
     }
     // A plan chosen while an area is drawn (a link) discards the area as leaving it would.
@@ -786,7 +793,10 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   #continue(next: WorkspaceIntent | "reload" | null): void {
-    if (next === "reload") reloadInto(this.state.workflow);
+    if (next === "reload") {
+      reloadInto(this.#reloadWorkflow ?? this.state.workflow);
+      this.#reloadWorkflow = null;
+    }
     // The draft this shell holds may still read dirty for a render, so the
     // intent skips the confirmation the saved draft no longer needs.
     else if (next) this.#emit(next);
@@ -796,6 +806,7 @@ export class MaticMapShellV4 extends LitElement {
     // A save from the dialog is in flight; it closes the dialog itself.
     if (this.state.command === "pending" || this.#dialogSave) return;
     this.#pendingNavigation = null;
+    this.#reloadWorkflow = null;
     this.#dismissDialog();
     this.#restoreSelectors();
   }
@@ -1281,6 +1292,8 @@ export class MaticMapShellV4 extends LitElement {
     return html`
       ${description ? html`<p class="panel-description" id=${state.workflow === "none" ? "home-reason" : nothing}>${description}</p>` : nothing}
       ${heldReason ? html`<span class="ms-sr-only" id="home-reason">${heldReason}</span>` : nothing}
+      ${this.roomSelectionStatus === "loading" || this.roomSelectionStatus === "failed"
+        ? chunkStatus(this.roomSelectionStatus, this.localize, this.#retryRoomSelection) : nothing}
       ${this.#workflowBody(state, narrow)}
     `;
   }
