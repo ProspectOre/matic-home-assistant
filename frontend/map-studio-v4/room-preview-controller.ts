@@ -259,7 +259,7 @@ export class RoomPreviewController {
     }
   }
 
-  async cleanAreaOnce(): Promise<void> {
+  async cleanAreaOnce(actionCurrent: () => boolean = () => true): Promise<void> {
     const initial = this.#store.value;
     const entry = initial.resources.entry;
     const entityId = this.#callbacks.projection()?.vacuumEntityId;
@@ -269,7 +269,7 @@ export class RoomPreviewController {
       || !draw.circles.length || initial.dataMode !== "live"
       || initial.coherence !== "current" || !initial.host.connected
       || !initial.host.administrator || !initial.host.robotConnected
-      || !this.#helpers.canStartMotion(initial)) return;
+      || !this.#helpers.canStartMotion(initial) || !actionCurrent()) return;
     const existingLease = this.#areaReviewLease;
     if (existingLease?.current()) return;
     if (existingLease) {
@@ -283,7 +283,7 @@ export class RoomPreviewController {
     const current = (): boolean => {
       const state = this.#store.value;
       const activeEntry = state.resources.entry;
-      return !this.#callbacks.disposed() && state.workflow === "areaReview"
+      return !this.#callbacks.disposed() && actionCurrent() && state.workflow === "areaReview"
         && this.#workflowRevision === workflowRevision
         && state.generation === generation
         && state.areaDraft === draft && state.draw === draw
@@ -358,7 +358,6 @@ export class RoomPreviewController {
   // the selection's preview, which belongs to Rooms.
   async #cleanRooms(roomIds: readonly string[]): Promise<void> {
     const helpers = this.#helpers;
-    const workflowRevision = this.#workflowRevision;
     const capture = (state: WorkspaceState): string | null => {
       const entry = state.resources.entry;
       const entityId = this.#callbacks.projection()?.vacuumEntityId;

@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       import { entryFloorKey, entryMissionKey } from "./backend-contracts";
       import { admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion } from "./state";
       import { resource, isAbort, problemCode } from "./resource-state";
+      export { cleanAdmittedSelection } from "./room-clean-admission";
       export const previewHelpers = { notice, entryFloorKey, entryMissionKey, admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion, resource, isAbort, problemCode };
       export { RoomPreviewController } from "./room-preview-controller";
       export { WorkspaceStore } from "./state";
@@ -24,7 +25,7 @@ const { outputFiles } = await build({
   format: "esm",
   target: "es2022",
 });
-const { RoomPreviewController, WorkspaceStore, ResourceRequests, previewHelpers } = await import(
+const { cleanAdmittedSelection, RoomPreviewController, WorkspaceStore, ResourceRequests, previewHelpers } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`
 );
 
@@ -113,7 +114,7 @@ test("area review leases expire when their draft or map mission changes", async 
     return read.promise;
   });
 
-  const draftReview = owner.cleanAreaOnce();
+  const draftReview = owner.cleanAreaOnce(() => true);
   assert.equal(reads[0].signal?.aborted, false);
   f.store.replace({ ...f.store.value, areaDraft: { ...f.store.value.areaDraft, name: "Changed" } });
   owner.reconcile();
@@ -121,7 +122,7 @@ test("area review leases expire when their draft or map mission changes", async 
   reads[0].resolve({ areaRef: "synthetic-area-reference", name: "Desk" });
   await draftReview;
 
-  const mapReview = owner.cleanAreaOnce();
+  const mapReview = owner.cleanAreaOnce(() => true);
   f.store.replace({ ...f.store.value, resources: {
     ...f.store.value.resources,
     entry: { ...f.entry, mapSessionKey: "session-b", mapSceneEpoch: "epoch-b" },
@@ -130,4 +131,40 @@ test("area review leases expire when their draft or map mission changes", async 
   assert.equal(reads[1].signal?.aborted, true);
   reads[1].resolve({ areaRef: "synthetic-area-reference", name: "Changed" });
   await mapReview;
+});
+
+test("one-time clean click is revoked when its outline changes and returns", async () => {
+  const f = fixture();
+  areaReviewState(f);
+  const originalDraft = f.store.value.areaDraft;
+  const originalDraw = f.store.value.draw;
+  const load = deferred();
+  let cleaned = false;
+  const action = cleanAdmittedSelection("clean-area-once", f.store, {
+    disposed: () => false,
+    vacuumEntityId: () => "vacuum.robot",
+    loadPreview: () => load.promise,
+  });
+  f.store.replace({ ...f.store.value, areaDraft: { ...originalDraft, name: "Changed" } });
+  f.store.replace({ ...f.store.value, areaDraft: originalDraft, draw: originalDraw });
+  load.resolve({ cleanAreaOnce: async () => { cleaned = true; } });
+  await action;
+  assert.equal(cleaned, false);
+});
+
+test("one-time clean click checks the robot projection after loading", async () => {
+  const f = fixture();
+  areaReviewState(f);
+  const load = deferred();
+  let projection = { entryKey: f.entry.entryId, vacuumEntityId: "vacuum.robot" };
+  let cleaned = false;
+  const action = cleanAdmittedSelection("clean-area-once", f.store, {
+    disposed: () => false,
+    vacuumEntityId: () => projection.vacuumEntityId,
+    loadPreview: () => load.promise,
+  });
+  projection = { entryKey: f.entry.entryId, vacuumEntityId: "vacuum.other" };
+  load.resolve({ cleanAreaOnce: async () => { cleaned = true; } });
+  await action;
+  assert.equal(cleaned, false);
 });

@@ -823,7 +823,7 @@ test("settling an old managed start cannot release a newer pending write", async
 
 let previewModuleCode;
 let previewGateSequence = 0;
-const heldRoomController = async (t, failModule = false) => {
+const heldRoomController = async (t, failModule = false, areaReview = false) => {
   const resolveDir = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
   previewModuleCode ??= (await build({
     stdin: { contents: 'export * from "./room-preview-controller";', resolveDir, loader: "ts" },
@@ -854,7 +854,12 @@ const heldRoomController = async (t, failModule = false) => {
   };
   globalThis.document = { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
   const base = createGalleryState("ready");
-  const initial = withGalleryRoomPreview({ ...base, workflow: "rooms", selection: {
+  const initial = areaReview ? {
+    ...base,
+    workflow: "areaReview",
+    areaDraft: { ...base.areaDraft, id: null, name: "Desk" },
+    draw: { ...base.draw, dirty: true, circles: [{ x: 1, y: 2, radius: 0.3 }] },
+  } : withGalleryRoomPreview({ ...base, workflow: "rooms", selection: {
     ...base.selection, roomIds: ["room-a"],
     roomSettings: [{ roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "quick" }],
   } });
@@ -862,6 +867,7 @@ const heldRoomController = async (t, failModule = false) => {
   const service = deferred();
   const calls = [];
   let previews = 0;
+  let reviewedAreas = 0;
   const effects = new EffectController(store, {
     catalog: () => new Promise(() => {}),
     previewRoomSequence: async (_entityId, entries) => {
@@ -877,6 +883,7 @@ const heldRoomController = async (t, failModule = false) => {
         blocker: null,
       };
     },
+    reviewTransientArea: async () => { reviewedAreas += 1; return { areaRef: "synthetic", name: "Desk" }; },
     service: (_domain, name, data, entityId) => { calls.push({ name, data, entityId }); return service.promise; },
     dispose() {},
   });
@@ -890,8 +897,28 @@ const heldRoomController = async (t, failModule = false) => {
     globalThis.window = savedWindow; globalThis.document = savedDocument;
     delete globalThis[gateKey];
   });
-  return { effects, store, gate, service, calls, projection, previews: () => previews };
+  return { effects, store, gate, service, calls, projection, previews: () => previews,
+    reviewedAreas: () => reviewedAreas };
 };
+
+test("a one-time area click is retired by outline and robot changes during module load", async (t) => {
+  for (const retire of ["outline-aba", "robot-aba"]) await t.test(retire, async (subtest) => {
+    const f = await heldRoomController(subtest, false, true);
+    const before = f.store.value;
+    const action = f.effects.executeAction("clean-area-once");
+    if (retire === "outline-aba") {
+      f.store.replace({ ...before, draw: { ...before.draw, circles: [] } });
+      f.store.replace({ ...f.store.value, draw: before.draw });
+    } else {
+      f.effects.sync({ ...f.projection, vacuumEntityId: "vacuum.replacement" });
+      f.effects.sync(f.projection);
+    }
+    f.gate.resolve();
+    await action;
+    assert.equal(f.reviewedAreas(), 0, "the click cannot review a later outline or robot");
+    assert.deepEqual(f.calls, []);
+  });
+});
 
 test("an admitted room click waits for its module and duplicate clicks start only once", async (t) => {
   const f = await heldRoomController(t);

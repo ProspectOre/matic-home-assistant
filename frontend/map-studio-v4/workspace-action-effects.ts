@@ -164,10 +164,6 @@ export class WorkspaceActionEffects {
       case "repeat-clean":
         await c.motion.dispatch("vacuum", "send_command", { command: "redo_last_clean" });
         return;
-      case "clean-area-once": {
-        await (await c.loadRoomPreview())?.cleanAreaOnce();
-        return;
-      }
       case "clean-everything":
         await cleanEverything(c.store, () => c.workflow.loadPlans({ force: true, inPlace: true }), c.loadRoomPreview);
         return;

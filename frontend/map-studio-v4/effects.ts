@@ -51,10 +51,9 @@ import { scheduleAfterMapAdmission } from "./map-admission-gate";
 import { PageLifecycle } from "./page-lifecycle";
 import { WorkspaceSynchronizer } from "./workspace-synchronizer";
 import { RobotMotionController } from "./robot-motion-controller";
-import { cleanAdmittedRooms } from "./room-clean-admission";
+import { cleanAdmittedSelection } from "./room-clean-admission";
 import { runSelectedPlan } from "./plan-start";
 import { ResourceRequests } from "./resource-requests";
-import { executeOneTimeCleanAction } from "./one-time-clean-action";
 import { SpatialResources, needsFloorList } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
 
@@ -953,7 +952,7 @@ export class EffectController {
     settled?: SaveSettled,
   ): Promise<void> {
     if (this.#disposed || (this.#accessDenied && idOrAction !== "recheck-status")) return Promise.resolve();
-    if (idOrAction === "clean-rooms") return cleanAdmittedRooms(this.#store, {
+    if (idOrAction === "clean-rooms" || idOrAction === "clean-area-once") return cleanAdmittedSelection(idOrAction, this.#store, {
       disposed: () => this.#disposed,
       vacuumEntityId: () => this.#projection?.vacuumEntityId,
       loadPreview: () => this.#loadRoomPreview(),
