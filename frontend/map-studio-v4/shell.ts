@@ -98,7 +98,7 @@ export class MaticMapShellV4 extends LitElement {
     this.#homeSurface = new ShellHomeSurface({
       state: () => this.state, t: this.#t, localize: () => this.localize, dates: () => this.dates,
       home: this.#home, extras: this.#homeExtras, retry: this.#retry, intent: this.#intent,
-      dispatchAction: (action) => this.#dispatchAction(action), openWorkflow: (workflow) => this.#workflow(workflow),
+      dispatchAction: this.#dispatchAction, openWorkflow: (workflow) => this.#workflow(workflow),
       openRobot: this.#openRobot, requestUpdate: () => this.requestUpdate(), updateComplete: () => this.updateComplete,
       focusPanel: () => this.#focusPanel(), renderRoot: () => this.renderRoot as ShadowRoot, setPinRun: (id) => { this.#pinRun = id; },
     });
@@ -721,7 +721,7 @@ export class MaticMapShellV4 extends LitElement {
   // dialog closes and the navigation that asked goes on without discarding;
   // not saved, it closes and the user stays with the draft. The answer comes
   // from inside the write, so this waits a task for the state it left.
-  #dialogSaveSettled(token: object, saved: boolean): void {
+  readonly #dialogSaveSettled = (token: object, saved: boolean): void => {
     setTimeout(() => {
       if (this.#dialogSave !== token) return;
       this.#dialogSave = null;
@@ -732,7 +732,7 @@ export class MaticMapShellV4 extends LitElement {
       this.#afterDialog = next;
       this.#dismissDialog();
     });
-  }
+  };
 
   #continue(next: WorkspaceIntent | "reload" | null): void {
     if (next === "reload") reloadInto(this.state.workflow);
@@ -741,13 +741,13 @@ export class MaticMapShellV4 extends LitElement {
     else if (next) this.#emit(next);
   }
 
-  #keepDraft(): void {
+  readonly #keepDraft = (): void => {
     // A save from the dialog is in flight; it closes the dialog itself.
     if (this.state.command === "pending" || this.#dialogSave) return;
     this.#pendingNavigation = null;
     this.#dismissDialog();
     this.#restoreSelectors();
-  }
+  };
 
   #restoreSelectors(): void {
     void this.updateComplete.then(() => {
@@ -756,19 +756,19 @@ export class MaticMapShellV4 extends LitElement {
     });
   }
 
-  #dismissDialog(): void {
+  readonly #dismissDialog = (): void => {
     const launcher = this.#dialogReturn(this.state);
     this.#intent({ type: "dismiss-top-layer" });
     if (launcher) requestAnimationFrame(() => launcher.focus({ preventScroll: true }));
-  }
+  };
 
-  #dispatchAction(action: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction, settled?: SaveSettled): void {
+  readonly #dispatchAction = (action: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction, settled?: SaveSettled): void => {
     this.dispatchEvent(new CustomEvent(WORKSPACE_ACTION_EVENT, {
       detail: typeof action === "string" ? { id: action, settled } : action,
       bubbles: true,
       composed: true,
     }));
-  }
+  };
 
   // Every dialog but Discard changes? comes from the views, which confirm it.
   #confirmDialog(presentation: DialogPresentation): void {
@@ -780,14 +780,14 @@ export class MaticMapShellV4 extends LitElement {
 
   // ---- App bar ------------------------------------------------------------
 
-  #toggleNavigation(): void {
+  readonly #toggleNavigation = (): void => {
     this.dispatchEvent(new CustomEvent("hass-toggle-menu", {
       bubbles: true,
       composed: true,
     }));
-  }
+  };
 
-  #toggleWorkspace(event: Event): void {
+  readonly #toggleWorkspace = (event: Event): void => {
     this.#workspaceLauncher = event.currentTarget as HTMLElement;
     if (this.state.fullMap) {
       this.#intent({ type: "exit-full-map" });
@@ -796,7 +796,7 @@ export class MaticMapShellV4 extends LitElement {
     this.#intent({ type: "enter-full-map" });
     // The root, not .app: its dialogs and toasts are .app's siblings.
     Promise.resolve(this.renderRoot.querySelector<HTMLElement>(".root")?.requestFullscreen?.()).catch(() => undefined);
-  }
+  };
 
   readonly #exitFullMap = (): void => {
     this.#intent({ type: "exit-full-map" });
@@ -899,7 +899,7 @@ export class MaticMapShellV4 extends LitElement {
     ) ?? null;
   }
 
-  #keyboard(event: KeyboardEvent): void {
+  readonly #keyboard = (event: KeyboardEvent): void => {
     if (isNativeSelectControl(event)) return;
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key !== "Escape") return;
@@ -909,36 +909,36 @@ export class MaticMapShellV4 extends LitElement {
       return;
     }
     this.#cancelTopLayer();
-  }
+  };
 
   // Escape and the dialog's own cancel event end here, so the reducer keeps
   // the draft rules; the native close is always prevented.
-  #cancelTopLayer(): void {
+  readonly #cancelTopLayer = (): void => {
     if (this.state.dialog === "discardDraft") this.#keepDraft();
     else this.#intent({ type: "dismiss-top-layer" });
-  }
+  };
 
   // A native close that skipped cancel (Chrome limits repeated cancel
   // prevention; Android Back closes the dialog itself) still goes through the
   // reducer. Removing the element does not fire close, so this never doubles
   // a dismissal. A dialog the reducer keeps (a save in flight) is reopened by
   // the next updated().
-  #dialogClosed(): void {
+  readonly #dialogClosed = (): void => {
     if (!this.state.dialog) return;
     this.#cancelTopLayer();
     this.requestUpdate();
-  }
+  };
 
-  #skipToMap(): void {
+  readonly #skipToMap = (): void => {
     const canvas = this.renderRoot.querySelector<HTMLElement>(MAP_CANVAS_TAG);
     const root = canvas?.shadowRoot?.querySelector<HTMLElement>(".map-root");
     (root ?? canvas)?.focus();
-  }
+  };
 
-  #skipToWorkspace(): void {
+  readonly #skipToWorkspace = (): void => {
     if (this.#sheet.detent === "peek" && this.#sheet.sheet()) this.#sheet.setDetent(this.#sheet.compact ? "full" : "half");
     void this.updateComplete.then(() => this.#focusPanel());
-  }
+  };
 
   // ---- Templates ----------------------------------------------------------
 
@@ -949,7 +949,7 @@ export class MaticMapShellV4 extends LitElement {
       intent: this.#intent, action: (action) => this.#action(action), leave: (intent, launcher) => this.#leave(intent, launcher),
       entry: (state) => this.#homeSurface.entry(state), tools: (workflow) => this.#tools(workflow),
       workflowStatusCopy: (workflow) => this.#workflowStatusCopy(workflow), retry: this.#retry,
-      dispatchAction: (action, settled) => this.#dispatchAction(action, settled), closeNotice: this.#closeNotice,
+      dispatchAction: this.#dispatchAction, closeNotice: this.#closeNotice,
       spaceIntent: (event) => this.#spaceIntent(event), backend: this.backend, renderRoot: this.renderRoot as ShadowRoot,
     });
     this.#workspaceView = workspaceView;
