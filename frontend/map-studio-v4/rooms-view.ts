@@ -113,7 +113,6 @@ export class MaticRoomsViewV4 extends LitElement {
 .list-header { display: flex; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
 .list-header h3 { flex: 1; margin: 0; }
 @media (any-pointer: coarse) { .clear { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
-.settings-row { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 /* The overflow: one menu under its button (plan-heading.ts). */
 .more { position: relative; }
 .menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 12rem; padding: var(--ms-space-1); }
@@ -246,14 +245,14 @@ export class MaticRoomsViewV4 extends LitElement {
     const t = this.#t;
     return html`
       <div class="ms-group"><button
-        class="ms-row settings-row"
+        class="ms-row"
         type="button"
         data-disclosure="settings"
         aria-haspopup="dialog"
         @click=${() => this.#toggle("settings")}
-      ><span class="ms-row__body"><span class="ms-sr-only">${t("v4_clean_settings", "Cleaning settings")} </span>${settingLabel(t, {
+      ><span class="ms-row__body"><span class="ms-row__title"><span class="ms-sr-only">${t("v4_clean_settings", "Cleaning settings")} </span>${settingLabel(t, {
         cleaningMode: state.selection.cleaningMode, coverageSetting: state.selection.coverageSetting,
-      })}</span>${icon(iconChevronRight, { directional: true })}</button></div>
+      })}</span></span>${icon(iconChevronRight, { directional: true })}</button></div>
     `;
   }
 
