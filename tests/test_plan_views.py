@@ -131,6 +131,8 @@ async def test_plan_room_missing_from_the_map_keeps_its_settings_and_policy() ->
         "room_id": "room-9",
         "cleaning_mode": "mop",
         "coverage_setting": "standard",
+        "smart_stop": False,
+        "smart_stop_threshold": 50,
     }
     # Edit carries the saved policy to the room's replacement on a re-link.
     assert rooms[1]["cadence"]["coverage_every_n"] == 3

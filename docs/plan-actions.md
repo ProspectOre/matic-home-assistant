@@ -17,12 +17,23 @@
 `save_plan` also accepts `enabled` (default `true`), `run_behavior`
 (`intelligent` for Smart Order, the default, or `ordered` for Saved order),
 `return_to_base` (**Return to the dock when finished**, default `true`),
-`finish_current_room` (**Smart Stop**, default `false`),
-`finish_current_room_threshold` (0 to 100%, default 50), `occupancy_aware`
+`occupancy_aware`
 (**Hold occupied rooms**, default `false`), `occupancy_sensors` (room ID to
 `binary_sensor` overrides; see [occupied rooms](cleaning.md#occupied-rooms))
 and `select` (make it the default plan, default `true`). Room items default to
 `vacuum_and_mop` and `standard`.
+
+Set `smart_stop` on each room or custom area where the robot should finish
+before docking. Rooms also take `smart_stop_threshold`, a whole percent from
+0 to 100 (default 50). New entries start with Smart Stop off. For example,
+`{room: Kitchen, smart_stop: true, smart_stop_threshold: 80}` finishes
+Kitchen when it is at least 80% done or its progress is unknown.
+`{area: Entry rug, smart_stop: false}` docks immediately on Stop.
+Omitting these fields on a replacement preserves each matching entry's settings.
+
+The plan-wide `finish_current_room` and `finish_current_room_threshold` fields
+are deprecated. In 0.6 an explicit legacy field supplies only the corresponding
+value an entry omits. Replace those fields with entry settings in your automations.
 
 Matic 0.6 removed `select_plan`, `save_plan_room`, `move_plan_room` and
 `delete_plan_room`. To change a plan's rooms, save the plan again with its whole

@@ -366,7 +366,14 @@ async def test_stop_policy_learns_room_duration_and_applies_threshold(hass) -> N
             "enabled": True,
             "finish_current_room": True,
             "finish_current_room_threshold": 50,
-            "rooms": [],
+            "rooms": [
+                {
+                    "room_id": "room-kitchen",
+                    "name": "Kitchen",
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "quick",
+                }
+            ],
         },
     )
     room = plan_room("Kitchen", "room-kitchen")
@@ -375,25 +382,31 @@ async def test_stop_policy_learns_room_duration_and_applies_threshold(hass) -> N
     try:
         manager.control.prepare_run("serial")
         await manager.ledger.async_mark_started("serial", "away", room)
-        manager.repository.data["robots"]["serial"]["plans"]["away"][
-            "finish_current_room"
+        manager.repository.data["robots"]["serial"]["plans"]["away"]["rooms"][0][
+            "smart_stop"
         ] = False
         assert manager.control.request_stop("serial") == PlanStopDecision("immediate")
 
         manager.control.prepare_run("serial")
         await manager.ledger.async_mark_started("serial", "away", room)
         plan = manager.repository.data["robots"]["serial"]["plans"]["away"]
-        plan["finish_current_room"] = True
-        plan["finish_current_room_threshold"] = "invalid"
+        plan["rooms"][0]["smart_stop"] = True
+        plan["rooms"][0]["smart_stop_threshold"] = "invalid"
         assert manager.control.request_stop("serial") == PlanStopDecision(
-            "after_room", None, 50
+            "after_room",
+            None,
+            50,
+            target={"kind": "room", "id": room.room_id, "name": room.name},
         )
-        plan["finish_current_room_threshold"] = 50
+        plan["rooms"][0]["smart_stop_threshold"] = 50
 
         manager.control.prepare_run("serial")
         await manager.ledger.async_mark_started("serial", "away", room)
         assert manager.control.request_stop("serial") == PlanStopDecision(
-            "after_room", None, 50
+            "after_room",
+            None,
+            50,
+            target={"kind": "room", "id": room.room_id, "name": room.name},
         )
 
         for duration in (100, 105, 1000):
@@ -426,7 +439,10 @@ async def test_stop_policy_learns_room_duration_and_applies_threshold(hass) -> N
         active["active_segment_started"] = None
         motion_token = manager.control.begin_managed_motion("serial")
         assert manager.control.request_stop("serial") == PlanStopDecision(
-            "after_room", 57, 50
+            "after_room",
+            57,
+            50,
+            target={"kind": "room", "id": room.room_id, "name": room.name},
         )
         assert manager.control.finish_room_event("serial").is_set()
         assert not manager.control.cancellation_event("serial").is_set()
@@ -499,7 +515,19 @@ async def test_duration_tiers_keep_learned_stop_threshold_after_failed_override(
     manager = CleaningPlanManager(hass)
     manager.repository.store.async_save = AsyncMock()
     await manager.catalog.async_save_plan(
-        "serial", "daily", {"finish_current_room": True, "rooms": []}
+        "serial",
+        "daily",
+        {
+            "rooms": [
+                {
+                    "room_id": "room-kitchen",
+                    "name": "Kitchen",
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "quick",
+                    "smart_stop": True,
+                }
+            ]
+        },
     )
     regular = CleaningRoom("room-kitchen", "Kitchen", "vacuum", "quick")
     override = replace(regular, coverage_setting="heavy_duty")

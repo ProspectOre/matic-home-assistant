@@ -133,11 +133,15 @@ async def test_delete_shared_room_schedule_detaches_all_consumers_atomically(
         "room_id": "room-kitchen",
         "cleaning_mode": "vacuum",
         "coverage_setting": "quick",
+        "smart_stop": False,
+        "smart_stop_threshold": 50,
     }
     assert manager.catalog.plan("serial", "evening")["rooms"][0] == {
         "room_id": "room-kitchen",
         "cleaning_mode": "vacuum",
         "coverage_setting": "quick",
+        "smart_stop": False,
+        "smart_stop_threshold": 50,
     }
     assert (
         manager.catalog.plan("serial", "morning")["rooms"][1]

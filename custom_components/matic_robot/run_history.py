@@ -12,7 +12,7 @@ import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from hashlib import sha256
-from typing import Any, TypeGuard, override
+from typing import Any, TypeGuard, cast, override
 from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from .client import CleaningSession, CleaningSessionRecord
 from .const import DOMAIN
-from .map_schema import RunEntry, RunItem, RunOutcome, TrailPoint
+from .map_schema import RunEntry, RunItem, RunOutcome, SmartStopTarget, TrailPoint
 from .plan_records import LastRun, stored_last_run
 from .trail_path import (
     TRAIL_STRAIGHT_STEP_METERS,
@@ -117,6 +117,15 @@ def history_record(robot: Mapping[str, Any], run: LastRun) -> dict[str, Any]:
     }
     if run.checkpoint is not None and run.checkpoint.stop_intent is not None:
         record["stop_intent"] = run.checkpoint.stop_intent
+    elif stored.get("stop_intent") in ("immediate", "after_room", "not_running"):
+        record["stop_intent"] = stored["stop_intent"]
+    target = smart_stop_target_snapshot(stored.get("smart_stop_target"))
+    if target is not None or (
+        "smart_stop_entries" in stored and record.get("stop_intent") == "after_room"
+    ):
+        # A recovered new-format run may have lost its target. Preserve that
+        # absence so a legacy record's less specific dock rule cannot apply.
+        record["smart_stop_target"] = target
     record["rooms"] = run_rooms(robot, run)
     record["areas"] = run_areas(robot, run)
     return record
@@ -225,10 +234,23 @@ def run_ending(run: Mapping[str, Any]) -> str:
         return "running"
     if outcome == "completed":
         return "finished"
-    if outcome == "stopped_docked" or reason == "managed_stop":
-        # The accepted stop, not the plan's policy: Stop now overrides Smart
-        # Stop, and a confirmed dock keeps the reason it stopped.
+    if outcome == "stopped_docked":
+        # A new-format stop needs both an admitted target and the ledger's
+        # verified Smart Stop cause. Old docked records retain their prior
+        # behavior when they have no target snapshot.
+        if "smart_stop_target" in run or "smart_stop_entries" in run:
+            return (
+                "smart_stop"
+                if run.get("cause") == "smart_stop"
+                and run.get("stop_intent") == "after_room"
+                and smart_stop_target_snapshot(run.get("smart_stop_target")) is not None
+                else "stopped"
+            )
         return "smart_stop" if run.get("stop_intent") == "after_room" else "stopped"
+    if reason == "managed_stop":
+        # A stop request is not a completed Smart Stop until its target and
+        # dock are both confirmed.
+        return "stopped"
     if reason == "managed_replaced":
         return "replaced"
     if outcome == "recharge_suspended" or reason == "low_charge":
@@ -251,7 +273,7 @@ def managed_entry(run: Mapping[str, Any], *, manual: bool) -> RunEntry:
     rooms = _stored_items(run.get("rooms"))
     areas = _stored_items(run.get("areas"))
     ending = run_ending(run)
-    return {
+    entry: RunEntry = {
         "id": str(run["run_id"]),
         "source": "home_assistant",
         "started_at": _timestamp(run.get("started_at")),
@@ -263,6 +285,44 @@ def managed_entry(run: Mapping[str, Any], *, manual: bool) -> RunEntry:
         "areas": areas,
         "thumbnail": None,
     }
+    if (target := smart_stop_target_snapshot(run.get("smart_stop_target"))) is not None:
+        entry["smart_stop_target"] = target
+    return entry
+
+
+def smart_stop_target_completed(
+    robot: Mapping[str, Any], target: SmartStopTarget, plan_id: str, run_id: str
+) -> bool:
+    """Whether this run verified completion of its frozen Smart Stop target."""
+    rotation = _mapping(_mapping(robot.get("rotations")).get(plan_id))
+    if target["kind"] == "room":
+        record = _mapping(_mapping(rotation.get("rooms")).get(target["id"]))
+        return (
+            record.get("run_id") == run_id and record.get("last_result") == "completed"
+        )
+    records = (
+        _mapping(_mapping(rotation.get("areas")).get(target["id"])),
+        _mapping(_mapping(robot.get("area_history")).get(target["id"])),
+    )
+    return any(
+        record.get("run_id") == run_id and record.get("last_result") == "completed"
+        for record in records
+    )
+
+
+def smart_stop_target_snapshot(value: object) -> SmartStopTarget | None:
+    """Read only the target identity admitted for this Smart Stop."""
+    if not isinstance(value, Mapping):
+        return None
+    kind, target_id, name = value.get("kind"), value.get("id"), value.get("name")
+    if (
+        kind not in ("room", "area")
+        or not isinstance(target_id, str)
+        or not target_id
+        or (name is not None and not isinstance(name, str))
+    ):
+        return None
+    return cast(SmartStopTarget, {"kind": kind, "id": target_id, "name": name})
 
 
 def native_run_id(key: bytes) -> str:
