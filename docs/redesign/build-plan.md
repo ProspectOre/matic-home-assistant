@@ -12,10 +12,10 @@ reviewed PR with its own tests; none assigns a release. Tags: **panel**,
 | --- | --- | --- | --- |
 | 1 | **Foundations**: type, grouping and motion tokens; one row, chip, switch row, select row, segmented control, modal and toast; delete the duplicates. | — | panel |
 | 2 | **Shell**: three spaces, Now bar (with Pause and Resume), tab bar, one Back rule, deep links, saved maps as an Activity detail. Plans, Activity and robot settings load as lazy chunks; `state.ts` and `effects.ts` split per space. | 1 | panel |
-| 3 | **Home**: Clean bar (Clean everything, Choose rooms, Repeat), shortcut tiles, next robot schedule, last clean row, room card actions, the "Choosing rooms" chip and composer. | 2 | panel |
+| 3 | **Home**: Clean bar (Clean everything, Choose rooms, Repeat), shortcut tiles, next Matic app schedule, last clean row, room card actions, the "Choosing rooms" chip and composer. | 2 | panel |
 | 4 | **Map controls**: View menu, Layers sheet with inline legends, on-map Follow, compass, one legend area, consistent keys. | 2 | panel |
 | 5 | **Plans**: list with Run, plan next-run view, grouped edit form with Rules summaries, custom areas list, draw flow with Review. | 2 | panel |
-| 6 | **Activity**: day-grouped timeline and filters, run detail with trail scrubber, Clean again and photos from the clean, saved-map detail with Compare with now, photo grid with captions; robot settings with Maps & storage and Map details. | 2 | panel |
+| 6 | **Activity**: day-grouped timeline and filters, run detail with trail scrubber, Clean again and photos from the clean, saved-map detail with Compare with now, photo grid with captions; robot settings with Maps and storage and Map details. | 2 | panel |
 | 7 | **Live queue**: the robot's own queue in the panel, row menus, Add a room. Plan runs first from the executor's remaining rooms. | 3 | backend |
 | 8 | **One model for a clean**: plan options for one-time cleans; Clean once for an unsaved area outline. | 3, 5 | backend |
 | 9 | **Home Assistant screens**: `configuration_url`, Repair deep links, vocabulary, trigger names, setup and options tidy; new-install entity defaults. | 2 (deep links) | backend |
