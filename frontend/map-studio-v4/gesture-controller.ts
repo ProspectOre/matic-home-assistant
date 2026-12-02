@@ -723,10 +723,14 @@ export class GestureController {
   readonly #doubleClick = (event: MouseEvent): void => {
     if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event)) return;
     const point = this.#renderer.screenToMap(event.clientX, event.clientY);
-    if (!point || this.#renderer.containsMapPoint(point)) return;
+    if (!point) return;
     this.#cancelMotion();
     this.#callbacks.onCameraGesture?.();
-    this.#renderer.fit();
+    if (this.#renderer.containsMapPoint(point)) {
+      this.#renderer.zoomAt(event.shiftKey ? 1 / 1.6 : 1.6, event.clientX, event.clientY);
+    } else {
+      this.#renderer.fit();
+    }
     event.preventDefault();
   };
 

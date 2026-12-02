@@ -268,7 +268,7 @@ export class OverlayGeometry {
     const next = this.#next;
     next.length = 0;
     next.push(scene.metadata, palette, state.labelsVisible, roomColours(state), state.dataMode, state.floor.readOnly,
-      state.selection.floorId, state.floorTypes, state.wifiSignal,
+      state.selection.floorId, state.floorTypes, state.wifiSignal, state.zonesVisible,
       state.resources.areas.value?.zones, trailVisible(state) ? state.trail : null, state.workflow,
       state.selection.roomIds, state.planDraft.rooms, state.resources.plans.value?.rooms,
       state.resources.areas.value?.rooms);

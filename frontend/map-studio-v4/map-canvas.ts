@@ -1,7 +1,7 @@
 import { LitElement, adoptStyles, css, html, nothing } from "lit";
 import { controls } from "./controls";
 import type { renderDrawTools } from "./draw-tools";
-import { icon, iconOrbitLeft, iconOrbitRight, iconTiltDown, iconTiltUp } from "./icons";
+import { icon, iconHelp, iconOrbitLeft, iconOrbitRight, iconTiltDown, iconTiltUp } from "./icons";
 import { RovingFocusController } from "./roving-focus";
 import { readCanvasPalette, watchTheme } from "./theme-probe";
 import { base, tokens } from "./tokens";
@@ -413,6 +413,11 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if ((this.comparisonMode || this.state.workflow === "areaReview")
+      && (this.#viewMenuOpen || this.#layersMenuOpen)) {
+      this.#viewMenuOpen = false;
+      this.#layersMenuOpen = false;
+    }
     if (!this.state.wifiSignal) this.#wifiSpot = null;
     const layers = this.#renderer?.layers;
     if (this.#inspected && !layers?.stillInspectable(this.state, this.#inspected)) this.#inspected = null;
@@ -594,6 +599,8 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   #toggleHelp(event: Event): void {
+    // The menu closes before its click reaches the document's outside-click handler.
+    event.stopPropagation();
     const control = event.currentTarget as HTMLElement;
     const details = control.closest("details");
     const launcher = details?.querySelector<HTMLElement>("summary") ?? control;
@@ -735,6 +742,7 @@ export class MaticMapCanvasV4 extends LitElement {
     // another camera. Without a scene there is nothing to fit, switch or inspect.
     const showView = !this.comparisonMode;
     const showCamera = showView && view === "three";
+    const showMapChoices = showView && state.workflow !== "areaReview";
     const followAvailable = showView && canFollowRobot(state, "follow")
       && Boolean(this.#renderer?.robotMoving);
     const camera = this.#renderer?.camera;
@@ -760,14 +768,15 @@ export class MaticMapCanvasV4 extends LitElement {
         ` : nothing}
 
         <div ?hidden=${this.comparisonMode} class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
-          <details class="map-control ms-surface ms-surface--floating" ?open=${this.#viewMenuOpen} @toggle=${this.#viewMenuToggled} @keydown=${this.#controlKeyDown}>
+          ${showMapChoices ? html`<details class="map-control ms-surface ms-surface--floating" ?open=${this.#viewMenuOpen} @toggle=${this.#viewMenuToggled} @keydown=${this.#controlKeyDown}>
             <summary class="ms-btn" role="button" aria-expanded=${String(this.#viewMenuOpen)} aria-label=${this.#t("v4_view_button", "View")}>${this.#t("v4_view_button", "View")}</summary>
             ${this.#viewMenuOpen ? this.#renderControlPanel("view") : nothing}
           </details>
           <details class="map-control ms-surface ms-surface--floating" ?open=${this.#layersMenuOpen} @toggle=${this.#layersMenuToggled} @keydown=${this.#controlKeyDown}>
             <summary class="ms-btn" role="button" data-layer-menu aria-expanded=${String(this.#layersMenuOpen)} aria-label=${this.#t("v4_layers_button", "Layers")}>${this.#t("v4_layers_button", "Layers")}</summary>
             ${this.#layersMenuOpen ? this.#renderControlPanel("layers") : nothing}
-          </details>
+          </details>` : nothing}
+          ${!showMapChoices ? html`<button class="ms-btn ms-btn--icon ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_map_controls_help", "Map controls")} aria-expanded=${String(Boolean(this.help))} aria-controls="navigation-help" @click=${this.#toggleHelp}>${icon(iconHelp)}</button>` : nothing}
           ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode === "follow" ? "off" : "follow" })}>${state.followMode === "ride" ? this.#t("v4_ride_along_short", "Ride along") : state.followMode === "follow" ? this.#t("v4_following", "Following") : this.#t("v4_follow_map", "Follow")}</button>` : nothing}
           ${rotated ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_compass_reset", "Reset compass to north")} data-compass-reset @click=${() => this.#renderer?.setCamera({ ...this.#renderer.camera, yaw: -Math.PI / 4 })}>${this.#t("v4_compass", "North")}</button>` : nothing}
         </div>

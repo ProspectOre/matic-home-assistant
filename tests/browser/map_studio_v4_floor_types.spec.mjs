@@ -72,13 +72,32 @@ test("Layers turns on carpet and vents and reads the outlines", async ({ page })
   await expect.poll(() => snapshot(panel)).toBeNull();
 });
 
+test("Layers explains empty and failed carpet and vent reads", async ({ page }) => {
+  const panel = await mountPanel(page, { page_count: 0, truncated: false, layers: { carpet: [], vent: [] } });
+  await clickInShadow(panel, "[data-layer-menu]");
+  await clickInShadow(panel, "[data-layer-control=floor-types]");
+  await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [], vent: [] });
+  await expect.poll(() => findInShadow(panel, "[data-layer-control=floor-types]")).toEqual({
+    checked: "true", text: "Carpet and vents No carpet or vent areas are recorded for this floor.",
+  });
+
+  await clickInShadow(panel, "[data-layer-control=floor-types]");
+  await page.evaluate(() => { window.__floorTypesReply = { layers: { carpet: null, vent: [] } }; });
+  await clickInShadow(panel, "[data-layer-control=floor-types]");
+  await expect.poll(() => snapshot(panel)).toEqual({ status: "failed", carpet: [], vent: [] });
+  await expect.poll(() => findInShadow(panel, "[data-layer-control=floor-types]")).toEqual({
+    checked: "true",
+    text: "Carpet and vents Carpet and vent areas couldn't be loaded. Turn the layer off and on to try again.",
+  });
+});
+
 test("the layer picks up new outlines while it stays on", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, { ...LAYERS, layers: { carpet: [], vent: [] } });
   await clickInShadow(panel, "[data-layer-menu]");
   await clickInShadow(panel, "[data-layer-control=floor-types]");
   await expect.poll(() => findInShadow(panel, "[data-layer-control=floor-types]")).toEqual({
-    checked: "true", text: "Carpet and vents Brown is carpet, blue is a vent",
+    checked: "true", text: "Carpet and vents No carpet or vent areas are recorded for this floor.",
   });
 
   await page.evaluate((layers) => { window.__floorTypesReply = layers; }, LAYERS);

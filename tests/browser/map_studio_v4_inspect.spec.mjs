@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { selectMapView } from "./map_studio_v4_gallery.mjs";
 
 // A tap on the live map opens a details card for the robot, a trail point, a
 // robot zone or a room, with the actions the panel already offers. Enter on
@@ -25,13 +26,16 @@ const mount = async (page, options = {}) => {
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
-  // The card is drawn by the layers chunk, which loads once the map is in.
-  await expect(panel.locator("[data-layer-control=trail]")).toBeVisible();
-  // The fixture's scene has one point, so Fit map frames a few centimetres;
-  // frame the whole floor from above instead.
+  // Open the current View and Layers controls; Trail is no longer permanently shown.
+  await expect(panel.getByRole("button", { name: "View", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Layers", exact: true })).toBeVisible();
+  const mapKey = panel.locator(".map-key");
+  const narrow = (page.viewportSize()?.width ?? 0) <= 600;
+  if (narrow && await mapKey.evaluate((element) => element.open)) await mapKey.locator("summary").click();
+  await selectMapView(panel, "2D photo");
+  if (narrow && !(await mapKey.evaluate((element) => element.open))) await mapKey.locator("summary").click();
+  // The fixture's scene has one point, so set a stable frame for the whole floor.
   const canvas = panel.locator("matic-map-canvas-v4");
-  await canvas.evaluate((element) => element.dispatchEvent(new CustomEvent("matic-workspace-intent",
-    { detail: { type: "set-view", view: "top" }, bubbles: true, composed: true })));
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().view)).toBe("top");
   await canvas.evaluate((element) => element.rendererController.setCamera({ ...element.rendererController.camera,
     targetX: 0, targetZ: 0, distance: 1.2 }));
@@ -108,14 +112,17 @@ test("Enter on the focused map inspects its middle, Escape closes the card, and 
 
 test("a trail point shows the robot's time, steps along the path, and the key names the arrows and the ring", async ({ page }) => {
   const panel = await mount(page, { initialRobotStates: CLEANING, posePosition: null });
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await expect(panel.locator("[data-layer-control=trail]")).toBeVisible();
   await panel.locator("[data-layer-control=trail]").click();
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([]);
   const start = 1_800_000_000;
   for (const [index, x] of [0.3, 0.5, 0.7].entries()) {
     await page.evaluate(({ x, at }) => window.__panelFixture.pushPose([x, 0.9], { observed_at: at, heading: null }), { x, at: start + index * 30 });
   }
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([[0.3, 0.9, start], [0.5, 0.9, start + 30], [0.7, 0.9, start + 60]]);
-  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Robot trail, earlier to later", "Direction of travel"]);
+  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Room names", "Robot trail, earlier to later", "Direction of travel"]);
 
   await tap(page, panel, 0.51, 0.91);
   await expect(card(panel).getByRole("heading", { name: "Trail point" })).toBeVisible();
@@ -126,7 +133,7 @@ test("a trail point shows the robot's time, steps along the path, and the key na
     .format(at * 1000), start + 30));
   await expect(card(panel)).toContainText("Times come from the robot.");
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts())
-    .toEqual(["No-go zone", "Robot trail, earlier to later", "Direction of travel", "Point you're inspecting"]);
+    .toEqual(["No-go zone", "Room names", "Robot trail, earlier to later", "Direction of travel", "Point you're inspecting"]);
 
   await card(panel).getByRole("button", { name: "Later point" }).click();
   await expect(card(panel).locator("dd").last()).toHaveText("3 of 3");
@@ -152,7 +159,10 @@ test("while the robot cleans, Stop stays in the Now bar, not on its card", async
 
 test("the map key and selected trail point identify a recorded backing maneuver", async ({ page }) => {
   const panel = await mount(page, { initialRobotStates: CLEANING, posePosition: null });
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await expect(panel.locator("[data-layer-control=trail]")).toBeVisible();
   await panel.locator("[data-layer-control=trail]").click();
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([]);
   const seen = Math.floor(Date.now() / 1000) - 3;
   for (const [index, x] of [0.74, 0.51, 0.28].entries()) {

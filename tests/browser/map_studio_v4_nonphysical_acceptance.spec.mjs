@@ -53,16 +53,20 @@ for (const { label, width } of [
   { label: "200% effective viewport", width: 640 },
   { label: "400% effective viewport", width: 320 },
 ]) {
-  test(`keeps the localized RTL workspace usable at ${label} @safety`, async ({ page }) => {
+  test(`keeps the localized RTL workspace usable at ${label} @safety${width === 320 ? " @mobile" : ""}`, async ({ page }) => {
     const { panel } = await mountPanel(page, { width });
     await page.evaluate(() => {
       document.documentElement.dir = "rtl";
       const original = window.__acceptancePanel.hass;
       const translated = {
         map_studio_title: "Mapa Matic",
+        v4_view_button: "Vista",
+        v4_map_controls_help: "Controles del mapa",
         v4_how_to_move: "Cómo mover el mapa",
         v4_trackpad: "Panel táctil",
         v4_trackpad_help: "Desplázate para mover · pellizca para ampliar · gira para rotar",
+        v4_touch_top_help: "Arrastra para mover el mapa · pellizca para ampliar · gira dos dedos para rotar",
+        v4_touch_three_help: "Arrastra para mover el mapa · pellizca para ampliar · gira dos dedos para rotar · arrastra dos dedos arriba o abajo para inclinar",
         v4_close: "Cerrar",
       };
       window.__acceptancePanel.hass = {
@@ -73,16 +77,24 @@ for (const { label, width } of [
     });
 
     await expect(panel.getByRole("heading", { name: "Mapa Matic", exact: true })).toBeVisible();
-    const launcher = panel.getByRole("button", { name: "Cómo mover el mapa", exact: true });
+    const canvas = panel.locator("matic-map-canvas-v4");
+    const view = canvas.getByRole("button", { name: "Vista", exact: true });
+    await expect(view).toBeVisible();
+    await view.click();
+    const controls = canvas.getByRole("group", { name: "Map view" });
+    const launcher = controls.getByRole("button", { name: "Controles del mapa", exact: true });
     await expect(launcher).toBeVisible();
-    await launcher.click();
-    const dialog = panel.getByRole("dialog", { name: "Cómo mover el mapa" });
-    await expect(dialog).toContainText("Desplázate para mover");
+    if (test.info().project.name.startsWith("mobile")) await launcher.tap();
+    else await launcher.click();
+    const dialog = canvas.getByRole("dialog", { name: "Cómo mover el mapa" });
+    await expect(dialog).toContainText(test.info().project.name.startsWith("mobile")
+      ? "Arrastra para mover el mapa"
+      : "Desplázate para mover");
     const close = dialog.getByRole("button", { name: "Cerrar", exact: true });
     await expect(close).toBeFocused();
     await close.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(launcher).toBeFocused();
+    await expect(view).toBeFocused();
 
     const dimensions = await page.evaluate(() => {
       const shell = window.__acceptancePanel.shadowRoot.querySelector("matic-map-shell-v4");
