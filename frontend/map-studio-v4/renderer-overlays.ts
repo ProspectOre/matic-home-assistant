@@ -7,6 +7,11 @@ import type { MapPoint, RendererCamera } from "./renderer-camera";
 import { selectedRoomNames } from "./renderer-hit-test";
 import type { RendererModules } from "./renderer-modules";
 
+/** Zones belong to the current live map and follow its Layers switch. */
+export const visibleZones = (state: WorkspaceState) =>
+  state.zonesVisible !== false && state.dataMode === "live" && state.selection.floorId === "current"
+    ? state.resources.areas.value?.zones : undefined;
+
 /** Room colors replace the photo wherever the map shows the top view. */
 export const roomColours = (state: WorkspaceState | null): boolean =>
   !!state && topView(state) === "top" && state.appearance === "rooms";

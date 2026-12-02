@@ -3,7 +3,7 @@ import type { SceneModel } from "./backend-contracts";
 import type { NoticePlaceholders, WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
 import { CARPET, VENT } from "./overlay-shapes";
-import { trailVisible } from "./renderer-overlays";
+import { trailVisible, visibleZones } from "./renderer-overlays";
 import { TRAIL_COLOURS } from "./trail-colours";
 import { backingLinks } from "./trail-path";
 import { wifiLegend } from "./wifi-legend";
@@ -27,13 +27,13 @@ const trailSwatch = `--trail-colours:${TRAIL_COLOURS.map((colour) => rgb(colour)
 const mapKey = ({ state, t, marked }: MapKeyContext) => {
   if (state.dataMode !== "live" || state.selection.floorId !== "current") return nothing;
   const floorTypes = !state.floor.readOnly && state.floorTypes?.status === "ready" ? state.floorTypes : null;
-  const zones = state.resources.areas.value?.zones ?? [];
+  const zones = visibleZones(state);
   const trail = trailVisible(state) ? state.trail : null;
   const rows = [
     floorTypes?.carpet.length ? ["carpet", `background:${rgb(CARPET, .35)};border:1.25px solid ${rgb(CARPET)}`, t("v4_key_carpet", "Carpet")] : null,
     floorTypes?.vent.length ? ["vent", `background:${rgb(VENT, .35)};border:1.25px solid ${rgb(VENT)}`, t("v4_key_vent", "Floor vent")] : null,
-    state.zonesVisible !== false && zones.some(({ kind }) => kind === "no_go") ? ["no-go", "", t("v4_key_no_go", "No-go zone")] : null,
-    state.zonesVisible !== false && zones.some(({ kind }) => kind !== "no_go") ? ["zone", "", t("v4_key_robot_zone", "Zone set in the Matic app")] : null,
+    zones?.some(({ kind }) => kind === "no_go") ? ["no-go", "", t("v4_key_no_go", "No-go zone")] : null,
+    zones?.some(({ kind }) => kind !== "no_go") ? ["zone", "", t("v4_key_robot_zone", "Zone set in the Matic app")] : null,
     state.labelsVisible ? ["labels", "", t("v4_room_names", "Room names")] : null,
     trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Robot trail, earlier to later")] : null,
     trail ? ["direction", "", t("v4_key_direction", "Direction of travel")] : null,

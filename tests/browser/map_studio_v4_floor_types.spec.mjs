@@ -12,32 +12,13 @@ const HOLE = [[0.6, 0.45], [0.6, 0.6], [0.75, 0.6], [0.75, 0.45]];
 const VENT = [[1.5, 0.3], [1.8, 0.3], [1.8, 0.42], [1.5, 0.42]];
 const LAYERS = { entry_id: "synthetic", page_count: 4, truncated: false, layers: { carpet: [RUG, HOLE], vent: [VENT] } };
 
-const findInShadow = (panel, selector) => panel.evaluate((element, target) => {
-  const scan = (root) => {
-    const match = root.querySelector(target);
-    if (match) return match;
-    for (const child of root.querySelectorAll("*")) {
-      const found = child.shadowRoot && scan(child.shadowRoot);
-      if (found) return found;
-    }
-    return null;
-  };
-  const row = scan(element.shadowRoot);
-  return row && { checked: row.getAttribute("aria-pressed"), text: row.innerText.replace(/\s+/gu, " ").trim() };
-}, selector);
+const floorTypesRow = (panel) => panel.locator("[data-layer-control=floor-types]");
 
-const clickInShadow = (panel, selector) => panel.evaluate((element, target) => {
-  const scan = (root) => {
-    const match = root.querySelector(target);
-    if (match) return match;
-    for (const child of root.querySelectorAll("*")) {
-      const found = child.shadowRoot && scan(child.shadowRoot);
-      if (found) return found;
-    }
-    return null;
-  };
-  scan(element.shadowRoot).click();
-}, selector);
+const expectFloorTypes = async (panel, checked, label) => {
+  const row = floorTypesRow(panel);
+  await expect(row).toHaveAttribute("aria-pressed", String(checked));
+  await expect(row).toHaveText(label, { useInnerText: true });
+};
 
 const mountPanel = async (page, floorTypes, options = {}) => {
   const { panelTag } = await installPanelFixture(page, { floorTypes, ...options });
@@ -57,48 +38,37 @@ const snapshot = (panel) => panel.evaluate((element) => element.getWorkspaceSnap
 
 test("Layers turns on carpet and vents and reads the outlines", async ({ page }) => {
   const panel = await mountPanel(page, LAYERS);
-  await clickInShadow(panel, "[data-layer-menu]");
-  await expect.poll(() => findInShadow(panel, "[data-layer-control=floor-types]")).toEqual({
-    checked: "false", text: "Carpet and vents Brown is carpet, blue is a vent",
-  });
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await expectFloorTypes(panel, false, "Carpet and vents Brown is carpet, blue is a vent");
 
-  await clickInShadow(panel, "[data-layer-control=floor-types]");
+  await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [RUG, HOLE], vent: [VENT] });
-  await expect.poll(() => findInShadow(panel, "[data-layer-control=floor-types]")).toEqual({
-    checked: "true", text: "Carpet and vents Brown is carpet, blue is a vent",
-  });
+  await expectFloorTypes(panel, true, "Carpet and vents Brown is carpet, blue is a vent");
 
-  await clickInShadow(panel, "[data-layer-control=floor-types]");
+  await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toBeNull();
 });
 
 test("Layers explains empty and failed carpet and vent reads", async ({ page }) => {
   const panel = await mountPanel(page, { page_count: 0, truncated: false, layers: { carpet: [], vent: [] } });
-  await clickInShadow(panel, "[data-layer-menu]");
-  await clickInShadow(panel, "[data-layer-control=floor-types]");
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [], vent: [] });
-  await expect.poll(() => findInShadow(panel, "[data-layer-control=floor-types]")).toEqual({
-    checked: "true", text: "Carpet and vents No carpet or vent areas are recorded for this floor.",
-  });
+  await expectFloorTypes(panel, true, "Carpet and vents No carpet or vent areas are recorded for this floor.");
 
-  await clickInShadow(panel, "[data-layer-control=floor-types]");
+  await floorTypesRow(panel).click();
   await page.evaluate(() => { window.__floorTypesReply = { layers: { carpet: null, vent: [] } }; });
-  await clickInShadow(panel, "[data-layer-control=floor-types]");
+  await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "failed", carpet: [], vent: [] });
-  await expect.poll(() => findInShadow(panel, "[data-layer-control=floor-types]")).toEqual({
-    checked: "true",
-    text: "Carpet and vents Carpet and vent areas couldn't be loaded. Turn the layer off and on to try again.",
-  });
+  await expectFloorTypes(panel, true, "Carpet and vents Carpet and vent areas couldn't be loaded. Turn the layer off and on to try again.");
 });
 
 test("the layer picks up new outlines while it stays on", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, { ...LAYERS, layers: { carpet: [], vent: [] } });
-  await clickInShadow(panel, "[data-layer-menu]");
-  await clickInShadow(panel, "[data-layer-control=floor-types]");
-  await expect.poll(() => findInShadow(panel, "[data-layer-control=floor-types]")).toEqual({
-    checked: "true", text: "Carpet and vents No carpet or vent areas are recorded for this floor.",
-  });
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await floorTypesRow(panel).click();
+  await expectFloorTypes(panel, true, "Carpet and vents No carpet or vent areas are recorded for this floor.");
 
   await page.evaluate((layers) => { window.__floorTypesReply = layers; }, LAYERS);
   await page.clock.fastForward(60_000);
@@ -108,8 +78,8 @@ test("the layer picks up new outlines while it stays on", async ({ page }) => {
 test("a new map session drops the old frame's outlines", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, LAYERS);
-  await clickInShadow(panel, "[data-layer-menu]");
-  await clickInShadow(panel, "[data-layer-control=floor-types]");
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await floorTypesRow(panel).click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().floorTypes?.carpet.length)).toBe(2);
 
   await panel.evaluate(async (element) => {
@@ -127,9 +97,9 @@ test("a new map session drops the old frame's outlines", async ({ page }) => {
 test("the row stays hidden without the endpoint", async ({ page }) => {
   const { floor_layers_url: _endpoint, ...entry } = catalogEntry();
   const panel = await mountPanel(page, null, { initialCatalogEntries: [entry] });
-  await clickInShadow(panel, "[data-layer-menu]");
-  await expect.poll(() => panel.evaluate((element) => Boolean(element.shadowRoot))).toBe(true);
-  expect(await findInShadow(panel, "[data-layer-control=floor-types]")).toBeNull();
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await expect(panel.locator("[data-layer-control=zones]")).toBeVisible();
+  await expect(floorTypesRow(panel)).toHaveCount(0);
 });
 
 test("renderer fills carpet even-odd and vents on the live floor only", async ({ page }) => {
