@@ -985,7 +985,8 @@ for (const narrow of [true, false]) {
       await expect(listHeader(gallery).getByText(/\d+ selected/)).toHaveCount(0);
       await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toHaveCount(0);
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum · Optimal");
-      await expect(settingsRow(gallery)).toHaveAttribute("aria-expanded", "false");
+      await expect(settingsRow(gallery)).toHaveAttribute("aria-haspopup", "dialog");
+      await expect(gallery.getByRole("dialog", { name: "Cleaning settings" })).toHaveCount(0);
       const boxes = roomsGroup(gallery).getByRole("checkbox");
       await expect(boxes).toHaveCount(4);
       for (const [index, name] of ["Kitchen", "Living room", "Office", "Bedroom"].entries()) {
@@ -1008,7 +1009,7 @@ for (const narrow of [true, false]) {
       await roomsGroup(gallery).getByText("Kitchen", { exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).selection.roomIds).toEqual(["room-a"]);
       await expect(roomBox(gallery, "Kitchen")).toBeChecked();
-      await expect(listHeader(gallery).getByText("1 selected", { exact: true })).toBeVisible();
+      await expect(listHeader(gallery)).toContainText("1 room");
       await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toBeVisible();
     });
 
@@ -1022,9 +1023,9 @@ for (const narrow of [true, false]) {
 
     test("shows each room's effective setting and the check lines above the rows (R3)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
-      await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleName("Kitchen Vacuum + mop · Optimal");
+      await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleName("Kitchen Mop due");
       await expect(roomBox(gallery, "Living room")).toHaveAccessibleName("Living room Vacuum · Heavy duty");
-      await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office Vacuum · Optimal");
+      await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office");
       await expect(checkLines(gallery)).toHaveText([
         "Mop due in Kitchen",
         "Heavy duty vacuum due in Living room",
@@ -1032,19 +1033,18 @@ for (const narrow of [true, false]) {
       const lines = await checkLines(gallery).first().boundingBox();
       const rows = await roomsGroup(gallery).boundingBox();
       expect(lines.y).toBeLessThan(rows.y);
-      await expect(listHeader(gallery).getByText("4 selected", { exact: true })).toBeVisible();
+      await expect(listHeader(gallery)).toContainText("4 rooms");
       await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toBeVisible();
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum · Optimal");
       await expect(primary(gallery)).toHaveText("Clean 4 rooms");
       await expect(primary(gallery)).not.toHaveAttribute("aria-disabled", "true");
     });
 
-    test("the settings row opens the whole-clean selects and the due switch", async ({ page }) => {
+    test("the settings row opens the whole-clean modal with selects and the due switch", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
       await settingsRow(gallery).click();
-      await expect(settingsRow(gallery)).toHaveAttribute("aria-expanded", "true");
-      await expect(settingsRow(gallery)).toHaveAttribute("aria-controls", "clean-settings");
-      const body = gallery.locator("#clean-settings");
+      const body = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      await expect(body).toBeVisible();
       await expect(body.getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("vacuum");
       await expect(body.getByRole("combobox", { name: "Vacuum coverage" })).toHaveValue("standard");
       const due = body.getByRole("switch", { name: "Use room schedules" });
@@ -1057,28 +1057,31 @@ for (const narrow of [true, false]) {
 
       const plain = await loadGallery(page, { scenario: "rooms", narrow });
       await settingsRow(plain).click();
-      await expect(plain.locator("#clean-settings").getByRole("combobox")).toHaveCount(2);
+      await expect(plain.getByRole("dialog", { name: "Cleaning settings" }).getByRole("combobox")).toHaveCount(2);
       await expect(plain.getByRole("switch")).toHaveCount(0);
     });
 
     test("a whole-clean change rewrites every room; a per-room change makes the value mixed", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
       await settingsRow(gallery).click();
-      await gallery.locator("#clean-settings").getByRole("combobox", { name: "Cleaning mode" }).selectOption("vacuum_and_mop");
+      const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      await dialog.getByRole("combobox", { name: "Cleaning mode" }).selectOption("vacuum_and_mop");
       await expect.poll(async () => (await snapshot(page)).selection.roomSettings.map((room) => room.cleaningMode))
         .toEqual(["vacuum_and_mop", "vacuum_and_mop", "vacuum_and_mop", "vacuum_and_mop"]);
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
+      await dialog.getByRole("button", { name: "Done" }).click();
       await gallery.getByRole("button", { name: "Settings for Office" }).click();
       await gallery.getByRole("combobox", { name: "Cleaning mode for Office" }).selectOption("mop");
       await expect.poll(async () => (await snapshot(page)).selection.roomSettings.find((room) => room.roomId === "room-c").cleaningMode).toBe("mop");
-      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Different per room");
-      // One selected room changed on its own: the value is still "Different
-      // per room", since the selects keep showing the whole-clean setting.
+      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
+      await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office Mop");
+      // A room override stays visible on its row; the settings modal continues
+      // to show the whole-clean setting.
       const state = await snapshot(page);
       await patchState(gallery, { selection: { ...state.selection, roomIds: ["room-c"] } });
-      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Different per room");
+      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
       await settingsRow(gallery).click();
-      await expect(gallery.locator("#clean-settings").getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("vacuum_and_mop");
+      await expect(gallery.getByRole("dialog", { name: "Cleaning settings" }).getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("vacuum_and_mop");
       await patchState(gallery, { selection: { ...state.selection, roomIds: ["room-a"] } });
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
     });
@@ -1099,7 +1102,9 @@ for (const narrow of [true, false]) {
       await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" })).toHaveCount(0);
       await settingsRow(gallery).click();
       await expect(gallery.getByRole("combobox", { name: /^Cleaning mode for / })).toHaveCount(0);
-      await expect(gallery.locator("#clean-settings")).toBeVisible();
+      const modal = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      await expect(modal).toBeVisible();
+      await modal.getByRole("button", { name: "Done" }).click();
 
       await kitchen.click();
       await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }).selectOption("mop");
@@ -1114,18 +1119,17 @@ for (const narrow of [true, false]) {
       await expect(coverage).toHaveValue(before);
     });
 
-    test("an opened disclosure scrolls into view, and Escape from the action bar closes it first", async ({ page }) => {
+    test("the settings modal stays in view, and Escape closes it back to the settings row", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
       await settingsRow(gallery).click();
-      const body = panelOf(gallery).locator(narrow ? ".sheet-body" : ".workflow-body");
-      const mode = gallery.locator("#clean-settings").getByRole("combobox", { name: "Cleaning mode" });
-      await expect.poll(async () => {
-        const [scroller, select] = await Promise.all([body.boundingBox(), mode.boundingBox()]);
-        return select.y >= scroller.y && select.y + select.height <= scroller.y + scroller.height + 0.5;
-      }).toBe(true);
-      await gallery.getByRole("button", { name: "Clean 4 rooms" }).focus();
+      const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      await expect(dialog).toBeVisible();
+      const box = await dialog.boundingBox();
+      const viewport = page.viewportSize();
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       await page.keyboard.press("Escape");
-      await expect(settingsRow(gallery)).toHaveAttribute("aria-expanded", "false");
+      await expect(dialog).toHaveCount(0);
       await expect(settingsRow(gallery)).toBeFocused();
       expect((await snapshot(page)).workflow).toBe("rooms");
     });
@@ -1201,7 +1205,7 @@ for (const narrow of [true, false]) {
         const { withGalleryRoomPreview } = window.__galleryModule;
         element.replaceWorkspaceState(withGalleryRoomPreview(element.getWorkspaceSnapshot(), { reasons: { "room-c": ["coverage_requires_vacuum"] } }));
       });
-      await expect(roomBox(gallery, "Office")).toHaveAccessibleName(/^Office Vacuum · Optimal The vacuum rotation needs a cleaning mode/);
+      await expect(roomBox(gallery, "Office")).toHaveAccessibleName(/^Office The vacuum rotation needs a cleaning mode/);
       await expect(roomsGroup(gallery).locator(".problem-line .ms-icon")).toHaveCount(1);
     });
 
@@ -1245,14 +1249,16 @@ for (const narrow of [true, false]) {
       await boxes.first().dispatchEvent("click");
       await clear.dispatchEvent("click");
       await settingsRow(gallery).click();
-      const mode = gallery.locator("#clean-settings").getByRole("combobox", { name: "Cleaning mode" });
+      const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
+      const mode = dialog.getByRole("combobox", { name: "Cleaning mode" });
       await expect(mode).toHaveAttribute("aria-disabled", "true");
       await expect(mode).toHaveAccessibleDescription(busy);
       await forceSelect(mode, "mop");
       await expect(mode).toHaveValue("vacuum");
-      const due = gallery.getByRole("switch", { name: "Use room schedules" });
+      const due = dialog.getByRole("switch", { name: "Use room schedules" });
       await expect(due).toHaveAttribute("aria-disabled", "true");
       await due.dispatchEvent("click");
+      await dialog.getByRole("button", { name: "Done" }).click();
       await gallery.getByRole("button", { name: "Settings for Kitchen" }).click();
       const room = gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" });
       await expect(room).toHaveAttribute("aria-disabled", "true");
@@ -1292,13 +1298,14 @@ test.describe("the Rooms view: RTL and forced colors", () => {
     const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });
     await settingsRow(gallery).click();
-    await expect(settingsRow(gallery)).toHaveAttribute("aria-expanded", "true");
+    const modal = gallery.getByRole("dialog", { name: "Cleaning settings" });
+    await expect(modal).toBeVisible();
     await expect.poll(() => settingsRow(gallery).locator(".ms-icon").evaluate((element) => {
-      const { rotate, transform } = getComputedStyle(element);
-      return rotate === "-90deg" || /matrix\(-?0(\.0+)?, -?1, 1, -?0(\.0+)?/.test(transform) ? "mirrored" : `${rotate} ${transform}`;
+      const { rotate, scale, transform } = getComputedStyle(element);
+      return scale === "-1 1" || rotate === "-90deg" || /matrix\(-?0(\.0+)?, -?1, 1, -?0(\.0+)?/.test(transform) ? "mirrored" : `${scale} ${rotate} ${transform}`;
     })).toBe("mirrored");
+    await modal.getByRole("button", { name: "Set per room" }).click();
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
-    await kitchen.click();
     await expect(kitchen).toHaveAttribute("aria-expanded", "true");
     // The row is a bare li with no role of its own: the listitem that holds the button.
     const row = await kitchen.locator("xpath=ancestor::li").boundingBox();
@@ -1399,7 +1406,8 @@ test.describe("map parity and announcements", () => {
     await expect(polite(gallery)).toHaveText("Kitchen removed");
     await roomBox(gallery, "Living room").click();
     await expect(roomBox(gallery, "Living room")).toBeChecked();
-    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText("1 selected");
+    await expect(gallery.locator("matic-map-canvas-v4 .choosing")).toBeVisible();
+    await expect(gallery.locator("matic-map-canvas-v4 .choosing").getByRole("button", { name: "Done" })).toBeVisible();
     expect(await spoken(gallery)).toEqual(["Kitchen added", "Kitchen removed"]);
   });
 
@@ -1467,29 +1475,24 @@ test.describe("map parity and announcements", () => {
     await expect(gallery.getByRole("button", { name: "Clean 2 rooms", exact: true })).toBeVisible();
   });
 
-  test("the chip keeps the count but drops Clear while the selection is held (R17, Task 6 ruling)", async ({ page }) => {
+  test("Choosing rooms stays visible while the robot holds the selection (R17)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-busy", viewport: { width: 1024, height: 768 } });
-    const chip = gallery.locator("matic-map-canvas-v4 .map-dock");
-    const clear = chip.getByRole("button", { name: "Clear" });
-    await expect(chip).toContainText("4 selected");
-    await expect(clear).toHaveCount(0);
-    // The panel's Clear carries the reason.
-    await expect(listHeader(gallery).getByRole("button", { name: "Clear" })).toHaveAccessibleDescription("Can't change rooms until the robot finishes or stops.");
+    const chip = gallery.getByRole("group", { name: "Choosing rooms" });
+    await expect(chip).toBeVisible();
+    await expect(chip.getByRole("button", { name: "Done" })).toBeVisible();
+    await expect(gallery.locator("matic-map-canvas-v4").getByText(/selected/)).toHaveCount(0);
     await patchState(gallery, { activity: "docked" });
-    await expect(clear).toBeVisible();
-    await clear.click();
-    expect((await snapshot(page)).selection.roomIds).toEqual([]);
-    await expect(chip).toHaveCount(0);
+    await expect(chip).toBeVisible();
   });
 
-  test("@mobile both Clear buttons are 44 px under a coarse pointer", async ({ page }) => {
+  test("@mobile the composer Clear stays a 44 px target under a coarse pointer", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
     expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
-    for (const clear of [listHeader(gallery).getByRole("button", { name: "Clear" }), gallery.locator("matic-map-canvas-v4 .map-dock").getByRole("button", { name: "Clear" })]) {
-      const box = await clear.boundingBox();
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-    }
+    const clear = listHeader(gallery).getByRole("button", { name: "Clear" });
+    const box = await clear.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    await expect(gallery.locator("matic-map-canvas-v4 .choosing").getByRole("button", { name: "Clear" })).toHaveCount(0);
   });
 
   test("Arabic counts and a bidi room name (Review Focus 5)", async ({ page }) => {
@@ -1502,8 +1505,8 @@ test.describe("map parity and announcements", () => {
     });
     const four = await numberFormat(page, "ar", 4);
     const two = await numberFormat(page, "ar", 2);
-    await expect(listHeader(gallery).locator("small")).toHaveText(`${four} selected`);
-    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText(`${four} selected`);
+    await expect(listHeader(gallery).getByRole("heading")).toHaveText(`${four} rooms`);
+    await expect(gallery.locator("matic-map-canvas-v4 .choosing")).toBeVisible();
     await expect(gallery.locator(".action-summary")).toContainText(`${two} more`);
     await expect(roomsGroup(gallery).getByText("مطبخ", { exact: true })).toBeVisible();
   });

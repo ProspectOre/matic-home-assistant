@@ -8321,7 +8321,7 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
 });
 
 for (const width of [1024, 1100]) {
-  test(`selected-room chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
+  test(`Choosing rooms chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const gallery = await loadGallery(page, { scenario: "rooms" });
     await gallery.evaluate(element => {
@@ -8329,7 +8329,7 @@ for (const width of [1024, 1100]) {
       element.replaceWorkspaceState({ ...state,
         selection: { ...state.selection, roomIds: ["room-a", "room-b"] } });
     });
-    const chip = gallery.locator("matic-map-canvas-v4 .map-dock");
+    const chip = gallery.getByRole("group", { name: "Choosing rooms" });
     await expect(chip).toBeVisible();
     await expect(gallery.getByRole("radio", { name: "2D", exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(gallery.getByRole("radio", { name: "3D", exact: true })).toBeDisabled();
@@ -8342,7 +8342,7 @@ for (const width of [1024, 1100]) {
     }
     await gallery.getByRole("button", { name: "Fit the whole map on screen", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom).toBe(1);
-    await chip.getByRole("button", { name: "Clear", exact: true }).click();
+    await chip.getByRole("button", { name: "Done", exact: true }).click();
     await expect(chip).toHaveCount(0);
     await gallery.evaluate((element) => element.setScenario("draw"));
     await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
@@ -10489,20 +10489,25 @@ test.describe("Map Studio accessibility baselines", () => {
     expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
   });
 
-  // Settings and due work: the open disclosures.
-  test("Rooms with the settings row and a room's settings open has no serious axe finding", async ({ page }) => {
+  // Whole-clean settings live in a modal; Set per room hands off to a room row.
+  test("Rooms settings modal and per-room controls have no serious axe finding", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "rooms-ready" });
     await settleWorkspace(gallery);
     await gallery.getByRole("button", { name: /^Cleaning settings/ }).click();
-    await expect(gallery.getByRole("switch", { name: "Use room schedules" })).toBeVisible();
-    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
-    await kitchen.click();
-    await expect(kitchen).toHaveAttribute("aria-expanded", "true");
-    await expect(gallery.getByLabel("Cleaning mode for Kitchen")).toBeVisible();
+    const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
+    await expect(dialog.getByRole("switch", { name: "Use room schedules" })).toBeVisible();
+    await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
     const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
     expect(axeFindings(violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
     expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
+    await dialog.getByRole("button", { name: "Set per room" }).click();
+    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
+    await expect(kitchen).toHaveAttribute("aria-expanded", "true");
+    await expect(gallery.getByLabel("Cleaning mode for Kitchen")).toBeVisible();
+    const result = await new AxeBuilder({ page }).analyze();
+    expect(axeFindings(result.violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
+    expect(axeFindings(result.incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
   });
 
   // Forced colors, RTL and the dark tints (MS-HOME-11).
