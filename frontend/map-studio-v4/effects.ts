@@ -948,10 +948,7 @@ export class EffectController {
     settled?.(false);
   }
 
-  // Opening a workflow that can write starts the load, so a write rarely waits
-  // for it. A failed load stays failed for the page, as browsers keep a failed
-  // module fetch: each write then shows its failure notice and only a reload
-  // recovers.
+  // Browsers cache failed module loads until the page reloads.
   #catalogWritesModule(): Promise<CatalogWrites | null> { return this.#catalogWrites ??= import("./catalog-writes").catch(() => null); }
 
   async actOnInspectedRoom(intent: Extract<WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void> {
@@ -964,7 +961,9 @@ export class EffectController {
     idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction,
     settled?: SaveSettled,
   ): Promise<void> {
-    return this.#withWorkspaceActions((actions) => actions.executeAction(idOrAction, settled), settled);
+    if (this.#disposed || (this.#accessDenied && idOrAction !== "recheck-status")) return Promise.resolve();
+    const control = typeof idOrAction === "string" ? this.#motion.runControl(idOrAction) : undefined;
+    return control ?? this.#withWorkspaceActions((actions) => actions.executeAction(idOrAction, settled), settled);
   }
 
   dispose(): void {

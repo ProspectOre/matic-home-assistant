@@ -54,6 +54,29 @@ export class RobotMotionController {
     this.#settleTimer = null;
   }
 
+  /** The Now bar must work even when optional workspace code cannot load. */
+  runControl(id: string): Promise<void> | undefined {
+    switch (id) {
+      case "stop":
+        return this.dispatch("matic_robot", "stop_intelligent_cleaning", { include_unmanaged: true });
+      case "stop-now": {
+        const target = this.#store.value.smartStop;
+        if (target?.phase === "finishing_room" || target?.phase === "finishing_area") {
+          return this.dispatch("matic_robot", "stop_intelligent_cleaning", {
+            stop_now: true, expected_run_id: target.runId,
+          });
+        }
+        return Promise.resolve();
+      }
+      case "pause":
+        return this.dispatch("vacuum", "pause", {});
+      case "resume":
+        return this.dispatch("vacuum", "send_command", { command: "resume" });
+      default:
+        return undefined;
+    }
+  }
+
   async dispatch(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<void> {
     const state = this.#store.value;
     const projection = this.#callbacks.projection();

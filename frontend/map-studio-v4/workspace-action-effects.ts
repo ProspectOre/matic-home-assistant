@@ -160,25 +160,6 @@ export class WorkspaceActionEffects {
         }
         return;
       }
-      case "stop":
-        await c.motion.dispatch("matic_robot", "stop_intelligent_cleaning", { include_unmanaged: true });
-        return;
-      case "stop-now": {
-        const smartStop = c.store.value.smartStop;
-        if (smartStop && (smartStop.phase === "finishing_room" || smartStop.phase === "finishing_area")) {
-          await c.motion.dispatch("matic_robot", "stop_intelligent_cleaning", {
-            stop_now: true,
-            expected_run_id: smartStop.runId,
-          });
-        }
-        return;
-      }
-      case "pause":
-        await c.motion.dispatch("vacuum", "pause", {});
-        return;
-      case "resume":
-        await c.motion.dispatch("vacuum", "send_command", { command: "resume" });
-        return;
       case "load-runs":
         await c.loadRuns();
         return;
