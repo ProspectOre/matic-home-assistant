@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Coroutine, Mapping, Sequence
+from contextlib import ExitStack
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -175,17 +176,11 @@ async def _async_run_selected_plan(
     except ValueError as err:
         raise plan_request_error(err) from err
 
-    data = {
-        "plan_id": plan["id"],
-        "start_timeout": int(plan_setting(plan, "start_timeout")),
-        "completion_timeout": int(plan_setting(plan, "completion_timeout")),
-        "return_to_base": bool(plan_setting(plan, "return_to_base")),
-    }
     run = partial(
         _async_execute,
         hass,
         manager,
-        ServiceCall(hass, DOMAIN, call.service, data, context=call.context),
+        _execution_call(hass, call, plan),
         target,
         rooms,
         execution_floor_token,
@@ -233,6 +228,19 @@ def _only_daily_limit_holds(preview: Mapping[str, Any]) -> bool:
     )
 
 
+def _execution_call(
+    hass: HomeAssistant, call: ServiceCall, plan: Mapping[str, Any]
+) -> ServiceCall:
+    """Carry the same run settings and caller context into either kind of clean."""
+    data = {
+        "plan_id": plan["id"],
+        "start_timeout": int(plan_setting(plan, "start_timeout")),
+        "completion_timeout": int(plan_setting(plan, "completion_timeout")),
+        "return_to_base": bool(plan_setting(plan, "return_to_base")),
+    }
+    return ServiceCall(hass, DOMAIN, call.service, data, context=call.context)
+
+
 async def _async_execute(
     hass: HomeAssistant,
     manager: CleaningPlanManager,
@@ -245,6 +253,7 @@ async def _async_execute(
     cadence_by_room: Mapping[str, Mapping[str, Any]],
     validate_prepared_run: Callable[[], None],
     entries: Sequence[Mapping[str, Any]] | None = None,
+    stop_policy: ManagedStopPolicy | None = None,
     held_rooms: Sequence[Mapping[str, str]] = (),
     missing_rooms: Sequence[Mapping[str, str | None]] = (),
 ) -> str:
@@ -274,6 +283,7 @@ async def _async_execute(
         cadence_by_room=cadence_by_room,
         validate_prepared_run=validate_prepared_run,
         entries=entries,
+        stop_policy=stop_policy,
         held_rooms=held_rooms,
         missing_rooms=missing_rooms,
     )
@@ -301,25 +311,21 @@ async def _async_clean_room_sequence(
     call: ServiceCall,
     entity_ids: list[str],
 ) -> dict[str, Any]:
-    """Start a legacy room list or a mixed option-bearing sequence."""
-    return await _async_clean_option_sequence(hass, manager, call, entity_ids)
-
-
-async def _async_clean_option_sequence(
-    hass: HomeAssistant,
-    manager: CleaningPlanManager,
-    call: ServiceCall,
-    entity_ids: list[str],
-) -> dict[str, Any]:
-    """Run normalized one-time entries through the managed plan executor."""
+    """Run legacy room lists and option-bearing entries through the same executor."""
     target = context.saved_plan_context(hass, entity_ids, require_current_floor=True)
-    entity_id, entry, serial_number, room_map = target
+    _, entry, serial_number, room_map = target
     request = option_sequence_request(call.data, entry)
     floor_plan = _current_floor_plan(entry)
     floor_token = plan_floor_token(floor_plan)
-    plan_id = manager.catalog.reserve_manual_room_sequence_plan_id(serial_number)
     user_id = call.context.user_id
-    try:
+    with ExitStack() as resources:
+        plan_id = manager.catalog.reserve_manual_room_sequence_plan_id(serial_number)
+        resources.callback(
+            manager.catalog.release_manual_room_sequence_plan_id, serial_number, plan_id
+        )
+        resources.callback(
+            manager.catalog.transient_definitions.release, serial_number, plan_id
+        )
         resolved = resolve_option_sequence(
             manager,
             serial_number,
@@ -330,111 +336,59 @@ async def _async_clean_option_sequence(
             plan_id=plan_id,
             user_id=user_id,
         )
-    except Exception:
-        manager.catalog.transient_definitions.release(serial_number, plan_id)
-        manager.catalog.release_manual_room_sequence_plan_id(serial_number, plan_id)
-        raise
-    preview = resolved["preview"]
-    preview_token = call.data.get("preview_token")
-    requires_preview = "entries" in call.data
-    if (requires_preview and not isinstance(preview_token, str)) or (
-        preview_token is not None and preview_token != preview["preview_token"]
-    ):
-        manager.catalog.transient_definitions.release(serial_number, plan_id)
-        manager.catalog.release_manual_room_sequence_plan_id(serial_number, plan_id)
-        raise validation_error(
-            "The one-time clean preview is stale; review it again before starting",
-            "room_sequence_preview_changed",
-        )
-    if _only_daily_limit_holds(preview):
-        manager.catalog.transient_definitions.release(serial_number, plan_id)
-        manager.catalog.release_manual_room_sequence_plan_id(serial_number, plan_id)
-        raise validation_error(
-            "Every selected room has reached its daily cleaning limit",
-            "daily_room_limit_reached",
-        )
-    try:
+        preview = resolved["preview"]
+        token = call.data.get("preview_token")
+        if ("entries" in call.data or token is not None) and token != preview[
+            "preview_token"
+        ]:
+            raise validation_error(
+                "The one-time clean preview is stale; review it again before starting",
+                "room_sequence_preview_changed",
+            )
+        if _only_daily_limit_holds(preview):
+            raise validation_error(
+                "Every selected room has reached its daily cleaning limit",
+                "daily_room_limit_reached",
+            )
+        # Resolution checked each review on this event-loop turn. From admission
+        # onward, a refusal or cancellation also retires those one-use reviews.
+        for ref in resolved["refs"]:
+            resources.callback(manager.transient_area_reviews.pop, ref, None)
+            manager.transient_area_reviews[ref]["consumed"] = True
         manager.control.require_command_admission(serial_number)
         plan, rooms, cadence_by_room = saved_plan_execution(
             manager, serial_number, floor_plan, preview
         )
-        for area_ref in resolved["refs"]:
-            review = manager.transient_area_reviews.get(area_ref)
-            if not isinstance(review, dict) or review.get("consumed") is True:
-                raise validation_error(
-                    "Review the custom area again before cleaning", "area_review_stale"
-                )
-            review["consumed"] = True
-    except Exception:
-        manager.catalog.transient_definitions.release(serial_number, plan_id)
-        manager.catalog.release_manual_room_sequence_plan_id(serial_number, plan_id)
-        for area_ref in resolved["refs"]:
-            manager.transient_area_reviews.pop(area_ref, None)
-        raise
-    execution_call = ServiceCall(
-        hass,
-        DOMAIN,
-        call.service,
-        {
-            "plan_id": plan_id,
-            "start_timeout": int(plan_setting(plan, "start_timeout")),
-            "completion_timeout": int(plan_setting(plan, "completion_timeout")),
-            "return_to_base": bool(plan_setting(plan, "return_to_base")),
-        },
-        context=call.context,
-    )
+        execution_call = _execution_call(hass, call, plan)
 
-    async def run(on_started: Callable[[str], None]) -> str:
-        try:
-            return await async_execute_rooms(
-                hass,
-                execution_call,
-                manager,
-                entity_id,
-                serial_number,
-                rooms,
-                robot=RobotPort.for_entry(hass, entry, entity_id),
-                managed_user_command=partial(
-                    async_managed_user_command,
+        async def run(on_started: Callable[[str], None]) -> str:
+            # A non-waiting service returns once the robot starts. The execution
+            # task keeps the temporary plan until its final leg settles.
+            with resources.pop_all():
+                return await _async_execute(
                     hass,
-                    entry,
                     manager,
-                    serial_number,
-                    entity_id,
-                    call.context,
-                ),
-                mapped_room_names=tuple(room_map.values()),
-                floor_is_current=partial(_floor_is_current, entry, floor_token, rooms),
-                floor_token=floor_token,
-                on_started=on_started,
-                cadence_by_room=cadence_by_room,
-                validate_prepared_run=partial(
-                    _require_unchanged_option_sequence,
-                    manager,
-                    serial_number,
-                    entry,
-                    request,
-                    plan_id,
-                    user_id,
-                    preview["preview_token"],
-                ),
-                entries=preview.get("entries"),
-                stop_policy=ManagedStopPolicy.from_plan(plan),
-            )
-        finally:
-            manager.catalog.transient_definitions.release(serial_number, plan_id)
-            manager.catalog.release_manual_room_sequence_plan_id(serial_number, plan_id)
-            for area_ref in resolved["refs"]:
-                manager.transient_area_reviews.pop(area_ref, None)
+                    execution_call,
+                    target,
+                    rooms,
+                    floor_token,
+                    on_started,
+                    cadence_by_room=cadence_by_room,
+                    validate_prepared_run=partial(
+                        _require_unchanged_option_sequence,
+                        manager,
+                        serial_number,
+                        entry,
+                        request,
+                        plan_id,
+                        user_id,
+                        preview["preview_token"],
+                    ),
+                    entries=preview.get("entries"),
+                    stop_policy=ManagedStopPolicy.from_plan(plan),
+                )
 
-    try:
         return await _async_start(hass, manager, call, run)
-    except Exception:
-        manager.catalog.transient_definitions.release(serial_number, plan_id)
-        manager.catalog.release_manual_room_sequence_plan_id(serial_number, plan_id)
-        for area_ref in resolved["refs"]:
-            manager.transient_area_reviews.pop(area_ref, None)
-        raise
 
 
 def _require_unchanged_option_sequence(

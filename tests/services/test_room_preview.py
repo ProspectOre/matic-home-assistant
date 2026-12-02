@@ -1,5 +1,6 @@
 """Room defaults, preflight permissions and preview tokens."""
 
+import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -44,6 +45,84 @@ from tests.service_fakes import (
     service_session,
 )
 from tests.session_fakes import robot_client
+
+
+async def test_rejected_room_run_cannot_release_its_replacements_identity(
+    hass, monkeypatch
+) -> None:
+    manager = memory_manager(hass)
+    services = await registered_services(hass, manager)
+    clean = registered_handler(services, "clean_room_sequence")
+    floor = area_floor_plan()
+    room = floor.rooms[0]
+    entry = SimpleNamespace(
+        entry_id="entry",
+        runtime_data=SimpleNamespace(
+            session=service_session(floor_plan=floor),
+            slam_map=SimpleNamespace(
+                floor_plan_is_current=lambda current: current == floor
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        "custom_components.matic_robot.service_context.saved_plan_context",
+        lambda *_args, **_kwargs: (
+            "vacuum.test",
+            entry,
+            "serial",
+            {room.id: room.name},
+        ),
+    )
+    monkeypatch.setattr(
+        "custom_components.matic_robot.service_execution.RobotPort.for_entry",
+        MagicMock(),
+    )
+    call = ServiceCall(
+        hass,
+        DOMAIN,
+        "clean_room_sequence",
+        CLEAN_ROOM_SEQUENCE_SCHEMA(
+            {"entity_id": ["vacuum.test"], "rooms": [{"room": room.name}]}
+        ),
+    )
+    finish = asyncio.Event()
+    plan_ids = []
+
+    async def execute(_hass, execution_call, *_args, on_started, **_kwargs):
+        plan_ids.append(execution_call.data["plan_id"])
+        if len(plan_ids) == 1:
+            raise RuntimeError("first run refused")
+        on_started("second-run")
+        await finish.wait()
+        return "second-run"
+
+    monkeypatch.setattr(
+        "custom_components.matic_robot.service_execution.async_execute_rooms", execute
+    )
+    start = manager.control.async_start_run
+
+    async def retry_before_caller_receives_error(*args, **kwargs):
+        try:
+            return await start(*args, **kwargs)
+        except RuntimeError:
+            assert await clean(call) == {"run_id": "second-run"}
+            raise
+
+    monkeypatch.setattr(
+        manager.control, "async_start_run", retry_before_caller_receives_error
+    )
+    try:
+        with pytest.raises(RuntimeError, match="first run refused"):
+            await clean(call)
+        first, second = plan_ids
+        assert first == second
+        assert manager.catalog.transient_definitions.plan("serial", second) is not None
+        assert manager.catalog.manual_room_sequence_reservations["serial"] == {second}
+    finally:
+        finish.set()
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert manager.catalog.transient_definitions.plan("serial", second) is None
+    assert "serial" not in manager.catalog.manual_room_sequence_reservations
 
 
 async def test_clean_room_sequence_uses_configured_defaults_for_omitted_settings(
