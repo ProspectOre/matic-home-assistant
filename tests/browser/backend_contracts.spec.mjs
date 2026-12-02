@@ -290,6 +290,25 @@ test("cadence flags preserve supplied booleans and default omitted flags to fals
   expect(result).toEqual({ supplied: [true, false, false, true], omitted: [false, false, false, false] });
 });
 
+test("the plan editor distinguishes old plan-wide Smart Stop from per-entry settings", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async payload => {
+    const { parsePlansCatalog } = await import("/backend-contracts.js");
+    const read = () => {
+      const plan = parsePlansCatalog(payload).plans[0];
+      return [plan.finishCurrentRoom ?? null, plan.finishCurrentRoomThreshold];
+    };
+    payload.plans[0].finish_current_room = true;
+    payload.plans[0].finish_current_room_threshold = 75;
+    const previous = read();
+    delete payload.plans[0].finish_current_room;
+    delete payload.plans[0].finish_current_room_threshold;
+    Object.assign(payload.plans[0].rooms[0], { smart_stop: true, smart_stop_threshold: 75 });
+    return { previous, current: read() };
+  }, plansPayload());
+  expect(result).toEqual({ previous: [true, 75], current: [null, 50] });
+});
+
 test("plan catalog reads occupancy settings and held rooms", async ({ page }) => {
   await load(page);
   const result = await page.evaluate(async payload => {

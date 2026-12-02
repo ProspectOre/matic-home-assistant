@@ -13,6 +13,7 @@ run outcomes and malformed containers.
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -225,6 +226,69 @@ def _json(value: object) -> object:
     return json.loads(json.dumps(value))
 
 
+def _expected_smart_stop_upgrade(value: object) -> object:
+    """Upgrade only saved plans and the newly created `pin-run` snapshot."""
+    expected = deepcopy(value)
+
+    def visit(node: object, parent_key: str | None = None) -> None:
+        if isinstance(node, dict):
+            plans = node.get("plans")
+            if isinstance(plans, dict):
+                for plan in plans.values():
+                    if not isinstance(plan, dict):
+                        continue
+                    plan.pop("finish_current_room", None)
+                    plan.pop("finish_current_room_threshold", None)
+                    for room in plan.get("rooms", []):
+                        if isinstance(room, dict):
+                            room.setdefault("smart_stop", False)
+                            room.setdefault("smart_stop_threshold", 50)
+            if (
+                parent_key in {"last_run", "run_history"}
+                and node.get("run_id") == "pin-run"
+            ):
+                node.pop("finish_current_room", None)
+                node.pop("finish_current_room_threshold", None)
+            if parent_key == "last_run" and node.get("run_id") == "pin-run":
+                node["smart_stop_entries"] = {"rooms": {}, "areas": []}
+            for key, child in node.items():
+                visit(child, key)
+        elif isinstance(node, list):
+            for child in node:
+                visit(child, parent_key)
+
+    visit(expected)
+    return expected
+
+
+def _differences(actual: object, expected: object, path: str = "") -> list[str]:
+    if isinstance(actual, dict) and isinstance(expected, dict):
+        return [
+            difference
+            for key in actual.keys() | expected.keys()
+            for difference in _differences(
+                actual.get(key, "<missing>"),
+                expected.get(key, "<missing>"),
+                f"{path}/{key}",
+            )
+        ]
+    if isinstance(actual, list) and isinstance(expected, list):
+        return [
+            difference
+            for index, (left, right) in enumerate(zip(actual, expected, strict=False))
+            for difference in _differences(left, right, f"{path}/{index}")
+        ] + (
+            [f"{path}: list lengths {len(actual)} != {len(expected)}"]
+            if len(actual) != len(expected)
+            else []
+        )
+    return (
+        []
+        if actual == expected
+        else [f"{path}: actual={actual!r}, expected={expected!r}"]
+    )
+
+
 def _projections(manager: CleaningPlanManager) -> object:
     return _json(
         {
@@ -318,4 +382,7 @@ async def _pins(hass, freezer) -> dict[str, object]:
 
 
 async def test_released_store_reads_and_credits_as_before(hass, freezer) -> None:
-    assert await _pins(hass, freezer) == json.loads(GOLDEN.read_text())["0.5"]
+    frozen = json.loads(GOLDEN.read_text())["0.5"]
+    expected = _expected_smart_stop_upgrade(frozen)
+    actual = await _pins(hass, freezer)
+    assert actual == expected, "\n".join(_differences(actual, expected)[:30])
