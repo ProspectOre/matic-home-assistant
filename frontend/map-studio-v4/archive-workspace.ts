@@ -150,7 +150,10 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     }
   }
 
-  async #run(operation: (client: ArchiveClient, entryId: string, signal: AbortSignal) => Promise<void>): Promise<void> {
+  async #run(
+    operation: (client: ArchiveClient, entryId: string, signal: AbortSignal) => Promise<void | ((catalog: ArchiveCatalog) => void)>,
+    captureId?: string,
+  ): Promise<void> {
     const key = this.#contextKey();
     if (!key || !this.backend || this._busy) return;
     this.#controller?.abort();
@@ -161,14 +164,24 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     try {
       const client = new ArchiveClient(this.backend);
       const entryId = this.state.selection.entryId!;
-      await operation(client, entryId, controller.signal);
+      const onReadback = await operation(client, entryId, controller.signal);
       const catalog = await client.catalog(entryId, controller.signal);
       if (controller.signal.aborted || this.#contextKey() !== key) return;
       this._catalog = catalog;
-      this._message = translate(this.localize, "v4_archive_refreshed", "Saved maps refreshed");
-      this.#refreshHistoryView();
+      if (onReadback) {
+        if (this.state.workflow === "history" && this.detailId === captureId) onReadback(catalog);
+      } else {
+        this._message = translate(this.localize, "v4_archive_refreshed", "Saved maps refreshed");
+        this.#refreshHistoryView();
+      }
     } catch (error) {
-      if (!controller.signal.aborted && this.#contextKey() === key) this.#failure(error, key);
+      if (controller.signal.aborted || this.#contextKey() !== key) return;
+      const status = error && typeof error === "object" && "status" in error ? error.status : null;
+      if (!captureId || status === 401 || status === 403) this.#failure(error, key);
+      else if (this.state.workflow === "history" && this.detailId === captureId) {
+        this._error = translate(this.localize, "v4_archive_current_save_failed",
+          "Couldn’t confirm the current map was saved. Try again when the map is ready.");
+      }
     } finally {
       if (this.#controller === controller) {
         this.#controller = null; this._busy = false; this.#afterRequest();
@@ -240,53 +253,21 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   };
 
   readonly #compareNow = (recordId: string): void => {
-    const key = this.#contextKey();
-    const entryId = this.state.selection.entryId;
-    if (!key || !entryId || !this.backend || this._busy || this.state.workflow !== "history") return;
-    this.#controller?.abort();
-    clearTimeout(this.#timer);
-    const controller = new AbortController();
-    this.#controller = controller;
-    this._busy = true;
-    this._error = "";
-    this._message = "";
-    void (async () => {
-      try {
-        const client = new ArchiveClient(this.backend!);
-        const { snapshot, created } = await client.captureCurrent(entryId, controller.signal);
-        if (controller.signal.aborted || this.#contextKey() !== key || this.#key !== key) return;
-        if (!created && snapshot.id === recordId) {
+    if (this.state.workflow !== "history" || this.detailId !== recordId) return;
+    void this.#run(async (client, entryId, signal) => {
+      const { snapshot } = await client.captureCurrent(entryId, signal);
+      return (catalog) => {
+        const available = (id: string) => catalog.records.some((row) => row.id === id && row.retention !== "trash" && row.sceneUrl);
+        if (!available(recordId) || !available(snapshot.id)) throw new Error("current-map-save-unconfirmed");
+        if (snapshot.id === recordId) {
           this._message = translate(this.localize, "v4_archive_current_unchanged",
-            "This saved map already matches the current map (saved {date}); the comparison was not changed.",
-            { date: { date: snapshot.createdAt } }, this.dates);
-          this.#refreshHistoryView();
-          return;
+            "This saved map already matches the current map. Saved {date}.", { date: { date: snapshot.createdAt } }, this.dates);
+        } else {
+          this.#setPair([recordId, snapshot.id]);
         }
-        const catalog = await client.catalog(entryId, controller.signal);
-        if (controller.signal.aborted || this.#contextKey() !== key || this.#key !== key) return;
-        const older = catalog.records.find((row) => row.id === recordId && row.retention !== "trash" && row.sceneUrl);
-        const current = catalog.records.find((row) => row.id === snapshot.id && row.retention !== "trash" && row.sceneUrl);
-        if (!older || !current) throw new Error("current-map-save-unconfirmed");
-        this._catalog = catalog;
-        this._error = "";
-        this._message = translate(this.localize, "v4_archive_current_saved", "Current map saved. Opening the comparison.");
         this.#refreshHistoryView();
-        this.#setPair([older.id, current.id]);
-      } catch (error) {
-        if (!controller.signal.aborted && this.#contextKey() === key) {
-          const status = error && typeof error === "object" && "status" in error ? error.status : null;
-          if (status === 401 || status === 403) this.#failure(error, key);
-          else this._error = translate(this.localize, "v4_archive_current_save_failed",
-            "The current map could not be saved. The comparison has not changed. Try again when the map is ready.");
-        }
-      } finally {
-        if (this.#controller === controller) {
-          this.#controller = null;
-          this._busy = false;
-          this.#afterRequest();
-        }
-      }
-    })();
+      };
+    }, recordId);
   };
 
   protected override render() {

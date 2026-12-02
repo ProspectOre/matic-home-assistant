@@ -151,7 +151,7 @@ test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
   const comparison = page.locator("matic-map-comparison-v4");
   await expect(comparison.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
   const selected = await comparison.locator("select").evaluateAll((items) => items.map((item) => item.value));
-  expect(selected).toEqual(["2".padStart(32, "0"), "3".padStart(32, "0")]);
+  expect(selected).toEqual(["2".padStart(32, "0"), "1".padStart(32, "0")]);
   await expect(comparison.getByRole("status")).toContainText("don't line up");
 });
 

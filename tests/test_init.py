@@ -144,7 +144,13 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         assert await async_setup(hass, {}) is True
 
     hass.http.async_register_static_paths.assert_awaited_once()
-    assert hass.http.register_view.call_count == 21
+    from custom_components.matic_robot.slam_history_view import (
+        MaticSlamHistoryCurrentView,
+    )
+
+    registered = [call.args[0] for call in hass.http.register_view.call_args_list]
+    assert MaticSlamHistoryCurrentView in registered
+    assert len({view.url for view in registered}) == len(registered) == 24
     from custom_components.matic_robot.frontend import (
         DATA_FLOOR_LAYERS_VIEW,
         DATA_RUN_THUMBNAIL_VIEW,
