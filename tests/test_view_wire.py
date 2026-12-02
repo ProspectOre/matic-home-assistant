@@ -9,6 +9,7 @@ from __future__ import annotations
 import itertools
 import json
 import re
+from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
@@ -224,8 +225,11 @@ async def test_plans_bytes() -> None:
         _request(_hass(_entry(_plans_runtime()))), "entry"
     )
 
+    # PRO-229 intentionally moves Smart Stop from plan-wide wire fields to each
+    # room and area entry. Keep PLANS pinned to the historical release/0.6 bytes;
+    # apply only the reviewed contract delta for the current response assertion.
     expected = {}
-    for key, value in PLANS.items():
+    for key, value in _plans_with_smart_stop_entry_contract().items():
         expected[key] = value
         if key == "floor_token":
             expected["cleaning_defaults"] = {
@@ -233,6 +237,43 @@ async def test_plans_bytes() -> None:
                 "coverage_setting": "heavy_duty",
             }
     assert response.body == json_bytes(expected)
+
+
+def _plans_with_smart_stop_entry_contract() -> dict[str, Any]:
+    plans = deepcopy(PLANS)
+
+    def add_entry_fields(
+        entry: dict[str, Any], *, area: bool = False, saved_area: bool = False
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in entry.items():
+            if key in {"finish_current_room", "finish_current_room_threshold"}:
+                continue
+            result[key] = value
+            if key == "coverage_setting" and not (area and saved_area):
+                result["smart_stop"] = False
+                if not area:
+                    result["smart_stop_threshold"] = 50
+        if area and "smart_stop" not in result:
+            result["smart_stop"] = False
+        return result
+
+    for plan in plans["plans"]:
+        plan.pop("finish_current_room", None)
+        plan.pop("finish_current_room_threshold", None)
+        plan["rooms"] = [add_entry_fields(room) for room in plan["rooms"]]
+        plan["entries"] = [
+            add_entry_fields(entry, area=entry.get("kind") == "area", saved_area=True)
+            for entry in plan["entries"]
+        ]
+        preview = plan.get("next_run_preview")
+        if preview is not None:
+            preview.pop("finish_current_room", None)
+            preview["entries"] = [
+                add_entry_fields(entry, area=entry.get("kind") == "area")
+                for entry in preview["entries"]
+            ]
+    return plans
 
 
 def test_daily_state_bytes() -> None:

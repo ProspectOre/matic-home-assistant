@@ -1,4 +1,4 @@
-"""Plan workspace projects saved settings and the robot cleaning defaults."""
+"""Plan workspace projects per-entry Smart Stop preferences."""
 
 from __future__ import annotations
 
@@ -34,12 +34,12 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
                     "room_id": "room-1",
                     "cleaning_mode": "vacuum_and_mop",
                     "coverage_setting": "standard",
+                    "smart_stop": True,
+                    "smart_stop_threshold": 60,
                 }
             ],
             "room_order": ["room-1"],
             "return_to_base": False,
-            "finish_current_room": True,
-            "finish_current_room_threshold": 60,
         }
     }
     runtime.cleaning_plans.history.snapshot.return_value = {"selected_plan": "weekday"}
@@ -92,13 +92,13 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
                         "room_id": "room-1",
                         "cleaning_mode": "vacuum_and_mop",
                         "coverage_setting": "standard",
+                        "smart_stop": True,
+                        "smart_stop_threshold": 60,
                     }
                 ],
                 "room_order": ["room-1"],
                 "entries": [{"kind": "room", "room_id": "room-1"}],
                 "return_to_base": False,
-                "finish_current_room": True,
-                "finish_current_room_threshold": 60,
                 "occupancy_aware": False,
                 "occupancy_sensors": {},
                 "next_run_preview": {
@@ -109,6 +109,8 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
                             "name": "Kitchen",
                             "cleaning_mode": "vacuum_and_mop",
                             "coverage_setting": "standard",
+                            "smart_stop": True,
+                            "smart_stop_threshold": 60,
                             "cadence_reasons": [],
                         }
                     ],

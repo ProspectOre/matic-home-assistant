@@ -60,7 +60,14 @@ async def test_current_room_timing_shares_stop_clock_and_confidence(
         {
             "name": "Away",
             "enabled": True,
-            "rooms": [],
+            "rooms": [
+                {
+                    "room_id": "room-kitchen",
+                    "name": "Kitchen",
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "quick",
+                }
+            ],
             "finish_current_room": True,
             "finish_current_room_threshold": 50,
         },
@@ -110,7 +117,12 @@ async def test_current_room_timing_shares_stop_clock_and_confidence(
             assert timing["expected_seconds"] == (100 if samples == 3 else None)
             assert timing["baseline_samples"] == samples
             assert manager.control.request_stop("serial") == PlanStopDecision(
-                "immediate" if samples == 3 else "after_room", expected, 50
+                "immediate" if samples == 3 else "after_room",
+                expected,
+                50,
+                target=None
+                if samples == 3
+                else {"kind": "room", "id": room.room_id, "name": room.name},
             )
         assert manager.repository.store.async_save.await_count == saves
         assert manager.repository.robot("serial")["active_plan"] == active_before
@@ -121,7 +133,10 @@ async def test_current_room_timing_shares_stop_clock_and_confidence(
         ):
             manager.control.prepare_run("serial")
             assert manager.control.request_stop("serial") == PlanStopDecision(
-                "after_room", 50 if samples == 3 else None, 50
+                "after_room",
+                50 if samples == 3 else None,
+                50,
+                target={"kind": "room", "id": room.room_id, "name": room.name},
             )
             await manager.ledger.async_mark_suspended("serial", "away", room, "paused")
         with patch(
@@ -497,7 +512,14 @@ async def test_stop_policy_reuses_compatible_history_across_plans(hass) -> None:
                 "enabled": True,
                 "finish_current_room": True,
                 "finish_current_room_threshold": 50,
-                "rooms": [],
+                "rooms": [
+                    {
+                        "room_id": "room-hall",
+                        "name": "Hallway",
+                        "cleaning_mode": "vacuum",
+                        "coverage_setting": "quick",
+                    }
+                ],
             },
         )
     room = plan_room("Hallway", "room-hall")
@@ -524,7 +546,10 @@ async def test_stop_policy_reuses_compatible_history_across_plans(hass) -> None:
         manager.control.prepare_run("serial")
         await manager.ledger.async_mark_started("serial", "target", changed)
         assert manager.control.request_stop("serial") == PlanStopDecision(
-            "after_room", None, 50
+            "after_room",
+            None,
+            50,
+            target={"kind": "room", "id": room.room_id, "name": room.name},
         )
     finally:
         lock.release()

@@ -226,7 +226,9 @@
           {
             "room_id": "room_c1d79365ea288b25",
             "cleaning_mode": "vacuum",
-            "coverage_setting": "standard"
+            "coverage_setting": "standard",
+            "smart_stop": false,
+            "smart_stop_threshold": 50
           }
         ],
         "room_order": [
@@ -242,12 +244,11 @@
             "area_id": "rug",
             "cleaning_mode": "mop",
             "coverage_setting": "standard",
-            "name": "Rug"
+            "name": "Rug",
+            "smart_stop": false
           }
         ],
         "return_to_base": true,
-        "finish_current_room": false,
-        "finish_current_room_threshold": 50,
         "occupancy_aware": false,
         "occupancy_sensors": {},
         "next_run_preview": {
@@ -258,6 +259,8 @@
               "name": "Kitchen",
               "cleaning_mode": "vacuum",
               "coverage_setting": "standard",
+              "smart_stop": false,
+              "smart_stop_threshold": 50,
               "cadence_reasons": []
             },
             {
@@ -266,6 +269,7 @@
               "name": "Rug",
               "cleaning_mode": "mop",
               "coverage_setting": "standard",
+              "smart_stop": false,
               "cadence_reasons": []
             }
           ],
@@ -289,7 +293,9 @@
       {
         "room_id": "room_c1d79365ea288b25",
         "cleaning_mode": "vacuum",
-        "coverage_setting": "standard"
+        "coverage_setting": "standard",
+        "smart_stop": false,
+        "smart_stop_threshold": 50
       }
     ],
     "entries": [
@@ -301,15 +307,14 @@
         "kind": "area",
         "area_id": "rug",
         "cleaning_mode": "mop",
-        "coverage_setting": "standard"
+        "coverage_setting": "standard",
+        "smart_stop": false
       }
     ],
     "room_order": [
       "room_c1d79365ea288b25"
     ],
     "return_to_base": true,
-    "finish_current_room": false,
-    "finish_current_room_threshold": 50,
     "occupancy_aware": false,
     "occupancy_sensors": {},
     "start_timeout": 120,
