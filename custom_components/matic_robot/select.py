@@ -34,7 +34,7 @@ COVERAGE_DESCRIPTION = SelectEntityDescription(
 SAVED_PLAN_DESCRIPTION = SelectEntityDescription(
     key="saved_cleaning_plan",
     translation_key="saved_cleaning_plan",
-    entity_registry_enabled_default=False,
+    entity_registry_enabled_default=True,
 )
 
 CUSTOM_AREA_DESCRIPTION = SelectEntityDescription(

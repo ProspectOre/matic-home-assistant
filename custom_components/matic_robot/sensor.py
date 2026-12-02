@@ -54,6 +54,7 @@ BATTERY_DESCRIPTION = SensorEntityDescription(
     translation_key="battery",
     device_class=SensorDeviceClass.BATTERY,
     native_unit_of_measurement=PERCENTAGE,
+    entity_registry_enabled_default=True,
 )
 
 ROBOT_ALERT_DESCRIPTION = SensorEntityDescription(
@@ -61,16 +62,19 @@ ROBOT_ALERT_DESCRIPTION = SensorEntityDescription(
     translation_key="robot_alert",
     device_class=SensorDeviceClass.ENUM,
     options=list(ROBOT_ALERT_OPTIONS),
+    entity_registry_enabled_default=True,
 )
 
 HISTORY_DESCRIPTION = SensorEntityDescription(
     key="cleaning_history",
     translation_key="cleaning_history",
+    entity_registry_enabled_default=True,
 )
 
 ACTIVE_PLAN_DESCRIPTION = SensorEntityDescription(
     key="active_cleaning_plan",
     translation_key="active_cleaning_plan",
+    entity_registry_enabled_default=False,
 )
 
 CURRENT_ROOM_TIMING_DESCRIPTIONS = (
@@ -80,6 +84,7 @@ CURRENT_ROOM_TIMING_DESCRIPTIONS = (
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        entity_registry_enabled_default=False,
     ),
     SensorEntityDescription(
         key="current_room_expected_duration",
@@ -87,17 +92,20 @@ CURRENT_ROOM_TIMING_DESCRIPTIONS = (
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        entity_registry_enabled_default=False,
     ),
     SensorEntityDescription(
         key="current_room_estimated_progress",
         translation_key="current_room_estimated_progress",
         native_unit_of_measurement=PERCENTAGE,
+        entity_registry_enabled_default=False,
     ),
 )
 
 NEXT_ROOM_DESCRIPTION = SensorEntityDescription(
     key="next_cleaning_room",
     translation_key="next_cleaning_room",
+    entity_registry_enabled_default=False,
 )
 
 FIRMWARE_COMPATIBILITY_DESCRIPTION = SensorEntityDescription(
@@ -106,6 +114,7 @@ FIRMWARE_COMPATIBILITY_DESCRIPTION = SensorEntityDescription(
     device_class=SensorDeviceClass.ENUM,
     options=["pending", "baseline", "compatible", "regression", "current"],
     entity_category=EntityCategory.DIAGNOSTIC,
+    entity_registry_enabled_default=False,
 )
 
 ROOM_DURATION_DESCRIPTION = SensorEntityDescription(
@@ -141,6 +150,7 @@ STATE_DESCRIPTIONS = (
         device_class=SensorDeviceClass.ENUM,
         options=[status.value for status in CuesVoiceStatus],
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
         store="state",
         value_fn=lambda session: session.state.value.operational.cues_voice_status,
     ),
@@ -150,12 +160,14 @@ STATE_DESCRIPTIONS = (
         device_class=SensorDeviceClass.ENUM,
         options=[status.value for status in CuesGestureStatus],
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
         store="state",
         value_fn=lambda session: session.state.value.operational.cues_gesture_status,
     ),
     MaticStateSensorDescription(
         key="current_area",
         translation_key="current_area",
+        entity_registry_enabled_default=True,
         store="state",
         value_fn=lambda session: session.state.value.operational.current_area,
     ),
@@ -200,6 +212,7 @@ STATE_DESCRIPTIONS = (
         translation_key="cleaning_phase",
         device_class=SensorDeviceClass.ENUM,
         options=[phase.value for phase in CleaningPhase],
+        entity_registry_enabled_default=False,
         store="state",
         value_fn=lambda session: session.state.value.operational.cleaning_phase,
     ),
@@ -207,6 +220,7 @@ STATE_DESCRIPTIONS = (
         key="run_progress",
         translation_key="run_progress",
         native_unit_of_measurement=PERCENTAGE,
+        entity_registry_enabled_default=False,
         store="progress",
         value_fn=lambda session: (
             session.progress.value.percent
@@ -220,6 +234,7 @@ STATE_DESCRIPTIONS = (
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        entity_registry_enabled_default=False,
         store="progress",
         value_fn=lambda session: (
             session.progress.value.remaining_seconds
@@ -234,6 +249,7 @@ STATE_DESCRIPTIONS = (
         native_unit_of_measurement=UnitOfTime.SECONDS,
         suggested_unit_of_measurement=UnitOfTime.HOURS,
         state_class=SensorStateClass.MEASUREMENT,
+        entity_registry_enabled_default=False,
         store="history",
         value_fn=lambda session: (
             session.history.value.latest_session.duration_seconds
@@ -256,6 +272,7 @@ STATE_DESCRIPTIONS = (
         key="bag_pass_expires",
         translation_key="bag_pass_expires",
         device_class=SensorDeviceClass.TIMESTAMP,
+        entity_registry_enabled_default=False,
         store="telemetry",
         value_fn=lambda session: session.telemetry.value.bag_pass_expires_at,
     ),
