@@ -40,7 +40,14 @@ async def test_resident_byte_accounting_survives_replacement_eviction_and_reload
 
     def check() -> None:
         actual = stored_bytes(store._entries, store._structure_entries)
+        assert store._digests.layer(False).keys() == store._entries.keys()
+        assert store._digests.layer(True).keys() == store._structure_entries.keys()
         for candidate in store._missions.pending.values():
+            assert candidate.digests.layer(False).keys() == candidate.entries.keys()
+            assert (
+                candidate.digests.layer(True).keys()
+                == candidate.structure_entries.keys()
+            )
             candidate_bytes = stored_bytes(
                 candidate.entries, candidate.structure_entries
             )
