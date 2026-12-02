@@ -92,6 +92,17 @@ test("Repeat and last clean use the newest ended run with a robot record", async
   await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().selection.runId)).toBe("robot-run");
 });
 
+test("Home lazily loads its cleaning-history recovery action", async ({ page }) => {
+  const gallery = await stage(page, { width: 390, height: 844 });
+  const resources = await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources);
+  await patch(gallery, "state", { resources: { ...resources,
+    runs: { ...resources.runs, status: "error", value: null } } });
+  const loadHistory = gallery.getByRole("button", { name: "Load cleaning history", exact: true });
+  await expect(loadHistory).toBeVisible();
+  await loadHistory.click();
+  await expect.poll(() => page.evaluate(() => window.__actions)).toContain("load-runs");
+});
+
 // Every room id of the robot's floor, from the catalog Home Assistant sends.
 async function loadEffectHarness(page) {
   const bundle = await build({

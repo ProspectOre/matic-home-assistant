@@ -1,6 +1,6 @@
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
-import { liveMapFailed } from "./home-retry";
+import { liveMapFailed } from "./home-map-status";
 import { canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
 
 export interface StatusPresentation {

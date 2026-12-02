@@ -1,10 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { DateFormat, NoticePlaceholders, Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { homeRetry, liveMapFailed } from "./home-retry";
+import { liveMapFailed } from "./home-map-status";
 import { homeState, readyPlans } from "./shell-presentation";
 import { canShowLiveMap, canStartMotion } from "./state";
-import { lastCleanLine, lastFinishedRun, repeatableRun } from "./last-clean";
-import { formatDateTime } from "./localize";
 
 /** What Home's root needs from the shell; later rows add to it. */
 export interface HomeRootHost {
@@ -20,7 +18,6 @@ export interface HomeRootHost {
   readonly shortcuts: (held: boolean) => unknown;
   /** Change this clean, while the robot is busy. */
   readonly queue: () => unknown;
-  readonly loadRuns: () => void;
 }
 
 // Home's state decides whether the Clean bar shows: no access and an offline
@@ -66,8 +63,7 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   if (!shown(state)) return nothing;
   const held = kind !== "ready";
   const failed = liveMapFailed(state);
-  const retry = failed || kind === "map-unavailable" || kind === "map-limited"
-    ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing;
+  const showRetry = failed || kind === "map-unavailable" || kind === "map-limited";
   const pins = state.homePins.pins;
   const waiting = (status: string) => status === "idle" || status === "loading";
   // A failed map never loads the catalogs a pinned shortcut waits for.
@@ -78,8 +74,21 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   const rooms = chooseHeld(state);
   const runHistory = state.resources.runs.value;
   const runs = runHistory && runHistory.entryId === state.resources.entry?.entryId ? runHistory.runs : null;
-  const repeat = runs ? repeatableRun(runs) : null;
-  const lastClean = runs ? lastFinishedRun(runs) : null;
+  const loadHistory = runs === null && state.resources.runs.status !== "loading";
+  const showExtras = runs !== null || showRetry || state.nextSchedule !== null || loadHistory || pending;
+  if (showExtras) void import("./home-clean-history");
+  const extras = showExtras ? {
+    runs: runs ?? [],
+    dates: host.dates,
+    t,
+    repeatDisabled: !canStartMotion(state),
+    schedule: state.nextSchedule,
+    retryState: showRetry ? state : undefined,
+    recheck: () => host.dispatchAction("recheck-status"),
+    openSchedule: host.launch("runs", false),
+    loadHistory,
+    pending,
+  } : null;
   // Clean everything starts motion here, so it also waits for what Rooms' Clean does.
   const everything = rooms || !canStartMotion(state);
   const button = (label: string, disabled: boolean, onClick: () => void, launcher?: string) => html`<button
@@ -87,28 +96,13 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     aria-disabled=${disabled ? "true" : nothing} aria-describedby=${disabled ? "home-reason" : nothing}
     @click=${onClick}>${label}</button>`;
   return html`
-    ${retry}
     ${kind === "busy" ? host.queue() : nothing}
     <div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
       ${button(t("v4_clean_everything", "Clean everything"), everything,
         () => { if (!everything) host.dispatchAction("clean-everything"); })}
       ${button(t("v4_choose_rooms", "Choose rooms"), rooms, host.launch("rooms", rooms), "rooms")}
-      ${repeat ? button(t("v4_repeat_clean", "Repeat"), !canStartMotion(state),
-        () => { if (canStartMotion(state)) host.dispatchAction("repeat-clean"); }) : nothing}
     </div>
-    ${lastClean ? html`<button class="ms-row ms-row--card last-clean" type="button"
-      aria-label=${t("v4_last_clean_accessible", "Last clean, {summary}", { summary: lastCleanLine(lastClean, (key, placeholders) => t(key, key, placeholders as NoticePlaceholders), host.dates) })}
-      @click=${() => host.dispatch({ type: "open-run", runId: lastClean.id })}>
-      <span><strong>${t("v4_last_clean", "Last clean")}</strong><small>${lastCleanLine(lastClean, (key, placeholders) => t(key, key, placeholders as NoticePlaceholders), host.dates)}</small></span>
-    </button>` : runs === null && state.resources.runs.status !== "loading" ? html`<button class="ms-btn ms-btn--secondary"
-      type="button" @click=${host.loadRuns}>${t("v4_load_last_clean", "Load cleaning history")}</button>` : nothing}
-    ${pending
-      ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
-      : host.shortcuts(held)}
-    ${state.nextSchedule ? html`<button class="ms-row ms-row--card home-schedule" type="button" data-launcher="runs"
-      @click=${host.launch("runs", false)}>
-      <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Robot schedule")}</strong>
-        <small>${formatDateTime(state.nextSchedule.startsAt, host.dates)} · ${state.nextSchedule.name}</small></span>
-    </button>` : nothing}
+    ${extras ? html`<matic-home-clean-history .model=${extras}></matic-home-clean-history>` : nothing}
+    ${pending ? nothing : host.shortcuts(held)}
   `;
 };
