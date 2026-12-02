@@ -142,6 +142,7 @@ export class MaticMapShellV4 extends LitElement {
   #statusRow: string | null = null;
   #drawOverlayStatus: ChunkStatus = "idle";
   #announced = new Set<"_polite" | "_alert">();
+  #dialogAnnouncements: Array<{ readonly region: "_polite" | "_alert"; readonly text: string }> = [];
   // Whether the live regions are in the dialog. A region that moves is inserted
   // empty, so an old message is never read again; a message still in #announced
   // (made in the moving update) is set once the region is connected.
@@ -294,6 +295,11 @@ export class MaticMapShellV4 extends LitElement {
   // message per render; a second one waits for the next render, so both are
   // spoken in order.
   #announce(region: "_polite" | "_alert", text: string): void {
+    if (this.state.dialog && !this.#liveInDialog
+      && (this.#dialogView.status === "idle" || this.#dialogView.status === "loading")) {
+      this.#dialogAnnouncements.push({ region, text });
+      return;
+    }
     if (this.#announced.has(region)) {
       void this.updateComplete.then(() => this.#announce(region, text));
       return;
@@ -417,7 +423,9 @@ export class MaticMapShellV4 extends LitElement {
       this.#liveInDialog = Boolean(modal);
       for (const region of ["_polite", "_alert"] as const) if (!this.#announced.has(region)) this[region] = "";
       this.requestUpdate();
+      void this.updateComplete.then(() => this.#flushDialogAnnouncements());
     }
+    if (this.#dialogView.status === "failed") void this.updateComplete.then(() => this.#flushDialogAnnouncements());
     if (changed.has("scheme") && changed.get("scheme") !== undefined) this.#resolveTheme();
     this.#sheet.afterRender();
     if (changed.has("state")) {
@@ -558,6 +566,14 @@ export class MaticMapShellV4 extends LitElement {
         });
       }
     }
+  }
+
+  #flushDialogAnnouncements(): void {
+    const pending = this.#dialogAnnouncements.shift();
+    if (!pending) return;
+    this.#announced.delete(pending.region);
+    this.#announce(pending.region, pending.text);
+    void this.updateComplete.then(() => this.#flushDialogAnnouncements());
   }
 
   // A refused shortcut run: the Run view home was standing in for takes the

@@ -138,9 +138,10 @@ export const renderShell = (host: ShellTemplateHost) => {
       && host.drawTools.status === "ready"
       && (!state.map.available || host.drawOverlayStatus === "ready");
     const precisionOpen = drawReady && state.precisionOpen && state.workflow === "draw";
-    // A modal dialog makes everything outside it inert, which would silence
-    // the regions, so they render inside the open dialog instead (once).
-    const moving = Boolean(dialog) !== host.liveInDialog;
+    // Keep announcements mounted while the dialog chunk loads. Once it is
+    // ready the regions move inside the modal so the rest of the app is inert.
+    const modalReady = Boolean(dialog && host.dialogView.value);
+    const moving = modalReady !== host.liveInDialog;
     const live = html`<div class="ms-sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : host.polite}</div>
         <div class="ms-sr-only" role="alert" aria-atomic="true">${moving ? "" : host.alert}</div>`;
     const toast = host.toast && shouldToast(host.toast, status, !state.fullMap && !(narrow && host.sheet.detent === "peek"),
@@ -297,7 +298,7 @@ export const renderShell = (host: ShellTemplateHost) => {
           </main>
         </div>
 
-        ${dialog ? nothing : live}
+        ${modalReady ? nothing : live}
 
         ${dialog ? host.dialogView.value
           ? host.dialogView.value.renderDialog(host, dialog, live, busy, discard, save)
