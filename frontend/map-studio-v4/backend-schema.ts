@@ -122,6 +122,13 @@ export interface RunItem {
   readonly result: string;
 }
 
+/** The immutable room or area Smart Stop admitted to finish. */
+export interface SmartStopTarget {
+  readonly kind: "room" | "area";
+  readonly id: string;
+  readonly name: string | null;
+}
+
 /** One clean; `ending` and item results pass on what the records hold. */
 export interface RunEntry {
   readonly id: string;
@@ -135,6 +142,7 @@ export interface RunEntry {
   readonly rooms: readonly RunItem[];
   readonly areas: readonly RunItem[];
   readonly thumbnail: string | null;
+  readonly smart_stop_target?: SmartStopTarget;
 }
 
 export interface SmartStopTarget {
@@ -438,6 +446,8 @@ export interface PlanRoom {
   readonly room_id: string;
   readonly cleaning_mode: string;
   readonly coverage_setting: string;
+  readonly smart_stop: boolean;
+  readonly smart_stop_threshold: number;
   readonly daily_limit?: DailyLimit;
   readonly cadence?: CadencePolicy | null;
   readonly cadence_progress?: CadenceProgress | null;
@@ -457,6 +467,7 @@ export interface PlanAreaEntry {
   readonly cleaning_mode: string;
   readonly coverage_setting: string;
   readonly name: string;
+  readonly smart_stop: boolean;
 }
 
 export interface PreviewRoomStep {
@@ -465,6 +476,8 @@ export interface PreviewRoomStep {
   readonly name: string;
   readonly cleaning_mode: string;
   readonly coverage_setting: string;
+  readonly smart_stop: boolean;
+  readonly smart_stop_threshold: number;
   readonly cadence_reasons: readonly CadenceReason[];
   readonly daily_limit?: DailyLimit;
 }
@@ -476,6 +489,7 @@ export interface PreviewAreaStep {
   readonly name: string;
   readonly cleaning_mode: string;
   readonly coverage_setting: string;
+  readonly smart_stop: boolean;
   readonly cadence_reasons: readonly CadenceReason[];
 }
 
@@ -516,8 +530,6 @@ export interface SavedPlan {
   readonly room_order: readonly string[];
   readonly entries: readonly (PlanRoomEntry | PlanAreaEntry)[];
   readonly return_to_base: boolean;
-  readonly finish_current_room: boolean;
-  readonly finish_current_room_threshold: number;
   readonly occupancy_aware: boolean;
   readonly occupancy_sensors: Readonly<Record<string, string>>;
   readonly next_run_preview: NextRunPreview;
@@ -558,6 +570,7 @@ export interface RunSummary {
   readonly room_count: number;
   readonly target: RunTarget | null;
   readonly smart_stop_phase: SmartStopPhase | null;
+  readonly smart_stop_enabled?: boolean;
 }
 
 export type SmartStopPhase = "finishing_room" | "finishing_area" | "verifying_completion" | "returning_to_dock";

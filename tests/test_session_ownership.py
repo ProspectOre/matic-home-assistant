@@ -1765,13 +1765,12 @@ class _AreaRobot:
         await _async_wait_for_area_end(*args)
 
 
-def _area_manager(hass, *, finish_current_room: bool = False) -> CleaningPlanManager:
+def _area_manager(hass, *, smart_stop: bool = False) -> CleaningPlanManager:
     manager = memory_manager(hass)
     manager.repository.robot("serial")["plans"]["test-plan"] = {
         "name": "Areas",
         "rooms": [],
-        "finish_current_room": finish_current_room,
-        "finish_current_room_threshold": 50,
+        "entries": [{"kind": "area", "area_id": "rug", "smart_stop": smart_stop}],
     }
     return manager
 
@@ -2250,7 +2249,7 @@ async def test_stop_before_area_history_commit_cancels_without_completion(
 async def test_after_room_stop_during_an_area_finishes_the_area(
     hass, fast_area_polls, last_leg
 ):
-    manager = _area_manager(hass, finish_current_room=True)
+    manager = _area_manager(hass, smart_stop=True)
     robot = _AreaRobot(hass)
     decisions = []
 
