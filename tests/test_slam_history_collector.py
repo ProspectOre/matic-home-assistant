@@ -14,11 +14,66 @@ from custom_components.matic_robot import slam_history_collector as history_coll
 from custom_components.matic_robot.client.models import FloorPlan
 from custom_components.matic_robot.client.slam_tiles import decode_slam_tile
 from custom_components.matic_robot.slam_decoded_map import DecodedMap
+from custom_components.matic_robot.slam_history import SlamHistoryStore
 from custom_components.matic_robot.slam_history_collector import (
+    async_capture_current_slam_history,
     async_collect_slam_history,
 )
-from tests.test_slam_history import _floor_plan, _identity
+from tests.test_slam_history import _floor_plan, _identity, _scene
 from tests.test_slam_map import synthetic_slam_entry
+
+
+async def test_explicit_capture_persists_stable_scene_and_deduplicates(hass) -> None:
+    identity = _identity()
+    floor = _floor_plan()
+    slam_map = SimpleNamespace(
+        revision=4,
+        map_complete=True,
+        mission_identity=identity,
+        floor_plan_is_current=MagicMock(return_value=True),
+    )
+    history = SlamHistoryStore(hass, "explicit-current-capture")
+    await history.async_load()
+    history._capture_paused = True
+    scene = _scene()
+    with patch.object(
+        history_collector, "_async_history_scene", AsyncMock(return_value=scene)
+    ):
+        first = await async_capture_current_slam_history(hass, slam_map, history, floor)
+        second = await async_capture_current_slam_history(
+            hass, slam_map, history, floor
+        )
+    assert first is not None and first[1] is True
+    assert second is not None and second[1] is False
+    assert first[0].record_id == second[0].record_id
+    assert len(history.catalog()) == 1
+
+
+async def test_explicit_capture_rejects_map_that_changes_during_encoding(hass) -> None:
+    identity = _identity()
+    slam_map = SimpleNamespace(
+        revision=4,
+        map_complete=True,
+        mission_identity=identity,
+        floor_plan_is_current=MagicMock(return_value=True),
+    )
+    history = SlamHistoryStore(hass, "churning-current-capture")
+    await history.async_load()
+
+    async def encode_then_change(*_args):
+        slam_map.revision += 1
+        return _scene()
+
+    with patch.object(
+        history_collector,
+        "_async_history_scene",
+        AsyncMock(side_effect=encode_then_change),
+    ):
+        result = await async_capture_current_slam_history(
+            hass, slam_map, history, _floor_plan()
+        )
+    assert result is None
+    assert history.catalog() == ()
 
 
 def _decoded(*entries) -> AsyncMock:

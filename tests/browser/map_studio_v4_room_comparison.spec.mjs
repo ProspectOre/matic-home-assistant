@@ -16,7 +16,9 @@ test("room comparison reports only evidence-backed room changes", async ({ page 
   const result = await page.evaluate(async () => {
     const { compareRooms } = await import("/room-comparison.js");
     const coverage = { status: "verified", originCells: [0, 0], spanCells: [4, 4], metersPerCell: 0.01, diffEligible: true };
-    const scene = (rooms) => ({ metadata: { origin: [0, 0], span: [4, 4], rooms, coverage, roomIdentityAvailable: true } });
+    const scene = (rooms) => ({ metadata: {
+      origin: [0, 0], span: [4, 4], metersPerCell: 0.01, rooms, coverage, roomIdentityAvailable: true,
+    } });
     const room = (id, boundary) => ({ id, name: id, boundary, identityVerified: true });
     const square = [[0, 0], [2, 0], [2, 2], [0, 2]];
     const larger = [[0, 0], [3, 0], [3, 2], [0, 2]];

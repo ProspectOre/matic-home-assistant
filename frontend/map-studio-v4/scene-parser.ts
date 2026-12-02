@@ -144,7 +144,7 @@ const parseTransfer = (buffer: ArrayBuffer): ParsedScene => {
     || span.length !== 2
     || !span.every((value) => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65_536)
   ) fail();
-  const roomIdentityAvailable = Array.isArray(payload.rooms) && payload.rooms.length <= 256;
+  const roomListDeclared = Array.isArray(payload.rooms) && payload.rooms.length <= 256;
   const rawRooms = Array.isArray(payload.rooms) ? payload.rooms.slice(0, 256) : [];
   const roomIds = new Set<string>();
   const rooms = rawRooms.flatMap((candidate, index) => {
@@ -178,6 +178,7 @@ const parseTransfer = (buffer: ArrayBuffer): ParsedScene => {
       center: [centerX, centerY] as const,
     }];
   });
+  const roomIdentityAvailable = roomListDeclared && rooms.length === rawRooms.length;
   const sampleStep = typeof payload.sample_step === "number" && Number.isInteger(payload.sample_step)
     ? Math.max(1, Math.min(MAX_POINTS, payload.sample_step))
     : 1;
