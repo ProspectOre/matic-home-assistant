@@ -139,9 +139,9 @@ another floor is mapped. Going back to **Activity** returns to the live floor.
 - **Export** downloads an archive of the maps you select. It contains your
   home's layout and imagery, so store it as carefully as a backup. **Import an
   archive** accepts a file of up to 68 MiB; imported maps are for viewing only.
-- **Compare selected** shows two saved maps side by side. When the two line up,
-  it counts the map cells seen in both as **Changed** or **Unchanged**; every
-  other cell is **Unknown** and may have changed.
+- **Compare with now** saves the current floor first. An identical map keeps its original date.
+  Compare two saved dates to see which rooms changed. **Unknown** means the maps could not be
+  aligned, a room’s outline could not be verified, or the robot did not observe its cells on both dates.
 
 None of this changes the robot's own map, your plans, custom areas, cleaning
 history or photos. Deleting a floor or resetting the robot's map stays in the
