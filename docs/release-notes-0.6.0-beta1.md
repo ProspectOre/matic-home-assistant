@@ -242,7 +242,15 @@ and the first use of each logs a warning. Matic 0.7 removes them.
 
 ## Thanks
 
-Thanks to @parkerbxyz for reporting the [missing-room issue](https://github.com/ProspectOre/matic-home-assistant/issues/517)
-and sharing the [arrival-home use case](https://github.com/ProspectOre/matic-home-assistant/issues/615).
-Thanks to @simplytoast1 for reporting newer-firmware pairing IDs and proposing
-the fix in [#608](https://github.com/ProspectOre/matic-home-assistant/pull/608).
+Thanks to @parkerbxyz for reporting what happens to a saved plan after a room
+is removed or re-created, and for explaining when one room should stop
+immediately. [Missing-room report #517](https://github.com/ProspectOre/matic-home-assistant/issues/517),
+[map-edit request #519](https://github.com/ProspectOre/matic-home-assistant/issues/519),
+[Smart Stop request #615](https://github.com/ProspectOre/matic-home-assistant/issues/615).
+
+Thanks to @simplytoast1 for reporting the newer pairing IDs and proposing the
+fix in #608. Version 0.5.7-beta1 shipped a fix based on that proposal, and
+0.6 includes it. [Pairing report #607](https://github.com/ProspectOre/matic-home-assistant/issues/607),
+[proposed change #608](https://github.com/ProspectOre/matic-home-assistant/pull/608),
+[beta fix #609](https://github.com/ProspectOre/matic-home-assistant/pull/609),
+[0.6 port #610](https://github.com/ProspectOre/matic-home-assistant/pull/610).
