@@ -144,7 +144,5 @@ until the startup upgrade stores it. Any older binding is invalid and its area m
 
 ## Tests and delivery
 
-[Testing](testing.md) says what each kind of test proves. Review and CI, a
-check of the installed release, behavior on a real robot and the owner's
-release approval are separate steps; see
-[Contributing](../CONTRIBUTING.md#releasing).
+[Testing](testing.md) covers automated and hardware checks.
+[Contributing](../CONTRIBUTING.md#releasing) covers review, installation checks and release approval.
