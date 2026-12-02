@@ -328,7 +328,6 @@
     "v4_plan_return_to_dock": "Return to the dock when finished",
     "v4_return_dock_summary": "Back to the dock",
     "v4_no_finish_rules": "No finish rules",
-    "v4_smart_stop": "Smart Stop",
     "v4_smart_stop_for_room": "Smart Stop for {room}",
     "v4_smart_stop_for_area": "Smart Stop for {area}",
     "v4_smart_stop_area_hint": "Finish the area first",

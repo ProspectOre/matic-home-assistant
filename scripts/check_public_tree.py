@@ -118,7 +118,11 @@ def public_files(root: Path = ROOT) -> Iterator[Path]:
             # test data must not make this checkout's privacy scan fail.
             and not (directory / name / ".git").exists()
         ]
-        yield from (directory / name for name in filenames)
+        yield from (
+            directory / name
+            for name in filenames
+            if name not in EXCLUDED_PARTS and not name.endswith(".egg-info")
+        )
 
 
 def scan_file(path: Path, root: Path = ROOT) -> list[str]:

@@ -147,6 +147,26 @@ def test_privacy_scan_skips_generated_browser_artifacts(
     assert scan_tree(tmp_path) == []
 
 
+def test_privacy_scan_skips_ignored_node_modules_symlink(tmp_path: Path) -> None:
+    """An ignored dependency link is outside the public source tree."""
+    dependency = tmp_path.parent / "dependency-package.txt"
+    address = ".".join(("192", "168", "50", "12"))
+    dependency.write_text(f"host={address}")
+    (tmp_path / "node_modules").symlink_to(dependency, target_is_directory=False)
+
+    assert scan_tree(tmp_path) == []
+
+
+def test_privacy_scan_follows_public_symlinks(tmp_path: Path) -> None:
+    """A public symlink still exposes the content it points to."""
+    private_text = tmp_path.parent / "private-text.txt"
+    address = ".".join(("192", "168", "50", "12"))
+    private_text.write_text(f"host={address}")
+    (tmp_path / "public.txt").symlink_to(private_text)
+
+    assert scan_tree(tmp_path) == [f"public.txt:1: private IPv4 address {address}"]
+
+
 def test_privacy_scan_skips_generated_ux_audit_screenshots(tmp_path: Path) -> None:
     """Do not flag gitignored synthetic UX audit captures as household imagery."""
     screenshot = (
