@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -16,6 +17,7 @@ from scripts.upgrade_drill import (
     PHASE_OUTPUT_LIMIT,
     PLAN_STORE_FLOOR,
     DrillFailed,
+    _expected_smart_stop_migration,
     _phase_failure_output,
     compare,
     compare_floor_catalogs,
@@ -31,9 +33,28 @@ from scripts.upgrade_drill import (
 def _state(runs: int, cadence: int = 3) -> dict[str, Any]:
     return {
         "plan": {
-            "rooms": [{"room_id": "kitchen", "cadence": {"mop_every_n": cadence}}]
+            "finish_current_room": False,
+            "finish_current_room_threshold": 50,
+            "rooms": [{"room_id": "kitchen", "cadence": {"mop_every_n": cadence}}],
         },
-        "area_plan": {"entries": []},
+        "area_plan": {
+            "finish_current_room": False,
+            "finish_current_room_threshold": 50,
+            "rooms": [],
+            "entries": [],
+        },
+        "smart_stop_plan": {
+            "finish_current_room": False,
+            "finish_current_room_threshold": 50,
+            "rooms": [{"room_id": "kitchen"}],
+            "entries": [{"kind": "room", "room_id": "kitchen"}],
+        },
+        "smart_stop_area_plan": {
+            "finish_current_room": False,
+            "finish_current_room_threshold": 50,
+            "rooms": [],
+            "entries": [{"kind": "area", "area_id": "entry_rug"}],
+        },
         "completed_runs": {"kitchen": runs},
         "areas": {},
         "area_completed_runs": {},
@@ -50,6 +71,14 @@ def test_plan_state_reads_the_drill_robot(tmp_path: Path) -> None:
                 "entries": [],
             },
             "entry-area": {
+                "rooms": [],
+                "entries": [{"kind": "area", "area_id": "entry_rug"}],
+            },
+            "smart-stop-room": {
+                "rooms": [{"room_id": "kitchen"}],
+                "entries": [{"kind": "room", "room_id": "kitchen"}],
+            },
+            "smart-stop-area": {
                 "rooms": [],
                 "entries": [{"kind": "area", "area_id": "entry_rug"}],
             },
@@ -124,6 +153,14 @@ def test_plan_state_reads_the_drill_robot(tmp_path: Path) -> None:
             "rooms": [],
             "entries": [{"kind": "area", "area_id": "entry_rug"}],
         },
+        "smart_stop_plan": {
+            "rooms": [{"room_id": "kitchen"}],
+            "entries": [{"kind": "room", "room_id": "kitchen"}],
+        },
+        "smart_stop_area_plan": {
+            "rooms": [],
+            "entries": [{"kind": "area", "area_id": "entry_rug"}],
+        },
         "completed_runs": {"kitchen": 2},
         "last_run": "completed",
         "run_history": 0,
@@ -158,9 +195,28 @@ def test_plan_state_reads_the_drill_robot(tmp_path: Path) -> None:
 
 
 def test_rollback_must_keep_the_plan_and_room_history() -> None:
-    compare({"seed": _state(1), "upgrade": _state(2), "restore": _state(1)})
+    seed = _state(1)
+    upgrade = _state(2)
+    upgrade["plan"] = _expected_smart_stop_migration(seed["plan"])
+    upgrade["area_plan"] = _expected_smart_stop_migration(seed["area_plan"])
+    upgrade["smart_stop_plan"] = _expected_smart_stop_migration(seed["smart_stop_plan"])
+    upgrade["smart_stop_area_plan"] = _expected_smart_stop_migration(
+        seed["smart_stop_area_plan"]
+    )
+    restore = _state(1)
+    compare({"seed": seed, "upgrade": upgrade, "restore": restore})
+    compare({"seed": seed, "downgrade": upgrade, "restore": restore})
     with pytest.raises(DrillFailed, match="downgrade changed the saved plan"):
-        compare({"seed": _state(1), "downgrade": _state(2, cadence=4)})
+        changed = _state(2, cadence=4)
+        changed["plan"] = _expected_smart_stop_migration(changed["plan"])
+        changed["area_plan"] = _expected_smart_stop_migration(changed["area_plan"])
+        changed["smart_stop_plan"] = _expected_smart_stop_migration(
+            changed["smart_stop_plan"]
+        )
+        changed["smart_stop_area_plan"] = _expected_smart_stop_migration(
+            changed["smart_stop_area_plan"]
+        )
+        compare({"seed": seed, "downgrade": changed})
     with pytest.raises(DrillFailed, match="restore lost completed runs"):
         compare({"seed": _state(2), "restore": _state(1)})
 
@@ -265,13 +321,27 @@ def test_rollback_must_keep_custom_area_identity_geometry_and_history() -> None:
     }
     seed["area_completed_runs"] = {"entry_rug": {"plan": 1, "global": 1}}
     intact = _state(2)
-    intact["area_plan"] = seed["area_plan"]
+    intact["plan"] = _expected_smart_stop_migration(intact["plan"])
+    intact["smart_stop_plan"] = _expected_smart_stop_migration(
+        intact["smart_stop_plan"]
+    )
+    intact["smart_stop_area_plan"] = _expected_smart_stop_migration(
+        intact["smart_stop_area_plan"]
+    )
+    intact["area_plan"] = _expected_smart_stop_migration(seed["area_plan"])
     intact["areas"] = seed["areas"]
     intact["area_completed_runs"] = {"entry_rug": {"plan": 2, "global": 2}}
     compare({"seed": seed, "upgrade": intact})
 
     changed = _state(2)
-    changed["area_plan"] = seed["area_plan"]
+    changed["plan"] = _expected_smart_stop_migration(changed["plan"])
+    changed["smart_stop_plan"] = _expected_smart_stop_migration(
+        changed["smart_stop_plan"]
+    )
+    changed["smart_stop_area_plan"] = _expected_smart_stop_migration(
+        changed["smart_stop_area_plan"]
+    )
+    changed["area_plan"] = _expected_smart_stop_migration(seed["area_plan"])
     changed["areas"] = {
         "entry_rug": {
             **seed["areas"]["entry_rug"],
@@ -283,6 +353,9 @@ def test_rollback_must_keep_custom_area_identity_geometry_and_history() -> None:
         compare({"seed": seed, "upgrade": changed})
 
     missing_history = _state(2)
+    missing_history["plan"] = seed["plan"]
+    missing_history["smart_stop_plan"] = seed["smart_stop_plan"]
+    missing_history["smart_stop_area_plan"] = seed["smart_stop_area_plan"]
     missing_history["area_plan"] = seed["area_plan"]
     missing_history["areas"] = seed["areas"]
     missing_history["area_completed_runs"] = {"entry_rug": {"plan": 0, "global": 0}}
@@ -299,6 +372,14 @@ def test_history_migration_requires_safe_downgrade_refusal_and_matching_restore(
         "records": [{"id": "legacy-snapshot"}],
     }
     migrated = _state(2)
+    migrated["plan"] = _expected_smart_stop_migration(seed["plan"])
+    migrated["area_plan"] = _expected_smart_stop_migration(seed["area_plan"])
+    migrated["smart_stop_plan"] = _expected_smart_stop_migration(
+        seed["smart_stop_plan"]
+    )
+    migrated["smart_stop_area_plan"] = _expected_smart_stop_migration(
+        seed["smart_stop_area_plan"]
+    )
     migrated["slam_history"] = {
         "version": 2,
         "records": [
@@ -315,11 +396,14 @@ def test_history_migration_requires_safe_downgrade_refusal_and_matching_restore(
     states = {
         "seed": seed,
         "upgrade": migrated,
-        "downgrade": {**_state(2), "slam_history": migrated["slam_history"]},
+        "downgrade": {
+            **migrated,
+            "completed_runs": _state(2)["completed_runs"],
+            "slam_history": migrated["slam_history"],
+        },
         "restore": restored,
     }
     compare(states)
-
     changed_downgrade = {
         **states,
         "downgrade": {
@@ -363,6 +447,49 @@ def test_history_migration_requires_safe_downgrade_refusal_and_matching_restore(
         DrillFailed, match="restored SLAM history backup lost legacy records"
     ):
         compare(missing_backup)
+
+
+def test_saved_plan_migration_is_checked_against_expected_per_entry_settings() -> None:
+    seed = _state(1)
+    seed["smart_stop_plan"]["finish_current_room"] = True
+    seed["smart_stop_plan"]["finish_current_room_threshold"] = 73
+    seed["smart_stop_plan"]["rooms"] = [
+        {"room_id": "kitchen", "cadence": {"mop_every_n": 3}}
+    ]
+    seed["smart_stop_area_plan"]["finish_current_room"] = True
+    seed["smart_stop_area_plan"]["entries"] = [{"kind": "area", "area_id": "entry_rug"}]
+    expected_plan = _expected_smart_stop_migration(seed["smart_stop_plan"])
+    expected_area_plan = _expected_smart_stop_migration(seed["smart_stop_area_plan"])
+    assert expected_plan["rooms"] == [
+        {
+            "room_id": "kitchen",
+            "cadence": {"mop_every_n": 3},
+            "smart_stop": True,
+            "smart_stop_threshold": 73,
+        }
+    ]
+    assert expected_area_plan["entries"] == [
+        {"kind": "area", "area_id": "entry_rug", "smart_stop": True}
+    ]
+
+    upgraded = _state(2)
+    upgraded["plan"] = _expected_smart_stop_migration(seed["plan"])
+    upgraded["area_plan"] = _expected_smart_stop_migration(seed["area_plan"])
+    upgraded["smart_stop_plan"] = expected_plan
+    upgraded["smart_stop_area_plan"] = expected_area_plan
+    restored = _state(1)
+    restored["smart_stop_plan"] = seed["smart_stop_plan"]
+    restored["smart_stop_area_plan"] = seed["smart_stop_area_plan"]
+    compare({"seed": seed, "upgrade": upgraded, "restore": restored})
+
+    wrong_threshold = _state(2)
+    wrong_threshold["plan"] = _expected_smart_stop_migration(seed["plan"])
+    wrong_threshold["area_plan"] = _expected_smart_stop_migration(seed["area_plan"])
+    wrong_threshold["smart_stop_plan"] = deepcopy(expected_plan)
+    wrong_threshold["smart_stop_plan"]["rooms"][0]["smart_stop_threshold"] = 50
+    wrong_threshold["smart_stop_area_plan"] = expected_area_plan
+    with pytest.raises(DrillFailed, match="upgrade changed the saved Smart Stop plan"):
+        compare({"seed": seed, "upgrade": wrong_threshold})
 
 
 def test_floor_catalogs_move_to_the_store_and_stay_in_the_options() -> None:
@@ -440,7 +567,14 @@ def test_release_below_the_floor_gets_the_refusal_drill(
     assert PLAN_STORE_FLOOR == STORAGE_MINOR_VERSION
     phases: list[tuple[str, str]] = []
 
-    def run(checkout: Path, phase: str, config: Path) -> None:
+    def run(
+        checkout: Path,
+        phase: str,
+        config: Path,
+        *,
+        skip_area_plan: bool = False,
+        skip_smart_stop_area_plan: bool = False,
+    ) -> None:
         phases.append((checkout.name, phase))
         if phase == "seed":
             _seed_stores(config, PLAN_STORE_FLOOR - 1)
