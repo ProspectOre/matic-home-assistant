@@ -2,6 +2,7 @@ import type { MaticBackend } from "./backend";
 import type { Localize } from "./contracts";
 import { translate } from "./localize";
 import type * as wire from "./backend-schema";
+import { parseHistoryCaptureResponse } from "./history-catalog";
 import {
   ARCHIVE_MAX_FILE_BYTES, archiveMutationBody, archiveRecordIds, parseArchiveAcknowledgement,
   parseArchiveCatalog, parseArchiveEnvelope, type ArchiveAcknowledgement, type ArchiveCatalog,
@@ -19,6 +20,10 @@ export class ArchiveClient {
       if (error instanceof Error && error.message === "invalid-map-archive") throw new Error("invalid-archive-catalog");
       throw error;
     }
+  }
+
+  async captureCurrent(entryId: string, signal?: AbortSignal) {
+    return parseHistoryCaptureResponse(await this.backend.archiveRequest(entryId, "current", {}, signal));
   }
 
   async mutate(entryId: string, request: ArchiveMutation, signal?: AbortSignal): Promise<ArchiveAcknowledgement> {
