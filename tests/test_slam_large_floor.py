@@ -24,7 +24,7 @@ from custom_components.matic_robot.scene_encoding import (
     encode_slam_scene,
     parse_slam_scene_header,
 )
-from custom_components.matic_robot.slam_decoded_map import page_digest
+from custom_components.matic_robot.slam_decoded_map import PageDigests, page_digest
 from custom_components.matic_robot.slam_render import (
     render_slam_map,
 )
@@ -159,23 +159,53 @@ def test_large_floor_hard_count_and_shared_byte_boundaries():
     pairs = floor_entries(MAX_SLAM_TILES)
     photo = {f"{i % 64}:{i // 64}": p for i, (p, _) in enumerate(pairs)}
     structure = {f"{i % 64}:{i // 64}": s for i, (_, s) in enumerate(pairs)}
+    digests = PageDigests()
+    digests.layer(False).update(dict.fromkeys(photo, b"photo"))
+    digests.layer(True).update(dict.fromkeys(structure, b"structure"))
     raw_bytes = snapshot_codec.stored_bytes(photo, structure)
     assert raw_bytes < storage.MAX_STORED_BYTES
-    assert snapshot_codec.enforce_collection_bounds(
-        photo, structure, max_tiles=MAX_SLAM_TILES, max_bytes=raw_bytes
-    ) == (0, 0)
+    assert (
+        snapshot_codec.enforce_collection_bounds(
+            photo,
+            structure,
+            digests,
+            raw_bytes=raw_bytes,
+            max_tiles=MAX_SLAM_TILES,
+            max_bytes=raw_bytes,
+        )
+        is None
+    )
     # One byte below the exact combined allowance evicts a pair, not one layer.
     assert snapshot_codec.enforce_collection_bounds(
-        photo, structure, max_tiles=MAX_SLAM_TILES, max_bytes=raw_bytes - 1
-    ) == (1, 1)
-    assert photo.keys() == structure.keys()
+        photo,
+        structure,
+        digests,
+        raw_bytes=raw_bytes,
+        max_tiles=MAX_SLAM_TILES,
+        max_bytes=raw_bytes - 1,
+    ) == (1, 1, snapshot_codec.stored_bytes(photo, structure))
+    assert (
+        photo.keys()
+        == structure.keys()
+        == digests.layer(False).keys()
+        == digests.layer(True).keys()
+    )
     # Independently hit the tile ceiling with tiny entries, below the byte cap.
     tiny = replace(pairs[0][0], value=b"x")
     photo = {f"{i}:0": tiny for i in range(MAX_SLAM_TILES + 1)}
     structure = dict(photo)
+    raw_bytes = snapshot_codec.stored_bytes(photo, structure)
+    digests = PageDigests()
+    digests.layer(False).update(dict.fromkeys(photo, b"photo"))
+    digests.layer(True).update(dict.fromkeys(structure, b"structure"))
     assert snapshot_codec.enforce_collection_bounds(
-        photo, structure, max_tiles=MAX_SLAM_TILES, max_bytes=storage.MAX_STORED_BYTES
-    ) == (1, 1)
+        photo,
+        structure,
+        digests,
+        raw_bytes=raw_bytes,
+        max_tiles=MAX_SLAM_TILES,
+        max_bytes=storage.MAX_STORED_BYTES,
+    ) == (1, 1, snapshot_codec.stored_bytes(photo, structure))
     assert len(photo) == len(structure) == MAX_SLAM_TILES
     assert photo.keys() == structure.keys()
 
@@ -526,12 +556,12 @@ async def test_candidates_share_one_floor_byte_budget(hass):
         # Photo-only candidates never promote; each alone fits the budget.
         stage(store, floor_entries(8, mission_id=2))
         assert resident_bytes(store) <= active_bytes + budget
-        older = next(iter(store._candidates.values()))
+        older = next(iter(store._missions.pending.values()))
         assert not older.truncated and len(older.entries) == 8
         stage(store, floor_entries(8, mission_id=3))
-        tokens = list(store._candidates)
+        tokens = list(store._missions.pending)
         assert len(tokens) == 2
-        older, newer = (store._candidates[token] for token in tokens)
+        older, newer = (store._missions.pending[token] for token in tokens)
         assert resident_bytes(store) <= active_bytes + budget
         # The newest mission keeps every page; the older candidate yielded.
         assert len(newer.entries) == 8 and not newer.truncated
@@ -713,10 +743,17 @@ async def test_replaying_only_surviving_pages_keeps_the_legacy_latch(hass):
 
 
 def test_legacy_recovery_geometry_helpers():
-    assert storage._bounding_box(frozenset({"3:-2", "-1:5", "0:0"})) == (-1, 3, -2, 5)
+    assert snapshot_codec._bounding_box(frozenset({"3:-2", "-1:5", "0:0"})) == (
+        -1,
+        3,
+        -2,
+        5,
+    )
     box = (0, 10, 0, 10)
-    assert storage._inside((0, 10), box) and storage._inside((5, 5), box)
-    assert not storage._inside((11, 5), box) and not storage._inside((5, -1), box)
+    assert snapshot_codec._inside((0, 10), box) and snapshot_codec._inside((5, 5), box)
+    assert not snapshot_codec._inside((11, 5), box) and not snapshot_codec._inside(
+        (5, -1), box
+    )
 
 
 async def test_restart_after_gap_pages_keeps_the_recovery_baseline(hass):
