@@ -144,12 +144,6 @@ export interface RunEntry {
   readonly smart_stop_target?: SmartStopTarget | null;
 }
 
-export interface SmartStopTarget {
-  readonly kind: "room" | "area";
-  readonly id: string;
-  readonly name: string | null;
-}
-
 export type RunOutcome = "running" | "finished" | "not_finished" | "unknown";
 
 export interface RunRecord extends RunEntry {

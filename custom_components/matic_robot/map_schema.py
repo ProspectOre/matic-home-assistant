@@ -169,7 +169,7 @@ class RunEntry(TypedDict):
     rooms: list[RunItem]
     areas: list[RunItem]
     thumbnail: str | None
-    smart_stop_target: NotRequired[SmartStopTarget]
+    smart_stop_target: NotRequired[SmartStopTarget | None]
 
 
 class RunRecord(RunEntry):
