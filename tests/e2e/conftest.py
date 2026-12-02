@@ -13,6 +13,7 @@ from homeassistant.components import frontend as ha_frontend
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -217,7 +218,18 @@ async def loaded_entry(
 
 
 @pytest.fixture
-def plan(
+async def plan(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, robot: SimulatedRobot
 ) -> PlanRun:
+    """Enable the timing entity this harness uses to confirm a room start."""
+    registry = er.async_get(hass)
+    unique_id = f"{robot.serial_number}_current_room_active_time"
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+    assert entity_id is not None, "Current-room timing sensor was not registered"
+    entity = registry.async_get(entity_id)
+    assert entity is not None
+    if entity.disabled_by is not None:
+        registry.async_update_entity(entity_id, disabled_by=None)
+        assert await hass.config_entries.async_reload(loaded_entry.entry_id)
+        await hass.async_block_till_done()
     return PlanRun(hass, loaded_entry, robot)
