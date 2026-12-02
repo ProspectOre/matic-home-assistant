@@ -102,7 +102,7 @@ export const renderMapHelp = ({ state, coarse, t, close }: MapHelpContext) => {
       [t("v4_keyboard", "Keyboard"), !draw
         ? flat
           ? t("v4_keyboard_top_help", "WASD or arrows to move · +/− to zoom · 0 to fit")
-          : t("v4_keyboard_help", "WASD to move · Q/E or arrows to orbit · +/− to zoom · 0 to fit")
+          : t("v4_keyboard_help", "WASD or arrows to move · Shift+arrows to orbit · +/− to zoom · 0 to fit")
         : state.draw.tool === "outline"
           ? t("v4_zone_keyboard_help", "Focus the map, aim with arrow keys, and press Enter to place points. The edges join automatically after three points. Keep adding points or Tab to a point; arrows move it, Delete removes it, and Escape cancels a drag.")
           : state.draw.tool === "pan"
