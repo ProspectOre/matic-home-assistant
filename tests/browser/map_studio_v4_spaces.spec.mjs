@@ -316,11 +316,21 @@ test("the settings action shows its purpose and robot at 320px @mobile", async (
   const button = gallery.getByRole("banner").getByRole("button", { name: /^Settings .+/ });
   const caption = button.getByText("Settings", { exact: true });
   await expect(caption).toBeVisible();
-  expect(await caption.evaluate((node) => {
+  const metrics = await caption.evaluate((node) => {
     const label = node.getBoundingClientRect();
     const control = node.parentElement.getBoundingClientRect();
-    return label.left >= control.left && label.right <= control.right && control.right <= innerWidth;
-  })).toBe(true);
+    return {
+      labelWithinControl: label.left >= control.left && label.right <= control.right,
+      controlWithinViewport: control.right <= innerWidth,
+      label: { left: label.left, right: label.right },
+      control: { left: control.left, right: control.right },
+      viewportWidth: innerWidth,
+    };
+  });
+  expect(metrics, JSON.stringify(metrics)).toMatchObject({
+    labelWithinControl: true,
+    controlWithinViewport: true,
+  });
   await button.click();
   await expect(gallery.getByRole("button", { name: "Back to Home", exact: true })).toBeVisible();
 });

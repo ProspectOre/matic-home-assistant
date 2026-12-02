@@ -7,9 +7,12 @@ import pytest
 from homeassistant.core import ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.matic_robot.area_binding import binding_for_area
+from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSION
 from custom_components.matic_robot.client import CleaningMode, CoverageSetting
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.robot_controls import RobotControls
+from custom_components.matic_robot.service_plans import validated_area_command
 from tests import test_services as service_tests
 
 
@@ -30,6 +33,27 @@ def test_direct_clean_omissions_resolve_to_the_configured_robot_defaults() -> No
         "coverage_setting": CoverageSetting.HEAVY_DUTY,
         "ordered": False,
     }
+
+
+@pytest.mark.parametrize(("cleaning_mode", "coverage_setting"), [(1, None), (None, 1)])
+def test_custom_area_rejects_non_string_setting_overrides(
+    cleaning_mode, coverage_setting
+) -> None:
+    floor_plan = service_tests._area_floor_plan()
+    area = {
+        "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+        "schema_version": AREA_SCHEMA_VERSION,
+        "map_binding": binding_for_area(
+            floor_plan, [{"x": 1.0, "y": 2.0, "radius": 0.35}]
+        ),
+    }
+
+    with pytest.raises(ServiceValidationError) as err:
+        validated_area_command(area, floor_plan, cleaning_mode, coverage_setting)
+
+    assert err.value.translation_key == "invalid_area"
 
 
 async def test_save_plan_seeds_rooms_from_robot_defaults(hass) -> None:

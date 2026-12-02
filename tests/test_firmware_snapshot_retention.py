@@ -13,11 +13,7 @@ async def test_tracker_persists_snapshots_caps_history_and_summarizes(
         lambda: clock[0],
     )
     stored = {
-        "robots": {
-            "entry": {
-                "history": [firmware_tests._snapshot()] * MAX_HISTORY
-            }
-        }
+        "robots": {"entry": {"history": [firmware_tests._snapshot()] * MAX_HISTORY}}
     }
     tracker = firmware_tests.FirmwareTracker(hass)
     tracker._store = firmware_tests.SimpleNamespace(
@@ -34,9 +30,7 @@ async def test_tracker_persists_snapshots_caps_history_and_summarizes(
         )
 
     assert comparison["baseline"] is True
-    assert (
-        len(tracker._data["robots"]["entry"]["history"]) == MAX_HISTORY
-    )
+    assert len(tracker._data["robots"]["entry"]["history"]) == MAX_HISTORY
     summary = tracker.summary("entry")
     assert {
         key: value
