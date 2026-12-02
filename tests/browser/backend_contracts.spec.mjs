@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const bundle = await build({
   stdin: {
-    contents: 'export { parseCatalog, parsePose, parseQueueSnapshot } from "./frontend/map-studio-v4/backend-contracts"; export { parseHistoryCatalog } from "./frontend/map-studio-v4/history-catalog"; export { parsePlansCatalog } from "./frontend/map-studio-v4/plan-catalog"; import { areaCatalogHelpers } from "./frontend/map-studio-v4/plan-catalog"; import { parseAreasCatalog as parseAreas } from "./frontend/map-studio-v4/area-catalog"; import * as geometry from "./frontend/map-studio-v4/area-outline"; export const parseAreasCatalog = value => parseAreas(value, areaCatalogHelpers, geometry); export { HassAdapter } from "./frontend/map-studio-v4/hass-adapter";',
+    contents: 'export { parseCatalog, parsePose } from "./frontend/map-studio-v4/backend-contracts"; export { parseQueueSnapshot } from "./frontend/map-studio-v4/queue-contracts"; export { parseHistoryCatalog } from "./frontend/map-studio-v4/history-catalog"; export { parsePlansCatalog } from "./frontend/map-studio-v4/plan-catalog"; import { areaCatalogHelpers } from "./frontend/map-studio-v4/plan-catalog"; import { parseAreasCatalog as parseAreas } from "./frontend/map-studio-v4/area-catalog"; import * as geometry from "./frontend/map-studio-v4/area-outline"; export const parseAreasCatalog = value => parseAreas(value, areaCatalogHelpers, geometry); export { HassAdapter } from "./frontend/map-studio-v4/hass-adapter";',
     resolveDir: process.cwd(),
   },
   bundle: true,
