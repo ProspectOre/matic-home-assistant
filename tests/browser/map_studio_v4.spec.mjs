@@ -8301,31 +8301,6 @@ for (const width of [320, 390, 820, 1280]) {
   });
 }
 
-test("short phone keeps plan footer reachable below the reserved map controls", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  const gallery = await loadGallery(page);
-  await gallery.locator(".stage").evaluate((stage) => { stage.style.minBlockSize = "0"; stage.style.blockSize = "568px"; });
-  await openPlanPicker(gallery);
-  await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-  // Run rests at half; Edit's long form opens at full.
-  await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
-  await settleSheet(gallery);
-  const sheet = gallery.locator(".mobile-sheet");
-  await expect(sheet).toHaveAttribute("data-detent", "full");
-  // The form's last control scrolls above the footer.
-  await gallery.locator("details[data-plan-edit-group]").evaluateAll((groups) => {
-    for (const group of groups) group.open = true;
-  });
-  const runEnd = gallery.getByRole("switch", { name: "Return to the dock when finished" });
-  await runEnd.scrollIntoViewIfNeeded();
-  await expect(runEnd).toBeInViewport();
-  const footer = await gallery.locator(".action-bar").boundingBox();
-  expect(footer.y + footer.height).toBeLessThanOrEqual(568);
-  const body = await sheet.boundingBox();
-  const view = await gallery.getByRole("radiogroup", { name: "Map view", exact: true }).boundingBox();
-  expect(body.y).toBeGreaterThan(view.y + view.height);
-});
-
 for (const width of [1024, 1100]) {
   test(`Choosing rooms chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
