@@ -182,6 +182,7 @@ const homeReason = (gallery) => gallery.locator("#home-reason");
 // Shortcuts section under it; Plans, Activity and robot settings are the
 // tabs' and the robot name's.
 const cleanBar = (gallery) => gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
+const cleanEverything = (gallery) => gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Clean everything", exact: true });
 const chooseRooms = (gallery) => gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Choose rooms", exact: true });
 const shortcutsGroup = (gallery) => gallery.getByRole("group", { name: "Shortcuts" });
 // Every control on home that starts a clean: the Clean bar, then shortcuts.
@@ -199,7 +200,10 @@ test.describe("home by state", () => {
       const group = gallery.getByRole("group", { name: "Ways to clean" });
       // The Clean bar first, then the default plan pinned as a one-tap
       // shortcut in its own section.
-      await expect(cleanBar(gallery)).toHaveText(["Clean everything", "Choose rooms"]);
+      await expect(cleanBar(gallery)).toHaveCount(3);
+      await expect(cleanBar(gallery).nth(0)).toHaveText("Clean everything");
+      await expect(cleanBar(gallery).nth(1)).toHaveText("Choose rooms");
+      await expect(cleanBar(gallery).nth(2)).toHaveAccessibleName("Repeat");
       await expect(shortcutsGroup(gallery).locator(".shortcut")).toHaveCount(1);
       await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Daily clean/);
       await expect(planCard(gallery).getByRole("button", { name: "Run Daily clean" })).toBeVisible();
@@ -226,12 +230,13 @@ test.describe("home by state", () => {
     });
     const reason = "Can't clean rooms until you name them in the Matic app.";
     await expect(homeReason(gallery)).toHaveText(reason);
-    for (const button of await cleanBar(gallery).all()) {
+    for (const button of [cleanEverything(gallery), chooseRooms(gallery)]) {
       await expect(button).toHaveAttribute("aria-disabled", "true");
       await expect(button).toHaveAccessibleDescription(reason);
     }
+    await expect(gallery.getByRole("button", { name: "Repeat", exact: true })).toBeEnabled();
     // No plans, so no shortcut, and the Plans tab stays live.
-    await expect(homeCards(gallery)).toHaveCount(2);
+    await expect(homeCards(gallery)).toHaveCount(3);
     await spaceTab(gallery, "Plans").click();
     expect((await snapshot(page)).workflow).toBe("plans");
     await spaceTab(gallery, "Home").click();
@@ -242,11 +247,10 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "transition" });
     await expect(home(gallery)).toBeAttached();
     await expect(homeReason(gallery)).toHaveText(LOCATING);
-    await expect(homeCards(gallery)).toHaveCount(3);
-    for (const index of [0, 1, 2]) {
-      const card = homeCards(gallery).nth(index);
+    await expect(homeCards(gallery)).toHaveCount(4);
+    for (const card of await homeCards(gallery).all()) {
       await expect(card).toHaveAttribute("aria-disabled", "true");
-      await expect(card).toHaveAccessibleDescription(LOCATING);
+      await expect(card).toHaveAccessibleDescription(new RegExp(LOCATING));
       await expect(card).not.toContainText(LOCATING);
     }
     await chooseRooms(gallery).dispatchEvent("click");
@@ -259,10 +263,10 @@ test.describe("home by state", () => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
       await expect(homeReason(gallery)).toHaveText(BUSY);
-      await expect(homeCards(gallery)).toHaveCount(3);
-      for (const index of [0, 1, 2]) {
-        await expect(homeCards(gallery).nth(index)).toHaveAttribute("aria-disabled", "true");
-        await expect(homeCards(gallery).nth(index)).toHaveAccessibleDescription(BUSY);
+      await expect(homeCards(gallery)).toHaveCount(4);
+      for (const card of await homeCards(gallery).all()) {
+        await expect(card).toHaveAttribute("aria-disabled", "true");
+        await expect(card).toHaveAccessibleDescription(new RegExp(BUSY));
       }
       await expect(spaceTab(gallery, "Activity")).not.toHaveAttribute("aria-disabled", "true");
       if (scenario === "starting-command") {
@@ -304,7 +308,11 @@ test.describe("home by state", () => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
       await expect(homeReason(gallery)).toHaveText("Home Assistant can't show the map right now, so cleaning can't start.");
-      await expect(homeCards(gallery)).toHaveCount(3);
+      await expect(homeCards(gallery)).toHaveCount(4);
+      for (const card of await homeCards(gallery).all()) {
+        await expect(card).toHaveAttribute("aria-disabled", "true");
+        await expect(card).toHaveAccessibleDescription(new RegExp("Home Assistant can't show the map right now, so cleaning can't start."));
+      }
       await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
       await recordActions(page);
       await panelOf(gallery).getByRole("button", { name: "Try again", exact: true }).click();
@@ -344,7 +352,7 @@ test.describe("home by state", () => {
       }, kind);
       const choices = cleanBar(gallery);
       // No connection or no robot hides the Clean bar; a read-only map holds it.
-      await expect(choices).toHaveCount(kind === "read-only" ? 2 : 0);
+      await expect(choices).toHaveCount(kind === "read-only" ? 3 : 0);
       for (const choice of await choices.all()) {
         await expect(choice).toHaveAttribute("aria-disabled", "true");
         await choice.click({ force: true });
@@ -360,7 +368,7 @@ test.describe("home by state", () => {
       expect((await snapshot(page)).view).toBe("top");
       expect(await actions(page)).toEqual([]);
       await gallery.evaluate(element => element.replaceWorkspaceState(element.__beforeRecovery));
-      await expect(choices).toHaveCount(2);
+      await expect(choices).toHaveCount(3);
       for (const choice of await choices.all()) await expect(choice).not.toHaveAttribute("aria-disabled", "true");
       await expect(homeReason(gallery)).toHaveCount(0);
     });
@@ -631,7 +639,7 @@ test.describe("the plan card", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, homePins: { status: "ready", pins: [] } });
     });
-    await expect(homeCards(picker)).toHaveCount(2);
+    await expect(homeCards(picker)).toHaveCount(3);
     await expect(picker.getByRole("heading", { name: "Shortcuts" })).toHaveCount(0);
   });
 
@@ -653,7 +661,7 @@ test.describe("the plan card", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, homePins: { status: "ready", pins: [{ kind: "plan", id: "gone" }] } });
     });
-    await expect(homeCards(gallery)).toHaveCount(2);
+    await expect(homeCards(gallery)).toHaveCount(3);
     await spaceTab(gallery, "Plans").click();
     expect((await snapshot(page)).workflow).toBe("plans");
     await spaceTab(gallery, "Home").click();
@@ -1655,6 +1663,36 @@ test.describe("map parity and announcements", () => {
 // ---- Cleaning history (PRO-60) and the robot trail (PRO-83) ---------------
 
 test.describe("cleaning history", () => {
+  test("entering Activity refreshes a clean that started while Home was open", async ({ page }) => {
+    await loadStoreHarness(page);
+    const reads = await page.evaluate(async (harness) => {
+      const { WorkspaceStore, createGalleryState, watchRuns } = await import(harness);
+      const finished = { id: "older-run", outcome: "finished" };
+      const running = { runId: "new-run", outcome: "running", completedRoomCount: 0, roomCount: 2 };
+      const store = new WorkspaceStore({
+        ...createGalleryState("ready"),
+        lastRun: running,
+        resources: {
+          ...createGalleryState("ready").resources,
+          runs: { status: "ready", value: { runs: [finished] }, problem: null },
+        },
+      });
+      let count = 0;
+      const settle = async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      };
+      const stop = watchRuns(store, () => { count += 1; });
+      await settle();
+      const whileHome = count;
+      store.replace({ ...store.value, workflow: "runs" });
+      await settle();
+      stop();
+      return [whileHome, count];
+    }, HARNESS);
+    expect(reads).toEqual([0, 1]);
+  });
+
   test("polls an open history only while it still contains a running clean", async ({ page }) => {
     await loadStoreHarness(page);
     const reads = await page.evaluate(async (harness) => {
