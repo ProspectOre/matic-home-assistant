@@ -37,7 +37,7 @@ async def test_photo_settings_apply_to_the_next_tour(
         {
             "photo_allow_unattended": True,
             "photo_no_photo_rooms": [study],
-            "photo_cooldown_seconds": 0,
+            "photo_cooldown_minutes": 0,
         },
     )
     await hass.async_block_till_done()

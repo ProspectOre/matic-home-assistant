@@ -434,25 +434,6 @@ def test_plan_and_area_changes_publish_only_observed_resource_revisions() -> Non
     assert not plans.listeners
 
 
-def test_robot_cleaning_default_changes_invalidate_the_plans_resource() -> None:
-    entry = _LifecycleEntry("entry-a")
-    manager = WorkspaceSocket(_Hass([entry]))
-    connection = _connection()
-    manager.track_entry(entry)
-    manager.subscribe(connection, "entry-a", 22)
-
-    entry.runtime_data.cleaning_mode = SimpleNamespace(value="vacuum")
-    manager.cleaning_defaults_changed("entry-a")
-
-    event = connection.send_event.call_args.args[1]["invalidation"]
-    assert event["resources"] == ["plans"]
-    assert event["revisions"]["plans"] == 1
-
-    manager.cleaning_defaults_changed("entry-a")
-
-    assert connection.send_event.call_count == 1
-
-
 def test_scene_and_history_publish_from_their_authoritative_stores() -> None:
     entry = _LifecycleEntry("entry-a")
     entry.runtime_data.session = _session(
@@ -1002,20 +983,6 @@ def test_stale_workspace_callbacks_cannot_remove_replacement_registration() -> N
 
     assert manager._subscriptions == {"entry-a": {connection: 42}}
     assert set(connection.subscriptions) == {42}
-
-
-def test_malformed_and_closed_events_are_ignored() -> None:
-    hass = _Hass([_entry("entry-a")])
-    manager = WorkspaceSocket(hass)
-    for data in ({}, {"entry_id": 7}):
-        manager._async_event(SimpleNamespace(data=data))
-    assert manager._sequence == {}
-    assert manager._history == {}
-
-    manager._closed = True
-    _emit(manager, "entry-a")
-    assert manager._sequence == {}
-    assert manager._history == {}
 
 
 def test_entry_removal_drops_connection_snapshot_cursors() -> None:

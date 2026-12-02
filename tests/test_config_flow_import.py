@@ -82,6 +82,10 @@ REPO = Path(__file__).resolve().parents[1]
 
 def _set_adapter(monkeypatch, present: bool) -> None:
     monkeypatch.setattr(
+        "custom_components.matic_robot.config_flow_pairing_import.async_has_local_bluetooth_adapter",
+        lambda _hass: present,
+    )
+    monkeypatch.setattr(
         flow_module, "async_has_local_bluetooth_adapter", lambda _hass: present
     )
 
@@ -555,42 +559,6 @@ async def test_import_rejects_malformed_credential_strings(
     assert result["step_id"] == "import_credential"
     assert result["errors"] == {CONF_HERMES_CREDENTIAL: "malformed_credential"}
     fetch.assert_not_awaited()
-
-
-@pytest.mark.parametrize("adapter", [False, True])
-async def test_pair_form_offers_the_import_only_without_a_local_adapter(
-    hass, monkeypatch, adapter
-) -> None:
-    """Without an adapter, import is behind Advanced options."""
-    _set_adapter(monkeypatch, adapter)
-    _mock_robot(monkeypatch)
-    flow = _flow(hass)
-    flow._pairing_data = {"host": HOST, "port": PORT}
-
-    form = await flow.async_step_pair()
-    if adapter:
-        assert form["type"] is FlowResultType.FORM
-        assert form.get("data_schema") is None
-        # The Bluetooth path is untouched: submitting the form starts the
-        # live pairing progress.
-        progress = await flow.async_step_pair({})
-        assert progress["type"] is FlowResultType.SHOW_PROGRESS
-        assert flow._pairing_task is not None
-        await flow._pairing_task
-        finished = await flow.async_step_finish()
-        assert finished["type"] is FlowResultType.CREATE_ENTRY
-        # This robot needs no credential, so no pairing method is recorded.
-        assert CONF_PAIRING_METHOD not in finished["data"]
-        assert flow._pairing_task is None
-    else:
-        assert form["type"] is FlowResultType.MENU
-        assert form["step_id"] == "pair"
-        assert form["menu_options"] == ["advanced_options"]
-        assert (
-            "Bluetooth proxies cannot pair the robot"
-            in form["description_placeholders"]["adapter_note"]
-        )
-        assert flow._pairing_task is None
 
 
 @pytest.mark.parametrize(

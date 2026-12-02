@@ -70,6 +70,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **One-time room clean.** Unsaved room runs started from Matic Map are called
   **One-time room clean**.
 
+## Thanks
+
+Thanks to @parkerbxyz for reporting the missing-room issue and @simplytoast1
+for reporting and proposing the fix for newer firmware pairing IDs.
+
 ## Robot commands
 
 - **Cleaning defaults.** Actions that omit cleaning mode or vacuum coverage now

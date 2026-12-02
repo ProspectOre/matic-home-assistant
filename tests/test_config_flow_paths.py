@@ -823,10 +823,13 @@ async def test_pairing_checks_for_a_local_adapter_before_starting(
     for step in (flow.async_step_pair, flow.async_step_reauth_confirm):
         result = await step({})
 
-        assert result["type"] is FlowResultType.FORM
-        assert result["errors"] == {"base": "bluetooth_unavailable"}
+        assert result["type"] is FlowResultType.MENU
+        assert result["menu_options"] == ["advanced_options"]
         assert "help_url" in result["description_placeholders"]
         assert flow._pairing_task is None
+        imported = await flow.async_step_advanced_options()
+        assert imported["type"] is FlowResultType.FORM
+        assert imported["step_id"] == "import_credential"
 
 
 async def test_reauthentication_pauses_for_the_code_shown_on_matic(

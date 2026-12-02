@@ -14,7 +14,7 @@ from homeassistant.core import (
 )
 
 from . import service_context as context
-from .client import CleaningMode, CoverageSetting, MaticError, QueueAction
+from .client import MaticError, QueueAction
 from .managed_run import (
     validation_error,
 )
@@ -148,14 +148,8 @@ async def _async_clean_area(
     commands = RobotControls(hass, entry, entity_id)
     area_command = partial(
         validated_area_command,
-        cleaning_mode=call.data.get("cleaning_mode")
-        or CleaningMode(
-            getattr(entry.runtime_data, "cleaning_mode", CleaningMode.BOTH)
-        ).value,
-        coverage_setting=call.data.get("coverage_setting")
-        or CoverageSetting(
-            getattr(entry.runtime_data, "coverage_setting", CoverageSetting.OPTIMAL)
-        ).value,
+        cleaning_mode=call.data.get("cleaning_mode"),
+        coverage_setting=call.data.get("coverage_setting"),
     )
     fence = await commands.async_admit_motion()
     area = _saved_area(manager, serial_number, call.data["area"])
