@@ -15,6 +15,8 @@ export const roomsSummary = (run: RunRecord, t: (key: string, placeholders?: Rec
 };
 
 export const runOutcomeLabel = (run: RunRecord, t: (key: string, placeholders?: Record<string, unknown>) => string): string => {
+  if (run.outcome === "not_finished") return translate(t, "v4_run_not_finished", "Didn't finish; the reason wasn't reported");
+  if (run.ending === "unknown") return translate(t, "v4_run_unknown", "Result not reported");
   const copy: Record<string, [string, string]> = {
     running: ["v4_run_running", "In progress"],
     finished: ["v4_run_finished", "Finished"],
@@ -27,8 +29,7 @@ export const runOutcomeLabel = (run: RunRecord, t: (key: string, placeholders?: 
     connection_lost: ["v4_run_connection_lost", "Home Assistant lost contact with the robot"],
     home_assistant: ["v4_run_home_assistant", "Home Assistant restarted during the clean"],
     interrupted: ["v4_run_interrupted", "Interrupted before it finished"],
-    unknown: [run.outcome === "not_finished" ? "v4_run_not_finished" : "v4_run_unknown",
-      run.outcome === "not_finished" ? "Didn't finish; the reason wasn't reported" : "Result not reported"],
+    unknown: ["v4_run_unknown", "Result not reported"],
   };
   const [key, fallback] = copy[run.ending] ?? copy.unknown!;
   return translate(t, key, fallback);

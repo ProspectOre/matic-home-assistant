@@ -34,7 +34,7 @@ const patchState = (gallery, patch) => gallery.evaluate((element, applied) => {
 }, patch);
 
 const nowBar = (root) => root.getByRole("region", { name: "Robot status and action" });
-const stopButton = (root) => nowBar(root).getByRole("button", { name: "Stop cleaning", exact: true });
+const stopButton = (root) => nowBar(root).locator("button.ms-btn--danger").first();
 
 for (const narrow of [false, true]) {
   test(`Stop is in the Now bar at peek, half, full and in full map${narrow ? " @mobile" : ""}`, async ({ page }) => {
@@ -284,4 +284,34 @@ test("a robot switch forgets the run a pause held", async ({ page }) => {
     } finally { effects.dispose(); }
   });
   expect(held).toEqual(["run-a", null]);
+});
+
+test("Finish after this room appears only for the named active Smart Stop target", async ({ page }) => {
+  const gallery = await loadGallery(page, "cleaning", false);
+  const run = { runId: "run-123", outcome: "running", roomCount: 3, completedRoomCount: 0,
+    smartStopEnabled: true, target: { kind: "room", id: "room-kitchen", name: "Kitchen" } };
+  await patchState(gallery, { currentArea: "Kitchen", lastRun: run });
+  const finish = nowBar(gallery).getByRole("button", { name: "Finish after this room", exact: true });
+  await expect(finish).toBeVisible();
+  await finish.click();
+  expect(await page.evaluate(() => window.__actions)).toContain("stop");
+
+  await patchState(gallery, { lastRun: { ...run, smartStopEnabled: false } });
+  await expect(stopButton(gallery)).toBeVisible();
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this room", exact: true })).toHaveCount(0);
+
+  await patchState(gallery, { lastRun: run, currentArea: "Hallway" });
+  await expect(stopButton(gallery)).toBeVisible();
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this room", exact: true })).toHaveCount(0);
+});
+
+test("Finish after this area uses the named active area and immediate Stop stays separate", async ({ page }) => {
+  const gallery = await loadGallery(page, "cleaning", false);
+  await patchState(gallery, { currentArea: "Kitchen", lastRun: { runId: "run-area", outcome: "running",
+    roomCount: 3, completedRoomCount: 0, smartStopEnabled: true,
+    target: { kind: "area", id: "area-kitchen", name: "Kitchen" } } });
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this area", exact: true })).toBeVisible();
+  await patchState(gallery, { smartStop: { runId: "run-area", target: "Kitchen", kind: "area", phase: "finishing_area" } });
+  await expect(nowBar(gallery).getByRole("button", { name: "Stop now & dock", exact: true })).toBeVisible();
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this area", exact: true })).toHaveCount(0);
 });
