@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const python = process.env.MATIC_E2E_PYTHON ?? process.env.PYTHON ?? "python";
+const port = Number(process.env.MATIC_LIVE_PORT ?? 8123);
+const baseURL = `http://127.0.0.1:${port}`;
 const shellQuote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 
 // Matic Map in a real Home Assistant, paired to the simulated robot
@@ -14,14 +16,14 @@ export default defineConfig({
   timeout: 60_000,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
-    baseURL: "http://127.0.0.1:8123",
+    baseURL,
     trace: "off",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `${shellQuote(python)} tests/live/server.py`,
+    command: `${shellQuote(python)} tests/live/server.py --port ${port} --control-port ${port + 1}`,
     // The panel route exists once the integration has registered it.
-    url: "http://127.0.0.1:8123/matic-map",
+    url: `${baseURL}/matic-map`,
     reuseExistingServer: false,
     timeout: 180_000,
   },

@@ -237,7 +237,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "robot" });
     }, GALLERY_TAG);
     // Robot settings load the diagnostics as their row opens.
-    const diagnostics = gallery.getByRole("button", { name: /^Map diagnostics/ });
+    const diagnostics = gallery.getByRole("button", { name: /^Map details/ });
     await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
     expect(diagnosticsRequests).toHaveLength(0);
     await diagnostics.click();
@@ -286,7 +286,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   const views = {
     rooms: (gallery) => gallery.getByRole("list", { name: "Rooms to clean" }),
     draw: (gallery) => gallery.getByRole("toolbar", { name: "Draw area tools" }),
-    robot: (gallery) => gallery.getByRole("button", { name: /^Map diagnostics/ }),
+    robot: (gallery) => gallery.getByRole("button", { name: /^Map details/ }),
     history: (gallery) => gallery.getByRole("group", { name: "Mapped floors" }),
   };
   for (const [chunk, workflow, narrow] of [
@@ -312,7 +312,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: selected });
       }, [workflow, narrow]);
       // The diagnostics load as robot settings' row opens.
-      if (chunk === "diagnostics-panel") await gallery.getByRole("button", { name: /^Map diagnostics/ }).click();
+      if (chunk === "diagnostics-panel") await gallery.getByRole("button", { name: /^Map details/ }).click();
       const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
       await expect(failure).toHaveCount(1);
       await expect(failure).toBeInViewport();
@@ -5837,7 +5837,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         return command === "copy";
       };
     }, GALLERY_TAG);
-    await gallery.getByRole("button", { name: /^Map diagnostics/ }).click();
+    await gallery.getByRole("button", { name: /^Map details/ }).click();
     const copyButton = gallery.getByRole("button", { name: "Copy summary" });
     await copyButton.click();
     await expect(gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("status")).toHaveText("Copied");
