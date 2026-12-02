@@ -26,6 +26,7 @@ interface ShortcutHost {
   readonly toggleEditing: () => void;
   readonly move: (pin: HomePin, direction: -1 | 1) => Promise<void>;
   readonly run: (pin: HomePin) => void;
+  readonly open: (pin: HomePin) => void;
   readonly emit: (intent: WorkspaceIntent) => void;
 }
 
@@ -49,9 +50,6 @@ const areaShortcutAction = (state: WorkspaceState, area: SavedArea) => selectPri
 // the shortcut says what to do instead.
 const CHECK_AREA = { label: "", kind: "primary", enabled: false, id: "check-area", reason: "Can't clean this area until you check it.", reasonKey: "v4_reason_check_area" } as const;
 
-// A shortcut is one button that runs (owner, 2026-10-14): it leads with the
-// play glyph, so it reads as "starts now", unlike the cards that open a
-// screen. Changing a plan or area is the Plans space's job.
 const shortcut = (host: ShortcutHost, pin: HomePin, name: string, title: string, lines: unknown, action: PrimaryAction | null, run: string, chip: unknown, position: number, total: number) => {
   const { t, held } = host;
   const enabled = !held && action?.id === run && action.enabled;
@@ -88,8 +86,12 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, title: string,
       <button class="ms-btn ms-btn--icon" type="button" data-shortcut-kind=${pin.kind} data-shortcut-id=${pin.id} data-move-direction="down" aria-label=${t("v4_move_shortcut_down", "Move {shortcut} down", { shortcut: name })} aria-disabled=${String(atEnd)} @click=${(event: Event) => { if (!atEnd) move(event, 1); }}>${icon(iconMoveDown)}</button>
     </span>` : nothing}</div>`;
   }
-  return html`<button class="ms-row ms-row--card shortcut" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`} aria-disabled=${enabled ? nothing : "true"}
-    aria-describedby=${held ? "home-reason" : nothing} @click=${() => { if (enabled) host.run(pin); }}>${body}</button>`;
+  return html`<article class="ms-row ms-row--card shortcut">
+    <button class="shortcut-open" type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${() => host.open(pin)}>${body}</button>
+    <button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
+      aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}
+      aria-describedby=${held ? "home-reason" : nothing} @click=${() => { if (enabled) host.run(pin); }}>${t("v4_run", "Run")}</button>
+  </article>`;
 };
 
 const planShortcut = (host: ShortcutHost, pin: HomePin, plan: SavedPlan, position: number, total: number) => {

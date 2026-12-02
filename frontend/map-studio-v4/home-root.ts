@@ -4,6 +4,7 @@ import { homeRetry, liveMapFailed } from "./home-retry";
 import { homeState, readyPlans } from "./shell-presentation";
 import { canShowLiveMap, canStartMotion } from "./state";
 import { lastCleanLine, lastFinishedRun, repeatableRun } from "./last-clean";
+import { formatDateTime } from "./localize";
 
 /** What Home's root needs from the shell; later rows add to it. */
 export interface HomeRootHost {
@@ -103,6 +104,11 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
       type="button" @click=${host.loadRuns}>${t("v4_load_last_clean", "Load cleaning history")}</button>` : nothing}
     ${pending
       ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
-      : host.shortcuts(held)}
+    : host.shortcuts(held)}
+    ${state.nextSchedule ? html`<button class="ms-row ms-row--card home-schedule" type="button"
+      @click=${host.launch("runs", false)}>
+      <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Robot schedule")}</strong>
+        <small>${formatDateTime(state.nextSchedule.startsAt, host.dates)} · ${state.nextSchedule.name}</small></span>
+    </button>` : nothing}
   `;
 };

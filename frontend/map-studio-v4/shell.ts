@@ -1170,7 +1170,7 @@ export class MaticMapShellV4 extends LitElement {
 
   // The saved plans and areas this user pinned (owner, 2026-10-13), drawn by
   // the views chunk, which loads only when there is a shortcut or a failed
-  // read to show. A shortcut's tap is its screen's own primary action.
+  // read to show.
   #shortcuts(state: WorkspaceState, held: boolean) {
     const { status, pins } = state.homePins;
     const owner = state.owner && state.selection.entryId ? JSON.stringify([state.owner.userKey, state.selection.entryId]) : null;
@@ -1200,6 +1200,15 @@ export class MaticMapShellV4 extends LitElement {
         } else this.#intent({ type: "select-area", areaId: pin.id });
         this.#homeLauncher = `run:${pin.kind}:${pin.id}`;
         this.#dispatchAction(pin.kind === "plan" ? "run-plan" : "run-area");
+      },
+      open: (pin: HomePin) => {
+        if (pin.kind === "plan") this.#intent({ type: "select-plan", planId: pin.id, origin: "home" });
+        else {
+          this.#intent({ type: "select-area", areaId: pin.id });
+          this.#intent({ type: "open-workflow", workflow: "areas" });
+          return;
+        }
+        this.#intent({ type: "open-workflow", workflow: "plan" });
       },
     }) ?? nothing;
   }
