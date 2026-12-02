@@ -16,7 +16,7 @@ class MaticArchivePanelV4 extends LitElement {
     localize: { attribute: false }, dates: { attribute: false },
     detailId: { type: String }, showView: { type: Boolean },
     onAction: { attribute: false }, onImport: { attribute: false }, onExport: { attribute: false },
-    onView: { attribute: false }, onCompare: { attribute: false }, onCompareNow: { attribute: false }, onRefresh: { attribute: false },
+    onView: { attribute: false }, onCompare: { attribute: false }, onRefresh: { attribute: false },
     _selected: { state: true }, _confirmation: { state: true }, _includeKept: { state: true },
     _names: { state: true }, _filter: { state: true }, _notice: { state: true }, _otherDate: { state: true },
   };
@@ -55,7 +55,6 @@ class MaticArchivePanelV4 extends LitElement {
   onExport: (ids: readonly string[]) => void = () => {};
   onView: (id: string) => void = () => {};
   onCompare: (ids: readonly [string, string]) => void = () => {};
-  onCompareNow: (id: string) => void = () => {};
   onRefresh: () => void = () => {};
   _selected: readonly string[] = [];
   _confirmation: ArchiveConfirmation | null = null;
@@ -190,7 +189,6 @@ class MaticArchivePanelV4 extends LitElement {
       <p>${formatDateTime(row.createdAt, this.dates)}</p>
       <p class="ms-meta">${this.#t("v4_archive_read_only", "This dated map is read-only and never shows the robot’s current position.")}</p>
       <div class="toolbar">
-        <button type="button" ?disabled=${this.busy || !row.sceneUrl} @click=${() => this.onCompareNow(row.id)}>${this.#t("v4_archive_compare_now", "Compare with now")}</button>
         <label>${this.#t("v4_archive_choose_date", "Compare with date")}
           <select class="ms-select" .value=${this._otherDate} ?disabled=${this.busy || !choices.length}
             @change=${(event: Event) => { this._otherDate = (event.currentTarget as HTMLSelectElement).value; }}>
@@ -215,7 +213,7 @@ class MaticArchivePanelV4 extends LitElement {
       const row = catalog?.records.find((candidate) => candidate.id === this.detailId && candidate.retention !== "trash" && candidate.sceneUrl);
       return html`<div class="stack" aria-busy=${String(this.busy)}>
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
-        ${this._message ? html`<p role="status" aria-live="polite">${this._message}</p>` : nothing}
+        ${this.message ? html`<p role="status" aria-live="polite">${this.message}</p>` : nothing}
         ${row ? this.#detail(row) : catalog
           ? html`<p role="status">${this.#t("v4_archive_detail_missing", "This saved map is no longer available. Refresh saved maps to check again.")}</p>
             <button type="button" ?disabled=${this.busy} @click=${() => this.onRefresh()}>${this.#t("v4_archive_refresh", "Refresh")}</button>`

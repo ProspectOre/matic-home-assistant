@@ -138,11 +138,10 @@ export interface RunEntry {
   readonly plan_name: string | null;
   readonly outcome: RunOutcome;
   readonly ending: string;
-  readonly smart_stop_target?: SmartStopTarget | null;
   readonly rooms: readonly RunItem[];
   readonly areas: readonly RunItem[];
   readonly thumbnail: string | null;
-  readonly smart_stop_target?: SmartStopTarget;
+  readonly smart_stop_target?: SmartStopTarget | null;
 }
 
 export interface SmartStopTarget {

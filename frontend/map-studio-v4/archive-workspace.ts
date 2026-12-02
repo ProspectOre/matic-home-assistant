@@ -239,48 +239,6 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     });
   };
 
-  readonly #compareNow = (recordId: string): void => {
-    const key = this.#contextKey();
-    const entryId = this.state.selection.entryId;
-    if (!key || !entryId || !this.backend || this._busy || this.state.workflow !== "history") return;
-    this.#controller?.abort();
-    clearTimeout(this.#timer);
-    const controller = new AbortController();
-    this.#controller = controller;
-    this._busy = true;
-    this._error = "";
-    this._message = "";
-    void (async () => {
-      try {
-        const client = new ArchiveClient(this.backend!);
-        const { snapshot } = await client.captureCurrent(entryId, controller.signal);
-        const catalog = await client.catalog(entryId, controller.signal);
-        if (controller.signal.aborted || this.#contextKey() !== key || this.#key !== key) return;
-        const older = catalog.records.find((row) => row.id === recordId && row.retention !== "trash" && row.sceneUrl);
-        const current = catalog.records.find((row) => row.id === snapshot.id && row.retention !== "trash" && row.sceneUrl);
-        if (!older || !current) throw new Error("current-map-save-unconfirmed");
-        this._catalog = catalog;
-        this._error = "";
-        this._message = translate(this.localize, "v4_archive_current_saved", "Current map saved. Opening the comparison.");
-        this.#refreshHistoryView();
-        this.#setPair([older.id, current.id]);
-      } catch (error) {
-        if (!controller.signal.aborted && this.#contextKey() === key) {
-          const status = error && typeof error === "object" && "status" in error ? error.status : null;
-          if (status === 401 || status === 403) this.#failure(error, key);
-          else this._error = translate(this.localize, "v4_archive_current_save_failed",
-            "The current map could not be saved. The comparison has not changed. Try again when the map is ready.");
-        }
-      } finally {
-        if (this.#controller === controller) {
-          this.#controller = null;
-          this._busy = false;
-          this.#afterRequest();
-        }
-      }
-    })();
-  };
-
   protected override render() {
     const authorized = Boolean(this.#contextKey());
     if (this._pair) this.#comparison.request();
@@ -293,7 +251,6 @@ class MaticArchiveWorkspaceV4 extends LitElement {
         .onExport=${this.#export} .onView=${(id: string) => this.state.workflow === "history"
           ? this.#refreshHistoryView(id) : this.emit({ type: "set-history", historyId: id })}
         .onCompare=${(ids: readonly [string, string]) => { this.#setPair(ids); }}
-        .onCompareNow=${this.#compareNow}
         .onRefresh=${() => { this.#deniedKey = ""; this.#key = this.#contextKey(); void this.#refresh(); }}
       ></${archiveTag}>` : nothing}
       ${this._pair && authorized ? this.#comparison.status === "ready"
