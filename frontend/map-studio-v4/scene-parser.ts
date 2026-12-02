@@ -202,6 +202,7 @@ const parseTransfer = (buffer: ArrayBuffer): ParsedScene => {
       sampleStep,
       rooms,
       roomIdentityAvailable,
+      roomInventoryComplete: payload.room_inventory_complete === true && roomIdentityAvailable,
     },
     ...(tileIndex ? { tileIndex } : {}),
   };

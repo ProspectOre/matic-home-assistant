@@ -126,6 +126,9 @@ test("room comparisons require a complete closed outline with valid coordinates"
   const room = { room_id: "room_0000000000000001", name: "Room", center: [0.5, 0.5],
     boundary: [[0, 0], [1, 0], [1, 1], [0, 1]], boundary_closed: true };
   assert.equal(parsedScene({ rooms: [room] }).metadata.roomIdentityAvailable, true);
+  assert.equal(parsedScene({ rooms: [room] }).metadata.roomInventoryComplete, false);
+  assert.equal(parsedScene({ rooms: [room], room_inventory_complete: true }).metadata.roomInventoryComplete, true);
+  assert.equal(parsedScene({ rooms: [room], room_inventory_complete: "true" }).metadata.roomInventoryComplete, false);
   for (const invalid of [{ ...room, boundary_closed: false },
     { ...room, boundary: [...room.boundary, ["malformed", 0]] }]) {
     const metadata = parsedScene({ rooms: [invalid] }).metadata;

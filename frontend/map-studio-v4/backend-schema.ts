@@ -390,6 +390,7 @@ export interface SceneMetadata {
   readonly span_cells: readonly number[];
   readonly sample_step: number;
   readonly rooms: readonly SceneRoom[];
+  readonly room_inventory_complete?: boolean;
   readonly coverage?: SceneCoverage;
 }
 
