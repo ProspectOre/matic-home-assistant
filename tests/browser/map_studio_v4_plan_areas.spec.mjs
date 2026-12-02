@@ -178,6 +178,25 @@ test.describe("plan Edit with custom areas", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 
+  test("Smart Stop settings fit a 200% effective viewport", async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 800 });
+    const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
+    await page.evaluate(() => { document.documentElement.dir = "rtl"; });
+    const rows = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
+    await rows.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
+    const slider = gallery.getByRole("slider", { name: "Finish the room if it's at least 80% done", exact: true });
+    await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(slider).toBeVisible();
+    const sliderBox = await slider.boundingBox();
+    expect(sliderBox.height).toBeGreaterThanOrEqual(44);
+    await rows.getByRole("button", { name: "Settings for Entryway", exact: true }).click();
+    await expect(gallery.getByRole("switch", { name: "Smart Stop for Entryway", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("slider")).toHaveCount(0);
+    expect(axeFindings((await new AxeBuilder({ page }).include(GALLERY_TAG).analyze()).violations)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
   test("next run marks only enabled room and area entries at 400% effective viewport", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     const gallery = await loadGallery(page, { scenario: "plan-run-smart-stop", narrow: true });
