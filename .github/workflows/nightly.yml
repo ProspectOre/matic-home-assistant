@@ -33,8 +33,6 @@ jobs:
       - run: |
           npm ci
           npm run build:map-studio-v4
-      # Install the integration in every lane. Only the pytest suite needs the
-      # custom-component helper, which currently pins Home Assistant 2026.10.
       - run: |
           python -m venv .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
