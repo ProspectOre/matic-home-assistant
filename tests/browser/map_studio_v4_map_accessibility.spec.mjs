@@ -1,3 +1,4 @@
+import { textContrastRatios } from "./text-contrast.mjs";
 import {
   GALLERY_TAG,
   loadGallery,
@@ -92,10 +93,24 @@ test.describe("Accessibility", () => {
       const gallery = await load(page, "history-floors");
       const chip = chipOf(gallery);
       await expect(chip).toBeVisible();
+      if (label === "dark") {
+        const retry = gallery.getByRole("button", { name: "Retry access", exact: true });
+        await expect(retry).toBeVisible();
+        expect((await textContrastRatios(retry))[0]).toBeGreaterThanOrEqual(4.5);
+      }
       await expectNoSeriousFinding(page, { forced: label === "forced colors" });
       if (label === "forced colors") expect(await chip.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe("solid");
     });
   }
+
+  test("History archive access action keeps measured contrast at 390 in light @mobile", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    const gallery = await loadGallery(page, { scenario: "history-floors", narrow: true });
+    const retry = gallery.getByRole("button", { name: "Retry access", exact: true });
+    await expect(retry).toBeVisible();
+    expect((await textContrastRatios(retry))[0]).toBeGreaterThanOrEqual(4.5);
+    await expectNoSeriousFinding(page);
+  });
 });
 
 // The sheet detent and the status title are announced once each through

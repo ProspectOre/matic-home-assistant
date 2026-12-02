@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
@@ -16,6 +17,12 @@ const catalog = { generation: 7, capturePaused: false, capacityBlocked: false,
   records: [record(1, "automatic"), record(2, "kept"), record(3, "trash")],
   usage: { recordCount: 3, automaticCount: 1, keptCount: 1, trashCount: 1, compressedBytes: 150,
     activeCompressedBytes: 100, trashCompressedBytes: 50, reservedCount: 0, reservedBytes: 0 } };
+
+const expectColorContrast = async (page) => {
+  const { violations } = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+  expect(violations.flatMap(({ id, nodes }) => nodes.map(({ target, html, failureSummary }) =>
+    `${id}: ${target.flat().join(" >> ")} ${html} ${failureSummary}`))).toEqual([]);
+};
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/archive-component-test", (route) => route.fulfill({
@@ -140,4 +147,36 @@ test("@mobile archive controls fit a phone and keep permanent deletion reachable
   const confirm = page.getByRole("region", { name: "Permanently delete these saved maps?" });
   await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
   await expect(confirm.getByRole("button", { name: "Delete permanently", exact: true })).toBeVisible();
+});
+
+test("@mobile archive controls keep contrast across themes, access and mixed retention", async ({ page }) => {
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.evaluate((theme) => {
+      document.documentElement.style.colorScheme = theme;
+      document.body.style.backgroundColor = theme === "dark" ? "#101a20" : "#f3f6f8";
+      document.body.style.color = theme === "dark" ? "#eef4f7" : "#1f2933";
+    }, scheme);
+
+    await page.evaluate(async () => {
+      window.archive.authorized = false;
+      await window.archive.updateComplete;
+    });
+    await expectColorContrast(page);
+
+    await page.evaluate(async () => {
+      window.archive.authorized = true;
+      await window.archive.updateComplete;
+    });
+    await expectColorContrast(page);
+    await page.getByRole("checkbox", { name: "Map 1", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Map 2", exact: true }).check();
+    await expectColorContrast(page);
+    await page.getByRole("button", { name: "Move selected to Recently deleted", exact: true }).click();
+    const confirmation = page.getByRole("region", { name: "Move these saved maps to Recently deleted?" });
+    await expect(confirmation.getByRole("button", { name: "Move to Recently deleted", exact: true })).toBeDisabled();
+    await expectColorContrast(page);
+    await confirmation.getByRole("checkbox", { name: /Include 1/ }).check();
+    await expectColorContrast(page);
+  }
 });

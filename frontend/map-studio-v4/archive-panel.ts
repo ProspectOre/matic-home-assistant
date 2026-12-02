@@ -164,8 +164,8 @@ class MaticArchivePanelV4 extends LitElement {
         : unkeep ? this.#t("v4_archive_unkeep_warning", "These maps become eligible for automatic replacement when new history needs space.")
           : this.#t("v4_archive_delete_warning", "Restore is available for 24 hours. These maps continue to count against storage until permanently removed. Open views and comparisons using them will become unavailable.")}</p>
       ${kept && !unkeep ? html`<label class="check"><input type="checkbox" .checked=${this._includeKept} ?disabled=${this.busy} @change=${(event: Event) => { this._includeKept = (event.currentTarget as HTMLInputElement).checked; }}>${this.#t("v4_archive_include_kept", "Include {count} explicitly selected kept maps", { count: String(kept) })}</label>` : nothing}
-      <div class="toolbar"><button type="button" ?disabled=${this.busy} @click=${() => { this._confirmation = null; }}>${this.#t("v4_archive_cancel", "Cancel")}</button>
-      <button type="button" ?disabled=${this.busy || (kept > 0 && !unkeep && !this._includeKept)} @click=${() => this.#submitConfirmation()}>${permanent ? this.#t("v4_archive_permanent", "Delete permanently") : unkeep ? this.#t("v4_archive_unkeep", "Unkeep") : this.#t("v4_archive_delete", "Move to Recently deleted")}</button></div>
+      <div class="toolbar"><button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => { this._confirmation = null; }}>${this.#t("v4_archive_cancel", "Cancel")}</button>
+      <button class="ms-btn ms-btn--primary ms-btn--danger" type="button" ?disabled=${this.busy || (kept > 0 && !unkeep && !this._includeKept)} @click=${() => this.#submitConfirmation()}>${permanent ? this.#t("v4_archive_permanent", "Delete permanently") : unkeep ? this.#t("v4_archive_unkeep", "Unkeep") : this.#t("v4_archive_delete", "Move to Recently deleted")}</button></div>
     </section>`;
   }
 
@@ -175,12 +175,12 @@ class MaticArchivePanelV4 extends LitElement {
       <label class="check"><input type="checkbox" .checked=${this._selected.includes(row.id)} ?disabled=${this.busy} @change=${(event: Event) => this.#select(row.id, (event.currentTarget as HTMLInputElement).checked)}>${this.#label(row)}</label>
       <p class="ms-meta">${formatDateTime(row.createdAt, this.dates)} · ${row.retention === "kept" ? this.#t("v4_archive_kept", "Kept") : trash ? this.#t("v4_archive_trash", "Recently deleted") : this.#t("v4_archive_automatic", "Automatic")}${row.imported ? html` · ${this.#t("v4_archive_imported", "Imported")}` : nothing}</p>
       ${trash ? html`<p>${row.deletedUntil ? this.#t("v4_archive_restore_until", "Restore until {date}", { date: { date: row.deletedUntil } }) : this.#t("v4_archive_expiry_unknown", "Restore deadline unavailable")}</p>
-        <div class="toolbar"><button type="button" ?disabled=${this.busy} @click=${() => this.#act("restore", [row.id])}>${this.#t("v4_archive_restore", "Restore")}</button><button type="button" ?disabled=${this.busy} @click=${(event: Event) => this.#confirm("permanent_delete", [row.id], event.currentTarget)}>${this.#t("v4_archive_permanent", "Delete permanently")}</button></div>`
-        : html`<div class="name"><label>${this.#t("v4_archive_name", "Name")}<input type="text" maxlength="128" .value=${this._names[row.id] ?? row.name ?? ""} ?disabled=${this.busy} @input=${(event: Event) => { this._names = { ...this._names, [row.id]: (event.currentTarget as HTMLInputElement).value }; }}></label><button type="button" ?disabled=${this.busy || this._names[row.id] === undefined || this._names[row.id] === (row.name ?? "")} @click=${() => this.#act("rename", [row.id], this._names[row.id] ?? "")}>${this.#t("v4_archive_save_name", "Save name")}</button></div>
-        <div class="toolbar">${this.showView ? html`<button type="button" ?disabled=${this.busy || !row.sceneUrl} @click=${() => { if (this.#allowed()) this.onView(row.id); }}>${this.#t("v4_archive_view", "View")}</button>` : nothing}
-        <button type="button" ?disabled=${this.busy} @click=${(event: Event) => row.retention === "kept" ? this.#confirm("unkeep", [row.id], event.currentTarget) : this.#act("keep", [row.id])}>${row.retention === "kept" ? this.#t("v4_archive_unkeep", "Unkeep") : this.#t("v4_archive_keep", "Keep")}</button>
-        <button type="button" ?disabled=${this.busy} @click=${() => { if (this.#allowed()) this.onExport([row.id]); }}>${this.#t("v4_archive_export", "Export")}</button>
-        <button type="button" ?disabled=${this.busy} @click=${(event: Event) => this.#confirm("delete", [row.id], event.currentTarget)}>${this.#t("v4_archive_delete", "Move to Recently deleted")}</button></div>`}
+        <div class="toolbar"><button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => this.#act("restore", [row.id])}>${this.#t("v4_archive_restore", "Restore")}</button><button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${(event: Event) => this.#confirm("permanent_delete", [row.id], event.currentTarget)}>${this.#t("v4_archive_permanent", "Delete permanently")}</button></div>`
+        : html`<div class="name"><label class="ms-field">${this.#t("v4_archive_name", "Name")}<input type="text" maxlength="128" .value=${this._names[row.id] ?? row.name ?? ""} ?disabled=${this.busy} @input=${(event: Event) => { this._names = { ...this._names, [row.id]: (event.currentTarget as HTMLInputElement).value }; }}></label><button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy || this._names[row.id] === undefined || this._names[row.id] === (row.name ?? "")} @click=${() => this.#act("rename", [row.id], this._names[row.id] ?? "")}>${this.#t("v4_archive_save_name", "Save name")}</button></div>
+        <div class="toolbar">${this.showView ? html`<button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy || !row.sceneUrl} @click=${() => { if (this.#allowed()) this.onView(row.id); }}>${this.#t("v4_archive_view", "View")}</button>` : nothing}
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${(event: Event) => row.retention === "kept" ? this.#confirm("unkeep", [row.id], event.currentTarget) : this.#act("keep", [row.id])}>${row.retention === "kept" ? this.#t("v4_archive_unkeep", "Unkeep") : this.#t("v4_archive_keep", "Keep")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => { if (this.#allowed()) this.onExport([row.id]); }}>${this.#t("v4_archive_export", "Export")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${(event: Event) => this.#confirm("delete", [row.id], event.currentTarget)}>${this.#t("v4_archive_delete", "Move to Recently deleted")}</button></div>`}
     </article>`;
   }
 
@@ -192,26 +192,26 @@ class MaticArchivePanelV4 extends LitElement {
       <p>${formatDateTime(row.createdAt, this.dates)}</p>
       <p class="ms-meta">${this.#t("v4_archive_read_only", "This dated map is read-only and never shows the robot’s current position.")}</p>
       <div class="toolbar">
-        <button type="button" data-map-action="compare-now" ?disabled=${this.busy || !row.sceneUrl} @click=${() => this.onCompareNow(row.id)}>${this.#t("v4_archive_compare_now", "Compare with now")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" data-map-action="compare-now" ?disabled=${this.busy || !row.sceneUrl} @click=${() => this.onCompareNow(row.id)}>${this.#t("v4_archive_compare_now", "Compare with now")}</button>
         <label>${this.#t("v4_archive_choose_date", "Compare with date")}
           <select class="ms-select" .value=${this._otherDate} ?disabled=${this.busy || !choices.length}
             @change=${(event: Event) => { this._otherDate = (event.currentTarget as HTMLSelectElement).value; }}>
             ${choices.map((choice) => html`<option value=${choice.id}>${choice.name || formatDateTime(choice.createdAt, this.dates)} · ${formatDateTime(choice.createdAt, this.dates)}</option>`)}
           </select>
         </label>
-        <button type="button" data-map-action="compare-date" ?disabled=${this.busy || !this._otherDate || !row.sceneUrl}
+        <button class="ms-btn ms-btn--secondary" type="button" data-map-action="compare-date" ?disabled=${this.busy || !this._otherDate || !row.sceneUrl}
           @click=${() => { if (this._otherDate) this.onCompare([row.id, this._otherDate]); }}>${this.#t("v4_archive_compare_date", "Compare with…")}</button>
-        <button type="button" ?disabled=${this.busy} @click=${() => kept ? this.#confirm("unkeep", [row.id]) : this.#act("keep", [row.id])}>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => kept ? this.#confirm("unkeep", [row.id]) : this.#act("keep", [row.id])}>
           ${kept ? this.#t("v4_archive_unkeep", "Unkeep") : this.#t("v4_archive_keep", "Keep")}
         </button>
-        <button type="button" ?disabled=${this.busy} @click=${(event: Event) => this.#confirm("delete", [row.id], event.currentTarget)}>${this.#t("v4_archive_delete", "Move to Recently deleted")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${(event: Event) => this.#confirm("delete", [row.id], event.currentTarget)}>${this.#t("v4_archive_delete", "Move to Recently deleted")}</button>
       </div>
       ${choices.length ? nothing : html`<p class="ms-meta">${this.#t("v4_archive_no_compare_date", "Save another map before comparing two dates.")}</p>`}
     </section>`;
   }
 
   protected override render() {
-    if (!this.authorized) return html`<div class="stack"><p role="status">${this.#t("v4_archive_admin", "Administrator access is required to manage saved maps.")}</p><button type="button" ?disabled=${this.busy} @click=${() => { if (!this.busy) this.onRefresh(); }}>${this.#t("v4_archive_retry_access", "Retry access")}</button></div>`;
+    if (!this.authorized) return html`<div class="stack"><p role="status">${this.#t("v4_archive_admin", "Administrator access is required to manage saved maps.")}</p><button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => { if (!this.busy) this.onRefresh(); }}>${this.#t("v4_archive_retry_access", "Retry access")}</button></div>`;
     const catalog = this.catalog;
     if (this.detailId) {
       const row = catalog?.records.find((candidate) => candidate.id === this.detailId && candidate.retention !== "trash" && candidate.sceneUrl);
@@ -220,7 +220,7 @@ class MaticArchivePanelV4 extends LitElement {
         ${this.message ? html`<p role="status" aria-live="polite">${this.message}</p>` : nothing}
         ${row ? this.#detail(row) : catalog
           ? html`<p role="status">${this.#t("v4_archive_detail_missing", "This saved map is no longer available. Refresh saved maps to check again.")}</p>
-            <button type="button" ?disabled=${this.busy} @click=${() => this.onRefresh()}>${this.#t("v4_archive_refresh", "Refresh")}</button>`
+            <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => this.onRefresh()}>${this.#t("v4_archive_refresh", "Refresh")}</button>`
           : html`<p role="status">${this.#t("v4_archive_loading", "Saved-map information is not available yet. Refresh to try again.")}</p>`}
         ${this.#confirmation()}
       </div>`;
@@ -235,8 +235,8 @@ class MaticArchivePanelV4 extends LitElement {
       <p class="ms-meta">${this.#t("v4_archive_local_only", "Saved maps are local history. These controls do not change the robot’s working map, plans, areas, run records or camera photos.")}</p>
       ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
       <p role="status" aria-live="polite">${this.busy ? this.#t("v4_archive_pending", "Waiting for saved-map confirmation…") : this._notice || this.message}</p>
-      <div class="toolbar"><button type="button" ?disabled=${this.busy} @click=${() => { if (!this.busy) this.onRefresh(); }}>${this.#t("v4_archive_refresh", "Refresh")}</button>
-      ${catalog ? html`<button type="button" ?disabled=${this.busy} @click=${() => this.#act(catalog.capturePaused ? "resume_capture" : "pause_capture", [])}>${catalog.capturePaused ? this.#t("v4_archive_resume", "Resume automatic history") : this.#t("v4_archive_pause", "Pause automatic history")}</button>` : nothing}</div>
+      <div class="toolbar"><button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => { if (!this.busy) this.onRefresh(); }}>${this.#t("v4_archive_refresh", "Refresh")}</button>
+      ${catalog ? html`<button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => this.#act(catalog.capturePaused ? "resume_capture" : "pause_capture", [])}>${catalog.capturePaused ? this.#t("v4_archive_resume", "Resume automatic history") : this.#t("v4_archive_pause", "Pause automatic history")}</button>` : nothing}</div>
       ${catalog ? html`<section class="summary stack">
         <p>${this.#t("v4_archive_quota", "{count} of 12 saved maps · {size} of 48 MiB", { count: String(catalog.usage.recordCount), size: this.#size(catalog.usage.compressedBytes) })}</p>
         <progress aria-label=${this.#t("v4_archive_map_count", "Saved map count")} max="12" .value=${catalog.usage.recordCount}></progress>
@@ -247,14 +247,14 @@ class MaticArchivePanelV4 extends LitElement {
         <p class="ms-meta">${this.#t("v4_archive_entry_quota", "The limit is shared across this robot’s floors. Recently deleted maps stay in the count until permanently removed.")}</p>
         ${catalog.usage.reservedCount || catalog.usage.reservedBytes ? html`<p>${this.#t("v4_archive_reserved", "Capture reservation: {count} slots, {size} MiB", { count: String(catalog.usage.reservedCount), size: this.#size(catalog.usage.reservedBytes) })}</p>` : nothing}
       </section>
-      <label>${this.#t("v4_archive_show", "Show")} <select .value=${this._filter} ?disabled=${this.busy} @change=${(event: Event) => { this._filter = (event.currentTarget as HTMLSelectElement).value; this._selected = []; this._confirmation = null; }}><option value="active">${this.#t("v4_archive_active", "Active saved maps")}</option><option value="kept">${this.#t("v4_archive_kept", "Kept")}</option><option value="trash">${this.#t("v4_archive_trash", "Recently deleted")}</option></select></label>
+      <label>${this.#t("v4_archive_show", "Show")} <select class="ms-select" .value=${this._filter} ?disabled=${this.busy} @change=${(event: Event) => { this._filter = (event.currentTarget as HTMLSelectElement).value; this._selected = []; this._confirmation = null; }}><option value="active">${this.#t("v4_archive_active", "Active saved maps")}</option><option value="kept">${this.#t("v4_archive_kept", "Kept")}</option><option value="trash">${this.#t("v4_archive_trash", "Recently deleted")}</option></select></label>
       <div class="toolbar">
-        <button type="button" ?disabled=${this.busy || automatic.length === 0 || this._filter !== "active"} @click=${() => { this._selected = automatic.map((row) => row.id); }}>${this.#t("v4_archive_select_automatic", "Select all automatic maps")}</button>
-        <button type="button" ?disabled=${this.busy || selected.length === 0} @click=${() => { this._selected = []; }}>${this.#t("v4_archive_clear_selection", "Clear selection")}</button>
-        <button type="button" ?disabled=${this.busy || active.length !== selected.length || active.length === 0} @click=${() => { if (this.#allowed()) this.onExport(active.map((row) => row.id)); }}>${this.#t("v4_archive_export_selected", "Export selected")}</button>
-        <button type="button" ?disabled=${this.busy || active.length !== 2 || selected.length !== 2} @click=${() => { if (this.#allowed() && active[0] && active[1]) this.onCompare([active[0].id, active[1].id]); }}>${this.#t("v4_archive_compare_selected", "Compare selected")}</button>
-        <button type="button" ?disabled=${this.busy || active.length !== selected.length || active.length === 0} @click=${(event: Event) => this.#confirm("delete", active.map((row) => row.id), event.currentTarget)}>${this.#t("v4_archive_delete_selected", "Move selected to Recently deleted")}</button>
-        <button type="button" ?disabled=${this.busy || trash.length === 0} @click=${(event: Event) => this.#confirm("permanent_delete", trash.map((row) => row.id), event.currentTarget)}>${this.#t("v4_archive_empty_trash", "Empty recently deleted")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy || automatic.length === 0 || this._filter !== "active"} @click=${() => { this._selected = automatic.map((row) => row.id); }}>${this.#t("v4_archive_select_automatic", "Select all automatic maps")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy || selected.length === 0} @click=${() => { this._selected = []; }}>${this.#t("v4_archive_clear_selection", "Clear selection")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy || active.length !== selected.length || active.length === 0} @click=${() => { if (this.#allowed()) this.onExport(active.map((row) => row.id)); }}>${this.#t("v4_archive_export_selected", "Export selected")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy || active.length !== 2 || selected.length !== 2} @click=${() => { if (this.#allowed() && active[0] && active[1]) this.onCompare([active[0].id, active[1].id]); }}>${this.#t("v4_archive_compare_selected", "Compare selected")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy || active.length !== selected.length || active.length === 0} @click=${(event: Event) => this.#confirm("delete", active.map((row) => row.id), event.currentTarget)}>${this.#t("v4_archive_delete_selected", "Move selected to Recently deleted")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy || trash.length === 0} @click=${(event: Event) => this.#confirm("permanent_delete", trash.map((row) => row.id), event.currentTarget)}>${this.#t("v4_archive_empty_trash", "Empty recently deleted")}</button>
       </div>
       ${this.#confirmation()}
       <div class="records">${rows.length ? rows.map((row) => this.#row(row)) : html`<p>${this.#t("v4_archive_empty", "No saved maps in this view.")}</p>`}</div>
