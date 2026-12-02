@@ -21,11 +21,13 @@ from .plan_model import (
     RunProvenance,
     bounded_stop_threshold,
     has_frozen_stop_policy,
+    managed_stop_policy,
     normalize_run_provenance,
     plan_legs,
     stored_count,
 )
 from .plan_schema import RunTarget
+from .run_stop_policy import ManagedStopPolicy
 
 
 def _text(record: Mapping[str, Any], key: str) -> str | None:
@@ -44,14 +46,30 @@ def _ids(record: Mapping[str, Any], key: str) -> frozenset[str]:
     return frozenset(_texts(record, key) or ())
 
 
-def _stop_policy(record: Mapping[str, Any]) -> tuple[bool, int] | None:
+def _stop_policy(record: Mapping[str, Any]) -> ManagedStopPolicy | None:
     """Return the stop policy a run froze into this record, if it did."""
-    if not has_frozen_stop_policy(record):
-        return None
-    return (
-        record["finish_current_room"],
-        bounded_stop_threshold(record["finish_current_room_threshold"]),
-    )
+    if "smart_stop_entries" in record:
+        entries = record["smart_stop_entries"]
+        if not isinstance(entries, Mapping):
+            return ManagedStopPolicy()
+        rooms = entries.get("rooms")
+        return ManagedStopPolicy(
+            tuple(
+                sorted(
+                    (room_id, threshold)
+                    for room_id, threshold in rooms.items()
+                    if isinstance(room_id, str)
+                    and type(threshold) is int
+                    and 0 <= threshold <= 100
+                )
+            )
+            if isinstance(rooms, Mapping)
+            else (),
+            _ids(entries, "areas"),
+        )
+    if has_frozen_stop_policy(record):
+        return ManagedStopPolicy(legacy=managed_stop_policy(record))
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +90,7 @@ class ActivePlan:
     # Seconds cleaned before the open segment: a finite, nonnegative number.
     elapsed_seconds: int | float
     segment_started: str | None
-    stop_policy: tuple[bool, int] | None
+    stop_policy: ManagedStopPolicy | None
     # The room, else the custom area; the one rule for both.
     target: RunTarget
     _stored: Mapping[str, Any] = field(repr=False, compare=False)
@@ -145,7 +163,7 @@ class RecoveryCheckpoint:
     coverage_evidence: Any
     finish_current_room: bool | None
     finish_current_room_threshold: int | None
-    stop_policy: tuple[bool, int] | None
+    stop_policy: ManagedStopPolicy | None
     completed_room_ids: frozenset[str]
     settled_room_ids: frozenset[str]
     # A first-room mission ended before UPDATE sent the remaining rooms.
@@ -221,6 +239,22 @@ class RecoveryCheckpoint:
             _stored=MappingProxyType(record),
         )
 
+    def restored_stop_policy(self, plan: Mapping[str, Any]) -> ManagedStopPolicy:
+        """Older checkpoints can lack either scalar and predate entry exceptions."""
+        if self.stop_policy is not None:
+            return self.stop_policy
+        enabled, threshold = managed_stop_policy(plan)
+        return ManagedStopPolicy(
+            legacy=(
+                enabled
+                if self.finish_current_room is None
+                else self.finish_current_room,
+                threshold
+                if self.finish_current_room_threshold is None
+                else bounded_stop_threshold(self.finish_current_room_threshold),
+            )
+        )
+
     def cleaning_rooms(self) -> list[CleaningRoom]:
         """Return the run's rooms; raises when the stored rooms are malformed."""
         if self.rooms is None:
@@ -282,7 +316,7 @@ class LastRun:
     room_count: int
     completed_room_count: int
     skipped_room_ids: frozenset[str]
-    stop_policy: tuple[bool, int] | None
+    stop_policy: ManagedStopPolicy | None
     checkpoint: RecoveryCheckpoint | None
     _stored: Mapping[str, Any] = field(repr=False, compare=False)
 

@@ -9,6 +9,7 @@ from collections.abc import (
     Callable,
     Coroutine,
     Iterator,
+    Mapping,
 )
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
@@ -27,10 +28,12 @@ from .plan_model import (
     PlanStopDecision,
     managed_stop_policy,
 )
+from .plan_records import ActivePlan
 from .plan_repository import (
     PlanRepository,
 )
 from .plan_schema import SmartStopPhase
+from .run_stop_policy import ManagedStopPolicy
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -809,6 +812,30 @@ class RunControl:
             return "verifying_completion"
         return "finishing_room" if active.target["kind"] == "room" else "finishing_area"
 
+    def active_smart_stop(
+        self, serial_number: str, active: ActivePlan
+    ) -> tuple[bool, int | None]:
+        """The admitted entry policy used by both Stop and the live queue."""
+        policy = active.stop_policy
+        if policy is None:
+            run = self.repository.last_run(serial_number)
+            if run and run.run_id == active.run_id:
+                policy = run.stop_policy or (
+                    run.checkpoint.stop_policy if run.checkpoint else None
+                )
+        if policy is None:
+            # Runs predating frozen policies can only recover their saved plan's rule.
+            plan = (
+                self.repository.robot(serial_number)["plans"].get(active.plan_id) or {}
+            )
+            policy = (
+                ManagedStopPolicy.from_plan(plan)
+                if isinstance(plan, Mapping)
+                and (plan.get("rooms") or plan.get("entries"))
+                else ManagedStopPolicy(legacy=managed_stop_policy(plan))
+            )
+        return policy.for_target(active.target)
+
     @callback
     def prepare_run(self, serial_number: str) -> asyncio.Event:
         """Clear and return the cancellation signal for a new managed run."""
@@ -886,32 +913,21 @@ class RunControl:
             return PlanStopDecision("immediate")
         if self.finish_room_event(serial_number).is_set():
             return PlanStopDecision("after_room")
-        robot = self.repository.robot(serial_number)
-        last_run = self.repository.last_run(serial_number)
-        checkpoint = (
-            last_run.checkpoint
-            if last_run is not None and last_run.run_id == active.run_id
-            else None
-        )
-        finish_current_room, threshold = (
-            active.stop_policy
-            or (checkpoint.stop_policy if checkpoint is not None else None)
-            or managed_stop_policy(robot["plans"].get(active.plan_id, {}))
-        )
-        if not finish_current_room:
+        enabled, threshold = self.active_smart_stop(serial_number, active)
+        if not enabled:
             fence_new_motion()
             self.cancel(serial_number)
             actor.cancellation_reason = actor.cancellation_reason or "managed_stop"
             return PlanStopDecision("immediate")
-        if active.room_id is None:
+        if threshold is None:
             # A custom area has no duration history to estimate progress from,
             # so finishing the current entry means finishing the area.
             self.cancellation_event(serial_number).clear()
             self.finish_room_event(serial_number).set()
-            return PlanStopDecision("after_room", None, threshold)
-        progress = plan_timing.room_timing(robot, active, dt_util.utcnow())[
-            "estimated_percent"
-        ]
+            return PlanStopDecision("after_room", target=active.target)
+        progress = plan_timing.room_timing(
+            self.repository.robot(serial_number), active, dt_util.utcnow()
+        )["estimated_percent"]
         if progress is not None and progress < threshold:
             fence_new_motion()
             self.cancel(serial_number)
@@ -920,7 +936,7 @@ class RunControl:
 
         self.cancellation_event(serial_number).clear()
         self.finish_room_event(serial_number).set()
-        return PlanStopDecision("after_room", progress, threshold)
+        return PlanStopDecision("after_room", progress, threshold, target=active.target)
 
     async def async_persist_reconciliation_removal(
         self, serial_number: str, removed: bool
