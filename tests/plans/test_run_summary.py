@@ -15,12 +15,16 @@ async def test_summary_follows_a_running_run_through_smart_stop(hass, recovery_s
         "target": {"kind": "room", "id": "kitchen", "name": "Kitchen"},
         "smart_stop_phase": None,
     }
-    assert _summary(manager) == running
+    assert _summary(manager) == {**running, "smart_stop_enabled": False}
 
     await manager.recovery.async_checkpoint_stop_intent(
         "serial", "after_room", run_id="run"
     )
-    assert _summary(manager) == {**running, "smart_stop_phase": "finishing_room"}
+    assert _summary(manager) == {
+        **running,
+        "smart_stop_enabled": False,
+        "smart_stop_phase": "finishing_room",
+    }
 
     await manager.ledger.async_mark_completed(
         "serial", "plan", room, duration_seconds=30

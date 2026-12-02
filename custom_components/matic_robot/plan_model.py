@@ -771,63 +771,6 @@ def managed_stop_policy(value: object) -> tuple[bool, int]:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class ManagedStopPolicy:
-    """A run's immutable room thresholds and enabled custom areas.
-
-    An omitted target has Smart Stop off. Runs saved by older releases used
-    the same pair for every target and must keep that behavior after restart.
-    """
-
-    rooms: tuple[tuple[str, int], ...] = ()
-    areas: frozenset[str] = frozenset()
-    legacy: tuple[bool, int] | None = None
-
-    @classmethod
-    def from_plan(cls, plan: Mapping[str, Any]) -> ManagedStopPolicy:
-        settings = normalize_plan_smart_stop(plan)
-        return cls(
-            tuple(
-                sorted(
-                    (room["room_id"], room["smart_stop_threshold"])
-                    for room in settings.get("rooms", [])
-                    if room.get("smart_stop") is True
-                )
-            ),
-            frozenset(
-                entry["area_id"]
-                for entry in settings.get("entries", [])
-                if entry.get("kind") == "area" and entry.get("smart_stop") is True
-            ),
-        )
-
-    def for_target(self, target: RunTarget) -> tuple[bool, int | None]:
-        """Areas do not expose a progress estimate."""
-        if self.legacy is not None:
-            enabled, threshold = self.legacy
-            return enabled, threshold if target["kind"] == "room" else None
-        if target["kind"] == "area":
-            return target["id"] in self.areas, None
-        for room_id, threshold in self.rooms:
-            if room_id == target["id"]:
-                return True, threshold
-        return False, None
-
-    def stored(self) -> dict[str, Any]:
-        if self.legacy is not None:
-            enabled, threshold = self.legacy
-            return {
-                "finish_current_room": enabled,
-                "finish_current_room_threshold": threshold,
-            }
-        return {
-            "smart_stop_entries": {
-                "rooms": dict(self.rooms),
-                "areas": sorted(self.areas),
-            }
-        }
-
-
 def has_frozen_stop_policy(value: object) -> bool:
     """Whether a stored run record carries the stop policy its run froze."""
     return (

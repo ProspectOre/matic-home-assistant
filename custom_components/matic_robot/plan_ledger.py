@@ -71,6 +71,7 @@ from .run_history import (
     update_run_history,
 )
 from .run_machine import CheckpointWrite, count_room
+from .run_stop_policy import ManagedStopPolicy
 from .verified_completion import (
     VerifiedCompletion,
     global_room,
@@ -467,6 +468,7 @@ class PlanLedger:
         trigger: str,
         service: str,
         provenance: str | None = None,
+        stop_policy: ManagedStopPolicy | None = None,
         finish_current_room: bool | None = None,
         finish_current_room_threshold: int | None = None,
         held_rooms: Sequence[Mapping[str, str]] = (),
@@ -476,15 +478,26 @@ class PlanLedger:
         async def commit(_lease: MetadataLockLease) -> None:
             async with self.repository.commit(serial_number) as robot:
                 safe_provenance = normalize_run_provenance(provenance or trigger)
-                stop_enabled, stop_threshold = managed_stop_policy(
-                    robot["plans"].get(plan_id, {})
-                )
-                if finish_current_room is not None:
-                    stop_enabled = finish_current_room
-                if finish_current_room_threshold is not None:
-                    stop_threshold = bounded_stop_threshold(
-                        finish_current_room_threshold
+                plan = robot["plans"].get(plan_id, {})
+                policy = stop_policy
+                if policy is None and (
+                    finish_current_room is not None
+                    or finish_current_room_threshold is not None
+                ):
+                    # Older callers supplied the run's frozen settings separately.
+                    enabled, threshold = managed_stop_policy(plan)
+                    policy = ManagedStopPolicy(
+                        legacy=(
+                            enabled
+                            if finish_current_room is None
+                            else finish_current_room,
+                            threshold
+                            if finish_current_room_threshold is None
+                            else bounded_stop_threshold(finish_current_room_threshold),
+                        )
                     )
+                if policy is None:
+                    policy = ManagedStopPolicy.from_plan(plan)
                 robot["last_run"] = {
                     "run_id": run_id,
                     "plan_id": plan_id,
@@ -498,8 +511,7 @@ class PlanLedger:
                     "service": service[:128],
                     "room_count": max(0, room_count),
                     "completed_room_count": 0,
-                    "finish_current_room": stop_enabled,
-                    "finish_current_room_threshold": stop_threshold,
+                    **policy.stored(),
                 }
                 if held_rooms:
                     robot["last_run"]["held_rooms"] = [
@@ -819,12 +831,7 @@ class PlanLedger:
                 else None
             )
             if stop_policy is not None:
-                robot["active_plan"].update(
-                    {
-                        "finish_current_room": stop_policy[0],
-                        "finish_current_room_threshold": stop_policy[1],
-                    }
-                )
+                robot["active_plan"].update(stop_policy.stored())
             if run_id is not None:
                 robot["active_plan"]["run_id"] = run_id
                 if checkpoint is not None:
@@ -875,12 +882,7 @@ class PlanLedger:
                 "run_id": run_id,
             }
             if run.stop_policy is not None:
-                robot["active_plan"].update(
-                    {
-                        "finish_current_room": run.stop_policy[0],
-                        "finish_current_room_threshold": run.stop_policy[1],
-                    }
-                )
+                robot["active_plan"].update(run.stop_policy.stored())
             return True
 
         await self.repository.async_mutate_and_save(serial_number, mutate)
