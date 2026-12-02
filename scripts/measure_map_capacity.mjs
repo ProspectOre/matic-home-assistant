@@ -7,6 +7,7 @@ import { cpus, platform, arch } from 'node:os';
 import { resolve, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { verifySourceStamp } from './source_stamp.mjs';
 
 const { values } = parseArgs({ options: {
   checkout: { type: 'string', default: '.' }, points: { type: 'string', default: '1200000' },
@@ -35,6 +36,7 @@ for (const [path, content] of [...files].sort(([a], [b]) => a.localeCompare(b)))
 const bundleHash = hash.digest('hex');
 const harnessHash = createHash('sha256').update(await readFile(import.meta.filename)).digest('hex');
 const stamp = JSON.parse(await readFile(join(root, 'tests/browser/.generated/map-studio-v4-review/source-stamp.json'), 'utf8'));
+await verifySourceStamp(root, stamp);
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname.slice(1);
   response.setHeader('Cache-Control', 'no-store');

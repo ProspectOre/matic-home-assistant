@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { build } from "esbuild";
 import { chromium } from "@playwright/test";
-import { hashSources } from "./source_stamp.mjs";
+import { verifySourceStamp } from "./source_stamp.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const productionPath = "custom_components/matic_robot/map_studio_v4";
@@ -76,10 +76,7 @@ const hashBundle = async (directory) => {
 const production = await hashBundle(join(checkout, productionPath));
 const review = await hashBundle(join(checkout, reviewPath));
 const stamp = JSON.parse(await readFile(join(checkout, reviewPath, "source-stamp.json"), "utf8"));
-const computedSourceHash = await hashSources(checkout, stamp.inputs);
-if (computedSourceHash !== stamp.sourceHash) {
-  throw new Error(`Review source stamp mismatch: expected ${stamp.sourceHash}, computed ${computedSourceHash}`);
-}
+const computedSourceHash = await verifySourceStamp(checkout, stamp);
 for (const required of ["frontend/map-studio-v4/scene-parser.ts", "frontend/map-studio-v4/surface-geometry.ts"]) {
   if (!stamp.inputs.includes(required)) throw new Error(`Review source stamp omits ${required}`);
 }

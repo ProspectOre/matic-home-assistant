@@ -19,3 +19,12 @@ export async function hashSources(root, inputs) {
   }
   return hash.digest("hex");
 }
+
+/** Refuse to measure a bundle built from a different checkout or revision. */
+export async function verifySourceStamp(root, stamp) {
+  const actual = await hashSources(root, stamp.inputs);
+  if (actual !== stamp.sourceHash) {
+    throw new Error(`Review source stamp mismatch: expected ${stamp.sourceHash}, computed ${actual}`);
+  }
+  return actual;
+}
