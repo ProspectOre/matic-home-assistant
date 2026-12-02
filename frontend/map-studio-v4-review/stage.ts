@@ -60,6 +60,18 @@ const cellSettings = (id: string): string[] | null => {
 
 const KNOWN_KEYS = ["cell", "steps", "step", "w", "h", "theme", "dir", "lang", "contrast", "motion", "input", "readout"];
 
+const queryDeep = <T extends Element>(root: ParentNode, selector: string): T | null => {
+  const match = root.querySelector<T>(selector);
+  if (match) return match;
+  for (const element of root.querySelectorAll("*")) {
+    if (element.shadowRoot) {
+      const nested = queryDeep<T>(element.shadowRoot, selector);
+      if (nested) return nested;
+    }
+  }
+  return null;
+};
+
 /** Reads a stage hash; anything it can't use is reported in `errors`, never guessed. */
 export const parseStageHash = (hash: string): StageParams => {
   const params = new URLSearchParams(hash.replace(/^#/u, ""));
@@ -207,6 +219,20 @@ export async function mountStageFrame(doc: Document): Promise<void> {
       await shell.updateComplete;
       shell.followLink({ room: "room-a" });
     }
+  }
+  if (current.scenario === "history-comparison") {
+    let compareButton: HTMLButtonElement | null = null;
+    for (let attempt = 0; attempt < 100 && !compareButton; attempt += 1) {
+      compareButton = queryDeep<HTMLButtonElement>(doc, 'button[data-map-action="compare-date"]');
+      if (!compareButton) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    if (compareButton) {
+      compareButton.click();
+      for (let attempt = 0; attempt < 100 && !queryDeep(doc, "matic-map-comparison-v4"); attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      if (!queryDeep(doc, "matic-map-comparison-v4")) root.dataset["stageError"] = "The saved-map comparison did not open.";
+    } else root.dataset["stageError"] = "The saved-map detail did not offer date comparison.";
   }
   if (current.dialog) {
     const patch: Partial<WorkspaceState> = current.dialog === "confirmResetCadence"

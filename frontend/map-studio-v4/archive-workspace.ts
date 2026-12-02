@@ -253,7 +253,15 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     void (async () => {
       try {
         const client = new ArchiveClient(this.backend!);
-        const { snapshot } = await client.captureCurrent(entryId, controller.signal);
+        const { snapshot, created } = await client.captureCurrent(entryId, controller.signal);
+        if (controller.signal.aborted || this.#contextKey() !== key || this.#key !== key) return;
+        if (!created && snapshot.id === recordId) {
+          this._message = translate(this.localize, "v4_archive_current_unchanged",
+            "This saved map already matches the current map (saved {date}); the comparison was not changed.",
+            { date: { date: snapshot.createdAt } }, this.dates);
+          this.#refreshHistoryView();
+          return;
+        }
         const catalog = await client.catalog(entryId, controller.signal);
         if (controller.signal.aborted || this.#contextKey() !== key || this.#key !== key) return;
         const older = catalog.records.find((row) => row.id === recordId && row.retention !== "trash" && row.sceneUrl);

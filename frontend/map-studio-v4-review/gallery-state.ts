@@ -28,6 +28,7 @@ import {
   syntheticScene,
   syntheticTrail,
 } from "./synthetic-fixtures";
+import { activityFixtureHistory } from "./activity-fixtures";
 import type { GalleryScenario } from "./gallery-scenarios";
 
 const verified = (): WorkspaceState => ({
@@ -371,6 +372,50 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
           } },
         },
         selection: { ...state.selection, floorId: "saved-1", historyId: "saved-two" },
+      };
+    case "history-detail":
+    case "history-comparison": {
+      const history = activityFixtureHistory();
+      const floor = requireFixture(history.floors[0], "activity history floor");
+      return {
+        ...state,
+        owner: { userKey: "walkthrough-owner", entryKey: "synthetic-entry" },
+        workflow: "history",
+        dataMode: "history",
+        floor: { ...state.floor, displayName: "Home", readOnly: true },
+        resources: { ...state.resources, history: { status: "ready", value: history, problem: null } },
+        selection: { ...state.selection, entryId: "synthetic-entry", floorId: floor.id, historyId: floor.snapshots[1]?.id ?? null },
+      };
+    }
+    case "activity-empty":
+    case "activity-access":
+      return {
+        ...state,
+        owner: { userKey: "walkthrough-owner", entryKey: "synthetic-entry" },
+        workflow: "runs",
+        ...(scenario === "activity-empty" ? {
+          resources: { ...state.resources,
+            runs: { status: "ready" as const, value: { ...syntheticRuns(), runs: [] }, problem: null },
+            history: { status: "ready" as const, value: { entryId: "synthetic-entry", liveAvailable: true, floors: [] }, problem: null },
+          },
+        } : {}),
+        ...(scenario === "activity-access" ? { host: { ...state.host, administrator: false } } : {}),
+      };
+    case "photos":
+    case "photos-empty":
+    case "photos-access":
+      return {
+        ...state,
+        owner: { userKey: "walkthrough-owner", entryKey: "synthetic-entry" },
+        workflow: "photos",
+        ...(scenario === "photos-access" ? { host: { ...state.host, administrator: false } } : {}),
+      };
+    case "robot-storage":
+    case "robot-map-details":
+      return {
+        ...state,
+        owner: { userKey: "walkthrough-owner", entryKey: "synthetic-entry" },
+        workflow: "robot",
       };
     case "transition":
       return {

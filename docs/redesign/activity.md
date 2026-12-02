@@ -25,7 +25,7 @@ Yesterday
 | --- | --- | --- | --- | --- |
 | Clean | Plan name, or the rooms | Rooms done of total, duration; the ending only when it wasn't a normal finish | Run detail | panel (run history) |
 | Photo tour or photo | Album name, count | Up to three thumbnails | The album | panel (photo gallery) |
-| Map change | "Map updated" | Rooms whose cells changed, when comparison can tell | Saved map | panel for the item; **backend** for the room-level change summary |
+| Map change | "Map updated" | Rooms whose cells changed, when both maps contain verified coverage and stable room identity; otherwise the difference stays unknown | Saved map | panel |
 
 Clean items started in the Matic app or by a Matic app schedule are shown the
 same way, with "Started in the Matic app" in the detail.
@@ -64,7 +64,7 @@ A saved map opens dated and read-only, with no robot. Its actions:
 - **Compare with now** asks Home Assistant to save the current floor before opening the comparison.
   Administrators can do this with automatic saving paused. Activity shows the saved map’s actual date. An identical map keeps its original
   date. If the selected map already matches, Activity says so. If saving fails, the existing comparison stays open.
-- **Compare with…** opens another saved date. Both maps share a camera and a reveal slider.
+- **Compare with…** opens another saved date. Both dates are shown. Both maps share a camera and a reveal slider.
   Room changes use the robot’s stable room IDs and the cells observed in both maps.
   An incomplete outline, an unverified floor match or missing survey coverage leaves the result **Unknown**.
 - **Keep** (protects it from automatic removal) and **Delete** (to Recently

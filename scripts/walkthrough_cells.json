@@ -33,8 +33,8 @@
     {
       "id": "R06",
       "journey": "Saved maps",
-      "steps": ["history", "history-floors"],
-      "check": "Saved maps, from Activity, are dated, show no robot and never start anything; leaving one returns the live map"
+      "steps": ["history", "history-floors", "history-detail", "history-comparison"],
+      "check": "Activity opens dated, read-only saved maps; Compare with a selected date keeps both dates visible and leaves the historical map unchanged. Exiting returns to live Home."
     },
     {
       "id": "R07",
@@ -81,14 +81,20 @@
     {
       "id": "R14",
       "journey": "Home, Plans, Activity and robot settings",
-      "steps": ["ready", "plans", "plans-empty", "runs", "runs-empty", "robot", "robot-from-plans", "robot-robots", "robot-unavailable"],
-      "check": "Each tab opens its space's root; Plans ends with Custom areas even with no plans; robot settings open from the robot's name, keep the tab they came from and name it in Back; the Robot choice shows only with a second robot or when the selected one is gone, which also hides the tabs"
+      "steps": ["ready", "plans", "plans-empty", "runs", "runs-empty", "activity-empty", "activity-access", "robot", "robot-from-plans", "robot-robots", "robot-unavailable", "robot-storage", "robot-map-details"],
+      "check": "Tabs open their own roots, including truthful empty and access states. Plans ends with Custom areas. Robot settings preserve the source tab in Back, and show a Robot choice only when needed."
     },
     {
       "id": "R15",
       "journey": "Live room queue",
       "steps": ["cleaning-live-queue"],
       "check": "The active room and waiting rooms follow the confirmed robot queue; settings are shown per room; adding a room asks for its cleaning mode and coverage; Finish after this room appears only when the active named target has Smart Stop enabled"
+    },
+    {
+      "id": "R16",
+      "journey": "Activity Photos",
+      "steps": ["photos", "photos-empty", "photos-access"],
+      "check": "Photos remain separate from run history, group by tour and retain room, star and time captions. Empty, access-denied and retry states keep the data private and preserve the current view."
     }
   ],
   "columns": [
