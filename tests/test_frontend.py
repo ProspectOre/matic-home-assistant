@@ -417,7 +417,7 @@ def test_one_screen_reader_only_class_ships_in_base() -> None:
         "panel.ts",
         "map-canvas.ts",
         "icons.ts",
-        "shelf-row.ts",
+        "home-root.ts",
         "shared-primitives.ts",
     ):
         assert "clip-path: inset(50%)" not in sources[name], name
@@ -562,19 +562,19 @@ def test_tabular_numbers_are_one_shared_control_style() -> None:
 
 
 def test_the_shell_root_renders_one_dialog() -> None:
-    """shell.ts finds its modal with querySelector("dialog"), so its root holds one.
-
-    Lazy views return templates that render into the shell's root, so every
-    module counts except the photo gallery, whose viewer dialog is in its own
-    shadow root.
-    """
+    """The shell and each isolated viewer manage one native modal in their own root."""
+    sources = _studio_sources()
+    isolated = {"photo-gallery.ts", "rooms-view.ts"}
     sites = {
         name: len(re.findall(r"<dialog\b", text))
-        for name, text in _studio_sources().items()
-        if name != "photo-gallery.ts" and "<dialog" in text
+        for name, text in sources.items()
+        if "<dialog" in text
     }
-    assert sites == {"shell.ts": 1}
-    assert 'querySelector("dialog")' in _studio_sources()["shell.ts"]
+    assert sites == dict.fromkeys({"shell.ts", *isolated}, 1)
+    for name in isolated:
+        assert "extends LitElement" in sources[name]
+        assert "createRenderRoot(" not in sources[name]
+    assert 'this.renderRoot.querySelector("dialog")' in sources["shell.ts"]
 
 
 def test_toast_has_one_placement_rule() -> None:
@@ -790,7 +790,7 @@ def test_rooms_view_ships_in_the_home_chunk() -> None:
     # The tag itself is in element-tags.ts, which startup already holds; the
     # view's copy only ships with the Home space.
     assert "matic-map-rooms-v4" in startup
-    for marker in ("Different per room", "Use room schedules"):
+    for marker in ("v4_set_per_room", "v4_include_due_schedule"):
         assert marker not in startup
         assert marker in home
         assert marker not in _space_static_source("activity-space")

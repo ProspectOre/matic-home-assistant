@@ -54,8 +54,8 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   console.log(`\n--- K2 rooms open/close @${w}x${h}`);
   await openScenario(page, "ready", { width: w, height: h });
   await inject(page);
-  const t = await tabTo((a) => /Clean rooms/.test(a.name));
-  log(`K2a Tab reaches "Clean rooms" launcher @${w}`, t.ok, `after ${t.steps} Tab presses -> ${fmt(t.a)}`);
+  const t = await tabTo((a) => /Choose rooms/.test(a.name));
+  log(`K2a Tab reaches "Choose rooms" launcher @${w}`, t.ok, `after ${t.steps} Tab presses -> ${fmt(t.a)}`);
   await page.keyboard.press("Enter");
   await settleAll();
   let a = await active();
@@ -65,7 +65,7 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   a = await active();
   const s = await snap();
   log(`K2c Escape closes Rooms (workflow none) @${w}`, s.workflow === "none", JSON.stringify(s));
-  log(`K2d Focus returns to the "Clean rooms" launcher @${w}`, /Clean rooms/.test(a.name), `focus = ${fmt(a)}`);
+  log(`K2d Focus returns to the "Choose rooms" launcher @${w}`, /Choose rooms/.test(a.name), `focus = ${fmt(a)}`);
 }
 
 // ---------- K3: plan editor heading focus + Escape ----------

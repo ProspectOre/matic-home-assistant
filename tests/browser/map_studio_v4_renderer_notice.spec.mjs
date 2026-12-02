@@ -54,7 +54,7 @@ test("source renderer explains simplified photographic fallback and hides it in 
 
   // Entering a room task switches to top-down Room colors, where a fallback
   // detail warning would distract from the task controls.
-  await panel.getByRole("button", { name: /Clean rooms/ }).click();
+  await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await expect.poll(() => page.evaluate(() =>
     window.__rendererNoticePanel.getWorkspaceSnapshot().resources.plans.status,
   )).toBe("ready");

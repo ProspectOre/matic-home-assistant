@@ -56,6 +56,7 @@ export const normalizeBrush = (value: number): number =>
   ) / 100;
 
 export const initialWorkspaceState = (): WorkspaceState => ({
+  roomsLastCleaned: {},
   lastRun: null,
   heldRunId: null,
   nextSchedule: null,
@@ -476,6 +477,8 @@ const reduceIntent = (
       return {
         ...state,
         workflow: intent.workflow,
+        ...(intent.workflow === "rooms" && state.workflow !== "rooms" && !state.selection.roomIds.length
+          ? { selection: { ...state.selection, ...state.resources.plans.value?.cleaningDefaults } } : {}),
         notice: state.notice?.tone === "success" ? null : state.notice,
         precisionOpen: false,
       };

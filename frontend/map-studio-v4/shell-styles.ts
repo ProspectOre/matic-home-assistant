@@ -169,17 +169,24 @@ export const shellStyles = [tokens, base, controls, css`
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
+    .quick-actions.home-shortcuts { grid-template-columns: minmax(0, 1fr); border: 0; gap: var(--ms-space-2); }
+    .home-shortcuts .shortcut { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-2); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); padding: var(--ms-space-2); }
+    .home-shortcuts .shortcut-open { min-inline-size: 44px; min-block-size: 44px; display: flex; align-items: center; gap: var(--ms-space-2); padding: 0; border: 0; background: transparent; color: inherit; text-align: start; font: inherit; }
+    .home-shortcuts .shortcut-open .ms-row__body { min-inline-size: 0; }
+    .home-shortcuts .shortcut > .ms-btn { min-block-size: 2.75rem; }
+    @media (min-width: 600px) { .quick-actions.home-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .quick-actions .ms-row__body small { color: var(--ms-text-quiet); }
-    /* The featured card is tinted with the accent, which drops the quiet
-       text below AA (4.3:1 on the default light theme). Pull it towards
-       the body text colour so it clears 4.5:1 on both schemes. */
-    .quick-actions .ms-row--featured .ms-row__body small { color: color-mix(in srgb, var(--ms-text-quiet) 70%, var(--ms-text)); }
-    /* A demoted card drops its tint and reads in the disabled colour; it stays
-       in place and focusable, described by the one home reason. */
+    /* A demoted card reads in the disabled colour; it stays in place and
+       focusable, described by the one home reason. */
     .quick-actions .ms-row[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); }
     .quick-actions .ms-row[aria-disabled="true"] .ms-row__lead { color: var(--ms-text-disabled); background: color-mix(in srgb, var(--ms-text) 6%, var(--ms-local)); }
     .quick-actions .ms-row[aria-disabled="true"] :is(strong, small) { color: var(--ms-text-disabled); }
+    /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
+    .clean-bar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
+    .clean-bar small { display: block; font: var(--ms-t-meta); }
+    .clean-bar .ms-btn { flex: 1 1 auto; white-space: normal; }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
+    .home-schedule { inline-size: 100%; margin-block-start: var(--ms-space-3); text-align: start; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
     .queue .ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); }
     .problem { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
@@ -238,7 +245,7 @@ export const shellStyles = [tokens, base, controls, css`
     }
     /* SheetController #detentHeights (sheet-controller.ts) mirrors these detents for drag snapping. */
     /* Half keeps its content's room and adds the tab bar's: a control (2.75rem) and its 1px rule. */
-    .narrow .mobile-sheet[data-detent="half"] { block-size: calc(min(51%, 26rem) + 2.75rem + 1px); }
+    .narrow .mobile-sheet[data-detent="half"] { block-size: calc(min(56%, 30rem) + 2.75rem + 1px); }
     .narrow .mobile-sheet[data-detent="full"] { block-size: min(92%, calc(100% - 9rem)); }
     .narrow .mobile-sheet.dragging,
     .narrow .mobile-sheet.instant { transition: none; }
@@ -298,7 +305,6 @@ export const shellStyles = [tokens, base, controls, css`
 
     @media (forced-colors: active) {
       .now-pill, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
-      .quick-actions .ms-row--featured:not([aria-disabled="true"]) { border-color: CanvasText; }
       .sheet-handle { background: CanvasText; }
     }
 

@@ -41,12 +41,14 @@ const focusedText = (page) => page.evaluate(() => {
   return active ? `${active.tagName.toLowerCase()} ${active.getAttribute("aria-label") ?? active.textContent.replace(/\s+/g, " ").trim()}` : null;
 });
 
-// Each button's visible text, one space between its lines.
+// Each control's visible text, one space between its lines.
 const texts = (locator) => locator.evaluateAll((elements) => elements.map((element) => element.innerText.replace(/\s+/g, " ").trim()));
-// Home's Shortcuts section and its Cleaning choices, in that order.
+// Home's Shortcuts section, under the Clean bar.
 const choices = (gallery) => gallery.locator(".quick-actions");
-const runButton = (gallery, name) => choices(gallery).locator("button.shortcut").filter({ hasText: name });
-// Changing a pinned plan goes through Plans; home has no Open control.
+const cleanBar = (gallery) => gallery.getByRole("group", { name: "Ways to clean" });
+const shortcutTile = (root, name) => root.locator(".shortcut").filter({ hasText: name });
+const runButton = (gallery, name) => shortcutTile(choices(gallery), name).locator('button[data-launcher^="run:"]');
+// Changing a pinned plan goes through Plans; the home title opens its run view.
 const openPlan = async (root, name) => {
   await spaceTab(root, "Plans").click();
   await root.getByRole("button", { name: new RegExp(`^${name}`) }).click();
@@ -67,7 +69,7 @@ test.describe("the plan shortcut shows every due line in full", () => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
     test(`four due kinds, none cut, at ${viewport.width}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "home-plan-due-full", viewport });
-      const card = runButton(gallery, "Daily clean");
+      const card = shortcutTile(gallery, "Daily clean");
       const lines = card.locator(".line");
       await expect(lines).toHaveText(ALL_DUE);
       expect(await card.locator(".card-lines").evaluate((element) => getComputedStyle(element).webkitLineClamp)).toBe("none");
@@ -80,26 +82,27 @@ test.describe("the plan shortcut shows every due line in full", () => {
       }
       const clipped = await card.evaluate((element) => element.scrollHeight > element.clientHeight + 1);
       expect(clipped).toBe(false);
-      await expect(card).toHaveAccessibleName(new RegExp(`${ALL_DUE.join(" ")}$`));
+      await expect(card.locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
     });
   }
 
   test("the walkthrough's case at 1440: the second line no longer vanishes", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-due", viewport: { width: 1440, height: 900 } });
-    const lines = runButton(gallery, "Daily clean").locator(".line");
+    const lines = shortcutTile(gallery, "Daily clean").locator(".line");
     await expect(lines).toHaveText(["Mop due in Kitchen and Living room", "Heavy duty vacuum due in Living room"]);
     await expect(lines.nth(1)).toBeVisible();
   });
 
   test("a blocked plan's reason shows whole too", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-blocked", viewport: { width: 1440, height: 900 } });
-    const card = runButton(gallery, "Daily clean");
+    const card = shortcutTile(gallery, "Daily clean");
     const reason = card.locator(".line[data-tone=warning]");
     await expect(reason).toHaveCount(1);
     await expect(reason).toBeVisible();
     const text = (await reason.textContent()).trim();
     expect(text).toMatch(/^Can't run this plan until/);
-    await expect(card).toHaveAccessibleName(new RegExp(`${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
+    await expect(card.locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
+    await expect(runButton(gallery, "Daily clean")).toHaveAccessibleDescription(text);
     expect(await card.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(false);
   });
 });
@@ -107,35 +110,37 @@ test.describe("the plan shortcut shows every due line in full", () => {
 // ---- Home shortcuts ------------------------------------------------------
 
 test.describe("home shortcuts", () => {
-  test("home lists the shortcuts in pin order under Shortcuts, then Clean rooms", async ({ page }) => {
+  test("home lists the shortcuts in pin order under Shortcuts, below the Clean bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
-    await expect.poll(() => texts(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button"))).toEqual([
-      expect.stringMatching(/^Run Daily clean 3 rooms · /),
-      "Clean Entryway Vacuum · Optimal",
-      expect.stringMatching(/^Run Weekend refresh /),
+    const shortcutTiles = choices(gallery).locator(".shortcut");
+    await expect.poll(() => texts(shortcutTiles.locator(".shortcut-open"))).toEqual([
+      expect.stringMatching(/^Daily clean 3 rooms · /),
+      "Entryway Vacuum · Optimal",
+      expect.stringMatching(/^Weekend refresh /),
     ]);
-    await expect.poll(() => texts(choices(gallery).getByRole("button"))).toEqual([
-      expect.stringMatching(/^Run Daily clean 3 rooms · /),
-      "Clean Entryway Vacuum · Optimal",
-      expect.stringMatching(/^Run Weekend refresh /),
-      "Clean rooms Pick rooms and clean them now.",
+    await expect.poll(() => texts(shortcutTiles.locator('button[data-launcher^="run:"]'))).toEqual(["Run", "Run", "Run"]);
+    await expect.poll(() => texts(cleanBar(gallery).getByRole("button"))).toEqual([
+      "Clean everything", "Choose rooms", expect.stringMatching(/^Repeat Bedroom · Oct 27, 2026(?: at|,) 2:30 AM$/),
     ]);
-    // Each shortcut is one button that runs (owner, 2026-10-14): no Open beside it.
-    const shortcuts = choices(gallery).locator("button.shortcut");
+    // Each tile has separate title navigation and a Run action.
+    const shortcuts = shortcutTiles;
     await expect(shortcuts).toHaveCount(3);
     for (const shortcut of await shortcuts.all()) {
-      expect(await shortcut.evaluate((element) => element.parentElement.closest("button") === null && element.querySelectorAll("button, a, [role=button]").length === 0)).toBe(true);
+      expect(await shortcut.evaluate((element) => element.parentElement.closest("button") === null && element.querySelectorAll("button, a, [role=button]").length === 2)).toBe(true);
     }
-    await expect(choices(gallery).getByRole("button", { name: /^Open / })).toHaveCount(0);
-    const [group, rooms] = [await gallery.getByRole("group", { name: "Shortcuts" }).boundingBox(), await choices(gallery).getByRole("button", { name: /^Clean rooms/ }).boundingBox()];
-    expect(Math.abs(group.width - rooms.width)).toBeLessThanOrEqual(1);
+    await expect(choices(gallery).locator(".shortcut-open")).toHaveCount(3);
+    const [group, bar] = [await gallery.getByRole("group", { name: "Shortcuts" }).boundingBox(), await cleanBar(gallery).boundingBox()];
+    expect(Math.abs(group.width - bar.width)).toBeLessThanOrEqual(1);
+    expect(group.y).toBeGreaterThan(bar.y + bar.height);
     await expect(gallery.getByRole("button", { name: "Your areas" })).toHaveCount(0);
   });
 
-  test("with nothing pinned there is no plan card, only Clean rooms", async ({ page }) => {
+  test("with nothing pinned there is no plan card, only the Clean bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-unpinned" });
-    await expect.poll(() => texts(choices(gallery).getByRole("button")))
-      .toEqual(["Clean rooms Pick rooms and clean them now."]);
+    await expect.poll(() => texts(cleanBar(gallery).getByRole("button"))).toEqual([
+      "Clean everything", "Choose rooms", expect.stringMatching(/^Repeat Bedroom · Oct 27, 2026(?: at|,) 2:30 AM$/),
+    ]);
+    await expect(choices(gallery)).toHaveCount(0);
     // No shortcut, no Shortcuts section and no second heading.
     await expect(gallery.getByRole("group", { name: "Shortcuts" })).toHaveCount(0);
     await expect(gallery.getByRole("heading", { name: "More ways to clean" })).toHaveCount(0);
@@ -155,6 +160,16 @@ test.describe("home shortcuts", () => {
       .toEqual({ workflow: "plan", planView: "run", planOrigin: "home", planId: "daily" });
     // Run plan here is the very button the shortcut pressed: enabled, same plan.
     await expect(gallery.getByRole("button", { name: "Run plan Daily clean" })).toBeEnabled();
+  });
+
+  test("the area name control opens area review without running it", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
+    await recordActions(page);
+    const openArea = shortcutTile(gallery, "Entryway").locator(".shortcut-open");
+    await expect(openArea).toHaveAccessibleName("Entryway");
+    await openArea.click();
+    expect((await snapshot(page)).workflow).toBe("areaReview");
+    expect(await actions(page)).toEqual([]);
   });
 
   // Owner, 2026-10-14: a tap starts the clean and home never gives way to the
@@ -213,15 +228,17 @@ test.describe("home shortcuts", () => {
     for (const [name, reason] of expected) {
       const button = runButton(gallery, name);
       await expect(button).toHaveAttribute("aria-disabled", "true");
-      await expect(button.locator(".line[data-tone=warning]")).toHaveText(reason);
+      await expect(shortcutTile(gallery, name).locator(".line[data-tone=warning]")).toHaveText(reason);
+      await expect(button).toHaveAccessibleDescription(reason);
       await button.click({ force: true });
     }
     expect(await actions(page)).toEqual([]);
     expect((await snapshot(page)).workflow).toBe("none");
     // A paused plan says so and its chip shows.
     const paused = await loadGallery(page, { scenario: "home-plan-paused" });
-    await expect(runButton(paused, "Daily clean").locator(".ms-chip")).toHaveText("Paused");
-    await expect(runButton(paused, "Daily clean").locator(".line[data-tone=warning]")).toHaveText("Can't run this plan until you turn it on.");
+    await expect(shortcutTile(paused, "Daily clean").locator(".ms-chip")).toHaveText("Paused");
+    await expect(shortcutTile(paused, "Daily clean").locator(".line[data-tone=warning]")).toHaveText("Can't run this plan until you turn it on.");
+    await expect(runButton(paused, "Daily clean")).toHaveAccessibleDescription("Can't run this plan until you turn it on.");
   });
 
   test("while a run goes on, every shortcut waits with the home reason and Stop holds the bar", async ({ page }) => {
@@ -262,7 +279,7 @@ test.describe("home shortcuts", () => {
     await expect(choices(gallery).locator(".pins-error")).toHaveText(/^Home Assistant couldn't load your home shortcuts\. Try again$/);
     await expect(choices(gallery).locator(".shortcut")).toHaveCount(0);
     await expect(choices(gallery).locator("[role=alert], [role=status]")).toHaveCount(0);
-    await choices(gallery).getByRole("button", { name: /^Clean rooms/ }).click();
+    await cleanBar(gallery).getByRole("button", { name: "Choose rooms", exact: true }).click();
     await expect(heading(gallery, "Choose rooms")).toBeVisible();
   });
 
@@ -289,7 +306,7 @@ test.describe("home shortcuts", () => {
     await pin.click();
     await expect(pin).toHaveAttribute("aria-checked", "true");
     await patchState(gallery, { workflow: "none" });
-    await expect(runButton(gallery, "Entryway")).toHaveAccessibleName(/^Clean Entryway Vacuum · Optimal$/);
+    await expect(shortcutTile(gallery, "Entryway").locator(".shortcut-open")).toHaveAccessibleName("Entryway");
   });
 
   test("Show on home switches move their thumb toward the inline end in either direction", async ({ page }) => {
@@ -332,39 +349,36 @@ test.describe("home shortcuts: review fixes", () => {
       await page.emulateMedia({ colorScheme: scheme === "dark" ? "dark" : "light", forcedColors: scheme === "forced" ? "active" : "none" });
       const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
       await gallery.evaluate((element, mode) => { element.style.colorScheme = mode; }, scheme === "dark" ? "dark" : "light");
+      const tile = shortcutTile(gallery, "Daily clean");
       const run = runButton(gallery, "Daily clean");
-      const rooms = choices(gallery).getByRole("button", { name: /^Clean rooms/ });
-      const badge = (locator) => locator.locator(".ms-row__lead").evaluate((element) => {
-        const style = getComputedStyle(element);
-        return { radius: style.borderRadius, background: style.backgroundColor };
-      });
-      expect((await run.boundingBox()).height).toBeGreaterThanOrEqual(52);
+      expect((await tile.boundingBox()).height).toBeGreaterThanOrEqual(52);
+      expect((await tile.boundingBox()).width).toBeGreaterThanOrEqual(44);
       expect((await run.boundingBox()).width).toBeGreaterThanOrEqual(44);
-      expect((await badge(run)).radius).not.toBe((await badge(rooms)).radius);
-      if (scheme !== "forced") expect((await badge(run)).background).not.toBe((await badge(rooms)).background);
+      await expect(tile.locator(".shortcut-open .ms-row__lead")).toBeVisible();
       await page.keyboard.press("Tab");
       await run.focus();
       await expect(run).toBeFocused();
     });
   }
 
-  test("a shortcut starts with the play glyph and is the whole row", async ({ page }) => {
+  test("home tiles separate name navigation from their Run actions", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
-    const run = runButton(gallery, "Daily clean");
-    const rooms = choices(gallery).getByRole("button", { name: /^Clean rooms/ });
-    const glyph = (locator) => locator.locator(".ms-row__lead path").getAttribute("d");
-    expect(await glyph(run)).not.toBe(await glyph(rooms));
-    expect(await glyph(run)).toBe(await glyph(runButton(gallery, "Entryway")));
-    await expect(run.locator(".ms-row__trail")).toHaveCount(0);
+    const planTile = shortcutTile(gallery, "Daily clean");
+    const areaTile = shortcutTile(gallery, "Entryway");
+    await expect(planTile.locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
+    await expect(areaTile.locator(".shortcut-open")).toHaveAccessibleName("Entryway");
+    await expect(runButton(gallery, "Daily clean")).toHaveAccessibleName("Run Daily clean");
+    await expect(runButton(gallery, "Entryway")).toHaveAccessibleName("Run Entryway");
+    expect(await planTile.evaluate((tile) => tile.querySelectorAll(".shortcut-open, button[data-launcher^='run:']").length)).toBe(2);
   });
 
-  test("a held shortcut's reason is readable text, not disabled grey", async ({ page }) => {
+  test("a held shortcut's reason stays readable beside disabled Run", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcut-blocked" });
-    const colors = await runButton(gallery, "Porch mat").evaluate((button) => ({
-      reason: getComputedStyle(button.querySelector(".line[data-tone=warning]")).color,
-      title: getComputedStyle(button.querySelector("strong")).color,
+    const colors = await shortcutTile(gallery, "Porch mat").evaluate((tile) => ({
+      reason: getComputedStyle(tile.querySelector(".line[data-tone=warning]")).color,
+      title: getComputedStyle(tile.querySelector("strong")).color,
     }));
-    expect(colors.reason).not.toBe(colors.title);
+    expect(colors.reason).toBe(colors.title);
   });
 
   test("while the plan list is reread or failed, the plan shortcut is held with its Run view's reason", async ({ page }) => {
@@ -377,7 +391,8 @@ test.describe("home shortcuts: review fixes", () => {
     ]) {
       await patchState(gallery, { resources: { ...(await snapshot(page)).resources, plans: { ...plans, status } } });
       await expect(runButton(gallery, "Daily clean")).toHaveAttribute("aria-disabled", "true");
-      await expect(runButton(gallery, "Daily clean").locator(".line[data-tone=warning]")).toHaveText(reason);
+      await expect(shortcutTile(gallery, "Daily clean").locator(".line[data-tone=warning]")).toHaveText(reason);
+      await expect(runButton(gallery, "Daily clean")).toHaveAccessibleDescription(reason);
     }
   });
 
@@ -611,19 +626,19 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     const panel = await mountPanel(page, { initialAreasCatalog: AREA_CATALOG, userData: {} });
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [{ kind: "plan", id: "daily" }, { kind: "area", id: "entryway" }] });
     expect(await stored(page)).toEqual({ [KEY]: { version: 2, pins: [{ kind: "plan", id: "daily" }, { kind: "area", id: "entryway" }], excluded: [] } });
-    await expect(panel.locator("button.shortcut")).toHaveCount(2);
+    await expect(panel.locator(".shortcut")).toHaveCount(2);
 
     const cleared = await mountPanel(page, { userData: { [KEY]: { version: 2, pins: [], excluded: [{ kind: "plan", id: "daily" }, { kind: "area", id: "entryway" }] }, [OTHER]: { version: 2, pins: [{ kind: "area", id: "x" }], excluded: [] } } });
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [] });
-    await expect(cleared.locator("button.shortcut")).toHaveCount(0);
-    await expect(cleared.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+    await expect(cleared.locator(".shortcut")).toHaveCount(0);
+    await expect(cleared.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
   });
 
   test("legacy records preserve visible order and conservatively keep other saved items hidden", async ({ page }) => {
     const panel = await mountPanel(page, { userData: { [KEY]: { version: 2, pins: [{ kind: "plan", id: "daily" }, { kind: "area", id: "entryway" }], excluded: [] } } });
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [{ kind: "plan", id: "daily" }] });
     await expect.poll(() => stored(page)).toEqual({ [KEY]: { version: 2, pins: [{ kind: "plan", id: "daily" }], excluded: [{ kind: "area", id: "entryway" }] } });
-    await expect(panel.locator("button.shortcut")).toHaveAccessibleName(/^Run Daily clean/);
+    await expect(panel.locator('.shortcut button[data-launcher="run:plan:daily"]')).toHaveAccessibleName("Run Daily clean");
   });
 
   test("shortcuts can be reordered with keyboard reachable controls without launching", async ({ page }) => {
@@ -642,12 +657,12 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     expect(editBox.y).toBeGreaterThanOrEqual(headingBox.y);
     expect(editBox.y + editBox.height).toBeLessThanOrEqual(headingBox.y + headingBox.height);
     await panel.getByRole("button", { name: "Edit shortcuts" }).click();
-    await expect(panel.locator(".home-shortcuts button.shortcut")).toHaveCount(0);
+    await expect(panel.locator(".home-shortcuts .shortcut:not(.shortcut-edit)")).toHaveCount(0);
     await panel.getByRole("button", { name: "Move Plan X up" }).click();
     await expect.poll(() => panel.locator(".home-shortcuts .card-name bdi").allTextContents()).toEqual(["Plan X", "Daily clean"]);
     await expect.poll(() => page.evaluate((key) => window.__panelFixture.userData()[key], KEY)).toEqual({ version: 2, pins: [{ kind: "plan", id: "x" }, { kind: "plan", id: "daily" }], excluded: [] });
     await panel.getByRole("button", { name: "Done editing shortcuts" }).click();
-    await expect(panel.locator(".home-shortcuts button.shortcut")).toHaveCount(2);
+    await expect(panel.locator(".home-shortcuts .shortcut:not(.shortcut-edit)")).toHaveCount(2);
   });
 
   test("keyboard focus follows one shortcut through repeated reorder moves", async ({ page }) => {
@@ -691,7 +706,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     const panel = page.locator(await page.evaluate(() => window.__panelFixture.panelTag));
     await expect.poll(() => pins(page)).toEqual({ status: "error", pins: [] });
     await expect(panel.getByText("Home Assistant couldn't load your home shortcuts.")).toBeVisible();
-    await expect(panel.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
     await panel.locator(".pins-error").getByRole("button", { name: "Try again" }).click();
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [{ kind: "plan", id: "daily" }] });
   });
@@ -712,7 +727,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
 
   test("one tap runs the plan through run_selected_plan with its preview, then home shows Stop", async ({ page }) => {
     const panel = await mountPanel(page, { userData: { [KEY]: { version: 2, pins: [{ kind: "plan", id: "daily" }, { kind: "area", id: "entryway" }], excluded: [] } } });
-    const run = panel.locator("button.shortcut");
+    const run = panel.locator('.shortcut button[data-launcher="run:plan:daily"]');
     await expect(run).toHaveAccessibleName(/^Run Daily clean/);
     await expect(run).not.toHaveAttribute("aria-disabled", "true");
     await page.evaluate(() => window.__panelFixture.deferNextService());

@@ -174,6 +174,10 @@ export class SheetController {
     for (const scroller of this.#host.renderRoot.querySelectorAll(SCROLLERS)) {
       for (const element of [scroller, ...scroller.children]) this.#scrollerResizeObserver?.observe(element);
     }
+    // ResizeObserver's first delivery is asynchronous and can arrive after a
+    // keyboard reaches an overflowing region on mobile. Set the initial stops
+    // from the layout already committed, then keep the observer for changes.
+    this.#syncScrollers();
   }
 
   /** The sheet goes where `state`'s workflow starts; with `only`, just when it starts there. */
@@ -231,7 +235,7 @@ export class SheetController {
     const full = this.#compact ? available * 0.72 : Math.min(available * 0.92, available - rem * 9);
     // Mirrors the CSS detents in shell-styles.ts (.narrow .mobile-sheet[data-detent]).
     // The tab bar adds a control (2.75rem) and its 1px rule.
-    const half = Math.min(Math.min(available * 0.51, rem * 26) + rem * 2.75 + 1, full);
+    const half = Math.min(Math.min(available * 0.56, rem * 30) + rem * 2.75 + 1, full);
     return { peek: Math.min(chrome, half), half, full };
   }
 
