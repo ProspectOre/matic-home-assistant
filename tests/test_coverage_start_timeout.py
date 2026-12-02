@@ -17,7 +17,7 @@ from tests.client.test_coverage_receipt_api import (
     _configure_normal_dispatch,
     _normal_fixture,
 )
-from tests.test_mixed_coverage import _session_identity
+from tests.mixed_coverage_fakes import _session_identity
 
 
 def _dispatch_fixture(monkeypatch):

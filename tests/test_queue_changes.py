@@ -38,7 +38,7 @@ from custom_components.matic_robot.client.wire import (
     first_bytes,
     uuid_string,
 )
-from tests.test_mixed_coverage import _session_identity
+from tests.mixed_coverage_fakes import _session_identity
 from tests.wire_builders import _varint
 
 # Produced offline by Matic 1.167.0's own queue encoder from the synthetic
