@@ -6,9 +6,9 @@ Open **Matic Map** in the Home Assistant sidebar to plan, clean and browse maps.
 
 ## Saved plans
 
-Open **Plans** > **Create a plan**. Plans save ordered rooms/areas with mode,
-coverage and per-entry **Smart Stop** (off by default). Set **Cleaning order**
-(Smart or Saved) and **Return to dock when finished**. New rooms/entries omitting
+Open **Plans** > **Create a plan**. Plans save ordered rooms/areas with mode, coverage
+and per-entry **Smart Stop** (off by default). Set **Cleaning order** (**Smart
+Order** or **Saved order**) and **Return to the dock when finished**. New rooms/entries omitting
 mode/coverage use **Default cleaning mode** and **Default vacuum coverage**.
 
 <a id="run-and-edit"></a>
