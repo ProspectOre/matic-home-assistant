@@ -89,18 +89,16 @@ class MaticQueueView(HomeAssistantView):
         fallback = _managed_rows(
             run, rooms, current.id if current is not None else None
         )
-        if fallback and current is not None:
+        if fallback:
             return _response(entry_id, run_id, "executor", current.id, fallback)
-        if current is not None:
-            row: QueueRoomProjection = {
-                "room_id": current.id,
-                "name": current.name,
-                "position": "current",
-                "cleaning_mode": None,
-                "coverage_setting": None,
-            }
-            return _response(entry_id, run_id, "current_room", current.id, [row])
-        return _response(entry_id, run_id, "unavailable", None, [])
+        row: QueueRoomProjection = {
+            "room_id": current.id,
+            "name": current.name,
+            "position": "current",
+            "cleaning_mode": None,
+            "coverage_setting": None,
+        }
+        return _response(entry_id, run_id, "current_room", current.id, [row])
 
 
 def _robot_rows(

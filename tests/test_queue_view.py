@@ -183,3 +183,196 @@ async def test_queue_route_rejects_non_admin_before_runtime_lookup(monkeypatch):
 
     with pytest.raises(Unauthorized):
         await MaticQueueView().get(request, "entry-1")
+
+
+async def test_queue_route_rejects_a_floor_that_is_not_current(monkeypatch):
+    runtime, _history = _active_runtime()
+    runtime.slam_map.floor_plan_is_current = lambda _floor: False
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+
+    response = await MaticQueueView().get(_request(), "entry-1")
+
+    assert response.status == 409
+    runtime.client.async_get_active_queue.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("cleaning", "activity"),
+    [(False, True), (True, False)],
+)
+async def test_queue_route_withholds_non_native_or_inactive_cleaning(
+    monkeypatch, cleaning, activity
+):
+    runtime, _history = _active_runtime()
+    runtime.session.state.value.operational.cleaning = cleaning
+    runtime.session.state.value.operational.native_session_activity = lambda: activity
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+
+    response = await MaticQueueView().get(_request(), "entry-1")
+    body = json.loads(response.body)
+
+    assert body["source"] == "unavailable"
+    assert body["rooms"] == []
+    runtime.client.async_get_active_queue.assert_not_awaited()
+
+
+@pytest.mark.parametrize("error", (TimeoutError("late"),))
+async def test_queue_route_uses_executor_checkpoint_when_robot_read_fails(
+    monkeypatch, error
+):
+    runtime, history = _active_runtime(run_id="run-1")
+    current = runtime.session.floor.value.rooms[0]
+    next_room = _room(NEXT, "Room B", "room_2")
+    runtime.session.floor.value.rooms = [current, next_room]
+    runtime.client.async_get_active_queue.side_effect = error
+    run = SimpleNamespace(
+        run_id="run-1",
+        live_checkpoint=SimpleNamespace(
+            cleaning_rooms=lambda: [
+                CleaningRoom("room_1", "Room A", "vacuum", "standard"),
+                CleaningRoom("room_2", "Room B", "mop", "quick"),
+            ],
+            completed_room_ids=frozenset(),
+            settled_room_ids=frozenset(),
+        ),
+    )
+    history.running_run = lambda _serial: run
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+
+    response = await MaticQueueView().get(_request(), "entry-1")
+    body = json.loads(response.body)
+
+    assert body["source"] == "executor"
+    assert [room["room_id"] for room in body["rooms"]] == ["room_1", "room_2"]
+    assert [room["position"] for room in body["rooms"]] == ["current", "waiting"]
+
+
+async def test_queue_route_falls_back_to_the_current_room_without_a_managed_run(
+    monkeypatch,
+):
+    runtime, _history = _active_runtime()
+    runtime.client.async_get_active_queue.return_value = None
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+
+    response = await MaticQueueView().get(_request(), "entry-1")
+    body = json.loads(response.body)
+
+    assert body["source"] == "current_room"
+    assert body["current_room_id"] == "room_1"
+    assert body["rooms"] == [
+        {
+            "room_id": "room_1",
+            "name": "Room A",
+            "position": "current",
+            "cleaning_mode": None,
+            "coverage_setting": None,
+        }
+    ]
+
+
+async def test_queue_route_discards_invalid_managed_checkpoints(monkeypatch):
+    runtime, history = _active_runtime(run_id="run-1")
+
+    def invalid_checkpoint():
+        raise ValueError("malformed checkpoint")
+
+    run = SimpleNamespace(
+        run_id="run-1",
+        live_checkpoint=SimpleNamespace(
+            cleaning_rooms=invalid_checkpoint,
+            completed_room_ids=frozenset(),
+            settled_room_ids=frozenset(),
+        ),
+    )
+    history.running_run = lambda _serial: run
+    runtime.client.async_get_active_queue.return_value = None
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+
+    response = await MaticQueueView().get(_request(), "entry-1")
+    body = json.loads(response.body)
+
+    assert body["source"] == "current_room"
+    assert body["rooms"][0]["room_id"] == "room_1"
+
+
+async def test_queue_route_discards_unmapped_managed_rooms(monkeypatch):
+    runtime, history = _active_runtime(run_id="run-1")
+    run = SimpleNamespace(
+        run_id="run-1",
+        live_checkpoint=SimpleNamespace(
+            cleaning_rooms=lambda: [
+                CleaningRoom("room_1", "Room A", "vacuum", "standard"),
+                CleaningRoom("missing", "Unknown", "vacuum", "standard"),
+            ],
+            completed_room_ids=frozenset(),
+            settled_room_ids=frozenset(),
+        ),
+    )
+    history.running_run = lambda _serial: run
+    runtime.client.async_get_active_queue.return_value = None
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+
+    response = await MaticQueueView().get(_request(), "entry-1")
+    body = json.loads(response.body)
+
+    assert body["source"] == "current_room"
+    assert [room["room_id"] for room in body["rooms"]] == ["room_1"]
+
+
+async def test_queue_route_rejects_a_robot_queue_for_another_current_room(monkeypatch):
+    runtime, _history = _active_runtime(
+        queue=QueueSnapshot(
+            current_region_id=NEXT,
+            rooms=(QueueRoom(NEXT, CleaningMode.VACUUM, CoverageSetting.STANDARD),),
+        )
+    )
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+
+    response = await MaticQueueView().get(_request(), "entry-1")
+
+    assert json.loads(response.body)["source"] == "unavailable"
+
+
+async def test_queue_route_does_not_adopt_robot_rows_that_start_after_current(
+    monkeypatch,
+):
+    runtime, _history = _active_runtime()
+    current = runtime.session.floor.value.rooms[0]
+    next_room = _room(NEXT, "Room B", "room_2")
+    runtime.session.floor.value.rooms = [current, next_room]
+    runtime.client.async_get_active_queue.return_value = QueueSnapshot(
+        current_region_id=CURRENT,
+        rooms=(
+            QueueRoom(NEXT, CleaningMode.MOP, CoverageSetting.QUICK),
+            QueueRoom(CURRENT, CleaningMode.VACUUM, CoverageSetting.STANDARD),
+        ),
+    )
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+
+    response = await MaticQueueView().get(_request(), "entry-1")
+
+    assert json.loads(response.body)["source"] == "current_room"
