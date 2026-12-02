@@ -17,7 +17,8 @@ from .plan_room_repairs import (
     async_sync_plan_room_issue,
 )
 from .session import RobotSession
-from .slam_map_store import SlamMapIdentity, SlamMapStore
+from .slam_decoded_map import SlamMapIdentity
+from .slam_map_store import SlamMapStore
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry

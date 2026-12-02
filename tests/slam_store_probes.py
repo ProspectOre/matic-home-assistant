@@ -6,7 +6,7 @@ from custom_components.matic_robot.slam_snapshot import StoredSnapshot, encode_s
 
 def resident_bytes(store: SlamMapStore) -> int:
     """Raw page bytes held by the active map and every pending candidate."""
-    return store._active_raw_bytes + store._candidate_bytes()
+    return store._active_raw_bytes + store._missions.raw_bytes
 
 
 def saved_snapshot(store: SlamMapStore) -> StoredSnapshot:
