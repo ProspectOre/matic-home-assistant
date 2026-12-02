@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { entryFor } from "./workspace-test-environment.mjs";
 
 const { outputFiles } = await build({
   stdin: {
@@ -29,19 +30,6 @@ const { cleanAdmittedSelection, RoomPreviewController, WorkspaceStore, ResourceR
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`
 );
 
-const deferred = () => {
-  let resolve;
-  const promise = new Promise((yes) => { resolve = yes; });
-  return { promise, resolve };
-};
-const entryFor = (overrides = {}) => ({
-  entryId: "robot-a", sceneUrl: "/scene", historyUrl: "/history",
-  areasUrl: "/areas", plansUrl: "/plans", wifiHeatmapUrl: null, floorTypesUrl: null,
-  mapRevision: 10, mapSceneEpoch: "epoch-a", mapFloorCoherent: true,
-  mapSessionVerified: true, mapSessionKey: "session-a", selectedFloorOrdinal: 1,
-  mapFloorOrdinal: 1, mapComplete: true, mapTruncated: false, historyFloorCount: 1,
-  health: "ready", ...overrides,
-});
 const fixture = () => {
   const store = new WorkspaceStore();
   const requests = new ResourceRequests();
@@ -84,7 +72,7 @@ test("leaving area review cancels only its transient clean lease", async () => {
   const f = fixture();
   areaReviewState(f);
   const unrelated = f.requests.begin("unrelated-read");
-  const read = deferred();
+  const read = Promise.withResolvers();
   let reviewSignal;
   const owner = roomPreviewOwner(f, (_url, _draft, signal) => {
     reviewSignal = signal;
@@ -109,7 +97,7 @@ test("area review leases expire when their draft or map mission changes", async 
   areaReviewState(f);
   const reads = [];
   const owner = roomPreviewOwner(f, () => {
-    const read = deferred();
+    const read = Promise.withResolvers();
     reads.push({ ...read, signal: f.requests.current("area-review")?.signal });
     return read.promise;
   });
@@ -138,7 +126,7 @@ test("one-time clean click is revoked when its outline changes and returns", asy
   areaReviewState(f);
   const originalDraft = f.store.value.areaDraft;
   const originalDraw = f.store.value.draw;
-  const load = deferred();
+  const load = Promise.withResolvers();
   let cleaned = false;
   const action = cleanAdmittedSelection("clean-area-once", f.store, {
     disposed: () => false,
@@ -155,7 +143,7 @@ test("one-time clean click is revoked when its outline changes and returns", asy
 test("one-time clean click checks the robot projection after loading", async () => {
   const f = fixture();
   areaReviewState(f);
-  const load = deferred();
+  const load = Promise.withResolvers();
   let projection = { entryKey: f.entry.entryId, vacuumEntityId: "vacuum.robot" };
   let cleaned = false;
   const action = cleanAdmittedSelection("clean-area-once", f.store, {

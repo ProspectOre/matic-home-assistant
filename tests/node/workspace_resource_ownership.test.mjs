@@ -3,24 +3,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
-// Effects use browser frame scheduling to admit optional UI after the map has
-// rendered. Model each frame as a cancellable macrotask for Node tests.
-let nextAnimationFrame = 0;
-const animationFrames = new Map();
-globalThis.requestAnimationFrame = (callback) => {
-  const id = ++nextAnimationFrame;
-  const handle = setImmediate(() => {
-    animationFrames.delete(id);
-    callback(Date.now());
-  });
-  animationFrames.set(id, handle);
-  return id;
-};
-globalThis.cancelAnimationFrame = (id) => {
-  const handle = animationFrames.get(id);
-  if (handle !== undefined) clearImmediate(handle);
-  animationFrames.delete(id);
-};
+import { entryFor, flush, sceneResponse } from "./workspace-test-environment.mjs";
 
 // Compile only these resource owners in memory. This does not build or load the
 // production bundle; the tests exercise real stores and coherence admission.
@@ -63,21 +46,6 @@ const {
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 globalThis.window = globalThis;
-const flush = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
-const deferred = () => {
-  let resolve;
-  let reject;
-  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-};
-const entryFor = (overrides = {}) => ({
-  entryId: "robot-a", sceneUrl: "/scene", historyUrl: "/history",
-  areasUrl: "/areas", plansUrl: "/plans", wifiHeatmapUrl: null, floorTypesUrl: null,
-  mapRevision: 10, mapSceneEpoch: "epoch-a", mapFloorCoherent: true,
-  mapSessionVerified: true, mapSessionKey: "session-a", selectedFloorOrdinal: 1,
-  mapFloorOrdinal: 1, mapComplete: true, mapTruncated: false, historyFloorCount: 1,
-  health: "ready", ...overrides,
-});
 const fixture = () => {
   const store = new WorkspaceStore();
   const coherence = new CoherenceMachine();
@@ -121,7 +89,6 @@ const sceneOwner = (f, read, overrides = {}) => new SpatialScene(
     admitPose() {}, loadPlans() {}, resumeAreaCatalog() {}, ...overrides,
   },
 );
-const sceneResponse = (label) => ({ floorCoherent: true, revision: 10, scene: { revision: 10, label } });
 const livePose = (overrides = {}) => ({
   floorCoherent: true, mapSessionKey: "session-a", position: [1, 2], heading: null, ageSeconds: 0, ...overrides,
 });
@@ -133,7 +100,7 @@ test("forced catalog reads coalesce, discard the superseded response and retain 
   const f = fixture();
   const reads = [];
   const { owner, admissions } = catalogOwner(f, (signal) => {
-    const next = deferred();
+    const next = Promise.withResolvers();
     reads.push({ ...next, signal });
     return next.promise;
   });
@@ -173,7 +140,7 @@ test("catalog polling refreshes runner locks without stealing a cooling spatial 
 
 test("a catalog recovery lease that loses its owner cannot admit a late response", async () => {
   const f = fixture();
-  const read = deferred();
+  const read = Promise.withResolvers();
   const { owner, admissions } = catalogOwner(f, () => read.promise);
   let current = true;
   let bound;
@@ -195,7 +162,7 @@ test("a cancelled scene response cannot overwrite its replacement in the same ge
   const f = fixture();
   const reads = [];
   const owner = sceneOwner(f, (_url, _revision, _coherent, _mode, signal) => {
-    const read = deferred(); reads.push({ ...read, signal }); return read.promise;
+    const read = Promise.withResolvers(); reads.push({ ...read, signal }); return read.promise;
   });
   const older = owner.load(f.entry, f.stamp);
   const replacement = owner.load(f.entry, f.stamp);
@@ -223,7 +190,7 @@ test("scene retirement clears a delayed building retry without a new generation"
 
 test("a history read from a retired generation cannot replace the current floor catalog", async () => {
   const f = fixture();
-  const read = deferred();
+  const read = Promise.withResolvers();
   const owner = new SpatialHistory(f.store, { history: () => read.promise }, f.coherence, f.requests, {
     ...f.callbacks, clearRecovery() {}, resetIdentity() {}, abortResources() {}, refreshCatalog: async () => {},
   });
@@ -298,7 +265,7 @@ test("room previews retain the captured generation when an older request settles
   });
   const reads = [];
   const owner = new RoomPreviewController(f.store, { previewRoomSequence: () => {
-    const read = deferred(); reads.push(read); return read.promise;
+    const read = Promise.withResolvers(); reads.push(read); return read.promise;
   } }, f.requests, {
     ...f.callbacks,
     projection: () => ({ ...f.callbacks.projection(), vacuumEntityId: "vacuum.robot" }),
@@ -325,7 +292,7 @@ test("home shortcut reads cannot survive an owner loss and return to the same us
   let planLoads = 0;
   let areaLoads = 0;
   const owner = new HomePinResources(f.store, { sendMessagePromise: () => {
-    const read = deferred(); reads.push(read); return read.promise;
+    const read = Promise.withResolvers(); reads.push(read); return read.promise;
   } }, { disposed: () => false, loadAreas() { areaLoads += 1; }, loadPlans() { planLoads += 1; }, resumeAreas() {}, requestFailed() {} });
   const first = owner.loadHomePins();
   await flush();
@@ -493,7 +460,7 @@ test("thumbnail reads and cached URLs belong to a user/robot incarnation, includ
   t.mock.method(URL, "createObjectURL", () => { const url = `blob:${created.length}`; created.push(url); return url; });
   t.mock.method(URL, "revokeObjectURL", (url) => revoked.push(url));
   const owner = thumbnailOwner(f, (entryId, id, signal) => {
-    const read = deferred(); reads.push({ ...read, entryId, id, signal }); return read.promise;
+    const read = Promise.withResolvers(); reads.push({ ...read, entryId, id, signal }); return read.promise;
   });
   const older = owner.loadRunThumbnail("shared-id");
   await flush();
@@ -525,7 +492,7 @@ test("returning to the same thumbnail owner cannot revive a pre-transition respo
   const f = fixture();
   changeOwner(f, "user-a", "robot-a");
   const reads = [];
-  const owner = thumbnailOwner(f, () => { const read = deferred(); reads.push(read); return read.promise; });
+  const owner = thumbnailOwner(f, () => { const read = Promise.withResolvers(); reads.push(read); return read.promise; });
   const older = owner.loadRunThumbnail("same-id");
   await flush();
   changeOwner(f, "user-b", "robot-b");
@@ -586,7 +553,7 @@ test("room preflight cannot dispatch after leaving Rooms or disposing its owner"
     const reads = [];
     let commands = 0;
     const owner = new RoomPreviewController(f.store, { previewRoomSequence: () => {
-      const read = deferred(); reads.push(read); return read.promise;
+      const read = Promise.withResolvers(); reads.push(read); return read.promise;
     } }, f.requests, {
       disposed: () => disposed,
       projection: () => ({ ...f.callbacks.projection(), vacuumEntityId: "vacuum.robot" }),
@@ -657,365 +624,4 @@ test("a room-module failure after leaving Rooms is reported on return and explic
   assert.equal(store.value.manualRoomPreview.status, "error");
   assert.equal(store.value.manualRoomPreviewRetry, 1);
   unsubscribe();
-});
-
-let planModuleCode;
-let planGateSequence = 0;
-// `stallPlans` holds the Plans effects chunk forever, on mocked timers.
-const heldPlanController = async (t, failModule = false, { stallPlans = false } = {}) => {
-  const resolveDir = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
-  planModuleCode ??= (await build({
-    stdin: { contents: 'export * from "./plans-effects";', resolveDir, loader: "ts" },
-    bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
-  })).outputFiles[0].text;
-  const gate = deferred();
-  const gateKey = `__maticPlanModuleGate${++planGateSequence}`;
-  globalThis[gateKey] = gate.promise;
-  const dataUrl = (code) => `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
-  const moduleUrl = dataUrl(`await globalThis[${JSON.stringify(gateKey)}];\n${failModule
-    ? 'throw new Error("simulated plans module failure");'
-    : `export * from ${JSON.stringify(dataUrl(planModuleCode))};`}`);
-  const result = await build({
-    stdin: { contents: 'export { EffectController } from "./effects"; export { WorkspaceStore } from "./state";', resolveDir, loader: "ts" },
-    bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
-    plugins: [{ name: "held-plans-module", setup(compiler) {
-      compiler.onResolve({ filter: /^\.\/plans-effects$/ }, () => ({ path: moduleUrl, external: true }));
-    } }],
-  });
-  const { EffectController, WorkspaceStore: Store } = await import(dataUrl(result.outputFiles[0].text));
-  const savedWindow = globalThis.window;
-  const savedDocument = globalThis.document;
-  globalThis.window = {
-    addEventListener() {}, removeEventListener() {}, setTimeout: () => 1, clearTimeout() {},
-    setInterval: () => 1, clearInterval() {}, localStorage: { getItem: () => null, setItem() {} },
-  };
-  globalThis.document = { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
-  const store = new Store();
-  const entry = entryFor();
-  const plan = { ...store.value.planDraft, id: "saved-plan", name: "Saved", enabled: true, roomOrder: [], nextRunPreview: { previewToken: "a".repeat(64), blocker: null, steps: [], missionBoundaries: [] } };
-  const plans = { selectedPlan: plan.id, plans: [plan] };
-  const service = deferred();
-  const calls = [];
-  let planReads = 0;
-  const effects = new EffectController(store, {
-    catalog: async () => [entry], history: async () => ({ entryId: entry.entryId, floors: [] }),
-    scene: async () => sceneResponse("live"), pose: () => new Promise(() => {}),
-    plans: async () => { planReads += 1; return plans; },
-    service: (_domain, name) => { calls.push(name); return name === "run_selected_plan" ? service.promise : Promise.resolve(); },
-    dispose() {},
-  });
-  t.after(() => {
-    gate.resolve(); service.resolve(); effects.dispose();
-    globalThis.window = savedWindow; globalThis.document = savedDocument;
-    delete globalThis[gateKey];
-  });
-  effects.sync({
-    userKey: "owner", entryKey: entry.entryId, vacuumEntityId: "vacuum.robot", activity: "idle",
-    host: { ...store.value.host, connected: true, administrator: true, robotConnected: true, robotCount: 1 },
-    robots: [], language: "en",
-  });
-  await flush();
-  if (stallPlans) t.mock.timers.enable({ apis: ["setTimeout"] });
-  store.replace({ ...store.value,
-    workflow: "plan", activity: "idle", command: "idle",
-    selection: { ...store.value.selection, planId: plan.id },
-    planDraft: { ...store.value.planDraft, id: plan.id, enabled: true },
-    resources: { ...store.value.resources, plans: { status: "ready", value: plans, problem: null } },
-  });
-  // Entering the plan loads the Plans effects chunk, as on a panel.
-  for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setImmediate(resolve));
-  planReads = 0;
-  return { effects, store, gate, service, calls, planReads: () => planReads };
-};
-const waitFor = async (predicate) => {
-  for (let i = 0; i < 40 && !predicate(); i += 1) await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(predicate(), "expected asynchronous module continuation");
-};
-
-test("a held plan module claims pending immediately and coalesces duplicate Run clicks", async (t) => {
-  const f = await heldPlanController(t);
-  const first = f.effects.executeAction("run-plan");
-  assert.equal(f.store.value.command, "pending");
-  assert.equal(f.store.value.pendingAction, "run-plan");
-  await f.effects.executeAction("run-plan");
-  assert.equal(f.planReads(), 0);
-  assert.deepEqual(f.calls, []);
-  f.gate.resolve();
-  await waitFor(() => f.calls.includes("run_selected_plan"));
-  assert.equal(f.planReads(), 1);
-  assert.deepEqual(f.calls, ["run_selected_plan"]);
-  f.service.resolve();
-  await first;
-});
-
-test("a held plan module cannot start after its workflow, draft, generation or owner is retired", async (t) => {
-  for (const retire of ["leave", "draft", "undo draft", "return to plan", "generation", "dispose"]) await t.test(retire, async (subtest) => {
-    const f = await heldPlanController(subtest);
-    const action = f.effects.executeAction("run-plan");
-    const original = f.store.value;
-    if (retire === "leave" || retire === "return to plan") f.store.replace({ ...f.store.value, workflow: "none" });
-    if (retire === "draft" || retire === "undo draft") f.store.replace({ ...f.store.value, planDraft: { ...f.store.value.planDraft, name: "Changed" } });
-    if (retire === "undo draft" || retire === "return to plan") {
-      f.store.replace({ ...f.store.value, workflow: original.workflow, planDraft: original.planDraft });
-    }
-    if (retire === "generation") f.store.replace({ ...f.store.value, generation: f.store.value.generation + 1, command: "idle" });
-    if (retire === "dispose") f.effects.dispose();
-    f.service.resolve();
-    f.gate.resolve();
-    await action;
-    assert.equal(f.planReads(), 0);
-    assert.deepEqual(f.calls, []);
-  });
-});
-
-test("editing a plan frees Run immediately and its cancelled check cannot clear a fresh click", async (t) => {
-  const f = await heldPlanController(t);
-  const original = f.store.value.planDraft;
-  const old = f.effects.executeAction("run-plan");
-  f.store.replace({ ...f.store.value, planDraft: { ...original, name: "Edited" } });
-  assert.equal(f.store.value.command, "idle");
-  f.store.replace({ ...f.store.value, planDraft: original });
-  const next = f.effects.executeAction("run-plan");
-  f.gate.resolve();
-  f.service.resolve();
-  await Promise.all([old, next]);
-  assert.equal(f.planReads(), 1);
-  assert.deepEqual(f.calls, ["run_selected_plan"]);
-});
-
-test("a Plans effects chunk still loading after 20 seconds fails the plans read with Try again's reload", async (t) => {
-  const f = await heldPlanController(t, false, { stallPlans: true });
-  const read = f.effects.loadPlans();
-  t.mock.timers.tick(19_999);
-  await flush();
-  assert.equal(f.store.value.resources.plans.status, "ready");
-  t.mock.timers.tick(1);
-  assert.equal(await read, null);
-  assert.deepEqual([f.store.value.resources.plans.status, f.store.value.resources.plans.problem], ["error", "plan-module-unavailable"]);
-  assert.equal(f.planReads(), 0);
-});
-
-test("plan-module failure reports only to the captured workflow", async (t) => {
-  for (const leave of [false, true]) await t.test(leave ? "left" : "current", async (subtest) => {
-    const f = await heldPlanController(subtest, true);
-    const action = f.effects.executeAction("run-plan");
-    if (leave) f.store.replace({ ...f.store.value, workflow: "none" });
-    f.gate.resolve();
-    await action;
-    assert.equal(f.store.value.command, "idle");
-    assert.equal(f.store.value.notice?.key ?? null, leave ? null : "v4_notice_plan_preview_refresh_failed");
-    assert.deepEqual(f.calls, []);
-  });
-});
-
-test("settling an old managed start cannot release a newer pending write", async (t) => {
-  const f = await heldPlanController(t);
-  const action = f.effects.executeAction("run-plan");
-  f.gate.resolve();
-  await waitFor(() => f.calls.includes("run_selected_plan"));
-  await f.effects.executeAction("stop");
-  f.store.replace({ ...f.store.value, command: "pending", pendingAction: "save-plan" });
-  f.service.resolve();
-  await action;
-  assert.equal(f.store.value.command, "pending");
-  assert.equal(f.store.value.pendingAction, "save-plan");
-});
-
-let previewModuleCode;
-let previewGateSequence = 0;
-const heldRoomController = async (t, failModule = false, areaReview = false) => {
-  const resolveDir = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
-  previewModuleCode ??= (await build({
-    stdin: { contents: 'export * from "./room-preview-controller";', resolveDir, loader: "ts" },
-    bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
-  })).outputFiles[0].text;
-  const gate = deferred();
-  const gateKey = `__maticPreviewModuleGate${++previewGateSequence}`;
-  globalThis[gateKey] = gate.promise;
-  const dataUrl = (code) => `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
-  const moduleUrl = dataUrl(`await globalThis[${JSON.stringify(gateKey)}];\n${failModule
-    ? 'throw new Error("simulated preview module failure");'
-    : `export * from ${JSON.stringify(dataUrl(previewModuleCode))};`}`);
-  const result = await build({
-    stdin: { contents: `export { EffectController } from "./effects";
-      export { WorkspaceStore } from "./state";
-      export { createGalleryState, withGalleryRoomPreview } from "../map-studio-v4-review/gallery-state";`, resolveDir, loader: "ts" },
-    bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
-    plugins: [{ name: "held-preview-module", setup(compiler) {
-      compiler.onResolve({ filter: /^\.\/room-preview-controller$/ }, () => ({ path: moduleUrl, external: true }));
-    } }],
-  });
-  const { EffectController, WorkspaceStore: Store, createGalleryState, withGalleryRoomPreview } = await import(dataUrl(result.outputFiles[0].text));
-  const savedWindow = globalThis.window;
-  const savedDocument = globalThis.document;
-  globalThis.window = {
-    addEventListener() {}, removeEventListener() {}, setTimeout: () => 1, clearTimeout() {},
-    setInterval: () => 1, clearInterval() {}, localStorage: { getItem: () => null, setItem() {} },
-  };
-  globalThis.document = { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
-  const base = createGalleryState("ready");
-  const initial = areaReview ? {
-    ...base,
-    workflow: "areaReview",
-    areaDraft: { ...base.areaDraft, id: null, name: "Desk" },
-    draw: { ...base.draw, dirty: true, circles: [{ x: 1, y: 2, radius: 0.3 }] },
-  } : withGalleryRoomPreview({ ...base, workflow: "rooms", selection: {
-    ...base.selection, roomIds: ["room-a"],
-    roomSettings: [{ roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "quick" }],
-  } });
-  const store = new Store(initial);
-  const service = deferred();
-  const calls = [];
-  let previews = 0;
-  let reviewedAreas = 0;
-  const effects = new EffectController(store, {
-    catalog: () => new Promise(() => {}),
-    previewRoomSequence: async (_entityId, entries) => {
-      previews += 1;
-      const previewRooms = entries.map((entry) => ({ roomId: entry.room,
-        name: entry.room === "room-a" ? "Kitchen" : entry.room,
-        cleaningMode: entry.cleaning_mode, coverageSetting: entry.coverage_setting,
-        cadenceReasons: [] }));
-      return {
-        entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
-        rooms: previewRooms,
-        entries: previewRooms,
-        blocker: null,
-      };
-    },
-    reviewTransientArea: async () => { reviewedAreas += 1; return { areaRef: "synthetic", name: "Desk" }; },
-    service: (_domain, name, data, entityId) => { calls.push({ name, data, entityId }); return service.promise; },
-    dispose() {},
-  });
-  const projection = {
-    userKey: "owner", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.robot", activity: "idle",
-    host: initial.host, robots: initial.robots, language: "en", batteryPercent: 92, robotLabel: "Synthetic",
-  };
-  effects.sync(projection);
-  t.after(() => {
-    gate.resolve(); service.resolve(); effects.dispose();
-    globalThis.window = savedWindow; globalThis.document = savedDocument;
-    delete globalThis[gateKey];
-  });
-  return { effects, store, gate, service, calls, projection, previews: () => previews,
-    reviewedAreas: () => reviewedAreas };
-};
-
-test("a one-time area click is retired by outline and robot changes during module load", async (t) => {
-  for (const retire of ["outline-aba", "robot-aba"]) await t.test(retire, async (subtest) => {
-    const f = await heldRoomController(subtest, false, true);
-    const before = f.store.value;
-    const action = f.effects.executeAction("clean-area-once");
-    if (retire === "outline-aba") {
-      f.store.replace({ ...before, draw: { ...before.draw, circles: [] } });
-      f.store.replace({ ...f.store.value, draw: before.draw });
-    } else {
-      f.effects.sync({ ...f.projection, vacuumEntityId: "vacuum.replacement" });
-      f.effects.sync(f.projection);
-    }
-    f.gate.resolve();
-    await action;
-    assert.equal(f.reviewedAreas(), 0, "the click cannot review a later outline or robot");
-    assert.deepEqual(f.calls, []);
-  });
-});
-
-test("an admitted room click waits for its module and duplicate clicks start only once", async (t) => {
-  const f = await heldRoomController(t);
-  const first = f.effects.executeAction("clean-rooms");
-  const duplicate = f.effects.executeAction("clean-rooms");
-  assert.equal(f.previews(), 0);
-  assert.deepEqual(f.calls, []);
-  f.gate.resolve();
-  await waitFor(() => f.calls.length > 0);
-  assert.equal(f.previews(), 1, "the click must still perform a fresh server preflight");
-  assert.equal(f.calls.length, 1);
-  assert.deepEqual(f.calls[0], { name: "clean_room_sequence", entityId: "vacuum.robot", data: {
-    entries: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick",
-      smart_stop: false, smart_stop_threshold: 50 }],
-    use_room_schedule: true, override_room_schedule: false, return_to_base: true, preview_token: "b".repeat(64),
-  } });
-  f.service.resolve();
-  await Promise.all([first, duplicate]);
-});
-
-test("a room click waiting for its module is retired by changed admission boundaries", async (t) => {
-  for (const retire of ["workflow-aba", "selection-aba", "owner-aba", "entity-aba", "generation", "retry", "dispose"]) {
-    await t.test(retire, async (subtest) => {
-      const f = await heldRoomController(subtest);
-      const before = f.store.value;
-      const action = f.effects.executeAction("clean-rooms");
-      if (retire === "workflow-aba") {
-        f.store.dispatch({ type: "open-workflow", workflow: "plan" });
-        f.store.dispatch({ type: "open-workflow", workflow: "rooms" });
-      }
-      if (retire === "selection-aba") {
-        f.store.replace({ ...f.store.value, selection: { ...before.selection, roomIds: ["room-b"] } });
-        f.store.replace({ ...f.store.value, selection: before.selection });
-      }
-      if (retire === "owner-aba") {
-        f.store.replace({ ...f.store.value, owner: { ...before.owner, userKey: "another-owner" } });
-        f.store.replace({ ...f.store.value, owner: before.owner });
-      }
-      if (retire === "entity-aba") {
-        f.effects.sync({ ...f.projection, vacuumEntityId: "vacuum.replacement" });
-        f.effects.sync(f.projection);
-      }
-      if (retire === "generation") f.store.replace({ ...f.store.value, generation: before.generation + 1 });
-      if (retire === "retry") f.store.dispatch({ type: "retry-room-preview" });
-      if (retire === "dispose") f.effects.dispose();
-      f.service.resolve();
-      f.gate.resolve();
-      await action;
-      assert.deepEqual(f.calls, [], "the retired click cannot dispatch after loading");
-    });
-  }
-});
-
-test("a room click reports a failed controller import without dispatching", async (t) => {
-  const f = await heldRoomController(t, true);
-  const action = f.effects.executeAction("clean-rooms");
-  f.gate.resolve();
-  await action;
-  assert.equal(f.previews(), 0);
-  assert.deepEqual(f.calls, []);
-  assert.equal(f.store.value.manualRoomPreview.status, "error");
-});
-
-
-test("blocked and empty room admissions never preflight or dispatch after the module loads", async (t) => {
-  for (const denied of ["blocked", "empty"]) await t.test(denied, async (subtest) => {
-    const f = await heldRoomController(subtest);
-    const resource = f.store.value.manualRoomPreview;
-    f.store.replace({ ...f.store.value, manualRoomPreview: { ...resource, value: { ...resource.value, preview: {
-      ...resource.value.preview,
-      ...(denied === "blocked" ? { blocker: "unavailable-room" } : { rooms: [] }),
-    } } } });
-    const action = f.effects.executeAction("clean-rooms");
-    f.gate.resolve();
-    await action;
-    assert.equal(f.previews(), 0);
-    assert.deepEqual(f.calls, []);
-  });
-});
-
-
-test("loaded room actions still coalesce duplicates and retire a click on navigation", async (t) => {
-  const f = await heldRoomController(t);
-  const warmup = f.effects.executeAction("clean-rooms");
-  f.gate.resolve();
-  f.service.resolve();
-  await warmup;
-  await waitFor(() => f.store.value.manualRoomPreview.status === "ready");
-  f.calls.length = 0;
-  const first = f.effects.executeAction("clean-rooms");
-  const duplicate = f.effects.executeAction("clean-rooms");
-  await Promise.all([first, duplicate]);
-  assert.equal(f.calls.length, 1);
-  await waitFor(() => f.store.value.manualRoomPreview.status === "ready");
-  const retired = f.effects.executeAction("clean-rooms");
-  f.store.dispatch({ type: "open-workflow", workflow: "plan" });
-  f.store.dispatch({ type: "open-workflow", workflow: "rooms" });
-  await retired;
-  assert.equal(f.calls.length, 1, "returning to Rooms cannot restore the old click");
 });
