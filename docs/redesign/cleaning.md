@@ -102,14 +102,12 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
 - Go to room, Stay put and Send to sink live in the Now bar's overflow while
   idle or cleaning.
 
-The integration saves each room’s switch and percent, and each custom area’s
-switch, with that plan. It keeps a copy for the run when the run starts.
-On Stop, off entries dock without reading progress. A room with Smart Stop on
-finishes if its estimate meets the threshold or is unavailable; below the
-threshold it docks at once. An area with it on finishes before docking and
-does not start the next entry. The run keeps the frozen switch and room
-threshold, which labels Stop; status follows the reported phase and dock state,
-not just service success. Editing the plan affects the next run.
+The plan saves each room’s switch and percent and each area’s switch. A run
+keeps those settings fixed, and editing the plan affects the next run. Off
+entries dock without checking progress. A room with Smart Stop on finishes if
+estimated progress meets its threshold or is unavailable; otherwise it docks.
+An area with Smart Stop on finishes before docking and ends the run. Stop labels
+and status follow the saved settings, reported phase and dock state.
 
 ## Plans
 
@@ -130,24 +128,22 @@ them, and Run. "Edit" opens a form in four short groups, each closed to a
 one-line summary:
 
 1. **Rooms**, chosen on the map or list, with per-room and custom-area settings.
-   Smart Stop is off by default; rooms show a percent when on and areas finish
-   first. New rooms use robot defaults for mode and vacuum coverage. Room daily
-   clean limits apply across plans and one-time cleans. A row shows differences.
+   Smart Stop is off by default; rooms show a percent when on, areas finish first.
+   New rooms use robot mode and coverage defaults. Daily limits apply across
+   plans and one-time cleans. Rows show differences.
 2. **Cleaning order**: Smart Order or Saved order.
 3. **Rules**, summarized from the saved plan: room schedules, Hold occupied
    rooms and When finished. When finished contains only Return to the dock;
    its summary can include the enabled Smart Stop room and area counts.
 4. **On Home**: show this plan as a Home shortcut.
 
-Room schedules keep "Across all plans" as the default; Joining, leaving and
-Reset stay in the schedule sheet, while the plan form shows only the summary.
+Room schedules default to "Across all plans". Their sheet holds Joining, leaving and Reset, while plans show a summary.
 
-Drawing an area from Plans or a room card moves through Draw and Review. Review
-shows the circles the robot can clean, approximate size and the map rooms they touch.
+Drawing an area from Plans or a room card moves through Draw and Review, showing
+cleanable circles, approximate size and the map rooms touched.
 
 ## Robot settings, not cleaning settings
 
-Default cleaning mode and coverage, Double-pass mopping, Wi-Fi survey and
-photo privacy live in robot settings. A clean shows them only as effects
-("Double-pass mopping is on"). [Settings](settings.md) lists where each
-setting lives.
+Default mode and coverage, Double-pass mopping, Wi-Fi survey and photo privacy
+live in robot settings. Cleans show effects, for example “Double-pass
+mopping is on”. [Settings](settings.md) lists each setting.
