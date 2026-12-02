@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -139,6 +140,26 @@ def test_live_browser_accepts_an_isolated_server_and_control_port() -> None:
     assert "new URL(baseURL).port) + 1" not in live_spec
 
 
+def test_live_server_imports_without_the_pytest_helper() -> None:
+    """The live lane runs without pytest-homeassistant-custom-component."""
+    script = "\n".join(
+        (
+            "import importlib",
+            "import sys",
+            "sys.modules['pytest_homeassistant_custom_component'] = None",
+            "importlib.import_module('tests.live.server')",
+        )
+    )
+    subprocess.run(
+        [sys.executable, "-c", script],
+        check=True,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
 def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> None:
     """Use the custom-component helper only for the pytest suite."""
     job = _workflow("nightly.yml")["jobs"]["nightly"]
@@ -160,7 +181,10 @@ def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> Non
     assert "pytest-homeassistant-custom-component" not in live_install
     assert "python -m pip install -e ." in live_install
     assert "current) python -m pip install --upgrade homeassistant" in live_install
-    assert "beta) python -m pip install --upgrade --pre homeassistant" in live_install
+    assert (
+        "beta) python -m pip install --upgrade 'homeassistant>=0.0.0b0'" in live_install
+    )
+    assert "install --upgrade --pre" not in live_install
     for lane in matrix["ha"]:
         assert f"\n  {lane}) uv pip install " in pytest_install
     assert "\n  minimum) python -m pip install " in live_install

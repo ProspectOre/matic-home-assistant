@@ -64,7 +64,7 @@ jobs:
           case "$HA" in
             minimum) python -m pip install "homeassistant==$(jq -r .homeassistant hacs.json)" ;;
             current) python -m pip install --upgrade homeassistant ;;
-            beta) python -m pip install --upgrade --pre homeassistant ;;
+            beta) python -m pip install --upgrade 'homeassistant>=0.0.0b0' ;;
           esac
           tested=$(python -m pip freeze | grep '^homeassistant==')
           echo "$HA live: $tested" >> "$GITHUB_STEP_SUMMARY"
