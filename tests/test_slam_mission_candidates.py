@@ -22,6 +22,24 @@ from custom_components.matic_robot.slam_map_store import (
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 
+async def test_first_floor_selection_can_confirm_pages_received_before_any_active_map(
+    hass,
+) -> None:
+    store = SlamMapStore(hass, "first-floor-selection")
+    store.set_expected_mission_id(1)
+    await store.async_add(synthetic_slam_entry(mission_id=2))
+    await store.async_add_structure(synthetic_structure_entry(mission_id=2))
+    assert store.mission_identity is None
+    assert not store.live_session_verified
+
+    store.set_expected_mission_id(2)
+    assert store.mission_identity is not None
+    assert store.mission_identity.mission_id == 2
+    assert store.live_session_verified
+    assert store.tile_count == store.structure_tile_count == 1
+    await store.async_shutdown()
+
+
 async def test_slam_map_store_follows_the_explicit_selected_floor(hass) -> None:
     """Saved-floor snapshot order cannot override the robot-selected mission."""
     store = SlamMapStore(hass, "selected-floor-entry")
