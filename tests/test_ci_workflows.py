@@ -140,12 +140,13 @@ def test_live_browser_accepts_an_isolated_server_and_control_port() -> None:
     assert "new URL(baseURL).port) + 1" not in live_spec
 
 
-def test_live_server_imports_without_the_pytest_helper() -> None:
-    """The live lane runs without pytest-homeassistant-custom-component."""
+def test_live_server_imports_without_pytest() -> None:
+    """The live lane starts without pytest or its Home Assistant plugin."""
     script = "\n".join(
         (
             "import importlib",
             "import sys",
+            "sys.modules['pytest'] = None",
             "sys.modules['pytest_homeassistant_custom_component'] = None",
             "importlib.import_module('tests.live.server')",
         )
