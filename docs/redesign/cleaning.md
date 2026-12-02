@@ -101,12 +101,14 @@ The Plans tab lists plans and custom areas:
 
 ```
 Plans
-Daily clean        4 rooms · next: today 9:00       [Run]
-Weekend deep       6 rooms · Intelligent rotation   [Run]
+Daily clean        4 rooms · Smart Order      [Run]
+Weekend deep       6 rooms · Saved order      [Run]
 Custom areas
-Under the table    Vacuum · Quick                   [Clean]
 + New plan   + Draw an area
 ```
+
+The plan row opens its next-run detail; Run starts that plan from the list.
+There is no scheduled clock time unless Home Assistant provides one.
 
 A plan opens to its next run: the rooms in order (numbered only in Saved
 order), each room's effective setting and due work, the map highlighting
@@ -117,13 +119,18 @@ one-line summary:
 2. **Order**: Intelligent rotation or Saved order.
 3. **Rules**, each off by default and one line when on: Room schedules ("Mop
    Kitchen every 3 cleans"), Hold occupied rooms ("Uses 2 sensors"), Daily
-   limit ("Once a day"), When finished ("Back to the dock · Smart Stop at
-   80%").
+   limit ("Once a day"), and Smart Stop ("Smart Stop in 2 rooms and 1 custom
+   area"). In a room's settings, Smart Stop is per plan: its slider says
+   "Finish the room if it's at least 80% done". A custom area's switch says
+   "Finish the area first". On the next-run view, only entries with Smart
+   Stop on show their threshold or area label.
 4. **On Home**: show this plan as a Home shortcut.
 
 Room schedules keep "Across all plans" as the default. Joining, leaving and
 Reset move into the room schedule's own sheet; the plan form shows only the
-summary line.
+summary line. "When finished" keeps only Return to the dock. Smart Stop uses
+the setting on each room and custom area in this plan, independent of that
+entry's setting in another plan.
 
 ## Robot settings, not cleaning settings
 

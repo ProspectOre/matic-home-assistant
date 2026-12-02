@@ -172,9 +172,10 @@ const planWithRooms = (
 
 // Custom areas in plans: the plans list sends each plan's run order as
 // entries, a room or a custom area with its own settings and name.
-const roomEntry = (roomId: string) => ({ kind: "room", room_id: roomId });
+const roomEntry = (roomId: string) => ({ kind: "room" as const, roomId });
 const areaEntry = (area: SavedArea) => ({
-  kind: "area", area_id: area.id, name: area.name, cleaning_mode: area.cleaningMode, coverage_setting: area.coverageSetting,
+  kind: "area" as const, areaId: area.id, name: area.name, cleaningMode: area.cleaningMode,
+  coverageSetting: area.coverageSetting, smartStop: false,
 });
 const areaStep = (area: SavedArea) => ({
   areaId: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, cadenceReasons: [],
@@ -847,12 +848,24 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return openPlan(withAreas(state), areasPlan("ordered"), "edit");
     case "plan-edit-areas-rotation":
       return openPlan(withAreas(state), areasPlan("intelligent"), "edit");
+    case "plan-edit-smart-stop":
+    case "plan-run-smart-stop": {
+      const plan = areasPlan("ordered");
+      const smartStopPlan: SavedPlan = {
+        ...plan,
+        rooms: plan.rooms.map((room) => room.roomId === "room-a"
+          ? { ...room, smartStop: true, smartStopThreshold: 80 } : room),
+        entries: (plan.entries ?? []).map((entry) => entry.kind === "area" && entry.areaId === "entryway"
+          ? { ...entry, smartStop: true } : entry),
+      };
+      return openPlan(withAreas(state), smartStopPlan, scenario === "plan-edit-smart-stop" ? "edit" : "run");
+    }
     case "plan-edit-area-stale": {
       // Porch mat was drawn on another map and Old rug was deleted: both
       // need attention, and the changed plan can't save until they go.
       const plan = areasPlan("ordered");
-      const entries = [...plan.entries as unknown[], areaEntry(galleryArea("porch")),
-        { kind: "area", area_id: "old-rug", name: "Old rug", cleaning_mode: "vacuum", coverage_setting: "quick" }];
+      const entries = [...(plan.entries ?? []), areaEntry(galleryArea("porch")),
+        { kind: "area" as const, areaId: "old-rug", name: "Old rug", cleaningMode: "vacuum" as const, coverageSetting: "quick" as const, smartStop: false }];
       const edited = openPlan(withAreas(state), { ...plan, entries }, "edit");
       return { ...edited, planDraft: { ...edited.planDraft, dirty: true } };
     }

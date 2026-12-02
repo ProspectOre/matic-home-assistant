@@ -17,7 +17,9 @@ export const togglePlanRoom = (state: WorkspaceState, roomId: string): Workspace
       dirty: true,
       rooms: room
         ? others(rooms)
-        : [...rooms, parked ?? { roomId, cleaningMode: "vacuum", coverageSetting: "standard" }],
+        : [...rooms, parked ?? {
+          roomId, cleaningMode: "vacuum", coverageSetting: "standard", smartStop: false, smartStopThreshold: 50,
+        }],
       parkedRooms: room ? [...others(parkedRooms), room] : others(parkedRooms),
       // The custom areas after a removed room keep their place in the run.
       areas: room ? areas.map((area) => area.slot > rooms.indexOf(room) ? { ...area, slot: area.slot - 1 } : area) : areas,

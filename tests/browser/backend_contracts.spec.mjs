@@ -268,6 +268,45 @@ test("cadence flags preserve supplied booleans and default omitted flags to fals
   expect(result).toEqual({ supplied: [true, false, false, true], omitted: [false, false, false, false] });
 });
 
+test("per-entry Smart Stop defaults safely and reads legacy plan settings only as a fallback", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async payload => {
+    const { parsePlansCatalog } = await import("/backend-contracts.js");
+    const defaults = parsePlansCatalog(payload).plans[0];
+    const legacy = structuredClone(payload);
+    Object.assign(legacy.plans[0], { finish_current_room: true, finish_current_room_threshold: 70 });
+    legacy.plans[0].entries = [
+      { kind: "room", room_id: "room-a" },
+      { kind: "area", area_id: "entry", name: "Entry", cleaning_mode: "vacuum", coverage_setting: "standard" },
+    ];
+    const inherited = parsePlansCatalog(legacy).plans[0];
+    const explicit = structuredClone(legacy);
+    explicit.plans[0].rooms[0].smart_stop = false;
+    explicit.plans[0].rooms[0].smart_stop_threshold = 85;
+    explicit.plans[0].entries[1].smart_stop = false;
+    const overrides = parsePlansCatalog(explicit).plans[0];
+    const invalid = structuredClone(explicit);
+    invalid.plans[0].rooms[0].smart_stop_threshold = 101;
+    let invalidThresholdRejected = false;
+    try { parsePlansCatalog(invalid); } catch { invalidThresholdRejected = true; }
+    return {
+      defaults: [defaults.rooms[0].smartStop, defaults.rooms[0].smartStopThreshold],
+      inherited: [inherited.rooms[0].smartStop, inherited.rooms[0].smartStopThreshold,
+        inherited.entries[1].smartStop],
+      overrides: [overrides.rooms[0].smartStop, overrides.rooms[0].smartStopThreshold,
+        overrides.entries[1].smartStop],
+      invalidThresholdRejected,
+    };
+  }, plansPayload());
+
+  expect(result).toEqual({
+    defaults: [false, 50],
+    inherited: [true, 70, true],
+    overrides: [false, 85, false],
+    invalidThresholdRejected: true,
+  });
+});
+
 test("plan catalog reads occupancy settings and held rooms", async ({ page }) => {
   await load(page);
   const result = await page.evaluate(async payload => {

@@ -1277,6 +1277,10 @@ export class MaticMapShellV4 extends LitElement {
       .retry=${this.#retry}
       .narrow=${narrow}
       @matic-workspace-intent=${this.#captureDialogLauncher}
+      @matic-plan-run=${(event: CustomEvent<{ readonly planId: string }>) => {
+        this.#intent({ type: "select-plan", planId: event.detail.planId });
+        this.#dispatchAction("run-plan");
+      }}
     ></${tag}>`;
   }
 

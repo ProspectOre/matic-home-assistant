@@ -572,11 +572,14 @@ const planSaveRequest = (draft: PlanDraft, select: boolean): Record<string, unkn
       area: area.areaId,
       cleaning_mode: area.cleaningMode,
       coverage_setting: area.coverageSetting,
+      smart_stop: area.smartStop ?? false,
     })),
     ...room ? [{
       room: room.roomId,
       cleaning_mode: room.cleaningMode,
       coverage_setting: room.coverageSetting,
+      smart_stop: room.smartStop ?? false,
+      smart_stop_threshold: room.smartStopThreshold ?? 50,
       ...(room.cadence ? {
         cadence: {
           scope: room.cadence.scope,
@@ -590,8 +593,6 @@ const planSaveRequest = (draft: PlanDraft, select: boolean): Record<string, unkn
     }] : [],
   ]),
   return_to_base: draft.returnToBase,
-  finish_current_room: draft.finishCurrentRoom,
-  finish_current_room_threshold: draft.finishCurrentRoomThreshold,
   occupancy_aware: draft.occupancyAware,
   // Overrides for rooms still in the plan; the action drops the rest anyway.
   occupancy_sensors: Object.fromEntries(Object.entries(draft.occupancySensors)

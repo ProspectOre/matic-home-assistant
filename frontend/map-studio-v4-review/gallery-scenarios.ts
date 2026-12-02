@@ -75,6 +75,8 @@ export type GalleryScenario =
   | "plan-edit-areas"
   | "plan-edit-areas-rotation"
   | "plan-edit-area-stale"
+  | "plan-edit-smart-stop"
+  | "plan-run-smart-stop"
   | "areas-in-plans"
   | "area-delete-refused"
   | "home-shortcut-areas"
@@ -159,6 +161,8 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "plan-edit-areas",
   "plan-edit-areas-rotation",
   "plan-edit-area-stale",
+  "plan-edit-smart-stop",
+  "plan-run-smart-stop",
   "areas-in-plans",
   "area-delete-refused",
   "home-shortcut-areas",

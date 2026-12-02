@@ -74,6 +74,56 @@ const focusedName = (page) => page.evaluate(() => {
 const axeFindings = (results) => results.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.flat().join(" >> ")).join(" | ")}`);
 
 test.describe("plan Edit with custom areas", () => {
+  test("Smart Stop is usable at 400% effective viewport in RTL, keeps thresholds, and gives areas no slider", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
+    await page.evaluate(() => { document.documentElement.dir = "rtl"; });
+    const rows = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
+    await expect(rows.getByRole("button", { name: /^Settings for Kitchen/ })).toContainText("Smart Stop 80%");
+    await expect(rows.getByRole("button", { name: /^Settings for Entryway/ })).toContainText("Smart Stop");
+
+    await rows.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
+    const slider = gallery.getByRole("slider", { name: "Finish the room if it’s at least 80% done", exact: true });
+    await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(slider).toHaveValue("80");
+    await slider.focus();
+    await slider.press("ArrowRight");
+    const changedThreshold = Number(await gallery.getByRole("slider").inputValue());
+    expect(changedThreshold).not.toBe(80);
+    await expect(gallery.getByRole("slider")).toHaveAccessibleName(`Finish the room if it’s at least ${changedThreshold}% done`);
+    const sliderBox = await gallery.getByRole("slider").boundingBox();
+    expect(sliderBox.height).toBeGreaterThanOrEqual(44);
+    await roomSwitch.click();
+    await expect(gallery.getByRole("slider")).toHaveCount(0);
+    let draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
+    expect(draft.rooms.find((room) => room.roomId === "room-a")).toMatchObject({ smartStop: false, smartStopThreshold: changedThreshold });
+    await roomSwitch.click();
+    await expect(gallery.getByRole("slider")).toHaveValue(String(changedThreshold));
+
+    await rows.getByRole("button", { name: "Settings for Entryway", exact: true }).click();
+    const areaSwitch = gallery.getByRole("switch", { name: "Smart Stop for Entryway", exact: true });
+    await expect(areaSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(gallery.getByText("Finish the area first", { exact: true })).toBeVisible();
+    await expect(gallery.getByRole("slider")).toHaveCount(0);
+    await areaSwitch.click();
+    draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
+    expect(draft.areas.find((area) => area.areaId === "entryway")).toMatchObject({ smartStop: false });
+    expect(axeFindings((await new AxeBuilder({ page }).include(GALLERY_TAG).analyze()).violations)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  test("next run marks only enabled room and area entries at 400% effective viewport", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const gallery = await loadGallery(page, { scenario: "plan-run-smart-stop", narrow: true });
+    await expect(gallery.getByText("Smart Stop in 1 room and 1 custom area.", { exact: true })).toBeVisible();
+    await expect(runList(gallery).getByText("Smart Stop 80%", { exact: true })).toBeVisible();
+    await expect(runList(gallery).getByText("Smart Stop", { exact: true })).toBeVisible();
+    await expect(runList(gallery).locator("[data-smart-stop]")).toHaveCount(2);
+    expect(axeFindings((await new AxeBuilder({ page }).include(GALLERY_TAG).analyze()).violations)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
   test("lists the plan's areas in their places, numbered with the rooms in Saved order", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-areas" });
     const list = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
@@ -449,10 +499,10 @@ test.describe("custom area plan saves", () => {
       service: "save_plan",
       runBehavior: "ordered",
       rooms: [
-        { room: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard" },
-        { area: "entryway", cleaning_mode: "mop", coverage_setting: "standard" },
-        { area: "dining", cleaning_mode: "mop", coverage_setting: "standard" },
-        { room: "room-c", cleaning_mode: "vacuum", coverage_setting: "standard" },
+        { room: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard", smart_stop: false, smart_stop_threshold: 50 },
+        { area: "entryway", cleaning_mode: "mop", coverage_setting: "standard", smart_stop: false },
+        { area: "dining", cleaning_mode: "mop", coverage_setting: "standard", smart_stop: false },
+        { room: "room-c", cleaning_mode: "vacuum", coverage_setting: "standard", smart_stop: false, smart_stop_threshold: 50 },
       ],
     });
   });
@@ -463,7 +513,7 @@ test.describe("custom area plan saves", () => {
       const run = await window.planEffects("plan-edit-ordered");
       const { store, effects } = run;
       store.dispatch({ type: "patch-plan-draft", patch: {
-        areas: [{ areaId: "entryway", name: "Entryway", cleaningMode: "vacuum", coverageSetting: "heavy_duty", slot: 3 }],
+        areas: [{ areaId: "entryway", name: "Entryway", cleaningMode: "vacuum", coverageSetting: "heavy_duty", smartStop: false, slot: 3 }],
         parkedAreas: [{ areaId: "gone", name: "Gone", cleaningMode: "mop", coverageSetting: "quick", slot: 0 }],
       } });
       await effects.savePlan();
@@ -474,7 +524,7 @@ test.describe("custom area plan saves", () => {
     });
     expect(result).toEqual({
       rooms: ["room-a", "room-b", "room-c", "entryway"],
-      entryway: { area: "entryway", cleaning_mode: "vacuum", coverage_setting: "heavy_duty" },
+      entryway: { area: "entryway", cleaning_mode: "vacuum", coverage_setting: "heavy_duty", smart_stop: false },
       parked: [],
       dirty: false,
     });
@@ -493,8 +543,28 @@ test.describe("custom area plan saves", () => {
     });
     expect(result.enabled).toBe(false);
     expect(result.rooms).toEqual(result.entries.map((entry) => entry.kind === "room"
-      ? { room: entry.room_id, cleaning_mode: "vacuum", coverage_setting: "standard" }
-      : { area: entry.area_id, cleaning_mode: entry.cleaning_mode, coverage_setting: entry.coverage_setting }));
+      ? { room: entry.roomId, cleaning_mode: "vacuum", coverage_setting: "standard", smart_stop: false, smart_stop_threshold: 50 }
+      : { area: entry.areaId, cleaning_mode: entry.cleaningMode, coverage_setting: entry.coverageSetting, smart_stop: false }));
+  });
+
+  test("Save sends only per-entry Smart Stop settings and omits deprecated plan-level fields", async ({ page }) => {
+    await loadPlanEffects(page);
+    const result = await page.evaluate(async () => {
+      const run = await window.planEffects("plan-edit-smart-stop");
+      const { store, effects } = run;
+      store.replace({ ...store.value, planDraft: { ...store.value.planDraft, dirty: true } });
+      await effects.savePlan();
+      const data = run.calls[0]?.[1];
+      effects.dispose();
+      return { entries: data.rooms, hasLegacyPlanSwitch: "finish_current_room" in data,
+        hasLegacyThreshold: "finish_current_room_threshold" in data };
+    });
+    expect(result.hasLegacyPlanSwitch).toBe(false);
+    expect(result.hasLegacyThreshold).toBe(false);
+    expect(result.entries.find((entry) => entry.room === "room-a")).toMatchObject({ smart_stop: true, smart_stop_threshold: 80 });
+    expect(result.entries.find((entry) => entry.area === "entryway")).toMatchObject({ smart_stop: true });
+    expect(result.entries.find((entry) => entry.room === "room-b")).toMatchObject({ smart_stop: false, smart_stop_threshold: 50 });
+    expect(result.entries.find((entry) => entry.area === "dining")).toMatchObject({ smart_stop: false });
   });
 
   test("Save is held while an area in a changed plan needs attention", async ({ page }) => {
