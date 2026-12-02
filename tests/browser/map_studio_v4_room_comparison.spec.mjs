@@ -16,8 +16,8 @@ test("room comparison reports only evidence-backed room changes", async ({ page 
   const result = await page.evaluate(async () => {
     const { compareRooms } = await import("/room-comparison.js");
     const coverage = { status: "verified", originCells: [0, 0], spanCells: [4, 4], metersPerCell: 0.01, diffEligible: true };
-    const scene = (rooms) => ({ metadata: {
-      origin: [0, 0], span: [4, 4], metersPerCell: 0.01, rooms, coverage, roomIdentityAvailable: true,
+    const scene = (rooms, frameCoverage = coverage) => ({ metadata: {
+      origin: [0, 0], span: [4, 4], metersPerCell: 0.01, rooms, coverage: frameCoverage, roomIdentityAvailable: true,
     } });
     const room = (id, boundary) => ({ id, name: id, boundary, identityVerified: true });
     const square = [[0, 0], [2, 0], [2, 2], [0, 2]];
@@ -31,7 +31,8 @@ test("room comparison reports only evidence-backed room changes", async ({ page 
       added: compare([], [room("kitchen", square)]),
       removed: compare([room("kitchen", square)], []),
       crossFloor: compare([room("kitchen", square)], [room("kitchen", square)], mask, mask, false),
-      transformMismatch: compare([room("kitchen", square)], [room("kitchen", square)], mask, mask, false),
+      transformMismatch: compareRooms(scene([room("kitchen", square)]),
+        scene([room("kitchen", square)], { ...coverage, metersPerCell: 0.02 }), mask, mask, true),
       truncated: compare([room("kitchen", square)], [room("kitchen", square)], null, null),
       corruptCoverage: compare([room("kitchen", square)], [room("kitchen", square)], null, mask),
       unobserved: compare([room("kitchen", square)], [room("kitchen", square)], new Uint8Array([0, 0]), mask),
