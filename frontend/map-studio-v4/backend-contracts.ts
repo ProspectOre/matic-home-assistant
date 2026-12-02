@@ -36,6 +36,7 @@ export interface MapEntry {
   readonly historyUrl: string;
   readonly areasUrl: string;
   readonly plansUrl: string;
+  readonly queueUrl: string | null;
   /** Absent on integrations without the Wi-Fi survey. */
   readonly wifiHeatmapUrl: string | null;
   /** Absent on integrations without the carpet and vent layer. */
@@ -65,6 +66,21 @@ export interface MapEntry {
   readonly bootstrapPhotoSeen: boolean;
   readonly bootstrapStructureSeen: boolean;
   readonly bootstrapFailures: number;
+}
+
+export interface QueueSnapshot {
+  readonly entryId: string;
+  readonly runId: string | null;
+  readonly source: "robot" | "executor" | "current_room" | "unavailable";
+  readonly observedAt: number | null;
+  readonly currentRoomId: string | null;
+  readonly rooms: readonly {
+    readonly roomId: string;
+    readonly name: string;
+    readonly position: "current" | "waiting";
+    readonly cleaningMode: "vacuum" | "mop" | "vacuum_and_mop" | null;
+    readonly coverageSetting: "quick" | "standard" | "heavy_duty" | null;
+  }[];
 }
 
 // These private keys are shared by preview production and admission. Floor
@@ -582,6 +598,7 @@ export const parseCatalog = (value: unknown): readonly MapEntry[] => {
       historyUrl: privatePath(entry.history_url, "invalid-history-url"),
       areasUrl: privatePath(entry.areas_url, "invalid-areas-url"),
       plansUrl: privatePath(entry.plans_url, "invalid-plans-url"),
+      queueUrl: entry.queue_url === undefined ? null : privatePath(entry.queue_url, "invalid-queue-url"),
       wifiHeatmapUrl: entry.wifi_heatmap_url === undefined || entry.wifi_heatmap_url === null
         ? null
         : privatePath(entry.wifi_heatmap_url, "invalid-wifi-heatmap-url"),
@@ -627,6 +644,45 @@ export const parseCatalog = (value: unknown): readonly MapEntry[] => {
         : boundedInteger(entry.bootstrap_failures, 0, 2, "invalid-bootstrap-failures"),
     } satisfies MapEntry;
   });
+};
+
+export const parseQueueSnapshot = (value: unknown): QueueSnapshot => {
+  const root: Unchecked<wire.QueueSnapshot> = objectValue(value, "invalid-queue");
+  if (!Array.isArray(root.rooms) || root.rooms.length > 256) {
+    throw new ContractError("invalid-queue-rooms");
+  }
+  const source = root.source;
+  if (source !== "robot" && source !== "executor" && source !== "current_room" && source !== "unavailable") {
+    throw new ContractError("invalid-queue-source");
+  }
+  return {
+    entryId: boundedString(root.entry_id, 128, "invalid-queue-entry"),
+    runId: root.run_id === null ? null : boundedString(root.run_id, 128, "invalid-queue-run"),
+    source,
+    observedAt: root.observed_at === null ? null : boundedNumber(root.observed_at, 0, 9_999_999_999, "invalid-queue-time"),
+    currentRoomId: root.current_room_id === null ? null : boundedString(root.current_room_id, 128, "invalid-queue-current-room"),
+    rooms: root.rooms.map((candidate) => {
+      const room: Unchecked<wire.QueueRoom> = objectValue(candidate, "invalid-queue-room");
+      const mode = room.cleaning_mode;
+      const setting = room.coverage_setting;
+      if (mode !== null && mode !== "vacuum" && mode !== "mop" && mode !== "vacuum_and_mop") {
+        throw new ContractError("invalid-queue-mode");
+      }
+      if (setting !== null && setting !== "quick" && setting !== "standard" && setting !== "heavy_duty") {
+        throw new ContractError("invalid-queue-setting");
+      }
+      if (room.position !== "current" && room.position !== "waiting") {
+        throw new ContractError("invalid-queue-position");
+      }
+      return {
+        roomId: boundedString(room.room_id, 128, "invalid-queue-room-id"),
+        name: boundedString(room.name, 128, "invalid-queue-room-name"),
+        position: room.position,
+        cleaningMode: mode,
+        coverageSetting: setting,
+      };
+    }),
+  };
 };
 
 const point = (value: unknown, code: string): readonly [number, number] => {

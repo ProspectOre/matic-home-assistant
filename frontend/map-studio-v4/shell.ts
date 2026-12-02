@@ -174,6 +174,8 @@ export class MaticMapShellV4 extends LitElement {
   protected _toast: WorkspaceNotice | null = null;
   // The room the Change this clean controls act on; "" follows the robot.
   protected _queueRoom = "";
+  protected _queueCleaningMode: WorkspaceState["selection"]["cleaningMode"] | null = null;
+  protected _queueCoverageSetting: WorkspaceState["selection"]["coverageSetting"] | null = null;
   // A chunk loads when the first view that needs it opens: a space's with its
   // first workflow (Home's with a shortcut or a queue too), the outline editor
   // with Draw. The shell builds the editor and hands it to the canvas, so the
@@ -1132,9 +1134,22 @@ export class MaticMapShellV4 extends LitElement {
         return this.#queueHeld();
       }
       return render({ state, roomId: this._queueRoom,
+        queueMode: this._queueCleaningMode,
+        queueSetting: this._queueCoverageSetting,
         ...(this.localize === undefined ? {} : { localize: this.localize }),
         ...(this.dates === undefined ? {} : { dates: this.dates }),
-        setRoom: (roomId) => { this._queueRoom = roomId; }, currentState: () => this.state,
+        setRoom: (roomId) => {
+          this._queueRoom = roomId;
+          this._queueCleaningMode = null;
+          this._queueCoverageSetting = null;
+          this.requestUpdate();
+        },
+        setQueueSettings: (mode, setting) => {
+          this._queueCleaningMode = mode;
+          this._queueCoverageSetting = setting;
+          this.requestUpdate();
+        },
+        currentState: () => this.state,
         dispatch: (action) => this.#dispatchAction(action), retry: this.#retry });
     }
     if (this.#home.status === "failed") {

@@ -30,7 +30,7 @@ from .exceptions import (
     ProtocolError,
     TransportError,
 )
-from .floor_plan import decode_floor_plans, decode_pose
+from .floor_plan import decode_floor_plans, decode_pose, room_name_key
 from .hermes_collections import HermesCollections
 from .hermes_connection import RPC_TIMEOUT, HermesConnection
 from .history import (
@@ -51,6 +51,7 @@ from .models import (
 from .operational_state import decode_operational_state, decode_pose_observation_time
 from .proto.hermes_bot_info_grpc import HermesDiscoveryRPCStub
 from .proto.hermes_bot_info_pb2 import Unit as DiscoveryUnit
+from .queue_snapshot import QueueSnapshot, decode_queue_snapshot
 from .telemetry import (
     TELEMETRY_PROPERTIES,
     decode_bag_pass,
@@ -240,6 +241,47 @@ class HermesReads(HermesCollections):
             )
         except DecodeError as err:
             raise ProtocolError("Hermes returned a malformed floor plan") from err
+
+    async def async_get_active_queue(
+        self, expected_floor_plan: FloorPlan
+    ) -> QueueSnapshot | None:
+        """Read the active robot queue against one verified room on this floor."""
+        identity = await self.async_get_cleaning_session_identity()
+        if not identity:
+            return None
+        state = await self.async_get_state()
+        if not state.cleaning or state.native_session_activity() is not True:
+            return None
+        current_key = room_name_key(state.current_area)
+        current_rooms = [
+            room.protocol_id
+            for room in expected_floor_plan.rooms
+            if current_key is not None and room_name_key(room.name) == current_key
+        ]
+        if len(current_rooms) != 1:
+            return None
+        payload = await self.async_get_property("coverage_plan")
+        try:
+            plans = decode_floor_plans(payload)
+            matching = [
+                plan
+                for plan in plans
+                if plan.mission_id == expected_floor_plan.mission_id
+            ]
+            if (
+                len(matching) != 1
+                or matching[0].partition_id_wire
+                != expected_floor_plan.partition_id_wire
+            ):
+                return None
+            snapshot = decode_queue_snapshot(
+                payload, current_region_id=current_rooms[0]
+            )
+        except DecodeError:
+            return None
+        if await self.async_get_cleaning_session_identity() != identity:
+            return None
+        return snapshot
 
     async def async_subscribe_poses(self) -> AsyncGenerator[RobotPose]:
         """Yield each mission's latest pose as the robot publishes it.

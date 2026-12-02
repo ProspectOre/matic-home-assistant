@@ -1,5 +1,5 @@
 import type { AreaOutline } from "./area-outline";
-import type { ManualRoomSequencePreview } from "./backend-contracts";
+import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
 import type { RunHistory, RunTrail } from "./run-history-data";
 import type { Space } from "./spaces";
 export const MAP_ZOOM_MIN = 100;
@@ -116,6 +116,8 @@ export interface QueueChangeAction {
   readonly roomId: string;
   /** The room's name, for the result notice. */
   readonly room: string;
+  readonly cleaningMode?: CleaningMode;
+  readonly coverageSetting?: CoverageSetting;
   /** In-memory owner/catalog fence captured by the rendered queue control. */
   readonly scope: {
     readonly ownerUserKey: string | null;
@@ -198,6 +200,7 @@ export interface WorkspaceResources {
   readonly pose: ResourceState<PoseModel>;
   readonly history: ResourceState<HistoryCatalog>;
   readonly plans: ResourceState<PlansCatalog>;
+  readonly queue: ResourceState<QueueSnapshot>;
   readonly areas: ResourceState<AreasCatalog>;
   readonly runs: ResourceState<RunHistory>;
 }
@@ -798,6 +801,8 @@ interface ManagedRunSummary {
   readonly outcome: "running" | "partial" | "unverified";
   readonly completedRoomCount: number;
   readonly roomCount: number;
+  readonly target?: { readonly kind: "room" | "area"; readonly id: string; readonly name: string | null };
+  readonly smartStopEnabled?: boolean;
   readonly estimate?: { readonly roomId: string; readonly room: string; readonly percent: number };
 }
 

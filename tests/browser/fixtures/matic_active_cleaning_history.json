@@ -7,6 +7,6 @@
     "room_count": 3,
     "target": { "kind": "room", "id": "room-kitchen", "name": "Kitchen" },
     "smart_stop_phase": null,
-    "smart_stop_enabled": false
+"smart_stop_enabled": true
   }
 }

@@ -10,6 +10,7 @@ export interface CatalogEntry {
   readonly history_url: string;
   readonly areas_url: string;
   readonly plans_url: string;
+  readonly queue_url?: string;
   readonly wifi_heatmap_url: string;
   readonly floor_layers_url: string;
   readonly history_count: number;
@@ -162,6 +163,27 @@ export interface RunHistory {
   readonly robot_history: boolean;
   readonly runs: readonly RunRecord[];
 }
+
+/** One current or waiting room, without native goal identifiers. */
+export interface QueueRoom {
+  readonly room_id: string;
+  readonly name: string;
+  readonly position: "current" | "waiting";
+  readonly cleaning_mode: "vacuum" | "mop" | "vacuum_and_mop" | null;
+  readonly coverage_setting: "quick" | "standard" | "heavy_duty" | null;
+}
+
+/** Private, current-run queue projection for Home. */
+export interface QueueSnapshot {
+  readonly entry_id: string;
+  readonly run_id: string | null;
+  readonly source: QueueSource;
+  readonly observed_at: number | null;
+  readonly current_room_id: string | null;
+  readonly rooms: readonly QueueRoom[];
+}
+
+export type QueueSource = "robot" | "executor" | "current_room" | "unavailable";
 
 export interface RunTrail {
   readonly trail: string;

@@ -102,6 +102,7 @@ export const syntheticEntry = (): MapEntry => ({
   historyUrl: "/api/matic_robot/slam_history/synthetic",
   areasUrl: "/api/matic_robot/areas/synthetic",
   plansUrl: "/api/matic_robot/plans/synthetic",
+  queueUrl: "/api/matic_robot/queue/synthetic",
   // The gallery has no survey, so Map options leaves out the Wi-Fi row.
   wifiHeatmapUrl: null,
   floorTypesUrl: null,

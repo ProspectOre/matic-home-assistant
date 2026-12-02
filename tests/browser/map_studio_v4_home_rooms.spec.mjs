@@ -1762,4 +1762,32 @@ test.describe("change this clean", () => {
     await patchState(gallery, { queuePending: false, activity: "paused" });
     await expect(queue).toHaveCount(0);
   });
+
+  test("shows confirmed queue rows and adds a room with its selected settings", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "cleaning" });
+    await page.evaluate(() => {
+      window.__queueActions = [];
+      document.addEventListener("matic-workspace-action", (event) => window.__queueActions.push(event.detail));
+    });
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, queue: {
+        status: "ready", problem: null, value: { entryId: state.selection.entryId, runId: "run-a",
+          source: "robot", observedAt: 100, currentRoomId: "room-kitchen", rooms: [
+            { roomId: "room-kitchen", name: "Kitchen", position: "current", cleaningMode: "vacuum", coverageSetting: "standard" },
+          ] },
+      } } });
+    });
+    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    await expect(queue.getByRole("list", { name: "Current room queue" })).toContainText("Kitchen");
+    await queue.getByRole("combobox", { name: "Room" }).selectOption({ label: "Office" });
+    await expect(queue.getByRole("button", { name: "Add room" })).toBeVisible();
+    await queue.getByRole("combobox", { name: "Cleaning mode" }).selectOption("mop");
+    await queue.getByRole("combobox", { name: "Coverage" }).selectOption("quick");
+    await queue.getByRole("button", { name: "Add room" }).click();
+    expect(await page.evaluate(() => window.__queueActions.map(({ change, room, cleaningMode, coverageSetting }) =>
+      ({ change, room, cleaningMode, coverageSetting })))).toEqual([
+      { change: "clean_room_again", room: "Office", cleaningMode: "mop", coverageSetting: "quick" },
+    ]);
+  });
 });

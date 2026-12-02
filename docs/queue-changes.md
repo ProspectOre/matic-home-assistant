@@ -33,12 +33,20 @@ during a plan run, its `run_id`.
 
 ## Matic Map
 
-While the robot is cleaning a room, Matic Map's home view shows **Change this
-clean**: pick a room (it starts on the room being cleaned) and choose Skip,
-Clean next or Clean again. The buttons wait while the robot confirms, and the
-notice under the heading says what changed or why the robot refused. The room
-list contains all mapped rooms; Skip and Clean next are limited to the current
-part of the clean. Clean again there always keeps the room's modes and coverage.
+While a clean is active, Matic Map's Home shows the confirmed room queue in
+robot order, including each room's known mode and coverage. The read is private
+to the selected robot and is polled only during a live clean. A plan run uses
+the executor's remaining rooms while robot readback is unavailable; an
+app-originated run shows only the current room until readback succeeds. The
+queue labels its source and never changes order optimistically. While a command
+is pending or the robot is offline, the last confirmed queue stays visible.
+
+**Change this clean** lets someone pick a room and choose Skip, Clean next or
+Clean again. When the selected room is no longer queued, the last action reads
+**Add room**. That action sends its selected cleaning mode and coverage through
+`clean_room_again`. The buttons wait while the robot confirms, and the notice
+under the heading says what changed or why the robot refused. Skip and Clean
+next remain limited to rooms in the robot's current queue.
 
 ## Plan runs
 

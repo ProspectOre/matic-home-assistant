@@ -3,6 +3,7 @@ import type { DialogKind, WorkspaceNotice } from "../map-studio-v4/contracts";
 export type GalleryScenario =
   | "ready"
   | "cleaning"
+  | "cleaning-live-queue"
   | "cleaning-between-rooms"
   | "paused"
   | "returning"
@@ -91,6 +92,7 @@ export type GalleryScenario =
 export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "ready",
   "cleaning",
+  "cleaning-live-queue",
   "cleaning-between-rooms",
   "paused",
   "returning",

@@ -83,6 +83,12 @@
       "journey": "Home, Plans, Activity and robot settings",
       "steps": ["ready", "plans", "plans-empty", "runs", "runs-empty", "robot", "robot-from-plans", "robot-robots", "robot-unavailable"],
       "check": "Each tab opens its space's root; Plans ends with Custom areas even with no plans; robot settings open from the robot's name, keep the tab they came from and name it in Back; the Robot choice shows only with a second robot or when the selected one is gone, which also hides the tabs"
+    },
+    {
+      "id": "R15",
+      "journey": "Live room queue",
+      "steps": ["cleaning-live-queue"],
+      "check": "The active room and waiting rooms follow the confirmed robot queue; settings are shown per room; adding a room asks for its cleaning mode and coverage"
     }
   ],
   "columns": [
