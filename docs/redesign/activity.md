@@ -27,7 +27,7 @@ Yesterday
 | Photo tour or photo | Album name, count | Up to three thumbnails | The album | panel (photo gallery) |
 | Map change | "Map updated" | Rooms whose cells changed, when comparison can tell | Saved map | panel for the item; **backend** for the room-level change summary |
 
-Clean items started in the Matic app or by a robot schedule are shown the
+Clean items started in the Matic app or by a Matic app schedule are shown the
 same way, with "Started in the Matic app" in the detail.
 
 ## Run detail
@@ -73,7 +73,7 @@ with swipe, star, download and **Compare with earlier**, which lets the
 household pick the earlier photo instead of auto-picking. Take photo sits in
 the Activity header while photos are on. **panel**.
 
-## Robot settings: Maps & storage
+## Robot settings: Maps and storage
 
 Moved from Map history:
 
