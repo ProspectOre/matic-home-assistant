@@ -96,6 +96,38 @@ const poseOwner = (f, overrides = {}) => new SpatialPose(f.store, f.coherence, {
   ...f.callbacks, failed() {}, recovered() {}, moved() {}, ...overrides,
 });
 
+test("a retired Home clean cannot free a newer clean while its room preview is pending", async () => {
+  const f = fixture();
+  const reads = [];
+  const commands = [];
+  const owner = new RoomPreviewController(f.store, {
+    previewRoomSequence: () => {
+      const read = Promise.withResolvers();
+      reads.push(read);
+      return read.promise;
+    },
+  }, f.requests, {
+    ...f.callbacks, projection: () => ({ ...f.callbacks.projection(), vacuumEntityId: "vacuum.robot" }),
+    dispatchMotion: async (_domain, _name, data) => { commands.push(data.preview_token); },
+  }, previewHelpers);
+  f.store.replace({ ...f.store.value, activity: "idle", resources: { ...f.store.value.resources,
+    plans: { status: "ready", value: { cleaningDefaults: { cleaningMode: "vacuum", coverageSetting: "standard" } } },
+  } });
+  const old = owner.clean(["kitchen"]);
+  f.store.replace({ ...f.store.value, workflow: "plan" });
+  f.store.replace({ ...f.store.value, workflow: "none" });
+  const next = owner.clean(["kitchen"]);
+  assert.equal(reads.length, 2);
+  const result = { entryId: f.entry.entryId, rooms: [{}], blocker: null };
+  reads[0].resolve({ ...result, previewToken: "retired" });
+  await old;
+  const duplicate = owner.clean(["kitchen"]);
+  assert.equal(reads.length, 2);
+  reads[1].resolve({ ...result, previewToken: "fresh" });
+  await Promise.all([next, duplicate]);
+  assert.deepEqual(commands, ["fresh"]);
+});
+
 test("forced catalog reads coalesce, discard the superseded response and retain the strongest invalidation", async () => {
   const f = fixture();
   const reads = [];

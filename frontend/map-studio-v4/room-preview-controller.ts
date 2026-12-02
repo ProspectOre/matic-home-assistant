@@ -52,7 +52,7 @@ export class RoomPreviewController {
   readonly #helpers: RoomPreviewHelpers;
   readonly #notices: Readonly<Record<"roomPreviewBlocked" | "roomPreviewChanged" | "roomPreviewFailed" | "cleanEverythingBlocked", WorkspaceNotice>>;
   #manualPreviewRequestIdentity = "";
-  #manualPreviewPreflight = false;
+  #pendingClean: AbortController | null = null;
   #areaReviewLease: { controller: AbortController; current: () => boolean } | null = null;
   #observedWorkflow: WorkspaceState["workflow"] | null = null;
   #workflowRevision = 0;
@@ -187,7 +187,7 @@ export class RoomPreviewController {
    * added in Rooms does, and its room schedule adjusts it when due.
    */
   async clean(rooms?: readonly string[]): Promise<void> {
-    if (this.#manualPreviewPreflight) return;
+    if (this.#pendingClean && !this.#pendingClean.signal.aborted) return;
     if (rooms) return this.#cleanRooms(rooms);
     const initial = this.#store.value;
     const capture = this.#manualPreviewCapture(initial);
@@ -199,8 +199,8 @@ export class RoomPreviewController {
       || admitted.preview.entryId !== capture.entryId || admitted.preview.blocker
       || admitted.preview.rooms.length === 0) return;
 
-    this.#manualPreviewPreflight = true;
     const controller = this.#requests.begin("room-preview");
+    this.#pendingClean = controller;
     this.#manualPreviewRequestIdentity = this.#manualPreviewIdentity(capture);
     this.#store.dispatch({ type: "result", manualRoomPreview: this.#helpers.resource("loading", null), notice: null });
     try {
@@ -254,7 +254,7 @@ export class RoomPreviewController {
       }
     } finally {
       this.#requests.release("room-preview", controller);
-      this.#manualPreviewPreflight = false;
+      if (this.#pendingClean === controller) this.#pendingClean = null;
       this.reconcile();
     }
   }
@@ -370,25 +370,18 @@ export class RoomPreviewController {
     const catalog = this.#store.value.resources.plans.value;
     if (!identity || !entityId || !catalog || roomIds.length === 0) return;
     const current = (state: WorkspaceState): boolean => !this.#callbacks.disposed() && capture(state) === identity;
-    let active = true;
-    let unsubscribe = (): void => {};
-    unsubscribe = this.#store.subscribe((state) => {
-      if (!current(state)) {
-        active = false;
-        this.#requests.cancel("clean-everything");
-        this.#manualPreviewPreflight = false;
-        unsubscribe();
-      }
+    const controller = this.#requests.begin("clean-everything");
+    this.#pendingClean = controller;
+    const unsubscribe = this.#store.subscribe((state) => {
+      if (!controller.signal.aborted && !current(state)) controller.abort();
     });
     // Home starts a fresh clean with this robot's defaults. The composer
     // owns its own overrides, which can be retained while it is closed.
     const { cleaningMode, coverageSetting } = catalog.cleaningDefaults;
     const rooms = roomIds.map((room) => ({ room, cleaning_mode: cleaningMode, coverage_setting: coverageSetting }));
-    this.#manualPreviewPreflight = true;
-    const controller = this.#requests.begin("clean-everything");
     try {
       const preview = await this.#backend.previewRoomSequence(entityId, rooms, false, controller.signal);
-      if (!active || controller.signal.aborted || !current(this.#store.value)
+      if (controller.signal.aborted || !current(this.#store.value)
         || preview.entryId !== this.#store.value.selection.entryId) return;
       if (preview.blocker || preview.rooms.length === 0) {
         this.#store.dispatch({ type: "result", notice: this.#notices.cleanEverythingBlocked });
@@ -402,13 +395,13 @@ export class RoomPreviewController {
         preview_token: preview.previewToken,
       });
     } catch (error) {
-      if (active && !helpers.isAbort(error) && !controller.signal.aborted && current(this.#store.value)) {
+      if (!helpers.isAbort(error) && !controller.signal.aborted && current(this.#store.value)) {
         this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewFailed });
       }
     } finally {
       unsubscribe();
       this.#requests.release("clean-everything", controller);
-      this.#manualPreviewPreflight = false;
+      if (this.#pendingClean === controller) this.#pendingClean = null;
     }
   }
 }
