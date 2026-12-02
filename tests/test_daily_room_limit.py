@@ -34,7 +34,6 @@ from custom_components.matic_robot.plan_model import (
 from custom_components.matic_robot.plan_repository import MetadataAdmissionClosedError
 from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.robot_commands import RobotCommands
-from custom_components.matic_robot.room_sequence import resolve_room_sequence
 from custom_components.matic_robot.vacuum import MaticVacuum
 from tests.plans.fakes import memory_manager
 from tests.test_entities import _entry

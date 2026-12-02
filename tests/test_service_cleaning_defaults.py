@@ -99,8 +99,8 @@ async def test_clean_area_reports_unknown_stale_and_missing_map(hass) -> None:
         {
             "schema_version": service_tests.AREA_SCHEMA_VERSION,
             "name": "Invalid settings",
-            "circles": [{}],
-            "cleaning_mode": "vacuum",
+            "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
+            "cleaning_mode": 5,
             "coverage_setting": "standard",
             "map_binding": service_tests._area_binding(floor_plan),
         },
@@ -141,9 +141,9 @@ async def test_clean_area_reports_unknown_stale_and_missing_map(hass) -> None:
         with pytest.raises(ServiceValidationError) as invalid:
             await invoke("Broken")
         assert invalid.value.translation_key == "area_map_changed"
-        with pytest.raises(ServiceValidationError) as stale_geometry:
+        with pytest.raises(ServiceValidationError) as invalid_settings:
             await invoke("Invalid settings")
-        assert stale_geometry.value.translation_key == "area_map_changed"
+        assert invalid_settings.value.translation_key == "invalid_area"
         session.floor.value = None
         with pytest.raises(ServiceValidationError) as no_map:
             await invoke("Broken")

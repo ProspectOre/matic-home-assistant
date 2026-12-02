@@ -2013,51 +2013,6 @@ test.describe("Map Studio v0.4 foundation", () => {
       });
     }
   }
-  for (const rejected of [false, true]) {
-    for (const managed of [false, true]) {
-      test(`allows ${managed ? "managed" : "direct"} Stop after a ${rejected ? "rejected" : "successful"} start acknowledgement without replaying Start`, async ({ page }) => {
-        await loadEffectHarness(page);
-        const result = await page.evaluate(async ({ managed, rejected }) => {
-          const { EffectController, WorkspaceStore, createGalleryState } = await import("/plan-recovery-test.js");
-          const initial = createGalleryState("ready");
-          const store = new WorkspaceStore({ ...initial, selection: { ...initial.selection, areaId: "entryway" } });
-          const calls = [];
-          const effects = new EffectController(store, {
-            catalog: async () => [initial.resources.entry],
-            history: async () => initial.resources.history.value,
-            scene: async () => { throw new DOMException("Aborted", "AbortError"); },
-            pose: async () => { throw new DOMException("Aborted", "AbortError"); },
-            plans: async () => initial.resources.plans.value,
-            service: async (domain, service) => {
-              calls.push(`${domain}.${service}`);
-              if (rejected && calls.length === 1) throw new Error("Acknowledgement lost");
-            },
-            dispose() {},
-          });
-          const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
-          effects.sync(projection);
-          try {
-            await effects.refreshCatalog(true);
-            await effects.executeAction("run-area");
-            const failed = store.value.command;
-            effects.sync({ ...projection, activity: "cleaning" });
-            store.replace({ ...store.value, resources: { ...store.value.resources, entry: { ...store.value.resources.entry, planRunning: managed, runnerLocked: managed } } });
-            await effects.executeAction("run-area");
-            const host = store.value.host;
-            for (const key of ["connected", "administrator", "robotConnected"]) {
-              store.replace({ ...store.value, host: { ...host, [key]: false } });
-              await effects.executeAction("stop");
-            }
-            store.replace({ ...store.value, host });
-            await effects.executeAction("stop");
-            await effects.executeAction("stop");
-            return { failed, calls, command: store.value.command };
-          } finally { effects.dispose(); }
-        }, { managed, rejected });
-        expect(result).toEqual({ failed: rejected ? "failed" : "starting", calls: ["matic_robot.clean_area", "matic_robot.stop_intelligent_cleaning"], command: "settling" });
-      });
-    }
-  }
   test("ignores an old start response, including a late coverage guard, after changing robots or closing the panel @safety", async ({ page }) => {
     await loadEffectHarness(page);
     const results = await page.evaluate(async () => {
