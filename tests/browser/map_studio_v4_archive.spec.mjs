@@ -67,6 +67,24 @@ test("@safety a changed catalog cancels confirmation and clears old targets", as
   expect(await page.evaluate(() => window.actions)).toEqual([]);
 });
 
+test("an unchanged catalog refresh preserves a destructive confirmation", async ({ page }) => {
+  await page.getByRole("checkbox", { name: "Map 1", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Map 2", exact: true }).check();
+  await page.getByRole("button", { name: "Move selected to Recently deleted", exact: true }).click();
+  const confirmation = page.getByRole("region", { name: "Move these saved maps to Recently deleted?" });
+  await confirmation.getByRole("checkbox", { name: /Include 1/ }).check();
+  await page.evaluate(async () => {
+    window.archive.catalog = { ...window.archive.catalog, records: window.archive.catalog.records.map((row) => ({ ...row })) };
+    await window.archive.updateComplete;
+  });
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.getByRole("checkbox", { name: /Include 1/ })).toBeChecked();
+  await confirmation.getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
+  expect(await page.evaluate(() => window.actions[0])).toMatchObject({
+    action: "delete", recordIds: [id(1), id(2)], expectedGeneration: 7, allowKept: true,
+  });
+});
+
 test("@safety empty trash confirms only deleted IDs and does not touch kept history", async ({ page }) => {
   await page.getByRole("button", { name: "Empty recently deleted", exact: true }).click();
   const confirmation = page.getByRole("region", { name: "Permanently delete these saved maps?" });

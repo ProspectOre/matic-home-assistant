@@ -72,7 +72,9 @@ class MaticArchivePanelV4 extends LitElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     const prior = changed.get("catalog") as ArchiveCatalog | null | undefined;
-    if ((changed.has("catalog") && prior?.generation !== this.catalog?.generation) || changed.has("entryId") || !this.authorized) {
+    const catalogChanged = changed.has("catalog") && prior?.generation !== this.catalog?.generation;
+    const authorizationChanged = changed.has("authorized") && changed.get("authorized") !== this.authorized;
+    if (catalogChanged || changed.has("entryId") || !this.authorized) {
       if (this._confirmation) this._notice = this.#t("v4_archive_changed", "Saved maps changed. Review the current selection before continuing.");
       this._selected = [];
       this._confirmation = null;
@@ -87,8 +89,8 @@ class MaticArchivePanelV4 extends LitElement {
     if (changed.has("detailId") || changed.has("catalog") || changed.has("authorized")) {
       const choices = this.#otherRecords();
       if (!choices.some((row) => row.id === this._otherDate)) this._otherDate = choices[0]?.id ?? "";
-      this._confirmation = null;
     }
+    if (changed.has("detailId") || authorizationChanged) this._confirmation = null;
   }
 
   protected override updated(changed: PropertyValues): void {
