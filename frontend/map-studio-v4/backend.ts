@@ -405,7 +405,7 @@ export class MaticBackend {
     return parseHistoryCatalog(value);
   }
 
-  async archiveRequest(entryId: string, operation: "manage" | "export" | "import", body?: unknown, signal?: AbortSignal): Promise<unknown> {
+  async archiveRequest(entryId: string, operation: "manage" | "export" | "import" | "current", body?: unknown, signal?: AbortSignal): Promise<unknown> {
     const { decodeArchiveResponse } = await import("./archive-request");
     const path = `/api/matic_robot/slam_history/${encodeURIComponent(entryId)}/${operation}`;
     return this.#request("history", path, {
@@ -416,6 +416,7 @@ export class MaticBackend {
       response, operationSignal,
       (target, activeSignal, maxBytes, invalidCode) => this.#readBody(target, activeSignal, maxBytes, invalidCode),
       (code, status) => new BackendError(code, status),
+      operation === "current" ? 64 * 1024 : undefined,
     ));
   }
 

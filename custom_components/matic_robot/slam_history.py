@@ -147,14 +147,19 @@ class SlamHistoryStore:
         *,
         created_at: datetime | None = None,
         mission_token: str | None = None,
+        explicit: bool = False,
     ) -> bool:
-        """Add or refresh one time-spaced scene checkpoint."""
+        """Add or refresh a bounded scene checkpoint.
+
+        Explicit user captures bypass the automatic-capture pause, but share
+        the same byte, item, eviction, and persistence limits.
+        """
         if self._closed:
             return False
-        if self._closed or self._capture_paused or len(scene) > MAX_SCENE_BYTES:
+        if (self._capture_paused and not explicit) or len(scene) > MAX_SCENE_BYTES:
             return False
         async with self._mutation_lock:
-            if self._closed or self._capture_paused:
+            if self._closed or (self._capture_paused and not explicit):
                 return False
             reservation = _reservation_bytes(len(scene))
             victims = self._reserve_capture(reservation, mission_token, created_at)
@@ -201,7 +206,8 @@ class SlamHistoryStore:
                 )
                 victim_ids = set(victims)
                 if (
-                    latest is not None
+                    not explicit
+                    and latest is not None
                     and (snapshot.created_at - latest.created_at).total_seconds()
                     < MIN_HISTORY_INTERVAL_SECONDS
                 ):
@@ -224,7 +230,8 @@ class SlamHistoryStore:
                     victim_ids.add(extra.record_id)
                     survivors.remove(extra)
                 if (
-                    latest is not None
+                    not explicit
+                    and latest is not None
                     and (snapshot.created_at - latest.created_at).total_seconds()
                     < MIN_HISTORY_INTERVAL_SECONDS
                 ):
