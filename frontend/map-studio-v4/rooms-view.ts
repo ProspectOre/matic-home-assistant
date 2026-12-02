@@ -175,7 +175,7 @@ export class MaticRoomsViewV4 extends LitElement {
       && (node.getAttribute("role") === "menu" || node.getAttribute("role") === "dialog" || node.getAttribute("aria-expanded") === "true");
     if (path.some(topLayer)) return;
     event.preventDefault();
-    event.stopPropagation();
+    event.stopImmediatePropagation();
     const selector = this._open === "settings" ? '[data-disclosure="settings"]' : `[data-room-disclosure="${CSS.escape(this._open)}"]`;
     this._open = null;
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(selector)?.focus());
