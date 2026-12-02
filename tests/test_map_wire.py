@@ -757,6 +757,7 @@ SCENE_METADATA = {
             "center": [10.5, 10.5],
         }
     ],
+    "room_inventory_complete": True,
     "coverage": {
         "version": 1,
         "status": "verified",
