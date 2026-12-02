@@ -164,13 +164,9 @@ class MaticRunHistoryV4 extends LitElement {
   // Cleaning history asks for the pictures of the runs it shows: the last one
   // and the earlier one open.
   protected override updated(): void {
-    const runs = this.#history()?.runs ?? [];
-    const focus = this.#focusRun;
-    if (focus && this.state.resources.runs.status !== "loading" && this.#history()) {
-      this.#focusRun = null;
-      const row = this.renderRoot.querySelector<HTMLElement>(`[data-run="${CSS.escape(focus)}"]`);
-      if (row) requestAnimationFrame(() => row.focus());
-    }
+    const history = this.#history();
+    this.#focusLinkedRun(history);
+    const runs = history?.runs ?? [];
     for (const run of [runs[0], runs.find((candidate) => candidate.id === this._open)]) {
       if (run?.thumbnail && !(run.thumbnail in this.state.runThumbnails)) {
         this.emit({ type: "load-run-thumbnail", id: run.thumbnail });
@@ -188,6 +184,38 @@ class MaticRunHistoryV4 extends LitElement {
   #history() {
     const resource = this.state.resources.runs;
     return resource.value?.entryId === this.state.resources.entry?.entryId ? resource.value : null;
+  }
+
+  #focusLinkedRun(history: RunHistory | null): void {
+    const focus = this.#focusRun;
+    if (!focus || this.state.resources.runs.status === "loading" || !history) return;
+    if (!history.runs.some((run) => run.id === focus)) {
+      this.#focusRun = null;
+      return;
+    }
+
+    this._kind = "all";
+    this._room = null;
+    this._day = null;
+    const maps = this.state.resources.history.value?.entryId === this.state.resources.entry?.entryId
+      ? this.state.resources.history.value : null;
+    const items = activityTimeline(
+      history.runs,
+      this._gallery,
+      maps,
+      this.dates ?? { language: "en", timeZone: "UTC" },
+    );
+    const index = items.findIndex((entry) => entry.kind === "cleans" && entry.run.id === focus);
+    if (index < 0) {
+      this.#focusRun = null;
+      return;
+    }
+    this._shown = Math.max(50, index + 1);
+
+    const row = this.renderRoot.querySelector<HTMLElement>(`[data-run="${CSS.escape(focus)}"]`);
+    if (!row) return;
+    this.#focusRun = null;
+    requestAnimationFrame(() => row.focus());
   }
 
   #t(key: string, fallback: string, placeholders?: NoticePlaceholders): string {

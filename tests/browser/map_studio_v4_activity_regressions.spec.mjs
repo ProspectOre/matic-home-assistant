@@ -2,6 +2,46 @@ import { expect, test } from "@playwright/test";
 
 import { loadGallery } from "./map_studio_v4_gallery_fixture.mjs";
 
+test("an Activity link reveals and focuses a filtered run beyond the first page", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs" });
+  const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+  await timeline.getByRole("button", { name: "Photos", exact: true }).click();
+  await expect(timeline.locator("[data-run]")).toHaveCount(0);
+
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const resource = state.resources.runs;
+    const history = resource.value;
+    const base = history.runs[0];
+    const recent = Array.from({ length: 70 }, (_, index) => ({
+      ...base,
+      id: `linked-recent-${index}`,
+      startedAt: new Date(Date.UTC(2026, 10, 30, 0, index)).toISOString(),
+      endedAt: new Date(Date.UTC(2026, 10, 30, 0, index + 5)).toISOString(),
+    }));
+    const older = {
+      ...base,
+      id: "linked-old-run",
+      startedAt: "2025-01-01T00:00:00Z",
+      endedAt: "2025-01-01T00:05:00Z",
+    };
+    element.replaceWorkspaceState({
+      ...state,
+      selection: { ...state.selection, runId: older.id },
+      resources: {
+        ...state.resources,
+        runs: { ...resource, value: { ...history, runs: [...recent, older] } },
+      },
+    });
+  });
+
+  const row = timeline.locator('[data-run="linked-old-run"]');
+  await expect(row).toBeVisible();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(row).toBeFocused();
+  await expect(timeline.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("a run detail scrubs its stored trail on the map", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "runs" });
   const timeline = gallery.getByRole("region", { name: "Activity timeline" });
