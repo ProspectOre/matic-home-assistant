@@ -26,7 +26,7 @@ const mount = async (page, options = {}) => {
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
   // The card is drawn by the layers chunk, which loads once the map is in.
-  await expect(panel.locator("[data-quick-layer=trail]")).toBeVisible();
+  await expect(panel.locator("[data-layer-control=trail]")).toBeVisible();
   // The fixture's scene has one point, so Fit map frames a few centimetres;
   // frame the whole floor from above instead.
   const canvas = panel.locator("matic-map-canvas-v4");
@@ -147,7 +147,7 @@ test("Enter on the focused map inspects its middle, Escape closes the card, and 
 
 test("a trail point shows the robot's time, steps along the path, and the key names the arrows and the ring", async ({ page }) => {
   const panel = await mount(page, { initialRobotStates: CLEANING, posePosition: null });
-  await panel.locator("[data-quick-layer=trail]").click();
+  await panel.locator("[data-layer-control=trail]").click();
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([]);
   const start = 1_800_000_000;
   for (const [index, x] of [0.3, 0.5, 0.7].entries()) {
@@ -195,7 +195,7 @@ test("while the robot cleans, Stop stays in the Now bar, not on its card", async
 
 test("the map key and selected trail point identify a recorded backing maneuver", async ({ page }) => {
   const panel = await mount(page, { initialRobotStates: CLEANING, posePosition: null });
-  await panel.locator("[data-quick-layer=trail]").click();
+  await panel.locator("[data-layer-control=trail]").click();
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([]);
   const seen = Math.floor(Date.now() / 1000) - 3;
   for (const [index, x] of [0.74, 0.51, 0.28].entries()) {

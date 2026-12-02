@@ -1,7 +1,7 @@
 import { LitElement, adoptStyles, css, html, nothing } from "lit";
 import { controls } from "./controls";
 import type { renderDrawTools } from "./draw-tools";
-import { icon, iconFit, iconHelp, iconOrbitLeft, iconOrbitRight, iconRoomNames, iconTiltDown, iconTiltUp } from "./icons";
+import { icon, iconDone, iconOrbitLeft, iconOrbitRight, iconTiltDown, iconTiltUp } from "./icons";
 import { RovingFocusController } from "./roving-focus";
 import { readCanvasPalette, watchTheme } from "./theme-probe";
 import { base, tokens } from "./tokens";
@@ -137,35 +137,35 @@ export class MaticMapCanvasV4 extends LitElement {
     ::slotted(.sheet-scrim) { pointer-events: auto; }
     .map-context { position: absolute; inset-block-start: 0; inset-inline-start: 0; display: flex; gap: var(--ms-space-2); align-items: center; max-inline-size: calc(100% - 60px); }
     ::slotted(select) { min-inline-size: 0; }
-    .view-switch { flex: none; }
-    .map-tools { position: absolute; inset-block-start: 0; inset-inline-end: 0; flex-direction: column; }
-    .map-extras { position: absolute; inset-block-end: calc(var(--map-sheet-offset, 0px) + 52px); inset-inline-end: 0; }
-    .appearance-switch { position: absolute; inset-block-start: var(--row); inset-inline-start: 0; }
+    .map-tools { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: flex; flex-direction: row; align-items: start; gap: var(--ms-space-1); }
+    .map-control { position: relative; }
+    .map-control > summary { list-style: none; cursor: pointer; }
+    .map-control > summary::-webkit-details-marker { display: none; }
+    .map-control-panel { position: absolute; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; z-index: 18; display: grid; gap: var(--ms-space-1); min-inline-size: 13rem; max-inline-size: min(20rem, calc(100vw - 1.5rem)); max-block-size: min(60dvh, 32rem); overflow: auto; padding: var(--ms-space-2); }
+    .map-control-panel .ms-row { justify-content: space-between; text-align: start; }
+    .map-control-panel [role="group"] { display: grid; gap: var(--ms-space-1); }
+    .map-control-panel .layer-note { display: block; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+    .map-control-panel .layer-swatch { display: inline-block; inline-size: 1rem; block-size: .5rem; margin-inline-end: .4rem; border: 1px solid currentColor; vertical-align: middle; }
+    .map-control-panel .layer-swatch[data-kind="trail"] { border: 0; border-radius: 1rem; background: linear-gradient(90deg, #8b5cf6, #22c55e, #f97316); }
+    .map-control-panel .layer-swatch[data-kind="wifi"] { background: linear-gradient(90deg, #2563eb, #facc15, #dc2626); }
+    .map-control-panel .layer-swatch[data-kind="carpet"] { background: #9a6b3e; }
+    .map-control-panel .layer-swatch[data-kind="zones"] { border-style: dashed; }
+    .map-control-panel .layer-swatch[data-kind="labels"] { border: 0; inline-size: auto; block-size: auto; font-weight: var(--ms-w-medium); }
+    .map-control-panel .layer-swatch[data-kind="labels"]::after { content: "Aa"; }
     .camera-steps { position: absolute; inset-block-end: var(--map-sheet-offset, 0px); inset-inline-end: 0; }
+    .map-root:has(.ms-chip--selected) .camera-steps { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem); }
     :host([narrow]) .map-context { max-inline-size: calc(100% - 52px); gap: var(--ms-space-1); }
-    :host([narrow]) .fit { min-inline-size: 44px; padding-inline: var(--ms-space-2); }
-    /* Phone: the full detent leaves two rows, so "?" takes the bottom-left;
-       its popover keeps the top-right slot under Fit, above the camera steps. */
-    :host([narrow]) .map-extras { inset-inline-end: auto; inset-inline-start: 0; inset-block-end: var(--map-sheet-offset, 0px); }
-    /* A compact full sheet leaves one visible rail row. Keep Help between the
-       floor/view controls and Fit; the panel collapses while its popover is open. */
-    :host([data-short]) .map-extras {
-      inset-block: 0 auto;
-      /* Fit is 44px wide with an 8px gap. */
-      inset-inline: auto 52px;
-    }
+    :host([narrow]) .map-tools { gap: 2px; }
+    :host([narrow]) .map-tools > .ms-btn, :host([narrow]) .map-control > summary { padding-inline: var(--ms-space-1); }
     :host([data-short]) .camera-steps { display: none; }
-    /* A phone's full sheet leaves no room under Fit for the layer toggles; Map options keeps them. */
-    :host([data-sheet-full]) [data-quick-layer] { display: none; }
 
 
     .map-dock, .map-scale, .map-message { position: absolute; z-index: 4; }
-    /* The saved-map and Choosing rooms chips sit top centre under the rail's
-       first row; the appearance switch steps down to make room. */
+    /* Both status chips sit below the first row of controls. */
     .map-rail > .ms-chip, .choosing { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; }
     .map-rail > .ms-chip { pointer-events: none; }
     .map-rail > .ms-chip > span { overflow: hidden; text-overflow: ellipsis; }
-    .map-rail:has(> .ms-chip, > .choosing) .appearance-switch { inset-block-start: calc(2 * var(--row)); }
+    .map-rail:has(> .ms-chip) .map-tools { inset-block-start: var(--row); }
     /* Centred in the row beside the map tools' column (44px, its padding and the gap). */
     .choosing { inset-inline-end: calc(44px + 2 * var(--ms-space-1) + var(--ms-space-2)); align-items: center; }
     @media (any-pointer: coarse) { .choosing .ms-btn { min-inline-size: var(--ms-control); min-block-size: var(--ms-control); } }
@@ -265,6 +265,8 @@ export class MaticMapCanvasV4 extends LitElement {
   recipes: TemplateResult | null = null;
   scheme: ColorScheme = "";
   #renderer: RendererController | null = null;
+  #viewMenuOpen = false;
+  #layersMenuOpen = false;
   #rendererMode: RendererDiagnostics["mode"] | null = null;
   #gestures: GestureController | null = null;
   #rendererLayersStatus: RendererModuleStatus = "idle";
@@ -296,14 +298,6 @@ export class MaticMapCanvasV4 extends LitElement {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
       items: "button",
     });
-    for (const group of [".view-switch", ".appearance-switch"]) {
-      new RovingFocusController(this, {
-        container: () => this.renderRoot?.querySelector<HTMLElement>(group) ?? null,
-        items: "[role='radio']",
-        orientation: "both",
-        selectOnMove: true,
-      });
-    }
   }
 
   #t(key: string, fallback: string, placeholders?: NoticePlaceholders): string {
@@ -328,6 +322,7 @@ export class MaticMapCanvasV4 extends LitElement {
     if (!root || !scene || !overlay) return;
     this.#renderer = new RendererController(scene, overlay, {
       onViewport: () => { this.outlineEditor?.cancel(); this.requestUpdate(); },
+      onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera, zoomPercent / 100);
         if (this.comparisonMode) return;
@@ -619,7 +614,32 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   #toggleHelp(event: Event): void {
-    (event.currentTarget as HTMLElement).dispatchEvent(new CustomEvent(MAP_HELP_EVENT, { bubbles: true, composed: true }));
+    const control = event.currentTarget as HTMLElement;
+    const details = control.closest("details");
+    const launcher = details?.querySelector<HTMLElement>("summary") ?? control;
+    if (details) details.open = false;
+    launcher.focus({ preventScroll: true });
+    launcher.dispatchEvent(new CustomEvent(MAP_HELP_EVENT, { bubbles: true, composed: true }));
+  }
+
+  #controlKeyDown(event: KeyboardEvent): void {
+    if (event.key !== "Escape") return;
+    const details = (event.currentTarget as HTMLElement).closest("details");
+    if (!details?.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    details.open = false;
+    details.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
+  }
+
+  #viewMenuToggled(event: Event): void {
+    this.#viewMenuOpen = (event.currentTarget as HTMLDetailsElement).open;
+    this.requestUpdate();
+  }
+
+  #layersMenuToggled(event: Event): void {
+    this.#layersMenuOpen = (event.currentTarget as HTMLDetailsElement).open;
+    this.requestUpdate();
   }
 
   // Moving the map by hand, from a gesture or a map control, ends Follow the robot.
@@ -700,22 +720,23 @@ export class MaticMapCanvasV4 extends LitElement {
   #renderRail(showScene: boolean) {
     if (!showScene) return nothing;
     const state = this.state;
-    const narrow = this.narrow;
-    const draw = state.workflow === "draw";
     const taskView = forcesTop(state);
     const view = topView(state);
     const saved = savedMapPosition(state);
-    const helpTitle = this.#t("v4_how_to_move", "How to move the map");
-    // Draw and the area review force the top view, so the view, appearance
-    // and camera groups are noise there; the sheet owns the tools on a phone. Both leave Fit and
-    // help in the map rail because workspace visibility belongs to the app
-    // bar. Without a scene there is nothing to fit, switch or explain,
-    // so the rail keeps nothing. A phone's
-    // Room names row is in Map options; its rail keeps the help "?".
-    const showView = !this.comparisonMode && !draw && state.workflow !== "areaReview";
-    const showAppearance = showView && !narrow && view === "top";
+    // View stores the household's choice even when a task temporarily forces
+    // another camera. Without a scene there is nothing to fit, switch or inspect.
+    const showView = !this.comparisonMode;
     const showCamera = showView && view === "three";
-    const showLabels = !narrow && !draw;
+    const followAvailable = showView && canFollowRobot(state, "follow")
+      && Boolean(this.#renderer?.robotMoving);
+    const camera = this.#renderer?.camera;
+    const rotated = Boolean(camera && !camera.orthographic
+      && Math.abs(Math.atan2(Math.sin(camera.yaw + Math.PI / 4), Math.cos(camera.yaw + Math.PI / 4))) > 0.025);
+    const check = (active: boolean) => html`<span class="ms-switch" aria-hidden="true" aria-checked=${String(active)}></span>`;
+    const layerRow = (name: string, label: string, active: boolean, swatch: string, action: () => void, note?: string) => html`
+      <button class="ms-row ms-row--menu" type="button" aria-pressed=${String(active)} data-layer-control=${name} @click=${action}>
+        <span><span class="layer-swatch" data-kind=${swatch}></span>${label}${note ? html`<small class="layer-note">${note}</small>` : nothing}</span>${check(active)}
+      </button>`;
 
     return html`
       <div class="map-rail" data-map-control>
@@ -730,46 +751,7 @@ export class MaticMapCanvasV4 extends LitElement {
             <button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
           </div>
         ` : nothing}
-        <div class="map-context"><slot name="floor"></slot>
-        ${showView ? html`
-          <div class="view-switch ms-cluster ms-segmented ms-surface--floating" role="radiogroup" aria-label=${this.#t("map_view_label", "Map view")}>
-            <button
-              class="ms-btn"
-              type="button"
-              role="radio"
-              aria-checked=${String(view === "three")}
-              ?disabled=${taskView}
-              title=${taskView ? this.#t("v4_task_view_2d", "This task uses 2D. Return to Home to view the map in 3D.") : nothing}
-              @click=${() => this.#intent({ type: "set-view", view: "three" })}
-            >${this.#t("map_view_3d", "3D")}</button>
-            <button
-              class="ms-btn"
-              type="button"
-              role="radio"
-              aria-checked=${String(view === "top")}
-              @click=${() => this.#intent({ type: "set-view", view: "top" })}
-            >${this.#t("map_view_top", "2D")}</button>
-          </div>
-        ` : nothing}
-        </div>
-        ${showAppearance ? html`
-          <div class="appearance-switch ms-cluster ms-segmented ms-surface--floating" role="radiogroup" aria-label=${this.#t("map_style_label", "Map style")}>
-            <button
-              class="ms-btn"
-              type="button"
-              role="radio"
-              aria-checked=${String(state.appearance === "photo")}
-              @click=${() => this.#intent({ type: "set-appearance", appearance: "photo" })}
-            >${this.#t("map_style_photo", "Photo")}</button>
-            <button
-              class="ms-btn"
-              type="button"
-              role="radio"
-              aria-checked=${String(state.appearance === "rooms")}
-              @click=${() => this.#intent({ type: "set-appearance", appearance: "rooms" })}
-            >${this.#t("v4_room_colours", "Room colors")}</button>
-          </div>
-        ` : nothing}
+        <div class="map-context"><slot name="floor"></slot></div>
 
         ${showCamera ? html`
           <div class="camera-steps ms-cluster ms-surface ms-surface--floating" role="toolbar" aria-orientation="horizontal" aria-label=${this.#t("map_camera_controls", "Map camera controls")}>
@@ -780,41 +762,51 @@ export class MaticMapCanvasV4 extends LitElement {
           </div>
         ` : nothing}
 
-        <div ?hidden=${this.comparisonMode} class="map-tools ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
-              <button
-                class="fit ms-btn"
-                type="button"
-                aria-label=${this.#t("v4_fit_map_hint", "Fit the whole map on screen")}
-                @click=${() => {
-                  this.#unfollow();
-                  this.#renderer?.fit();
-                  this.#intent({ type: "fit-map" });
-                }}
-                title=${this.#t("v4_fit_map", "Fit map")}
-              >${icon(iconFit)}<span class="ms-btn__label ms-sr-only">${this.#t("v4_fit_map", "Fit map")}</span></button>
-              ${showView ? this.#renderer?.layers?.layerToggles({ state, intent: (intent) => this.#intent(intent),
-                t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders) }) ?? nothing : nothing}
-          </div>
-        <div ?hidden=${this.comparisonMode} class="map-extras ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_map_display", "Map display")}>
-              ${showLabels ? html`
-              <button
-                class="labels ms-btn"
-                type="button"
-                aria-pressed=${String(state.labelsVisible)}
-                @click=${() => this.#intent({ type: "toggle-labels" })}
-                title=${this.#t("v4_room_names", "Room names")}
-              >${icon(iconRoomNames)}<span class="ms-btn__label">${this.#t("v4_room_names", "Room names")}</span></button>
-              ` : nothing}
-              <button
-                class="ms-btn ms-btn--icon"
-                type="button"
-                aria-label=${helpTitle}
-                aria-expanded=${this.help !== null}
-                aria-controls=${NAVIGATION_HELP_ID}
-                @click=${this.#toggleHelp}
-                title=${helpTitle}
-              >${icon(iconHelp)}</button>
-          </div>
+        <div ?hidden=${this.comparisonMode} class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map controls")}>
+          <details class="map-control ms-surface ms-surface--floating" ?open=${this.#viewMenuOpen} @toggle=${this.#viewMenuToggled} @keydown=${this.#controlKeyDown}>
+            <summary class="ms-btn" role="button" aria-expanded=${String(this.#viewMenuOpen)} aria-label=${this.#t("v4_view_button", "View")}>${this.#t("v4_view_button", "View")}</summary>
+            <div class="map-control-panel ms-surface ms-surface--overlay" role="group" aria-label=${this.#t("map_view_label", "Map view")}>
+              <button class="ms-row ms-row--menu" type="button" aria-pressed=${String(state.view === "three")} @click=${(event: Event) => {
+                this.#intent({ type: "set-view", view: "three" });
+                (event.currentTarget as HTMLElement).closest("details")!.open = false;
+              }}>${state.workflow === "rooms" && taskView ? this.#t("v4_task_view_2d", "3D view · choose rooms in 2D") : this.#t("map_view_3d", "3D")}${state.view === "three" ? icon(iconDone) : nothing}</button>
+              <button class="ms-row ms-row--menu" type="button" aria-pressed=${String(state.view === "top" && state.appearance === "photo")} @click=${(event: Event) => {
+                this.#intent({ type: "set-view", view: "top" });
+                this.#intent({ type: "set-appearance", appearance: "photo" });
+                (event.currentTarget as HTMLElement).closest("details")!.open = false;
+              }}>${this.#t("v4_view_2d_photo", "2D photo")}${state.view === "top" && state.appearance === "photo" ? icon(iconDone) : nothing}</button>
+              <button class="ms-row ms-row--menu" type="button" aria-pressed=${String(state.view === "top" && state.appearance === "rooms")} @click=${(event: Event) => {
+                this.#intent({ type: "set-view", view: "top" });
+                this.#intent({ type: "set-appearance", appearance: "rooms" });
+                (event.currentTarget as HTMLElement).closest("details")!.open = false;
+              }}>${this.#t("v4_view_2d_rooms", "2D rooms")}${state.view === "top" && state.appearance === "rooms" ? icon(iconDone) : nothing}</button>
+              <button class="ms-row ms-row--menu" type="button" @click=${(event: Event) => {
+                this.#unfollow(); this.#renderer?.fit(); this.#intent({ type: "fit-map" });
+                (event.currentTarget as HTMLElement).closest("details")!.open = false;
+              }}>${this.#t("v4_fit_map", "Fit map")}</button>
+              <button class="ms-row ms-row--menu" type="button" aria-expanded=${this.help !== null} aria-controls=${NAVIGATION_HELP_ID} @click=${(event: Event) => {
+                this.#toggleHelp(event);
+                (event.currentTarget as HTMLElement).closest("details")!.open = false;
+              }}>${this.#t("v4_map_controls_help", "Map controls")}</button>
+              ${state.dataMode === "live" ? html`<button class="ms-row ms-row--menu" type="button" aria-pressed=${String(state.followMode === "ride")} aria-disabled=${String(!canFollowRobot(state, "ride") && state.followMode !== "ride")} data-ride-along @click=${(event: Event) => {
+                this.#intent({ type: "set-follow-mode", mode: state.followMode === "ride" ? "off" : "ride" });
+                (event.currentTarget as HTMLElement).closest("details")!.open = false;
+              }}>${this.#t("v4_ride_along", "Ride along in 3D")}${state.followMode === "ride" ? icon(iconDone) : nothing}</button>` : nothing}
+            </div>
+          </details>
+          <details class="map-control ms-surface ms-surface--floating" ?open=${this.#layersMenuOpen} @toggle=${this.#layersMenuToggled} @keydown=${this.#controlKeyDown}>
+            <summary class="ms-btn" role="button" data-layer-menu aria-expanded=${String(this.#layersMenuOpen)} aria-label=${this.#t("v4_layers_button", "Layers")}>${this.#t("v4_layers_button", "Layers")}</summary>
+            <div class="map-control-panel ms-surface ms-surface--overlay" role="group" aria-label=${this.#t("v4_layers_button", "Layers")}>
+              ${state.dataMode === "live" ? layerRow("trail", this.#t("v4_robot_trail", "Trail"), state.trail?.id === "live", "trail", () => this.#intent({ type: "show-trail", trail: state.trail?.id === "live" ? null : "live" })) : nothing}
+              ${state.resources.entry?.wifiHeatmapUrl ? layerRow("wifi", this.#t("v4_wifi_signal", "Wi-Fi signal"), Boolean(state.wifiSignal), "wifi", () => this.#intent({ type: "toggle-wifi-signal" }), this.#t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.")) : nothing}
+              ${state.resources.entry?.floorTypesUrl ? layerRow("floor-types", this.#t("v4_floor_types", "Carpet and vents"), Boolean(state.floorTypes), "carpet", () => this.#intent({ type: "toggle-floor-types" }), this.#t("v4_floor_types_legend", "Brown is carpet, blue is a vent")) : nothing}
+              ${state.dataMode === "live" && state.selection.floorId === "current" ? layerRow("zones", this.#t("v4_no_go_zones", "No-go zones"), state.zonesVisible, "zones", () => this.#intent({ type: "toggle-zones" }), this.#t("v4_key_no_go", "Shaded outline")) : nothing}
+              ${layerRow("labels", this.#t("v4_room_names", "Room names"), state.labelsVisible, "labels", () => this.#intent({ type: "toggle-labels" }), this.#t("v4_layer_room_names_note", "Names shown on the map"))}
+            </div>
+          </details>
+          ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode === "follow" ? "off" : "follow" })}>${state.followMode === "ride" ? this.#t("v4_ride_along", "Ride along") : state.followMode === "follow" ? this.#t("v4_following", "Following") : this.#t("v4_follow_robot", "Follow")}</button>` : nothing}
+          ${rotated ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_compass_reset", "Reset compass to north")} data-compass-reset @click=${() => this.#renderer?.setCamera({ ...this.#renderer.camera, yaw: -Math.PI / 4 })}>${this.#t("v4_compass", "North")}</button>` : nothing}
+        </div>
 
         ${this.help ?? nothing}
       </div>

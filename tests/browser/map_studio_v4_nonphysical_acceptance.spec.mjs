@@ -45,7 +45,8 @@ test("unknown workspace events preserve the mounted panel and its live state @sa
     return panel.getWorkspaceSnapshot() === before;
   });
   expect(preserved).toBe(true);
-  await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "View", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Layers", exact: true })).toBeVisible();
 });
 
 for (const { label, width } of [
@@ -109,7 +110,11 @@ test("forced colors and reduced motion preserve visible dialog and keyboard beha
     matchMedia("(forced-colors: active)").matches
       && matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
 
-  const launcher = panel.getByRole("button", { name: "How to move the map", exact: true });
+  const view = panel.getByRole("button", { name: "View", exact: true });
+  const collapse = panel.getByRole("button", { name: "Collapse panel", exact: true });
+  if (await collapse.isVisible().catch(() => false)) await collapse.click();
+  await view.click();
+  const launcher = panel.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true });
   await launcher.click();
   const dialog = panel.getByRole("dialog", { name: "How to move the map" });
   await expect(dialog).toBeVisible();
@@ -128,7 +133,7 @@ test("forced colors and reduced motion preserve visible dialog and keyboard beha
   expect(shellMetrics.speedToken).toBe("0s");
   await panel.getByRole("button", { name: "Close", exact: true }).press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(launcher).toBeFocused();
+  await expect(view).toBeFocused();
 });
 
 test("keyboard dismissal keeps an edited plan draft and restores its launcher focus @safety", async ({ page }) => {

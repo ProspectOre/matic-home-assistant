@@ -37,6 +37,8 @@ export interface LayerChoice {
   readonly trail: boolean;
   readonly wifi: boolean;
   readonly floorTypes: boolean;
+  readonly zones: boolean;
+  readonly labels: boolean;
 }
 
 export interface CameraPreference {
@@ -506,6 +508,8 @@ export interface ViewState {
   readonly view: MapView;
   readonly appearance: MapAppearance;
   readonly labelsVisible: boolean;
+  /** The live robot's configured zones are shown unless the user hides this layer. */
+  readonly zonesVisible: boolean;
   readonly followMode: FollowMode;
   readonly homePresentation: { readonly view: MapView; readonly appearance: MapAppearance } | null;
   readonly roomCandidates: readonly string[];
@@ -552,6 +556,7 @@ export type WorkspaceIntent =
       readonly camera: CameraPreference;
     }
   | { readonly type: "toggle-labels" }
+  | { readonly type: "toggle-zones" }
   | { readonly type: "toggle-wifi-signal" }
   | { readonly type: "toggle-floor-types" }
   | { readonly type: "set-follow-mode"; readonly mode: FollowMode }
@@ -831,6 +836,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "set-quality": true,
   "set-camera": true,
   "toggle-labels": true,
+  "toggle-zones": true,
   "toggle-wifi-signal": true,
   "toggle-floor-types": true,
   "set-follow-mode": true,

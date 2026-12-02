@@ -324,7 +324,7 @@ test("Map details has one entry", async ({ page }) => {
   const gallery = await stage(page, "steps=problem", { width: 1280, height: 800 });
   const diagnostics = gallery.getByRole("button", { name: /Map details/ }).or(gallery.getByRole("menuitem", { name: /Map details/ }));
   await expect(diagnostics).toHaveCount(0);
-  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+  await gallery.getByRole("button", { name: "Map details", exact: true }).click();
   await expect(gallery.getByRole("menu")).toBeVisible();
   await expect(diagnostics).toHaveCount(0);
   await page.keyboard.press("Escape");
