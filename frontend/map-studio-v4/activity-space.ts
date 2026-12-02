@@ -1,8 +1,7 @@
 import { html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import type { WorkspaceState } from "./contracts";
-import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
-import { ACTIVITY_SPACE_TAG, ARCHIVE_WORKSPACE_TAG } from "./element-tags";
+import { ACTIVITY_SPACE_TAG } from "./element-tags";
 import { formatDateTime } from "./localize";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
@@ -11,7 +10,6 @@ import { SpaceView } from "./space-view";
 // saved-map tools load as they open.
 export * from "./space-shell";
 
-const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
 
 const eventValue = (event: Event): string => (event.currentTarget as HTMLInputElement).value;
 
@@ -42,7 +40,6 @@ export class MaticActivitySpaceV4 extends SpaceView {
   _historyPreviewPosition: number | null = null;
   readonly #runHistory = new LazyChunk(this, () => import("./run-history"));
   readonly #photos = new LazyChunk(this, () => import("./photo-gallery"));
-  readonly #archive = new LazyChunk(this, () => import("./archive-workspace"));
   #historySelectionKey = "";
   #historyRequestKey = "";
 
@@ -71,7 +68,6 @@ export class MaticActivitySpaceV4 extends SpaceView {
   }
 
   #history() {
-    this.#archive.request();
     const resource = this.state.resources.history;
     const catalog = resource.value;
     const floor = this.state.dataMode === "history"
@@ -157,10 +153,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
         </div>
         ${held ? html`<p class="ms-sr-only" id="history-held-reason">${held}</p>` : nothing}
       </div>
-    `, "history")}
-      ${this.#archive.status === "ready" ? staticHtml`<${archiveWorkspaceTag} .state=${this.state}
-        .backend=${this.backend} .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}
-      ></${archiveWorkspaceTag}>` : chunkStatus(this.#archive.status, this.localize, this.retry)}`;
+    `, "history")}`;
   }
 
   // Activity's root is one timeline; filters open the same photo and map details.
