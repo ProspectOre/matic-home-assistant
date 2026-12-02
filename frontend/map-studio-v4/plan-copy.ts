@@ -1,4 +1,4 @@
-import type { CleaningMode, CoverageSetting, NextRunPreviewStep, PlanRoom, SavedPlan } from "./backend-contracts";
+import type { NextRunPreviewStep, PlanAreaEntry, PlanRoom, SavedPlan } from "./backend-contracts";
 import type { PlanDraft, PlanDraftArea } from "./contracts";
 import { formatList } from "./localize";
 
@@ -11,31 +11,13 @@ export type Translate = (key: string, fallback: string, placeholders?: Readonly<
 /** A count as the language writes it. */
 export const formatNumber = (locale: string, value: number): string => new Intl.NumberFormat(locale).format(value);
 
-/** A saved custom area in a plan, read from the entries the plans list sent. */
-interface PlanAreaEntry {
-  readonly areaId: string;
-  readonly name: string;
-  readonly cleaningMode: CleaningMode;
-  readonly coverageSetting: CoverageSetting;
-}
-
-const AREA_MODES: readonly unknown[] = ["vacuum", "mop", "vacuum_and_mop"];
-const AREA_COVERAGES: readonly unknown[] = ["quick", "standard", "heavy_duty"];
-
 /**
  * A saved plan's entries in run order: a custom area, or null for the plan's
  * next room. Map Studio edits rooms only, so its areas come from the entries
  * as sent; one it can't read is left out.
  */
-const planEntrySlots = (entries: unknown): (PlanAreaEntry | null)[] =>
-  (Array.isArray(entries) ? entries : []).flatMap((value: unknown) => {
-    const entry = (value ?? {}) as Record<string, unknown>;
-    if (entry.kind !== "area") return [null];
-    const { area_id: areaId, name, cleaning_mode: cleaningMode, coverage_setting: coverageSetting } = entry;
-    return typeof areaId === "string" && AREA_MODES.includes(cleaningMode) && AREA_COVERAGES.includes(coverageSetting)
-      ? [{ areaId, name: typeof name === "string" && name ? name : areaId, cleaningMode, coverageSetting } as PlanAreaEntry]
-      : [];
-  });
+const planEntrySlots = (entries: SavedPlan["entries"]): (PlanAreaEntry | null)[] =>
+  (entries ?? []).map((entry) => entry.kind === "area" ? entry : null);
 
 /** A saved plan's custom areas, in run order. */
 export const planAreas = (plan: SavedPlan): PlanAreaEntry[] =>

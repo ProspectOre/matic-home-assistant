@@ -261,8 +261,6 @@ export interface PlanDraft {
   readonly runBehavior: "intelligent" | "ordered";
   readonly rooms: readonly import("./backend-contracts").PlanRoom[];
   readonly returnToBase: boolean;
-  readonly finishCurrentRoom: boolean | undefined;
-  readonly finishCurrentRoomThreshold: number;
   readonly occupancyAware: boolean;
   /** Per-room sensor overrides set by action; Matic Map keeps them as saved. */
   readonly occupancySensors: Readonly<Record<string, string>>;
@@ -285,6 +283,7 @@ export interface PlanDraftArea {
   readonly name: string;
   readonly cleaningMode: CleaningMode;
   readonly coverageSetting: CoverageSetting;
+  readonly smartStop: boolean;
   /** How many of the draft's rooms run before it; an area keeps this place as rooms rotate. */
   readonly slot: number;
 }
