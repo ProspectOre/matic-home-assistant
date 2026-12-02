@@ -796,11 +796,11 @@ test("leaving a saved plan during its fresh read cancels Run before it reaches t
     await run.click();
     await pending.promise;
     await spaceTab(page, "Home").click();
+    await expect.poll(async () => (await workspaceState(page)).command).toBe("idle");
   } finally {
     release.resolve();
   }
   await delivered.promise;
-  await expect.poll(async () => (await workspaceState(page)).command).toBe("idle");
   expect((await robot.state()).commands).toEqual(before);
 
   await spaceTab(page, "Plans").click();

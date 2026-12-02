@@ -31,13 +31,6 @@ export async function runSelectedPlan(
   let retired = false;
   let pending = false;
   const owns = () => requests.current("plan-preflight") === read && !read.signal.aborted;
-  const unsubscribe = store.subscribe((state) => {
-    retired ||= store.navigationRevision !== revision || state.planDraft !== initial.planDraft
-      || state.planView !== "run" || state.selection.floorId !== initial.selection.floorId
-      || vacuumEntityId() !== entityId || !robotReadyToStart(state)
-      || (state.selection.planId || state.resources.plans.value?.selectedPlan) !== plan
-      || (pending && (state.command !== "pending" || state.pendingAction !== "run-plan"));
-  });
   const current = () => !retired && owns();
   const releasePending = () => {
     if (!pending) return;
@@ -46,6 +39,14 @@ export async function runSelectedPlan(
       store.dispatch({ type: "result", command: "idle" });
     }
   };
+  const unsubscribe = store.subscribe((state) => {
+    retired ||= store.navigationRevision !== revision || state.planDraft !== initial.planDraft
+      || state.planView !== "run" || state.selection.floorId !== initial.selection.floorId
+      || vacuumEntityId() !== entityId || !robotReadyToStart(state)
+      || (state.selection.planId || state.resources.plans.value?.selectedPlan) !== plan
+      || (pending && (state.command !== "pending" || state.pendingAction !== "run-plan"));
+    if (retired) releasePending();
+  });
   try {
     pending = true;
     store.dispatch({ type: "result", command: "pending", pendingAction: "run-plan", notice: null });

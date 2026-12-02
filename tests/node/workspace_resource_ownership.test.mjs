@@ -768,10 +768,13 @@ test("a held plan module cannot start after its workflow, draft, generation or o
   });
 });
 
-test("retiring a plan check cannot clear a second Run waiting on the same module", async (t) => {
+test("editing a plan frees Run immediately and its cancelled check cannot clear a fresh click", async (t) => {
   const f = await heldPlanController(t);
+  const original = f.store.value.planDraft;
   const old = f.effects.executeAction("run-plan");
-  f.store.dispatch({ type: "result", command: "idle" });
+  f.store.replace({ ...f.store.value, planDraft: { ...original, name: "Edited" } });
+  assert.equal(f.store.value.command, "idle");
+  f.store.replace({ ...f.store.value, planDraft: original });
   const next = f.effects.executeAction("run-plan");
   f.gate.resolve();
   f.service.resolve();
