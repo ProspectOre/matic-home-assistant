@@ -19,6 +19,17 @@ export const emptyResource = <T>(): { status: "idle"; value: T | null; problem: 
   problem: null,
 });
 
+/** Discard the temporary picker entries and their preview, keeping the whole-clean settings. */
+export const clearManualRoomSelection = (state: WorkspaceState): WorkspaceState => {
+  if (!state.selection.roomIds.length && !state.selection.roomSettings.length
+    && state.manualRoomPreview.status === "idle") return state;
+  return {
+    ...state,
+    selection: { ...state.selection, roomIds: [], roomSettings: [] },
+    manualRoomPreview: emptyResource<AdmittedManualRoomPreview>(),
+  };
+};
+
 export const isReadOnlyWorkspace = (state: WorkspaceState): boolean =>
   state.dataMode === "history" || state.floor.readOnly;
 

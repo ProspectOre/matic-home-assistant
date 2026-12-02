@@ -2,7 +2,7 @@ import { taskPresentation } from "./task-presentation";
 import type { ResourceStamp, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { readWorkspaceNotice } from "./contracts";
 import type { WorkspaceResult } from "./workspace-result";
-import { deleteSubject, initialWorkspaceState, sharedCadenceDeleteRequestIsCurrent } from "./workspace-values";
+import { clearManualRoomSelection, deleteSubject, initialWorkspaceState, sharedCadenceDeleteRequestIsCurrent } from "./workspace-values";
 import { canFollowRobot, followWaitsForPose } from "./workspace-capabilities";
 import { reduceWorkspace } from "./workspace-reducer";
 
@@ -40,6 +40,7 @@ export class WorkspaceStore {
   // pending command, so every way a command settles or is cancelled clears it.
   replace(next: WorkspaceState): WorkspaceState {
     if (next === this.#state) return next;
+    if (this.#state.workflow === "rooms" && next.workflow === "none") next = clearManualRoomSelection(next);
     const settled = next.pendingAction && next.command !== "pending" ? { ...next, pendingAction: null } : next;
     const left = settled.workflow !== "plan"
       && (settled.planView !== "run" || settled.expandedRoom !== null || settled.planOrigin !== "plans")

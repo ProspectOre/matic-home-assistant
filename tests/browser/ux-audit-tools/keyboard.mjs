@@ -233,7 +233,7 @@ await inject(page);
   await page.keyboard.press("Enter");
   await settleAll();
   a = await active();
-  log("K9b Skip to the map focuses the canvas (map-root)", /Interactive Matic 3D map/.test(a.name) || a.cls.includes("map-root"), fmt(a));
+  log("K9b Skip to the map focuses the canvas (map-root)", /Interactive Matic map/.test(a.name) || a.cls.includes("map-root"), fmt(a));
 }
 
 await browser.close();

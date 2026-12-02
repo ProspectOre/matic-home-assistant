@@ -2,10 +2,8 @@ import { MAX_ROOM_SEQUENCE_SIZE, notice } from "./contracts";
 import type { WorkspaceState } from "./contracts";
 import { canSelectRooms, type WorkspaceStore } from "./state";
 
-const toggle = (state: WorkspaceState, roomId: string): WorkspaceState => {
-  if (state.workflow !== "rooms" || !canSelectRooms(state)) return state;
-  const selected = state.selection.roomIds.includes(roomId);
-  if (!selected && state.selection.roomIds.length >= MAX_ROOM_SEQUENCE_SIZE) {
+const addRooms = (state: WorkspaceState, roomIds: readonly string[]): WorkspaceState => {
+  if (state.selection.roomIds.length + roomIds.length > MAX_ROOM_SEQUENCE_SIZE) {
     return {
       ...state,
       notice: notice("info", "v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE }),
@@ -15,20 +13,31 @@ const toggle = (state: WorkspaceState, roomId: string): WorkspaceState => {
     ...state,
     selection: {
       ...state.selection,
-      roomIds: selected
-        ? state.selection.roomIds.filter((id) => id !== roomId)
-        : [...state.selection.roomIds, roomId],
-      roomSettings: selected
-        ? state.selection.roomSettings.filter((room) => room.roomId !== roomId)
-        : [...state.selection.roomSettings, {
-          roomId,
-          cleaningMode: state.selection.cleaningMode,
-          coverageSetting: state.selection.coverageSetting,
-          smartStop: false,
-          smartStopThreshold: 50,
-        }],
+      roomIds: [...state.selection.roomIds, ...roomIds],
+      roomSettings: [...state.selection.roomSettings, ...roomIds.map((roomId) => ({
+        roomId,
+        cleaningMode: state.selection.cleaningMode,
+        coverageSetting: state.selection.coverageSetting,
+        smartStop: false,
+        smartStopThreshold: 50,
+      }))],
     },
   };
+};
+
+const toggle = (state: WorkspaceState, roomId: string): WorkspaceState => {
+  if (state.workflow !== "rooms" || !canSelectRooms(state)) return state;
+  if (state.selection.roomIds.includes(roomId)) {
+    return {
+      ...state,
+      selection: {
+        ...state.selection,
+        roomIds: state.selection.roomIds.filter((id) => id !== roomId),
+        roomSettings: state.selection.roomSettings.filter((room) => room.roomId !== roomId),
+      },
+    };
+  }
+  return addRooms(state, [roomId]);
 };
 
 const commit = (store: WorkspaceStore, next: WorkspaceState): void => {
@@ -53,11 +62,5 @@ export const selectAllRooms = (store: WorkspaceStore): void => {
   const rooms = state.resources.plans.value?.rooms ?? [];
   const added = [...new Set(rooms.map(({ roomId }) => roomId))].filter((roomId) => !existing.has(roomId));
   if (!added.length) return;
-  if (state.selection.roomIds.length + added.length > MAX_ROOM_SEQUENCE_SIZE) {
-    store.dispatch({ type: "result", notice: notice("info", "v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE }) });
-    return;
-  }
-  let next = state;
-  for (const roomId of added) next = toggle(next, roomId);
-  commit(store, next);
+  commit(store, addRooms(state, added));
 };

@@ -141,16 +141,14 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     const before = previous.workflow;
     if (event.detail.type === "toggle-room" && before === "rooms") {
       toggleRoom(this.#store, event.detail.roomId);
-      return;
-    }
-    if (event.detail.type === "select-all-rooms") {
+    } else if (event.detail.type === "select-all-rooms") {
       selectAllRooms(this.#store);
-      return;
+    } else {
+      if (event.detail.type === "open-workflow" && event.detail.workflow === "draw" && before !== "draw" && before !== "areaReview") {
+        this.#store.replace({ ...this.#store.value, ...areaSelection(this.#store.value, null) });
+      }
+      this.#store.dispatch(event.detail);
     }
-    if (event.detail.type === "open-workflow" && event.detail.workflow === "draw" && before !== "draw" && before !== "areaReview") {
-      this.#store.replace({ ...this.#store.value, ...areaSelection(this.#store.value, null) });
-    }
-    this.#store.dispatch(event.detail);
     if (this.scenario === "wifi-survey" && event.detail.type === "toggle-wifi-signal" && !previous.wifiSignal) {
       this.#store.replace({ ...this.#store.value, wifiSignal: galleryWifiSurvey() });
     }

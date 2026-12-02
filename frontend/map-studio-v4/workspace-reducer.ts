@@ -5,12 +5,12 @@ import { needsDraftConfirmation } from "./draft-navigation";
 import { parentOf, settleSpaces, spaceTarget } from "./spaces";
 import {
   MAP_ZOOM_MIN, MAX_ROOM_SEQUENCE_SIZE, MAX_LEGACY_PLAN_ROOM_SEQUENCE_SIZE,
-  type PlanDraftArea, type PlanOrigin, type AdmittedManualRoomPreview, type WorkspaceIntent, type WorkspaceState,
+  type PlanDraftArea, type PlanOrigin, type WorkspaceIntent, type WorkspaceState,
 } from "./contracts";
 import type { AreaCircle, SavedPlan } from "./backend-contracts";
 import { applyResult, type WorkspaceResult } from "./workspace-result";
 import { relinkPlanRoom, togglePlanRoom } from "./plan-draft-rooms";
-import { areaSelection, emptyResource, initialWorkspaceState, normalizeBrush, normalizeZoom, sharedCadenceDeleteRequestIsCurrent } from "./workspace-values";
+import { areaSelection, clearManualRoomSelection, initialWorkspaceState, normalizeBrush, normalizeZoom, sharedCadenceDeleteRequestIsCurrent } from "./workspace-values";
 import { canFollowRobot, canSelectRooms, hasCoordinateEditAdmission } from "./workspace-capabilities";
 
 const updateDraw = (
@@ -353,19 +353,7 @@ const reduceIntent = (
     // ready: every change to it is refused, and Clear keeps the whole-clean
     // default.
     case "clear-selection":
-      if (state.workflow !== "rooms" || !canSelectRooms(state)
-        || (state.selection.roomIds.length === 0 && state.selection.roomSettings.length === 0)) {
-        return state;
-      }
-      return {
-        ...state,
-        selection: {
-          ...state.selection,
-          roomIds: [],
-          roomSettings: [],
-        },
-        manualRoomPreview: emptyResource<AdmittedManualRoomPreview>(),
-      };
+      return state.workflow === "rooms" && canSelectRooms(state) ? clearManualRoomSelection(state) : state;
     case "patch-room-settings":
       if (state.workflow === "rooms" && !canSelectRooms(state)) return state;
       return {

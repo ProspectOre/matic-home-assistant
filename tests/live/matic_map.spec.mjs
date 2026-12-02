@@ -504,7 +504,7 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   // streams. Wait for the integration's normal completeness admission before
   // drawing; coordinate edits remain production-gated until both settle.
   await expect.poll(async () => (await workspaceState(page))?.map.complete, { timeout: 30_000 }).toBe(true);
-  const map = page.getByRole("region", { name: "Interactive Matic 3D map" });
+  const map = page.getByRole("region", { name: "Interactive Matic map" });
   await map.focus();
   await expect(map).toBeFocused();
   await map.press("Enter");
@@ -725,7 +725,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
     await expect.poll(async () => (await workspaceState(page))?.map.complete, {
       timeout: 30_000,
     }).toBe(true);
-    const map = page.getByRole("region", { name: "Interactive Matic 3D map" });
+    const map = page.getByRole("region", { name: "Interactive Matic map" });
     await map.focus();
     await map.press("Enter");
     await expect.poll(async () => (await workspaceState(page))?.draw.circles.length ?? 0)

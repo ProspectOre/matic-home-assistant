@@ -21,7 +21,7 @@ const TEMPLATES = {
   v4_brush_button: "Pinselbreite {brush}, Einstellungen",
   v4_brush: "Pinsel {brush}",
   v4_map_scale: "Maßstab {distance}",
-  v4_rooms_selected: "Gewählt: {count} Räume",
+  v4_plan_summary_rooms: "{count} Räume",
   v4_paused_in_room: "Pausiert in {room}",
   v4_clean_rooms_summary: "{rooms}, danach zurück zum Dock",
   v4_zone_add_point_after: "Punkt nach {number} hinzufügen",
@@ -352,20 +352,15 @@ test("room lists are joined for the panel language", async ({ page }) => {
   }
 });
 
-test("the room summary and selection chip take their rooms and count from placeholders", async ({ page }) => {
+test("the composer isolates the translated room list and localizes the room count", async ({ page }) => {
   const gallery = await mountGallery(page, { scenario: "rooms" });
   const names = await selectRooms(page, 3);
   const list = await joinRooms(page, "en", names);
 
   // Found by class: the summary is a plain paragraph with no role or name.
   await expect(gallery.locator(".action-summary")).toHaveText(`${list}, danach zurück zum Dock`);
-  // The map chip was removed; the Rooms composer header owns the visible
-  // count, formatted through the plan summary's count placeholder.
-  const dock = await localizeCalls(page, "v4_clean_rooms_summary");
-  expect(dock.at(-1).placeholders).toEqual({ rooms: list });
-  const count = await localizeCalls(page, "v4_plan_summary_rooms");
-  expect(count.at(-1).placeholders).toEqual({ count: "3" });
-  await expect(gallery.locator(".list-header h3")).toHaveText("3 rooms");
+  await expect(gallery.locator(".action-summary bdi[dir=auto]")).toHaveText(list);
+  await expect(gallery.getByRole("heading", { level: 3, name: "3 Räume" })).toBeVisible();
 });
 
 test("the Now bar names the room a paused robot holds in from a placeholder", async ({ page }) => {
@@ -400,7 +395,7 @@ test("an outline's add-point buttons take the point number from a placeholder", 
       draw: { ...state.draw, circles: [], outline: null, undo: [], redo: [], strokeCount: 0, dirty: false } });
   }, GALLERY_TAG);
   await gallery.getByRole("button", { name: "Points", exact: true }).click();
-  const box = await gallery.getByRole("region", { name: "Interactive Matic 3D map" }).boundingBox();
+  const box = await gallery.getByRole("region", { name: "Interactive Matic map" }).boundingBox();
   for (const [x, y] of [[-90, -70], [90, -70], [90, 70]]) {
     await page.mouse.click(box.x + box.width * 0.5 + x, box.y + box.height * 0.5 + y);
   }
