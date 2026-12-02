@@ -19,9 +19,9 @@ checks are still open:
 | [Upgrade drill](upgrade-drill.md) on the final commit, and a backup restored on a real host (PRO-75) | 0.6 changes the saved-map store, and 0.5 can't read the new one |
 | [Installed check](installed-check.md) on the candidate (PRO-74) | Shows what a real host installed and loaded |
 | Live updates over a real network: reconnects, lost messages and a robot that never serves the state subscription (PRO-130, PRO-131) | Tested on the simulated robot only |
-| Matic Map on real phones and tablets, with a screen reader and at high zoom (PRO-144) | Browser tests emulate devices |
+| Matic Map on real phones and tablets, with a screen reader and at high zoom (PRO-144) | The packaged panel passed room-selection and plan-start checks on a Samsung tablet. Screen-reader and high-zoom use still need device checks. |
 | A home with many rooms, several floors or several robots (PRO-138, PRO-139) | The [capacity lab](performance-map-lab.md) uses synthetic homes |
-| Home Assistant 2026.11 (PRO-106) | Not tried yet |
+| Home Assistant 2026.11 on the final candidate (PRO-106) | The [compatibility run](https://github.com/ProspectOre/matic-home-assistant/actions/runs/46932671298) passed on 2026.11.3. Repeat it after the slices are integrated. |
 
 ## Planned
 
