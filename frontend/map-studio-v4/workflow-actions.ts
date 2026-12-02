@@ -1,3 +1,4 @@
+import { VALUE_MARK, isolatedValue } from "./localized-value";
 import { html, nothing } from "lit";
 import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceIntent, type WorkspaceState } from "./contracts";
@@ -227,8 +228,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
 const named = (t: Translate, key: string, fallback: string, values?: Readonly<Record<string, string | number>>) => {
   const room = values?.room;
   if (room === undefined) return t(key, fallback, values);
-  const [before, after] = t(key, fallback, { ...values, room: "\u0000" }).split("\u0000");
-  return html`${before}<bdi>${room}</bdi>${after}`;
+  return isolatedValue(t(key, fallback, { ...values, room: VALUE_MARK }), room);
 };
 
 /**

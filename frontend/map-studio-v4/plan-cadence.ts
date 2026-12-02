@@ -12,6 +12,7 @@ import type { CadenceResetMode, WorkspaceIntent, WorkspaceState } from "./contra
 import { formatNumber, type Translate } from "./plan-copy";
 import { roomBlockReason } from "./workflow-actions";
 import { icon, iconChevronRight, iconNoticeWarning, iconOverflow } from "./icons";
+import { VALUE_MARK, isolatedValue } from "./localized-value";
 import type { MenuController } from "./menu-controller";
 import { MOP_INTERVAL_MIN, snapInterval, stepper } from "./stepper";
 
@@ -521,22 +522,13 @@ const scheduleInput = (state: WorkspaceState, room: PlanRoom, name: string, offL
   };
 };
 
-/** Stands in for {room} in visible text, so the name can render in <bdi>. */
-const ROOM_MARK = "\u0000";
-
-/** A sentence with the room it names isolated in <bdi>. */
-const withRoom = (text: string, name: string) => {
-  const [before, ...after] = text.split(ROOM_MARK);
-  return after.length ? html`${before}<bdi>${name}</bdi>${after.join(name)}` : text;
-};
-
 /** The Schedule block in an open Edit row. */
 export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: number, name: string) => {
   const { t, state, held } = context;
   const draft = state.planDraft;
   const input = scheduleInput(state, room, name, context.offLevel);
   // Visible sentences carry a mark for the room, replaced by <bdi>{room}</bdi>.
-  const model = scheduleModel(t, state.locale, { ...input, name: ROOM_MARK });
+  const model = scheduleModel(t, state.locale, { ...input, name: VALUE_MARK });
   const reasonLine = (id: string | null, text: unknown, tag: "small" | "p" = "small") => tag === "p"
     ? html`<p class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></p>`
     : html`<small class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></small>`;
@@ -680,12 +672,12 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Room schedule for {room}", { room: name })}>
     <div class="schedule-head"><h3>${t("v4_room_schedule", "Room schedule")}</h3>${overflow}</div>
     <p class="schedule-note">${t("v4_cadence_smart_intro", "Add mopping or vary vacuum coverage automatically, based on completed cleans.")}</p>
-    ${model.roomReason ? reasonLine(null, withRoom(model.roomReason, name), "p") : nothing}
+    ${model.roomReason ? reasonLine(null, isolatedValue(model.roomReason, name), "p") : nothing}
     ${model.resettable.both && draft.id ? html`${resetButton("both", "ms-btn ms-btn--secondary", "sched-reset-reason")}
       ${block ? reasonLine("sched-reset-reason", block, "p") : nothing}` : nothing}
-    ${model.sharedHint ? html`<p class="schedule-note">${withRoom(input.catalogRoom?.sharedCadence?.mopEveryN === 1
-      ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. New room schedules stay in this plan; use Advanced to join the existing setting.", { room: ROOM_MARK })
-      : t("v4_cadence_shared_available", "{room} has a shared schedule, and turning on a row uses it.", { room: ROOM_MARK }), name)}</p>` : nothing}
+    ${model.sharedHint ? html`<p class="schedule-note">${isolatedValue(input.catalogRoom?.sharedCadence?.mopEveryN === 1
+      ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. New room schedules stay in this plan; use Advanced to join the existing setting.", { room: VALUE_MARK })
+      : t("v4_cadence_shared_available", "{room} has a shared schedule, and turning on a row uses it.", { room: VALUE_MARK }), name)}</p>` : nothing}
     <div class="ms-group">
       ${row("mop", model.mop, nothing)}
       ${row("coverage", model.coverage, level)}
@@ -714,8 +706,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         @click=${() => { if (!next.blocked) patch(withNextClean(input, !next.on)); }}
       ></button>
     </label>` : nothing}
-    ${model.joinPending ? html`<p class="schedule-note" id="sched-join">${withRoom(t("v4_cadence_join_pending", "Uses {room}'s shared schedule; change it after you save, or choose \"In this plan only\" under Advanced.", { room: ROOM_MARK }), name)}</p>` : nothing}
-    ${model.explanation ? html`<p class="schedule-note">${withRoom(model.explanation, name)}</p>` : nothing}
+    ${model.joinPending ? html`<p class="schedule-note" id="sched-join">${isolatedValue(t("v4_cadence_join_pending", "Uses {room}'s shared schedule; change it after you save, or choose \"In this plan only\" under Advanced.", { room: VALUE_MARK }), name)}</p>` : nothing}
+    ${model.explanation ? html`<p class="schedule-note">${isolatedValue(model.explanation, name)}</p>` : nothing}
     <details class="advanced">
       <summary>${t("v4_advanced", "Advanced")}${icon(iconChevronRight)}</summary>
       <fieldset class="scope">

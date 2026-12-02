@@ -17,6 +17,7 @@ import {
 import { ROOMS_VIEW_TAG } from "./element-tags";
 import { isNativeSelectControl } from "./gesture-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
+import { VALUE_MARK, isolatedValue } from "./localized-value";
 import { formatList, translate } from "./localize";
 import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, settingLabel } from "./plan-cadence";
 import { dueLines, formatNumber, roomsAndAreas, type Translate } from "./plan-copy";
@@ -46,14 +47,14 @@ const catalogNames = (state: WorkspaceState, roomIds: readonly string[]): string
  * admitted, else selection order, as one list of up to three entries, then
  * the dock the request always returns to.
  */
-export const roomsSummary = (t: Translate, state: WorkspaceState): string => {
+export const roomsSummary = (t: Translate, state: WorkspaceState) => {
   const admitted = admittedManualRoomPreview(state)?.preview;
   const names = catalogNames(state, admitted ? admitted.rooms.map((room) => room.roomId) : state.selection.roomIds);
   if (names.length === 0) return "";
   const rooms = names.length <= 3
     ? formatList(state.locale, names)
     : formatList(state.locale, [...names.slice(0, 2), t("v4_rooms_more", "{count} more", { count: formatNumber(state.locale, names.length - 2) })]);
-  return t("v4_clean_rooms_summary", "{rooms}, then back to the dock", { rooms });
+  return isolatedValue(t("v4_clean_rooms_summary", "{rooms}, then back to the dock", { rooms: VALUE_MARK }), rooms);
 };
 
 /**
@@ -574,7 +575,7 @@ export class MaticRoomsViewV4 extends LitElement {
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
-            <h3 class="ms-section-heading">${count ? roomsAndAreas(t, state.locale, count, 0) : t("v4_rooms_to_clean", "Rooms to clean")}</h3>
+            <h3 class="ms-section-heading"><bdi dir="auto">${count ? roomsAndAreas(t, state.locale, count, 0) : t("v4_rooms_to_clean", "Rooms to clean")}</bdi></h3>
             ${canAddAll || count ? this.#selectionAction(canAddAll ? "select-all-rooms" : "clear-selection", locked, held) : nothing}
             ${canAddAll && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
             ${count ? this.#more() : nothing}
