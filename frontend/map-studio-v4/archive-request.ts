@@ -16,6 +16,7 @@ export async function decodeArchiveResponse(
   signal: AbortSignal,
   readBody: ArchiveBodyReader,
   makeError: ArchiveErrorFactory,
+  maxResponseBytes = 72 * 1024 * 1024,
 ): Promise<unknown> {
   if (!response.ok) {
     let code = "archive-request-failed";
@@ -26,6 +27,6 @@ export async function decodeArchiveResponse(
     } catch { /* Keep bounded generic failure when the error body is unavailable. */ }
     throw makeError(code, response.status);
   }
-  const bytes = await readBody(response, signal, 72 * 1024 * 1024, "archive-response-too-large");
+  const bytes = await readBody(response, signal, maxResponseBytes, "archive-response-too-large");
   return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
 }

@@ -416,6 +416,7 @@ export class MaticBackend {
       response, operationSignal,
       (target, activeSignal, maxBytes, invalidCode) => this.#readBody(target, activeSignal, maxBytes, invalidCode),
       (code, status) => new BackendError(code, status),
+      operation === "current" ? 64 * 1024 : undefined,
     ));
   }
 

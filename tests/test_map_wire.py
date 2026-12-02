@@ -35,7 +35,10 @@ from custom_components.matic_robot.scene_encoding import (
 )
 from custom_components.matic_robot.slam_catalog_view import MaticSlamCatalogView
 from custom_components.matic_robot.slam_history_format import SlamHistorySnapshot
-from custom_components.matic_robot.slam_history_view import MaticSlamHistoryView
+from custom_components.matic_robot.slam_history_view import (
+    MaticSlamHistoryCurrentView,
+    MaticSlamHistoryView,
+)
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
 from custom_components.matic_robot.slam_view_data import (
     catalog_entry_projection,
@@ -45,7 +48,7 @@ from tests.test_floor_types import _request as _floor_request
 from tests.test_floor_types import _runtime as _floor_runtime
 from tests.test_run_history_view import _query
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
-from tests.test_slam_scene import _entry, _hass, _request, _runtime
+from tests.test_slam_scene import _entry, _hass, _json_request, _request, _runtime
 
 
 async def test_catalog_bytes() -> None:
@@ -144,6 +147,41 @@ async def test_history_bytes() -> None:
     response = await MaticSlamHistoryView().get(_request(_hass(_entry(runtime))), "e")
 
     assert response.body == json_bytes(HISTORY)
+
+
+async def test_current_capture_returns_committed_metadata(
+    monkeypatch,
+) -> None:
+    runtime = _runtime()
+    runtime.slam_map.map_complete = True
+    runtime.slam_map.floor_plan_is_current = MagicMock(return_value=True)
+    snapshot = SlamHistorySnapshot(
+        compressed=b"private-scene-bytes",
+        record_id="f" * 32,
+        snapshot_id="0123456789abcdef01234567",
+        created_at=datetime(2026, 7, 26, 12, 0, tzinfo=UTC),
+        revision=5,
+        point_count=1025,
+        mission_token=runtime.slam_map.mission_identity.mission_token,
+        comparison_group="b" * 64,
+        frame=None,
+    )
+    capture = AsyncMock(return_value=(snapshot, True))
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_view.async_capture_current_slam_history",
+        capture,
+    )
+    response = await MaticSlamHistoryCurrentView().post(
+        _json_request(_hass(_entry(runtime)), "POST", {}), "entry"
+    )
+    payload = json.loads(response.body)
+    assert response.status == 200
+    assert payload["created"] is True
+    assert payload["snapshot"]["id"] == snapshot.record_id
+    assert payload["snapshot"]["created_at"] == snapshot.created_at.isoformat()
+    assert payload["snapshot"]["scene_url"].endswith(snapshot.record_id)
+    assert "private-scene-bytes" not in response.text
+    capture.assert_awaited_once()
 
 
 def _robot() -> dict[str, object]:

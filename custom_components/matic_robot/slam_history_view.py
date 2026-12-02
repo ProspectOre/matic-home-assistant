@@ -64,6 +64,11 @@ class MaticSlamHistoryCurrentView(HomeAssistantView):
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
+        try:
+            body = await _read_json_object(request, 1024)
+            _require_fields(body, set(), set())
+        except HistoryRequestError as err:
+            return _history_error(err)
         floor_plan = runtime.session.floor.value
         if (
             not runtime.slam_map.map_complete

@@ -102,7 +102,19 @@ export const compareRooms = (
   const b = second.metadata.coverage;
   const compatible = registered && firstMask !== null && secondMask !== null && a && b
     && a.status === "verified" && b.status === "verified" && a.diffEligible && b.diffEligible
-    && a.metersPerCell === b.metersPerCell;
+    && a.metersPerCell === b.metersPerCell
+    && a.metersPerCell === first.metadata.metersPerCell
+    && b.metersPerCell === second.metadata.metersPerCell
+    && a.originCells[0] === first.metadata.origin[0]
+    && a.originCells[1] === first.metadata.origin[1]
+    && b.originCells[0] === second.metadata.origin[0]
+    && b.originCells[1] === second.metadata.origin[1]
+    && a.spanCells[0] === first.metadata.span[0]
+    && a.spanCells[1] === first.metadata.span[1]
+    && b.spanCells[0] === second.metadata.span[0]
+    && b.spanCells[1] === second.metadata.span[1]
+    && firstMask.byteLength === Math.ceil(a.spanCells[0] * a.spanCells[1] / 8)
+    && secondMask.byteLength === Math.ceil(b.spanCells[0] * b.spanCells[1] / 8);
   let work = 0;
   const charge = (count: number): boolean => {
     work += count;
