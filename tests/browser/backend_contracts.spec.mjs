@@ -336,6 +336,24 @@ test("cadence flags preserve supplied booleans and default omitted flags to fals
   expect(result).toEqual({ supplied: [true, false, false, true], omitted: [false, false, false, false] });
 });
 
+test("plan entries reject unsupported custom-area cleaning modes at the wire boundary", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async payload => {
+    const { parsePlansCatalog } = await import("/backend-contracts.js");
+    payload.plans[0].entries = [{
+      kind: "area", area_id: "entry", name: "Entry", cleaning_mode: "unsupported", coverage_setting: "quick",
+    }];
+    try {
+      parsePlansCatalog(payload);
+      return null;
+    } catch (error) {
+      return error.code;
+    }
+  }, plansPayload());
+
+  expect(result).toBe("invalid-cleaning-mode");
+});
+
 test("per-entry Smart Stop defaults safely and reads legacy plan settings only as a fallback", async ({ page }) => {
   await load(page);
   const result = await page.evaluate(async payload => {
