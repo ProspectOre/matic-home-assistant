@@ -10,6 +10,7 @@ import { COVERAGES, MODES, coverageLabel, modeLabel, settingLabel } from "./plan
 import { homePinSwitch } from "./home-shortcuts";
 import { icon, iconChevronRight, iconNoticeWarning, iconPlus } from "./icons";
 import { formatNumber, plansWithArea, type Translate } from "./plan-copy";
+import { circleUnionArea, roomsTouchedByCircles } from "./area-review-metrics";
 import { SpaceView } from "./space-view";
 // Plans' views, and Draw's precision controls, which the shell renders only
 // in the draw workflow.
@@ -56,6 +57,30 @@ export class MaticPlansSpaceV4 extends SpaceView {
 
   #coverageLabel(value: CoverageSetting): string {
     return coverageLabel(this.tr, value);
+  }
+
+  #areaReviewSummary() {
+    const circles = this.state.draw.circles;
+    if (!circles.length) return nothing;
+    const area = new Intl.NumberFormat(this.state.locale, { maximumFractionDigits: 1 }).format(circleUnionArea(circles));
+    const roomCatalog = this.state.resources.areas.value;
+    const covered = roomCatalog ? roomsTouchedByCircles(circles, roomCatalog.rooms) : null;
+    const names = covered?.length
+      ? new Intl.ListFormat(this.state.locale, { type: "conjunction" }).formatToParts(covered.map((room) => room.name))
+      : [];
+    return html`<section class="stack" data-area-review-summary aria-label=${this.t("v4_area_review_summary", "Area summary")}>
+      <p class="ms-meta">${this.t("v4_area_review_coverage", "Coverage the robot can clean, based on the circles shown on the map.")}</p>
+      <p class="ms-meta"><strong>${this.t("v4_area_review_size", "Approximate size")}</strong>
+        <span>${this.t("v4_inspect_square_metres", "{area} m²", { area })}</span></p>
+      <div class="ms-meta">
+        <strong>${this.t("v4_area_review_rooms", "Rooms covered")}</strong>
+        ${covered === null
+          ? html`<span>${this.t("v4_area_review_rooms_unavailable", "Room coverage is unavailable.")}</span>`
+          : covered.length
+            ? html`<p>${names.map((part) => part.type === "element" ? html`<bdi dir="auto">${part.value}</bdi>` : part.value)}</p>`
+            : html`<span>${this.t("v4_area_review_no_rooms", "No rooms covered")}</span>`}
+      </div>
+    </section>`;
   }
 
   /**
@@ -187,6 +212,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
             ? this.t("area_review_circles_required", "The map changed since this area was saved. Inspect its saved circle coverage on the current map, then confirm to update the saved map binding. Redraw it if the coverage is uncertain.")
             : this.t("area_review_geometry_unavailable", "The map changed since this area was saved, but its saved coverage is unavailable to inspect. Redraw the area before confirming its map binding.")}</div>` : nothing}
         ${stale ? html`<div class="problem" role="alert">${this.t("area_redraw_required", "Home Assistant can't use this area as it was saved, so redraw it.")}</div>` : nothing}
+        ${this.#areaReviewSummary()}
         ${areas.status === "error" ? html`
           <div class="stack">
             <div class="problem" role="alert">${this.resourceCopy("areaReview").unavailable}</div>

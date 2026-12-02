@@ -13,6 +13,7 @@ const editDaily = async (page, patch = {}, extra = {}) => {
     element.replaceWorkspaceState({ ...state, workflow: "plan", planView: "edit", ...extra, planDraft: { ...state.planDraft, ...patch } });
   }, { tag: GALLERY_TAG, patch, extra });
   await settleWorkspace(gallery);
+  await gallery.locator('[data-plan-edit-group="cleaning-order"] > summary').click();
   return { gallery };
 };
 
@@ -74,6 +75,8 @@ for (const ordered of [false, true]) {
         ...state.planDraft, runBehavior: ordered ? "intelligent" : "ordered",
       } });
     }, { tag: GALLERY_TAG, ordered });
+    await gallery.locator('[data-plan-edit-group="cleaning-order"] > summary').click();
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     const order = gallery.getByRole("radiogroup", { name: "Cleaning order" });
     const choice = order.getByRole("radio", { name: ordered ? "Saved order" : "Smart Order", exact: true });
     await choice.click();

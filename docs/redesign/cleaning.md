@@ -123,19 +123,21 @@ order), each room's effective setting and due work, the map highlighting
 them, and Run. "Edit" opens a form in four short groups, each closed to a
 one-line summary:
 
-1. **Rooms**, chosen on the map or list, with order and per-room settings:
-   cleaning mode, vacuum coverage, Smart Stop (on or off, with a percent for
-   a room) and the room's daily clean limit, which
-   applies in every plan and one-time clean. A row shows what differs.
+1. **Rooms**, chosen on the map or list, with per-room and custom-area settings.
+   Smart Stop is off by default; rooms show a percent when on and areas finish
+   first. New rooms use robot defaults for mode and vacuum coverage. Room daily
+   clean limits apply across plans and one-time cleans. A row shows differences.
 2. **Cleaning order**: Smart Order or Saved order.
-3. **Rules**, each off by default and one line when on: Room schedules ("Mop
-   Kitchen every 3 cleans"), Hold occupied rooms ("Uses 2 sensors"), When
-   finished ("Back to the dock · Smart Stop in 3 rooms").
+3. **Rules**, summarized from the saved plan: room schedules, Hold occupied
+   rooms and When finished. When finished contains only Return to the dock;
+   its summary can include the enabled Smart Stop room and area counts.
 4. **On Home**: show this plan as a Home shortcut.
 
-Room schedules keep "Across all plans" as the default. Joining, leaving and
-Reset move into the room schedule's own sheet; the plan form shows only the
-summary line.
+Room schedules keep "Across all plans" as the default; Joining, leaving and
+Reset stay in the schedule sheet, while the plan form shows only the summary.
+
+Drawing an area from Plans or a room card moves through Draw and Review. Review
+shows the circles the robot can clean, approximate size and the map rooms they touch.
 
 ## Robot settings, not cleaning settings
 

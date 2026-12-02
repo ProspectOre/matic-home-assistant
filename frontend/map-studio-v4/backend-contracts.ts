@@ -273,11 +273,29 @@ export interface PlanRoom {
   readonly roomId: string;
   readonly cleaningMode: CleaningMode;
   readonly coverageSetting: CoverageSetting;
+  readonly smartStop?: boolean;
+  readonly smartStopThreshold?: number;
   readonly cadence?: RoomCadencePolicy;
   readonly cadenceProgress?: RoomCadenceProgress;
   readonly cadenceReasons?: readonly CadenceReason[];
   readonly dailyLimit?: DailyRoomLimit;
 }
+
+export interface PlanRoomEntry {
+  readonly kind: "room";
+  readonly roomId: string;
+}
+
+export interface PlanAreaEntry {
+  readonly kind: "area";
+  readonly areaId: string;
+  readonly name: string;
+  readonly cleaningMode: CleaningMode;
+  readonly coverageSetting: CoverageSetting;
+  readonly smartStop: boolean;
+}
+
+export type SavedPlanEntry = PlanRoomEntry | PlanAreaEntry;
 
 export interface DailyRoomLimit {
   readonly limit: number | null;
@@ -394,7 +412,7 @@ export interface SavedPlan {
    * The backend's ordered entries exactly as sent. The editor shows rooms
    * only, so a full-plan save reads its custom areas from here to keep them.
    */
-  readonly entries?: unknown;
+  readonly entries?: readonly SavedPlanEntry[];
 }
 
 export interface PlansCatalog {

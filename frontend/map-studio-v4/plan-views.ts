@@ -17,7 +17,7 @@ import { PLAN_VIEWS_TAG } from "./element-tags";
 import { MenuController } from "./menu-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { canEditCoordinates, draftForPlan, hasStoppableWork, initialWorkspaceState } from "./state";
-import { PLAN_BLOCKERS, PLAN_PREVIEW, roomBlocker } from "./workflow-actions";
+import { actionReason, PLAN_BLOCKERS, PLAN_PREVIEW, roomBlocker, selectPrimaryAction } from "./workflow-actions";
 import { formatDuration, formatList, translate } from "./localize";
 import {
   draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, planRowLine3, roomsAndAreas, withPlanAreas,
@@ -60,14 +60,24 @@ export class MaticPlanViewsV4 extends LitElement {
 .line .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
 .summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
+.plan-list-row { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; padding: var(--ms-space-1) var(--ms-space-2) var(--ms-space-1) var(--ms-space-4); }
+.plan-list-row > .plan-open { flex: 1; min-inline-size: 0; padding-inline: 0; }
+.plan-list-row > .plan-run { flex: none; min-inline-size: var(--ms-control); min-block-size: var(--ms-control); padding-inline: var(--ms-space-2); }
+.plan-run-reason { display: block; margin: 0 var(--ms-space-4) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
-.pin-setting, .areas-row { margin-block-start: var(--ms-space-3); }
-.pin-setting:empty { display: none; }
+.areas-row { margin-block-start: var(--ms-space-3); }
 /* Edit. */
 .edit { display: grid; gap: var(--ms-space-3); }
-.order { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
-.list-header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ms-space-2); }
-.list-header .ms-group-title { margin: 0; }
+.edit-group { min-inline-size: 0; }
+.edit-group > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); padding: var(--ms-space-1) var(--ms-space-2); border-radius: var(--ms-radius-sm); color: var(--ms-text); font-weight: var(--ms-w-medium); cursor: pointer; }
+.edit-group > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
+.edit-group > summary small { min-inline-size: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: 400; text-align: end; }
+.edit-group__body { display: grid; gap: var(--ms-space-3); padding-block-start: var(--ms-space-2); }
+.edit-group__body > .order { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
+.edit-group__body > .ms-group-title { margin-block: 0; }
+.edit-group__body > .edit-group__nested { padding-block-start: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); }
+.edit-group__nested > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
+.edit-group__nested > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
 .edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 .edit-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-d1) var(--ms-ease-out); }
@@ -78,9 +88,9 @@ export class MaticPlanViewsV4 extends LitElement {
 .edit-moves { display: flex; }
 .relink { display: grid; flex: 1 0 100%; gap: var(--ms-space-1); padding-block-end: var(--ms-space-3); padding-inline-start: var(--ms-space-4); justify-items: start; }
 .run-end { display: grid; gap: var(--ms-space-2); }
-.run-end > summary { min-block-size: var(--ms-control); align-content: center; font-weight: var(--ms-w-medium); cursor: pointer; }
+.run-end > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
 .threshold { display: grid; gap: var(--ms-space-1); font: var(--ms-t-body); }
-.threshold input { inline-size: 100%; min-block-size: var(--ms-control-sm); accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
+.threshold input { inline-size: 100%; min-block-size: var(--ms-control); accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 /* The Schedule block: the room card is its only border; groups are separated
    by space and a heading. */
 .schedule { display: grid; gap: var(--ms-space-3); min-inline-size: 0; margin-block-start: var(--ms-space-2); }
@@ -152,6 +162,85 @@ export class MaticPlanViewsV4 extends LitElement {
     return formatNumber(this.state.locale, value);
   }
 
+  #editGroup(id: string, title: string, summary: string, body: unknown) {
+    return html`<details class="edit-group" data-plan-edit-group=${id}>
+      <summary><span>${title}</span><small>${summary}</small></summary>
+      <div class="edit-group__body">${body}</div>
+    </details>`;
+  }
+
+  #whenFinishedSummary(draft: WorkspaceState["planDraft"]): string {
+    const smartStop = this.#smartStopSummaryFor(draft.rooms.filter((room) => room.smartStop).length,
+      draft.areas.filter((area) => area.smartStop).length);
+    return [
+      draft.returnToBase ? this.#t("v4_return_dock_summary", "Back to the dock") : null,
+      smartStop,
+    ].filter(Boolean).join(" · ") || this.#t("v4_no_finish_rules", "No finish rules");
+  }
+
+  #rulesSummary(draft: WorkspaceState["planDraft"]): string {
+    const scheduledRooms = draft.rooms.filter((room) => scheduleLine(this.#t, this.state.locale, room.cadence)).length;
+    const rules = [
+      ...(scheduledRooms ? [scheduledRooms === 1
+        ? this.#t("v4_plan_rule_schedules_one", "Room schedules in 1 room")
+        : this.#t("v4_plan_rule_schedules", "Room schedules in {count} rooms", { count: this.#count(scheduledRooms) })] : []),
+      ...(draft.occupancyAware ? [this.#t("v4_plan_hold_occupied", "Hold occupied rooms")] : []),
+      ...(draft.returnToBase || draft.rooms.some((room) => room.smartStop) || draft.areas.some((area) => area.smartStop)
+        ? [this.#whenFinishedSummary(draft)] : []),
+    ];
+    return rules.length
+      ? formatList(this.state.locale, rules)
+      : this.#t("v4_plan_rules_none", "No rules set");
+  }
+
+  #homePinSummary(planId: string): string {
+    if (this.state.homePins.status === "ready") {
+      const shown = this.state.homePins.pins.some((pin) => pin.kind === "plan" && pin.id === planId);
+      return shown
+        ? this.#t("v4_plan_home_shown", "Shown on home")
+        : this.#t("v4_plan_home_hidden", "Not shown on home");
+    }
+    return this.state.homePins.status === "error"
+      ? this.#t("v4_reason_shortcuts_unavailable", "Can't change this until you choose Try again on the home screen.")
+      : this.#t("v4_reason_shortcuts_loading", "Waiting for Home Assistant to load your home shortcuts.");
+  }
+
+  #smartStopSummary(plan: SavedPlan): string | null {
+    return this.#smartStopSummaryFor(plan.rooms.filter((room) => room.smartStop).length,
+      planAreas(plan).filter((area) => area.smartStop).length);
+  }
+
+  #smartStopSummaryFor(rooms: number, areas: number): string | null {
+    if (!rooms && !areas) return null;
+    const parts = [
+      ...(rooms ? [rooms === 1 ? this.#t("v4_smart_stop_one_room", "1 room")
+        : this.#t("v4_smart_stop_rooms", "{count} rooms", { count: this.#count(rooms) })] : []),
+      ...(areas ? [areas === 1 ? this.#t("v4_smart_stop_one_area", "1 custom area")
+        : this.#t("v4_smart_stop_areas", "{count} custom areas", { count: this.#count(areas) })] : []),
+    ];
+    return this.#t("v4_smart_stop_plan_summary", "Smart Stop in {entries}.", {
+      entries: new Intl.ListFormat(this.state.locale, { type: "conjunction" }).format(parts),
+    });
+  }
+
+  #roomSmartStop(room: PlanRoom): string | null {
+    return room.smartStop
+      ? this.#t("v4_smart_stop_room_row", "Smart Stop {percent}%", { percent: this.#count(room.smartStopThreshold ?? 50) })
+      : null;
+  }
+
+  #areaSmartStop(area: Pick<PlanDraftArea, "smartStop">): string | null {
+    return area.smartStop ? this.#t("v4_smart_stop", "Smart Stop") : null;
+  }
+
+  #stepSmartStop(plan: SavedPlan, step: { readonly roomId: string } | { readonly areaId: string }): string | null {
+    if ("roomId" in step) {
+      const room = plan.rooms.find((candidate) => candidate.roomId === step.roomId);
+      return room ? this.#roomSmartStop(room) : null;
+    }
+    return this.#areaSmartStop(planAreas(plan).find((candidate) => candidate.areaId === step.areaId) ?? { smartStop: false });
+  }
+
   /** The tone lines under a row or a summary: the due work with the due glyph. */
   #lines(lines: readonly string[]) {
     return lines.length
@@ -159,7 +248,7 @@ export class MaticPlanViewsV4 extends LitElement {
       : nothing;
   }
 
-  #planRow(plan: SavedPlan, isDefault: boolean) {
+  #planRow(plan: SavedPlan, isDefault: boolean, position: number) {
     // The home plan card shares these lines.
     const line2 = planRowLine2(this.#t, this.state.locale, plan);
     const third = planRowLine3(this.#t, this.state.locale, plan);
@@ -170,9 +259,23 @@ export class MaticPlanViewsV4 extends LitElement {
         ? html`<span class="lines"><span class="line" data-tone="warning">${icon(iconNoticeWarning)}<span>${third.blocked}</span></span></span>`
         : this.#lines(third.due);
     const hint = this.#t("v4_plan_default_hint", "Home Assistant's plan button and plan select run this plan.");
-    return html`<li>
+    const planState: WorkspaceState = {
+      ...this.state,
+      workflow: "plan",
+      planView: "run",
+      selection: { ...this.state.selection, planId: plan.id },
+      planDraft: draftForPlan(plan),
+    };
+    const action = selectPrimaryAction(planState);
+    const runAction = "label" in action && action.id === "run-plan" ? action : null;
+    const runnable = Boolean(runAction?.enabled);
+    const reason = runAction && !runAction.enabled && runAction.reason
+      ? actionReason(this.#t, runAction, false, (intent) => this.#intent(intent)) : null;
+    const reasonId = `plan-run-reason-${position}`;
+    return html`<li class="plan-list-item">
+      <div class="plan-list-row">
       <button
-        class="ms-row"
+        class="ms-row plan-open"
         type="button"
         data-plan-row=${plan.id}
         aria-describedby=${isDefault ? "default-hint" : nothing}
@@ -187,6 +290,21 @@ export class MaticPlanViewsV4 extends LitElement {
         </span>
         <span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>
       </button>
+      <button
+        class="ms-btn ms-btn--secondary plan-run"
+        type="button"
+        data-plan-run=${plan.id}
+        aria-label=${this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: plan.name })}
+        aria-disabled=${runnable ? nothing : "true"}
+        aria-describedby=${reason ? reasonId : nothing}
+        @click=${() => {
+          if (runnable) this.dispatchEvent(new CustomEvent("matic-plan-run", {
+            detail: { planId: plan.id }, bubbles: true, composed: true,
+          }));
+        }}
+      >${this.#t("v4_action_run_plan", "Run plan")}</button>
+      </div>
+      ${reason ? html`<small class="plan-run-reason" id=${reasonId}>${reason}</small>` : nothing}
       ${isDefault ? html`<span class="ms-sr-only" id="default-hint">${hint}</span>` : nothing}
     </li>`;
   }
@@ -199,14 +317,14 @@ export class MaticPlanViewsV4 extends LitElement {
       this.#t("v4_custom_areas", "Custom areas"), iconNewArea, "areas", this.#t("v4_areas_quick_detail", "Draw or choose a custom area"))}</div>`;
     if (!catalog?.plans.length) {
       return html`<div class="ms-empty">
-        <p>${this.#t("v4_no_plans_hint", "Save a plan to repeat a set of rooms.")}</p>
+        <p>${this.#t("v4_no_plans_hint", "Save a plan to repeat rooms or custom areas.")}</p>
         <button class="ms-btn ms-btn--primary" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>${create}</button>
       </div>${areas}`;
     }
     // The default plan first, then the catalog's order.
     const plans = [...catalog.plans].sort((a, b) => Number(b.id === catalog.selectedPlan) - Number(a.id === catalog.selectedPlan));
     return html`<ul class="ms-group">
-      ${plans.map((plan) => this.#planRow(plan, plan.id === catalog.selectedPlan))}
+      ${plans.map((plan, position) => this.#planRow(plan, plan.id === catalog.selectedPlan, position))}
       <li><button class="ms-row" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>
         <span class="ms-row__lead">${icon(iconPlus)}</span>
         <span class="ms-row__body"><span class="ms-row__title">${create}</span></span>
@@ -257,13 +375,14 @@ export class MaticPlanViewsV4 extends LitElement {
   }
 
   /** One Run row: the position in Saved order, the name, its setting, and "Needs attention" on the blocking room. */
-  #runRow(name: string, setting: string, position: number | null, options: { readonly part?: number; readonly blocked?: boolean; readonly problem?: string | null } = {}) {
+  #runRow(name: string, setting: string, position: number | null, options: { readonly part?: number; readonly blocked?: boolean; readonly problem?: string | null; readonly smartStop?: string | null } = {}) {
     return html`<li class="ms-row" ?data-break=${options.part !== undefined}>
       ${options.part === undefined ? nothing : html`<span class="ms-sr-only">${this.#t("v4_part_break", "Part {number} starts here; the robot may stop at the dock first", { number: this.#count(options.part) })}</span>`}
       ${position === null ? nothing : html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position)}</span>`}
       <span class="ms-row__body">
         <span class="ms-row__title"><bdi>${name}</bdi></span>
         <span class="ms-row__detail">${setting}</span>
+        ${options.smartStop ? html`<small data-smart-stop>${options.smartStop}</small>` : nothing}
         ${options.problem ? html`<small class="problem">${options.problem}</small>` : nothing}
         ${options.blocked ? this.#attention() : nothing}
       </span>
@@ -308,24 +427,26 @@ export class MaticPlanViewsV4 extends LitElement {
     const rows = ready
       ? steps.map((step, index) => {
         const part = boundaries.indexOf(index);
-        return this.#runRow(step.name, settingLabel(this.#t, step), ordered ? index + 1 : null, part < 0 ? {} : { part: part + 2 });
+        return this.#runRow(step.name, settingLabel(this.#t, step), ordered ? index + 1 : null, {
+          ...(part < 0 ? {} : { part: part + 2 }), smartStop: this.#stepSmartStop(plan, step),
+        });
       })
       : withPlanAreas(plan, draftForPlan(plan).rooms.map((room) => {
         const name = catalog.rooms.find((candidate) => candidate.roomId === room.roomId)?.name;
         return this.#runRow(name ?? this.#missingRoomName(room.roomId), settingLabel(this.#t, room), null, {
           blocked: room.roomId === blockedRoom,
           problem: name === undefined ? this.#missingRoomProblem() : null,
+          smartStop: this.#roomSmartStop(room),
         });
       }), (area) => this.#runRow(area.name, settingLabel(this.#t, area), null, {
         problem: problem && blocker === "area_map_changed" ? this.#areaProblem(area.areaId) : null,
+        smartStop: this.#areaSmartStop(area),
       }));
-    const end = draft.finishCurrentRoom
-      ? this.#t("v4_plan_summary_finish", "Smart Stop finishes the room if you press Stop after {percent}% of its estimated time.", {
-        percent: this.#count(draft.finishCurrentRoomThreshold),
-      })
-      : draft.returnToBase ? this.#t("v4_plan_summary_return", "Returns to the dock when finished") : null;
+    const smartStopSummary = this.#smartStopSummary(plan);
+    const end = draft.returnToBase ? this.#t("v4_plan_summary_return", "Returns to the dock when finished") : null;
     return html`
       <p class="summary"><bdi dir="auto">${summary}</bdi></p>
+      ${smartStopSummary ? html`<p class="ms-meta" data-smart-stop-summary>${smartStopSummary}</p>` : nothing}
       ${this.#lines(dueLines(this.#t, state.locale, steps))}
       <h3 class="ms-group-title" id="run-heading">${paused
         ? this.#t("v4_plan_rooms_heading", "In this plan")
@@ -357,7 +478,6 @@ export class MaticPlanViewsV4 extends LitElement {
       ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ul>`}
       ${this.#switch()}
       ${end ? html`<p class="ms-meta">${end}</p>` : nothing}
-      <div class="pin-setting">${homePinSwitch(this.#t, state, { kind: "plan", id: plan.id }, (intent) => this.#intent(intent))}</div>
     `;
   }
 
@@ -424,6 +544,7 @@ export class MaticPlanViewsV4 extends LitElement {
         name: saved.name,
         cleaningMode: kept?.cleaningMode ?? saved.cleaningMode,
         coverageSetting: kept?.coverageSetting ?? saved.coverageSetting,
+        smartStop: kept?.smartStop ?? false,
         slot: draft.rooms.length,
       }],
       parkedAreas: others(parked),
@@ -499,6 +620,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const gate = this.#gate(held);
     const limited = room === null && atLimit;
     const schedule = room ? scheduleLine(this.#t, this.state.locale, room.cadence) : null;
+    const smartStop = room ? this.#roomSmartStop(room) : null;
     const blocked = room?.cadenceReasons?.some((reason) => BLOCKING.includes(reason));
     const relink = missing ? this.#relinkTarget(roomId) : null;
     // While the mop schedule is on, the mode stays Vacuum.
@@ -532,6 +654,7 @@ export class MaticPlanViewsV4 extends LitElement {
           <span class="ms-row__body">
             <span class="ms-row__title"><bdi>${name}</bdi></span>
             <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
+            ${smartStop ? html`<small data-smart-stop>${smartStop}</small>` : nothing}
             ${schedule ? html`<small>${schedule}</small>` : nothing}
             ${this.#overlapsNoGo("room", roomId) ? html`<small data-zone-overlap>${this.#t("v4_zone_overlap", "Overlaps a no-go zone · Matic skips that part")}</small>` : nothing}
             ${blocked ? this.#attention() : nothing}
@@ -580,6 +703,30 @@ export class MaticPlanViewsV4 extends LitElement {
             >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === room.coverageSetting}>${coverageLabel(this.#t, option)}</option>`)}</select>
           </label>`}
         </div>
+        ${this.#endSwitch(`smart-stop-room-${index}`, this.#t("v4_smart_stop", "Smart Stop"), null,
+          Boolean(room.smartStop), held, (on) => this.#patchRoom(index, { smartStop: on }),
+          this.#t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: name }))}
+        ${room.smartStop ? html`<label class="threshold">
+          <span id=${`smart-stop-threshold-${index}`}>${this.#t("v4_smart_stop_room_threshold", "Finish the room if it's at least {percent}% done", {
+            percent: this.#count(room.smartStopThreshold ?? 50),
+          })}</span>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            aria-labelledby=${`smart-stop-threshold-${index}`}
+            aria-valuetext=${`${this.#count(room.smartStopThreshold ?? 50)}%`}
+            aria-disabled=${gate.disabled}
+            aria-describedby=${gate.described}
+            .value=${String(room.smartStopThreshold ?? 50)}
+            @input=${(event: Event) => {
+              const input = event.currentTarget as HTMLInputElement;
+              if (held) input.value = String(room.smartStopThreshold ?? 50);
+              else this.#patchRoom(index, { smartStopThreshold: Number(input.value) });
+            }}
+          >
+        </label>` : nothing}
         ${modeLocked ? html`<p class="schedule-note" id="mode-reason"><span>${this.#t("v4_cadence_clear_mop_to_change_normal", "Turn the mopping schedule off to change the cleaning mode.")}</span></p>` : nothing}
         ${mopControl(this.#t, this.state, room.cadence?.mopEveryN ? "vacuum_and_mop" : room.cleaningMode, `plan-room-${index}`)}
         ${scheduleBlock({
@@ -600,7 +747,7 @@ export class MaticPlanViewsV4 extends LitElement {
   }
 
   /** A run-end switch. */
-  #endSwitch(id: string, label: string, hint: string | null, on: boolean, held: string | null, change: (on: boolean) => void) {
+  #endSwitch(id: string, label: string, hint: string | null, on: boolean, held: string | null, change: (on: boolean) => void, accessibleLabel?: string) {
     const described = [hint ? `${id}-hint` : "", held ?? ""].filter(Boolean).join(" ");
     return html`<label class="ms-switch-row">
       <span class="ms-row__body">
@@ -612,7 +759,8 @@ export class MaticPlanViewsV4 extends LitElement {
         type="button"
         role="switch"
         aria-checked=${String(on)}
-        aria-labelledby=${`${id}-label`}
+        aria-labelledby=${accessibleLabel ? nothing : `${id}-label`}
+        aria-label=${accessibleLabel ?? nothing}
         aria-describedby=${described || nothing}
         aria-disabled=${held ? "true" : nothing}
         @click=${() => { if (!held) change(!on); }}
@@ -676,6 +824,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const open = this.state.expandedRoom === key;
     const gate = this.#gate(held);
     const problem = this.#areaProblem(area.areaId);
+    const smartStop = this.#areaSmartStop(area);
     const problemId = `${key}-problem`;
     const described = [held, problem ? problemId : null].filter(Boolean).join(" ") || nothing;
     return html`<li class="ms-row" data-selected="true" data-plan-area=${area.areaId}>
@@ -703,6 +852,7 @@ export class MaticPlanViewsV4 extends LitElement {
         <span class="ms-row__body">
           <span class="ms-row__title"><bdi>${name}</bdi></span>
           <span class="ms-row__detail">${settingLabel(this.#t, area)}</span>
+          ${smartStop ? html`<small data-smart-stop>${smartStop}</small>` : nothing}
           <small>${this.#t("v4_plan_area_every_run", "Custom area · Every run")}</small>
           ${problem ? html`${this.#attention()}
             <small id=${problemId}>${problem}</small>` : nothing}
@@ -745,6 +895,10 @@ export class MaticPlanViewsV4 extends LitElement {
             >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === area.coverageSetting}>${coverageLabel(this.#t, option)}</option>`)}</select>
           </label>`}
         </div>
+        ${this.#endSwitch(`smart-stop-area-${position}`, this.#t("v4_smart_stop", "Smart Stop"),
+          this.#t("v4_smart_stop_area_hint", "Finish the area first"), area.smartStop, held,
+          (on) => this.#patchArea(area.areaId, { smartStop: on }),
+          this.#t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: name }))}
         ${mopControl(this.#t, this.state, area.cleaningMode, `plan-area-${position}`)}
       </div>` : nothing}
     </li>`;
@@ -814,8 +968,16 @@ export class MaticPlanViewsV4 extends LitElement {
         .map((room) => ({ key: room.roomId, room: null, area: undefined, index: -1, position: -1 })),
     ];
     const areas = draft.areas.length;
-    const threshold = draft.finishCurrentRoomThreshold;
-    const percent = this.#count(threshold);
+    const roomSummary = draft.rooms.length || areas
+      ? roomsAndAreas(this.#t, state.locale, draft.rooms.length, areas)
+      : this.#t("v4_plan_rooms_empty_summary", "No rooms or custom areas selected");
+    const orderSummary = ordered
+      ? this.#t("plan_ordered", "Saved order")
+      : this.#t("plan_intelligent", "Smart Order");
+    const finishedSummary = this.#whenFinishedSummary(draft);
+    const roomsLabel = areas
+      ? this.#t("v4_plan_steps_heading", "Rooms and custom areas")
+      : this.#t("v4_rooms_heading", "Rooms");
     const order = (value: "intelligent" | "ordered", label: string) => html`<button
       class="ms-btn"
       type="button"
@@ -825,6 +987,48 @@ export class MaticPlanViewsV4 extends LitElement {
       aria-describedby=${gate.described}
       @click=${() => this.#patch({ runBehavior: value })}
     >${label}</button>`;
+    const roomsGroup = this.#editGroup("rooms", this.#t("v4_rooms_heading", "Rooms"), roomSummary, html`
+      <h3 class="ms-sr-only" id="edit-rooms">${roomsLabel}</h3>
+      ${atLimit ? html`<p class="ms-meta" id="room-limit">${this.#t("v4_plan_room_limit", "Can't add more rooms until you remove one; a plan holds up to {limit}.", {
+        limit: this.#count(MAX_ROOM_SEQUENCE_SIZE),
+      })}</p>` : nothing}
+      <ul class="ms-group" role="list" aria-labelledby="edit-rooms">
+        ${repeat(rows, (row) => row.key, (row) => row.area
+          ? this.#areaRow(row.area, row.position, last, ordered, held)
+          : this.#editRow(row.key, nameOf(row.key), row.room, row.index, row.position, last, ordered, atLimit, held))}
+      </ul>
+      ${this.#areaChoices(held)}
+      <span class="ms-sr-only" role="status">${this._moved}</span>
+    `);
+    const orderGroup = this.#editGroup("cleaning-order", this.#t("plan_run_behavior", "Cleaning order"), orderSummary, html`
+      <div class="order">
+        <span id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
+        <div class="ms-cluster ms-segmented" role="radiogroup" aria-labelledby="order-label">
+          ${order("intelligent", this.#t("plan_intelligent", "Smart Order"))}
+          ${order("ordered", this.#t("plan_ordered", "Saved order"))}
+        </div>
+        <p class="ms-meta">${ordered
+          ? this.#t("v4_plan_order_ordered_hint", "Top to bottom, as listed")
+          : this.#t("v4_plan_order_intelligent_hint", "Longest-waiting first")}</p>
+        ${areas && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_areas_rotation_hint", "Smart Order chooses the longest-waiting rooms and areas first. Saved order follows your list.")}</p>` : nothing}
+      </div>
+    `);
+    const rulesGroup = this.#editGroup("rules", this.#t("v4_plan_rules_heading", "Rules"), this.#rulesSummary(draft), html`
+      ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Hold occupied rooms"),
+        this.#t("v4_plan_hold_occupied_hint", "Leave out a room while an occupancy or presence sensor in its Home Assistant area is on. It stays first in line for the next run."),
+        draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
+      <details class="edit-group__nested" data-plan-edit-group="when-finished">
+        <summary><span>${this.#t("v4_when_finished", "When finished")}</span><small>${finishedSummary}</small></summary>
+        <div class="edit-group__body">
+          ${this.#endSwitch("return-dock", this.#t("v4_plan_return_to_dock", "Return to the dock when finished"), null, draft.returnToBase, held,
+            (on) => this.#patch({ returnToBase: on }))}
+        </div>
+      </details>
+    `);
+    const homeGroup = draft.id !== null && state.homePins.status !== "unavailable"
+      ? this.#editGroup("on-home", this.#t("v4_plan_on_home_heading", "On Home"), this.#homePinSummary(draft.id),
+        homePinSwitch(this.#t, state, { kind: "plan", id: draft.id }, (intent) => this.#intent(intent)))
+      : nothing;
     return html`<div class="edit">
       ${held ? html`<p class="ms-meta" id="edit-held">${this.#planChangeReason()}</p>` : nothing}
       <label class="field ms-field">${this.#t("plan_name", "Plan name")}
@@ -838,68 +1042,10 @@ export class MaticPlanViewsV4 extends LitElement {
           @input=${(event: Event) => this.#patch({ name: (event.currentTarget as HTMLInputElement).value })}
         >
       </label>
-      <div class="order">
-        <span id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
-        <div class="ms-cluster ms-segmented" role="radiogroup" aria-labelledby="order-label">
-          ${order("intelligent", this.#t("plan_intelligent", "Smart Order"))}
-          ${order("ordered", this.#t("plan_ordered", "Saved order"))}
-        </div>
-        <p class="ms-meta">${ordered
-          ? this.#t("v4_plan_order_ordered_hint", "Top to bottom, as listed")
-          : this.#t("v4_plan_order_intelligent_hint", "Longest-waiting first")}</p>
-        ${areas && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_areas_rotation_hint", "Smart Order chooses the longest-waiting rooms and areas first. Saved order follows your list.")}</p>` : nothing}
-      </div>
-      ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Hold occupied rooms"),
-        this.#t("v4_plan_hold_occupied_hint", "Leave out a room while an occupancy or presence sensor in its Home Assistant area is on. It stays first in line for the next run."),
-        draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
-      <div class="list-header">
-        <h3 class="ms-group-title" id="edit-rooms">${areas
-          ? this.#t("v4_plan_steps_heading", "Rooms and custom areas")
-          : this.#t("v4_rooms_heading", "Rooms")}</h3>
-        <small><bdi dir="auto">${areas
-          ? roomsAndAreas(this.#t, state.locale, draft.rooms.length, areas)
-          : this.#t("v4_plan_rooms_selected", "{selected} of {total} selected", {
-            selected: this.#count(draft.rooms.length),
-            total: this.#count(catalog.rooms.length),
-          })}</bdi></small>
-      </div>
-      ${atLimit ? html`<p class="ms-meta" id="room-limit">${this.#t("v4_plan_room_limit", "Can't add more rooms until you remove one; a plan holds up to {limit}.", {
-        limit: this.#count(MAX_ROOM_SEQUENCE_SIZE),
-      })}</p>` : nothing}
-      <ul class="ms-group" role="list" aria-labelledby="edit-rooms">
-        ${repeat(rows, (row) => row.key, (row) => row.area
-          ? this.#areaRow(row.area, row.position, last, ordered, held)
-          : this.#editRow(row.key, nameOf(row.key), row.room, row.index, row.position, last, ordered, atLimit, held))}
-      </ul>
-      ${this.#areaChoices(held)}
-      <span class="ms-sr-only" role="status">${this._moved}</span>
-      <details class="run-end">
-        <summary>${this.#t("v4_run_end_options", "When a run ends")}</summary>
-        ${this.#endSwitch("return-dock", this.#t("v4_plan_return_to_dock", "Return to the dock when finished"), null, draft.returnToBase, held,
-          (on) => this.#patch({ returnToBase: on }))}
-        ${draft.finishCurrentRoom === undefined ? nothing : this.#endSwitch("finish-room", this.#t("v4_plan_finish_room", "Smart Stop"),
-          this.#t("v4_plan_finish_room_hint", "When you press Stop, finish the room if it's reached {percent}% of its estimated time. Areas and rooms without an estimate finish first. You can still stop now and dock.", { percent }),
-          draft.finishCurrentRoom, held, (on) => this.#patch({ finishCurrentRoom: on }))}
-        ${draft.finishCurrentRoom ? html`<div class="threshold">
-          <span id="finish-threshold-label">${this.#t("v4_plan_finish_threshold", "Finish after {percent}% of estimated room time", { percent })}</span>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            step="5"
-            aria-labelledby="finish-threshold-label"
-            aria-valuetext=${`${percent}%`}
-            aria-disabled=${gate.disabled}
-            aria-describedby=${gate.described}
-            .value=${String(threshold)}
-            @input=${(event: Event) => {
-              const input = event.currentTarget as HTMLInputElement;
-              if (held) input.value = String(threshold);
-              else this.#patch({ finishCurrentRoomThreshold: Number(input.value) });
-            }}
-          >
-        </div>` : nothing}
-      </details>
+      ${roomsGroup}
+      ${orderGroup}
+      ${rulesGroup}
+      ${homeGroup}
     </div>`;
   }
 
