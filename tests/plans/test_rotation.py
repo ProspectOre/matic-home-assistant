@@ -131,7 +131,7 @@ async def test_native_history_import_records_activity_not_completion(
     )
 
     assert (
-        await manager.ledger.async_import_native_history("serial", floor_plan, records)
+        await manager.ledger.native.async_import_history("serial", floor_plan, records)
         is True
     )
     history = manager.history.snapshot("serial")["last_completed_by_room"]
@@ -155,11 +155,11 @@ async def test_native_history_import_records_activity_not_completion(
     manager.repository.store.async_save.reset_mock()
     listener.reset_mock()
     assert (
-        await manager.ledger.async_import_native_history("serial", floor_plan, records)
+        await manager.ledger.native.async_import_history("serial", floor_plan, records)
         is False
     )
     assert (
-        await manager.ledger.async_import_native_history("serial", None, records)
+        await manager.ledger.native.async_import_history("serial", None, records)
         is None
     )
     manager.repository.store.async_save.assert_not_awaited()
@@ -523,7 +523,7 @@ async def test_plan_reset_discards_matching_native_reconciliation(hass) -> None:
     assert watcher.cancelled()
     assert "pending_native_reconciliation" not in manager.repository.robot("serial")
     assert "away" not in manager.repository.robot("serial")["rotations"]
-    assert not await manager.ledger.async_mark_native_completed(
+    assert not await manager.ledger.native.async_mark_completed(
         "serial",
         "away",
         kitchen,

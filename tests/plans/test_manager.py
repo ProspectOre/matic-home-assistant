@@ -118,7 +118,7 @@ async def test_robot_removal_serializes_store_writes_across_robots(hass) -> None
 
     manager.repository.store = SimpleNamespace(async_save=save)
     retained_save = asyncio.create_task(
-        manager.ledger.async_set_native_cleanings_enabled("retained", True)
+        manager.ledger.native.async_set_cleanings_enabled("retained", True)
     )
     await save_started.wait()
 
@@ -146,7 +146,7 @@ async def test_removed_entry_generation_stays_fenced_after_reactivation(hass) ->
     floor_plan = FloorPlan(1, "partition", b"partition", ())
 
     assert (
-        await manager.ledger.async_import_native_history(
+        await manager.ledger.native.async_import_history(
             "serial", floor_plan, (), generation=old_generation
         )
         is None
@@ -162,7 +162,7 @@ async def test_native_history_after_robot_removal_cannot_recreate_data(hass) -> 
     await manager.async_remove_robot("removed")
 
     assert (
-        await manager.ledger.async_import_native_history("removed", None, ())
+        await manager.ledger.native.async_import_history("removed", None, ())
     ) is None
     assert "removed" not in manager.repository.data["robots"]
 
@@ -184,7 +184,7 @@ async def test_native_history_rechecks_removal_after_waiting_for_lock(hass) -> N
     native_history_lock = manager.repository.native_history_lock("serial")
     await native_history_lock.acquire()
     importing = asyncio.create_task(
-        manager.ledger.async_import_native_history("serial", floor_plan, ())
+        manager.ledger.native.async_import_history("serial", floor_plan, ())
     )
     await asyncio.sleep(0)
     removing = asyncio.create_task(manager.async_remove_robot("serial"))

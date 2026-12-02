@@ -426,7 +426,7 @@ async def test_grouped_native_marker_survives_store_reload(hass) -> None:
     recovered.repository.store = store  # type: ignore[assignment]
     await recovered.async_load()
 
-    restored = recovered.ledger.pending_native_reconciliation("serial")
+    restored = recovered.ledger.native.pending_reconciliation("serial")
     assert restored is not None
     assert restored["run_id"] == pending["run_id"]
     assert restored["session_hash"] == pending["session_hash"]
@@ -446,11 +446,11 @@ async def test_single_room_completion_api_refuses_grouped_marker(hass) -> None:
     dispatched_at = dt_util.parse_datetime(pending["dispatched_at"])
     assert dispatched_at is not None
 
-    assert not await manager.ledger.async_mark_native_completed(
+    assert not await manager.ledger.native.async_mark_completed(
         "serial", pending["plan_id"], floor.rooms[0], dispatched_at=dispatched_at
     )
 
-    restored = manager.ledger.pending_native_reconciliation("serial")
+    restored = manager.ledger.native.pending_reconciliation("serial")
     assert restored is not None
     assert restored["plan_id"] == pending["plan_id"]
     assert restored["run_id"] == pending["run_id"]
@@ -608,7 +608,7 @@ async def test_mop_first_group_reconciles_later_vacuum_coverage(hass, proof_case
         replace(floor, mission_id=99) if proof_case == "changed_floor" else floor
     )
     before = deepcopy(robot)
-    processed = await manager.ledger.async_import_native_history(
+    processed = await manager.ledger.native.async_import_history(
         "serial",
         floor,
         [record],
@@ -619,7 +619,7 @@ async def test_mop_first_group_reconciles_later_vacuum_coverage(hass, proof_case
         assert processed is None
         assert robot == before
         assert (
-            await manager.ledger.async_import_native_history(
+            await manager.ledger.native.async_import_history(
                 "serial",
                 floor,
                 [record],
@@ -628,7 +628,7 @@ async def test_mop_first_group_reconciles_later_vacuum_coverage(hass, proof_case
             )
             is True
         )
-        assert manager.ledger.pending_native_reconciliation("serial") is None
+        assert manager.ledger.native.pending_reconciliation("serial") is None
         return
     assert processed is True
 

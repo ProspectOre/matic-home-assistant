@@ -155,7 +155,7 @@ async def test_failed_managed_dispatch_stops_only_its_exact_session(
     robot = FakeRobot()
     manager = SimpleNamespace(
         ledger=SimpleNamespace(
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_started=AsyncMock(return_value=False),
             async_mark_failed=AsyncMock(),
         ),

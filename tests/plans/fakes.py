@@ -147,7 +147,7 @@ def leg_manager(cancellation_reason: str | None = None) -> SimpleNamespace:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),

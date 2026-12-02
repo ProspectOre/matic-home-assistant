@@ -55,13 +55,13 @@ def _record(
 
 
 async def _import_history(manager, serial_number, floor_plan, records, **kwargs):
-    return await manager.ledger.async_import_native_history(
+    return await manager.ledger.native.async_import_history(
         serial_number, floor_plan, records, **kwargs
     )
 
 
 async def _process_history(manager, serial_number, floor_plan, records, **kwargs):
-    return await manager.ledger.async_process_native_history(
+    return await manager.ledger.native.async_import_history(
         serial_number, floor_plan, records, **kwargs
     )
 

@@ -256,9 +256,11 @@ async def test_grouped_watcher_tolerates_history_and_map_failures(
     marker = _marker()
     manager = SimpleNamespace(
         ledger=SimpleNamespace(
-            pending_native_reconciliation=MagicMock(return_value=marker),
-            async_import_native_history=AsyncMock(),
-            async_clear_native_reconciliation=AsyncMock(),
+            native=SimpleNamespace(
+                pending_reconciliation=MagicMock(return_value=marker),
+                async_import_history=AsyncMock(),
+                async_clear_reconciliation=AsyncMock(),
+            ),
         ),
         history=SimpleNamespace(snapshot=MagicMock(return_value={})),
     )
@@ -294,8 +296,8 @@ async def test_grouped_watcher_tolerates_history_and_map_failures(
     )
 
     if failure == "floor":
-        manager.ledger.async_import_native_history.assert_not_awaited()
-    manager.ledger.async_clear_native_reconciliation.assert_awaited_once_with(
+        manager.ledger.native.async_import_history.assert_not_awaited()
+    manager.ledger.native.async_clear_reconciliation.assert_awaited_once_with(
         "serial",
         marker["plan_id"],
         marker["room_id"],
@@ -308,9 +310,11 @@ async def test_grouped_watcher_stops_when_marker_is_replaced(hass, monkeypatch) 
     replacement = {**marker, "run_id": "new-run"}
     manager = SimpleNamespace(
         ledger=SimpleNamespace(
-            pending_native_reconciliation=MagicMock(side_effect=[marker, replacement]),
-            async_import_native_history=AsyncMock(),
-            async_clear_native_reconciliation=AsyncMock(),
+            native=SimpleNamespace(
+                pending_reconciliation=MagicMock(side_effect=[marker, replacement]),
+                async_import_history=AsyncMock(),
+                async_clear_reconciliation=AsyncMock(),
+            ),
         ),
         history=SimpleNamespace(snapshot=MagicMock(return_value={})),
     )
@@ -324,8 +328,8 @@ async def test_grouped_watcher_stops_when_marker_is_replaced(hass, monkeypatch) 
         hass, manager, "serial", "vacuum.test", marker, robot_port()
     )
 
-    manager.ledger.async_import_native_history.assert_not_awaited()
-    manager.ledger.async_clear_native_reconciliation.assert_not_awaited()
+    manager.ledger.native.async_import_history.assert_not_awaited()
+    manager.ledger.native.async_clear_reconciliation.assert_not_awaited()
 
 
 @pytest.mark.parametrize("settles", [True, False])
@@ -335,11 +339,13 @@ async def test_idle_grouped_watcher_polls_until_settlement_or_deadline(
     marker = _marker()
     manager = SimpleNamespace(
         ledger=SimpleNamespace(
-            pending_native_reconciliation=MagicMock(
-                side_effect=[marker, marker, None] if settles else [marker, marker]
+            native=SimpleNamespace(
+                pending_reconciliation=MagicMock(
+                    side_effect=[marker, marker, None] if settles else [marker, marker]
+                ),
+                async_import_history=AsyncMock(return_value=False),
+                async_clear_reconciliation=AsyncMock(),
             ),
-            async_import_native_history=AsyncMock(return_value=False),
-            async_clear_native_reconciliation=AsyncMock(),
         )
     )
     hass.states.async_set("vacuum.test", "idle")
@@ -356,7 +362,7 @@ async def test_idle_grouped_watcher_polls_until_settlement_or_deadline(
 
     async def read_history():
         # Neither idle nor an empty history result settles or expires the marker.
-        manager.ledger.async_clear_native_reconciliation.assert_not_awaited()
+        manager.ledger.native.async_clear_reconciliation.assert_not_awaited()
         return ()
 
     reads = AsyncMock(side_effect=read_history)
@@ -370,14 +376,14 @@ async def test_idle_grouped_watcher_polls_until_settlement_or_deadline(
     )
 
     assert reads.await_count == 2
-    assert manager.ledger.async_import_native_history.await_count == 2
-    for imported in manager.ledger.async_import_native_history.await_args_list:
+    assert manager.ledger.native.async_import_history.await_count == 2
+    for imported in manager.ledger.native.async_import_history.await_args_list:
         assert imported.args == ("serial", floor, ())
         assert imported.kwargs["current_floor_plan"]() is floor
     if settles:
-        manager.ledger.async_clear_native_reconciliation.assert_not_awaited()
+        manager.ledger.native.async_clear_reconciliation.assert_not_awaited()
     else:
-        manager.ledger.async_clear_native_reconciliation.assert_awaited_once_with(
+        manager.ledger.native.async_clear_reconciliation.assert_awaited_once_with(
             "serial",
             marker["plan_id"],
             marker["room_id"],

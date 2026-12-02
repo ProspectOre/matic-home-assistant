@@ -135,7 +135,7 @@ async def test_stale_native_import_releases_command_and_skips_after_replacement(
     await command_lock.acquire()
     test_holds_command_lock = True
     import_task = asyncio.create_task(
-        manager.ledger.async_import_native_history(SERIAL, floor_plan, history)
+        manager.ledger.native.async_import_history(SERIAL, floor_plan, history)
     )
     command_observer = None
     try:

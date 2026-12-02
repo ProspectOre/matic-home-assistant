@@ -214,7 +214,7 @@ async def test_active_session_can_resume_then_end_unverified() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -276,7 +276,7 @@ async def test_unrecorded_unverified_room_ends_the_leg(room_count: int) -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_ended_unverified=AsyncMock(return_value=False),
             async_mark_verifying=AsyncMock(),
             async_mark_resumed=AsyncMock(),

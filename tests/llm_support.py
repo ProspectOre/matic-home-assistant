@@ -91,7 +91,7 @@ def _entry(
     }
     manager.control.lock.return_value.locked.return_value = True
     manager.control.stop_pending.return_value = False
-    manager.ledger.pending_native_reconciliation.return_value = {
+    manager.ledger.native.pending_reconciliation.return_value = {
         "plan_id": "whole-home",
         "room_id": "study",
         "room": "Study",

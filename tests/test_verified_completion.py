@@ -318,7 +318,7 @@ async def _run(manager: CleaningPlanManager, freezer) -> list[object]:
         native_reconciliation=_marker(due, "run-2", dispatched),
     )
     freezer.tick(timedelta(minutes=9))
-    assert await manager.ledger.async_mark_native_completed(
+    assert await manager.ledger.native.async_mark_completed(
         SERIAL,
         "home",
         due,
@@ -350,7 +350,7 @@ async def _run(manager: CleaningPlanManager, freezer) -> list[object]:
             ("Hall",),
         ),
     )
-    await manager.ledger.async_import_native_history(SERIAL, GROUND, [record])
+    await manager.ledger.native.async_import_history(SERIAL, GROUND, [record])
     await manager.ledger.async_finish_run(
         SERIAL, "run-2", "completed", "all_rooms_verified", 2
     )

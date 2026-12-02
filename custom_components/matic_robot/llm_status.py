@@ -319,7 +319,7 @@ def _robot_summary(hass: HomeAssistant, entry: MaticConfigEntry) -> JsonObjectTy
                 "id": snapshot.get("selected_plan"),
                 "name": snapshot.get("selected_plan_name"),
             },
-            "native_reconciliation": manager.ledger.pending_native_reconciliation(
+            "native_reconciliation": manager.ledger.native.pending_reconciliation(
                 serial_number
             ),
         },

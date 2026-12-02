@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import native_history, plan_state, plan_storage
+from .area_run_ledger import close_unfinished_area_records
 from .const import (
     DATA_PLAN_MANAGER,
     DOMAIN,
@@ -23,11 +24,7 @@ from .plan_cadence import (
 )
 from .plan_catalog import PlanCatalog
 from .plan_history import PlanHistory
-from .plan_ledger import (
-    PlanLedger,
-    close_unfinished_area_records,
-    close_unfinished_room_records,
-)
+from .plan_ledger import PlanLedger
 from .plan_model import CleaningRoom as CleaningRoom
 from .plan_records import stored_active_plan, stored_last_run
 from .plan_recovery import PlanRecovery
@@ -39,6 +36,7 @@ from .plan_repository import (
     PlanRepository,
 )
 from .room_identity import room_cadence_identity as room_cadence_identity
+from .room_settlement import close_unfinished_room_records
 from .run_control import (
     RunControl,
 )

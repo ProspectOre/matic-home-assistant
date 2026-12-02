@@ -1527,7 +1527,7 @@ async def test_unavailable_native_history_baseline_fails_before_start(hass):
 
     manager = SimpleNamespace(
         ledger=SimpleNamespace(
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_started=AsyncMock(return_value=False),
             async_mark_completed=AsyncMock(),
             async_mark_failed=AsyncMock(),
@@ -2220,15 +2220,15 @@ async def test_stop_before_area_history_commit_cancels_without_completion(
     manager = _area_manager(hass)
     robot = _AreaRobot(hass)
     sender = AsyncMock()
-    method = f"async_mark_area_{phase}"
-    commit = getattr(manager.ledger, method)
+    method = f"async_mark_{phase}"
+    commit = getattr(manager.ledger.areas, method)
     decisions = []
 
     async def stop_before_commit(*args, **kwargs):
         decisions.append(manager.control.request_stop("serial"))
         return await commit(*args, **kwargs)
 
-    monkeypatch.setattr(manager.ledger, method, stop_before_commit)
+    monkeypatch.setattr(manager.ledger.areas, method, stop_before_commit)
     events, _ = await _run_area_plan(
         hass, manager, robot, [ROOM, STUDY], MIXED_ENTRIES, sender=sender
     )

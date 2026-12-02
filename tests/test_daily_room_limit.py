@@ -34,7 +34,6 @@ from custom_components.matic_robot.plan_model import (
 from custom_components.matic_robot.plan_repository import MetadataAdmissionClosedError
 from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.robot_commands import RobotCommands
-from custom_components.matic_robot.room_sequence import resolve_room_sequence
 from custom_components.matic_robot.vacuum import MaticVacuum
 from tests.plans.fakes import memory_manager
 from tests.test_entities import _entry
@@ -871,8 +870,8 @@ async def test_late_native_verified_completion_is_counted_once(hass):
             ("Kitchen",),
         ),
     )
-    await manager.ledger.async_import_native_history(SERIAL, floor, [record])
-    await manager.ledger.async_import_native_history(SERIAL, floor, [record])
+    await manager.ledger.native.async_import_history(SERIAL, floor, [record])
+    await manager.ledger.native.async_import_history(SERIAL, floor, [record])
     assert (
         manager.cadence.daily_limit_state(SERIAL, ROOM_ID, identity)["completed_today"]
         == 1
@@ -906,14 +905,14 @@ async def test_external_native_uncertainty_is_bounded_and_never_counts_as_comple
             ),
         )
 
-    await manager.ledger.async_import_native_history(SERIAL, floor, [record("partial")])
+    await manager.ledger.native.async_import_history(SERIAL, floor, [record("partial")])
     assert (
         manager.cadence.daily_limit_state(SERIAL, ROOM_ID, identity)["reached"] is False
     )
-    await manager.ledger.async_import_native_history(
+    await manager.ledger.native.async_import_history(
         SERIAL, floor, [record("completed")]
     )
-    await manager.ledger.async_import_native_history(
+    await manager.ledger.native.async_import_history(
         SERIAL, floor, [record("completed")]
     )
     state = manager.cadence.daily_limit_state(SERIAL, ROOM_ID, identity)
@@ -952,7 +951,7 @@ async def test_native_completion_with_unresolved_room_identity_is_held(
         "custom_components.matic_robot.native_history.room_cadence_identity",
         MagicMock(side_effect=ValueError("map identity unavailable")),
     )
-    await manager.ledger.async_import_native_history(
+    await manager.ledger.native.async_import_history(
         SERIAL, floor, [CleaningSessionRecord(b"native", session)]
     )
     assert manager.cadence.daily_limit_state(SERIAL, ROOM_ID, identity)["reason"] == (
@@ -977,7 +976,7 @@ async def test_native_completion_without_time_holds_then_expires(hass):
         None,
         mode_results=(CleaningModeResult("Kitchen", "vacuum", "completed", 90),),
     )
-    await manager.ledger.async_import_native_history(
+    await manager.ledger.native.async_import_history(
         SERIAL, floor, [CleaningSessionRecord(b"unknown-time", session)]
     )
     robot = manager.repository.robot(SERIAL)

@@ -55,7 +55,7 @@ async def test_room_unverified_handoff_does_not_start_the_next_room(
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -112,7 +112,7 @@ async def test_room_accepts_only_matching_prepared_dispatch() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -189,7 +189,7 @@ async def test_unknown_session_identity_fails_closed_without_room_credit(
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -263,7 +263,7 @@ async def test_room_starting_paused_is_suspended_until_resume() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -326,7 +326,7 @@ async def test_room_pause_and_resume_outcome() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),
@@ -399,7 +399,7 @@ async def test_room_interruption_and_replaced_dispatch_never_complete() -> None:
             ledger=SimpleNamespace(
                 active_target=MagicMock(return_value=None),
                 async_mark_started=AsyncMock(),
-                async_claim_native_session=AsyncMock(),
+                native=SimpleNamespace(async_claim_session=AsyncMock()),
                 async_mark_completed=AsyncMock(),
                 async_mark_ended_unverified=AsyncMock(),
                 async_mark_verifying=AsyncMock(),
@@ -478,7 +478,7 @@ async def test_unload_cancellation_stops_and_persists_interruption() -> None:
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(),
             async_mark_ended_unverified=AsyncMock(),
             async_mark_verifying=AsyncMock(),

@@ -214,14 +214,14 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
     initial_floor_present: bool,
 ) -> None:
     plans = MagicMock()
-    plans.ledger.async_set_native_cleanings_enabled = AsyncMock()
+    plans.ledger.native.async_set_cleanings_enabled = AsyncMock()
     plans.recovery.recovery_run.return_value = {} if recovering_run else None
     plans.control.pending_stop_run_id.return_value = "run" if recovering_stop else None
     plans.catalog.areas.return_value = {}
     plans.catalog.async_upgrade_area_bindings = AsyncMock(
         return_value=AreaBindingUpgradeResult(0, False)
     )
-    plans.ledger.async_process_native_history = AsyncMock(return_value=False)
+    plans.ledger.native.async_import_history = AsyncMock(return_value=False)
     plans.control.robot_generation.return_value = 3
     track_workspace_entry = MagicMock()
     photo_source = SimpleNamespace(activate_entry=MagicMock())
@@ -337,7 +337,7 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
     plans.catalog.async_upgrade_area_bindings.assert_awaited_once_with(
         "synthetic-serial", floor_plan
     )
-    plans.ledger.async_set_native_cleanings_enabled.assert_awaited_once_with(
+    plans.ledger.native.async_set_cleanings_enabled.assert_awaited_once_with(
         "synthetic-serial", True
     )
     update_options = entry.add_update_listener.call_args.args[0]
@@ -345,13 +345,13 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
         hass,
         SimpleNamespace(data=entry.data, options={"include_native_cleanings": False}),
     )
-    plans.ledger.async_set_native_cleanings_enabled.assert_awaited_with(
+    plans.ledger.native.async_set_cleanings_enabled.assert_awaited_with(
         "synthetic-serial", False
     )
     if native_history_error:
-        plans.ledger.async_process_native_history.assert_not_awaited()
+        plans.ledger.native.async_import_history.assert_not_awaited()
     else:
-        plans.ledger.async_process_native_history.assert_awaited_once_with(
+        plans.ledger.native.async_import_history.assert_awaited_once_with(
             "synthetic-serial",
             floor_plan,
             (),
@@ -375,7 +375,7 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
         "matic_robot map history collector",
         "matic_robot Wi-Fi survey collector",
     ]
-    plans.ledger.pending_native_reconciliation.assert_called_once_with(
+    plans.ledger.native.pending_reconciliation.assert_called_once_with(
         "synthetic-serial"
     )
     runtime = entry.runtime_data
@@ -667,11 +667,11 @@ async def test_revoked_credential_enters_reauthentication_before_setup(
 
 async def test_setup_closes_client_when_platform_forwarding_fails() -> None:
     plans = MagicMock()
-    plans.ledger.async_set_native_cleanings_enabled = AsyncMock()
+    plans.ledger.native.async_set_cleanings_enabled = AsyncMock()
     plans.catalog.async_upgrade_area_bindings = AsyncMock(
         return_value=AreaBindingUpgradeResult(0, False)
     )
-    plans.ledger.async_process_native_history = AsyncMock(return_value=False)
+    plans.ledger.native.async_import_history = AsyncMock(return_value=False)
     hass = SimpleNamespace(
         config=SimpleNamespace(time_zone="UTC"),
         config_entries=SimpleNamespace(

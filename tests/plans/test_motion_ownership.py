@@ -231,7 +231,7 @@ async def test_replacement_waits_for_reconciliation_persistence(
         else None
     )
     reconciliation = asyncio.create_task(
-        manager.ledger.async_mark_native_completed(
+        manager.ledger.native.async_mark_completed(
             "serial",
             "away",
             room,
@@ -240,7 +240,7 @@ async def test_replacement_waits_for_reconciliation_persistence(
             duration_seconds=9,
         )
         if live_reconciliation
-        else manager.ledger.async_import_native_history("serial", floor_plan, records)
+        else manager.ledger.native.async_import_history("serial", floor_plan, records)
     )
     await entered.wait()
     if not live_reconciliation:
@@ -283,8 +283,8 @@ async def test_replacement_waits_for_reconciliation_persistence(
         async_load=AsyncMock(return_value=persisted), async_save=AsyncMock()
     )
     await recovered.async_load()
-    assert recovered.ledger.pending_native_reconciliation("serial") is None
-    await recovered.ledger.async_import_native_history("serial", floor_plan, records)
+    assert recovered.ledger.native.pending_reconciliation("serial") is None
+    await recovered.ledger.native.async_import_history("serial", floor_plan, records)
     assert recovered.history.snapshot("serial")["completed_runs"] == int(not save_fails)
 
 

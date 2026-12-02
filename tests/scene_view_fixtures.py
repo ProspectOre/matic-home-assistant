@@ -150,7 +150,9 @@ def _runtime(*, entries=None, revision: int = 7, pose=True) -> SimpleNamespace:
                 next_run_estimate_seconds=MagicMock(return_value=None),
             ),
             ledger=SimpleNamespace(
-                pending_native_reconciliation=MagicMock(return_value=None),
+                native=SimpleNamespace(
+                    pending_reconciliation=MagicMock(return_value=None)
+                ),
             ),
             control=SimpleNamespace(
                 lock=MagicMock(

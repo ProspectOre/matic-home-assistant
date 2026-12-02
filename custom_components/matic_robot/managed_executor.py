@@ -407,7 +407,7 @@ class _PlanRun:
                     floor_is_current=self.floor_is_current,
                     on_dispatch=starting,
                     on_claim=lambda session_id: (
-                        self.manager.ledger.async_claim_native_session(
+                        self.manager.ledger.native.async_claim_session(
                             self.serial_number, session_id, run_id=self.run_id
                         )
                     ),

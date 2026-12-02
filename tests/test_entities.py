@@ -242,7 +242,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
         ),
         ledger=SimpleNamespace(
             active_run_id=MagicMock(return_value=None),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
         ),
         catalog=SimpleNamespace(
             plans=MagicMock(

@@ -204,15 +204,15 @@ def test_credited_session_leaves_a_malformed_admission_index_as_stored():
 
 async def test_option_activation_is_durable_and_idempotent(hass):
     manager = memory_manager(hass)
-    await manager.ledger.async_set_native_cleanings_enabled("serial", True)
+    await manager.ledger.native.async_set_cleanings_enabled("serial", True)
     first = deepcopy(manager.repository.robot("serial")["native_cleanings"])
-    await manager.ledger.async_set_native_cleanings_enabled("serial", True)
+    await manager.ledger.native.async_set_cleanings_enabled("serial", True)
     assert manager.repository.robot("serial")["native_cleanings"] == first
     assert manager.repository.store.async_save.await_count == 1
-    await manager.ledger.async_set_native_cleanings_enabled("serial", False)
+    await manager.ledger.native.async_set_cleanings_enabled("serial", False)
     assert manager.repository.robot("serial")["native_cleanings"]["enabled"] is False
     with pytest.raises(ValueError):
-        await manager.ledger.async_set_native_cleanings_enabled("serial", "yes")
+        await manager.ledger.native.async_set_cleanings_enabled("serial", "yes")
 
 
 async def test_claim_save_failure_prevents_reservation_and_ownership_is_checked(hass):
@@ -221,15 +221,15 @@ async def test_claim_save_failure_prevents_reservation_and_ownership_is_checked(
         async_save=AsyncMock(side_effect=OSError("disk"))
     )
     with pytest.raises(OSError):
-        await manager.ledger.async_claim_native_session("serial", str(UUID(int=32)))
+        await manager.ledger.native.async_claim_session("serial", str(UUID(int=32)))
     assert not manager.repository.robot("serial")["managed_native_sessions"]
     manager.repository.store.async_save = AsyncMock()
     with pytest.raises(ValueError, match="no longer owns"):
-        await manager.ledger.async_claim_native_session(
+        await manager.ledger.native.async_claim_session(
             "serial", str(UUID(int=32)), run_id="wrong"
         )
-    await manager.ledger.async_claim_native_session("serial", str(UUID(int=32)))
-    await manager.ledger.async_claim_native_session("serial", str(UUID(int=32)))
+    await manager.ledger.native.async_claim_session("serial", str(UUID(int=32)))
+    await manager.ledger.native.async_claim_session("serial", str(UUID(int=32)))
     assert manager.repository.store.async_save.await_count == 1
 
 
@@ -241,7 +241,7 @@ async def test_managed_claim_window_retains_latest_sessions(hass, monkeypatch):
     sessions = [str(UUID(int=index)) for index in (40, 41, 42)]
 
     for session in sessions:
-        await manager.ledger.async_claim_native_session("serial", session)
+        await manager.ledger.native.async_claim_session("serial", session)
 
     claims = manager.repository.robot("serial")["managed_native_sessions"]
     assert set(claims) == {
@@ -309,15 +309,15 @@ def test_invalid_native_admission_is_fail_closed(kind):
 async def test_canonical_manager_import_resolves_protocol_uuid_not_local_room_id(hass):
     floor, record, _schedule, _robot = scenario()
     manager = memory_manager(hass)
-    assert await manager.ledger.async_import_native_history("serial", floor, [record])
+    assert await manager.ledger.native.async_import_history("serial", floor, [record])
     stats = manager.repository.robot("serial")["rooms"]["room-a"]
     assert stats["last_opportunity"] == record.session.ended_at
     assert stats["robot_last_partition_hash"]
-    assert not await manager.ledger.async_import_native_history(
+    assert not await manager.ledger.native.async_import_history(
         "serial", floor, [record]
     )
     wrong = replace(record, session=replace(record.session, mission_id=42))
-    await manager.ledger.async_import_native_history("serial", floor, [wrong])
+    await manager.ledger.native.async_import_history("serial", floor, [wrong])
     assert (
         "robot_last_completed"
         not in manager.repository.robot("serial")["rooms"]["room-a"]
@@ -334,7 +334,7 @@ async def test_closed_metadata_admission_cannot_silently_claim_a_dispatch(hass):
     manager = memory_manager(hass)
     await manager.repository.async_close_metadata_admission_and_wait("serial")
     with pytest.raises(MetadataAdmissionClosedError):
-        await manager.ledger.async_claim_native_session("serial", str(UUID(int=9)))
+        await manager.ledger.native.async_claim_session("serial", str(UUID(int=9)))
     manager.repository.store.async_save.assert_not_awaited()
 
 
@@ -413,16 +413,16 @@ def test_delayed_records_use_verified_saved_floor_bindings():
 async def test_malformed_revision_retracts_cached_canonical_statistics(hass):
     floor, record, _schedule, _robot = scenario()
     manager = memory_manager(hass)
-    await manager.ledger.async_import_native_history("serial", floor, [record])
+    await manager.ledger.native.async_import_history("serial", floor, [record])
     assert manager.repository.robot("serial")["rooms"]["room-a"]["robot_last_completed"]
     rejected = replace(record, session=CleaningSession(None, None, None, (), (), None))
     other = replace(floor, mission_id=8, partition_protocol_id="other", rooms=())
-    assert await manager.ledger.async_import_native_history("serial", other, [rejected])
+    assert await manager.ledger.native.async_import_history("serial", other, [rejected])
     assert (
         "robot_last_completed"
         not in manager.repository.robot("serial")["rooms"]["room-a"]
     )
-    await manager.ledger.async_import_native_history("serial", floor, [record])
+    await manager.ledger.native.async_import_history("serial", floor, [record])
     assert (
         "robot_last_completed"
         not in manager.repository.robot("serial")["rooms"]["room-a"]

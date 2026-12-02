@@ -96,7 +96,7 @@ async def test_unproven_entered_room_keeps_a_late_history_marker(hass, recovery_
     )
     run = manager.history.snapshot("serial")["last_run"]
     assert (run["outcome"], run["completed_room_count"]) == ("unverified", 1)
-    marker = manager.ledger.pending_native_reconciliation("serial")
+    marker = manager.ledger.native.pending_reconciliation("serial")
     assert marker is not None
     assert [room["room_id"] for room in marker["rooms"]] == ["hall"]
     assert (marker["run_id"], marker["session_hash"]) == (
@@ -123,5 +123,5 @@ async def test_no_marker_where_a_live_run_keeps_none(hass, recovery_state, case)
         proven=() if one_room else ("Kitchen",),
     )
     assert manager.history.snapshot("serial")["last_run"]["outcome"] == "unverified"
-    assert manager.ledger.pending_native_reconciliation("serial") is None
+    assert manager.ledger.native.pending_reconciliation("serial") is None
     watch.assert_not_called()

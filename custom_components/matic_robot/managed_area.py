@@ -277,7 +277,7 @@ class _AreaLegRun:
                 floor_is_current=self.floor_is_current,
                 on_dispatch=mark_dispatch_attempted,
                 on_claim=lambda session_id: (
-                    self.manager.ledger.async_claim_native_session(
+                    self.manager.ledger.native.async_claim_session(
                         self.serial_number, session_id, run_id=self.run_id
                     )
                 ),
@@ -289,7 +289,7 @@ class _AreaLegRun:
                 on_dispatching=on_dispatching,
             )
             await self.checkpoint_dispatch(dispatch)
-        await self.manager.ledger.async_mark_area_started(
+        await self.manager.ledger.areas.async_mark_started(
             self.serial_number, self.plan_id, self.area, run_id=self.run_id
         )
         if not dispatch.recovered:
@@ -313,7 +313,7 @@ class _AreaLegRun:
             )
         except TimeoutError as err:
             raise RoomStartTimeoutError from err
-        if not await self.manager.ledger.async_mark_area_accepted(
+        if not await self.manager.ledger.areas.async_mark_accepted(
             self.serial_number,
             self.plan_id,
             self.area,
@@ -335,7 +335,7 @@ class _AreaLegRun:
 
     async def async_credit(self) -> None:
         """Credit the area's owned end while this run still owns its evidence."""
-        if not await self.manager.ledger.async_mark_area_finished(
+        if not await self.manager.ledger.areas.async_mark_finished(
             self.serial_number,
             self.area,
             run_id=self.run_id,
@@ -374,7 +374,7 @@ class _AreaLegRun:
                     and not _area_refused_before_start(error),
                 )
             reason_code = managed_run.failure_reason_code(error)
-        await self.manager.ledger.async_mark_area_finished(
+        await self.manager.ledger.areas.async_mark_finished(
             self.serial_number, self.area, run_id=self.run_id
         )
         self.fire("failed", reason_code)

@@ -1262,7 +1262,7 @@ async def _area_leg_checkpoint(manager, checkpoint, room, **changes):
         }
     )
     await save_run_checkpoint(manager, checkpoint)
-    await manager.ledger.async_mark_area_started(
+    await manager.ledger.areas.async_mark_started(
         "serial",
         "plan",
         AreaLeg("rug", "Rug", "vacuum", "quick", "f" * 64),
@@ -1291,14 +1291,14 @@ async def test_restart_rejoins_an_accepted_area_until_its_session_ends(
     hass.bus.async_listen(
         f"{DOMAIN}_area_finished", callback(lambda event: events.append(event))
     )
-    mark_started = manager.ledger.async_mark_area_started
+    mark_started = manager.ledger.areas.async_mark_started
 
     async def rejoined(*args, **kwargs):
         await mark_started(*args, **kwargs)
         # The area's own session ends once the run has rejoined it.
         client.async_get_cleaning_session_identity.return_value = b""
 
-    manager.ledger.async_mark_area_started = rejoined
+    manager.ledger.areas.async_mark_started = rejoined
     with entry.robot.taking_starts():
         await async_recover_managed_run(hass, entry, "serial")
     await hass.async_block_till_done()

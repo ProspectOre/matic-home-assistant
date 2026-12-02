@@ -24,17 +24,17 @@ async def _begin(manager, area, *, run_id="run", plan_id="mixed"):
     await manager.ledger.async_begin_run(
         SERIAL, plan_id, run_id, 3, trigger="user", service="run_selected_plan"
     )
-    await manager.ledger.async_mark_area_started(SERIAL, plan_id, area, run_id=run_id)
+    await manager.ledger.areas.async_mark_started(SERIAL, plan_id, area, run_id=run_id)
 
 
 async def _accept(manager, area, *, run_id="run", plan_id="mixed"):
-    return await manager.ledger.async_mark_area_accepted(
+    return await manager.ledger.areas.async_mark_accepted(
         SERIAL, plan_id, area, run_id=run_id, acceptance_is_current=lambda: True
     )
 
 
 async def _complete(manager, area, *, run_id="run"):
-    return await manager.ledger.async_mark_area_finished(
+    return await manager.ledger.areas.async_mark_finished(
         SERIAL, area, run_id=run_id, completed=True, completion_is_current=lambda: True
     )
 
@@ -65,7 +65,7 @@ async def test_dispatch_is_not_an_opportunity_and_completion_requires_acceptance
     before = deepcopy(_history(manager))
     assert not await _complete(manager, area)
     # Rejoining a previously credited area cannot increment its count either.
-    await manager.ledger.async_mark_area_started(SERIAL, "mixed", area, run_id="run")
+    await manager.ledger.areas.async_mark_started(SERIAL, "mixed", area, run_id="run")
     await _accept(manager, area)
     assert await _complete(manager, area)
     assert _history(manager) == before
@@ -108,7 +108,7 @@ async def test_stop_while_waiting_for_store_lock_prevents_completion_credit(hass
     current = True
     async with manager.repository.store_lock:
         task = asyncio.create_task(
-            manager.ledger.async_mark_area_finished(
+            manager.ledger.areas.async_mark_finished(
                 SERIAL,
                 area,
                 run_id="run",

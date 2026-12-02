@@ -68,7 +68,7 @@ async def test_oem_stop_reconciliation_credits_late_native_session(
         },
     )
     assert (
-        manager.ledger.pending_native_reconciliation("serial").get("run_id") == run_id
+        manager.ledger.native.pending_reconciliation("serial").get("run_id") == run_id
     )
     session = CleaningSession(
         (now - timedelta(seconds=10)).isoformat(),
@@ -297,7 +297,7 @@ async def test_clear_native_reconciliation_requires_the_exact_marker(hass) -> No
     save.reset_mock()
 
     assert (
-        await manager.ledger.async_clear_native_reconciliation(
+        await manager.ledger.native.async_clear_reconciliation(
             "serial", "away", room.room_id, dispatched_at - timedelta(seconds=1)
         )
         is False
@@ -307,14 +307,14 @@ async def test_clear_native_reconciliation_requires_the_exact_marker(hass) -> No
 
     save.side_effect = OSError("disk unavailable")
     with pytest.raises(OSError, match="disk unavailable"):
-        await manager.ledger.async_clear_native_reconciliation(
+        await manager.ledger.native.async_clear_reconciliation(
             "serial", "away", room.room_id, dispatched_at
         )
     assert manager.history.snapshot("serial")["native_reconciliation_pending"] is True
     save.side_effect = None
 
     assert (
-        await manager.ledger.async_clear_native_reconciliation(
+        await manager.ledger.native.async_clear_reconciliation(
             "serial", "away", room.room_id, dispatched_at
         )
         is True
@@ -416,7 +416,9 @@ async def test_native_reconciliation_schedule_registers_lifecycle_task() -> None
     )
     registered = MagicMock()
     manager = SimpleNamespace(
-        ledger=SimpleNamespace(async_mark_native_completed=AsyncMock()),
+        ledger=SimpleNamespace(
+            native=SimpleNamespace(async_mark_completed=AsyncMock())
+        ),
         control=SimpleNamespace(register_reconciliation_task=registered),
     )
 

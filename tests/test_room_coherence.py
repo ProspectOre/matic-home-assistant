@@ -150,7 +150,7 @@ async def test_late_reconciliation_credits_identity_from_registered_current_floo
         ),
     )
     manager = memory_manager(hass)
-    manager.ledger.async_mark_native_completed = AsyncMock(return_value=True)
+    manager.ledger.native.async_mark_completed = AsyncMock(return_value=True)
     hass.states.async_set(entity_id, "docked")
 
     with patch(
@@ -169,7 +169,7 @@ async def test_late_reconciliation_credits_identity_from_registered_current_floo
             None,
         )
 
-    assert manager.ledger.async_mark_native_completed.await_args.kwargs[
+    assert manager.ledger.native.async_mark_completed.await_args.kwargs[
         "room_identity"
     ] == (room_cadence_identity(floor_plan, room.room_id))
 

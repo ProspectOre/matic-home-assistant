@@ -160,7 +160,7 @@ async def test_pending_native_stop_completion_is_reconciled_on_history_import(
         # An owned task crosses asyncio.shield, which may discard the message
         # attached to a Store-originated CancelledError while preserving type.
         with expected_error:
-            await manager.ledger.async_import_native_history(
+            await manager.ledger.native.async_import_history(
                 "serial", floor_plan, [record]
             )
         await hass.async_block_till_done()
@@ -172,12 +172,12 @@ async def test_pending_native_stop_completion_is_reconciled_on_history_import(
         assert manager.repository.data == before
         manager.repository.store.async_save.side_effect = None
     if save_failure == "replacement":
-        await manager.ledger.async_import_native_history("serial", floor_plan, [record])
+        await manager.ledger.native.async_import_history("serial", floor_plan, [record])
         await hass.async_block_till_done()
         assert manager.history.snapshot("serial")["completed_runs"] == 0
         assert events == []
         return
-    assert await manager.ledger.async_import_native_history(
+    assert await manager.ledger.native.async_import_history(
         "serial", floor_plan, [record]
     )
     snapshot = manager.history.snapshot("serial")
@@ -186,7 +186,7 @@ async def test_pending_native_stop_completion_is_reconciled_on_history_import(
     assert room_record["completed_runs"] == 1
     assert room_record["last_duration_seconds"] == 9
     assert snapshot["native_reconciliation_pending"] is False
-    await manager.ledger.async_import_native_history("serial", floor_plan, [record])
+    await manager.ledger.native.async_import_history("serial", floor_plan, [record])
     await hass.async_block_till_done()
     assert len(events) == 1
     assert events[0].data["run_id"] == "synthetic-recovered-run"
@@ -245,7 +245,7 @@ async def test_expired_native_reconciliation_is_cleared_without_plan_credit(
         ),
     )
 
-    assert await manager.ledger.async_import_native_history(
+    assert await manager.ledger.native.async_import_history(
         "serial", floor_plan, [unrelated]
     )
     snapshot = manager.history.snapshot("serial")
@@ -294,7 +294,7 @@ async def test_late_native_completion_repairs_terminal_run_summary(hass) -> None
     manager.repository.robot("serial")["last_run"]["recovery_checkpoint"] = {
         "completed_room_ids": []
     }
-    assert await manager.ledger.async_mark_native_completed(
+    assert await manager.ledger.native.async_mark_completed(
         "serial",
         "away",
         second,
@@ -330,7 +330,7 @@ async def test_native_completion_guard_paths_and_marker_recovery(hass) -> None:
     now = dt_util.utcnow()
     dispatched_at = now - timedelta(seconds=5)
     assert (
-        await manager.ledger.async_mark_native_completed(
+        await manager.ledger.native.async_mark_completed(
             "serial", "away", room, dispatched_at=dispatched_at
         )
         is False
@@ -346,7 +346,7 @@ async def test_native_completion_guard_paths_and_marker_recovery(hass) -> None:
         "serial", "away", room, "error", native_reconciliation=marker
     )
     assert (
-        await manager.ledger.async_mark_native_completed(
+        await manager.ledger.native.async_mark_completed(
             "serial", "other", room, dispatched_at=dispatched_at
         )
         is False
@@ -360,7 +360,7 @@ async def test_native_completion_guard_paths_and_marker_recovery(hass) -> None:
         manager.repository.robot("serial")["pending_native_reconciliation"],
     )
     assert (
-        await manager.ledger.async_mark_native_completed(
+        await manager.ledger.native.async_mark_completed(
             "serial", "away", room, dispatched_at=dispatched_at
         )
         is False
@@ -374,7 +374,7 @@ async def test_native_completion_guard_paths_and_marker_recovery(hass) -> None:
         "expires_at"
     ] = (now - timedelta(seconds=1)).isoformat()
     assert (
-        await manager.ledger.async_mark_native_completed(
+        await manager.ledger.native.async_mark_completed(
             "serial", "away", room, dispatched_at=dispatched_at
         )
         is False
@@ -408,7 +408,7 @@ async def test_stale_native_watcher_cannot_credit_new_same_room_marker(hass) -> 
     save.reset_mock()
 
     assert (
-        await manager.ledger.async_mark_native_completed(
+        await manager.ledger.native.async_mark_completed(
             "serial",
             "away",
             stale_room,
@@ -597,7 +597,7 @@ async def test_new_native_completed_record_credits_only_after_manager_commit(
         ledger=SimpleNamespace(
             active_target=MagicMock(return_value=None),
             async_mark_started=AsyncMock(),
-            async_claim_native_session=AsyncMock(),
+            native=SimpleNamespace(async_claim_session=AsyncMock()),
             async_mark_completed=AsyncMock(
                 side_effect=lambda *_args, **_kwargs: (
                     order.append("manager_commit") or ownership_current

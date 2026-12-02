@@ -221,7 +221,7 @@ async def test_custom_area_native_completion_does_not_advance_shared_cadence(
             completed_rooms=(room.name,),
         ),
     )
-    assert await manager.ledger.async_import_native_history(
+    assert await manager.ledger.native.async_import_history(
         "serial", floor_plan, (native_record,)
     )
     assert (

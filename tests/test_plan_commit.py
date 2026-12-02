@@ -109,7 +109,7 @@ async def test_concurrent_writers_both_land(hass) -> None:
 
     manager.repository.store.async_save = held_save
     first = asyncio.create_task(
-        manager.ledger.async_set_native_cleanings_enabled(SERIAL, True)
+        manager.ledger.native.async_set_cleanings_enabled(SERIAL, True)
     )
     second = asyncio.create_task(
         manager.catalog.async_save_plan(SERIAL, "other", {"name": "Other"})
@@ -141,7 +141,7 @@ async def test_fence_set_during_a_save_stands(hass) -> None:
 
     manager.repository.store.async_save = held_save
     writer = asyncio.create_task(
-        manager.ledger.async_set_native_cleanings_enabled(SERIAL, True)
+        manager.ledger.native.async_set_cleanings_enabled(SERIAL, True)
     )
     await asyncio.wait_for(started.wait(), 1)
     manager.control.mark_stop_pending(SERIAL, run_id="run")

@@ -551,7 +551,7 @@ async def test_late_native_history_reconciles_after_grouped_completion(
     )
     manager = plan.entry.runtime_data.cleaning_plans
     serial = plan.entry.runtime_data.session.info.serial_number
-    pending = manager.ledger.pending_native_reconciliation(serial)
+    pending = manager.ledger.native.pending_reconciliation(serial)
     assert pending is not None
     assert len(started) == 2
     assert pending["run_id"] == started[0]["run_id"]
@@ -567,7 +567,7 @@ async def test_late_native_history_reconciles_after_grouped_completion(
         await plan.poll()
         assert hass.states.is_state(VACUUM, "idle")
         await asyncio.wait_for(idle_read.wait(), timeout=2)
-        assert manager.ledger.pending_native_reconciliation(serial) == pending
+        assert manager.ledger.native.pending_reconciliation(serial) == pending
         assert reconciled == []
         assert manager.repository.robot(serial)["last_run"]["completed_room_count"] == 0
 
@@ -582,7 +582,7 @@ async def test_late_native_history_reconciles_after_grouped_completion(
         "native_reconciled_completion"
     }
     assert {event["run_id"] for event in reconciled} == {pending["run_id"]}
-    assert manager.ledger.pending_native_reconciliation(serial) is None
+    assert manager.ledger.native.pending_reconciliation(serial) is None
     assert len(plan.finished) == 1
     assert plan.finished[0] == finished
     assert len(plan.coverage_commands()) == 1
@@ -626,7 +626,7 @@ async def test_unmatched_late_history_expires_without_credit_or_redispatch(
     finished, _started = await _finish_grouped_run_with_history_held(plan, robot, hass)
     manager = plan.entry.runtime_data.cleaning_plans
     serial = plan.entry.runtime_data.session.info.serial_number
-    pending = manager.ledger.pending_native_reconciliation(serial)
+    pending = manager.ledger.native.pending_reconciliation(serial)
     assert pending is not None
     assert robot._pending_history
     session, record = robot._pending_history[-1]
@@ -636,7 +636,7 @@ async def test_unmatched_late_history_expires_without_credit_or_redispatch(
     await asyncio.sleep(0.5)
 
     assert reconciled == []
-    assert manager.ledger.pending_native_reconciliation(serial) is None
+    assert manager.ledger.native.pending_reconciliation(serial) is None
     assert finished["outcome"] == "unverified"
     assert len(plan.finished) == 1
     assert len(plan.coverage_commands()) == 1

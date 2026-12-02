@@ -1397,7 +1397,7 @@ async def test_late_native_completion_advances_shared_schedule_exactly_once(
         },
     )
 
-    assert await manager.ledger.async_mark_native_completed(
+    assert await manager.ledger.native.async_mark_completed(
         "serial",
         "home",
         due_room,
@@ -1407,7 +1407,7 @@ async def test_late_native_completion_advances_shared_schedule_exactly_once(
         room_identity=identity,
     )
     assert schedule["progress"] == expected_progress
-    assert not await manager.ledger.async_mark_native_completed(
+    assert not await manager.ledger.native.async_mark_completed(
         "serial", "home", due_room, dispatched_at=dispatched_at
     )
     assert schedule["progress"] == expected_progress
@@ -2882,7 +2882,7 @@ async def test_manager_native_reconciliation_requires_checkpoint_identity(
         ),
     )
 
-    assert await manager.ledger.async_import_native_history("serial", floor, [record])
+    assert await manager.ledger.native.async_import_history("serial", floor, [record])
     assert manager.cadence.cadence_progress("serial", "home", room.room_id)["mop"] == (
         expected_mop_progress
     )

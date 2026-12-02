@@ -1237,11 +1237,11 @@ async def test_direct_ha_start_claims_exact_session_before_transmission():
     async def send(*_args, **kwargs):
         order.append(("send", str(kwargs["session_id"])))
 
-    plans.ledger.async_claim_native_session = AsyncMock(side_effect=claim)
+    plans.ledger.native.async_claim_session = AsyncMock(side_effect=claim)
     client.async_start_coverage = AsyncMock(side_effect=send)
     await entity.async_start()
     assert order[0][0] == "claim" and order[1] == ("send", order[0][1])
-    plans.ledger.async_claim_native_session = AsyncMock(side_effect=OSError("disk"))
+    plans.ledger.native.async_claim_session = AsyncMock(side_effect=OSError("disk"))
     client.async_start_coverage.reset_mock()
     with pytest.raises(OSError):
         await entity.async_start()
@@ -1265,7 +1265,7 @@ async def test_direct_start_reaches_real_client_with_the_reserved_wire_identity(
     entry.runtime_data.session.client = client
     entity = vacuum.MaticVacuum(entry)
     await entity.async_start()
-    claims = entry.runtime_data.cleaning_plans.ledger.async_claim_native_session
+    claims = entry.runtime_data.cleaning_plans.ledger.native.async_claim_session
     claimed = claims.await_args.args[1]
     payload = client._connection._async_send_user_payload.await_args.args[0]
     coverage = first_bytes(first_bytes(first_bytes(payload, 15), 1), 3)

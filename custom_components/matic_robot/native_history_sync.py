@@ -69,7 +69,7 @@ class NativeHistorySync:
             return
         floor_plan = self._session.floor.value
         floor_token = plan_floor_token(floor_plan) if floor_plan is not None else None
-        processed = await self._plans.ledger.async_process_native_history(
+        processed = await self._plans.ledger.native.async_import_history(
             self._serial_number,
             floor_plan,
             records,
@@ -172,7 +172,7 @@ class NativeHistorySync:
         if floor_plan is None:
             return
         floor_token = plan_floor_token(floor_plan)
-        processed = await self._plans.ledger.async_process_native_history(
+        processed = await self._plans.ledger.native.async_import_history(
             self._serial_number,
             floor_plan,
             records,
@@ -200,7 +200,7 @@ def async_resume_native_reconciliation(
     serial_number: str,
 ) -> None:
     """Resume a durable late-completion watcher after entry setup."""
-    pending = plans.ledger.pending_native_reconciliation(serial_number)
+    pending = plans.ledger.native.pending_reconciliation(serial_number)
     if not isinstance(pending, dict):
         return
     task = entry.async_create_background_task(
@@ -229,11 +229,11 @@ async def async_watch_native_reconciliation(
     """Poll native history for only a retained marker's remaining window."""
     dispatched_at = cast(datetime, dt_util.parse_datetime(pending["dispatched_at"]))
     expires_at = cast(datetime, dt_util.parse_datetime(pending["expires_at"]))
-    while plans.ledger.pending_native_reconciliation(serial_number) == pending:
+    while plans.ledger.native.pending_reconciliation(serial_number) == pending:
         remaining = (expires_at - dt_util.utcnow()).total_seconds()
         if remaining <= 0:
             plans.control.stop_pending(serial_number)
-            await plans.ledger.async_clear_native_reconciliation(
+            await plans.ledger.native.async_clear_reconciliation(
                 serial_number,
                 pending["plan_id"],
                 pending["room_id"],
@@ -241,7 +241,7 @@ async def async_watch_native_reconciliation(
             )
             return
         await asyncio.sleep(min(OEM_STOP_RECONCILIATION_POLL_SECONDS, remaining))
-        if plans.ledger.pending_native_reconciliation(serial_number) == pending:
+        if plans.ledger.native.pending_reconciliation(serial_number) == pending:
             try:
                 native_history = (
                     await session.client.async_get_cleaning_session_records()
@@ -251,8 +251,8 @@ async def async_watch_native_reconciliation(
                     "Native cleaning history recovery is unavailable: %s", err
                 )
             else:
-                if plans.ledger.pending_native_reconciliation(serial_number) == pending:
-                    await plans.ledger.async_import_native_history(
+                if plans.ledger.native.pending_reconciliation(serial_number) == pending:
+                    await plans.ledger.native.async_import_history(
                         serial_number,
                         session.floor.value,
                         native_history,

@@ -701,7 +701,7 @@ async def test_scene_and_catalog_require_admin_and_loaded_catalog_entries() -> N
     runtime.cleaning_plans.history.running_run.return_value = SimpleNamespace(
         plan_id="private-plan", plan_name="private-room"
     )
-    runtime.cleaning_plans.ledger.pending_native_reconciliation.return_value = {
+    runtime.cleaning_plans.ledger.native.pending_reconciliation.return_value = {
         "session_id": "private-session"
     }
     runtime.session.state.value.session_active = True
