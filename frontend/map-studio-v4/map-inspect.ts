@@ -4,13 +4,12 @@ import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, Workspa
 import { icon, iconClose } from "./icons";
 import { formatDuration, formatList } from "./localize";
 import type { MapPoint } from "./renderer-camera";
-import { roomAt } from "./renderer-hit-test";
 import { pointInPolygon } from "./renderer-math";
 import { trailVisible } from "./renderer-overlays";
 import type { TrailPoint } from "./run-history-data";
 import { backingLinks } from "./trail-path";
 import { statusCopy } from "./shell-presentation";
-import { canFollowRobot, canSelectRooms, canShowExactPose } from "./state";
+import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -177,14 +176,18 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   if (state.currentArea && roomKey(state.currentArea) === roomKey(room.name)) {
     rows.push([t("v4_inspect_robot", "Robot"), t("v4_inspect_robot_here", "In this room")]);
   }
-  const roomId = state.workflow === "none" && canSelectRooms(state) ? roomAt(scene, state, inspected.at) : null;
+  const canAct = state.workflow === "none" && state.dataMode === "live" && !state.floor.readOnly
+    && state.map.available && state.coherence === "current" && state.host.robotConnected
+    && state.activity !== "problem";
+  const cleanEnabled = canAct && canSelectRooms(state);
+  const moveEnabled = canAct && canStartMotion(state);
   return {
     title: room.name,
     rows,
-    actions: roomId ? [button(t("v4_inspect_choose_room", "Choose for a clean"), () => {
-      intent({ type: "open-workflow", workflow: "rooms" });
-      if (!state.selection.roomIds.includes(roomId)) intent({ type: "toggle-room", roomId });
-    })] : [],
+    actions: canAct ? [
+      button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId: room.id }), !cleanEnabled),
+      button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId: room.id }), !moveEnabled),
+    ] : [],
   };
 };
 

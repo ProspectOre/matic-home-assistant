@@ -952,7 +952,22 @@ export class EffectController {
 
   executeAction(id: string, settled?: SaveSettled): Promise<void>;
   executeAction(action: ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction): Promise<void>;
-  async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction, settled?: SaveSettled): Promise<void> {
+  executeAction(action: Extract<import("./contracts").WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void>;
+  async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | Extract<import("./contracts").WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>, settled?: SaveSettled): Promise<void> {
+    if (typeof idOrAction !== "string" && "type" in idOrAction) {
+      const intent = idOrAction;
+      const state = this.#store.value;
+      if (state.workflow !== "none" || !canStartMotion(state) || state.dataMode !== "live"
+        || state.floor.readOnly || state.coherence !== "current" || !state.host.robotConnected) return;
+      if (intent.type === "clean-inspected-room") {
+        if (!state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
+        await (await this.#loadRoomPreview())?.cleanInspectedRoom(intent.roomId);
+      } else {
+        if (!state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
+        await this.#motion.dispatch("matic_robot", "go_to_room", { room: intent.roomId });
+      }
+      return;
+    }
     const id = typeof idOrAction === "string" ? idOrAction : idOrAction.id;
     if (this.#accessDenied && id !== "recheck-status") return;
     switch (id) {

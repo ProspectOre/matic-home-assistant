@@ -244,6 +244,14 @@ export class RoomPreviewController {
     }
   }
 
+  async cleanInspectedRoom(roomId: string): Promise<void> {
+    const state = this.#store.value;
+    if (!this.#helpers.canStartMotion(state) || state.dataMode !== "live" || state.floor.readOnly
+      || !state.map.available || state.coherence !== "current" || !state.host.robotConnected
+      || !state.resources.plans.value?.rooms.some((room) => room.roomId === roomId)) return;
+    await this.#cleanRooms([roomId]);
+  }
+
   // The given rooms are previewed fresh and started only when the preview
   // admits them and nothing the capture names has changed. It never touches
   // the selection's preview, which belongs to Rooms.

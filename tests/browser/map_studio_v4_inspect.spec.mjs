@@ -54,7 +54,7 @@ const tap = async (page, panel, x, y) => {
 const card = (panel) => panel.locator(".inspect");
 const rows = (panel) => card(panel).locator("dt, dd").allInnerTexts();
 
-test("a room, a zone and the robot each open a card with what fits, and Choose for a clean picks the room", async ({ page }) => {
+test("a room card cleans or visits that room, while zones and the robot show what fits", async ({ page }) => {
   const panel = await mount(page);
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
@@ -72,13 +72,9 @@ test("a room, a zone and the robot each open a card with what fits, and Choose f
   await expect.poll(async () => (await snapshot(panel)).followMode).toBe("follow");
 
   await tap(page, panel, 0.5, 0.9);
-  await card(panel).getByRole("button", { name: "Choose for a clean" }).click();
-  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "rooms", roomIds: ["room-a"] });
-  await expect(card(panel)).toHaveCount(0);
-  // In Choose rooms a tap picks rooms and opens no card.
-  await tap(page, panel, 1.35, 0.9);
-  await expect.poll(async () => (await snapshot(panel)).roomIds).toEqual(["room-a", "room-b"]);
-  await expect(card(panel)).toHaveCount(0);
+  await expect(card(panel).getByRole("button", { name: "Clean" })).toBeVisible();
+  await expect(card(panel).getByRole("button", { name: "Go to room" })).toBeVisible();
+  await card(panel).getByRole("button", { name: "Close details" }).click();
 });
 
 test("Enter on the focused map inspects its middle, Escape closes the card, and Close returns focus to the map", async ({ page }) => {
