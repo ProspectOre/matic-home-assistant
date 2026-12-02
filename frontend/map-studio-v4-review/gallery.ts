@@ -8,6 +8,7 @@ import { isWorkspaceIntent } from "../map-studio-v4/contracts";
 import { SHELL_TAG } from "../map-studio-v4/element-tags";
 import { GALLERY_SCENARIOS, type GalleryScenario } from "./gallery-scenarios";
 import { createGalleryState, withGalleryRoomPreview } from "./gallery-state";
+import { activityFixtureBackend, setActivityFixtureScenario } from "./activity-fixtures";
 import "../map-studio-v4/shell";
 import { WorkspaceStore, areaSelection } from "../map-studio-v4/state";
 
@@ -105,6 +106,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("scenario")) {
+      setActivityFixtureScenario(this.scenario);
       this.#store.replace({
         ...createGalleryState(this.scenario),
         narrowHint: this.narrow,
@@ -226,6 +228,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
         <${shellTag}
           class="shell"
           .state=${this._workspace}
+          .backend=${activityFixtureBackend}
           .dates=${this.dates}
           .localize=${this.localize}
           @matic-workspace-intent=${this.#intent}

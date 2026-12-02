@@ -190,14 +190,14 @@ class MaticArchivePanelV4 extends LitElement {
       <p>${formatDateTime(row.createdAt, this.dates)}</p>
       <p class="ms-meta">${this.#t("v4_archive_read_only", "This dated map is read-only and never shows the robot’s current position.")}</p>
       <div class="toolbar">
-        <button type="button" ?disabled=${this.busy || !row.sceneUrl} @click=${() => this.onCompareNow(row.id)}>${this.#t("v4_archive_compare_now", "Compare with now")}</button>
+        <button type="button" data-map-action="compare-now" ?disabled=${this.busy || !row.sceneUrl} @click=${() => this.onCompareNow(row.id)}>${this.#t("v4_archive_compare_now", "Compare with now")}</button>
         <label>${this.#t("v4_archive_choose_date", "Compare with date")}
           <select class="ms-select" .value=${this._otherDate} ?disabled=${this.busy || !choices.length}
             @change=${(event: Event) => { this._otherDate = (event.currentTarget as HTMLSelectElement).value; }}>
             ${choices.map((choice) => html`<option value=${choice.id}>${choice.name || formatDateTime(choice.createdAt, this.dates)} · ${formatDateTime(choice.createdAt, this.dates)}</option>`)}
           </select>
         </label>
-        <button type="button" ?disabled=${this.busy || !this._otherDate || !row.sceneUrl}
+        <button type="button" data-map-action="compare-date" ?disabled=${this.busy || !this._otherDate || !row.sceneUrl}
           @click=${() => { if (this._otherDate) this.onCompare([row.id, this._otherDate]); }}>${this.#t("v4_archive_compare_date", "Compare with…")}</button>
         <button type="button" ?disabled=${this.busy} @click=${() => kept ? this.#confirm("unkeep", [row.id]) : this.#act("keep", [row.id])}>
           ${kept ? this.#t("v4_archive_unkeep", "Unkeep") : this.#t("v4_archive_keep", "Keep")}

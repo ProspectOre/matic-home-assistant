@@ -19,10 +19,11 @@ def _quoted_list(name: str) -> set[str]:
     return set(re.findall(r'"([^"]+)"', match.group(1)))
 
 
-def test_matrix_is_fourteen_journeys_by_nine_setups() -> None:
-    # UX9 appended R12 (Your areas) and R13 (Home shortcuts), and the spaces
-    # redesign R14 (Home, Plans, Activity and robot settings); earlier IDs stay.
-    assert [row["id"] for row in CELLS["rows"]] == [f"R{n:02}" for n in range(1, 15)]
+def test_matrix_keeps_numbered_journeys_by_nine_setups() -> None:
+    # Slice 6 reserves R16 for Photos because R15 belongs to the live queue slice.
+    ids = [row["id"] for row in CELLS["rows"]]
+    assert set(ids) == {*[f"R{n:02}" for n in range(1, 15)], "R16"} | (set(ids) & {"R15"})
+    assert ids == [f"R{n:02}" for n in range(1, 15)] + (["R15"] if "R15" in ids else []) + ["R16"]
     assert [col["id"] for col in CELLS["columns"]] == [f"C{n:02}" for n in range(1, 10)]
 
 
