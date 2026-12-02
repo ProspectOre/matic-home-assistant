@@ -43,8 +43,9 @@ const focusedText = (page) => page.evaluate(() => {
 
 // Each button's visible text, one space between its lines.
 const texts = (locator) => locator.evaluateAll((elements) => elements.map((element) => element.innerText.replace(/\s+/g, " ").trim()));
-// Home's Shortcuts section and its Cleaning choices, in that order.
+// Home's Shortcuts section, under the Clean bar.
 const choices = (gallery) => gallery.locator(".quick-actions");
+const cleanBar = (gallery) => gallery.getByRole("group", { name: "Ways to clean" });
 const runButton = (gallery, name) => choices(gallery).locator("button.shortcut").filter({ hasText: name });
 // Changing a pinned plan goes through Plans; home has no Open control.
 const openPlan = async (root, name) => {
@@ -107,19 +108,14 @@ test.describe("the plan shortcut shows every due line in full", () => {
 // ---- Home shortcuts ------------------------------------------------------
 
 test.describe("home shortcuts", () => {
-  test("home lists the shortcuts in pin order under Shortcuts, then Clean rooms", async ({ page }) => {
+  test("home lists the shortcuts in pin order under Shortcuts, below the Clean bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await expect.poll(() => texts(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button"))).toEqual([
       expect.stringMatching(/^Run Daily clean 3 rooms · /),
       "Clean Entryway Vacuum · Optimal",
       expect.stringMatching(/^Run Weekend refresh /),
     ]);
-    await expect.poll(() => texts(choices(gallery).getByRole("button"))).toEqual([
-      expect.stringMatching(/^Run Daily clean 3 rooms · /),
-      "Clean Entryway Vacuum · Optimal",
-      expect.stringMatching(/^Run Weekend refresh /),
-      "Clean rooms Pick rooms and clean them now.",
-    ]);
+    await expect.poll(() => texts(cleanBar(gallery).getByRole("button"))).toEqual(["Clean everything", "Choose rooms"]);
     // Each shortcut is one button that runs (owner, 2026-10-14): no Open beside it.
     const shortcuts = choices(gallery).locator("button.shortcut");
     await expect(shortcuts).toHaveCount(3);
@@ -127,15 +123,16 @@ test.describe("home shortcuts", () => {
       expect(await shortcut.evaluate((element) => element.parentElement.closest("button") === null && element.querySelectorAll("button, a, [role=button]").length === 0)).toBe(true);
     }
     await expect(choices(gallery).getByRole("button", { name: /^Open / })).toHaveCount(0);
-    const [group, rooms] = [await gallery.getByRole("group", { name: "Shortcuts" }).boundingBox(), await choices(gallery).getByRole("button", { name: /^Clean rooms/ }).boundingBox()];
-    expect(Math.abs(group.width - rooms.width)).toBeLessThanOrEqual(1);
+    const [group, bar] = [await gallery.getByRole("group", { name: "Shortcuts" }).boundingBox(), await cleanBar(gallery).boundingBox()];
+    expect(Math.abs(group.width - bar.width)).toBeLessThanOrEqual(1);
+    expect(group.y).toBeGreaterThan(bar.y + bar.height);
     await expect(gallery.getByRole("button", { name: "Your areas" })).toHaveCount(0);
   });
 
-  test("with nothing pinned there is no plan card, only Clean rooms", async ({ page }) => {
+  test("with nothing pinned there is no plan card, only the Clean bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-unpinned" });
-    await expect.poll(() => texts(choices(gallery).getByRole("button")))
-      .toEqual(["Clean rooms Pick rooms and clean them now."]);
+    await expect.poll(() => texts(cleanBar(gallery).getByRole("button"))).toEqual(["Clean everything", "Choose rooms"]);
+    await expect(choices(gallery)).toHaveCount(0);
     // No shortcut, no Shortcuts section and no second heading.
     await expect(gallery.getByRole("group", { name: "Shortcuts" })).toHaveCount(0);
     await expect(gallery.getByRole("heading", { name: "More ways to clean" })).toHaveCount(0);
@@ -259,7 +256,7 @@ test.describe("home shortcuts", () => {
     await expect(choices(gallery).locator(".pins-error")).toHaveText(/^Home Assistant couldn't load your home shortcuts\. Try again$/);
     await expect(choices(gallery).locator(".shortcut")).toHaveCount(0);
     await expect(choices(gallery).locator("[role=alert], [role=status]")).toHaveCount(0);
-    await choices(gallery).getByRole("button", { name: /^Clean rooms/ }).click();
+    await cleanBar(gallery).getByRole("button", { name: "Choose rooms", exact: true }).click();
     await expect(heading(gallery, "Choose rooms")).toBeVisible();
   });
 
@@ -326,15 +323,9 @@ test.describe("home shortcuts: review fixes", () => {
       const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
       await gallery.evaluate((element, mode) => { element.style.colorScheme = mode; }, scheme === "dark" ? "dark" : "light");
       const run = runButton(gallery, "Daily clean");
-      const rooms = choices(gallery).getByRole("button", { name: /^Clean rooms/ });
-      const badge = (locator) => locator.locator(".ms-row__lead").evaluate((element) => {
-        const style = getComputedStyle(element);
-        return { radius: style.borderRadius, background: style.backgroundColor };
-      });
       expect((await run.boundingBox()).height).toBeGreaterThanOrEqual(52);
       expect((await run.boundingBox()).width).toBeGreaterThanOrEqual(44);
-      expect((await badge(run)).radius).not.toBe((await badge(rooms)).radius);
-      if (scheme !== "forced") expect((await badge(run)).background).not.toBe((await badge(rooms)).background);
+      await expect(run.locator(".ms-row__lead")).toBeVisible();
       await page.keyboard.press("Tab");
       await run.focus();
       await expect(run).toBeFocused();
@@ -344,9 +335,8 @@ test.describe("home shortcuts: review fixes", () => {
   test("a shortcut starts with the play glyph and is the whole row", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     const run = runButton(gallery, "Daily clean");
-    const rooms = choices(gallery).getByRole("button", { name: /^Clean rooms/ });
     const glyph = (locator) => locator.locator(".ms-row__lead path").getAttribute("d");
-    expect(await glyph(run)).not.toBe(await glyph(rooms));
+    expect(await glyph(run)).toBeTruthy();
     expect(await glyph(run)).toBe(await glyph(runButton(gallery, "Entryway")));
     await expect(run.locator(".ms-row__trail")).toHaveCount(0);
   });
@@ -608,7 +598,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     const cleared = await mountPanel(page, { userData: { [KEY]: { version: 2, pins: [], excluded: [{ kind: "plan", id: "daily" }, { kind: "area", id: "entryway" }] }, [OTHER]: { version: 2, pins: [{ kind: "area", id: "x" }], excluded: [] } } });
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [] });
     await expect(cleared.locator("button.shortcut")).toHaveCount(0);
-    await expect(cleared.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+    await expect(cleared.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
   });
 
   test("legacy records preserve visible order and conservatively keep other saved items hidden", async ({ page }) => {
@@ -683,7 +673,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     const panel = page.locator(await page.evaluate(() => window.__panelFixture.panelTag));
     await expect.poll(() => pins(page)).toEqual({ status: "error", pins: [] });
     await expect(panel.getByText("Home Assistant couldn't load your home shortcuts.")).toBeVisible();
-    await expect(panel.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
     await panel.locator(".pins-error").getByRole("button", { name: "Try again" }).click();
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [{ kind: "plan", id: "daily" }] });
   });

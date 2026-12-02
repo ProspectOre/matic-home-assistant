@@ -9,8 +9,8 @@ Picture Entity card.
 ## Home, Plans and Activity
 
 Three tabs, under the [Now bar](#now-bar) or at the foot of a raised phone
-sheet, hold the panel. **Home** has your shortcuts and **Clean rooms**,
-**Plans** your plans and **Custom areas**, and **Activity** holds **Photos**,
+sheet, hold the panel. **Home** has **Clean everything**, **Choose rooms**
+and your shortcuts, **Plans** your plans and **Custom areas**, and **Activity** holds **Photos**,
 **Saved maps** and past [cleans](#activity). Each tab opens where you left it,
 and **Back** names the screen it returns to.
 

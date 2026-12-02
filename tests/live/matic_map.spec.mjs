@@ -30,7 +30,7 @@ async function robotState(robot) {
 
 async function expectReadyToClean(page, robot) {
   await expect.poll(async () => (await robotState(robot)).phase).toBe("docked");
-  const clean = page.getByRole("button", { name: /Clean rooms/ });
+  const clean = page.getByRole("button", { name: "Choose rooms", exact: true });
   await expect.poll(async () => {
     const state = await workspaceState(page);
     const ready = await clean.isEnabled();
@@ -344,7 +344,7 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   ).toBeVisible({ timeout: 30_000 });
   await captureNativeOwnership(page, robot, testInfo, "initial-docked");
 
-  await page.getByRole("button", { name: "Clean rooms" }).click();
+  await page.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await page.getByRole("checkbox", { name: "Kitchen" }).check();
   await page.getByRole("checkbox", { name: "Study" }).check();
   await page.getByRole("button", { name: "Clean 2 rooms" }).click();
@@ -408,7 +408,7 @@ test("Go to room sends the docked robot to one room", async ({ sharedPage: page,
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
-  await panel.getByRole("button", { name: /Clean rooms/ }).click();
+  await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await clearRoomSelection(page);
   const commandsBefore = (await robotState(robot)).commands.filter(
     ({ channel }) => channel === "user_command",
@@ -440,7 +440,7 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
-  await panel.getByRole("button", { name: /Clean rooms/ }).click();
+  await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await clearRoomSelection(page);
   await page.getByRole("checkbox", { name: "Kitchen" }).check();
   await page.getByRole("checkbox", { name: "Study" }).check();
@@ -561,7 +561,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   expect(enabled.status).toBe(200);
   expect(enabled.entityId).toBeTruthy();
   await page.getByRole("button", { name: "Map options" }).click();
-  await panel.getByRole("button", { name: "Clean rooms", exact: false }).click();
+  await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await clearRoomSelection(page);
   await panel.getByRole("checkbox", { name: "Kitchen" }).check();
   await page.getByRole("button", { name: "Clean 1 room", exact: true }).click();
@@ -653,7 +653,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
   try {
     await page.context().setOffline(true);
     const clean = page.getByRole("complementary", { name: "Cleaning panel" })
-      .getByRole("button", { name: /Clean rooms/ });
+      .getByRole("button", { name: "Choose rooms", exact: true });
     const firstSocket = homeAssistantTransport.current;
     expect(firstSocket).toBeTruthy();
     // Chromium's offline emulation blocks fetches but keeps established sockets

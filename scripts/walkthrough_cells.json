@@ -4,7 +4,7 @@
       "id": "R01",
       "journey": "Home and the plan shortcut",
       "steps": ["home-plan-due", "home-plan-paused", "home-plan-blocked", "ready"],
-      "check": "The pinned plan's due lines in full, then Clean rooms; Plans and Activity are tabs"
+      "check": "The Clean bar, then the pinned plan's due lines in full; Plans and Activity are tabs"
     },
     {
       "id": "R02",

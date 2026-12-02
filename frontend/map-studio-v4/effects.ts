@@ -1037,6 +1037,15 @@ export class EffectController {
         if (active && current(this.#store.value)) await preview?.clean();
         return;
       }
+      // Every room on the robot's floor through Rooms' preflight (ruling C-1),
+      // unless Home changed while the room list loaded.
+      case "clean-everything": {
+        const { generation, workflow } = this.#store.value;
+        const rooms = (await this.loadPlans({ force: true, inPlace: true }))?.rooms.map(({ roomId }) => roomId);
+        const state = this.#store.value;
+        if (rooms && state.generation === generation && state.workflow === workflow) await (await this.#loadRoomPreview())?.clean(rooms);
+        return;
+      }
       case "go-to-room": {
         const roomIds = this.#store.value.selection.roomIds;
         if (roomIds.length === 1) await this.#motion.dispatch("matic_robot", "go_to_room", { room: roomIds[0] });
