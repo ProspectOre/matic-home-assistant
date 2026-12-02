@@ -37,7 +37,9 @@ async function loadGallery(page, { scenario = "ready", narrow = false } = {}) {
     document.body.style.margin = "0";
     document.body.append(gallery);
   }, { tag: GALLERY_TAG, selectedScenario: scenario, selectedNarrow: narrow });
-  return page.locator(GALLERY_TAG);
+  const gallery = page.locator(GALLERY_TAG);
+  await gallery.evaluate((element) => element.updateComplete);
+  return gallery;
 }
 
 const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
@@ -949,6 +951,7 @@ test.describe("next clean, Advanced and joining", () => {
     await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(gallery.getByRole("button", { name: "Edit Daily clean", exact: true })).toBeVisible();
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
     await expect(level).toHaveValue("heavy_duty");
     await schedule.getByRole("button", { name: "Increase Heavy duty vacuum", exact: true }).click();
@@ -990,6 +993,7 @@ test.describe("saving next to a shared schedule", () => {
     await openPlanPicker(panel);
     await panel.getByRole("button", { name: /^Daily clean/ }).click();
     await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+    await panel.locator('[data-plan-edit-group="rooms"] > summary').click();
     await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     return { panel, schedule: panel.getByRole("group", { name: "Room schedule for Kitchen" }) };
   };
@@ -1175,6 +1179,7 @@ test.describe("Reset through Home Assistant", () => {
       await openPlanPicker(panel);
       await panel.getByRole("button", { name: /^Daily clean/ }).click();
       await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+      await panel.locator('[data-plan-edit-group="rooms"] > summary').click();
       await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
       if (failing) await page.evaluate(() => window.__panelFixture.failNextService("reset_room_cadence"));
       const schedule = panel.getByRole("group", { name: "Room schedule for Kitchen" });
