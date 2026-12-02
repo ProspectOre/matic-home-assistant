@@ -88,7 +88,7 @@
       "id": "R15",
       "journey": "Live room queue",
       "steps": ["cleaning-live-queue"],
-      "check": "The active room and waiting rooms follow the confirmed robot queue; settings are shown per room; adding a room asks for its cleaning mode and coverage"
+      "check": "The active room and waiting rooms follow the confirmed robot queue; settings are shown per room; adding a room asks for its cleaning mode and coverage; Finish after this room appears only when the active named target has Smart Stop enabled"
     }
   ],
   "columns": [

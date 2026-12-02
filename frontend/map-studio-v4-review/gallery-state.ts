@@ -263,6 +263,8 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         ...state,
         activity: "cleaning",
         currentArea: "Kitchen",
+        lastRun: { runId: "gallery-run", outcome: "running", completedRoomCount: 0, roomCount: 2,
+          smartStopEnabled: true, target: { kind: "room", id: "room-a", name: "Kitchen" } },
         resources: { ...state.resources, queue: { status: "ready", problem: null, value: {
           entryId: state.selection.entryId!, runId: "gallery-run", source: "robot",
           observedAt: 1_800_000_000, currentRoomId: "room-a", rooms: [
