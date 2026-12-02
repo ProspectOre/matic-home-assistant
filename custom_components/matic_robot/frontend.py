@@ -14,7 +14,7 @@ from homeassistant.components.http import (  # type: ignore[attr-defined,unused-
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
-from .area_views import MaticAreasView
+from .area_views import MaticAreaReviewView, MaticAreasView
 from .const import DOMAIN, MATIC_MAP_URL_PATH
 from .daily_limit_view import MaticDailyLimitView
 from .floor_layers import MaticFloorLayersView
@@ -154,6 +154,7 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticSlamHistoryImportView)
     hass.http.register_view(MaticSlamCatalogView(scene_view))
     hass.http.register_view(MaticAreasView)
+    hass.http.register_view(MaticAreaReviewView)
     hass.http.register_view(MaticPlansView)
     hass.http.register_view(MaticDailyLimitView)
     hass.http.register_view(MaticRunHistoryView)

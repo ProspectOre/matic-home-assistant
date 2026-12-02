@@ -900,6 +900,7 @@ async def async_execute_rooms(
     handoff_expected_identity: bytes | None = None,
     validate_prepared_run: Callable[[], None] | None = None,
     entries: Sequence[Mapping[str, Any]] | None = None,
+    stop_policy: ManagedStopPolicy | None = None,
     held_rooms: Sequence[Mapping[str, str]] = (),
     missing_rooms: Sequence[Mapping[str, str | None]] = (),
     on_started: Callable[[str], None] | None = None,
@@ -930,6 +931,7 @@ async def async_execute_rooms(
         (room.room_id for room in rooms),
         cadence_by_room,
         checkpoint=saved,
+        stop_policy=stop_policy,
     )
     try:
         async with lock:

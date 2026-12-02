@@ -175,6 +175,7 @@ class PlanCadence:
         cadence_by_room: Mapping[str, Mapping[str, Any]] | None = None,
         *,
         checkpoint: RecoveryCheckpoint | None = None,
+        stop_policy: ManagedStopPolicy | None = None,
     ) -> None:
         """Reserve queued room cadence before the executor's first await."""
         existing = self.prepared_runs.get(serial_number)
@@ -183,7 +184,7 @@ class PlanCadence:
                 return
             raise validation_error("Run already reserved", "plan_already_running")
         plan = self.repository.robot(serial_number)["plans"].get(plan_id, {})
-        stop_policy = (
+        stop_policy = stop_policy or (
             checkpoint.restored_stop_policy(plan)
             if checkpoint
             else ManagedStopPolicy.from_plan(plan)

@@ -34,7 +34,7 @@ interface ManualPreviewCapture {
   readonly missionKey: string;
   readonly entryId: string;
   readonly entityId: string;
-  readonly rooms: readonly { readonly room: string; readonly cleaning_mode: PlanRoom["cleaningMode"]; readonly coverage_setting: PlanRoom["coverageSetting"] }[];
+  readonly rooms: readonly { readonly room: string; readonly cleaning_mode: PlanRoom["cleaningMode"]; readonly coverage_setting: PlanRoom["coverageSetting"]; readonly smart_stop: boolean; readonly smart_stop_threshold: number }[];
   readonly overrideRoomSchedule: boolean;
 }
 
@@ -46,7 +46,7 @@ const manualPreviewValue = (preview: ManualRoomSequencePreview): string => JSON.
 /** Owns room-preview requests and the preflight that admits a room command. */
 export class RoomPreviewController {
   readonly #store: WorkspaceStore;
-  readonly #backend: Pick<MaticBackend, "previewRoomSequence">;
+  readonly #backend: Pick<MaticBackend, "previewRoomSequence" | "reviewTransientArea">;
   readonly #requests: ResourceRequests;
   readonly #callbacks: RoomPreviewCallbacks;
   readonly #helpers: RoomPreviewHelpers;
@@ -54,7 +54,7 @@ export class RoomPreviewController {
   #manualPreviewRequestIdentity = "";
   #manualPreviewPreflight = false;
 
-  constructor(store: WorkspaceStore, backend: Pick<MaticBackend, "previewRoomSequence">, requests: ResourceRequests, callbacks: RoomPreviewCallbacks, helpers: RoomPreviewHelpers) {
+  constructor(store: WorkspaceStore, backend: Pick<MaticBackend, "previewRoomSequence" | "reviewTransientArea">, requests: ResourceRequests, callbacks: RoomPreviewCallbacks, helpers: RoomPreviewHelpers) {
     this.#store = store;
     this.#backend = backend;
     this.#requests = requests;
@@ -83,6 +83,8 @@ export class RoomPreviewController {
         room: roomId,
         cleaning_mode: settings.cleaningMode,
         coverage_setting: settings.coverageSetting,
+        smart_stop: settings.smartStop === true,
+        smart_stop_threshold: settings.smartStopThreshold ?? 50,
       } : null;
     });
     if (rooms.some((room) => room === null)) return null;
@@ -223,7 +225,7 @@ export class RoomPreviewController {
       this.#store.dispatch({ type: "result", manualRoomPreview: this.#helpers.resource("ready", latestAdmission), notice: null });
       if (!this.#manualPreviewCaptureCurrent(capture) || !this.#helpers.canStartMotion(this.#store.value)) return;
       await this.#callbacks.dispatchMotion("matic_robot", "clean_room_sequence", {
-        rooms: capture.rooms,
+        entries: capture.rooms,
         use_room_schedule: true,
         override_room_schedule: capture.overrideRoomSchedule,
         return_to_base: true,
@@ -241,6 +243,71 @@ export class RoomPreviewController {
       this.#requests.release("room-preview", controller);
       this.#manualPreviewPreflight = false;
       this.reconcile();
+    }
+  }
+
+  async cleanAreaOnce(): Promise<void> {
+    const initial = this.#store.value;
+    const entry = initial.resources.entry;
+    const entityId = this.#callbacks.projection()?.vacuumEntityId;
+    const draft = initial.areaDraft;
+    const draw = initial.draw;
+    if (!entry || !entityId || initial.workflow !== "areaReview" || draft.id !== null
+      || !draw.circles.length || initial.dataMode !== "live"
+      || initial.coherence !== "current" || !initial.host.connected
+      || !initial.host.administrator || !initial.host.robotConnected
+      || !this.#helpers.canStartMotion(initial)) return;
+    const current = (): boolean => {
+      const state = this.#store.value;
+      return !this.#callbacks.disposed() && state.workflow === "areaReview"
+        && state.areaDraft === draft && state.draw === draw
+        && state.selection.entryId === entry.entryId
+        && state.dataMode === "live" && state.coherence === "current"
+        && state.command === "idle" && this.#helpers.canStartMotion(state)
+        && this.#callbacks.projection()?.vacuumEntityId === entityId;
+    };
+    const controller = this.#requests.begin("room-preview");
+    this.#store.dispatch({ type: "result", notice: null });
+    try {
+      const reviewed = await this.#backend.reviewTransientArea(entry.areasUrl, {
+        name: draft.name.trim() || "One-time area",
+        circles: draw.circles,
+        ...(draw.outline === undefined ? {} : { outline: draw.outline }),
+        cleaningMode: draft.cleaningMode,
+        coverageSetting: draft.coverageSetting,
+      }, controller.signal);
+      if (controller.signal.aborted || !current()) return;
+      const entries = [{
+        area_ref: reviewed.areaRef,
+        name: reviewed.name,
+        cleaning_mode: draft.cleaningMode,
+        coverage_setting: draft.coverageSetting,
+        smart_stop: draft.smartStop,
+      }] as const;
+      const preview = await this.#backend.previewRoomSequence(
+        entityId,
+        entries,
+        false,
+        controller.signal,
+      );
+      if (controller.signal.aborted || !current()) return;
+      if (preview.blocker || preview.entries.length !== 1) {
+        this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewBlocked });
+        return;
+      }
+      await this.#callbacks.dispatchMotion("matic_robot", "clean_room_sequence", {
+        entries,
+        use_room_schedule: false,
+        override_room_schedule: false,
+        return_to_base: true,
+        preview_token: preview.previewToken,
+      });
+    } catch (error) {
+      if (!this.#helpers.isAbort(error) && !controller.signal.aborted && current()) {
+        this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewFailed });
+      }
+    } finally {
+      this.#requests.release("room-preview", controller);
     }
   }
 

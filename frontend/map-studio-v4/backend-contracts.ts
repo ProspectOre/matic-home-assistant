@@ -368,8 +368,31 @@ export interface ManualRoomSequencePreview {
   readonly floorToken: string;
   readonly previewToken: string;
   readonly rooms: readonly ManualRoomSequencePreviewRoom[];
+  readonly entries: readonly NextRunPreviewStep[];
   readonly blocker: NextRunPreviewBlocker | null;
 }
+
+export type OneTimeSequenceEntry =
+  | {
+      readonly room: string;
+      readonly cleaning_mode?: CleaningMode;
+      readonly coverage_setting?: CoverageSetting;
+      readonly smart_stop?: boolean;
+      readonly smart_stop_threshold?: number;
+    }
+  | {
+      readonly area: string;
+      readonly cleaning_mode?: CleaningMode;
+      readonly coverage_setting?: CoverageSetting;
+      readonly smart_stop?: boolean;
+    }
+  | {
+      readonly area_ref: string;
+      readonly name: string;
+      readonly cleaning_mode?: CleaningMode;
+      readonly coverage_setting?: CoverageSetting;
+      readonly smart_stop?: boolean;
+    };
 
 export interface RoomCadencePolicy {
   readonly scope: "plan" | "shared";

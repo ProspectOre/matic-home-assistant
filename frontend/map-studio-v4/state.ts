@@ -188,6 +188,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     name: "",
     cleaningMode: "vacuum",
     coverageSetting: "standard",
+    smartStop: false,
     status: "new",
     canRebind: false,
     dirty: false,
@@ -238,7 +239,7 @@ export const manualRoomPreviewKey = (state: WorkspaceState): string | null => {
   const rooms = state.selection.roomIds.map((roomId) => {
     const settings = state.selection.roomSettings.find((room) => room.roomId === roomId);
     if (!settings) return null;
-    return [roomId, settings.cleaningMode, settings.coverageSetting];
+    return [roomId, settings.cleaningMode, settings.coverageSetting, settings.smartStop === true, settings.smartStopThreshold ?? 50];
   });
   if (rooms.some((room) => room === null)) return null;
   return JSON.stringify([
@@ -664,6 +665,8 @@ const reduceIntent = (
                 ...room,
                 ...(intent.cleaningMode ? { cleaningMode: intent.cleaningMode } : {}),
                 ...(intent.coverageSetting ? { coverageSetting: intent.coverageSetting } : {}),
+                ...(intent.smartStop === undefined ? {} : { smartStop: intent.smartStop }),
+                ...(intent.smartStopThreshold === undefined ? {} : { smartStopThreshold: intent.smartStopThreshold }),
               }
               : room),
         },
@@ -870,7 +873,7 @@ export const areaSelection = (state: WorkspaceState, areaId: string | null): Pic
   return {
     selection: { ...state.selection, areaId },
     areaDraft: area
-      ? { id: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, status: area.status, canRebind: area.canRebind, dirty: false }
+      ? { id: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, smartStop: false, status: area.status, canRebind: area.canRebind, dirty: false }
       : initialWorkspaceState().areaDraft,
     draw: {
       ...state.draw,

@@ -169,7 +169,7 @@ test("@safety uses the HA websocket response envelope and sends a read-only sche
   expect(result.message).toEqual({
     type: "call_service", domain: "matic_robot", service: "preview_room_sequence",
     target: { entity_id: "vacuum.synthetic" },
-    service_data: { rooms: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard" }],
+    service_data: { entries: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard", smart_stop: false, smart_stop_threshold: 50 }],
       use_room_schedule: true, override_room_schedule: true },
     return_response: true,
   });

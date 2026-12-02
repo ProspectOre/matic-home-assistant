@@ -4,12 +4,15 @@ import json
 import re
 from pathlib import Path
 
+import probatio
+import pytest
 import yaml
 from homeassistant.util.yaml import load_yaml
 
 from custom_components.matic_robot.plan_model import PLAN_SETTING_DEFAULTS
 from custom_components.matic_robot.service_schemas import (
     CLEAN_ROOM_SEQUENCE_SCHEMA,
+    PREVIEW_ROOM_SEQUENCE_SCHEMA,
     ROOM_CADENCE_SCHEMA,
     SAVE_PLAN_SCHEMA,
 )
@@ -153,6 +156,7 @@ def test_plan_entry_objects_offer_a_room_or_an_area() -> None:
     selector = SERVICES["save_plan"]["fields"]["rooms"]["selector"]["object"]
     assert list(selector["fields"]) == entry_fields
     assert not any(item.get("required") for item in selector["fields"].values())
+
     assert selector["multiple"] is True
     assert selector["translation_key"] == "plan_entry"
     assert list(STRINGS["selector"]["plan_entry"]["fields"]) == entry_fields
@@ -179,6 +183,32 @@ def test_plan_entry_objects_offer_a_room_or_an_area() -> None:
         == {str(key) for key in ROOM_CADENCE_SCHEMA.schema}
         == set(STRINGS["selector"]["room_cadence"]["fields"])
     )
+
+
+def test_one_time_sequence_accepts_option_entries_and_keeps_legacy_rooms() -> None:
+    entry = {
+        "room": "Kitchen",
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+        "smart_stop": True,
+        "smart_stop_threshold": 65,
+    }
+    preview = PREVIEW_ROOM_SEQUENCE_SCHEMA(
+        {"entity_id": "vacuum.robot", "entries": [entry]}
+    )
+    assert preview["entries"] == [entry]
+    legacy = CLEAN_ROOM_SEQUENCE_SCHEMA(
+        {"entity_id": "vacuum.robot", "rooms": [{"room": "Kitchen"}]}
+    )
+    assert len(legacy["rooms"]) == 1
+    with pytest.raises(probatio.Invalid):
+        PREVIEW_ROOM_SEQUENCE_SCHEMA(
+            {
+                "entity_id": "vacuum.robot",
+                "rooms": [{"room": "Kitchen"}],
+                "entries": [entry],
+            }
+        )
 
 
 def test_save_plan_legacy_smart_stop_fields_remain_advanced_and_deprecated() -> None:

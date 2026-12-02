@@ -1069,6 +1069,11 @@ export class EffectController {
         if (active && current(this.#store.value)) await preview?.clean();
         return;
       }
+      case "clean-area-once": {
+        const preview = await this.#loadRoomPreview();
+        await preview?.cleanAreaOnce();
+        return;
+      }
       // Every room on the robot's floor through Rooms' preflight (ruling C-1),
       // unless Home changed while the room list loaded.
       case "clean-everything": {

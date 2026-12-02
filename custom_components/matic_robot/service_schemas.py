@@ -261,26 +261,85 @@ RUN_SELECTED_PLAN_SCHEMA = cv.make_entity_service_schema(
     }
 )
 
+
+def _sequence_entry(value: object) -> dict[str, Any]:
+    """Validate an option-bearing transient room or custom-area entry."""
+    if not isinstance(value, Mapping):
+        raise probatio.Invalid("a sequence entry must be an object")
+    if "room" in value:
+        if "area" in value or "area_ref" in value:
+            raise probatio.Invalid("Use one room or area identity per entry")
+        return dict(SAVED_PLAN_ROOM_SCHEMA(value))
+    if "area_ref" in value:
+        if "area" in value or "room" in value:
+            raise probatio.Invalid("Use one room or area identity per entry")
+        return dict(
+            probatio.Schema(
+                {
+                    probatio.Required("area_ref"): probatio.All(
+                        cv.string, probatio.Length(min=32, max=128)
+                    ),
+                    probatio.Required("name"): probatio.All(
+                        cv.string, probatio.Length(min=1, max=128)
+                    ),
+                    probatio.Optional(
+                        "cleaning_mode", default=CleaningMode.BOTH.value
+                    ): probatio.In([value.value for value in CleaningMode]),
+                    probatio.Optional(
+                        "coverage_setting", default=CoverageSetting.OPTIMAL.value
+                    ): probatio.In([value.value for value in CoverageSetting]),
+                    probatio.Optional("smart_stop", default=False): cv.boolean,
+                }
+            )(value)
+        )
+    if "area" in value:
+        return dict(SAVED_PLAN_AREA_SCHEMA(value))
+    raise probatio.Invalid("a sequence entry needs a room or area")
+
+
+def _room_sequence_request(data: dict[str, Any]) -> dict[str, Any]:
+    """Accept the legacy rooms list or the option-bearing entries list."""
+    has_rooms = "rooms" in data
+    has_entries = "entries" in data
+    if has_rooms == has_entries:
+        raise probatio.Invalid("provide exactly one of rooms or entries")
+    if has_rooms:
+        data["rooms"] = probatio.All(
+            cv.ensure_list,
+            [SAVED_ROOM_SCHEMA],
+            probatio.Length(min=1, max=MAX_ROOM_SEQUENCE_SIZE),
+        )(data["rooms"])
+    else:
+        data["entries"] = probatio.All(
+            cv.ensure_list,
+            [_sequence_entry],
+            probatio.Length(min=1, max=MAX_ROOM_SEQUENCE_SIZE),
+        )(data["entries"])
+    return data
+
+
 _ROOM_SEQUENCE_FIELDS = {
-    probatio.Required("rooms"): probatio.All(
-        cv.ensure_list,
-        [SAVED_ROOM_SCHEMA],
-        probatio.Length(min=1, max=MAX_ROOM_SEQUENCE_SIZE),
-    ),
+    probatio.Optional("rooms"): cv.ensure_list,
+    probatio.Optional("entries"): cv.ensure_list,
     probatio.Optional(
         "return_to_base", default=PLAN_SETTING_DEFAULTS["return_to_base"]
     ): cv.boolean,
     probatio.Optional("use_room_schedule", default=False): cv.boolean,
     probatio.Optional("override_room_schedule", default=False): cv.boolean,
 }
-CLEAN_ROOM_SEQUENCE_SCHEMA = cv.make_entity_service_schema(
-    {
-        **_ROOM_SEQUENCE_FIELDS,
-        probatio.Optional("preview_token"): _DIGEST,
-        probatio.Optional("wait"): cv.boolean,
-    }
+CLEAN_ROOM_SEQUENCE_SCHEMA = probatio.All(
+    cv.make_entity_service_schema(
+        {
+            **_ROOM_SEQUENCE_FIELDS,
+            probatio.Optional("preview_token"): _DIGEST,
+            probatio.Optional("wait"): cv.boolean,
+        }
+    ),
+    _room_sequence_request,
 )
-PREVIEW_ROOM_SEQUENCE_SCHEMA = cv.make_entity_service_schema(_ROOM_SEQUENCE_FIELDS)
+PREVIEW_ROOM_SEQUENCE_SCHEMA = probatio.All(
+    cv.make_entity_service_schema(_ROOM_SEQUENCE_FIELDS), _room_sequence_request
+)
 
 PLAN_TARGET_SCHEMA = cv.make_entity_service_schema(
     {

@@ -561,7 +561,11 @@ class RobotCommands:
         fence = await self.async_admit_motion(motion_token)
         async with self.motion_lease(fence):
             floor_plan = self.current_floor_plan(expected_floor_token)
-            area = self._plans.catalog.areas(serial_number).get(area_id)
+            area = self._plans.catalog.transient_definitions.area(
+                serial_number, area_id
+            )
+            if area is None:
+                area = self._plans.catalog.areas(serial_number).get(area_id)
             if not isinstance(area, dict):
                 raise validation_error(
                     "A custom area in this plan was deleted", "plan_area_missing"
