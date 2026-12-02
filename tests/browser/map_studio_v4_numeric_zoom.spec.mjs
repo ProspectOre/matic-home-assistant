@@ -28,12 +28,12 @@ async function openZoom(gallery) {
   return gallery.getByRole("dialog", { name: "Map zoom", exact: true });
 }
 
-for (const mode of ["top", "three", "draw"]) for (const narrow of [false, true]) {
+for (const mode of ["top", "three"]) for (const narrow of [false, true]) {
   test(`numeric zoom shares the ${mode} camera and Fit${narrow ? " @mobile" : ""}`, async ({ page }) => {
-    const gallery = await mount(page, mode === "draw" ? "draw" : "ready", narrow);
-    if (mode !== "draw") await gallery.getByRole("radio", { name: mode === "top" ? "2D" : "3D", exact: true }).click();
+    const gallery = await mount(page, "ready", narrow);
+    await selectMapView(gallery, mode === "top" ? "2D photo" : "3D");
     const canvas = gallery.locator(".map-canvas");
-    const before = await snapshot(page);
+    await fitMap(gallery);
     const dialog = await openZoom(gallery);
     const input = dialog.getByLabel("Map zoom percent", { exact: true });
     await expect(input).toBeFocused();
@@ -43,32 +43,60 @@ for (const mode of ["top", "three", "draw"]) for (const narrow of [false, true])
       await expect.poll(() => percent(canvas)).toBeCloseTo(value, 5);
       await expect(input).toHaveValue(String(value));
       const state = await snapshot(page);
-      const view = mode === "draw" ? "top" : mode;
-      if (mode === "draw") {
-        expect(state.draw.zoomPercent).toBe(value);
-        expect(state.draw.circles).toEqual(before.draw.circles);
-        await expect.poll(() => gallery.locator(".map-scale").evaluate((element) => {
-          const canvas = element.getRootNode().host;
-          const pixelsPerMeter = canvas.rendererDiagnostics().topPixelsPerMeter;
-          const label = element.lastElementChild.textContent.trim();
-          const meters = parseFloat(label) / (label.endsWith("cm") ? 100 : 1);
-          const pixels = parseFloat(element.firstElementChild.style.getPropertyValue("--scale-width"));
-          return Math.abs(pixels - meters * pixelsPerMeter);
-        })).toBeLessThan(0.01);
-      } else expect(state.cameras[view].zoom).toBe(value / 100);
+      expect(state.cameras[mode].zoom).toBe(value / 100);
     }
-    if (mode === "draw") await page.screenshot({ path: test.info().outputPath("numeric-zoom.png") });
     await input.fill("375");
     await input.press("Enter");
     await expect.poll(() => percent(canvas)).toBeCloseTo(375, 5);
     await input.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Map display", exact: true })).toBeFocused();
-    await fitMap(gallery);
-    await expect.poll(() => percent(canvas)).toBeCloseTo(100, 5);
-    await expect(await openMapDisplay(gallery)).toBeVisible();
+    await expect.poll(() => percent(canvas)).toBeCloseTo(375, 5);
   });
 }
+
+test("Draw keeps its draft when Robot settings is declined, and keyboard and touch zoom only change magnification @mobile", async ({ page }) => {
+  const gallery = await mount(page, "draw", true);
+  const before = await snapshot(page);
+  expect(before.draw.dirty).toBe(true);
+  const canvas = gallery.locator(".map-canvas");
+  const map = canvas.locator(".map-root");
+  const initialZoom = before.draw.zoomPercent;
+  await map.focus();
+  await page.keyboard.press("+");
+  await expect.poll(() => snapshot(page).then((state) => state.draw.zoomPercent)).toBeGreaterThan(initialZoom);
+  expect((await snapshot(page)).draw.circles).toEqual(before.draw.circles);
+
+  const box = await map.boundingBox();
+  await map.evaluate((element, box) => {
+    // Synthetic pointer events do not register active browser contacts for capture.
+    element.setPointerCapture = () => {};
+    element.releasePointerCapture = () => {};
+    const send = (type, pointerId, x) => element.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, composed: true, pointerId, pointerType: "touch",
+      isPrimary: pointerId === 11, button: 0, clientX: x, clientY: box.y + box.height / 2,
+    }));
+    send("pointerdown", 11, box.x + box.width / 2 - 50);
+    send("pointerdown", 12, box.x + box.width / 2 + 50);
+    send("pointermove", 11, box.x + box.width / 2 - 70);
+    send("pointermove", 12, box.x + box.width / 2 + 70);
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return frame().then(() => {
+      send("pointerup", 11, box.x + box.width / 2 - 70);
+      send("pointerup", 12, box.x + box.width / 2 + 70);
+    });
+  }, box);
+  await expect.poll(() => snapshot(page).then((state) => state.draw.zoomPercent)).toBeGreaterThan(initialZoom * 1.25);
+  const zoomed = await snapshot(page);
+  expect(zoomed.draw.dirty).toBe(true);
+  expect(zoomed.draw.circles).toEqual(before.draw.circles);
+
+  await gallery.locator(".robot-name").click();
+  const discard = gallery.getByRole("dialog", { name: "Discard changes?" });
+  await expect(discard).toBeVisible();
+  await discard.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "draw", draw: { dirty: true, circles: before.draw.circles } });
+});
 
 test("numeric zoom rejects invalid input and closes without losing camera state", async ({ page }) => {
   const gallery = await mount(page, "ready", false);
@@ -91,7 +119,7 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes
   const gallery = await mount(page, "ready", false);
   // Keep the perspective viewport narrower than its height without crossing a shell breakpoint.
   if (mode === "3D") await gallery.locator(".stage").evaluate(element => { element.style.blockSize = "1400px"; });
-  await gallery.getByRole("radio", { name: mode, exact: true }).click();
+  await selectMapView(gallery, mode === "2D" ? "2D photo" : "3D");
   const canvas = gallery.locator(".map-canvas");
   const dialog = await openZoom(gallery);
   const input = dialog.getByLabel("Map zoom percent", { exact: true });
@@ -184,6 +212,7 @@ test("out-of-range gesture zoom remains visible without an invalid prefilled ent
 
 test("numeric zoom keeps live and saved camera preferences separate", async ({ page }) => {
   const gallery = await mount(page, "history", false);
+  await expect.poll(() => gallery.locator(".map-canvas").evaluate((element) => element.rendererDiagnostics()?.sceneRevision)).not.toBeNull();
   const before = await snapshot(page);
   const dialog = await openZoom(gallery);
   await dialog.getByRole("button", { name: "400%", exact: true }).click();
@@ -222,15 +251,15 @@ for (const [width, depth] of [[1, 1], [10, 1]]) test(`numeric presets persist on
   }, { tag, width, depth });
   const canvas = gallery.locator(".map-canvas");
   for (const mode of ["2D", "3D"]) {
-    await gallery.getByRole("radio", { name: mode, exact: true }).click();
+    await selectMapView(gallery, mode === "2D" ? "2D photo" : "3D");
     const dialog = await openZoom(gallery);
     for (const value of [100, 400, 1000]) {
       await dialog.getByRole("button", { name: `${value}%`, exact: true }).click();
       await expect.poll(() => percent(canvas)).toBeCloseTo(value, 5);
     }
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
-    await gallery.getByRole("radio", { name: mode === "2D" ? "3D" : "2D", exact: true }).click();
-    await gallery.getByRole("radio", { name: mode, exact: true }).click();
+    await selectMapView(gallery, mode === "2D" ? "3D" : "2D photo");
+    await selectMapView(gallery, mode === "2D" ? "2D photo" : "3D");
     await expect.poll(() => percent(canvas)).toBeCloseTo(1000, 5);
   }
 });

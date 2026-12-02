@@ -163,21 +163,23 @@ test.describe("help", () => {
     await expect(menu).toHaveCSS("display", "grid");
     const names = menu.getByRole("button", { name: /Room names/ });
     await expect(names).toBeVisible();
-    expect(await names.locator(".ms-switch").evaluate((element) => ({
-      before: getComputedStyle(element, "::before").height,
-      after: getComputedStyle(element, "::after").width,
-    }))).toEqual({ before: "24px", after: "18px" });
+    expect(await names.locator(".ms-switch").evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return { width: bounds.width, height: bounds.height };
+    })).toEqual({ width: 52, height: 44 });
     const checked = await names.getAttribute("aria-pressed");
     const thumb = names.locator(".ms-switch");
     const inlineStart = () => thumb.evaluate((element) => Number.parseFloat(getComputedStyle(element, "::after").insetInlineStart));
     const before = await inlineStart();
     await names.click();
-    await expect(names).toHaveAttribute("aria-checked", String(checked !== "true"));
+    await expect(names).toHaveAttribute("aria-pressed", String(checked !== "true"));
     if (checked === "true") await expect.poll(inlineStart).toBeLessThan(before);
     else await expect.poll(inlineStart).toBeGreaterThan(before);
     await names.click();
-    await expect(names).toHaveAttribute("aria-checked", checked);
+    await expect(names).toHaveAttribute("aria-pressed", checked);
     await expect.poll(inlineStart).toBe(before);
+    await names.focus();
+    await expect(names).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(launcher).toBeFocused();
@@ -293,15 +295,21 @@ test.describe("help", () => {
     });
     const canvas = canvasOf(gallery);
     await expect(canvas).toHaveAttribute("data-short", "");
-    const helpBounds = await viewButton(gallery).boundingBox();
+    const view = viewButton(gallery);
+    const viewBounds = await view.boundingBox();
     const contextBounds = await canvas.locator(".map-context").boundingBox();
-    await canvas.getByRole("button", { name: "View", exact: true }).click();
-    const fitBounds = await canvas.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Fit map", exact: true }).boundingBox();
-    expect(helpBounds).not.toBeNull();
+    await view.click();
+    const panel = canvas.getByRole("group", { name: "Map view" });
+    const fit = panel.getByRole("button", { name: "Fit map", exact: true });
+    await expect(fit).toBeVisible();
+    const panelBounds = await panel.boundingBox();
+    const mapBounds = await canvas.locator(".map-root").boundingBox();
+    expect(viewBounds).not.toBeNull();
     expect(contextBounds).not.toBeNull();
-    expect(fitBounds).not.toBeNull();
-    expect(helpBounds.x).toBeGreaterThanOrEqual(contextBounds.x + contextBounds.width);
-    expect(helpBounds.x + helpBounds.width).toBeLessThanOrEqual(fitBounds.x);
+    expect(panelBounds).not.toBeNull();
+    expect(mapBounds).not.toBeNull();
+    expect(viewBounds.x).toBeGreaterThanOrEqual(contextBounds.x + contextBounds.width);
+    expect(panelBounds.x + panelBounds.width).toBeLessThanOrEqual(mapBounds.x + mapBounds.width);
   });
 
   test("a fine pointer reads Trackpad, Mouse and Keyboard rows for the one gesture model", async ({ page }) => {
@@ -334,7 +342,7 @@ test.describe("help", () => {
     expect(box.height).toBeGreaterThanOrEqual(44);
     await close.click();
     await expect(dialog).toHaveCount(0);
-    await expect(mapControlsButton(gallery)).toBeFocused();
+    await expect(viewButton(gallery)).toBeFocused();
   });
 
   test("Draw swaps in the drawing rows and the keyboard recipe leaves the panel", async ({ page }) => {
@@ -1564,6 +1572,19 @@ test.describe("Final review", () => {
     await expect(gallery.getByRole("button", { name: "Layers", exact: true })).toHaveCount(0);
   });
 
+  test("closing map menus for the area review does not reopen them when leaving", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
+    const view = viewButton(gallery);
+    await view.click();
+    await expect(gallery.getByRole("group", { name: "Map view" })).toBeVisible();
+    const before = await snapshot(page);
+    await patchState(gallery, { workflow: "areaReview" });
+    await expect(view).toHaveCount(0);
+    await patchState(gallery, { workflow: before.workflow });
+    await expect(view).toBeVisible();
+    await expect(view).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("Points keeps one hint, in the panel, and its handles never cover the rail's ? on a phone @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw-points", narrow: true });
     await expect(canvasOf(gallery).locator(".zone-guidance")).toHaveCount(0);
@@ -1656,7 +1677,7 @@ test.describe("Final review", () => {
       await close.click({ timeout: 2_000 });
       await expect(dialog).toHaveCount(0);
       expect((await snapshot(page)).draw.outline).toEqual(outline);
-      await expect(mapControlsButton(gallery)).toBeFocused();
+      await expect(viewButton(gallery)).toBeFocused();
     });
   }
 

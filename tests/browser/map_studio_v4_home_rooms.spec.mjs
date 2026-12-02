@@ -1049,7 +1049,7 @@ for (const narrow of [true, false]) {
       await expect(gallery.getByRole("group", { name: "Map view" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(gallery.getByRole("group", { name: "Map view" })).toHaveCount(0);
-      await expect.poll(() => focusedText(page)).toBe("button View");
+      await expect(view).toBeFocused();
       await expect(kitchen).toHaveAttribute("aria-expanded", "true");
       await page.keyboard.press("Escape");
       await expect(kitchen).toHaveAttribute("aria-expanded", "false");

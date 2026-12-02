@@ -4,9 +4,9 @@ import { build } from "esbuild";
 import { paintOverlayOnCanvas } from "./map_studio_v4_overlay_canvas.mjs";
 import { catalogEntry, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
-// The Wi-Fi signal layer is off by default. Map details turns it on, which
-// reads the current floor's survey; the row explains an empty survey, and a
-// legend on the map explains the bands and the reading at a tapped spot.
+// The Wi-Fi signal layer is off by default. Layers turns it on and reads the
+// current floor's survey; the legend explains the bands, ranked room summaries,
+// and sample count for a tapped spot.
 
 const SURVEY = {
   enabled: true,
@@ -95,7 +95,7 @@ test("Layers turns on the Wi-Fi signal layer and reads the survey", async ({ pag
   const panel = await mountPanel(page, SURVEY);
   await expect(panel.getByRole("button", { name: "Layers", exact: true })).toBeVisible();
   await clickInShadow(panel, "[data-layer-menu]");
-  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "false", text: "Wi-Fi signal" });
+  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "false", text: "Wi-Fi signal The robot measures Wi-Fi while cleaning. Color shows surveyed cells." });
 
   await clickInShadow(panel, "[data-layer-control=wifi]");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toEqual({
@@ -113,7 +113,7 @@ test("Layers turns on the Wi-Fi signal layer and reads the survey", async ({ pag
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toBeNull();
 });
 
-test("the legend explains robot readings, omits weak-room ranking, and reads a tapped spot", async ({ page }) => {
+test("the legend explains robot readings, preserves room ranking, and reads sample counts", async ({ page }) => {
   const panel = await mountPanel(page, COVERED, "packaged");
   await clickInShadow(panel, "[data-layer-menu]");
   await expect.poll(() => wifiRow(panel)).not.toBeNull();
@@ -128,12 +128,9 @@ test("the legend explains robot readings, omits weak-room ranking, and reads a t
   const canvas = panel.locator(".scene-canvas");
   const box = await canvas.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect.poll(async () => (await legend(panel)).spot).toMatch(/^Selected spot Measured -62 dBm Good .+ 3 days ago$/u);
+  await expect.poll(async () => (await legend(panel)).spot).toMatch(/^Selected spot Measured -62 dBm Good 2 readings 3 days ago$/u);
   await page.screenshot({ path: test.info().outputPath("wifi-legend.png") });
-
-  await clickInShadow(panel, "[data-layer-menu]");
-  await clickInShadow(panel, "[data-layer-control=wifi]");
-  await expect.poll(() => legend(panel)).toBeNull();
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal?.cells.length)).toBe(COVERED.cells.length);
 });
 
 test("the legend fits a narrow screen", async ({ page }) => {
@@ -219,13 +216,16 @@ test("a new map session on the same floor drops the old frame's cells", async ({
   });
 });
 
-test("an empty survey says how to start one", async ({ page }) => {
+test("an empty, disabled survey keeps its state explicit", async ({ page }) => {
   const panel = await mountPanel(page, { enabled: false, cell_size: 0.5, cells: [] });
   await clickInShadow(panel, "[data-layer-menu]");
   await clickInShadow(panel, "[data-layer-control=wifi]");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toEqual({
+    status: "ready", surveying: false, cells: [], rooms: [],
+  });
   await expect.poll(() => wifiRow(panel)).toEqual({
     checked: "true",
-    text: "Wi-Fi signal Turn on Wi-Fi survey in the robot's settings",
+    text: "Wi-Fi signal The robot measures Wi-Fi while cleaning. Color shows surveyed cells.",
   });
 });
 

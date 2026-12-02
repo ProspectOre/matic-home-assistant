@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loadGallery, snapshot } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const mount = async (page, options = {}) => {
@@ -103,4 +104,58 @@ test("Compass appears after a 3D rotation and resets the camera heading", async 
   await expect(map.getByRole("button", { name: "Reset compass to north" })).toBeVisible();
   await map.getByRole("button", { name: "Reset compass to north" }).click();
   await expect.poll(() => map.evaluate((element) => element.rendererController.camera.yaw)).toBeCloseTo(-Math.PI / 4, 3);
+});
+
+test("Map controls help returns focus to View after Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const gallery = await loadGallery(page, { scenario: "ready" });
+  const view = gallery.getByRole("button", { name: "View", exact: true });
+  await view.click();
+  await gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true }).click();
+  const help = gallery.getByRole("dialog", { name: "How to move the map", exact: true });
+  await expect(help).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+  await expect(view).toBeFocused();
+});
+
+test("Map controls help returns focus to View after touch dismissal @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
+  const view = gallery.getByRole("button", { name: "View", exact: true });
+  await view.tap();
+  await gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true }).tap();
+  const help = gallery.getByRole("dialog", { name: "How to move the map", exact: true });
+  await expect(help).toBeVisible();
+  await help.getByRole("button", { name: "Close", exact: true }).tap();
+  await expect(help).toHaveCount(0);
+  await expect(view).toBeFocused();
+});
+
+test("native floor keys and gestures do not drive the map", async ({ page }) => {
+  // The room task intentionally keeps its map in 2D, so exercise the native
+  // floor control without trying to enter the unavailable 3D view.
+  const gallery = await loadGallery(page, { scenario: "rooms" });
+  const floor = gallery.getByRole("combobox", { name: "Choose floor", exact: true });
+  await floor.focus();
+  const before = await snapshot(page);
+  const prevented = await floor.evaluate((element) => {
+    const events = [
+      ...["ArrowDown", "ArrowUp", "w", "a", "s", "d", " ", "Escape"].map((key) => new KeyboardEvent("keydown", { key, code: key === " " ? "Space" : key, bubbles: true, composed: true, cancelable: true })),
+      new WheelEvent("wheel", { deltaY: 100, bubbles: true, composed: true, cancelable: true }),
+      ...["gesturestart", "gesturechange", "gestureend"].map((name) => new Event(name, { bubbles: true, composed: true, cancelable: true })),
+    ];
+    return events.map((event) => { element.dispatchEvent(event); return event.defaultPrevented; });
+  });
+  expect(prevented).toEqual(Array(prevented.length).fill(false));
+  expect((await snapshot(page)).workflow).toBe(before.workflow);
+  expect((await snapshot(page)).cameras).toEqual(before.cameras);
+  // Real browser typeahead changes the selected native option and floor.
+  await floor.press("s");
+  await floor.press("Enter");
+  await expect(floor).toHaveValue("saved-1");
+  // A saved floor opens in History, and Home keeps rooms as its place.
+  await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId, state.places.home]; }).toEqual(["history", "saved-1", "rooms"]);
+  await floor.selectOption("current");
+  await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId, state.dataMode]; }).toEqual(["history", "current", "live"]);
 });

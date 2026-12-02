@@ -6,9 +6,18 @@ export const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 
 // `narrow` renders the phone layout in a 390 by 844 page unless `viewport`
 // names another size; a null `viewport` keeps the project's own.
-export async function loadGallery(page, { scenario = "ready", narrow = false, viewport = narrow ? { width: 390, height: 844 } : null } = {}) {
+export async function loadGallery(
+  page,
+  {
+    scenario = "ready",
+    narrow = false,
+    viewport = narrow ? { width: 390, height: 844 } : null,
+    beforeMount,
+  } = {},
+) {
   if (viewport) await page.setViewportSize(viewport);
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  await beforeMount?.();
   await page.evaluate(async () => {
     window.__galleryModule = await import("/map_studio_v4-review/review.js");
   });
@@ -26,9 +35,15 @@ export async function loadGallery(page, { scenario = "ready", narrow = false, vi
 
 export const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
 
+export async function openMapView(gallery) {
+  const menu = gallery.getByRole("group", { name: "Map view", exact: true });
+  if (!await menu.isVisible()) await gallery.getByRole("button", { name: "View", exact: true }).click();
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 export async function selectMapView(gallery, name) {
-  const choices = gallery.getByRole("group", { name: "Map view" });
-  if (!(await choices.isVisible().catch(() => false))) await gallery.getByRole("button", { name: "View", exact: true }).click();
+  const choices = await openMapView(gallery);
   const choice = name === "3D"
     ? choices.getByRole("button", { name: /^3D/ })
     : choices.getByRole("button", { name, exact: true });
@@ -37,8 +52,7 @@ export async function selectMapView(gallery, name) {
 }
 
 export async function fitMap(gallery) {
-  const choices = gallery.getByRole("group", { name: "Map view" });
-  if (!(await choices.isVisible().catch(() => false))) await gallery.getByRole("button", { name: "View", exact: true }).click();
+  const choices = await openMapView(gallery);
   await choices.getByRole("button", { name: "Fit map", exact: true }).click();
 }
 
