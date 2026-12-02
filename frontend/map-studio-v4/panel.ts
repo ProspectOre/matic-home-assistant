@@ -330,6 +330,10 @@ class MaticMapPanelV4 extends LitElement {
       void this.#effects?.openWorkflow(intent.workflow);
       return;
     }
+    if (intent.type === "clean-inspected-room" || intent.type === "go-to-inspected-room") {
+      void this.#effects?.actOnInspectedRoom(intent);
+      return;
+    }
     if (intent.type === "set-floor") {
       void this.#effects?.selectFloor(intent.floorId);
       return;

@@ -13,6 +13,7 @@ import {
   type AcknowledgeQueueUncertainAction,
   type QueueChangeAction,
   type SaveSettled,
+  type WorkspaceIntent,
   type WorkspaceNotice,
   type WorkspaceState,
   type Workflow,
@@ -587,7 +588,7 @@ export class EffectController {
       currentArea: projection.currentArea,
       robotRun: projection.robotRun,
       deepMop: projection.deepMop,
-      roomsLastCleaned: projection.roomsLastCleaned,
+      roomsLastCleaned: projection.roomsLastCleaned ?? {},
       lastRun: projection.lastRun ?? null,
       heldRunId: projection.activity !== "paused" ? null
         : projection.lastRun?.outcome === "running" ? projection.lastRun.runId : this.#store.value.heldRunId,
@@ -951,24 +952,21 @@ export class EffectController {
     }
   }
 
-  executeAction(id: string, settled?: SaveSettled): Promise<void>;
-  executeAction(action: ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction): Promise<void>;
-  executeAction(action: Extract<import("./contracts").WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void>;
-  async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | Extract<import("./contracts").WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>, settled?: SaveSettled): Promise<void> {
-    if (typeof idOrAction !== "string" && "type" in idOrAction) {
-      const intent = idOrAction;
-      const state = this.#store.value;
-      if (state.workflow !== "none" || !canStartMotion(state) || state.dataMode !== "live"
-        || state.floor.readOnly || state.coherence !== "current" || !state.host.robotConnected) return;
-      if (intent.type === "clean-inspected-room") {
-        if (!state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
-        await (await this.#loadRoomPreview())?.cleanInspectedRoom(intent.roomId);
-      } else {
-        if (!state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
-        await this.#motion.dispatch("matic_robot", "go_to_room", { room: intent.roomId });
-      }
+  async actOnInspectedRoom(intent: Extract<WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void> {
+    const state = this.#store.value;
+    if (this.#accessDenied || state.workflow !== "none" || !canStartMotion(state)
+      || !state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
+    if (intent.type === "go-to-inspected-room") {
+      await this.#motion.dispatch("matic_robot", "go_to_room", { room: intent.roomId });
       return;
     }
+    const preview = await this.#loadRoomPreview();
+    if (this.#store.value.generation === state.generation) await preview?.cleanInspectedRoom(intent.roomId);
+  }
+
+  executeAction(id: string, settled?: SaveSettled): Promise<void>;
+  executeAction(action: ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction): Promise<void>;
+  async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction, settled?: SaveSettled): Promise<void> {
     const id = typeof idOrAction === "string" ? idOrAction : idOrAction.id;
     if (this.#accessDenied && id !== "recheck-status") return;
     switch (id) {
@@ -1068,8 +1066,9 @@ export class EffectController {
       case "clean-everything": {
         const { generation, workflow } = this.#store.value;
         const rooms = (await this.loadPlans({ force: true, inPlace: true }))?.rooms.map(({ roomId }) => roomId);
+        const preview = rooms?.length ? await this.#loadRoomPreview() : null;
         const state = this.#store.value;
-        if (rooms && state.generation === generation && state.workflow === workflow) await (await this.#loadRoomPreview())?.clean(rooms);
+        if (rooms && state.generation === generation && state.workflow === workflow) await preview?.clean(rooms);
         return;
       }
       case "go-to-room": {

@@ -246,7 +246,7 @@ export class RoomPreviewController {
 
   async cleanInspectedRoom(roomId: string): Promise<void> {
     const state = this.#store.value;
-    if (!this.#helpers.canStartMotion(state) || state.dataMode !== "live" || state.floor.readOnly
+    if (state.workflow !== "none" || !this.#helpers.canStartMotion(state) || state.dataMode !== "live" || state.floor.readOnly
       || !state.map.available || state.coherence !== "current" || !state.host.robotConnected
       || !state.resources.plans.value?.rooms.some((room) => room.roomId === roomId)) return;
     await this.#cleanRooms([roomId], state.selection.roomSettings.find((room) => room.roomId === roomId));
@@ -260,7 +260,7 @@ export class RoomPreviewController {
     const capture = (state: WorkspaceState): string | null => {
       const entry = state.resources.entry;
       const entityId = this.#callbacks.projection()?.vacuumEntityId;
-      return entry && entityId && state.selection.entryId && helpers.canStartMotion(state)
+      return entry && entityId && state.workflow === "none" && state.selection.entryId && helpers.canStartMotion(state)
         ? JSON.stringify([state.generation, state.selection.entryId, entityId, helpers.entryFloorKey(entry), helpers.entryMissionKey(entry)])
         : null;
     };

@@ -77,6 +77,27 @@ test("a room card cleans or visits that room, while zones and the robot show wha
   await card(panel).getByRole("button", { name: "Close details" }).click();
 });
 
+for (const [name, service] of [["Clean", "clean_room_sequence"], ["Go to room", "go_to_room"]]) {
+  test(`the room card's ${name} sends the catalog ID for the tapped room`, async ({ page }) => {
+    const panel = await mount(page);
+    await tap(page, panel, 0.5, 0.9);
+    await card(panel).getByRole("button", { name, exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map((call) => call.service))).toEqual([service]);
+    const { data, previews } = await page.evaluate(() => ({
+      data: window.__panelFixture.serviceCalls[0].data, previews: window.__panelFixture.roomPreviews,
+    }));
+    if (service === "clean_room_sequence") {
+      const rooms = [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard" }];
+      expect(previews).toHaveLength(1);
+      expect(previews[0].rooms).toEqual(rooms);
+      expect(data).toMatchObject({ rooms, use_room_schedule: true });
+    } else {
+      expect(data.room).toBe("room-a");
+      expect(previews).toHaveLength(0);
+    }
+  });
+}
+
 test("a room card shows its verified completion day and its own mop schedule", async ({ page }) => {
   const attributes = { matic_entry_id: "synthetic-entry", run: null,
     last_completed_by_room: { "room-a": { at: "2026-12-01T12:00:00Z" }, "room-b": { at: "invalid" } } };
