@@ -52,7 +52,7 @@ export class RoomPreviewController {
   readonly #helpers: RoomPreviewHelpers;
   readonly #notices: Readonly<Record<"roomPreviewBlocked" | "roomPreviewChanged" | "roomPreviewFailed" | "cleanEverythingBlocked", WorkspaceNotice>>;
   #manualPreviewRequestIdentity = "";
-  #manualPreviewPreflight = false;
+  #pendingClean: AbortController | null = null;
   #areaReviewLease: { controller: AbortController; current: () => boolean } | null = null;
   #observedWorkflow: WorkspaceState["workflow"] | null = null;
   #workflowRevision = 0;
@@ -187,7 +187,7 @@ export class RoomPreviewController {
    * added in Rooms does, and its room schedule adjusts it when due.
    */
   async clean(rooms?: readonly string[]): Promise<void> {
-    if (this.#manualPreviewPreflight) return;
+    if (this.#pendingClean && !this.#pendingClean.signal.aborted) return;
     if (rooms) return this.#cleanRooms(rooms);
     const initial = this.#store.value;
     const capture = this.#manualPreviewCapture(initial);
@@ -199,8 +199,8 @@ export class RoomPreviewController {
       || admitted.preview.entryId !== capture.entryId || admitted.preview.blocker
       || admitted.preview.rooms.length === 0) return;
 
-    this.#manualPreviewPreflight = true;
     const controller = this.#requests.begin("room-preview");
+    this.#pendingClean = controller;
     this.#manualPreviewRequestIdentity = this.#manualPreviewIdentity(capture);
     this.#store.dispatch({ type: "result", manualRoomPreview: this.#helpers.resource("loading", null), notice: null });
     try {
@@ -254,12 +254,12 @@ export class RoomPreviewController {
       }
     } finally {
       this.#requests.release("room-preview", controller);
-      this.#manualPreviewPreflight = false;
+      if (this.#pendingClean === controller) this.#pendingClean = null;
       this.reconcile();
     }
   }
 
-  async cleanAreaOnce(): Promise<void> {
+  async cleanAreaOnce(actionCurrent: () => boolean = () => true): Promise<void> {
     const initial = this.#store.value;
     const entry = initial.resources.entry;
     const entityId = this.#callbacks.projection()?.vacuumEntityId;
@@ -269,7 +269,7 @@ export class RoomPreviewController {
       || !draw.circles.length || initial.dataMode !== "live"
       || initial.coherence !== "current" || !initial.host.connected
       || !initial.host.administrator || !initial.host.robotConnected
-      || !this.#helpers.canStartMotion(initial)) return;
+      || !this.#helpers.canStartMotion(initial) || !actionCurrent()) return;
     const existingLease = this.#areaReviewLease;
     if (existingLease?.current()) return;
     if (existingLease) {
@@ -283,7 +283,7 @@ export class RoomPreviewController {
     const current = (): boolean => {
       const state = this.#store.value;
       const activeEntry = state.resources.entry;
-      return !this.#callbacks.disposed() && state.workflow === "areaReview"
+      return !this.#callbacks.disposed() && actionCurrent() && state.workflow === "areaReview"
         && this.#workflowRevision === workflowRevision
         && state.generation === generation
         && state.areaDraft === draft && state.draw === draw
@@ -377,8 +377,11 @@ export class RoomPreviewController {
     // owns its own overrides, which can be retained while it is closed.
     const { cleaningMode, coverageSetting } = catalog.cleaningDefaults;
     const rooms = roomIds.map((room) => ({ room, cleaning_mode: cleaningMode, coverage_setting: coverageSetting }));
-    this.#manualPreviewPreflight = true;
     const controller = this.#requests.begin("clean-everything");
+    this.#pendingClean = controller;
+    const unsubscribe = this.#store.subscribe(() => {
+      if (!controller.signal.aborted && !current()) controller.abort();
+    });
     try {
       const preview = await this.#backend.previewRoomSequence(entityId, rooms, false, controller.signal);
       if (controller.signal.aborted || !current() || preview.entryId !== this.#store.value.selection.entryId) return;
@@ -398,8 +401,9 @@ export class RoomPreviewController {
         this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewFailed });
       }
     } finally {
+      unsubscribe();
       this.#requests.release("clean-everything", controller);
-      this.#manualPreviewPreflight = false;
+      if (this.#pendingClean === controller) this.#pendingClean = null;
     }
   }
 }

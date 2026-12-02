@@ -54,7 +54,7 @@ import { PageLifecycle } from "./page-lifecycle";
 import { WorkspaceSynchronizer } from "./workspace-synchronizer";
 import { RobotMotionController } from "./robot-motion-controller";
 import { ResourceRequests } from "./resource-requests";
-import { executeOneTimeCleanAction } from "./one-time-clean-action";
+import { cleanAdmittedSelection, executeOneTimeCleanAction } from "./one-time-clean-action";
 import { SpatialResources, needsFloorList } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
 
@@ -1034,16 +1034,22 @@ export class EffectController {
           (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
         return;
       case "clean-rooms":
-      case "clean-everything": {
-        return executeOneTimeCleanAction(id, this.#store, {
-          loadPlans: () => this.loadPlans({ force: true, inPlace: true }),
+        return cleanAdmittedSelection(id, this.#store, {
           loadPreview: () => this.#loadRoomPreview(),
           disposed: () => this.#disposed,
           vacuumEntityId: () => this.#projection?.vacuumEntityId,
         });
-      }
+      case "clean-everything":
+        return executeOneTimeCleanAction(this.#store, {
+          loadPlans: () => this.loadPlans({ force: true, inPlace: true }),
+          loadPreview: () => this.#loadRoomPreview(),
+        });
       case "clean-area-once":
-        return (await this.#loadRoomPreview())?.cleanAreaOnce();
+        return cleanAdmittedSelection(id, this.#store, {
+          loadPreview: () => this.#loadRoomPreview(),
+          disposed: () => this.#disposed,
+          vacuumEntityId: () => this.#projection?.vacuumEntityId,
+        });
       case "go-to-room": {
         const roomIds = this.#store.value.selection.roomIds;
         if (roomIds.length === 1) await this.#motion.dispatch("matic_robot", "go_to_room", { room: roomIds[0] });

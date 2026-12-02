@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       import { entryFloorKey, entryMissionKey } from "./backend-contracts";
       import { admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion } from "./state";
       import { resource, isAbort, problemCode } from "./resource-state";
+      export { cleanAdmittedSelection } from "./one-time-clean-action";
       export const previewHelpers = { notice, entryFloorKey, entryMissionKey, admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion, resource, isAbort, problemCode };
       export { RoomPreviewController } from "./room-preview-controller";
       export { WorkspaceStore } from "./state";
@@ -24,7 +25,7 @@ const { outputFiles } = await build({
   format: "esm",
   target: "es2022",
 });
-const { RoomPreviewController, WorkspaceStore, ResourceRequests, previewHelpers } = await import(
+const { cleanAdmittedSelection, RoomPreviewController, WorkspaceStore, ResourceRequests, previewHelpers } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`
 );
 
@@ -130,4 +131,66 @@ test("area review leases expire when their draft or map mission changes", async 
   assert.equal(reads[1].signal?.aborted, true);
   reads[1].resolve({ areaRef: "synthetic-area-reference", name: "Changed" });
   await mapReview;
+});
+
+test("one-time clean click is revoked when its outline changes and returns", async () => {
+  const f = fixture();
+  areaReviewState(f);
+  const originalDraft = f.store.value.areaDraft;
+  const originalDraw = f.store.value.draw;
+  const load = deferred();
+  let cleaned = false;
+  const action = cleanAdmittedSelection("clean-area-once", f.store, {
+    disposed: () => false,
+    vacuumEntityId: () => "vacuum.robot",
+    loadPreview: () => load.promise,
+  });
+  f.store.replace({ ...f.store.value, areaDraft: { ...originalDraft, name: "Changed" } });
+  f.store.replace({ ...f.store.value, areaDraft: originalDraft, draw: originalDraw });
+  load.resolve({ cleanAreaOnce: async () => { cleaned = true; } });
+  await action;
+  assert.equal(cleaned, false);
+});
+
+test("one-time clean click is revoked when its robot changes before loading", async () => {
+  const f = fixture();
+  areaReviewState(f);
+  const load = deferred();
+  let entityId = "vacuum.robot";
+  let cleaned = false;
+  const action = cleanAdmittedSelection("clean-area-once", f.store, {
+    disposed: () => false,
+    vacuumEntityId: () => entityId,
+    loadPreview: () => load.promise,
+  });
+  entityId = "vacuum.replacement";
+  load.resolve({ cleanAreaOnce: async () => { cleaned = true; } });
+  await action;
+  assert.equal(cleaned, false);
+});
+
+test("an area clean action stays revoked during its transient review", async () => {
+  const f = fixture();
+  areaReviewState(f);
+  const read = deferred();
+  const owner = roomPreviewOwner(f, () => read.promise);
+  let current = true;
+  const clean = owner.cleanAreaOnce(() => current);
+  current = false;
+  read.resolve({ areaRef: "synthetic-area-reference", name: "Desk" });
+  await clean;
+});
+
+test("a revoked area clean action does not start a review", async () => {
+  const f = fixture();
+  areaReviewState(f);
+  let reviews = 0;
+  const owner = roomPreviewOwner(f, async () => {
+    reviews += 1;
+    return { areaRef: "synthetic-area-reference", name: "Desk" };
+  });
+
+  await owner.cleanAreaOnce(() => false);
+
+  assert.equal(reviews, 0);
 });

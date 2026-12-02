@@ -606,6 +606,41 @@ test("room preflight cannot dispatch after leaving Rooms or disposing its owner"
   }
 });
 
+test("a retired Home clean cannot release its successor's pending room preview", async () => {
+  const f = fixture();
+  const reads = [];
+  const commands = [];
+  const owner = new RoomPreviewController(f.store, {
+    previewRoomSequence: () => {
+      const read = deferred();
+      reads.push(read);
+      return read.promise;
+    },
+  }, f.requests, {
+    ...f.callbacks,
+    projection: () => ({ ...f.callbacks.projection(), vacuumEntityId: "vacuum.robot" }),
+    dispatchMotion: async (_domain, _name, data) => { commands.push(data.preview_token); },
+  }, previewHelpers);
+  f.store.replace({ ...f.store.value, activity: "idle", resources: { ...f.store.value.resources,
+    plans: { status: "ready", value: { cleaningDefaults: { cleaningMode: "vacuum", coverageSetting: "standard" } } },
+  } });
+
+  const retired = owner.clean(["kitchen"]);
+  f.store.replace({ ...f.store.value, workflow: "plan" });
+  f.store.replace({ ...f.store.value, workflow: "none" });
+  const current = owner.clean(["kitchen"]);
+  assert.equal(reads.length, 2);
+
+  const preview = { entryId: f.entry.entryId, rooms: [{}], blocker: null };
+  reads[0].resolve({ ...preview, previewToken: "retired" });
+  await retired;
+  const duplicate = owner.clean(["kitchen"]);
+  assert.equal(reads.length, 2);
+  reads[1].resolve({ ...preview, previewToken: "current" });
+  await Promise.all([current, duplicate]);
+  assert.deepEqual(commands, ["current"]);
+});
+
 test("a room-module failure after leaving Rooms is reported on return and explicit retry", async (t) => {
   const result = await build({
     stdin: {
