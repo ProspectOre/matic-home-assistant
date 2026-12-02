@@ -35,7 +35,7 @@ async function loadGallery(page, { scenario = "ready", narrow = false, viewport 
 async function loadStoreHarness(page) {
   const bundle = await build({
     stdin: {
-      contents: 'export { WorkspaceStore } from "./frontend/map-studio-v4/state"; export { selectPrimaryAction } from "./frontend/map-studio-v4/workflow-actions"; export { createGalleryState, withGalleryRoomPreview } from "./frontend/map-studio-v4-review/gallery-state"; export { RendererController } from "./frontend/map-studio-v4/renderer-controller"; export { GestureController } from "./frontend/map-studio-v4/gesture-controller"; export { roomsSummary, roomTapAnnouncement } from "./frontend/map-studio-v4/rooms-view"; export { extendLiveTrail, watchRuns } from "./frontend/map-studio-v4/run-history-data";',
+      contents: 'export { WorkspaceStore } from "./frontend/map-studio-v4/state"; export { selectPrimaryAction } from "./frontend/map-studio-v4/workflow-actions"; export { createGalleryState, withGalleryRoomPreview } from "./frontend/map-studio-v4-review/gallery-state"; export { RendererController } from "./frontend/map-studio-v4/renderer-controller"; export { GestureController } from "./frontend/map-studio-v4/gesture-controller"; export { roomsSummary, roomTapAnnouncement } from "./frontend/map-studio-v4/rooms-view"; export { render } from "lit"; export { extendLiveTrail, watchRuns } from "./frontend/map-studio-v4/run-history-data";',
       resolveDir: process.cwd(),
     },
     bundle: true, format: "esm", write: false,
@@ -1493,31 +1493,49 @@ test.describe("map parity and announcements", () => {
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       const plans = state.resources.plans.value;
+      element.localize = (key, values = {}) => {
+        const name = key.split(".").at(-1);
+        if (name === "v4_rooms_selected") return `${values.count} غرف مختارة`;
+        if (name === "v4_clean_rooms_summary") return `العودة إلى القاعدة بعد ${values.rooms}`;
+        return undefined;
+      };
       element.replaceWorkspaceState({ ...state, locale: "ar", resources: { ...state.resources, plans: { ...state.resources.plans,
         value: { ...plans, rooms: plans.rooms.map((room) => room.roomId === "room-a" ? { ...room, name: "مطبخ" } : room) } } } });
     });
     const four = await numberFormat(page, "ar", 4);
     const two = await numberFormat(page, "ar", 2);
-    await expect(listHeader(gallery).locator("small")).toHaveText(`${four} selected`);
-    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText(`${four} selected`);
-    await expect(gallery.locator(".action-summary")).toContainText(`${two} more`);
+    const selected = listHeader(gallery).locator("small bdi");
+    await expect(selected).toHaveText(`${four} غرف مختارة`);
+    await expect(selected).toHaveAttribute("dir", "auto");
+    await expect.poll(() => selected.evaluate((element) => getComputedStyle(element).direction)).toBe("rtl");
+    await expect(gallery.locator("matic-map-canvas-v4 .map-dock")).toContainText(`${four} غرف مختارة`);
+    const summary = gallery.locator(".action-summary bdi");
+    await expect(summary).toContainText(`${two} more`);
+    await expect(summary).toHaveAttribute("dir", "auto");
+    await expect.poll(() => summary.evaluate((element) => getComputedStyle(element).direction)).toBe("rtl");
     await expect(roomsGroup(gallery).getByText("مطبخ", { exact: true })).toBeVisible();
   });
 
   test("the summary and the tap announcement follow the preview and the gate", async ({ page }) => {
     await loadStoreHarness(page);
     const result = await page.evaluate(async (harness) => {
-      const { createGalleryState, withGalleryRoomPreview, roomsSummary, roomTapAnnouncement } = await import(harness);
+      const { createGalleryState, withGalleryRoomPreview, roomsSummary, roomTapAnnouncement, render } = await import(harness);
       const t = (key, fallback, placeholders = {}) => Object.entries(placeholders).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), fallback);
+      const readSummary = (value) => {
+        const node = document.createElement("div");
+        render(value, node);
+        const bdi = node.querySelector("bdi");
+        return { text: node.textContent, bdi: bdi?.textContent, direction: bdi?.getAttribute("dir") };
+      };
       const ready = createGalleryState("rooms-ready");
       const out = {};
-      out.four = roomsSummary(t, ready);
+      out.four = readSummary(roomsSummary(t, ready));
       // Preview order wins over selection order.
       const reversed = structuredClone(ready);
       reversed.manualRoomPreview.value.preview.rooms.reverse();
-      out.reversed = roomsSummary(t, reversed);
+      out.reversed = readSummary(roomsSummary(t, reversed));
       const two = withGalleryRoomPreview({ ...ready, selection: { ...ready.selection, roomIds: ["room-a", "room-b"] } });
-      out.two = roomsSummary(t, two);
+      out.two = readSummary(roomsSummary(t, two));
       out.none = roomsSummary(t, { ...ready, selection: { ...ready.selection, roomIds: [] } });
       const busy = { ...ready, activity: "cleaning" };
       out.busy = roomTapAnnouncement(t, busy, busy, "room-a");
@@ -1529,9 +1547,9 @@ test.describe("map parity and announcements", () => {
       out.same = roomTapAnnouncement(t, ready, ready, "room-a");
       return out;
     }, HARNESS);
-    expect(result.four).toBe("Kitchen, Living room, and 2 more, then back to the dock");
-    expect(result.reversed).toBe("Bedroom, Office, and 2 more, then back to the dock");
-    expect(result.two).toBe("Kitchen and Living room, then back to the dock");
+    expect(result.four).toEqual({ text: "Kitchen, Living room, and 2 more, then back to the dock", bdi: "Kitchen, Living room, and 2 more", direction: "auto" });
+    expect(result.reversed).toEqual({ text: "Bedroom, Office, and 2 more, then back to the dock", bdi: "Bedroom, Office, and 2 more", direction: "auto" });
+    expect(result.two).toEqual({ text: "Kitchen and Living room, then back to the dock", bdi: "Kitchen and Living room", direction: "auto" });
     expect(result.none).toBe("");
     expect(result.busy).toBe("Can't change rooms until the robot finishes or stops.");
     expect(result.verifying).toBe("Waiting for the map to be ready.");

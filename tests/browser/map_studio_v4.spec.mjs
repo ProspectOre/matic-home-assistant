@@ -6716,7 +6716,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       ["home-shortcuts", '[data-launcher^="run:plan:"] small'],
       ["plans", "[data-plan-row] .ms-row__detail"],
       ["plan-saved-intelligent", ".summary"],
-      ["plan-edit-ordered", ".list-header small"],
+      ["plan-edit-ordered", '[data-plan-edit-group="rooms"] > summary small'],
       ["plan-dirty", "#dialog-title", "discardDraft"],
     ]) {
       test(`RTL copy isolates ${scenario} with ${translated ? "Arabic translation" : "English fallback"}`, async ({ page }) => {
