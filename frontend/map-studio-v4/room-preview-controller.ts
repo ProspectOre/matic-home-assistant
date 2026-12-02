@@ -34,7 +34,7 @@ interface ManualPreviewCapture {
   readonly missionKey: string;
   readonly entryId: string;
   readonly entityId: string;
-  readonly rooms: readonly { readonly room: string; readonly cleaning_mode: PlanRoom["cleaningMode"]; readonly coverage_setting: PlanRoom["coverageSetting"]; readonly smart_stop: boolean; readonly smart_stop_threshold: number }[];
+  readonly entries: readonly { readonly room: string; readonly cleaning_mode: PlanRoom["cleaningMode"]; readonly coverage_setting: PlanRoom["coverageSetting"]; readonly smart_stop: boolean; readonly smart_stop_threshold: number }[];
   readonly overrideRoomSchedule: boolean;
 }
 
@@ -77,7 +77,7 @@ export class RoomPreviewController {
       || state.dataMode !== "live" || state.floor.readOnly || state.coherence !== "current"
       || !state.host.connected || !state.host.administrator || !state.host.robotConnected
       || state.command !== "idle" || state.resources.plans.status !== "ready") return null;
-    const rooms = state.selection.roomIds.map((roomId) => {
+    const entries = state.selection.roomIds.map((roomId) => {
       const settings = state.selection.roomSettings.find((room) => room.roomId === roomId);
       return settings ? {
         room: roomId,
@@ -87,7 +87,7 @@ export class RoomPreviewController {
         smart_stop_threshold: settings.smartStopThreshold ?? 50,
       } : null;
     });
-    if (rooms.some((room) => room === null)) return null;
+    if (entries.some((room) => room === null)) return null;
     return {
       key,
       generation: state.generation,
@@ -96,7 +96,7 @@ export class RoomPreviewController {
       missionKey: this.#helpers.entryMissionKey(entry),
       entryId: state.selection.entryId,
       entityId,
-      rooms: rooms as ManualPreviewCapture["rooms"],
+      entries: entries as ManualPreviewCapture["entries"],
       overrideRoomSchedule: !state.selection.useRoomSchedule,
     };
   }
@@ -146,7 +146,7 @@ export class RoomPreviewController {
     try {
       const preview = await this.#backend.previewRoomSequence(
         capture.entityId,
-        capture.rooms,
+        capture.entries,
         capture.overrideRoomSchedule,
         controller.signal,
       );
@@ -193,7 +193,7 @@ export class RoomPreviewController {
     try {
       const latestPreview = await this.#backend.previewRoomSequence(
         capture.entityId,
-        capture.rooms,
+        capture.entries,
         capture.overrideRoomSchedule,
         controller.signal,
       );
@@ -225,7 +225,7 @@ export class RoomPreviewController {
       this.#store.dispatch({ type: "result", manualRoomPreview: this.#helpers.resource("ready", latestAdmission), notice: null });
       if (!this.#manualPreviewCaptureCurrent(capture) || !this.#helpers.canStartMotion(this.#store.value)) return;
       await this.#callbacks.dispatchMotion("matic_robot", "clean_room_sequence", {
-        entries: capture.rooms,
+        entries: capture.entries,
         use_room_schedule: true,
         override_room_schedule: capture.overrideRoomSchedule,
         return_to_base: true,

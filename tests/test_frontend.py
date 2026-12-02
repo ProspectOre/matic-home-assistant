@@ -357,7 +357,7 @@ def test_the_chip_ships_once_as_a_shared_control() -> None:
             assert retired not in source, (name, retired)
     assert 'class="badge"' not in modules["photo-gallery.ts"]
     assert ".ms-chip--selected" in modules["controls.ts"]
-    # The chip renders with lazy plan views; keep its rules in that view’s stylesheet.
+    # The chip renders with lazy plan views; keep its rules in that view's stylesheet.
     assert 'from "./plan-view-styles"' in modules["plan-views.ts"]
     assert ".ms-chip--attention" in modules["plan-view-styles.ts"]
     assert ".ms-chip--attention" not in modules["controls.ts"]

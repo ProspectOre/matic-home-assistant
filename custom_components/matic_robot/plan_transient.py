@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import deepcopy
-from typing import Any
+from typing import Any, cast
 
 
 class TransientDefinitions:
@@ -38,10 +38,14 @@ class TransientDefinitions:
         for definition in self._definitions.get(serial_number, {}).values():
             area = definition["areas"].get(area_id)
             if area is not None:
-                return deepcopy(area)
+                return cast(dict[str, Any], deepcopy(area))
         return None
 
     def plan(self, serial_number: str, plan_id: str) -> dict[str, Any] | None:
         """Return a private copy of one unsaved plan definition."""
         definition = self._definitions.get(serial_number, {}).get(plan_id)
-        return deepcopy(definition["plan"]) if definition is not None else None
+        return (
+            cast(dict[str, Any], deepcopy(definition["plan"]))
+            if definition is not None
+            else None
+        )

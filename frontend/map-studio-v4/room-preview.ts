@@ -13,7 +13,7 @@ export const requestRoomPreview = async (
   connection: Connection,
   turns: WeakMap<object, Promise<void>>,
   entityId: string,
-  rooms: readonly Room[],
+  entries: readonly Room[],
   overrideRoomSchedule: boolean,
   signal: AbortSignal | undefined,
   { BackendError, requestFailed, ContractError, objectValue, boundedString, parseNextRunPreview, parseCadenceProgress }: typeof import("./plan-catalog").roomPreviewHelpers & {
@@ -40,7 +40,7 @@ export const requestRoomPreview = async (
       blocker: response.blocker,
       daily_limit_held_rooms: response.daily_limit_held_rooms,
     });
-    if (!preview || (preview.missionBoundaries.length && rooms.every((entry) => "room" in entry))) {
+    if (!preview || (preview.missionBoundaries.length && entries.every((entry) => "room" in entry))) {
       throw new ContractError("invalid-room-sequence-preview");
     }
     const rawRoomRows = Array.isArray(rawEntries)
@@ -114,7 +114,7 @@ export const requestRoomPreview = async (
         service: "preview_room_sequence",
         target: { entity_id: entityId },
         service_data: {
-          entries: rooms.map((entry) => ({
+          entries: entries.map((entry) => ({
             ...entry,
             ...( "room" in entry ? {
               smart_stop: entry.smart_stop ?? false,

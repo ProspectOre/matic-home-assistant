@@ -845,12 +845,16 @@ const heldRoomController = async (t, failModule = false) => {
   let previews = 0;
   const effects = new EffectController(store, {
     catalog: () => new Promise(() => {}),
-    previewRoomSequence: async (_entityId, rooms) => {
+    previewRoomSequence: async (_entityId, entries) => {
       previews += 1;
+      const previewRooms = entries.map((entry) => ({ roomId: entry.room,
+        name: entry.room === "room-a" ? "Kitchen" : entry.room,
+        cleaningMode: entry.cleaning_mode, coverageSetting: entry.coverage_setting,
+        cadenceReasons: [] }));
       return {
         entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
-        rooms: rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
-          cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] })),
+        rooms: previewRooms,
+        entries: previewRooms,
         blocker: null,
       };
     },
@@ -881,7 +885,8 @@ test("an admitted room click waits for its module and duplicate clicks start onl
   assert.equal(f.previews(), 1, "the click must still perform a fresh server preflight");
   assert.equal(f.calls.length, 1);
   assert.deepEqual(f.calls[0], { name: "clean_room_sequence", entityId: "vacuum.robot", data: {
-    rooms: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick" }],
+    entries: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick",
+      smart_stop: false, smart_stop_threshold: 50 }],
     use_room_schedule: true, override_room_schedule: false, return_to_base: true, preview_token: "b".repeat(64),
   } });
   f.service.resolve();
