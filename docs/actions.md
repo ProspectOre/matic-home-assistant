@@ -55,11 +55,8 @@ actions:
           run_id: "{{ run.run_id }}"
 ```
 
-Both sequence actions also take `use_room_schedule` (**Use room schedules** in
-Matic Map, default `false`), which adds the work shared room schedules say is
-due and counts those cleans, and `override_room_schedule` to keep your own
-settings; matching cleans still count. In YAML, Clean room sequence also takes
-a preview's `preview_token` and refuses the run if anything changed since.
+Sequence actions support `use_room_schedule` (add due shared work) and
+`override_room_schedule` (keep settings); matching cleans count. Clean room sequence accepts `preview_token` and refuses stale runs.
 
 Leave `plan` empty to use the default plan; List cleaning plans returns every
 plan's name and ID. Cleaning modes: `vacuum`, `mop`, `vacuum_and_mop`. Vacuum
@@ -68,22 +65,16 @@ mopping, so use Double-pass mopping for an extra mop pass. Use Home Assistant's
 vacuum actions to pause, resume and dock; `vacuum.clean_area` cleans the rooms
 linked to the Home Assistant Areas you pick, with the default mode and coverage.
 
-Omitting cleaning mode or coverage now uses the robot's **Default cleaning
-mode** or **Default vacuum coverage**. This also changes existing automations
-that relied on the old fixed defaults of vacuum and mop plus standard coverage;
-explicit settings keep their behavior.
+When a clean omits mode or coverage, it uses the robot’s defaults. To keep the previous
+behavior in an automation, set `cleaning_mode: vacuum_and_mop` and `coverage_setting: standard`.
 
 ### Stopping a plan
 
-Stop cleaning never starts another room. Smart Stop is saved on each plan room
-or area entry, defaults off, and has no plan-wide control. With Smart Stop off,
-the robot stops and docks at once and the run progress is left unchanged. For a
-room with Smart Stop on, it finishes the room when its estimated completion is
-unknown or at least the entry's `smart_stop_threshold` (default 50%). A custom
-area with Smart Stop on always finishes first. While an entry finishes,
-`stop_now: true` with `expected_run_id` (`run.run_id` on Rooms cleaned by plans)
-acts as **Stop now & dock**. `include_unmanaged: true` also stops a one-time
-clean, or one started in the Matic app, when no plan is running.
+With Smart Stop off, Stop docks immediately without checking progress. With it on, a room finishes first
+if its progress is unknown or has reached its threshold (50% by default). An area with Smart Stop on finishes first.
+Stop never starts another room. To dock immediately while an entry finishes, pass `stop_now: true`
+and its `expected_run_id` (`run.run_id` on Rooms cleaned by plans). Use `include_unmanaged: true`
+to stop a one-time clean or a clean started in the Matic app when no plan is running.
 
 ## Sink refill
 

@@ -65,7 +65,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   Order it is first in line for the next run. The Run view names the sensor
   holding each room, and each held room fires **Room held**.
 - **Rooms removed from the map.** If a map edit in the Matic app removes a room
-  a plan uses, a Repair names the plans to update.
+  a plan uses, a Repair links to the affected plans; plan names appear after
+  you open a plan in Matic Map.
 - **One-time room clean.** Unsaved room runs started from Matic Map are called
   **One-time room clean**.
 

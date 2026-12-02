@@ -325,7 +325,7 @@ const explanation = (t: Translate, f: Facts, name: string): string | null => {
     return t("v4_cadence_existing_effect", "Changing how often keeps your progress. Turning this off pauses counting.");
   }
   return participating
-    ? t("v4_cadence_shared_edit_effect", "Changes apply to every plan using {room}'s smart cleaning settings.", { room: name })
+    ? t("v4_cadence_shared_edit_effect", "Changes apply to every plan using {room}'s room schedule.", { room: name })
     : null;
 };
 
@@ -677,14 +677,14 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       if (next) patch(next);
     }}
   >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${coverageLabel(t, option)}</option>`)}</select>`;
-  return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Smart cleaning for {room}", { room: name })}>
-    <div class="schedule-head"><h3>${t("v4_room_schedule", "Smart cleaning")}</h3>${overflow}</div>
+  return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Room schedule for {room}", { room: name })}>
+    <div class="schedule-head"><h3>${t("v4_room_schedule", "Room schedule")}</h3>${overflow}</div>
     <p class="schedule-note">${t("v4_cadence_smart_intro", "Add mopping or vary vacuum coverage automatically, based on completed cleans.")}</p>
     ${model.roomReason ? reasonLine(null, withRoom(model.roomReason, name), "p") : nothing}
     ${model.resettable.both && draft.id ? html`${resetButton("both", "ms-btn ms-btn--secondary", "sched-reset-reason")}
       ${block ? reasonLine("sched-reset-reason", block, "p") : nothing}` : nothing}
     ${model.sharedHint ? html`<p class="schedule-note">${withRoom(input.catalogRoom?.sharedCadence?.mopEveryN === 1
-      ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. New smart cleaning stays in this plan; use Advanced to join the existing setting.", { room: ROOM_MARK })
+      ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. New room schedules stay in this plan; use Advanced to join the existing setting.", { room: ROOM_MARK })
       : t("v4_cadence_shared_available", "{room} has a shared schedule, and turning on a row uses it.", { room: ROOM_MARK }), name)}</p>` : nothing}
     <div class="ms-group">
       ${row("mop", model.mop, nothing)}

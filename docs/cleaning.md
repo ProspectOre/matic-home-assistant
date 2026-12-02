@@ -9,8 +9,7 @@ Open **Matic Map** in the Home Assistant sidebar to plan, clean and browse maps.
 Open the **Plans** tab, then choose **Create a plan**. A plan saves
 its rooms and custom areas in order, each with a cleaning mode and vacuum
 coverage and their own **Smart Stop** settings. The plan sets **Cleaning
-order** (**Smart Order** or **Saved order**) and **Return to the dock when
-finished**.
+order** (**Smart Order** or **Saved order**) and **Return to the dock when finished**. New rooms use the robot’s default cleaning mode and vacuum coverage.
 
 <a id="run-and-edit"></a>
 The **Run** view previews the next run: its order, each room's settings and any
@@ -76,8 +75,8 @@ Stop uses the setting for the current room or custom area in this plan.
 
 - **Off** sends the robot to the dock immediately, without checking progress.
 - **On for a room** finishes the room before docking when its estimated
-  progress reaches the chosen percent or no estimate is available. Below
-  that percent the robot docks immediately. Choose **0%** to always finish.
+  progress is unknown or reaches its threshold (50% by default). Below that
+  percent the robot docks immediately. Choose **0%** to always finish.
 - **On for a custom area** finishes that area before docking.
 
 The robot starts no further rooms. Changes to the settings apply to future runs.

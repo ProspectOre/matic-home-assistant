@@ -866,7 +866,7 @@ def test_user_copy_matches_pairing_and_plan_behavior() -> None:
         firmware_snapshot = services["firmware_snapshot"]["description"]
         assert "saves a record without the data itself" in firmware_snapshot
         assert (
-            "check the Firmware check status sensor"
+            "enable Firmware check status"
             in translations["issues"]["firmware_regression"]["description"]
         )
 

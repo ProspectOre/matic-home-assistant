@@ -4035,6 +4035,8 @@ async def test_save_plan_seeds_rooms_from_robot_defaults(hass) -> None:
             "room_id": room.id,
             "cleaning_mode": "mop",
             "coverage_setting": "heavy_duty",
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
         }
     ]
 
