@@ -148,15 +148,9 @@ async def async_dispatch_leg_command(
     history_baseline = await _async_dispatch_history_baseline(
         robot, on_claim is not None, expected_dispatch_history, cancel_event
     )
-    identity_baseline: bytes | None = None
-    for attempt in range(observation.ACTIVE_SESSION_UNKNOWN_ATTEMPTS):
-        identity_baseline = await observation.async_read_session_identity(
-            robot.session_identity
-        )
-        if identity_baseline is not None:
-            break
-        if attempt + 1 < observation.ACTIVE_SESSION_UNKNOWN_ATTEMPTS:
-            await asyncio.sleep(observation.ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS)
+    identity_baseline = await observation.async_retry_unknown_session_read(
+        partial(observation.async_read_session_identity, robot.session_identity)
+    )
     if identity_baseline is None:
         # Nothing is sent to a robot that isn't answering, so there is no
         # task to wait for.

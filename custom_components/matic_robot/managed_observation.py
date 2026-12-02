@@ -178,24 +178,35 @@ async def async_verify_leg_completion(
     return evidence
 
 
+async def async_retry_unknown_session_read[T](
+    reader: Callable[[], Awaitable[T | None]],
+) -> T | None:
+    """Retry unknown session evidence within the dispatcher's bounded window."""
+    for attempt in range(ACTIVE_SESSION_UNKNOWN_ATTEMPTS):
+        if attempt:
+            await asyncio.sleep(ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS)
+        value = await reader()
+        if value is not None:
+            return value
+    return None
+
+
 async def async_active_session_state(
     reader: Callable[[], Awaitable[bool | None]],
 ) -> bool | None:
-    """Resolve active-task presence with a small bounded unknown retry window."""
-    for attempt in range(ACTIVE_SESSION_UNKNOWN_ATTEMPTS):
+    """Resolve active-task presence, preserving an unknown transport result."""
+
+    async def read() -> bool | None:
         try:
-            state = await reader()
+            return await reader()
         except MaticError as err:
             _LOGGER.debug(
                 "Native Matic active-session state unavailable (%s)",
                 type(err).__name__,
             )
-            state = None
-        if state is not None:
-            return state
-        if attempt + 1 < ACTIVE_SESSION_UNKNOWN_ATTEMPTS:
-            await asyncio.sleep(ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS)
-    return None
+            return None
+
+    return await async_retry_unknown_session_read(read)
 
 
 class NativeRoomVerdict(StrEnum):

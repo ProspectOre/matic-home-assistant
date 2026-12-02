@@ -215,6 +215,9 @@ async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
             )
             is False
         )
+        unavailable = AsyncMock(return_value=None)
+        assert await async_active_session_state(unavailable) is None
+        assert unavailable.await_count == 3
 
     robot.show("cleaning")
     assert (
