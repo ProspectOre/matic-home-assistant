@@ -625,6 +625,9 @@ export class MaticMapCanvasV4 extends LitElement {
     event.preventDefault();
     event.stopPropagation();
     details.open = false;
+    if (details.querySelector("[data-view-menu]")) this.#viewMenuOpen = false;
+    else this.#layersMenuOpen = false;
+    this.requestUpdate();
     details.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
   }
 
@@ -783,7 +786,7 @@ export class MaticMapCanvasV4 extends LitElement {
 
         <div ?hidden=${this.comparisonMode} class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
           ${showMapChoices ? html`<details class="map-control ms-surface ms-surface--floating" ?open=${this.#viewMenuOpen} @toggle=${this.#viewMenuToggled} @keydown=${this.#controlKeyDown}>
-            <summary class="ms-btn" role="button" aria-expanded=${String(this.#viewMenuOpen)} aria-label=${this.#t("v4_view_button", "View")}>${this.#t("v4_view_button", "View")}</summary>
+            <summary class="ms-btn" role="button" data-view-menu aria-expanded=${String(this.#viewMenuOpen)} aria-label=${this.#t("v4_view_button", "View")}>${this.#t("v4_view_button", "View")}</summary>
             ${this.#viewMenuOpen ? this.#renderControlPanel("view") : nothing}
           </details>
           <details class="map-control ms-surface ms-surface--floating" ?open=${this.#layersMenuOpen} @toggle=${this.#layersMenuToggled} @keydown=${this.#controlKeyDown}>
