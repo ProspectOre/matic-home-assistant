@@ -24,7 +24,11 @@ export default defineConfig({
     baseURL: origin,
     trace: "off",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [{
+    name: "chromium",
+    use: { ...devices["Desktop Chrome"] },
+    metadata: { liveSimulatorControlURL: `http://127.0.0.1:${controlPort}` },
+  }],
   webServer: {
     command: `${shellQuote(python)} tests/live/server.py --port ${port} --control-port ${controlPort}`,
     // The panel route exists once the integration has registered it.

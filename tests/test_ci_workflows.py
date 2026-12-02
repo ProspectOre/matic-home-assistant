@@ -126,11 +126,17 @@ def test_a_local_browser_run_reuses_only_its_own_checkouts_server(
 def test_live_browser_accepts_an_isolated_server_and_control_port() -> None:
     """Parallel Home Assistant compatibility runs need independent ports."""
     config = (ROOT / "playwright.live.config.mjs").read_text(encoding="utf-8")
+    live_spec = (ROOT / "tests" / "live" / "matic_map.spec.mjs").read_text(
+        encoding="utf-8"
+    )
     assert "process.env.MATIC_LIVE_PORT ?? 8123" in config
     assert "process.env.MATIC_LIVE_CONTROL_PORT ?? port + 1" in config
     assert "port === controlPort" in config
     assert "--port ${port} --control-port ${controlPort}" in config
     assert "baseURL: origin," in config
+    assert "liveSimulatorControlURL: `http://127.0.0.1:${controlPort}`" in config
+    assert "testInfo.project.metadata.liveSimulatorControlURL" in live_spec
+    assert "new URL(baseURL).port) + 1" not in live_spec
 
 
 def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> None:
