@@ -46,8 +46,9 @@ states. Record the app version, panel commit, steps, and what tells the user
 the action succeeded or failed. Compare the result, taps, readability and
 recovery. A faster path must still identify the correct robot and target.
 
-Use the working Matic app as the minimum for shared tasks. Record a specific
-improvement or fix a regression before marking the task as meeting that bar.
+Mark a shared task as passing when Matic Map reaches the same outcome and
+matches or improves on the app for the checks above. Record what matched,
+what improved, and any regression that still needs a fix.
 For an integration-only feature such as per-room Smart Stop, compare the
 ordinary Stop path and check the added behavior against its plan settings.
 Keep observations private and omit home identifiers. When a screen requires
