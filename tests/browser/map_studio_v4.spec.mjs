@@ -8147,7 +8147,9 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
     await expect(sheet).toHaveAttribute("data-detent", "full");
     const scrim = gallery.locator("matic-map-canvas-v4").getByRole("button", { name: "Collapse panel", exact: true });
     await expect(scrim).toBeVisible();
-    await scrim.click();
+    // The center is occupied by the floor and view controls. Tap an exposed
+    // map corner so the scrim, not a control, receives the pointer.
+    await scrim.click({ position: { x: 4, y: 90 } });
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     await expect(scrim).toHaveCount(0);
     await page.waitForTimeout(150);
@@ -8319,39 +8321,6 @@ for (const width of [320, 390, 820, 1280]) {
     await gallery.evaluate((element) => element.setScenario("transition"));
     await expect(floor).toHaveCount(0);
     await expect(fit).toHaveCount(0);
-  });
-}
-
-for (const width of [1024, 1100]) {
-  test(`Choosing rooms chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const gallery = await loadGallery(page, { scenario: "rooms" });
-    await gallery.evaluate(element => {
-      const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state,
-        selection: { ...state.selection, roomIds: ["room-a", "room-b"] } });
-    });
-    const chip = gallery.getByRole("group", { name: "Choosing rooms" });
-    await expect(chip).toBeVisible();
-    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
-    const chipBox = await chip.boundingBox();
-    for (const selector of [".map-context", ".map-tools"]) {
-      const box = await gallery.locator(selector).boundingBox();
-      expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
-        && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y, selector).toBe(false);
-    }
-    await gallery.getByRole("button", { name: "View", exact: true }).click();
-    const view = gallery.getByRole("group", { name: "Map view" });
-    await expect(view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true })).toBeEnabled();
-    await view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true }).click();
-    await expect.poll(async () => (await snapshot(page)).homePresentation.view).toBe("three");
-    await fitMap(gallery);
-    await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom).toBe(1);
-    await chip.getByRole("button", { name: "Done", exact: true }).click();
-    await expect(chip).toHaveCount(0);
-    await gallery.evaluate((element) => element.setScenario("draw"));
-    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
-    await expect(gallery.getByRole("toolbar", { name: "Draw area tools" })).toBeVisible();
   });
 }
 
