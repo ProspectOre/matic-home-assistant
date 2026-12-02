@@ -85,9 +85,8 @@ def _repair_legacy_fields(robot: dict[str, Any]) -> bool:
 def _normalize_saved_plan_smart_stop(plans: dict[str, Any]) -> bool:
     """Move each stored plan's legacy stop policy onto its entries."""
     changed = False
-    for plan_id, plan in tuple(plans.items()):
-        if not isinstance(plan, dict):
-            continue
+    # normalize_robot has already removed malformed plan records.
+    for plan_id, plan in plans.items():
         normalized = normalize_plan_smart_stop(plan)
         if normalized != plan:
             plans[plan_id] = normalized

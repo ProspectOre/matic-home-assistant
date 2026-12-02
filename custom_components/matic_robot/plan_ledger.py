@@ -691,13 +691,11 @@ class PlanLedger:
             now = dt_util.utcnow().isoformat()
             provenance = run.provenance
             published = run.published()
-            smart_stop_target = smart_stop_target_snapshot(
-                published.get("smart_stop_target")
-            )
+            target = smart_stop_target_snapshot(published.get("smart_stop_target"))
             smart_stop = (
                 published.get("stop_intent") == "after_room"
-                and smart_stop_target is not None
-                and smart_stop_target_completed(robot, published)
+                and target is not None
+                and smart_stop_target_completed(robot, target, run.plan_id, run_id)
             )
             run_end = {
                 "outcome": "stopped_docked",
@@ -733,7 +731,7 @@ class PlanLedger:
                         "ending": "smart_stop",
                         "cause": "smart_stop",
                         "stop_intent": "after_room",
-                        "smart_stop_target": smart_stop_target,
+                        "smart_stop_target": target,
                     }
                     if smart_stop
                     else {}

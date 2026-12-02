@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
+from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.managed_executor import async_finish_plan_run
 from custom_components.matic_robot.plan_records import RecoveryCheckpoint
 from custom_components.matic_robot.run_stop_policy import ManagedStopPolicy
 from tests.plans.fakes import memory_manager
@@ -115,3 +117,54 @@ def test_mixed_plan_policy_survives_checkpoint_round_trip_and_later_edits():
 )
 def test_malformed_saved_targets_cannot_defer_a_stop(plan):
     assert ManagedStopPolicy.from_plan(plan) == ManagedStopPolicy()
+
+
+def test_damaged_frozen_policy_stays_off_after_restart():
+    checkpoint = RecoveryCheckpoint.parse({"smart_stop_entries": "damaged"})
+    edited = {
+        "rooms": [{"room_id": "hall", "smart_stop": True, "smart_stop_threshold": 0}]
+    }
+    assert checkpoint.restored_stop_policy(edited) == ManagedStopPolicy()
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        None,
+        {"kind": [], "id": "hall", "name": "Hall"},
+        {"kind": "room", "id": "", "name": "Hall"},
+        {"kind": "area", "id": "rug", "name": []},
+    ],
+)
+async def test_recovered_graceful_stop_without_a_valid_target_reports_only_a_stop(
+    hass, target
+):
+    manager = memory_manager(hass)
+    await manager.ledger.async_begin_run(
+        "serial", "evening", "recovered", 1, trigger="user", service="run_plan"
+    )
+    robot = manager.repository.robot("serial")
+    robot["last_run"].update(stop_intent="after_room", smart_stop_target=target)
+    finished = []
+    hass.bus.async_listen(f"{DOMAIN}_plan_finished", finished.append)
+    await async_finish_plan_run(
+        hass,
+        manager,
+        "serial",
+        "vacuum.matic",
+        manager.repository.last_run("serial").started(),
+        "cancelled",
+        "managed_stop",
+        "managed_cancellation",
+        0,
+    )
+    await hass.async_block_till_done()
+    assert "smart_stop_target" not in finished[0].data
+    assert (
+        manager.repository.robot("serial")["run_history"][-1]["stop_intent"]
+        == "after_room"
+    )
+    assert await manager.ledger.async_mark_run_docked("serial", "recovered")
+    (entry,) = manager.history.run_history("serial")
+    assert entry["ending"] == "stopped"
+    assert "smart_stop_target" not in entry

@@ -119,9 +119,12 @@ def history_record(robot: Mapping[str, Any], run: LastRun) -> dict[str, Any]:
         record["stop_intent"] = run.checkpoint.stop_intent
     elif stored.get("stop_intent") in ("immediate", "after_room", "not_running"):
         record["stop_intent"] = stored["stop_intent"]
-    if (
-        target := smart_stop_target_snapshot(stored.get("smart_stop_target"))
-    ) is not None:
+    target = smart_stop_target_snapshot(stored.get("smart_stop_target"))
+    if target is not None or (
+        "smart_stop_entries" in stored and record.get("stop_intent") == "after_room"
+    ):
+        # A recovered new-format run may have lost its target. Preserve that
+        # absence so a legacy record's less specific dock rule cannot apply.
         record["smart_stop_target"] = target
     record["rooms"] = run_rooms(robot, run)
     record["areas"] = run_areas(robot, run)
@@ -235,7 +238,7 @@ def run_ending(run: Mapping[str, Any]) -> str:
         # A new-format stop needs both an admitted target and the ledger's
         # verified Smart Stop cause. Old docked records retain their prior
         # behavior when they have no target snapshot.
-        if "smart_stop_target" in run:
+        if "smart_stop_target" in run or "smart_stop_entries" in run:
             return (
                 "smart_stop"
                 if run.get("cause") == "smart_stop"
@@ -288,13 +291,9 @@ def managed_entry(run: Mapping[str, Any], *, manual: bool) -> RunEntry:
 
 
 def smart_stop_target_completed(
-    robot: Mapping[str, Any], run: Mapping[str, Any]
+    robot: Mapping[str, Any], target: SmartStopTarget, plan_id: str, run_id: str
 ) -> bool:
     """Whether this run verified completion of its frozen Smart Stop target."""
-    target = smart_stop_target_snapshot(run.get("smart_stop_target"))
-    run_id, plan_id = run.get("run_id"), run.get("plan_id")
-    if target is None or not isinstance(run_id, str) or not isinstance(plan_id, str):
-        return False
     rotation = _mapping(_mapping(robot.get("rotations")).get(plan_id))
     if target["kind"] == "room":
         record = _mapping(_mapping(rotation.get("rooms")).get(target["id"]))
