@@ -9,6 +9,7 @@ import type { MaticBackend } from "./backend";
 import { activityRooms, activityTimeline, filterActivityTimeline, groupActivityDays, type ActivityKindFilter } from "./activity-timeline-data";
 import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
 import { setPhotoLink } from "./photo-link";
+import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
 import type { RunHistory, RunItem, RunItemResult, RunRecord } from "./run-history-data";
 import { runOutcomeLabel, smartStopTargetName } from "./last-clean";
@@ -134,7 +135,7 @@ class MaticRunHistoryV4 extends LitElement {
       const queue = gallery.albums.flatMap((album) => album.photos.slice(0, 3)).slice(0, 60);
       const read = async (): Promise<void> => {
         for (let photo = queue.shift(); photo && !controller.signal.aborted; photo = queue.shift()) {
-          const blob = await backend.photo(photo.previewUrl, controller.signal).catch(() => null);
+          const blob = await readPhotoPreview(backend, photo.previewUrl, controller.signal).catch(() => null);
           if (!blob || controller.signal.aborted || this.#galleryKey !== entryId) continue;
           this._previews = { ...this._previews, [photo.id]: URL.createObjectURL(blob) };
           this.requestUpdate();
@@ -397,7 +398,8 @@ class MaticRunHistoryV4 extends LitElement {
           ? html`<button class="ms-btn ms-btn--secondary more" type="button" @click=${() => { this._shown += 50; }}>${this.#t("v4_activity_show_more", "Show more")}</button>` : nothing}
         ${this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
         ${this._galleryStatus === "error" ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_photos_unavailable", "Home Assistant can't load photos right now. Try again.")}</p>
-          <button class="ms-btn ms-btn--secondary" type="button" @click=${this.#retryGallery}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}
+          <button class="ms-btn ms-btn--secondary" type="button" @click=${this.#retryGallery}>${this.#t("v4_retry", "Try again")}</button>
+          <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button></div>` : nothing}
         ${this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
           ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_maps_unavailable", "Home Assistant can't load saved maps right now. Try again.")}</p>
             <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "refresh-history" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}

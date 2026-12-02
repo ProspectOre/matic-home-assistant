@@ -6,6 +6,7 @@ import { formatDateTime, translate } from "./localize";
 import { downloadName, earlierOfSamePlace, withStar } from "./photo-compare";
 import type { GalleryPhoto, GalleryViewpoint, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
 import { forgetPhotoLink, photoLink } from "./photo-link";
+import { readPhotoPreview } from "./photo-preview-cache";
 import { base, tokens } from "./tokens";
 import "./viewpoint-editor";
 
@@ -200,7 +201,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const queue = photos.filter((photo) => !(photo.id in this._previews));
     const reader = async (): Promise<void> => {
       for (let photo = queue.shift(); photo && !signal.aborted; photo = queue.shift()) {
-        const blob = await backend.photo(photo.previewUrl, signal).catch(() => null);
+        const blob = await readPhotoPreview(backend, photo.previewUrl, signal).catch(() => null);
         if (blob && !signal.aborted) this._previews = { ...this._previews, [photo.id]: URL.createObjectURL(blob) };
       }
     };
