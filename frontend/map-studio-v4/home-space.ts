@@ -23,6 +23,11 @@ export * from "./space-shell";
 export { roomTapAnnouncement, roomsSummary } from "./rooms-view";
 export { homeShortcuts } from "./home-shortcuts";
 
+const activeAreaQueue = (heading: string, label: string) => html`<section class="queue" aria-labelledby="queue-heading">
+  <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
+  <p class="ms-meta" role="status">${label}</p>
+</section>`;
+
 export const queueControls = ({ state, roomId, queueMode, queueSetting, localize, dates, setRoom, setQueueSettings, currentState, dispatch, retry }: {
   state: WorkspaceState;
   roomId: string;
@@ -38,9 +43,24 @@ export const queueControls = ({ state, roomId, queueMode, queueSetting, localize
 }) => {
   const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value : null;
   const rooms = catalog?.rooms ?? [];
-  if (state.activity !== "cleaning" || state.smartStop) return nothing;
+  if (state.activity !== "cleaning") return nothing;
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
+  const heading = t("v4_queue_heading", "Change this clean");
+  const currentRun = state.lastRun?.outcome === "running" ? state.lastRun : null;
+  const currentArea = state.currentArea?.trim();
+  const currentAreaIsMappedRoom = currentArea && catalog?.rooms.some(
+    (room) => room.name.toLocaleLowerCase() === currentArea.toLocaleLowerCase(),
+  );
+  if (currentRun?.target?.kind === "area" || (currentArea && catalog && !currentAreaIsMappedRoom)) {
+    const area = currentRun?.target?.kind === "area"
+      ? currentRun.target.name?.trim() || currentArea
+      : currentArea;
+    return activeAreaQueue(heading, area
+      ? t("v4_queue_active_area", "Cleaning custom area: {area}", { area })
+      : t("v4_queue_active_area_unknown", "Cleaning a custom area"));
+  }
+  if (state.smartStop) return nothing;
   const modeLabel = (mode: NonNullable<typeof queue>['rooms'][number]['cleaningMode']): string =>
     mode === "vacuum" ? t("v4_mode_vacuum", "Vacuum")
       : mode === "mop" ? t("v4_mode_mop", "Mop")
@@ -49,7 +69,6 @@ export const queueControls = ({ state, roomId, queueMode, queueSetting, localize
     setting === "quick" ? t("v4_coverage_quick", "Quick")
       : setting === "standard" ? t("v4_coverage_standard", "Standard")
         : t("v4_coverage_heavy_duty", "Heavy Duty");
-  const heading = t("v4_queue_heading", "Change this clean");
   const queue = state.host.administrator && state.host.connected
     && state.resources.queue.value?.entryId === state.selection.entryId
     ? state.resources.queue.value : null;

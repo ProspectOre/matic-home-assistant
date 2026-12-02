@@ -343,8 +343,7 @@ export class EffectController {
   }
 
   #observeQueueLive(state: WorkspaceState): void {
-    // Existing controllers see every synchronous store transition, so they
-    // revoke timers, requests, and action admission before a stale UI can run.
+    // Revoke timers, requests and action admission on each store transition.
     this.#queuePolling?.observe(state);
     this.#queueActionAdmission?.observe(state);
     if (!this.#queueLiveEligible(state) || this.#queuePolling || this.#queueLiveLoad
@@ -1163,10 +1162,8 @@ export class EffectController {
     this.#queueLiveRetry = null;
     this.#queuePolling?.dispose();
     this.#pageLifecycle.dispose();
-    // The store survives a detached panel. Revoke its public action admission
-    // before aborting requests so neither stale controls nor late results can
-    // reuse the prior controller's proof during the remount gap. Flags this
-    // controller sets end with it.
+    // Revoke admission before aborting requests; the store survives a detached panel.
+    // Controller-owned flags end with this instance.
     this.#spatialResources.invalidateFence(false);
     this.#storeUnsubscribe?.();
     this.#storeUnsubscribe = null;

@@ -16,7 +16,7 @@ reviewed PR with its own tests; none assigns a release. Tags: **panel**,
 | 4 | **Map controls**: View menu, Layers sheet with inline legends, on-map Follow, compass, one legend area, consistent keys. | 2 | panel |
 | 5 | **Plans**: list with Run, plan next-run view, grouped edit form with Rules summaries, custom areas list, draw flow with Review. | 2 | panel |
 | 6 | **Activity**: day-grouped timeline and filters, run detail with trail scrubber, Clean again and photos from the clean, saved-map detail with Compare with now, photo grid with captions; robot settings with Maps and storage and Map details. | 2 | panel |
-| 7 | **Live queue**: the robot's own queue in the panel, row menus, Add a room. Plan runs first from the executor's remaining rooms. | 3 | backend |
+| 7 | **Live queue**: the robot's own queue in the panel, room menus, Add a room. Plan runs first from the executor's remaining rooms. A current custom area is read-only and named in the queue; Smart Stop labels and status follow the stored run policy and robot readback. | 3 | backend |
 | 8 | **One model for a clean**: plan options for one-time cleans; Clean once for an unsaved area outline. | 3, 5 | backend |
 | 9 | **Home Assistant screens**: `configuration_url`, Repair deep links, vocabulary, trigger names, setup and options tidy; new-install entity defaults. | 2 (deep links) | backend |
 | 10 | **Map changes**: on-demand map save before Compare with now; room-level change summary in Activity. | 6 | backend |
@@ -44,6 +44,11 @@ Browser tests assert these counts so they can't regress.
 Slice 3 uses the managed room sequence for Clean everything. Repeat uses the
 latest ended clean with a robot record. The schedule row shows its name.
 Room Photos and Activity actions arrive with the room filters in slice 6.
+
+Slice 7's staged mixed-plan check covers an active custom area with Smart Stop
+on and off. The queue names the area without room-edit controls, shows no
+percentage, labels Stop from the run's stored policy, and reports finishing
+or docking only as the robot's run and activity read back those states.
 
 ## Bytes
 

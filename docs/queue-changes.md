@@ -41,6 +41,10 @@ app-originated run shows only the current room until readback succeeds. The
 queue labels its source and never changes order optimistically. While a command
 is pending or the robot is offline, the last confirmed queue stays visible.
 
+When the active step is a custom area, Home names that area as the current
+queue item. Room controls are hidden for that step: the queue actions accept a
+room, and do not edit custom areas.
+
 **Change this clean** lets someone pick a room and choose Skip, Clean next or
 Clean again. When the selected room is no longer queued, the last action reads
 **Add room**. That action sends its selected cleaning mode and coverage through
@@ -64,7 +68,8 @@ setting (for example, Heavy Duty).
 
 - The robot must be cleaning a room on the current map. While it is between
   rooms or in a space outside the map, try again once it is in a room.
-- A clean that includes a custom area is refused; use the Matic app.
+- A clean that includes a custom area is read-only while the robot is in that
+  area; use the Matic app to change its queue.
 - A room the robot hasn't been asked to clean can't be skipped or moved. In a
   plan run split into several parts, only the rooms in the current part can
   be changed ([how a plan runs](cleaning.md#how-a-plan-runs)).

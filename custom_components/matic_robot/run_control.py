@@ -99,7 +99,7 @@ class RunControl:
         self.repository = repository
         self.actors: dict[str, RobotActor] = {}
         self.managed_stop_dispatch_transaction: ContextVar[
-            tuple[str, int | None, int | None] | None
+            tuple[str, int | None, int | None, str | None] | None
         ] = ContextVar(f"matic_managed_stop_dispatch_{id(self)}", default=None)
         self.stop_fence_sequence = 0
 
@@ -386,10 +386,11 @@ class RunControl:
         *,
         expected_generation: int | None = None,
         expected_stop_generation: int | None = None,
+        run_id: str | None = None,
     ) -> Iterator[None]:
         """Keep an admitted physical Stop scoped to its original owner."""
         token = self.managed_stop_dispatch_transaction.set(
-            (serial_number, expected_generation, expected_stop_generation)
+            (serial_number, expected_generation, expected_stop_generation, run_id)
         )
         try:
             yield
@@ -410,6 +411,14 @@ class RunControl:
         ):
             return None
         return dispatch[1], dispatch[2]
+
+    @callback
+    def managed_stop_dispatch_run_id(self, serial_number: str) -> str | None:
+        """Return the run captured when this Stop was admitted, if any."""
+        dispatch = self.managed_stop_dispatch_transaction.get()
+        if dispatch is None or dispatch[0] != serial_number:
+            return None
+        return dispatch[3]
 
     @callback
     def reserve_stop_dispatch(

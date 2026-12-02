@@ -92,18 +92,22 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
   `backend-contracts.ts` today (**backend**). Until it is, the list shows the
   current room and the plan's remaining rooms for plan runs, and only the
   current room for cleans started elsewhere, with the menus unchanged.
-- When the current room or custom area has Smart Stop on, the overflow
-  offers "Finish after this room"; otherwise Stop docks at once.
+- In a mixed plan, when the robot is cleaning a custom area, the queue names
+  that area as the current item and hides room selectors and queue actions.
+- When the current room or custom area has Smart Stop on, the Now bar button
+  offers "Finish after this room" or "Finish after this area"; otherwise Stop
+  docks at once. Custom areas have no progress percentage.
 - Go to room, Stay put and Send to sink live in the Now bar's overflow while
   idle or cleaning.
 
 The integration saves each room’s switch and percent, and each custom area’s
 switch, with that plan. It keeps a copy for the run when the run starts.
-On Stop, an entry with Smart Stop off docks immediately without reading progress.
-A room with Smart Stop on finishes first if its estimated progress reaches its
-percent or no estimate is available. Below the percent it docks immediately.
-A custom area with Smart Stop on finishes first. The robot then docks without
-starting the next entry. Editing the plan changes the next run.
+On Stop, off entries dock without reading progress. A room with Smart Stop on
+finishes if its estimate meets the threshold or is unavailable; below the
+threshold it docks at once. An area with it on finishes before docking and
+does not start the next entry. The run keeps the frozen switch and room
+threshold, which labels Stop; status follows the reported phase and dock state,
+not just service success. Editing the plan affects the next run.
 
 ## Plans
 
