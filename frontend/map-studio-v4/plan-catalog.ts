@@ -292,6 +292,13 @@ const estimateSeconds = (value: unknown): number | null =>
 export const parsePlansCatalog = (value: unknown): PlansCatalog => {
   const payload: Unchecked<wire.PlansCatalog> = objectValue(value, "invalid-plans");
   if (!Array.isArray(payload.plans) || payload.plans.length > 256) throw new ContractError("invalid-plan-list");
+  const defaults: Unchecked<wire.CleaningDefaults> = payload.cleaning_defaults === undefined
+    ? { cleaning_mode: "vacuum", coverage_setting: "standard" }
+    : objectValue(payload.cleaning_defaults, "invalid-cleaning-defaults");
+  const cleaningDefaults = {
+    cleaningMode: parseCleaningMode(defaults.cleaning_mode),
+    coverageSetting: parseCoverage(defaults.coverage_setting),
+  };
   const rawRooms = payload.rooms;
   const rooms = parseRooms(rawRooms, false).map((room, index): PlansCatalog["rooms"][number] => {
     const raw = Array.isArray(rawRooms) ? rawRooms[index] : undefined;
@@ -315,6 +322,7 @@ export const parsePlansCatalog = (value: unknown): PlansCatalog => {
   });
   return {
     rooms,
+    cleaningDefaults,
     ...(payload.entry_id === undefined ? {} : { entryId: boundedString(payload.entry_id, 128, "invalid-entry-id") }),
     ...(payload.floor_token === undefined ? {} : { floorToken: boundedString(payload.floor_token, 128, "invalid-floor-token") }),
     selectedPlan: selectedId(payload.selected_plan, "invalid-selected-plan"),
