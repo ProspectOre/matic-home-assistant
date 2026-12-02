@@ -213,7 +213,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this._shown += PAGE;
     void this.#readPreviews(this.#filteredPhotos().slice(from, this._shown));
     // The last page removes the button; keep focus on the first photo it added.
-    if (this.#photos().length > this._shown) return;
+    if (this.#filteredPhotos().length > this._shown) return;
     await this.updateComplete;
     this.renderRoot.querySelectorAll<HTMLElement>(".shot")[from]?.focus();
   }

@@ -194,6 +194,27 @@ test("the grid shows sixty photos at a time and reads previews only for those sh
   expect(new Set(await photoReads(page)).size).toBe(65);
 });
 
+test("the last filtered photo page receives focus when its button disappears", async ({ page }) => {
+  const photos = Array.from({ length: 121 }, (_, index) => shot(
+    `filtered-${index}`,
+    new Date(Date.UTC(2026, 10, 20, 0) - index * 60_000).toISOString(),
+    { area: index === 120 ? "Hall" : "Kitchen" },
+  ));
+  const panel = await mountPanel(page, { map: null, viewpoints: [], albums: [{ album: "manual", photos }] });
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  const room = gallery.getByLabel("Room or viewpoint");
+  await room.selectOption("Kitchen");
+  const shots = gallery.locator(".shot");
+  await expect(shots).toHaveCount(60);
+  const more = gallery.getByRole("button", { name: "Show older photos" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(shots).toHaveCount(120);
+  await expect(gallery.getByRole("button", { name: "Show older photos" })).toHaveCount(0);
+  await expect(shots.nth(60)).toBeFocused();
+});
+
 test("Photos opened before a robot is chosen says so, then reads once one is", async ({ page }) => {
   const bundle = await build({ stdin: { contents: 'import "./frontend/map-studio-v4/photo-gallery";', resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });
   await page.route("**/photo-gallery-test.js", (route) => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
