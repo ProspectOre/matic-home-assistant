@@ -3,7 +3,6 @@
     "area_erase": "Erase",
     "area_delete": "Delete",
     "area_name": "Area name",
-    "area_details_hint": "Name the area and choose cleaning settings.",
     "area_new": "New area",
     "area_paint": "Paint",
     "area_redraw_required": "Home Assistant can't use this area as it was saved, so redraw it.",
@@ -154,6 +153,7 @@
     "v4_mouse_help": "Drag to move the map · right-drag or Shift-drag to rotate · wheel to zoom",
     "v4_mouse_top_help": "Drag to move the map · wheel to zoom",
     "v4_name_this_area": "Name this area",
+    "v4_smart_stop_area_fallback": "this area",
     "v4_review_area": "Review area",
     "v4_review_area_detail": "Check its coverage and cleaning settings. Name it only if you want to save it.",
     "v4_check_area": "Check {name}",
@@ -205,6 +205,8 @@
     "v4_reason_locating": "Waiting for the robot to confirm which floor it is on.",
     "v4_reason_robot_operation_waiting": "Waiting for the robot to finish what it's doing.",
     "v4_reason_run_area": "Can't clean this area until you redraw it.",
+    "v4_reason_run_area_draw": "Draw an area to clean it.",
+    "v4_reason_run_area_unavailable": "Can't clean this area until the map and robot are ready.",
     "v4_reason_save_area_details": "Can't save until you name the area.",
     "v4_reason_save_area_draw": "Can't save until you draw the area.",
     "v4_reason_save_area_map": "Can't save until Home Assistant can confirm this map.",
@@ -363,7 +365,6 @@
     "v4_plan_on_home_heading": "On Home",
     "v4_plan_home_shown": "Shown on home",
     "v4_plan_home_hidden": "Not shown on home",
-    "v4_run_named_plan": "Run {plan}",
     "v4_plan_finish_room": "Smart Stop",
     "v4_plan_finish_room_hint": "When you press Stop, finish the room if it's reached {percent}% of its estimated time. Areas and rooms without an estimate finish first. You can still stop now and dock.",
     "v4_plan_finish_threshold": "Finish after {percent}% of estimated room time",
@@ -1844,6 +1845,12 @@
     },
     "area_map_changed": {
       "message": "This custom area was drawn on a different map. Open Matic Map, redraw it on the current map, then try again."
+    },
+    "area_review_expired": {
+      "message": "The custom area review expired. Review it again before cleaning."
+    },
+    "area_review_stale": {
+      "message": "The reviewed custom area changed. Review it again before cleaning."
     },
     "ambiguous_room_name": {
       "message": "More than one room on the map is named {room}. Rename them in the Matic app so each has a different name, then run the plan again."

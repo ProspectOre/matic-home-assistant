@@ -242,7 +242,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
         ${draft.id === null ? html`<label class="ms-check">
           <input
             type="checkbox"
-            aria-label=${this.t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: draft.name || this.t("v4_name_this_area", "this area") })}
+            aria-label=${this.t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: draft.name || this.t("v4_smart_stop_area_fallback", "this area") })}
             aria-disabled=${disabled}
             .checked=${draft.smartStop}
             @change=${(event: Event) => {
