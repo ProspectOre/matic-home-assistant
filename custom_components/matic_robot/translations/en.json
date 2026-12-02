@@ -144,6 +144,8 @@
     "v4_loading_history": "Loading map history…",
     "v4_loading_rooms_plans": "Loading rooms and plans…",
     "v4_loading_saved_map": "Loading saved map",
+    "v4_confirmation_load_failed": "The confirmation dialog didn't load. Reload the page to try again.",
+    "v4_confirmation_loading": "Loading confirmation…",
     "v4_map_workspace": "Cleaning panel",
     "v4_robot_status_and_action": "Robot status and action",
     "v4_locating": "Locating",

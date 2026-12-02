@@ -36,6 +36,11 @@ font: var(--ms-t-meta);
 .ms-check input[aria-disabled="true"] { cursor: not-allowed; }
 /* A held row reads in the disabled colour, as a demoted card does. */
 .ms-check:has(input[aria-disabled="true"]) :is(bdi, small) { color: var(--ms-text-disabled); }
+@media (forced-colors: active) {
+.ms-field > input, .ms-select { border-color: ButtonBorder; }
+/* Forced colours drop the gradient chevron, so the select draws its native arrow. */
+.ms-select { appearance: auto; background-image: none; }
+}
 /* .ms-range: 44 px tall, no UA margin (MS-RESP-09), the indicator colour. */
 .ms-range { display: block; inline-size: 100%; min-block-size: var(--ms-control); margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-range:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }

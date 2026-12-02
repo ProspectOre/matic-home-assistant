@@ -329,7 +329,7 @@ def test_one_modal_primitive() -> None:
     assert "aria-modal" not in modules["shell.ts"]
     assert "#dialogKeyboard" not in modules["shell.ts"]
     assert "data-dialog-initial-focus" not in modules["shell.ts"]
-    assert ".ms-modal {" in modules["controls.ts"]
+    assert ".ms-modal {" in modules["dialog-view.ts"]
     for name, source in modules.items():
         assert ".dialog-backdrop" not in source, name
 
@@ -517,8 +517,8 @@ def test_one_switch_row_one_select_one_segmented() -> None:
     joined = "\n".join(sources.values())
     assert joined.count(".ms-switch-row {") == 1
     assert "\n.ms-switch-row {" in sources["switch-styles.ts"]
-    assert joined.count(".ms-segmented {") == 1
-    assert ".ms-segmented {" in sources["controls.ts"]
+    assert len(re.findall(r"^\.ms-segmented \{", joined, re.M)) == 1
+    assert re.search(r"^\.ms-segmented \{", sources["controls.ts"], re.M)
     # One chevron: a single select skin, no gradient pair per component. The
     # only other bare .ms-select rule hands the arrow back to the browser in
     # forced colours, which drop the gradient.
@@ -526,7 +526,14 @@ def test_one_switch_row_one_select_one_segmented() -> None:
     assert len(skins) == 2, skins
     assert "appearance: none;" in skins[0] and "conic-gradient(" in skins[0]
     forced = re.search(
-        r"@media \(forced-colors: active\) \{(.*?)\n\}", sources["controls.ts"], re.S
+        r"@media \(forced-colors: active\) \{(.*?)\n\}",
+        sources["form-controls.ts"],
+        re.S,
+    )
+    assert forced and re.search(
+        r"^\.ms-field > input, \.ms-select \{ border-color: ButtonBorder; \}$",
+        forced.group(1),
+        re.M,
     )
     assert forced and re.search(
         r"^\.ms-select \{ appearance: auto; background-image: none; \}$",
@@ -542,7 +549,7 @@ def test_one_switch_row_one_select_one_segmented() -> None:
         len(
             re.findall(
                 r"^\s*(?:select)?\.ms-select:dir\(rtl\) \{",
-                sources["controls.ts"],
+                sources["form-controls.ts"],
                 re.M,
             )
         )
@@ -570,11 +577,32 @@ def test_the_shell_root_renders_one_dialog() -> None:
         for name, text in sources.items()
         if "<dialog" in text
     }
-    assert sites == dict.fromkeys({"shell-template.ts", *isolated}, 1)
+    assert sites == dict.fromkeys({"dialog-view.ts", *isolated}, 1)
+    assert "export const renderDialog =" in sources["dialog-view.ts"]
+    assert (
+        "host.dialogView.value.renderDialog(host, dialog, live, busy, discard, save)"
+        in sources["shell-template.ts"]
+    )
     for name in isolated:
         assert "extends LitElement" in sources[name]
         assert "createRenderRoot(" not in sources[name]
+    assert "<dialog" not in sources["shell-template.ts"]
     assert "<dialog" not in sources["shell.ts"]
+
+
+def test_lazy_dialog_status_copy_is_translated() -> None:
+    expected = {
+        "v4_confirmation_loading": "Loading confirmation…",
+        "v4_confirmation_load_failed": (
+            "The confirmation dialog didn't load. Reload the page to try again."
+        ),
+    }
+    for path in (
+        _REPOSITORY / "custom_components/matic_robot/strings.json",
+        _REPOSITORY / "custom_components/matic_robot/translations/en.json",
+    ):
+        common = json.loads(path.read_text(encoding="utf-8"))["common"]
+        assert {key: common[key] for key in expected} == expected
 
 
 def test_toast_has_one_placement_rule() -> None:
