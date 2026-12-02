@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.matic_robot import config_flow as flow_module
+from custom_components.matic_robot.bluetooth_pairing import BluetoothPasskeyExchange
 from custom_components.matic_robot.config_flow import (
     MaticRobotConfigFlow,
 )
@@ -31,7 +31,7 @@ async def test_automatic_pairing_retries_until_the_window_opens(monkeypatch) -> 
     )
     monkeypatch.setattr(flow, "_async_create_or_error", create)
     monkeypatch.setattr(
-        "custom_components.matic_robot.config_flow.asyncio.sleep", AsyncMock()
+        "custom_components.matic_robot.config_flow_pairing.asyncio.sleep", AsyncMock()
     )
 
     await flow._async_wait_for_pairing()
@@ -153,7 +153,7 @@ async def test_pairing_code_resubmission_waits_for_the_live_bond(hass) -> None:
     flow.hass = hass
     flow.context = {}
     expected = {"type": FlowResultType.CREATE_ENTRY, "title": "Matic", "data": {}}
-    flow._passkey_exchange = flow_module.BluetoothPasskeyExchange()
+    flow._passkey_exchange = BluetoothPasskeyExchange()
     flow._passkey_exchange.submit(123456)
     release = asyncio.Event()
 
@@ -181,7 +181,7 @@ async def test_pairing_code_skips_entry_when_pairing_already_finished(hass) -> N
     flow = MaticRobotConfigFlow()
     flow.hass = hass
     flow.context = {}
-    flow._passkey_exchange = flow_module.BluetoothPasskeyExchange()
+    flow._passkey_exchange = BluetoothPasskeyExchange()
     expired = {
         "type": FlowResultType.FORM,
         "step_id": "pair",
@@ -279,7 +279,7 @@ async def test_unreachable_robot_is_reported_after_three_tries(monkeypatch) -> N
     flow = MaticRobotConfigFlow()
     flow._pairing_data = {"host": "robot.invalid", "port": 16320}
     flow.async_update_progress = MagicMock()
-    monkeypatch.setattr(flow_module.asyncio, "sleep", AsyncMock())
+    monkeypatch.setattr(asyncio, "sleep", AsyncMock())
     create = AsyncMock(
         return_value={
             "type": FlowResultType.FORM,
@@ -329,7 +329,7 @@ async def test_removing_flow_cancels_pairing_tasks_and_passkey() -> None:
 
     flow._pairing_task = asyncio.create_task(wait_forever())
     flow._pairing_checkpoint_task = asyncio.create_task(wait_forever())
-    flow._passkey_exchange = flow_module.BluetoothPasskeyExchange()
+    flow._passkey_exchange = BluetoothPasskeyExchange()
     pairing_task = flow._pairing_task
     checkpoint_task = flow._pairing_checkpoint_task
     passkey_exchange = flow._passkey_exchange
@@ -346,7 +346,7 @@ async def test_pairing_code_shows_progress_while_a_new_code_is_prepared(hass) ->
     flow = MaticRobotConfigFlow()
     flow.hass = hass
     flow.context = {}
-    flow._passkey_exchange = flow_module.BluetoothPasskeyExchange()
+    flow._passkey_exchange = BluetoothPasskeyExchange()
     request = asyncio.create_task(flow._passkey_exchange.async_request_passkey())
     await flow._passkey_exchange._requested.wait()
     flow._passkey_exchange.cancel()

@@ -201,7 +201,7 @@ async def test_manual_setup_uses_home_assistant_shared_zeroconf(
     )
     monkeypatch.setattr(discovery_module, "AsyncServiceBrowser", FakeBrowser)
     monkeypatch.setattr(discovery_module, "AsyncServiceInfo", FakeServiceInfo)
-    monkeypatch.setattr(flow_module.asyncio, "sleep", AsyncMock())
+    monkeypatch.setattr(discovery_module.asyncio, "sleep", AsyncMock())
 
     discoveries = await async_discover_robots(hass)
 
@@ -251,7 +251,7 @@ async def test_manual_discovery_discards_incomplete_records(
     )
     monkeypatch.setattr(discovery_module, "AsyncServiceBrowser", FakeBrowser)
     monkeypatch.setattr(discovery_module, "AsyncServiceInfo", FakeServiceInfo)
-    monkeypatch.setattr(flow_module.asyncio, "sleep", AsyncMock())
+    monkeypatch.setattr(discovery_module.asyncio, "sleep", AsyncMock())
 
     assert await async_discover_robots(hass) == []
 

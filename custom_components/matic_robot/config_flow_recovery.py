@@ -4,15 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import probatio
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PORT
-from homeassistant.core import callback
-from homeassistant.data_entry_flow import section
 
 from .bluetooth_pairing import (
     BluetoothBondRecoveryRequiredError,
@@ -22,7 +19,6 @@ from .bluetooth_pairing import (
     BluetoothPairingIncompleteError,
     BluetoothPairingResetError,
     BluetoothPairingUnavailableError,
-    async_has_local_bluetooth_adapter,
     async_request_bluetooth_credential,
 )
 from .client import (
@@ -41,13 +37,13 @@ from .config_flow_common import (
     PAIRING_ATTEMPTS,
     PAIRING_RETRY_SECONDS,
     PAIRING_TIMEOUT_SECONDS,
-    RECOVERY_ADDRESS_ERRORS,
     bluetooth_credential_data,
     existing_robot_error,
     recovery_error,
     recovery_identity,
     verify_recovered_robot,
 )
+from .config_flow_pairing import PairingSteps
 from .const import (
     BLUETOOTH_HELP_URL,
     CONF_BLUETOOTH_ADDRESS,
@@ -57,29 +53,20 @@ from .const import (
     CONF_SERIAL_NUMBER,
 )
 
-if TYPE_CHECKING:
-    from .config_flow_types import ConfigFlowOwner
-
 _LOGGER = logging.getLogger(__name__)
 
 
-class RecoverySteps:
+class RecoverySteps(PairingSteps):
     """Own reauthentication and endpoint-identity recovery steps."""
 
-    _recovery_address: tuple[str, int] | None
-    _pairing_result: config_entries.ConfigFlowResult | None
-    _pairing_diagnostic: str | None
-    _pairing_retry_note: str | None
-    _advanced_import_route: tuple[str, str] | None
-
     async def async_step_reauth(
-        self: ConfigFlowOwner, entry_data: dict[str, Any]
+        self, entry_data: dict[str, Any]
     ) -> config_entries.ConfigFlowResult:
         """Start recovery when the robot rejects its local credential."""
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
-        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Issue and verify a replacement credential over Bluetooth.
 
@@ -96,52 +83,15 @@ class RecoverySteps:
             assert user_input is not None
             if user_input.get(CONF_IMPORT_CREDENTIAL) is True:
                 return self._show_pairing_form("reauth_confirm")
-            if not async_has_local_bluetooth_adapter(self.hass):
+            if not self._has_local_bluetooth_adapter():
                 return self._show_pairing_form(
                     "reauth_confirm", {"base": "bluetooth_unavailable"}
                 )
             self._async_start_pairing("matic_robot_reauth")
         return self._async_pairing_progress("reauth_confirm")
 
-    @callback
-    def _async_note_code_outcome(self: ConfigFlowOwner) -> None:
-        """Remember why the last displayed code stopped working."""
-        if (exchange := self._passkey_exchange) is None or not exchange.requested:
-            return
-        self._pairing_retry_note = (
-            "pairing_code_rejected" if exchange.submitted else "pairing_code_expired"
-        )
-
-    def _other_bluetooth_addresses(
-        self: ConfigFlowOwner, entry_id: str | None
-    ) -> frozenset[str]:
-        """Return the Bluetooth addresses recorded by other configured robots."""
-        return frozenset(
-            entry.data[CONF_BLUETOOTH_ADDRESS]
-            for entry in self._async_current_entries(include_ignore=False)
-            if entry.entry_id != entry_id and CONF_BLUETOOTH_ADDRESS in entry.data
-        )
-
-    def _require_selected_grant_address(
-        self: ConfigFlowOwner, grant: BluetoothCredentialGrant
-    ) -> BluetoothCredentialGrant:
-        """Bind a reset-authorized grant to the selected BlueZ path address."""
-        if self._reset_bond_path is None:
-            return grant
-        _adapter, separator, device = self._reset_bond_path.rpartition("/dev_")
-        if (
-            not separator
-            or re.fullmatch(r"(?:[0-9A-Fa-f]{2}_){5}[0-9A-Fa-f]{2}", device) is None
-            or grant.address is None
-            or grant.address.upper() != device.replace("_", ":").upper()
-        ):
-            raise BluetoothPairingIncompleteError(
-                "The credential came from a different Bluetooth device"
-            )
-        return grant
-
     async def _async_reauth_credential(
-        self: ConfigFlowOwner, entry: config_entries.ConfigEntry
+        self, entry: config_entries.ConfigEntry
     ) -> BluetoothCredentialGrant:
         """Request a replacement credential, renewing expired codes in place."""
         if self._reset_bond_path is not None:
@@ -202,7 +152,7 @@ class RecoverySteps:
             pass
         raise last_error
 
-    async def _async_reauth(self: ConfigFlowOwner) -> None:
+    async def _async_reauth(self) -> None:
         """Reissue and verify the local credential during Matic pairing."""
         entry = (
             self._get_reconfigure_entry()
@@ -262,7 +212,7 @@ class RecoverySteps:
             )
 
     async def async_step_reconfigure(
-        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Choose a connection-management operation.
 
@@ -277,7 +227,7 @@ class RecoverySteps:
         )
 
     async def async_step_update_address(
-        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Update a robot address while preserving its pinned identity."""
         entry = self._get_reconfigure_entry()
@@ -327,61 +277,19 @@ class RecoverySteps:
         )
 
     async def async_step_replace_local_access(
-        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Replace the saved credential through an explicit Bluetooth pairing."""
         return await self.async_step_reauth_confirm(user_input)
 
-    def _show_recovery_form(
-        self: ConfigFlowOwner,
-        errors: dict[str, str] | None = None,
-        *,
-        retry: bool = False,
-    ) -> config_entries.ConfigFlowResult:
-        """Show recovery pairing, with the robot address one click away."""
-        entry = self._get_reconfigure_entry()
-        host, port = self._recovery_address or (
-            entry.data[CONF_HOST],
-            entry.data[CONF_PORT],
-        )
-        address_suspect = (errors or {}).get("base") in RECOVERY_ADDRESS_ERRORS
-        schema: dict[Any, Any] = {
-            probatio.Required(CONF_ROBOT_ADDRESS): section(
-                probatio.Schema(
-                    {
-                        probatio.Required(CONF_HOST, default=host): str,
-                        probatio.Required(CONF_PORT, default=port): int,
-                    }
-                ),
-                {"collapsed": not address_suspect},
-            )
-        }
-        return self.async_show_form(
-            step_id="recover_identity_retry" if retry else "recover_identity",
-            data_schema=probatio.Schema(schema),
-            errors=errors,
-            description_placeholders={
-                "name": entry.title,
-                "help_url": BLUETOOTH_HELP_URL,
-                "adapter_note": (
-                    "This Home Assistant has no Bluetooth adapter it can use "
-                    "directly. Bluetooth proxies cannot pair the robot. "
-                    "After checking the robot address, choose Advanced options "
-                    "to import a pairing made on another device. "
-                    if self._import_available()
-                    else ""
-                ),
-            },
-        )
-
     async def async_step_recover_identity_retry(
-        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Retry recovery after Home Assistant could not confirm pairing."""
         return await self.async_step_recover_identity(user_input)
 
     async def async_step_recover_identity(
-        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Pair a reset robot again; nothing is saved until every check passes."""
         if self._pairing_task is not None:
@@ -412,7 +320,7 @@ class RecoverySteps:
         except MaticError as err:
             error = recovery_error(err)
         else:
-            if not async_has_local_bluetooth_adapter(self.hass):
+            if not self._has_local_bluetooth_adapter():
                 self._advanced_import_route = ("recover_identity", "recover")
                 return self.async_show_menu(
                     step_id="recover_identity",
@@ -430,7 +338,7 @@ class RecoverySteps:
             return self._async_pairing_progress("recover_identity")
         return self._show_recovery_form({"base": error})
 
-    async def _async_recover_identity(self: ConfigFlowOwner) -> None:
+    async def _async_recover_identity(self) -> None:
         """Re-pin a reset robot after a fresh passkey bond and authenticated check.
 
         Every failure leaves the old pin, credential and Repair untouched; the
@@ -481,7 +389,7 @@ class RecoverySteps:
         self._pairing_result = self._show_recovery_form({"base": error})
 
     async def _async_verify_existing_robot(
-        self: ConfigFlowOwner,
+        self,
         host: str,
         port: int,
         entry_data: Mapping[str, Any],

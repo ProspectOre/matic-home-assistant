@@ -656,7 +656,7 @@ async def test_reauthentication_retries_after_clearing_stale_bond(
         request,
     )
     monkeypatch.setattr(
-        "custom_components.matic_robot.config_flow.asyncio.sleep", AsyncMock()
+        "custom_components.matic_robot.config_flow_recovery.asyncio.sleep", AsyncMock()
     )
     flow.async_update_progress = MagicMock()
 
@@ -724,7 +724,7 @@ async def test_reauthentication_errors_are_actionable(
         "custom_components.matic_robot.config_flow_recovery.PAIRING_ATTEMPTS", 1
     )
     monkeypatch.setattr(
-        "custom_components.matic_robot.config_flow.asyncio.sleep", AsyncMock()
+        "custom_components.matic_robot.config_flow_recovery.asyncio.sleep", AsyncMock()
     )
 
     assert (await flow.async_step_reauth_confirm({}))[

@@ -33,13 +33,12 @@ from tests.bluetooth_pairing_fakes import (
     _credential_client,
     _install_two_robot_home,
 )
-from tests.config_flow_support import _flow
+from tests.config_flow_support import _flow, set_local_adapter
 from tests.test_config_flow_import import (
     HOST,
     PORT,
     _drive_setup_import,
     _mock_robot,
-    _set_adapter,
 )
 
 USER_ID = "40dd38c5-0492-49de-b333-41f16f67471e"
@@ -96,7 +95,7 @@ async def test_bluetooth_refuses_a_credential_for_another_app_uuid(
 async def test_import_accepts_a_pasted_reply_with_a_suffixed_user(
     hass, monkeypatch
 ) -> None:
-    _set_adapter(monkeypatch, False)
+    set_local_adapter(monkeypatch, False)
     recorder = _mock_robot(monkeypatch)
     flow = _flow(hass)
     flow._pairing_data = {"host": HOST, "port": PORT}

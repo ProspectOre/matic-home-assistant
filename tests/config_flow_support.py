@@ -91,18 +91,11 @@ def _discovery_info(
 
 
 def set_local_adapter(monkeypatch, present: bool) -> None:
-    """Patch every config-flow layer that checks host Bluetooth access."""
-    from custom_components.matic_robot import (
-        config_flow,
-        config_flow_pairing,
-        config_flow_recovery,
-    )
+    """Control the capability read used by setup, reauthentication and recovery."""
+    from custom_components.matic_robot import config_flow_forms
 
-    for module in (
-        config_flow,
-        config_flow_pairing,
-        config_flow_recovery,
-    ):
-        monkeypatch.setattr(
-            module, "async_has_local_bluetooth_adapter", lambda _hass: present
-        )
+    monkeypatch.setattr(
+        config_flow_forms,
+        "async_has_local_bluetooth_adapter",
+        lambda _hass: present,
+    )

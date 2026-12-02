@@ -52,7 +52,7 @@ from custom_components.matic_robot.const import (
     CONF_SERIAL_NUMBER,
     DOMAIN,
 )
-from tests.config_flow_support import _flow
+from tests.config_flow_support import _flow, set_local_adapter
 
 CONF_IMPORT_CREDENTIAL = common_module.CONF_IMPORT_CREDENTIAL
 
@@ -82,21 +82,10 @@ ENTRY_DATA = {
 REPO = Path(__file__).resolve().parents[1]
 
 
-def _set_adapter(monkeypatch, present: bool) -> None:
-    monkeypatch.setattr(
-        "custom_components.matic_robot.config_flow.async_has_local_bluetooth_adapter",
-        lambda _hass: present,
-    )
-    for module in (pairing_module, recovery_module):
-        monkeypatch.setattr(
-            module, "async_has_local_bluetooth_adapter", lambda _hass: present
-        )
-
-
 @pytest.fixture(autouse=True)
 def _no_local_bluetooth_adapter(monkeypatch) -> None:
     """The import exists for hosts without an adapter; tests opt into one."""
-    _set_adapter(monkeypatch, False)
+    set_local_adapter(monkeypatch, False)
 
 
 def _info(*, requires_auth: bool = False) -> RobotInfo:
@@ -590,7 +579,7 @@ async def test_import_choice_is_refused_when_a_local_adapter_is_present(
     shown = await step()
     assert shown["type"] is FlowResultType.MENU
     # An adapter appears before Advanced options is selected.
-    _set_adapter(monkeypatch, True)
+    set_local_adapter(monkeypatch, True)
     result = await flow.async_step_advanced_options()
 
     assert result["type"] is FlowResultType.FORM
@@ -826,7 +815,7 @@ async def test_reauth_started_by_home_assistant_has_no_import_with_an_adapter(
     """With a local adapter the form has no field, and a client that sends
     one anyway is refused by the flow itself: a form without a schema is not
     validated by the flow manager."""
-    _set_adapter(monkeypatch, True)
+    set_local_adapter(monkeypatch, True)
     entry = _configured_entry(hass, monkeypatch)
     fetch = AsyncMock()
     monkeypatch.setattr(pairing_module, "async_fetch_peer_certificate", fetch)

@@ -57,3 +57,13 @@ async def test_identity_recovery_retry_shows_recovery_form(hass, monkeypatch) ->
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "recover_identity"
+
+
+async def test_repeated_pairing_stage_does_not_wake_the_progress_form(hass) -> None:
+    flow = _flow(hass)
+    flow._async_set_pairing_stage("verifying")
+    assert flow._pairing_update.is_set()
+    flow._pairing_update.clear()
+
+    flow._async_set_pairing_stage("verifying")
+    assert not flow._pairing_update.is_set()

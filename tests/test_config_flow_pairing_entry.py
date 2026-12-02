@@ -4,6 +4,7 @@ import pytest
 from homeassistant.data_entry_flow import FlowResultType
 
 from tests import test_config_flow_import as pairing_tests
+from tests.config_flow_support import set_local_adapter
 
 pytestmark = pytest.mark.usefixtures("local_bluetooth_adapter")
 
@@ -13,7 +14,7 @@ async def test_pair_form_offers_the_import_only_without_a_local_adapter(
     hass, monkeypatch, adapter
 ) -> None:
     """Without an adapter, import is behind Advanced options."""
-    pairing_tests._set_adapter(monkeypatch, adapter)
+    set_local_adapter(monkeypatch, adapter)
     pairing_tests._mock_robot(monkeypatch)
     flow = pairing_tests._flow(hass)
     flow._pairing_data = {"host": pairing_tests.HOST, "port": pairing_tests.PORT}
