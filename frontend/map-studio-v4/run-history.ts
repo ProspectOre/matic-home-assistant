@@ -11,7 +11,7 @@ import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
 import { setPhotoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
-import type { RunHistory, RunItem, RunItemResult, RunRecord } from "./run-history-data";
+import { runPhotoInterval, type RunHistory, type RunItem, type RunItemResult, type RunRecord } from "./run-history-data";
 import { runOutcomeLabel, smartStopTargetName } from "./last-clean";
 
 const RUN_HISTORY_TAG = "matic-run-history-v4";
@@ -312,9 +312,9 @@ class MaticRunHistoryV4 extends LitElement {
 
   #photosForRun(run: RunRecord): readonly GalleryPhoto[] {
     if (!run.startedAt || !this._gallery) return [];
-    const start = Date.parse(run.startedAt);
-    const end = Date.parse(run.endedAt ?? new Date().toISOString());
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
+    const interval = runPhotoInterval(run);
+    if (!interval) return [];
+    const [start, end] = interval;
     return this._gallery.albums.flatMap((album) => album.photos)
       .filter((photo) => {
         const captured = Date.parse(photo.capturedAt);
