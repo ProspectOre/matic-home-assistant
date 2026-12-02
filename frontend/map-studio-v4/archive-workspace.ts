@@ -12,6 +12,10 @@ import "./archive-panel";
 
 const archiveTag = unsafeStatic(ARCHIVE_PANEL_TAG);
 const comparisonTag = unsafeStatic(MAP_COMPARISON_TAG);
+type ArchiveOperationResult = void | {
+  readonly catalog: ArchiveCatalog;
+  readonly apply?: (catalog: ArchiveCatalog) => void;
+};
 
 const destructiveMutation = (action: ArchiveMutation["action"]): boolean =>
   action === "delete" || action === "permanent_delete";
@@ -151,7 +155,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   }
 
   async #run(
-    operation: (client: ArchiveClient, entryId: string, signal: AbortSignal) => Promise<void | ((catalog: ArchiveCatalog) => void)>,
+    operation: (client: ArchiveClient, entryId: string, signal: AbortSignal) => Promise<ArchiveOperationResult>,
     captureId?: string,
   ): Promise<void> {
     const key = this.#contextKey();
@@ -164,12 +168,12 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     try {
       const client = new ArchiveClient(this.backend);
       const entryId = this.state.selection.entryId!;
-      const onReadback = await operation(client, entryId, controller.signal);
-      const catalog = await client.catalog(entryId, controller.signal);
+      const result = await operation(client, entryId, controller.signal);
+      const catalog = result?.catalog ?? await client.catalog(entryId, controller.signal);
       if (controller.signal.aborted || this.#contextKey() !== key) return;
       this._catalog = catalog;
-      if (onReadback) {
-        if (this.state.workflow === "history" && this.detailId === captureId) onReadback(catalog);
+      if (result?.apply) {
+        if (this.state.workflow === "history" && this.detailId === captureId) result.apply(catalog);
       } else {
         this._message = translate(this.localize, "v4_archive_refreshed", "Saved maps refreshed");
         this.#refreshHistoryView();
@@ -255,8 +259,8 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   readonly #compareNow = (recordId: string): void => {
     if (this.state.workflow !== "history" || this.detailId !== recordId) return;
     void this.#run(async (client, entryId, signal) => {
-      const { snapshot } = await client.captureCurrent(entryId, signal);
-      return (catalog) => {
+      const { snapshot, catalog } = await client.captureCurrent(entryId, signal, recordId);
+      return { catalog, apply: (catalog) => {
         const available = (id: string) => catalog.records.some((row) => row.id === id && row.retention !== "trash" && row.sceneUrl);
         if (!available(recordId) || !available(snapshot.id)) throw new Error("current-map-save-unconfirmed");
         if (snapshot.id === recordId) {
@@ -266,7 +270,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
           this.#setPair([recordId, snapshot.id]);
         }
         this.#refreshHistoryView();
-      };
+      } };
     }, recordId);
   };
 

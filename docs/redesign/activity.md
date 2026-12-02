@@ -61,7 +61,9 @@ Photos from this clean  [▢][▢]
 
 A saved map opens dated and read-only, with no robot. Its actions:
 
-- **Compare with now** asks Home Assistant to save the current floor before opening the comparison.
+- **Compare with now** asks Home Assistant to save the current floor before opening the comparison. The selected saved map stays available
+  during capture and catalog readback. If it is the only map that could make room,
+  the capture stops and the original stays saved.
   Administrators can do this with automatic saving paused. An identical map keeps its original
   date. If the selected map already matches, Activity says so. If saving fails, the existing comparison stays open.
 - **Compare with…** opens another saved date. Both dates appear above the maps, which share a camera and a reveal slider.

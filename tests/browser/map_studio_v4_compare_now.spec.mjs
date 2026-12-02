@@ -25,7 +25,9 @@ test("Compare with now captures a distinct map and opens the mounted comparison"
   await expect(comparedMaps).toContainText("Current capture");
   await expect(comparedMaps).toContainText("2026");
   expect(await page.evaluate(() => window.archiveRun.control.calls
-    .filter((call) => call.operation === "current").length)).toBe(1);
+    .filter((call) => call.operation === "current").map((call) => call.body))).toEqual([{ compare_record_id: id(1) }]);
+  expect(await page.evaluate(() => window.archiveRun.control.calls
+    .filter((call) => call.operation === "manage").length)).toBe(1); // initial read only; capture carried its atomic readback
 });
 
 test("same-map capture reports the saved date without replacing the selected detail", async ({ page }) => {
@@ -51,6 +53,20 @@ test("capture failure preserves the selected detail and does not start a compari
     selected: window.archiveRun.store.value.selection.historyId }))).toEqual({ pair: null, selected: id(1) });
   expect(await page.evaluate(() => window.archiveRun.control.events
     .filter((event) => event.type === "set-comparison-active"))).toEqual([]);
+});
+
+test("comparison capture without its atomic catalog fails without a second read", async ({ page }) => {
+  await page.evaluate(() => {
+    window.archiveRun.control.missingCaptureCatalog = true;
+    window.archiveRun.control.capture = { created: true, snapshot: { id: "3".padStart(32, "0"),
+      content_id: "3".repeat(24), created_at: "2026-11-01T12:30:00Z", revision: 8, point_count: 5300,
+      scene_url: `/saved/${"3".padStart(32, "0")}`, name: "Current capture", retention: "automatic",
+      deleted_until: null, imported: false, comparison_group: null, frame: null, compressed_bytes: 55 } };
+  });
+  await page.getByRole("button", { name: "Compare with now", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t confirm the current map was saved. Try again when the map is ready.");
+  expect(await page.evaluate(() => window.archiveRun.control.calls
+    .filter((call) => call.operation === "manage").length)).toBe(1);
 });
 
 test("capture access loss clears the private saved map", async ({ page }) => {

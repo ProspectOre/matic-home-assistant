@@ -2,6 +2,7 @@ import type { MaticBackend } from "./backend";
 import type { Localize } from "./contracts";
 import { translate } from "./localize";
 import type * as wire from "./backend-schema";
+import { objectValue, type Unchecked } from "./backend-contracts";
 import { parseHistoryCaptureResponse } from "./history-catalog";
 import {
   ARCHIVE_MAX_FILE_BYTES, archiveMutationBody, archiveRecordIds, parseArchiveAcknowledgement,
@@ -22,8 +23,20 @@ export class ArchiveClient {
     }
   }
 
-  async captureCurrent(entryId: string, signal?: AbortSignal) {
-    return parseHistoryCaptureResponse(await this.backend.archiveRequest(entryId, "current", {}, signal));
+  async captureCurrent(entryId: string, signal?: AbortSignal): Promise<ReturnType<typeof parseHistoryCaptureResponse>>;
+  async captureCurrent(entryId: string, signal: AbortSignal | undefined, compareRecordId: string): Promise<
+    ReturnType<typeof parseHistoryCaptureResponse> & { readonly catalog: ArchiveCatalog }
+  >;
+  async captureCurrent(entryId: string, signal?: AbortSignal, compareRecordId?: string) {
+    if (compareRecordId !== undefined && !/^[a-f0-9]{32}$/.test(compareRecordId)) throw new Error("invalid-history-id");
+    const value = await this.backend.archiveRequest(entryId, "current",
+      compareRecordId === undefined ? {} : { compare_record_id: compareRecordId }, signal);
+    const capture = parseHistoryCaptureResponse(value);
+    if (compareRecordId === undefined) return capture;
+    const payload: Unchecked<wire.HistoryCaptureResponse & { catalog: wire.HistoryManagement }> =
+      objectValue(value, "invalid-history-capture");
+    const catalog = parseArchiveCatalog(payload.catalog);
+    return { ...capture, catalog };
   }
 
   async mutate(entryId: string, request: ArchiveMutation, signal?: AbortSignal): Promise<ArchiveAcknowledgement> {
