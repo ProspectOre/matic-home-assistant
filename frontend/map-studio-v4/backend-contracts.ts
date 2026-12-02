@@ -400,6 +400,10 @@ export interface SavedPlan {
 export interface PlansCatalog {
   readonly entryId?: string;
   readonly floorToken?: string;
+  readonly cleaningDefaults: {
+    readonly cleaningMode: CleaningMode;
+    readonly coverageSetting: CoverageSetting;
+  };
   readonly rooms: readonly (Pick<MapRoom, "roomId" | "name"> & {
     readonly sharedCadence?: RoomCadencePolicy;
     readonly sharedCadenceProgress?: RoomCadenceProgress;

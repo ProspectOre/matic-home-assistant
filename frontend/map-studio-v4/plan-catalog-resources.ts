@@ -86,13 +86,17 @@ export class PlanCatalogResources {
         this.#store.dispatch({ type: "result", resources: { plans: resource("ready", plans) } });
         return plans;
       }
+      // Seed a fresh room selection on the first catalog read. Later refreshes
+      // must preserve settings the user has already chosen in the composer.
+      const initialDefaults = !state.resources.plans.value && !state.selection.roomIds.length
+        ? plans.cleaningDefaults : undefined;
       const planId = state.workflow === "plan"
         ? state.selection.planId : plans.selectedPlan || plans.plans[0]?.id || null;
       const plan = plans.plans.find((candidate) => candidate.id === planId);
       this.#store.dispatch({
         type: "transition",
         resources: { plans: resource("ready", plans) },
-        selection: { planId },
+        selection: { planId, ...initialDefaults },
         planDraft: plan ? draftForPlan(plan) : {
           ...this.#store.value.planDraft,
           id: null,

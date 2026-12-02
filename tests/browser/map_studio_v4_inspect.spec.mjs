@@ -12,7 +12,7 @@ const ROOMS = [
   { id: "room-a", name: "Kitchen", center: [30, 40], boundary: [[0, 0], [60, 0], [60, 80], [0, 80]] },
   { id: "room-b", name: "Office", center: [80, 40], boundary: [[60, 0], [100, 0], [100, 80], [60, 80]] },
 ];
-const PLANS = { rooms: ROOMS.map(({ id, name }) => ({ room_id: id, name })), plans: [], selected_plan: null };
+const PLANS = { cleaning_defaults: { cleaning_mode: "mop", coverage_setting: "quick" }, rooms: ROOMS.map(({ id, name }) => ({ room_id: id, name })), plans: [], selected_plan: null };
 const AREAS = {
   scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [], selected_area: null,
   zones: [{ kind: "no_go", outline: [[1.2, 0.3], [1.5, 0.3], [1.5, 0.6], [1.2, 0.6]], holes: [], room_ids: ["room-b"], area_ids: [] }],
@@ -87,7 +87,7 @@ for (const [name, service] of [["Clean", "clean_room_sequence"], ["Go to room", 
       data: window.__panelFixture.serviceCalls[0].data, previews: window.__panelFixture.roomPreviews,
     }));
     if (service === "clean_room_sequence") {
-      const rooms = [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard" }];
+      const rooms = [{ room: "room-a", cleaning_mode: "mop", coverage_setting: "quick" }];
       expect(previews).toHaveLength(1);
       expect(previews[0].rooms).toEqual(rooms);
       expect(data).toMatchObject({ rooms, use_room_schedule: true });

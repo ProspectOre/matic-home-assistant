@@ -549,6 +549,10 @@ class MaticPlansView(HomeAssistantView):
         catalog: PlansCatalog = {
             "entry_id": entry_id,
             "floor_token": floor.floor_token,
+            "cleaning_defaults": {
+                "cleaning_mode": runtime.cleaning_mode,
+                "coverage_setting": runtime.coverage_setting,
+            },
             "rooms": [_catalog_room(floor, room) for room in floor_plan.rooms],
             "plans": plans[:256],
             "selected_plan": selected_plan,

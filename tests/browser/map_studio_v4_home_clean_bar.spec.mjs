@@ -116,10 +116,10 @@ async function loadEffectHarness(page) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
 }
 
-const runCleanEverything = (page, { blocker = null, plansReady = false } = {}) => page.evaluate(async ({ blocker, plansReady }) => {
+const runCleanEverything = (page, { blocker = null, plansReady = false, defaults } = {}) => page.evaluate(async ({ blocker, plansReady, defaults }) => {
   const { EffectController, WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
   const ready = createGalleryState("ready");
-  const catalog = ready.resources.plans.value;
+  const catalog = { ...ready.resources.plans.value, cleaningDefaults: defaults ?? ready.resources.plans.value.cleaningDefaults };
   // Idle Home without pinned plans has not read the plan catalog.
   const initial = { ...ready, workflow: "none", homePins: { status: "ready", pins: [] },
     resources: { ...ready.resources, plans: plansReady ? ready.resources.plans : { ...ready.resources.plans, status: "idle", value: null } } };
@@ -150,14 +150,14 @@ const runCleanEverything = (page, { blocker = null, plansReady = false } = {}) =
     await effects.executeAction("clean-everything");
     return { roomIds: catalog.rooms.map((room) => room.roomId), previews, calls, notice: store.value.notice?.key ?? null };
   } finally { effects.dispose(); }
-}, { blocker, plansReady });
+}, { blocker, plansReady, defaults });
 
 test("Clean everything previews then cleans every room on the floor once", async ({ page }) => {
   await loadEffectHarness(page);
   for (const plansReady of [false, true]) {
     const { roomIds, previews, calls, notice } = await runCleanEverything(page, { plansReady });
     expect(roomIds.length).toBeGreaterThan(1);
-    // Each room takes the whole-clean setting, as a room added in Rooms does.
+    // Older catalogs decode to the panel’s established vacuum and standard defaults.
     const sent = roomIds.map((room) => ({ room, cleaning_mode: "vacuum", coverage_setting: "standard" }));
     expect(previews).toEqual([{ rooms: sent, override: false }]);
     expect(calls).toHaveLength(1);
@@ -166,6 +166,37 @@ test("Clean everything previews then cleans every room on the floor once", async
     expect(calls[0].data).toMatchObject({ return_to_base: true, use_room_schedule: true, override_room_schedule: false, preview_token: "b".repeat(64) });
     expect(notice).toBeNull();
   }
+});
+
+test("a fresh composer takes the robot defaults and a reopened selection keeps its edits", async ({ page }) => {
+  await loadEffectHarness(page);
+  const settings = await page.evaluate(async () => {
+    const { WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
+    const ready = createGalleryState("ready");
+    const plans = ready.resources.plans;
+    const defaults = { cleaningMode: "mop", coverageSetting: "heavy_duty" };
+    const store = new WorkspaceStore({ ...ready, resources: { ...ready.resources,
+      plans: { ...plans, value: { ...plans.value, cleaningDefaults: defaults } } } });
+    const read = () => [store.value.selection.cleaningMode, store.value.selection.coverageSetting];
+    store.dispatch({ type: "open-workflow", workflow: "rooms" });
+    const initial = read();
+    store.dispatch({ type: "toggle-room", roomId: plans.value.rooms[0].roomId });
+    store.dispatch({ type: "set-clean-settings", cleaningMode: "vacuum", coverageSetting: "quick" });
+    store.dispatch({ type: "open-workflow", workflow: "none" });
+    store.dispatch({ type: "open-workflow", workflow: "rooms" });
+    return { initial, reopened: read(), rooms: store.value.selection.roomIds.length };
+  });
+  expect(settings).toEqual({ initial: ["mop", "heavy_duty"], reopened: ["vacuum", "quick"], rooms: 1 });
+});
+
+test("Clean everything sends this robot's configured defaults to preview and execution", async ({ page }) => {
+  await loadEffectHarness(page);
+  const defaults = { cleaningMode: "mop", coverageSetting: "heavy_duty" };
+  const { roomIds, previews, calls } = await runCleanEverything(page, { defaults });
+  const rooms = roomIds.map((room) => ({ room, cleaning_mode: "mop", coverage_setting: "heavy_duty" }));
+  expect(previews).toEqual([{ rooms, override: false }]);
+  expect(calls).toHaveLength(1);
+  expect(calls[0].data.rooms).toEqual(rooms);
 });
 
 test("Clean everything that the preview refuses cleans nothing and says why once", async ({ page }) => {
@@ -190,7 +221,7 @@ test("Clean everything from the packaged panel with nothing pinned", async ({ pa
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service }) => service)))
     .toEqual(["clean_room_sequence"]);
   const [[preview], [clean]] = await page.evaluate(() => [window.__panelFixture.roomPreviews, window.__panelFixture.serviceCalls]);
-  const sent = rooms.map((room) => ({ room, cleaning_mode: "vacuum", coverage_setting: "standard" }));
+  const sent = rooms.map((room) => ({ room, ...WIRE.plans.cleaning_defaults }));
   expect(preview.rooms).toEqual(sent);
   expect(clean.data.rooms).toEqual(sent);
   expect(clean.data).toMatchObject({ return_to_base: true, use_room_schedule: true });

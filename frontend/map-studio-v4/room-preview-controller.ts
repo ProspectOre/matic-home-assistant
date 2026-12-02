@@ -249,13 +249,13 @@ export class RoomPreviewController {
     if (state.workflow !== "none" || !this.#helpers.canStartMotion(state) || state.dataMode !== "live" || state.floor.readOnly
       || !state.map.available || state.coherence !== "current" || !state.host.robotConnected
       || !state.resources.plans.value?.rooms.some((room) => room.roomId === roomId)) return;
-    await this.#cleanRooms([roomId], state.selection.roomSettings.find((room) => room.roomId === roomId));
+    await this.#cleanRooms([roomId]);
   }
 
   // The given rooms are previewed fresh and started only when the preview
   // admits them and nothing the capture names has changed. It never touches
   // the selection's preview, which belongs to Rooms.
-  async #cleanRooms(roomIds: readonly string[], roomSetting?: PlanRoom): Promise<void> {
+  async #cleanRooms(roomIds: readonly string[]): Promise<void> {
     const helpers = this.#helpers;
     const capture = (state: WorkspaceState): string | null => {
       const entry = state.resources.entry;
@@ -266,10 +266,12 @@ export class RoomPreviewController {
     };
     const identity = capture(this.#store.value);
     const entityId = this.#callbacks.projection()?.vacuumEntityId;
-    if (!identity || !entityId || roomIds.length === 0) return;
+    const catalog = this.#store.value.resources.plans.value;
+    if (!identity || !entityId || !catalog || roomIds.length === 0) return;
     const current = (): boolean => !this.#callbacks.disposed() && capture(this.#store.value) === identity;
-    // Unset, the service would fall back to vacuum and mop in every room.
-    const { cleaningMode, coverageSetting } = roomSetting ?? this.#store.value.selection;
+    // Home starts a fresh clean with this robot's defaults. The composer
+    // owns its own overrides, which can be retained while it is closed.
+    const { cleaningMode, coverageSetting } = catalog.cleaningDefaults;
     const rooms = roomIds.map((room) => ({ room, cleaning_mode: cleaningMode, coverage_setting: coverageSetting }));
     this.#manualPreviewPreflight = true;
     const controller = this.#requests.begin("clean-everything");
