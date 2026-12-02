@@ -1012,20 +1012,21 @@ const overlayAlpha = (gallery, x, y) => canvasOf(gallery).locator(".overlay-canv
 }, { x, y });
 
 test.describe("Area review", () => {
-  test("a new area is titled Name this area with Redraw paired to a reasoned Save area and no Delete", async ({ page }) => {
+  test("a new area can be cleaned without naming it and saved after naming", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-new" });
     const panel = panelOf(gallery);
-    await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Name this area");
-    await expect(panel).toContainText("Name the area and choose cleaning settings.");
+    await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Review area");
+    await expect(panel).toContainText("Name it only if you want to save it.");
     await expect(panel.getByRole("textbox", { name: "Area name" })).toBeVisible();
     await expect(panel.getByRole("combobox", { name: "Cleaning mode" })).toBeVisible();
     await expect(panel.getByRole("combobox", { name: "Vacuum coverage" })).toBeVisible();
     const bar = gallery.locator(".action-bar");
     await expect(bar).toHaveClass(/paired/);
-    await expect(bar.getByRole("button")).toHaveText(["Redraw", "Save area"]);
+    await expect(bar.getByRole("button")).toHaveText(["Redraw", "Save area", "Clean once"]);
     const save = bar.getByRole("button", { name: "Save area", exact: true });
     await expect(save).toHaveAttribute("aria-disabled", "true");
     await expect(save).toHaveAccessibleDescription("Can't save until you name the area.");
+    await expect(bar.getByRole("button", { name: "Clean once", exact: true })).toBeEnabled();
     await expect(panel.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
     // Redraw lives in the bar, not the body, while the bar is Stop-free.
     await expect(panel.locator(".workflow-body").getByRole("button", { name: "Redraw", exact: true })).toHaveCount(0);

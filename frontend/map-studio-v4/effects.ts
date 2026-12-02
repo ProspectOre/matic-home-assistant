@@ -1058,6 +1058,11 @@ export class EffectController {
         });
         return;
       }
+      case "clean-area-once": {
+        const preview = await this.#loadRoomPreview();
+        await preview?.cleanAreaOnce();
+        return;
+      }
       // Clean every floor room through Rooms' preflight if Home remains open.
       case "clean-everything": {
         const { generation, workflow } = this.#store.value;

@@ -7,7 +7,7 @@ import logging
 from collections.abc import (
     Mapping,
 )
-from typing import cast
+from typing import Any, cast
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -60,6 +60,9 @@ class CleaningPlanManager:
         self.history = PlanHistory(self.repository, self.catalog, self.control)
         self.recovery = PlanRecovery(self.repository, self.control, self.ledger)
         self.planning = ExecutionPlanner(self.catalog, self.cadence, self.repository)
+        # Reviewed one-time outlines live only for the active HA process. They
+        # are never part of the durable plan or area catalog.
+        self.transient_area_reviews: dict[str, Any] = {}
 
     async def async_load(self) -> None:
         """Load current room-native state and recover interrupted work."""

@@ -9,6 +9,7 @@ const BACKEND_REQUEST_OPERATIONS = [
   "queue",
   "areas",
   "areaSave",
+  "areaReview",
   "areaDelete",
   "runs",
   "photos",

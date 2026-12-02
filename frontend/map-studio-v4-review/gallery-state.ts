@@ -982,24 +982,26 @@ export const withGalleryRoomPreview = (state: WorkspaceState, overrides?: Galler
       : [];
   });
   const heldRoomIds = new Set(dailyLimitHeldRooms.map((room) => room.roomId));
+  const previewRooms = state.selection.roomIds.flatMap((roomId) => {
+    if (heldRoomIds.has(roomId)) return [];
+    const settings = state.selection.roomSettings.find((room) => room.roomId === roomId);
+    if (!settings) return [];
+    const effective = state.selection.useRoomSchedule ? applied.effective?.[roomId] : undefined;
+    return [{
+      roomId,
+      name: rooms.find((room) => room.roomId === roomId)?.name ?? roomId,
+      cleaningMode: effective?.cleaningMode ?? settings.cleaningMode,
+      coverageSetting: effective?.coverageSetting ?? settings.coverageSetting,
+      cadenceReasons: applied.reasons?.[roomId] ?? [],
+    }];
+  });
   const preview: ManualRoomSequencePreview = {
     entryId: state.selection.entryId,
     floorToken: "f".repeat(64),
     // A re-application without new overrides keeps its token.
     previewToken: overrides ? tokenFor(applied) : carriedToken,
-    rooms: state.selection.roomIds.flatMap((roomId) => {
-      if (heldRoomIds.has(roomId)) return [];
-      const settings = state.selection.roomSettings.find((room) => room.roomId === roomId);
-      if (!settings) return [];
-      const effective = state.selection.useRoomSchedule ? applied.effective?.[roomId] : undefined;
-      return [{
-        roomId,
-        name: rooms.find((room) => room.roomId === roomId)?.name ?? roomId,
-        cleaningMode: effective?.cleaningMode ?? settings.cleaningMode,
-        coverageSetting: effective?.coverageSetting ?? settings.coverageSetting,
-        cadenceReasons: applied.reasons?.[roomId] ?? [],
-      }];
-    }),
+    rooms: previewRooms,
+    entries: previewRooms,
     blocker: applied.blocker ?? null,
     ...(dailyLimitHeldRooms.length ? { dailyLimitHeldRooms } : {}),
   };
