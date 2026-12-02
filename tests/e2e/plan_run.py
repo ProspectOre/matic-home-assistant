@@ -135,10 +135,20 @@ class PlanRun:
         self.robot = robot
         self.finished: list[dict[str, Any]] = []
         self.docked: list[dict[str, Any]] = []
+        self.area_events: list[tuple[str, dict[str, Any]]] = []
         self.task: asyncio.Task[Any] | None = None
         self.error: BaseException | None = None
         self.run_id: str | None = None
         self.room_id: str | None = None
+        for event_name in ("area_started", "area_finished", "area_failed"):
+            self.hass.bus.async_listen(
+                f"{DOMAIN}_{event_name}",
+                callback(
+                    lambda event, name=event_name: self.area_events.append(
+                        (name, dict(event.data))
+                    )
+                ),
+            )
 
     async def start(self, *rooms: str | dict[str, str]) -> None:
         """Run ``clean_room_sequence``, Kitchen then Study unless rooms are given.
@@ -259,6 +269,74 @@ class PlanRun:
                 await self.poll()
         (finished,) = self.finished
         return finished
+
+    async def wait_for_area_result(self) -> tuple[str, dict[str, Any]]:
+        """Wait until Home Assistant verifies or rejects the active area."""
+        async with asyncio.timeout(30):
+            while True:
+                result = next(
+                    (
+                        (name, event)
+                        for name, event in self.area_events
+                        if name in {"area_finished", "area_failed"}
+                    ),
+                    None,
+                )
+                if result is not None:
+                    return result
+                await self.poll()
+
+    async def wait_for_area_accepted(self, area_id: str) -> None:
+        """Wait for public area history to confirm this run owns the start."""
+        async with asyncio.timeout(30):
+            while True:
+                failed = next(
+                    (
+                        event
+                        for name, event in self.area_events
+                        if name == "area_failed" and event.get("area_id") == area_id
+                    ),
+                    None,
+                )
+                if failed is not None:
+                    raise AssertionError(f"area failed before acceptance: {failed}")
+                started = next(
+                    (
+                        event
+                        for name, event in self.area_events
+                        if name == "area_started" and event.get("area_id") == area_id
+                    ),
+                    None,
+                )
+                history = self.hass.states.get(HISTORY)
+                plan_history = (
+                    history.attributes.get("plan_history", {})
+                    if history is not None
+                    else {}
+                )
+                rotation = (
+                    plan_history.get(started.get("plan_id"), {})
+                    if started is not None
+                    else {}
+                )
+                record = rotation.get("areas", {}).get(area_id, {})
+                if (
+                    started is not None
+                    and record.get("run_id") == started.get("run_id")
+                    and record.get("last_result") == "running"
+                ):
+                    return
+                await self.poll()
+
+    async def wait_for_docked(self) -> None:
+        """Wait for both the simulator and Home Assistant to report docked."""
+        async with asyncio.timeout(30):
+            while True:
+                vacuum = self.hass.states.get(VACUUM)
+                if self.robot.phase is Phase.DOCKED and vacuum is not None:
+                    if vacuum.state == "docked":
+                        return
+                await self.poll()
 
     def coverage_commands(self) -> list[bytes]:
         """User commands that started or updated coverage."""

@@ -228,14 +228,22 @@ async def _run_area_plan(plan: PlanRun, robot: SimulatedRobot) -> None:
     """Run the single-area managed plan and retain owned-session history."""
     plan.finished.clear()
     plan.docked.clear()
+    plan.area_events.clear()
     await plan.start_service("run_selected_plan", plan=AREA_PLAN)
     assert robot.session is not None
     assert robot.session.current_visit is not None
     assert robot.session.current_visit.custom_area
+    await plan.wait_for_area_accepted("entry_rug")
     robot.finish_room()
     robot.finish_session()
+    event_name, event = await plan.wait_for_area_result()
+    assert event_name == "area_finished", (
+        event_name,
+        event.get("reason_code"),
+        event.get("cause"),
+    )
     robot.arrive_at_dock()
-    await plan.poll()
+    await plan.wait_for_docked()
     assert plan.task is not None
     async with asyncio.timeout(30):
         while not plan.task.done() or not plan.finished:
@@ -248,6 +256,7 @@ async def _run_area_plan(plan: PlanRun, robot: SimulatedRobot) -> None:
         "completed",
         "all_rooms_verified",
         0,
+        "returning",
         "docked",
         rooms=0,
     )
@@ -277,20 +286,34 @@ async def _run_smart_stop_area_plan(plan: PlanRun, robot: SimulatedRobot) -> Non
     """Run the single-area plan used to qualify its migrated switch."""
     plan.finished.clear()
     plan.docked.clear()
+    plan.area_events.clear()
     await plan.start_service("run_selected_plan", plan=SMART_STOP_AREA_PLAN)
     assert robot.session is not None and robot.session.current_visit is not None
     assert robot.session.current_visit.custom_area
+    await plan.wait_for_area_accepted("entry_rug")
     robot.finish_room()
     robot.finish_session()
+    event_name, event = await plan.wait_for_area_result()
+    assert event_name == "area_finished", (
+        event_name,
+        event.get("reason_code"),
+        event.get("cause"),
+    )
     robot.arrive_at_dock()
-    await plan.poll()
+    await plan.wait_for_docked()
     assert plan.task is not None
     async with asyncio.timeout(30):
         while not plan.task.done() or not plan.finished:
             await plan.poll()
     plan.error = plan.task.exception()
     expect_finished(
-        plan.finished[-1], "completed", "all_rooms_verified", 0, "docked", rooms=0
+        plan.finished[-1],
+        "completed",
+        "all_rooms_verified",
+        0,
+        "returning",
+        "docked",
+        rooms=0,
     )
 
 
