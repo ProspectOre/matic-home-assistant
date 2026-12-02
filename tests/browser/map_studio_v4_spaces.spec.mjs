@@ -320,9 +320,9 @@ test("the robot switcher is a row of robot settings when there are two robots", 
   await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().selection.entryId)).toBe("synthetic-entry-two");
 });
 
-test("map diagnostics has one entry", async ({ page }) => {
+test("Map details has one entry", async ({ page }) => {
   const gallery = await stage(page, "steps=problem", { width: 1280, height: 800 });
-  const diagnostics = gallery.getByRole("button", { name: /Map diagnostics/ }).or(gallery.getByRole("menuitem", { name: /Map diagnostics/ }));
+  const diagnostics = gallery.getByRole("button", { name: /Map details/ }).or(gallery.getByRole("menuitem", { name: /Map details/ }));
   await expect(diagnostics).toHaveCount(0);
   await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   await expect(gallery.getByRole("menu")).toBeVisible();
@@ -334,6 +334,17 @@ test("map diagnostics has one entry", async ({ page }) => {
   await diagnostics.click();
   await expect(diagnostics).toHaveAttribute("aria-expanded", "true");
   await expect(gallery.getByRole("button", { name: "Copy summary", exact: true })).toBeVisible();
+});
+
+test("Maps & storage opens from administrator robot settings", async ({ page }) => {
+  const panel = await mountPanel(page);
+  const name = await page.evaluate(() => window.__spacesPanel.getWorkspaceSnapshot().robots[0].label);
+  await panel.getByRole("banner").getByRole("button", { name, exact: true }).click();
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
+  const row = panel.getByRole("button", { name: /^Maps & storage/ });
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(panel.getByRole("heading", { name: "Maps & storage", exact: true })).toBeVisible();
 });
 
 test("the Activity root reaches photos and saved maps", async ({ page }) => {

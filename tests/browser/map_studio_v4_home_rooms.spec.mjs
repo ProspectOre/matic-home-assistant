@@ -1711,6 +1711,14 @@ test.describe("cleaning history", () => {
     await expect(timeline.locator(".day")).toHaveCount(5);
     await expect(timeline.locator('[data-run="run-3"]').locator("xpath=ancestor::article")).toContainText("Stopped because the battery was low");
 
+    const day = timeline.getByLabel("Day");
+    await expect(day.locator("option")).toHaveCount(6);
+    await day.selectOption({ index: 1 });
+    await expect(timeline.locator(".day")).toHaveCount(1);
+    await expect(timeline.locator(".entry")).toHaveCountLessThan(6);
+    await day.selectOption("");
+    await expect(timeline.locator(".entry")).toHaveCount(6);
+
     await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
     await expect(timeline.locator(".entry")).toHaveCount(3);
     await timeline.getByLabel("Room").selectOption("Kitchen");
@@ -1750,6 +1758,31 @@ test.describe("cleaning history", () => {
     await patchState(gallery, { runThumbnails: {} });
     await expect(picture).toHaveCount(0);
     await expect(detail.getByRole("img")).toHaveCount(0);
+  });
+
+  test("a run detail scrubs its stored trail on the map", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "runs" });
+    const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+    const robot = timeline.locator('[data-run="robot-1"]');
+    const detail = robot.locator("xpath=ancestor::article");
+    await robot.click();
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const entry = state.resources.entry;
+      const mapSessionKey = entry?.mapSessionKey || "synthetic-session";
+      const runs = state.resources.runs.value;
+      element.replaceWorkspaceState({ ...state,
+        trail: { id: "robot-trail", mapSessionKey, segments: [[[1, 2, 1_700_000_000], [2, 3, 1_700_000_010], [3, 4, 1_700_000_020]]] },
+        resources: { ...state.resources,
+          entry: entry ? { ...entry, mapSessionKey } : entry,
+          runs: { ...state.resources.runs, value: { ...runs, runs: runs.runs.map((run) => run.id === "robot-1" ? { ...run, trail: "robot-trail" } : run) } },
+        },
+      });
+    });
+    const scrubber = detail.getByRole("slider", { name: "Clean trail" });
+    await expect(scrubber).toHaveAttribute("max", "2");
+    await scrubber.fill("0");
+    await expect(gallery.getByText("1 of 3", { exact: true })).toBeVisible();
   });
 
   test("an empty history, a failed read and a robot whose history can't be read each say so", async ({ page }) => {
