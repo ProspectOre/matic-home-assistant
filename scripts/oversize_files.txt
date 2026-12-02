@@ -3,7 +3,6 @@ custom_components/matic_robot/config_flow.py 1607
 custom_components/matic_robot/managed_observation.py 1036
 custom_components/matic_robot/plan_ledger.py 1653
 custom_components/matic_robot/slam_map_store.py 1296
-frontend/map-studio-v4/effects.ts 1190
 frontend/map-studio-v4/shell.ts 1728
 frontend/map-studio-v4/state.ts 1293
 tests/browser/map_studio_v4.spec.mjs 10975
