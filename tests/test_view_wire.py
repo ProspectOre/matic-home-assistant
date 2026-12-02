@@ -46,6 +46,7 @@ from custom_components.matic_robot.wifi_survey import (
     WifiSurveyStore,
     survey_frame,
 )
+from tests.scene_view_fixtures import _entry, _hass, _json_request, _request, _runtime
 from tests.test_daily_room_limit import (
     ROOM_ID,
     _daily_limit_request,
@@ -53,7 +54,6 @@ from tests.test_daily_room_limit import (
     _floor,
 )
 from tests.test_slam_history import _scene
-from tests.test_slam_scene import _entry, _hass, _json_request, _request, _runtime
 
 STUDY = Room(
     "room-2",

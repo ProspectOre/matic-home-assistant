@@ -14,7 +14,7 @@ from custom_components.matic_robot.workspace_socket import (
     WorkspaceSocket,
     websocket_subscribe,
 )
-from tests.test_slam_scene import _browser_session_key, _fresh_pose, _runtime
+from tests.scene_view_fixtures import _browser_session_key, _fresh_pose, _runtime
 from tests.test_workspace_socket import _connection, _Hass, _LifecycleEntry
 
 

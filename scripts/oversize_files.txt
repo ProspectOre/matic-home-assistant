@@ -1,4 +1,3 @@
-custom_components/matic_robot/area_binding_geometry.py 1629
 custom_components/matic_robot/plan_ledger.py 1653
 frontend/map-studio-v4/effects.ts 1190
 tests/browser/map_studio_v4_deferred_assets.spec.mjs 1038
@@ -23,7 +22,6 @@ tests/test_plan_entries.py 1055
 tests/test_restart.py 1454
 tests/test_session_ownership.py 2281
 tests/test_slam_history_edges.py 1020
-tests/test_slam_scene.py 3032
 tests/test_stop_return.py 1455
 tests/test_vacuum.py 1377
 tests/test_workspace_socket.py 1262

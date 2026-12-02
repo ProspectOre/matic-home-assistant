@@ -20,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from . import area_binding_comparison as comparison
 from . import area_binding_geometry as geometry
 from . import area_binding_legacy as legacy
 from .area_binding_formats import (
@@ -55,7 +56,7 @@ def binding_for_area(
         "version": MAP_BINDING_VERSION,
         **geometry.floor_identity(floor_plan),
     }
-    if len(segments) <= geometry.MAX_LOCAL_SEGMENT_MATCH_SEGMENTS:
+    if len(segments) <= comparison.MAX_LOCAL_SEGMENT_MATCH_SEGMENTS:
         binding["local"] = {
             "occupancy": list(occupancy),
             "segments_mm": [list(segment) for segment in segments],
@@ -87,7 +88,7 @@ def _frame(
     room_geometry: RoomGeometryIndex,
 ) -> dict[str, Any]:
     return {
-        "shape_sha256": geometry.area_shape_fingerprint(shape),
+        "shape_sha256": comparison.area_shape_fingerprint(shape),
         "floor_sha256": geometry.translation_invariant_geometry_fingerprint(floor_plan),
         "rooms": geometry.translation_room_anchors(
             floor_plan, circles, room_geometry=room_geometry
@@ -304,7 +305,7 @@ def _neighbourhood_status(
         )
     except KeyError, OverflowError, TypeError, ValueError:
         return AreaBindingStatus.INVALID
-    if frame["shape_sha256"] != geometry.area_shape_fingerprint(shape):
+    if frame["shape_sha256"] != comparison.area_shape_fingerprint(shape):
         return AreaBindingStatus.INVALID
     if not geometry_changed:
         return AreaBindingStatus.CURRENT if local_matches else AreaBindingStatus.INVALID
@@ -313,7 +314,7 @@ def _neighbourhood_status(
     try:
         failed_room_keys: set[str] = set()
         associations_valid: list[bool] = []
-        frames_match = geometry.saved_room_frames_match(
+        frames_match = comparison.saved_room_frames_match(
             rooms,
             circles,
             floor_plan,
@@ -343,7 +344,7 @@ def _neighbourhood_status(
             else:
                 # Changed local walls cannot say which room moved, so every
                 # room needs strong proof.
-                proven = geometry.saved_room_frames_have_strong_witnesses(
+                proven = comparison.saved_room_frames_have_strong_witnesses(
                     rooms, circles, floor_plan, room_geometry
                 )
             if not proven:
@@ -377,7 +378,7 @@ def _walls_status(
         )
     except KeyError, OverflowError, TypeError, ValueError:
         return AreaBindingStatus.INVALID
-    if frame["shape_sha256"] != geometry.area_shape_fingerprint(shape):
+    if frame["shape_sha256"] != comparison.area_shape_fingerprint(shape):
         return AreaBindingStatus.INVALID
     all_frames_strongly_proven = False
     if geometry_changed:
@@ -412,7 +413,7 @@ def _walls_status(
             return AreaBindingStatus.GEOMETRY_CHANGED
         return AreaBindingStatus.CURRENT
     try:
-        if geometry.walls_match(
+        if comparison.walls_match(
             saved_occupancy,
             saved_segments,
             shape,
@@ -434,7 +435,7 @@ def _walls_status(
         return AreaBindingStatus.INVALID
     try:
         if (
-            geometry.saved_room_frames_have_strong_witnesses(
+            comparison.saved_room_frames_have_strong_witnesses(
                 frame["rooms"], circles, floor_plan, room_geometry
             )
             and not translated()
@@ -465,8 +466,8 @@ def _room_frames_status(
         )
     except GeometryTooComplex, OverflowError, TypeError, ValueError:
         return AreaBindingStatus.INVALID
-    current = geometry.rooms_by_key(current_rooms)
-    saved = geometry.rooms_by_key(rooms)
+    current = comparison.rooms_by_key(current_rooms)
+    saved = comparison.rooms_by_key(rooms)
     if current is None or saved is None or set(saved) != set(current):
         return AreaBindingStatus.GEOMETRY_CHANGED
     needing_witnesses = []

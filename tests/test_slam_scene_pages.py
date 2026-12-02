@@ -40,10 +40,10 @@ from custom_components.matic_robot.slam_scene import (
 )
 from custom_components.matic_robot.slam_view_data import catalog_entry_projection
 from custom_components.matic_robot.workspace_socket import WorkspaceSocket
+from tests.scene_view_fixtures import _entry, _hass, _request, _runtime
 from tests.slam_textured_map import textured_map, textured_photo_entry
 from tests.test_map_off_loop import _plan
 from tests.test_slam_map import synthetic_slam_entry
-from tests.test_slam_scene import _entry, _hass, _request, _runtime
 
 # sha256 of the scene and of the saved-map scene that release/0.6 at 6a964dbe
 # encoded from these seeded maps with ``_plan()``, before pages existed.

@@ -30,7 +30,7 @@ from custom_components.matic_robot.workspace_socket import (
     websocket_subscribe,
 )
 from tests import runtime_fakes
-from tests.test_slam_scene import _runtime as _scene_runtime
+from tests.scene_view_fixtures import _runtime as _scene_runtime
 from tests.test_workspace_socket import _connection, _entry, _Hass, _LifecycleEntry
 
 _FIXTURE = Path(__file__).parent / "fixtures" / "workspace_snapshot_v1.json"

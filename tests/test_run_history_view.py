@@ -24,7 +24,7 @@ from custom_components.matic_robot.run_history import LIVE_TRAIL_ID, RunTrails
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
 from custom_components.matic_robot.slam_view_data import observe_trail
 from tests.plans.fakes import memory_manager
-from tests.test_slam_scene import (
+from tests.scene_view_fixtures import (
     _browser_session_key,
     _entry,
     _hass,

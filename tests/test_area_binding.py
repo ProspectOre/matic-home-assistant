@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
+import custom_components.matic_robot.area_binding_comparison as abcmp
 import custom_components.matic_robot.area_binding_geometry as abg
 from custom_components.matic_robot.area_binding import (
     AreaBindingStatus,
@@ -17,6 +18,14 @@ from custom_components.matic_robot.area_binding import (
     binding_for_area,
     valid_binding,
 )
+from custom_components.matic_robot.area_binding_comparison import (
+    _add_flow_edge,
+    _local_segment_correspondence,
+    _minimum_cost_maximum_flow,
+    _occupancy_changes_are_explained,
+    _segment_context,
+    _wall_pair_explains_probe,
+)
 from custom_components.matic_robot.area_binding_formats import (
     AREA_SCHEMA_VERSION,
     MAP_BINDING_VERSION,
@@ -24,16 +33,10 @@ from custom_components.matic_robot.area_binding_formats import (
 )
 from custom_components.matic_robot.area_binding_geometry import (
     NeighbourhoodWorkExhausted,
-    _add_flow_edge,
-    _local_segment_correspondence,
-    _minimum_cost_maximum_flow,
-    _occupancy_changes_are_explained,
-    _point_near_segment,
-    _segment_context,
     _smallest_rotation,
-    _wall_pair_explains_probe,
     floor_plan_geometry_fingerprint,
     neighbourhood_fingerprint,
+    point_near_segment,
     translation_invariant_geometry_fingerprint,
 )
 from custom_components.matic_robot.area_geometry import (
@@ -185,7 +188,7 @@ def test_frameless_bindings_fail_closed_on_partition_and_geometry_churn(
 ) -> None:
     floor_plan = _floor_plan()
     circles = [{"x": 0.5, "y": 0.5, "radius": 0.2}]
-    monkeypatch.setattr(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1)
+    monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1)
     if kind == "v4":
         binding = legacy_bindings.v4(floor_plan, circles)
     else:
@@ -223,7 +226,7 @@ def test_bounded_binding_accepts_exactly_anchored_remote_refinement(
         {"x": 1.0, "y": 0.3, "radius": 0.2},
         {"x": 19.0, "y": 0.3, "radius": 0.2},
     ]
-    monkeypatch.setattr(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1)
+    monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1)
     area = _scoped_area(floor_plan, circles)
     assert _kind(area["map_binding"]) == "neighbourhood"
 
@@ -292,7 +295,7 @@ def test_area_binding_rejects_excess_local_segments() -> None:
     )
 
     with (
-        patch.object(abg, "_MAX_STORED_LOCAL_SEGMENTS", 1),
+        patch.object(abg, "MAX_STORED_LOCAL_SEGMENTS", 1),
         pytest.raises(ValueError, match="too many local floor-plan segments"),
     ):
         binding_for_area(floor_plan, [{"x": 0.2, "y": 0.2, "radius": 0.1}])
@@ -317,7 +320,7 @@ def test_dense_walls_binding_remains_reviewable_after_map_drift() -> None:
         (_room("dense", "Dense", boundary),),
     )
     circles = [{"x": 5.0, "y": 4.4, "radius": 0.1}]
-    with patch.object(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 4096):
+    with patch.object(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 4096):
         area = _scoped_area(floor_plan, circles)
 
     assert len(area["map_binding"]["local"]["segments_mm"]) > 256
@@ -332,13 +335,13 @@ def test_dense_walls_binding_remains_reviewable_after_map_drift() -> None:
         raise GeometryTooComplex("synthetic segment count exceeds matcher cap")
 
     with patch.object(
-        abg,
+        abcmp,
         "_local_segment_correspondence",
         side_effect=over_match_budget,
     ):
         assert area_binding_status(area, changed) is AreaBindingStatus.GEOMETRY_CHANGED
     with patch.object(
-        abg,
+        abcmp,
         "_local_segment_correspondence",
         side_effect=over_match_budget,
     ):
@@ -364,13 +367,13 @@ def test_matcher_work_exhaustion_keeps_valid_drift_reviewable() -> None:
         raise GeometryTooComplex("synthetic matcher work budget exhausted")
 
     with patch.object(
-        abg,
+        abcmp,
         "_local_segment_correspondence",
         side_effect=exhaust_match_work,
     ):
         assert area_binding_status(area, changed) is AreaBindingStatus.GEOMETRY_CHANGED
     with patch.object(
-        abg,
+        abcmp,
         "_local_segment_correspondence",
         side_effect=exhaust_match_work,
     ):
@@ -447,7 +450,7 @@ def test_hash_fingerprint_exhaustion_keeps_saved_center_tolerance() -> None:
         ),
     )
     circles = [{"x": 1.995, "y": 1.0, "radius": 0.1}]
-    with patch.object(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 0):
+    with patch.object(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 0):
         area = _scoped_area(floor_plan, circles)
     assert _kind(area["map_binding"]) == "neighbourhood"
     changed = replace(
@@ -508,12 +511,12 @@ def test_local_segment_correspondence_enforces_work_limits() -> None:
     shape = ((500, 0, 100),)
 
     with (
-        patch.object(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1),
+        patch.object(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1),
         pytest.raises(GeometryTooComplex),
     ):
         _local_segment_correspondence(segments, segments, shape)
     with (
-        patch.object(abg, "_MAX_LOCAL_SEGMENT_MATCH_WORK", 1),
+        patch.object(abcmp, "MAX_LOCAL_SEGMENT_MATCH_WORK", 1),
         pytest.raises(GeometryTooComplex),
     ):
         _local_segment_correspondence(segments[:1], segments[:1], shape)
@@ -525,8 +528,8 @@ def test_local_segment_matching_caps_duplicate_index_reference_visits() -> None:
     current = ((0, 0, 100, 0),)
 
     with (
-        patch.object(abg, "_MAX_LOCAL_SEGMENT_MATCH_WORK", 25),
-        patch.object(abg, "_segment_context", return_value=context),
+        patch.object(abcmp, "MAX_LOCAL_SEGMENT_MATCH_WORK", 25),
+        patch.object(abcmp, "_segment_context", return_value=context),
         pytest.raises(GeometryTooComplex),
     ):
         _local_segment_correspondence(saved, current, ((50, 0, 1),))
@@ -538,8 +541,8 @@ def test_local_segment_matching_reference_budget_is_scan_wide() -> None:
     current = ((0, 0, 100, 0),)
 
     with (
-        patch.object(abg, "_segment_context", return_value=context),
-        patch.object(abg, "_MAX_LOCAL_SEGMENT_MATCH_WORK", 25),
+        patch.object(abcmp, "_segment_context", return_value=context),
+        patch.object(abcmp, "MAX_LOCAL_SEGMENT_MATCH_WORK", 25),
         pytest.raises(GeometryTooComplex),
     ):
         _local_segment_correspondence(saved, current, ((50, 0, 1),))
@@ -690,7 +693,7 @@ def test_saved_room_frame_match_rejects_inconsistent_evidence() -> None:
         floor_plan, circles, room_geometry=room_geometry
     )
     assert anchors
-    match = abg.saved_room_frames_match
+    match = abcmp.saved_room_frames_match
 
     assert not match([anchors[0], anchors[0]], circles, floor_plan, room_geometry)
     assert not match(
@@ -713,16 +716,16 @@ def test_saved_room_frame_match_rejects_inconsistent_evidence() -> None:
     assert associations_valid == [False]
 
     with patch.object(
-        abg,
+        abcmp,
         "translation_room_anchors",
         return_value=[anchors[0], anchors[0]],
     ):
         assert not match(anchors, circles, floor_plan, room_geometry)
-    with patch.object(abg, "translation_room_anchors", return_value=[]):
+    with patch.object(abcmp, "translation_room_anchors", return_value=[]):
         assert not match(anchors, circles, floor_plan, room_geometry)
     with (
-        patch.object(abg, "translation_room_anchors", return_value=anchors),
-        patch.object(abg, "room_frame_matches", return_value=False),
+        patch.object(abcmp, "translation_room_anchors", return_value=anchors),
+        patch.object(abcmp, "room_frame_matches", return_value=False),
     ):
         assert not match(anchors, circles, floor_plan, room_geometry)
 
@@ -730,7 +733,7 @@ def test_saved_room_frame_match_rejects_inconsistent_evidence() -> None:
 def test_anchored_hash_binding_fails_closed_without_frame_proof() -> None:
     floor_plan = _floor_plan()
     circles = [{"x": 1.0, "y": 0.75, "radius": 0.2}]
-    with patch.object(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1):
+    with patch.object(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1):
         binding = binding_for_area(floor_plan, circles)
     assert _kind(binding) == "neighbourhood"
     area = {
@@ -757,7 +760,7 @@ def test_anchored_hash_binding_fails_closed_without_frame_proof() -> None:
             "neighbourhood_fingerprint",
             return_value=local_hash,
         ),
-        patch.object(abg, "saved_room_frames_match", return_value=False),
+        patch.object(abcmp, "saved_room_frames_match", return_value=False),
     ):
         assert area_binding_status(area, changed) is AreaBindingStatus.GEOMETRY_CHANGED
 
@@ -767,7 +770,7 @@ def test_anchored_hash_binding_fails_closed_without_frame_proof() -> None:
             "neighbourhood_fingerprint",
             return_value=local_hash,
         ),
-        patch.object(abg, "saved_room_frames_match", return_value=True),
+        patch.object(abcmp, "saved_room_frames_match", return_value=True),
         patch.object(
             abg,
             "translation_invariant_geometry_fingerprint",
@@ -783,7 +786,7 @@ def test_anchored_hash_binding_fails_closed_without_frame_proof() -> None:
             return_value=local_hash,
         ),
         patch.object(
-            abg,
+            abcmp,
             "saved_room_frames_match",
             side_effect=GeometryTooComplex("frame evidence budget exhausted"),
         ),
@@ -795,7 +798,7 @@ def test_incomplete_room_anchors_fall_back_to_bounded_hash_binding() -> None:
     floor_plan = _floor_plan()
     circles = [{"x": 1.0, "y": 0.75, "radius": 0.2}]
     with (
-        patch.object(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1),
+        patch.object(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1),
         patch.object(abg, "translation_room_anchors", return_value=[]),
     ):
         binding = binding_for_area(floor_plan, circles)
@@ -856,7 +859,7 @@ def test_dense_area_hash_keeps_separated_circle_union_scope(monkeypatch) -> None
         {"x": 1.0, "y": 0.3, "radius": 0.2},
         {"x": 19.0, "y": 0.3, "radius": 0.2},
     ]
-    monkeypatch.setattr(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1)
+    monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 1)
     binding = binding_for_area(base, circles)
     assert _kind(binding) == "neighbourhood"
 
@@ -896,7 +899,7 @@ def test_dense_hash_verification_accepts_saved_center_boundary_tolerance(
         (_room("main", "Main", ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))),),
     )
     circles = [{"x": 0.005, "y": 5.0, "radius": 0.2}]
-    monkeypatch.setattr(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1)
+    monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1)
     binding = binding_for_area(floor_plan, circles)
     boundary_moved_inward = replace(
         floor_plan,
@@ -924,7 +927,7 @@ def _area(floor_plan: FloorPlan | None = None) -> dict[str, Any]:
     """An area whose binding has no room frames, so any map change needs review."""
     circles = [{"x": 0.5, "y": 0.5, "radius": 0.1}]
     with (
-        patch.object(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1),
+        patch.object(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", -1),
         patch.object(abg, "translation_room_anchors", return_value=[]),
     ):
         binding = binding_for_area(floor_plan or _floor_plan(), circles)
@@ -1556,7 +1559,7 @@ def test_occupancy_explanation_skips_unchanged_neighborhoods() -> None:
 
 
 def test_point_near_degenerate_segment() -> None:
-    assert _point_near_segment((1.0, 1.0), (0, 0, 0, 0))
+    assert point_near_segment((1.0, 1.0), (0, 0, 0, 0))
 
 
 def test_wall_pair_probe_explanation_rejects_incompatible_and_degenerate() -> None:
@@ -1879,8 +1882,8 @@ def test_local_segment_correspondence_charges_candidate_generation() -> None:
     context = (frozenset({0}), frozenset({0}), (), frozenset({(1, 1)}))
 
     with (
-        patch.object(abg, "_segment_context", return_value=context),
-        patch.object(abg, "_local_segment_contexts_match") as match,
+        patch.object(abcmp, "_segment_context", return_value=context),
+        patch.object(abcmp, "_local_segment_contexts_match") as match,
         pytest.raises(GeometryTooComplex),
     ):
         _local_segment_correspondence(
@@ -1905,7 +1908,7 @@ def test_segment_context_stops_before_materializing_excessive_cells() -> None:
         remaining -= work
 
     with pytest.raises(GeometryTooComplex):
-        abg._segment_context(
+        abcmp._segment_context(
             (0, 0, 10_000_000, 0), ((5_000_000, 0, 5_000_000),), charge_work=charge
         )
 
@@ -1922,7 +1925,7 @@ def test_local_segment_correspondence_caps_segment_count() -> None:
 def test_local_segment_correspondence_caps_compatible_pairs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(abg, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 20_000)
+    monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_SEGMENTS", 20_000)
     segments = tuple((index * 1_000, 0, index * 1_000, 1) for index in range(16_385))
 
     with pytest.raises(GeometryTooComplex):
@@ -1932,7 +1935,7 @@ def test_local_segment_correspondence_caps_compatible_pairs(
 def test_local_segment_correspondence_caps_fallback_work(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(abg, "_MAX_LOCAL_SEGMENT_MATCH_WORK", 2)
+    monkeypatch.setattr(abcmp, "MAX_LOCAL_SEGMENT_MATCH_WORK", 2)
 
     with pytest.raises(GeometryTooComplex):
         _local_segment_correspondence(
@@ -1957,7 +1960,7 @@ def test_area_binding_fails_closed_when_segment_matching_exhausts_budget() -> No
     local["occupancy"] = [0] * len(local["occupancy"])
 
     with patch.object(
-        abg,
+        abcmp,
         "_local_segment_correspondence",
         side_effect=GeometryTooComplex("test budget exhausted"),
     ):
@@ -1983,7 +1986,7 @@ def test_changed_map_remains_reviewable_when_segment_matching_exhausts_budget() 
     local["occupancy"] = [0] * len(local["occupancy"])
 
     with patch.object(
-        abg,
+        abcmp,
         "_local_segment_correspondence",
         side_effect=GeometryTooComplex("test budget exhausted"),
     ):
@@ -1997,9 +2000,9 @@ def test_local_segment_matching_restricts_spatial_candidates() -> None:
     )
 
     with patch.object(
-        abg,
+        abcmp,
         "_local_segment_contexts_match",
-        wraps=abg._local_segment_contexts_match,
+        wraps=abcmp._local_segment_contexts_match,
     ) as matches:
         assert _local_segment_correspondence(segments, segments, shape) is not None
 
@@ -2013,9 +2016,9 @@ def test_local_segment_matching_indexes_overlapping_neighborhoods() -> None:
     )
 
     with patch.object(
-        abg,
+        abcmp,
         "_local_segment_contexts_match",
-        wraps=abg._local_segment_contexts_match,
+        wraps=abcmp._local_segment_contexts_match,
     ) as matches:
         assert _local_segment_correspondence(segments, segments, shape) is not None
 
@@ -2029,9 +2032,9 @@ def test_occupancy_explanation_caps_overlapping_neighborhood_work() -> None:
     current = tuple((-2500, center, 2500, center) for center in range(-2550, 2551, 20))
 
     with patch.object(
-        abg,
+        abcmp,
         "_wall_pair_explains_probe",
-        wraps=abg._wall_pair_explains_probe,
+        wraps=abcmp._wall_pair_explains_probe,
     ) as explains:
         with pytest.raises(GeometryTooComplex):
             _occupancy_changes_are_explained(
@@ -2062,9 +2065,9 @@ def test_occupancy_explanation_indexes_correspondence_by_probe() -> None:
     matches = tuple((index, index) for index in range(len(shape)))
 
     with patch.object(
-        abg,
+        abcmp,
         "_wall_pair_explains_probe",
-        wraps=abg._wall_pair_explains_probe,
+        wraps=abcmp._wall_pair_explains_probe,
     ) as explains:
         assert _occupancy_changes_are_explained(
             (0,) * len(shape),
@@ -2100,7 +2103,7 @@ def test_occupancy_explanation_rejects_incomplete_segment_correspondence() -> No
     circles = ({"x": 0.0, "y": 0.0, "radius": 0.1},)
     segments = ((345, -100, 345, 100),)
 
-    with patch.object(abg, "_local_segment_correspondence", return_value=None):
+    with patch.object(abcmp, "_local_segment_correspondence", return_value=None):
         assert not _occupancy_changes_are_explained(
             (0,), (4,), segments, segments, shape, circles
         )
@@ -2134,7 +2137,7 @@ def test_local_segment_geometry_matching_edge_cases(
     expected: bool,
 ) -> None:
     assert (
-        abg._local_segment_contexts_match(
+        abcmp._local_segment_contexts_match(
             saved,
             _segment_context(saved, shape),
             current,

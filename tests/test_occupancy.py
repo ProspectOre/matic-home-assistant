@@ -35,16 +35,16 @@ from custom_components.matic_robot.service_schemas import (
     SAVED_PLAN_SERVICE_SCHEMA,
 )
 from tests.plans.fakes import memory_manager
+from tests.scene_view_fixtures import _entry as _scene_entry
+from tests.scene_view_fixtures import _hass as _scene_hass
+from tests.scene_view_fixtures import _request as _scene_request
+from tests.scene_view_fixtures import _runtime as _scene_runtime
 from tests.service_fakes import (
     area_floor_plan,
     registered_handler,
     registered_services,
 )
 from tests.session_fakes import FakeRobot, robot_client, robot_port
-from tests.test_slam_scene import _entry as _scene_entry
-from tests.test_slam_scene import _hass as _scene_hass
-from tests.test_slam_scene import _request as _scene_request
-from tests.test_slam_scene import _runtime as _scene_runtime
 
 KITCHEN = CleaningRoom("room-kitchen", "Kitchen", "vacuum", "standard")
 STUDY = CleaningRoom("room-study", "Study", "vacuum", "quick")

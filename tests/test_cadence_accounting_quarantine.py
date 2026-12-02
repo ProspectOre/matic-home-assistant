@@ -15,9 +15,9 @@ from custom_components.matic_robot.plan_model import (
 )
 from custom_components.matic_robot.plan_views import MaticPlansView
 from tests.plans.fakes import memory_manager
+from tests.scene_view_fixtures import _entry, _hass, _request, _runtime
 from tests.test_cadence_manager import _floor
 from tests.test_completion_ledger import _snapshot
-from tests.test_slam_scene import _entry, _hass, _request, _runtime
 
 
 async def _configured(hass, count=1):
