@@ -271,6 +271,22 @@ class SlamHistoryStore:
         """Return immutable snapshot metadata and compressed payload references."""
         return tuple(self._snapshots)
 
+    async def async_retained_snapshot(
+        self, snapshot_id: str, mission_token: str
+    ) -> _history_format.SlamHistorySnapshot | None:
+        """Wait for any pending save or rollback before returning a capture receipt."""
+        async with self._mutation_lock:
+            return next(
+                (
+                    snapshot
+                    for snapshot in self._snapshots
+                    if snapshot.snapshot_id == snapshot_id
+                    and snapshot.mission_token == mission_token
+                    and snapshot.retention != "trash"
+                ),
+                None,
+            )
+
     @property
     def generation(self) -> int:
         return self._generation

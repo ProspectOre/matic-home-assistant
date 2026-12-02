@@ -28,7 +28,7 @@ interface RoomFootprint {
 
 const rasterRoom = (
   room: SceneModel["metadata"]["rooms"][number],
-  origin: readonly [number, number],
+  metadata: SceneModel["metadata"],
   charge: (cells: number) => boolean,
 ): RoomFootprint | null => {
   if (!room.id || !Array.isArray(room.boundary) || room.boundary.length < 3
@@ -43,6 +43,11 @@ const rasterRoom = (
   const top = Math.floor(minY);
   const right = Math.ceil(maxX);
   const bottom = Math.ceil(maxY);
+  const origin = metadata.origin;
+  if (!origin.every(Number.isSafeInteger) || left < 0 || top < 0
+    || right > metadata.span[0] || bottom > metadata.span[1]
+    || left + origin[0] < -COORDINATE_OFFSET || right + origin[0] > COORDINATE_OFFSET
+    || top + origin[1] < -COORDINATE_OFFSET || bottom + origin[1] > COORDINATE_OFFSET) return null;
   const width = Math.max(0, right - left);
   const height = Math.max(0, bottom - top);
   const area = width * height;
@@ -65,7 +70,6 @@ const rasterRoom = (
       for (let x = start; x < end; x += 1) {
         const worldX = x + origin[0];
         const worldY = y + origin[1];
-        if (Math.abs(worldX) > COORDINATE_OFFSET || Math.abs(worldY) > COORDINATE_OFFSET) return null;
         cells.add((worldY + COORDINATE_OFFSET) * COORDINATE_STRIDE + worldX + COORDINATE_OFFSET);
       }
     }
@@ -84,6 +88,14 @@ const coverageObserves = (
   const y = worldY - coverage.originCells[1];
   if (x < 0 || y < 0 || x >= coverage.spanCells[0] || y >= coverage.spanCells[1]) return false;
   return bit(mask, y * coverage.spanCells[0] + x);
+};
+
+const unknownComparison = (first: SceneModel, second: SceneModel): RoomComparison => {
+  const rooms = new Map<string, RoomChange>();
+  for (const { id, name, identityVerified } of [...first.metadata.rooms, ...second.metadata.rooms]) {
+    if (identityVerified) rooms.set(id, { id, name, status: "unknown" });
+  }
+  return { status: "unknown", rooms: [...rooms.values()].sort((left, right) => left.id.localeCompare(right.id)) };
 };
 
 /**
@@ -115,6 +127,9 @@ export const compareRooms = (
     && b.spanCells[1] === second.metadata.span[1]
     && firstMask.byteLength === Math.ceil(a.spanCells[0] * a.spanCells[1] / 8)
     && secondMask.byteLength === Math.ceil(b.spanCells[0] * b.spanCells[1] / 8);
+  if (!compatible || !first.metadata.roomIdentityAvailable || !second.metadata.roomIdentityAvailable) {
+    return unknownComparison(first, second);
+  }
   let work = 0;
   const charge = (count: number): boolean => {
     work += count;
@@ -122,38 +137,44 @@ export const compareRooms = (
   };
   const oldRooms = new Map<string, RoomFootprint>();
   const newRooms = new Map<string, RoomFootprint>();
-  let malformed = !first.metadata.roomIdentityAvailable || !second.metadata.roomIdentityAvailable;
   for (const room of first.metadata.rooms) {
-    const footprint = rasterRoom(room, first.metadata.origin, charge);
-    if (!footprint || oldRooms.has(room.id)) malformed = true;
-    else oldRooms.set(room.id, footprint);
+    const footprint = rasterRoom(room, first.metadata, charge);
+    if (!footprint || oldRooms.has(room.id)) return unknownComparison(first, second);
+    oldRooms.set(room.id, footprint);
   }
   for (const room of second.metadata.rooms) {
-    const footprint = rasterRoom(room, second.metadata.origin, charge);
-    if (!footprint || newRooms.has(room.id)) malformed = true;
-    else newRooms.set(room.id, footprint);
+    const footprint = rasterRoom(room, second.metadata, charge);
+    if (!footprint || newRooms.has(room.id)) return unknownComparison(first, second);
+    newRooms.set(room.id, footprint);
   }
+  const observed = (footprint: RoomFootprint | undefined): boolean => {
+    if (footprint) {
+      for (const cell of footprint.cells) {
+        if (!coverageObserves(cell, a, firstMask) || !coverageObserves(cell, b, secondMask)) return false;
+      }
+    }
+    return true;
+  };
   const rows: RoomChange[] = [];
   for (const id of [...new Set([...oldRooms.keys(), ...newRooms.keys()])].sort()) {
     const oldRoom = oldRooms.get(id);
     const newRoom = newRooms.get(id);
     const room = newRoom ?? oldRoom!;
     let status: RoomChangeStatus = "unknown";
-    if (compatible && !malformed && a && b && firstMask && secondMask) {
-      const cells = new Set([...(oldRoom?.cells ?? []), ...(newRoom?.cells ?? [])]);
-      const observedInBoth = [...cells].every((cell) =>
-        coverageObserves(cell, a, firstMask) && coverageObserves(cell, b, secondMask));
-      if (observedInBoth) {
-        if (!oldRoom) status = "added";
-        else if (!newRoom) status = "removed";
-        else status = sameCells(oldRoom.cells, newRoom.cells) ? "unchanged" : "changed";
-      }
+    if (observed(oldRoom) && observed(newRoom)) {
+      if (!oldRoom) status = "added";
+      else if (!newRoom) status = "removed";
+      else status = sameCells(oldRoom.cells, newRoom.cells) ? "unchanged" : "changed";
     }
     rows.push({ id, name: room.name, status });
   }
-  if (!compatible || malformed) return { status: "unknown", rooms: rows.map((room) => ({ ...room, status: "unknown" })) };
   return { status: rows.some((room) => room.status === "unknown") ? "unknown" : "ready", rooms: rows };
 };
 
-const sameCells = (left: ReadonlySet<number>, right: ReadonlySet<number>): boolean =>
-  left.size === right.size && [...left].every((cell) => right.has(cell));
+const sameCells = (left: ReadonlySet<number>, right: ReadonlySet<number>): boolean => {
+  if (left.size !== right.size) return false;
+  for (const cell of left) {
+    if (!right.has(cell)) return false;
+  }
+  return true;
+};
