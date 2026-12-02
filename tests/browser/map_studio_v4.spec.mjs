@@ -771,6 +771,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const inspector = gallery.locator(".inspector");
+    await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
+    await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     // A room's schedule is inside its settings.
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     // Reset lives in the room's "More for {room}" menu.
@@ -2383,6 +2385,9 @@ test.describe("Map Studio v0.4 foundation", () => {
         planDraft: { ...state.planDraft, dirty: true },
       });
     }, GALLERY_TAG);
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
+    await gallery.locator('[data-plan-edit-group="rules"] > summary').click();
+    await gallery.locator('[data-plan-edit-group="when-finished"] > summary').click();
     const save = gallery.getByRole("button", { name: "Save", exact: true });
     await expect(save).toBeInViewport({ ratio: 1 });
     const body = gallery.locator(".workflow-body");
@@ -2393,7 +2398,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }).toBe(true);
     await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
     await expect(save).toBeInViewport({ ratio: 1 });
-    await expect(gallery.getByText("When a run ends", { exact: true })).toBeInViewport();
+    await expect(gallery.getByRole("switch", { name: "Return to the dock when finished" })).toBeInViewport();
   });
 
   test("a limited map while idle says so and offers one Try again that rechecks", async ({ page }) => {
@@ -5372,10 +5377,11 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const inspector = gallery.locator(".inspector");
+    await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     // Edit: one list named by its visible "Rooms" heading, the
     // plan's rooms first, then the rest.
     await expect(inspector.getByRole("heading", { name: "Rooms", level: 3, exact: true })).toBeVisible();
-    await expect(inspector.getByText("3 of 4 selected", { exact: true })).toBeVisible();
+    await expect(inspector.locator('[data-plan-edit-group="rooms"] > summary')).toContainText("3 rooms");
     const list = inspector.getByRole("list", { name: "Rooms", exact: true });
     await expect(list).toHaveCount(1);
     const rows = list.getByRole("listitem");
@@ -5403,12 +5409,11 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(1);
     await second.click();
     await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(0);
-    // When a run ends FOLLOWS the room list: what to clean, then how it ends.
-    const runEnd = inspector.locator("details", { has: page.getByText("When a run ends", { exact: true }) });
-    await expect(runEnd).toHaveCount(1);
-    expect(await runEnd.evaluate((element) =>
-      Boolean(element.compareDocumentPosition(element.parentElement.querySelector('[aria-labelledby="edit-rooms"]')) & Node.DOCUMENT_POSITION_PRECEDING),
-    )).toBe(true);
+    // When finished follows the room list inside Rules.
+    await inspector.locator('[data-plan-edit-group="rules"] > summary').click();
+    await expect(inspector.locator('details[data-plan-edit-group="when-finished"]')).toHaveCount(1);
+    const groupLabels = await inspector.locator(".edit > details.edit-group > summary > span").allTextContents();
+    expect(groupLabels).toEqual(["Rooms", "Cleaning order", "Rules", "On Home"]);
   });
 
   // The ready plan in Edit, with `patch` over its draft and `extra` over the state.
@@ -5420,6 +5425,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...state, workflow: "plan", planView: "edit", ...extra, planDraft: { ...state.planDraft, ...patch } });
     }, { tag: GALLERY_TAG, patch, extra });
     await settleWorkspace(gallery);
+    await gallery.locator("details[data-plan-edit-group]").evaluateAll((groups) => {
+      for (const group of groups) group.open = true;
+    });
     return { gallery, rooms: gallery.getByRole("list", { name: "Rooms", exact: true }) };
   };
 
@@ -8256,8 +8264,11 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   await settleSheet(gallery);
   const sheet = gallery.locator(".mobile-sheet");
   await expect(sheet).toHaveAttribute("data-detent", "full");
-  // The form's last control, When a run ends, scrolls above the footer.
-  const runEnd = gallery.getByText("When a run ends", { exact: true });
+  // The form's last control scrolls above the footer.
+  await gallery.locator("details[data-plan-edit-group]").evaluateAll((groups) => {
+    for (const group of groups) group.open = true;
+  });
+  const runEnd = gallery.getByRole("switch", { name: "Return to the dock when finished" });
   await runEnd.scrollIntoViewIfNeeded();
   await expect(runEnd).toBeInViewport();
   const footer = await gallery.locator(".action-bar").boundingBox();

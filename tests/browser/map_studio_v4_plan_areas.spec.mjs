@@ -14,7 +14,7 @@ const partBreaks = (gallery) => runList(gallery).getByText(/^Part \d+ starts her
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 
-async function loadGallery(page, { scenario = "ready", narrow = false } = {}) {
+async function loadGallery(page, { scenario = "ready", narrow = false, groupsClosed = false } = {}) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.evaluate(async () => {
     window.__galleryModule = await import("/map_studio_v4-review/review.js");
@@ -30,6 +30,11 @@ async function loadGallery(page, { scenario = "ready", narrow = false } = {}) {
   }, { tag: GALLERY_TAG, selectedScenario: scenario, selectedNarrow: narrow });
   const gallery = page.locator(GALLERY_TAG);
   await settleWorkspace(gallery);
+  if (scenario.startsWith("plan-edit-") && !groupsClosed) {
+    await gallery.locator("details[data-plan-edit-group]").evaluateAll((groups) => {
+      for (const group of groups) group.open = true;
+    });
+  }
   return gallery;
 }
 
@@ -74,6 +79,66 @@ const focusedName = (page) => page.evaluate(() => {
 const axeFindings = (results) => results.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.flat().join(" >> ")).join(" | ")}`);
 
 test.describe("plan Edit with custom areas", () => {
+  test("Edit keeps its four settings groups closed and summarizes the saved values", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", groupsClosed: true });
+    const groups = gallery.locator(".edit > details.edit-group");
+    await expect(groups).toHaveCount(4);
+    await expect(gallery.locator("details[data-plan-edit-group][open]")).toHaveCount(0);
+    await expect(gallery.locator('[data-plan-edit-group="rooms"] > summary')).toContainText("Rooms");
+    await expect(gallery.locator('[data-plan-edit-group="cleaning-order"] > summary')).toContainText("Saved order");
+    await expect(gallery.locator('[data-plan-edit-group="rules"] > summary')).toContainText("Smart Stop");
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
+    await expect(gallery.locator('[data-plan-edit-group="rooms"]')).toHaveAttribute("open", "");
+  });
+
+  test("Review reports approximate robot coverage, size, and the rooms touched", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const gallery = await loadGallery(page, { scenario: "area-review-saved", narrow: true });
+    await page.evaluate(() => { document.documentElement.dir = "rtl"; });
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({
+        ...state,
+        workflow: "areaReview",
+        draw: { ...state.draw, circles: [{ x: 0.4, y: 0.5, radius: 0.4 }, { x: 0.8, y: 0.5, radius: 0.4 }] },
+        resources: { ...state.resources, areas: { ...state.resources.areas, status: "ready", value: {
+          ...state.resources.areas.value,
+          rooms: [
+            { roomId: "room-one", name: "Kitchen", boundary: [[0, 0], [1, 0], [1, 1], [0, 1]] },
+            { roomId: "room-two", name: "Bedroom", boundary: [[2, 0], [3, 0], [3, 1], [2, 1]] },
+          ],
+        } } },
+      });
+    });
+    const summary = gallery.getByRole("region", { name: "Area summary" });
+    await expect(summary).toContainText("Coverage the robot can clean");
+    await expect(summary).toContainText("Approximate size");
+    await expect(summary).toContainText("0.8 m²");
+    await expect(summary).toContainText("Rooms covered");
+    await expect(summary).toContainText("Kitchen");
+    await expect(summary).not.toContainText("Bedroom");
+    expect(axeFindings((await new AxeBuilder({ page }).include(GALLERY_TAG).analyze()).violations)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  test("a new plan room starts with the robot's cleaning defaults", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-edit-areas" });
+    const room = await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const room = state.resources.plans.value.rooms.find((candidate) =>
+        !state.planDraft.rooms.some((selected) => selected.roomId === candidate.roomId));
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: {
+        ...state.resources.plans,
+        value: { ...state.resources.plans.value, cleaningDefaults: { cleaningMode: "mop", coverageSetting: "heavy_duty" } },
+      } } });
+      return room ? { id: room.roomId, name: room.name } : null;
+    });
+    expect(room).toBeTruthy();
+    await gallery.getByRole("checkbox", { name: `Include ${room.name}`, exact: true }).click();
+    const added = (await snapshot(page)).planDraft.rooms.find((candidate) => candidate.roomId === room.id);
+    expect(added).toMatchObject({ cleaningMode: "mop", coverageSetting: "heavy_duty", smartStop: false });
+  });
+
   test("Smart Stop is usable at 400% effective viewport in RTL, keeps thresholds, and gives areas no slider", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
@@ -84,14 +149,14 @@ test.describe("plan Edit with custom areas", () => {
 
     await rows.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
-    const slider = gallery.getByRole("slider", { name: "Finish the room if it’s at least 80% done", exact: true });
+    const slider = gallery.getByRole("slider", { name: "Finish the room if it's at least 80% done", exact: true });
     await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
     await expect(slider).toHaveValue("80");
     await slider.focus();
     await slider.press("ArrowRight");
     const changedThreshold = Number(await gallery.getByRole("slider").inputValue());
     expect(changedThreshold).not.toBe(80);
-    await expect(gallery.getByRole("slider")).toHaveAccessibleName(`Finish the room if it’s at least ${changedThreshold}% done`);
+    await expect(gallery.getByRole("slider")).toHaveAccessibleName(`Finish the room if it's at least ${changedThreshold}% done`);
     const sliderBox = await gallery.getByRole("slider").boundingBox();
     expect(sliderBox.height).toBeGreaterThanOrEqual(44);
     await roomSwitch.click();
@@ -208,7 +273,7 @@ test.describe("plan Edit with custom areas", () => {
     // A plan of rooms keeps its Rooms list as it was; Custom areas follows it.
     const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
     await expect(rooms.getByRole("listitem")).toHaveCount(4);
-    await expect(gallery.getByText("3 of 4 selected", { exact: true })).toBeVisible();
+    await expect(gallery.locator('[data-plan-edit-group="rooms"] > summary')).toContainText("3 rooms");
     const choices = gallery.getByRole("list", { name: "Custom areas", exact: true });
     await expect(gallery.getByText("Choose a custom area to clean it every time this plan runs.", { exact: true })).toBeVisible();
     await expect(choices.getByRole("listitem")).toHaveText([/^\s*Entryway\s*Vacuum · Optimal\s*$/u]);
@@ -248,6 +313,7 @@ test.describe("plan Edit with custom areas", () => {
     const gallery = await loadGallery(page, { scenario: "plan-run-areas-only" });
     await gallery.getByRole("button", { name: /^Edit / }).click();
     await settleWorkspace(gallery);
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     const list = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
     await expect(gallery.getByText("2 custom areas", { exact: true })).toBeVisible();
     await list.getByRole("checkbox", { name: "Include Entryway", exact: true }).click();
