@@ -698,15 +698,17 @@ def test_options_flow_directs_editing_to_the_single_map_workspace() -> None:
         assert set(steps) == {
             "init",
             "native_cleanings",
+            "photo_settings",
             "default_plan",
+            "reset",
             "reset_history",
             "confirm_reset_history",
             "confirm_reset_all_history",
-            "photo_settings",
         }
         assert "[Matic Map](/matic-map)" in steps["init"]["description"]
         assert "actions that do not name a plan" in steps["default_plan"]["description"]
         assert "{plan_name}" in steps["confirm_reset_history"]["description"]
+        assert "can't be undone" in steps["reset"]["description"]
         for step in ("confirm_reset_history", "confirm_reset_all_history"):
             assert "plans and settings are kept" in steps[step]["description"]
             assert steps[step]["submit"] == "Reset"
@@ -752,9 +754,7 @@ def test_user_copy_matches_pairing_and_plan_behavior() -> None:
         assert "2. Turn on Pairing mode." in pairing
         assert "3. Come back here and choose Start pairing." in pairing
         assert pair_step["submit"] == "Start pairing"
-        # The only field is the manual pairing import checkbox; the
-        # confirmation itself stays submit-only.
-        assert set(pair_step["data"]) == {"import_credential"}
+        assert pair_step["menu_options"] == {"advanced_options": "Advanced options"}
         assert "pairing_mode_off" not in errors
         assert "pairing_mode_confirmation_required" not in errors
 
@@ -772,7 +772,7 @@ def test_user_copy_matches_pairing_and_plan_behavior() -> None:
             "Mopping water flow"
         )
         assert translations["entity"]["sensor"]["cleaning_history"]["name"] == (
-            "Rooms cleaned by plans"
+            "Cleaning history"
         )
         assert {
             key: value["name"]

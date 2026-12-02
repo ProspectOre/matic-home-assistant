@@ -214,11 +214,10 @@ def _has_field(result, field: str) -> bool:
 
 
 async def _drive_setup_import(flow: MaticRobotConfigFlow, value: str):
-    form = await flow.async_step_pair()
-    assert form["type"] is FlowResultType.FORM
-    assert form["step_id"] == "pair"
-    assert _has_field(form, CONF_IMPORT_CREDENTIAL)
-    picked = await flow.async_step_pair({CONF_IMPORT_CREDENTIAL: True})
+    menu = await flow.async_step_pair()
+    assert menu["type"] is FlowResultType.MENU
+    assert menu["menu_options"] == ["advanced_options"]
+    picked = await flow.async_step_advanced_options()
     assert picked["type"] is FlowResultType.FORM
     assert picked["step_id"] == "import_credential"
     assert picked["description_placeholders"] == {
@@ -396,7 +395,7 @@ async def test_duplicate_manager_submits_add_and_set_up_one_entry(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     flow_id = started["flow_id"]
-    await manager.async_configure(flow_id, {CONF_IMPORT_CREDENTIAL: True})
+    await manager.async_configure(flow_id, {"next_step_id": "advanced_options"})
     value = {CONF_HERMES_CREDENTIAL: TEST_CREDENTIAL.to_storage()}
     first = asyncio.create_task(manager.async_configure(flow_id, value))
     await validation_entered.wait()
@@ -547,7 +546,8 @@ async def test_import_rejects_malformed_credential_strings(
     flow = _flow(hass)
     flow._pairing_data = {"host": HOST, "port": PORT}
 
-    form = await flow.async_step_pair({CONF_IMPORT_CREDENTIAL: True})
+    await flow.async_step_pair()
+    form = await flow.async_step_advanced_options()
     assert form["step_id"] == "import_credential"
     result = await flow.async_step_import_credential({CONF_HERMES_CREDENTIAL: pasted})
 
@@ -561,21 +561,20 @@ async def test_import_rejects_malformed_credential_strings(
 async def test_pair_form_offers_the_import_only_without_a_local_adapter(
     hass, monkeypatch, adapter
 ) -> None:
-    """Without an adapter the import sits beside the hard failure; with one,
-    the form is the stock Bluetooth pairing form."""
+    """Without an adapter, import is behind Advanced options."""
     _set_adapter(monkeypatch, adapter)
     _mock_robot(monkeypatch)
     flow = _flow(hass)
     flow._pairing_data = {"host": HOST, "port": PORT}
 
     form = await flow.async_step_pair()
-    assert _has_field(form, CONF_IMPORT_CREDENTIAL) is not adapter
-    unchecked = await flow.async_step_pair({})
     if adapter:
+        assert form["type"] is FlowResultType.FORM
         assert form.get("data_schema") is None
         # The Bluetooth path is untouched: submitting the form starts the
         # live pairing progress.
-        assert unchecked["type"] is FlowResultType.SHOW_PROGRESS
+        progress = await flow.async_step_pair({})
+        assert progress["type"] is FlowResultType.SHOW_PROGRESS
         assert flow._pairing_task is not None
         await flow._pairing_task
         finished = await flow.async_step_finish()
@@ -584,10 +583,13 @@ async def test_pair_form_offers_the_import_only_without_a_local_adapter(
         assert CONF_PAIRING_METHOD not in finished["data"]
         assert flow._pairing_task is None
     else:
-        assert unchecked["type"] is FlowResultType.FORM
-        assert unchecked["step_id"] == "pair"
-        assert _has_field(unchecked, CONF_IMPORT_CREDENTIAL)
-        assert unchecked["errors"] == {"base": "bluetooth_unavailable"}
+        assert form["type"] is FlowResultType.MENU
+        assert form["step_id"] == "pair"
+        assert form["menu_options"] == ["advanced_options"]
+        assert (
+            "Bluetooth proxies cannot pair the robot"
+            in form["description_placeholders"]["adapter_note"]
+        )
         assert flow._pairing_task is None
 
 
@@ -613,10 +615,10 @@ async def test_import_choice_is_refused_when_a_local_adapter_is_present(
     step = getattr(flow, f"async_step_{step_id}")
 
     shown = await step()
-    assert _has_field(shown, CONF_IMPORT_CREDENTIAL)
-    # An adapter appears before the box is submitted.
+    assert shown["type"] is FlowResultType.MENU
+    # An adapter appears before Advanced options is selected.
     _set_adapter(monkeypatch, True)
-    result = await step({CONF_IMPORT_CREDENTIAL: True})
+    result = await flow.async_step_advanced_options()
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == step_id
@@ -813,8 +815,7 @@ async def test_import_recovery_aborts_when_recovery_address_expired(
 async def test_reauth_started_by_home_assistant_offers_the_import(
     hass, monkeypatch
 ) -> None:
-    """Core starts reauth with no advanced flag; without an adapter the
-    import is still offered, and the whole path runs through the flow manager."""
+    """Core-started reauth reaches credential import through Advanced options."""
     entry = _configured_entry(hass, monkeypatch)
     recorder = _mock_robot(monkeypatch)
 
@@ -826,9 +827,9 @@ async def test_reauth_started_by_home_assistant_offers_the_import(
     manager = hass.config_entries.flow
     form = await manager.async_configure(progress["flow_id"])
     assert form["step_id"] == "reauth_confirm"
-    assert _has_field(form, CONF_IMPORT_CREDENTIAL)
+    assert form["type"] is FlowResultType.MENU
     picked = await manager.async_configure(
-        progress["flow_id"], {CONF_IMPORT_CREDENTIAL: True}
+        progress["flow_id"], {"next_step_id": "advanced_options"}
     )
     assert picked["step_id"] == "import_credential"
     result = await manager.async_configure(
@@ -881,8 +882,8 @@ async def test_pair_again_from_reconfigure_offers_the_import(hass, monkeypatch) 
 
     form = await flow.async_step_replace_local_access()
     assert form["step_id"] == "reauth_confirm"
-    assert _has_field(form, CONF_IMPORT_CREDENTIAL)
-    await flow.async_step_replace_local_access({CONF_IMPORT_CREDENTIAL: True})
+    assert form["type"] is FlowResultType.MENU
+    await flow.async_step_advanced_options()
     result = await flow.async_step_import_credential(
         {CONF_HERMES_CREDENTIAL: REPLACEMENT_CREDENTIAL.to_storage()}
     )
@@ -898,7 +899,8 @@ async def test_reauth_import_reports_live_errors(hass, monkeypatch) -> None:
     _mock_robot(monkeypatch, reject_credentials=True)
     flow = _entry_flow(hass, entry, config_entries.SOURCE_REAUTH)
 
-    await flow.async_step_reauth_confirm({CONF_IMPORT_CREDENTIAL: True})
+    await flow.async_step_reauth_confirm()
+    await flow.async_step_advanced_options()
     result = await flow.async_step_import_credential(
         {CONF_HERMES_CREDENTIAL: REPLACEMENT_CREDENTIAL.to_storage()}
     )
@@ -950,7 +952,8 @@ async def test_reauth_import_reports_connection_errors(
     )
     flow = _entry_flow(hass, entry, config_entries.SOURCE_REAUTH)
 
-    await flow.async_step_reauth_confirm({CONF_IMPORT_CREDENTIAL: True})
+    await flow.async_step_reauth_confirm()
+    await flow.async_step_advanced_options()
     result = await flow.async_step_import_credential(
         {CONF_HERMES_CREDENTIAL: REPLACEMENT_CREDENTIAL.to_storage()}
     )
@@ -981,7 +984,8 @@ async def test_the_pasted_credential_never_reaches_logs_or_forms(
     entry = _configured_entry(hass, monkeypatch)
     _mock_robot(monkeypatch, client_error=MaticError("unexpected"))
     flow = _entry_flow(hass, entry, config_entries.SOURCE_REAUTH)
-    shown.append(await flow.async_step_reauth_confirm({CONF_IMPORT_CREDENTIAL: True}))
+    await flow.async_step_reauth_confirm()
+    shown.append(await flow.async_step_advanced_options())
     shown.append(
         await flow.async_step_import_credential({CONF_HERMES_CREDENTIAL: secret})
     )

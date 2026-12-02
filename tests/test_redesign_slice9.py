@@ -9,6 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.matic_robot import binary_sensor, button, camera, select, sensor
 from custom_components.matic_robot.const import DOMAIN, MATIC_MAP_URL_PATH
 from custom_components.matic_robot.entity import MaticEntity
+from custom_components.matic_robot.repair_placeholders import map_deep_link
 from tests.test_entities import _entry
 
 
@@ -25,6 +26,15 @@ def test_device_page_links_to_matic_map_using_instance_base_url() -> None:
         f"http://ha.example:8123/nested/{MATIC_MAP_URL_PATH}"
     )
     assert MaticEntity(_entry()).device_info["configuration_url"] is None
+
+
+def test_repair_deep_links_encode_ids_and_use_the_supported_routes() -> None:
+    assert map_deep_link("plans", "plan/one & two") == (
+        "/matic-map#plans/plan%2Fone%20%26%20two"
+    )
+    assert map_deep_link("room", "room/one & two") == (
+        "/matic-map#room/room%2Fone%20%26%20two"
+    )
 
 
 def test_new_install_sensor_defaults_match_the_device_page_scope() -> None:

@@ -369,6 +369,8 @@ async def test_tracker_persists_snapshots_caps_history_and_summarizes(
         "previous": "v169.0",
         "current": "v170",
         "count": "1",
+        "reachable": "0",
+        "total": "1",
     }
     assert create_issue.call_args.kwargs["learn_more_url"].endswith(
         "docs/firmware-intelligence.md"

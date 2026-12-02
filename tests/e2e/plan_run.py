@@ -208,21 +208,18 @@ class PlanRun:
                     raise AssertionError(
                         "Plan ended before its room start was confirmed"
                     )
-                state = self.hass.states.get(
-                    "sensor.simulated_matic_current_room_active_time"
+                timing = (
+                    self.entry.runtime_data.cleaning_plans.history.current_room_timing(
+                        self.robot.serial_number
+                    )
                 )
-                try:
-                    active_time = float(state.state) if state is not None else -1
-                except ValueError:
-                    active_time = -1
                 if (
-                    state is not None
-                    and active_time >= 0
+                    timing is not None
                     and self.run_id is not None
                     and self.room_id is not None
-                    and state.attributes.get("run_id") == self.run_id
-                    and state.attributes.get("room_id") == self.room_id
-                    and state.attributes.get("status") == "running"
+                    and timing.get("run_id") == self.run_id
+                    and timing.get("room_id") == self.room_id
+                    and timing.get("status") == "running"
                 ):
                     return
                 await self.poll()

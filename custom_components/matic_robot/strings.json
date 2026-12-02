@@ -561,8 +561,8 @@
     "v4_cadence_new_shared_effect": "Starts counting from zero, across plans that use these settings.",
     "v4_cadence_new_private_effect": "Starts counting completed cleans in this plan only, from zero.",
     "v4_cadence_existing_effect": "Changing how often keeps your progress. Turning this off pauses counting.",
-    "v4_room_cadence_named": "Smart cleaning for {room}",
-    "v4_room_schedule": "Smart cleaning",
+    "v4_room_cadence_named": "Room schedule for {room}",
+    "v4_room_schedule": "Room schedule",
     "v4_room_more_named": "More for {room}",
     "v4_cadence_level_named": "Vacuum level for {room}",
     "v4_cadence_turn_off_named": "Turn off the vacuum rotation in {room}",
@@ -599,7 +599,7 @@
     "v4_cadence_next_mop_quick": "Mop and quick vacuum on the next clean",
     "v4_cadence_next_mop_optimal": "Mop and optimal vacuum on the next clean",
     "v4_cadence_next_mop_heavy": "Mop and heavy duty vacuum on the next clean",
-    "v4_cadence_shared_edit_effect": "Changes apply to every plan using {room}'s smart cleaning settings.",
+    "v4_cadence_shared_edit_effect": "Changes apply to every plan using {room}'s room schedule.",
     "v4_cadence_shared_available": "{room} has a shared schedule, and turning on a row uses it.",
     "v4_cadence_join_pending": "Uses {room}'s shared schedule; change it after you save, or choose \"In this plan only\" under Advanced.",
     "v4_cadence_shared_mode_reason": "Can't count across all plans until this room's cleaning mode works with its shared schedule.",
@@ -691,7 +691,7 @@
     "v4_cadence_mop_legacy_hint": "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum + mop above.",
     "v4_cadence_mop_smart_hint": "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum + mop above.",
     "v4_cadence_smart_intro": "Add mopping or vary vacuum coverage automatically, based on completed cleans.",
-    "v4_cadence_shared_every_clean_hint": "{room}'s shared setting mops every clean. New smart cleaning stays in this plan; use Advanced to join the existing setting.",
+    "v4_cadence_shared_every_clean_hint": "{room}'s shared setting mops every clean. New room schedules stay in this plan; use Advanced to join the existing setting.",
     "v4_deep_mop": "Double-pass mopping",
     "v4_deep_mop_scope": "All mopping · saves immediately",
     "v4_deep_mop_failed": "Couldn't confirm double-pass mopping. Try again.",
@@ -994,7 +994,6 @@
       "identity_recovered": "Paired again. Home Assistant is connected to {name} and kept its plans, custom areas and history.",
       "invalid_certificate": "Home Assistant can't confirm this is your robot, so it did not connect. Check that the address belongs to your robot, then start setup again.",
       "invalid_credential": "The robot did not accept the pairing Home Assistant just set up. Turn Pairing mode off and back on in the Matic app, then start setup again.",
-      "pairing_not_confirmed": "Home Assistant could not confirm a new Bluetooth pairing, so nothing was changed. Use an adapter attached directly to Home Assistant and turn Pairing mode off and back on in the Matic app, then go to Settings > Devices & services > Matic (Unofficial) > the entry's ⋮ menu > Reconfigure > Robot was reset.",
       "pairing_session_expired": "Setup was interrupted. Start setup again.",
       "reauth_successful": "Pairing restored. Home Assistant is connected to the robot again.",
       "recovery_in_progress": "Another dialog for this robot is still open. Close it, then try again.",
@@ -1014,6 +1013,7 @@
       "multiple_robots_nearby": "Home Assistant can see more than one robot over Bluetooth and can't tell which one to pair, so nothing was changed. Turn Pairing mode off on your other robots, wait a few minutes, then try again.",
       "pairing_code_expired": "That code expired. In the Matic app, turn Pairing mode off and back on, then choose Start pairing and enter the new code right away.",
       "pairing_code_rejected": "The robot did not accept that code. In the Matic app, turn Pairing mode off and back on, then choose Start pairing and enter the new code right away.",
+      "pairing_not_confirmed": "Home Assistant could not confirm a fresh Bluetooth pairing, so nothing was changed. Check that Pairing mode is on, then try again.",
       "pairing_incomplete": "Home Assistant found the robot but could not finish pairing. Keep it near the adapter with Pairing mode on and try again; if it keeps failing, check Settings > System > Logs.",
       "pairing_timeout": "Pairing did not finish within 5 minutes. Keep the robot near the adapter with Pairing mode on in the Matic app, then try again.",
       "recover_cannot_connect": "Home Assistant could not reach a robot at this address. Check that it is on and on the same network, or enter the right address under Robot address.",
@@ -1046,12 +1046,9 @@
       },
       "pair": {
         "title": "Connect your robot",
-        "description": "Pairing mode is a short window in the Matic app that lets Home Assistant connect to the robot over Bluetooth. Put Home Assistant's Bluetooth adapter within a few feet of the robot, then:\n\n1. In the Matic app, go to Settings > Connectivity > Add another user.\n2. Turn on Pairing mode.\n3. Come back here and choose Start pairing.",
-        "data": {
-          "import_credential": "I already have a pairing"
-        },
-        "data_description": {
-          "import_credential": "Experimental. Home Assistant has no Bluetooth adapter of its own, so it can't pair here. Turn this on to paste a pairing made on another device instead."
+        "description": "{adapter_note}Pairing mode is a short window in the Matic app that lets Home Assistant connect to the robot over Bluetooth. Put Home Assistant's Bluetooth adapter within a few feet of the robot, then:\n\n1. In the Matic app, go to Settings > Connectivity > Add another user.\n2. Turn on Pairing mode.\n3. Come back here and choose Start pairing.",
+        "menu_options": {
+          "advanced_options": "Advanced options"
         },
         "submit": "Start pairing"
       },
@@ -1087,12 +1084,9 @@
       },
       "reauth_confirm": {
         "title": "Pair Home Assistant again",
-        "description": "Home Assistant can no longer connect to the robot, so it needs a new pairing that replaces the saved one. Put the adapter within a few feet of the robot, then:\n\n1. In the Matic app, go to Settings > Connectivity > Add another user.\n2. Turn on Pairing mode.\n3. Come back here and choose Start pairing.",
-        "data": {
-          "import_credential": "I already have a pairing"
-        },
-        "data_description": {
-          "import_credential": "Experimental. Home Assistant has no Bluetooth adapter of its own, so it can't pair here. Turn this on to paste a pairing made on another device instead."
+        "description": "{adapter_note}Home Assistant can no longer connect to the robot, so it needs a new pairing that replaces the saved one. Put the adapter within a few feet of the robot, then:\n\n1. In the Matic app, go to Settings > Connectivity > Add another user.\n2. Turn on Pairing mode.\n3. Come back here and choose Start pairing.",
+        "menu_options": {
+          "advanced_options": "Advanced options"
         },
         "submit": "Start pairing"
       },
@@ -1115,7 +1109,10 @@
       },
       "recover_identity": {
         "title": "Pair {name} again",
-        "description": "Use this only if {name} was reset: a replacement robot is added as a new robot, and plans do not move to it. When you pair this same robot again, its saved plans, custom areas and history remain on this Home Assistant entry. Put the adapter within a few feet of the robot, then:\n\n1. In the Matic app, go to Settings > Connectivity > Add another user.\n2. Turn on Pairing mode.\n3. Come back here and choose Start pairing.",
+        "description": "{adapter_note}Use this only if {name} was reset: a replacement robot is added as a new robot, and plans do not move to it. When you pair this same robot again, its saved plans, custom areas and history remain on this Home Assistant entry. Put the adapter within a few feet of the robot, then:\n\n1. In the Matic app, go to Settings > Connectivity > Add another user.\n2. Turn on Pairing mode.\n3. Come back here and choose Continue.",
+        "menu_options": {
+          "advanced_options": "Advanced options"
+        },
         "sections": {
           "robot_address": {
             "name": "Robot address (only if it changed)",
@@ -1125,13 +1122,21 @@
             }
           }
         },
-        "data": {
-          "import_credential": "I already have a pairing"
+        "submit": "Continue"
+      },
+      "recover_identity_retry": {
+        "title": "Try pairing {name} again",
+        "description": "Home Assistant could not confirm a fresh Bluetooth pairing, so nothing was changed. Check Pairing mode and the robot address, then try again.",
+        "sections": {
+          "robot_address": {
+            "name": "Robot address (only if it changed)",
+            "data": {
+              "host": "IP address or hostname",
+              "port": "Port"
+            }
+          }
         },
-        "data_description": {
-          "import_credential": "Experimental. Home Assistant has no Bluetooth adapter of its own, so it can't pair here. Turn this on to paste a pairing made on another device instead."
-        },
-        "submit": "Start pairing"
+        "submit": "Try again"
       }
     },
     "progress": {
@@ -1158,12 +1163,19 @@
         "title": "Matic settings",
         "description": "Edit plans and custom areas on the [Matic Map](/matic-map) page in the sidebar. Choosing a default plan or resetting room cleaning history needs a saved plan (saved plans: {plan_count}).",
         "menu_options": {
-          "default_plan": "Choose the default plan",
-          "reset_history": "Reset room cleaning history for one plan",
-          "confirm_reset_all_history": "Reset room cleaning history for all plans",
+          "native_cleanings": "App-started cleanings",
           "photo_settings": "Photo privacy and safety",
-          "finish": "Done",
-          "native_cleanings": "App-started cleanings"
+          "default_plan": "Choose the default plan",
+          "reset": "Reset cleaning history",
+          "finish": "Done"
+        }
+      },
+      "reset": {
+        "title": "Reset cleaning history",
+        "description": "Resetting history starts the next run from the first room and clears last-cleaned records. Plans and settings stay. This can't be undone.",
+        "menu_options": {
+          "reset_history": "Reset one plan's history",
+          "confirm_reset_all_history": "Reset every plan's history"
         }
       },
       "default_plan": {
@@ -1202,12 +1214,12 @@
         "data": {
           "photo_allow_unattended": "Allow unattended photo tours",
           "photo_no_photo_rooms": "No-photo rooms",
-          "photo_cooldown_seconds": "Minimum time between photo tours (seconds)"
+          "photo_cooldown_minutes": "Minimum time between photo tours (minutes)"
         },
         "data_description": {
           "photo_allow_unattended": "Required before any photo tour can move or take photos. Manual Take photo remains available separately.",
           "photo_no_photo_rooms": "Photos taken through Home Assistant, tours included, are refused while the robot is in these rooms. The camera can still see into them through an open doorway. Names are saved as room IDs on the current map. An unavailable room stays selected and blocks photos until you review it.",
-          "photo_cooldown_seconds": "Minimum delay between photo tours, including tours an automation starts."
+          "photo_cooldown_minutes": "Minimum delay between photo tours, including tours an automation starts."
         }
       },
       "native_cleanings": {
@@ -1348,7 +1360,7 @@
         "planned_path": "Planned path",
         "petwaste_enabled_state": "Pet-waste avoidance",
         "schedule_event_previews": "Upcoming schedule previews",
-        "schedule_events": "Robot schedules",
+        "schedule_events": "Matic app schedules",
         "semantics_override": "Edited room labels",
         "sink_summon_locations": "Sink summon spots",
         "sink_summons": "Sink summons",
@@ -1442,7 +1454,7 @@
     },
     "calendar": {
       "native_schedules": {
-        "name": "Robot schedules"
+        "name": "Matic app schedules"
       }
     },
     "camera": {
@@ -1500,7 +1512,7 @@
         "name": "Active cleaning plan"
       },
       "cleaning_history": {
-        "name": "Rooms cleaned by plans"
+        "name": "Cleaning history"
       },
       "current_area": {
         "name": "Current room"
@@ -1647,8 +1659,8 @@
               "room_failed": "Room failed",
               "room_cancelled": "Room cancelled",
               "room_interrupted": "Room stopped early",
-              "room_ended_unverified": "Room ended unconfirmed",
-              "room_reconciled": "Room confirmed late",
+              "room_ended_unverified": "Room result not confirmed",
+              "room_reconciled": "Room result confirmed after the clean",
               "area_started": "Plan area started",
               "area_finished": "Plan area finished",
               "area_failed": "Plan area failed",
@@ -2146,7 +2158,7 @@
   "issues": {
     "firmware_regression": {
       "title": "{name}: some robot reads are failing",
-      "description": "Home Assistant repeatedly could not read {count} items from {name} on firmware {current}, and the saved comparison is from firmware {previous}. A read failure does not prove a firmware problem: open the [device page]({device_url}) and check the Firmware check status sensor to see which items failed."
+      "description": "After the robot changed from firmware {previous} to {current}, Home Assistant couldn't read {count} of {total} robot data groups, and {reachable} still respond. Open the [device page]({device_url}) and enable Firmware check status to see which groups failed."
     },
     "robot_identity_changed": {
       "title": "Can't confirm this is {name}",
@@ -2154,7 +2166,7 @@
         "step": {
           "init": {
             "title": "Pair {name} again",
-            "description": "Home Assistant stopped talking to {name}, which no longer matches the robot it was set up with. If it was reset, stay next to it: you will turn on Pairing mode in the Matic app and type a six-digit code, and nothing is saved until the robot accepts it. If Home Assistant has no Bluetooth adapter of its own, the next step also lets you paste a pairing made on another device. A replacement robot is added as a new robot. If only the address changed, close this dialog and use Update robot address (Settings > Devices & services > Matic (Unofficial) > the entry's ⋮ menu > Reconfigure). Removing the robot instead erases its plans, room settings, schedule progress, custom areas, history and saved maps.",
+            "description": "Home Assistant stopped talking to {name}, which no longer matches the robot it was set up with. If it was reset, stay next to it: you will turn on Pairing mode in the Matic app and type a six-digit code, and nothing is saved until the robot accepts it. If Home Assistant has no Bluetooth adapter of its own, choose Advanced options on the pairing screen to import a pairing made on another device. A replacement robot is added as a new robot. If only the address changed, close this dialog and use Update robot address (Settings > Devices & services > Matic (Unofficial) > the entry's ⋮ menu > Reconfigure). Removing the robot instead erases its plans, room settings, schedule progress, custom areas, history and saved maps.",
             "submit": "Continue to pairing"
           }
         },
@@ -2176,12 +2188,12 @@
       "description": "{name} keeps its schedules in {robot_time_zone} time, but Home Assistant uses {home_time_zone}. The robot starts each schedule on that clock, so it can run at a different hour than you expect. Change the time zone in the Matic app, or Home Assistant's under Settings > System > General. This Repair clears once the two match."
     },
     "plan_room_missing": {
-      "title": "{name}: saved plans name rooms that are no longer on the map",
-      "description": "Plans to update: {plans}. A map edit in the Matic app removed some of their rooms or gave them new IDs. These plans skip those rooms and clean the rest. In Matic Map, open each plan and choose Edit: move a removed room to its replacement, or take it out of the plan, then save. This Repair clears once every plan names only rooms on the map."
+      "title": "{name}: plans need room updates",
+      "description": "These plans skip rooms a map edit removed or gave new IDs. Open each linked plan in Matic Map, choose Edit, move a room to its replacement or remove it, then save; this Repair clears when every plan uses current rooms."
     },
     "custom_area_map_changed": {
-      "title": "{name}: custom areas need attention",
-      "description": "Custom areas to review: {count}. Home Assistant won't clean an area drawn on a different map, with damaged saved data, or that no longer fits the current map: open Matic Map, choose Plans, then Custom areas, and open the area to confirm or redraw it."
+      "title": "{name}: areas need review",
+      "description": "{count} custom areas need review because their saved data is damaged or no longer matches the current map, so Home Assistant won't clean them. Open [Plans]({map_url}) and choose Custom areas to confirm or redraw each one."
     },
     "panel_missing": {
       "title": "Matic Map is not installed",
@@ -2215,8 +2227,8 @@
       "fix_flow": {
         "step": {
           "init": {
-            "title": "Move plan rooms to their new rooms",
-            "description": "These plans skip rooms that a map edit in the Matic app removed or gave new IDs. These rooms are on {name}'s map again under the same names:\n\n{rooms}\n\nEach plan room moves to the new room and keeps its cleaning mode, coverage and schedule settings. Its schedule progress starts over, because the robot gives no proof that the new room is the old one. Any other removed room stays as it is: open the plan in Matic Map and choose Edit to update it.",
+            "title": "Move plan rooms to new rooms",
+            "description": "These plans skip rooms a map edit removed or gave new IDs. Review each linked plan and replacement room below, then move each room and save; its cleaning and schedule settings stay, schedule progress resets, and rooms without a replacement stay unchanged:\n\n{rooms}",
             "submit": "Move rooms"
           }
         },
@@ -2648,8 +2660,8 @@
       "room_failed": "Room failed",
       "room_cancelled": "Room cancelled",
       "room_interrupted": "Room stopped early",
-      "room_ended_unverified": "Room ended unconfirmed",
-      "room_reconciled": "Room confirmed late",
+      "room_ended_unverified": "Room result not confirmed",
+      "room_reconciled": "Room result confirmed after the clean",
       "area_started": "Plan area started",
       "area_finished": "Plan area finished",
       "area_failed": "Plan area failed",
