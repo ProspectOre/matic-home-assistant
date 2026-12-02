@@ -19,6 +19,7 @@ const editDaily = async (page, patch = {}, extra = {}) => {
 test.describe("Map view", () => {
   test("View exposes three pressed-state choices and persists the household selection", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
+    await settleWorkspace(gallery);
     await gallery.getByRole("button", { name: "View", exact: true }).click();
     const group = gallery.getByRole("group", { name: "Map view" });
     const choices = group.getByRole("button");
