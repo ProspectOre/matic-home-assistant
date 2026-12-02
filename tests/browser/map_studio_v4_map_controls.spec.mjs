@@ -16,6 +16,34 @@ const setWorkflow = (panel, workflow) => panel.locator("matic-map-shell-v4").eva
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: value }, bubbles: true, composed: true }),
 ), workflow);
 
+test("View and Layers bodies load on first opening and leave focus on their summaries", async ({ page }) => {
+  const panel = await mount(page);
+  const map = canvas(panel);
+  const requests = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/map_studio_v4/chunks/map-control-panels-")) requests.push(request.url());
+  });
+  const view = map.getByRole("button", { name: "View", exact: true });
+  const layers = map.getByRole("button", { name: "Layers", exact: true });
+  await expect(map.locator(".map-control-panel")).toHaveCount(0);
+
+  await view.click();
+  await expect(map.getByRole("button", { name: "3D", exact: true })).toBeVisible();
+  expect(requests).toHaveLength(1);
+  await expect(view).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(view).toHaveAttribute("aria-expanded", "false");
+  await expect(view).toBeFocused();
+
+  await layers.click();
+  await expect(map.getByRole("button", { name: /Room names/ })).toBeVisible();
+  expect(requests).toHaveLength(1);
+  await expect(layers).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(layers).toHaveAttribute("aria-expanded", "false");
+  await expect(layers).toBeFocused();
+});
+
 test("View offers three presets and remembers the household choice during a forced 2D task", async ({ page }) => {
   const panel = await mount(page);
   const map = canvas(panel);

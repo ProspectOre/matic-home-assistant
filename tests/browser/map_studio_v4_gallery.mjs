@@ -42,12 +42,12 @@ export async function fitMap(gallery) {
   await choices.getByRole("button", { name: "Fit map", exact: true }).click();
 }
 
-export async function openMapDetails(gallery) {
+export async function openMapDisplay(gallery) {
   const workflow = await gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow);
   if (workflow !== "robot") await gallery.locator(".robot-name").click();
-  const button = gallery.getByRole("button", { name: "Map details", exact: true });
+  const button = gallery.getByRole("button", { name: "Map display", exact: true });
   await button.click();
-  return gallery.getByRole("menu", { name: "Map details" });
+  return gallery.getByRole("menu", { name: "Map display" });
 }
 
 // Waits until the workflow's views have loaded and the next frame has painted.

@@ -1,4 +1,4 @@
-import { fitMap, openMapDetails, selectMapView } from "./map_studio_v4_gallery.mjs";
+import { fitMap, openMapDisplay, selectMapView } from "./map_studio_v4_gallery.mjs";
 import { expect, test } from "@playwright/test";
 
 const tag = "matic-map-studio-gallery-v0-4-0";
@@ -23,7 +23,7 @@ const percent = (canvas) => canvas.evaluate((element) => {
   return d.fitDistance / d.cameraDistance * 100;
 });
 async function openZoom(gallery) {
-  const menu = await openMapDetails(gallery);
+  const menu = await openMapDisplay(gallery);
   await menu.getByRole("menuitem", { name: "Map zoom", exact: true }).click();
   return gallery.getByRole("dialog", { name: "Map zoom", exact: true });
 }
@@ -37,7 +37,7 @@ for (const mode of ["top", "three", "draw"]) for (const narrow of [false, true])
     const dialog = await openZoom(gallery);
     const input = dialog.getByLabel("Map zoom percent", { exact: true });
     await expect(input).toBeFocused();
-    await expect(gallery.getByRole("button", { name: "Map details", exact: true })).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(gallery.getByRole("button", { name: "Map display", exact: true })).toHaveAttribute("aria-haspopup", "dialog");
     for (const value of [100, 400, 1000]) {
       await dialog.getByRole("button", { name: `${value}%`, exact: true }).click();
       await expect.poll(() => percent(canvas)).toBeCloseTo(value, 5);
@@ -63,10 +63,10 @@ for (const mode of ["top", "three", "draw"]) for (const narrow of [false, true])
     await expect.poll(() => percent(canvas)).toBeCloseTo(375, 5);
     await input.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: "Map details", exact: true })).toBeFocused();
+    await expect(gallery.getByRole("button", { name: "Map display", exact: true })).toBeFocused();
     await fitMap(gallery);
     await expect.poll(() => percent(canvas)).toBeCloseTo(100, 5);
-    await expect(await openMapDetails(gallery)).toBeVisible();
+    await expect(await openMapDisplay(gallery)).toBeVisible();
   });
 }
 
@@ -165,7 +165,7 @@ for (const narrow of [false, true]) test(`numeric zoom stays reachable in compac
 
 test("numeric zoom is absent without an admitted visible map", async ({ page }) => {
   const gallery = await mount(page, "map-unavailable", false);
-  await expect(await openMapDetails(gallery)).toBeVisible();
+  await expect(await openMapDisplay(gallery)).toBeVisible();
   await expect(gallery.getByRole("menuitem", { name: "Map zoom", exact: true })).toHaveCount(0);
 });
 
@@ -200,12 +200,12 @@ test("numeric zoom remains available with Room colors and matching popup semanti
   const canvas = gallery.locator(".map-canvas");
   await expect.poll(() => canvas.evaluate(element => element.rendererDiagnostics().renderedPoints)).toBe(0);
   const dialog = await openZoom(gallery);
-  await expect(gallery.getByRole("button", { name: "Map details", exact: true })).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(gallery.getByRole("button", { name: "Map display", exact: true })).toHaveAttribute("aria-haspopup", "dialog");
   await dialog.getByRole("button", { name: "400%", exact: true }).click();
   await expect.poll(() => percent(canvas)).toBeCloseTo(400, 5);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  const menu = await openMapDetails(gallery);
-  await expect(gallery.getByRole("button", { name: "Map details", exact: true })).toHaveAttribute("aria-haspopup", "menu");
+  const menu = await openMapDisplay(gallery);
+  await expect(gallery.getByRole("button", { name: "Map display", exact: true })).toHaveAttribute("aria-haspopup", "menu");
   await expect(menu).toBeVisible();
 });
 

@@ -205,7 +205,7 @@ test.describe("home by state", () => {
       await expect(cards(gallery).nth(0)).toHaveAccessibleName(/^Clean rooms Pick rooms and clean them now\./);
       await expect(cards(gallery).nth(0)).not.toHaveClass(/ms-row--featured/);
       expect(await shortcutsGroup(gallery).evaluate((element, other) => !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), await group.elementHandle())).toBe(true);
-      for (const name of ["Your plans", "Clean custom area", "Cleaning history", "Map history", "Map diagnostics"]) {
+      for (const name of ["Your plans", "Clean custom area", "Cleaning history", "Map history", "Map details"]) {
         await expect(panelOf(gallery).getByRole("button", { name: new RegExp(`^${name}`) })).toHaveCount(0);
       }
       await expect(panelOf(gallery).locator(".action-bar")).toHaveCount(0);
@@ -287,7 +287,7 @@ test.describe("home by state", () => {
     await expect(planCard(gallery)).toHaveAttribute("aria-disabled", "true");
   });
 
-  // Map diagnostics has one way in, robot settings, so a problem shows only its line.
+  // Map details has one way in, robot settings, so a problem shows only its line.
   test("a robot problem replaces the cards with its line (H7)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "problem" });
     await expect(home(gallery)).toBeAttached();
@@ -761,7 +761,7 @@ test.describe("the plan card", () => {
   });
 });
 
-// View and Layers stay with the map; Map details and numeric zoom live in
+// View and Layers stay with the map; Map display and numeric zoom live in
 // Robot settings, as defined in docs/redesign/settings.md.
 const canvasOf = (gallery) => gallery.locator("matic-map-canvas-v4");
 const viewButton = (gallery) => canvasOf(gallery).getByRole("button", { name: "View", exact: true });
@@ -771,8 +771,8 @@ const openView = async (gallery) => {
   await expect(viewPanel(gallery)).toBeVisible();
   return viewPanel(gallery);
 };
-const detailsButton = (gallery) => gallery.getByRole("button", { name: "Map details", exact: true });
-const detailsMenu = (gallery) => gallery.getByRole("menu", { name: "Map details" });
+const detailsButton = (gallery) => gallery.getByRole("button", { name: "Map display", exact: true });
+const detailsMenu = (gallery) => gallery.getByRole("menu", { name: "Map display" });
 const snapshotFor = (gallery) => gallery.evaluate((element) => element.getWorkspaceSnapshot());
 const openOptions = async (gallery) => {
   if ((await snapshotFor(gallery)).workflow !== "robot") await gallery.locator(".robot-name").click();
@@ -796,7 +796,7 @@ test.describe("View, Layers and robot map settings", () => {
     await expect(help).toHaveCount(0);
   });
 
-  test("Map details is in Robot settings and detail changes keep the menu open", async ({ page }) => {
+  test("Map display is in Robot settings and detail changes keep the menu open", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1180, height: 760 } });
     const menu = await openOptions(gallery);
     await expect(menu.getByRole("group", { name: "Map detail" })).toBeVisible();

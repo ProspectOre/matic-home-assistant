@@ -13,7 +13,7 @@ export * from "./space-shell";
 
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
- * and Map diagnostics, the one entry to the map's support details, which
+ * and Map details, the one entry to the map's support information, which
  * load as the row opens.
  */
 export class MaticRobotSettingsV4 extends SpaceView {
@@ -63,7 +63,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
       <div class="ms-group">
         <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${() => { this._diagnostics = !open; }}>
           <span class="ms-row__lead">${icon(iconDiagnostics)}</span>
-          <span class="ms-row__body"><strong>${this.t("v4_map_diagnostics", "Map diagnostics")}</strong><small>${this.t("v4_diagnostics_quick_detail", "Check the map and copy details for support.")}</small></span>
+          <span class="ms-row__body"><strong>${this.t("v4_map_details", "Map details")}</strong><small>${this.t("v4_diagnostics_quick_detail", "Check the map and copy details for support.")}</small></span>
         </button>
       </div>
       ${open ? this.#details() : nothing}

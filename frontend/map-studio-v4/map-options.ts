@@ -13,7 +13,7 @@ type MapOptionsContext = {
 };
 
 /**
- * Robot settings' Map details menu, with the detail choice and Map zoom. The
+ * Robot settings' Map display menu, with the detail choice and Map zoom. The
  * robot settings chunk loads it only when that page opens. A detail row keeps the menu open so
  * the change shows on the map behind it; an action row closes it.
  */
@@ -65,10 +65,10 @@ export class MapOptions {
 
       </style>
       <button class="map-details-button ms-row" type="button" aria-haspopup=${this.popupRole} aria-expanded=${String(this.menu.open)} aria-controls="map-details" @click=${() => this.toggle()}>
-        <span>${t("v4_map_details", "Map details")}</span><span aria-hidden="true">⌄</span>
+        <span>${t("v4_map_display", "Map display")}</span><span aria-hidden="true">⌄</span>
       </button>
-      ${this.menu.open ? this.#zoom.open ? this.#zoom.render(t) : html`<div id="map-details" class="overflow-menu ms-surface ms-surface--overlay" role="menu" tabindex="0" aria-label=${t("v4_map_details", "Map details")}>
-        <p class="menu-heading" role="presentation">${t("v4_map_details", "Map details")}</p>
+      ${this.menu.open ? this.#zoom.open ? this.#zoom.render(t) : html`<div id="map-details" class="overflow-menu ms-surface ms-surface--overlay" role="menu" tabindex="0" aria-label=${t("v4_map_display", "Map display")}>
+        <p class="menu-heading" role="presentation">${t("v4_map_display", "Map display")}</p>
         <div role="group" aria-labelledby="menu-detail">
           <p class="menu-heading" id="menu-detail" role="presentation">${t("map_quality_label", "Map detail")}</p>
           ${detail("auto", t("map_quality_auto", "Auto detail"))}

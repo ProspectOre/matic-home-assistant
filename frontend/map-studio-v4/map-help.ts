@@ -117,7 +117,7 @@ export const renderMapHelp = ({ state, coarse, t, close }: MapHelpContext) => {
       .map-rail:has(> .ms-chip) { --help-top: calc(2 * var(--row)); }
       .map-rail .map-tools { --tools-top: calc(44px + var(--ms-space-2)); }
       .map-rail:has(> .ms-chip) .map-tools { --tools-top: calc(var(--row) + 44px + var(--ms-space-2)); }
-      .navigation-help { --top: max(var(--help-top), var(--tools-top, 0px)); position: absolute; inset-block-start: var(--top); inset-inline-end: 0; max-block-size: calc(100% - var(--top) - var(--help-bottom)); overflow: auto; box-sizing: border-box; inline-size: 22rem; max-inline-size: 100%; padding: 0.8rem 0.9rem; font-size: 0.74rem; line-height: 1.45; }
+      .navigation-help { --top: max(var(--help-top), var(--tools-top, 0px)); position: absolute; inset-block-start: var(--top); inset-inline-end: 0; min-block-size: 8rem; max-block-size: max(8rem, calc(100% - var(--top) - var(--help-bottom))); overflow: auto; box-sizing: border-box; inline-size: 22rem; max-inline-size: 100%; padding: 0.8rem 0.9rem; font-size: 0.74rem; line-height: 1.45; }
       .navigation-help header { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); margin-block-end: 0.5rem; }
       .navigation-help h2 { margin: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
       .navigation-help dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.65rem; margin: 0; }
