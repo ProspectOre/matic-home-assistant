@@ -2,7 +2,7 @@
 
 [Contributing](../CONTRIBUTING.md#documentation) · [Testing](testing.md) · [All guides](README.md)
 
-Rules for every string a household member can read: Matic Map and its TypeScript fallbacks, config and options flows, entity and attribute names, actions, Repairs, blueprints, assistant tools, exceptions that reach the interface, the household guides and release notes. Log lines are exempt, but must not contradict the words used here.
+Rules for every string a household member can read: Matic Map and its TypeScript fallbacks, config and options flows, entity and attribute names, actions, Repairs, blueprints, assistant tools, exceptions that reach the interface, the household guides and release notes. Log lines are exempt, but must not contradict the words used here. The rules cover displayed text only: action IDs, field names, wire values (`intelligent`, `standard`, `finish_current_room`), translation keys and entity IDs keep their names, because automations depend on them.
 
 These decisions are fixed and not open to rewording:
 
@@ -35,11 +35,17 @@ One term per concept. Use the "Use" column everywhere, including code comments t
 | Space the user draws | custom area (lower case) | Area, outline (the shape only) |
 | Saved list of rooms | plan | task, sequence |
 | One execution / a stage of it | run / part ("Part 2") | job |
-| Run behavior | Intelligent rotation (longest-waiting rooms first), Saved order | Intelligent cleaning, Run all |
+| Cleaning order | Smart Order (longest-waiting rooms first), Saved order; reset with "Reset Smart Order" | Intelligent rotation, Intelligent cleaning, Run all, "Reset room cleaning history" |
+| Finish the room when Stop arrives | Smart Stop, set for each room or custom area in a plan; a room's threshold is a percent of its estimated time; "Stop now and dock" ends it early | intelligent stop, finish current room, stop right away |
 | Run actions | Run plan (saved plan), Clean {count} rooms (one-time clean) | Start default plan, Clean entire plan |
-| How a room is mopped over time | room schedule; progress; "counted" | recurrence |
+| How a room is mopped over time | room schedule; progress; "counted" | Smart cleaning, recurrence |
+| Schedules the robot keeps itself | Matic app schedules | Robot schedules |
+| Past runs | Cleaning history | run history, cleaning runs, past cleans |
+| Cap on a room's cleans per day | daily clean limit | daily limit, room limit |
 | Where progress counts ("Count cleans") | Across all plans (default), In this plan only | per-plan, global |
-| How the robot cleans | cleaning mode | mode of operation |
+| How the robot cleans | cleaning mode: Vacuum, Mop, Vacuum and mop | mode of operation, "Vacuum + mop", both |
+| Picking rooms to clean now | Choose rooms, which leads to "Clean {count} rooms" | Clean rooms (as a place) |
+| A Home Assistant Area | Home Assistant area | bare "area" |
 | Vacuum rotation and vacuum coverage | "vacuum rotation" is a room's "{Level} vacuum every N cleans" schedule; "vacuum coverage" is a room's level setting (Quick, Optimal, Heavy duty). They share the level names and are never swapped | "coverage" for the schedule, "rotation" for the room's level |
 | Charging base | dock | base, station |
 | Bluetooth link to the robot | pairing; Pairing mode (a Matic app control, written as shown) | link, connect, authorization |
@@ -54,7 +60,7 @@ One term per concept. Use the "Use" column everywhere, including code comments t
 |---|---|
 | mission, leg, dock visit | run; part; "the robot may stop at the dock" |
 | generation | drop it; "map update" or "latest map" |
-| profile, section, round-robin | setting or cleaning mode; room; Intelligent rotation |
+| profile, section, round-robin | setting or cleaning mode; room; Smart Order |
 | session, managed, managed run | run; drop the word; plan |
 | identity, authoritative | "can't match"; "can't confirm"; for `verif` words, "ready" or "confirmed" |
 | cadence, interval, qualifying, schedule scope | room schedule; progress; counted; "Count cleans" |
@@ -71,7 +77,8 @@ Allowed only in Advanced actions, their fields and "Copy support info": ID handl
 
 ## Grammar and tone
 
-- Sentence case everywhere. Capitals only for the first word, Home Assistant, Bluetooth, Matic app, Matic (Unofficial), Matic Map, and a control name as the Matic app shows it.
+- Sentence case everywhere. Capitals only for the first word, Home Assistant, Bluetooth, Matic app, Matic (Unofficial), Matic Map, the two feature names Smart Stop and Smart Order, and a control name as the Matic app shows it.
+- Write "and", never "&", except in Home Assistant's own "Settings > Devices & services". US spelling (meters, anymore). A retry is one sentence ending "then try again."
 - Fragments (titles, labels, buttons, chips, names, one-line notices and toasts such as "Plan saved") have no end punctuation, except `?` on a dialog title. Sentences end with a period.
 - Buttons are verb first. Approved primary labels: "Clean {count} rooms", "Run plan" (the home card says "Run {plan}"), and "Start cleaning" when no count applies. Bare "Clean" and bare "Start" are not used: they read as a state and have no object. Drop the object only under a heading that names it (Back, Cancel, Save) and on a dialog's destructive button.
 - Second person for what the user does; Home Assistant or the robot is the subject of what the system did. Present tense; past only for what already happened ("Stop was not sent"); future only for a consequence ("This deletes {plan_name}.").
@@ -87,7 +94,7 @@ Allowed only in Advanced actions, their fields and "Copy support info": ID handl
 - Disabled reasons are one sentence, shown at every width, in one of two forms: "Waiting for {thing}." when only time fixes it, and "Can't {action} until {fix}." when the user can act. Never "unavailable" alone.
 - Dialogs are for data loss only: delete, discard, reset. The title is verb plus object ("Delete plan?"), the body names the object with a placeholder and states the consequence, the destructive button is the bare verb, and the safe button is "Cancel" or what is kept ("Keep editing"). Stop and Resume never open a dialog.
 - Notices carry a tone (info, success, warning, error), one sentence, and at most one action of 3 words or fewer besides dismiss. Success says what changed ("Plan saved"). A notice appears where the user acted, not only in the screen-reader region.
-- Status line: state, then one consequence ("Stopping · Waiting for the robot"). After Stop, never promise the current room will finish: that depends on the plan's saved stop setting.
+- Status line: state, then one consequence ("Stopping · Waiting for the robot"). After Stop, never promise the current room will finish: that depends on the room's Smart Stop setting in the plan.
 
 ## Placeholders and plurals
 
