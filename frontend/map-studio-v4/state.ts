@@ -24,7 +24,7 @@ import {
   type WorkspaceState,
 } from "./contracts";
 import type { AreaCircle, SavedPlan } from "./backend-contracts";
-import { entryCoherenceIdentity, entryFloorKey, entryMissionKey, isCleaningMode } from "./backend-contracts";
+import { entryCoherenceIdentity, entryFloorKey, entryMissionKey } from "./backend-contracts";
 import { notice, readWorkspaceNotice } from "./contracts";
 import { applyResult, type WorkspaceResult } from "./workspace-result";
 import { relinkPlanRoom, togglePlanRoom } from "./plan-draft-rooms";
@@ -313,10 +313,10 @@ export const draftForPlan = (plan: SavedPlan): WorkspaceState["planDraft"] => {
     occupancySensors: plan.occupancySensors,
     dirty: false,
     parkedRooms: [],
-    // The entries as sent: each custom area after the rooms before it. One
-    // Matic Map can't read is left out, as the plan views leave it out.
+    // The entries as sent: each custom area after the rooms before it. The
+    // catalog parser rejects entries this view can't read.
     areas: (plan.entries ?? []).flatMap((entry) => {
-      if (entry.kind !== "area" || !isCleaningMode(entry.cleaningMode)) {
+      if (entry.kind !== "area") {
         slot += 1;
         return [];
       }

@@ -1456,14 +1456,13 @@ test.describe("Map Studio v0.4 foundation", () => {
         { kind: "room", roomId: plan.rooms[0].roomId },
         { kind: "area", areaId: "rug", name: "Rug", cleaningMode: "mop", coverageSetting: "quick", smartStop: false },
         ...plan.rooms.slice(1).map((room) => ({ kind: "room", roomId: room.roomId })),
-        { kind: "area", areaId: "gone", name: "Gone", cleaningMode: "unknown", coverageSetting: "quick", smartStop: false },
       ] });
       // The draft is read from the plan as the plans list sends it.
       const planDraft = window.__galleryModule.draftForPlan(plans.find((plan) => plan.id === state.planDraft.id));
       element.replaceWorkspaceState({ ...state, planDraft, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...catalog, plans } } } });
     });
     await expect(gallery.getByText("3 rooms · 1 custom area", { exact: true })).toBeVisible();
-    // An area Map Studio can't read is left out rather than shown wrong.
+    // The supported custom area keeps its saved place between rooms.
     await expect(runList(gallery).getByRole("listitem")).toHaveText(["Kitchen Vacuum · Optimal", "Rug Mop", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
     await gallery.getByRole("button", { name: /^Edit / }).click();
     await openPlanRooms(gallery);
