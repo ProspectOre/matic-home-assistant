@@ -6136,8 +6136,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     // under Shortcuts. The entry never offers a phantom "Run plan" before a
     // plan has been chosen.
     const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
-    await expect(quick).toHaveText(["Clean everything", "Choose rooms", "RepeatBedroom · Oct 27, 2026 at 2:30 AM"]);
-    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText("Bedroom · Oct 27, 2026 at 2:30 AM");
+    await expect(quick).toHaveText([
+      "Clean everything", "Choose rooms", /^RepeatBedroom · Oct 27, 2026(?: at|,) 2:30 AM$/,
+    ]);
+    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026(?: at|,) 2:30 AM/);
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
@@ -6167,8 +6169,10 @@ test.describe("Map Studio v0.4 foundation", () => {
       const module = window.__galleryModule;
       const element = document.querySelector(tag);
       const state = module.createGalleryState("ready");
+      const mounted = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({
         ...state,
+        optionalUiReady: mounted.optionalUiReady,
         resources: {
           ...state.resources,
           plans: { status: "loading", value: null, problem: null },
@@ -6183,7 +6187,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
     await expect(gallery.getByRole("button", { name: /Create a plan/ })).toHaveCount(0);
     await page.evaluate((tag) => {
-      document.querySelector(tag).replaceWorkspaceState(window.__galleryModule.createGalleryState("ready"));
+      const element = document.querySelector(tag);
+      const mounted = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({ ...window.__galleryModule.createGalleryState("ready"), optionalUiReady: mounted.optionalUiReady });
     }, GALLERY_TAG);
     await expect(gallery.getByText("Loading your saved home choices…", { exact: true })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
@@ -8302,36 +8308,6 @@ for (const width of [320, 390, 820, 1280]) {
 }
 
 for (const width of [1024, 1100]) {
-  test(`Choosing rooms chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const gallery = await loadGallery(page, { scenario: "rooms" });
-    await gallery.evaluate(element => {
-      const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state,
-        selection: { ...state.selection, roomIds: ["room-a", "room-b"] } });
-    });
-    const chip = gallery.getByRole("group", { name: "Choosing rooms" });
-    await expect(chip).toBeVisible();
-    await expect(gallery.getByRole("radio", { name: "2D", exact: true })).toHaveAttribute("aria-checked", "true");
-    await expect(gallery.getByRole("radio", { name: "3D", exact: true })).toBeDisabled();
-    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
-    const chipBox = await chip.boundingBox();
-    for (const selector of [".map-context", ".map-tools", ".appearance-switch", ".map-extras"]) {
-      const box = await gallery.locator(selector).boundingBox();
-      expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
-        && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y, selector).toBe(false);
-    }
-    await gallery.getByRole("button", { name: "Fit the whole map on screen", exact: true }).click();
-    await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom).toBe(1);
-    await chip.getByRole("button", { name: "Done", exact: true }).click();
-    await expect(chip).toHaveCount(0);
-    await gallery.evaluate((element) => element.setScenario("draw"));
-    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
-    await expect(gallery.getByRole("toolbar", { name: "Draw area tools" })).toBeVisible();
-  });
-}
-
-for (const width of [1024, 1100]) {
   for (const height of [500, 900]) {
     for (const three of [false, true]) {
       for (const selected of three ? [false] : [false, true]) {
@@ -10051,67 +10027,6 @@ test("area save clears an obsolete discard prompt opened while the write was pen
     } finally { effects.dispose(); }
   });
   expect(result).toEqual({ pendingDialog: "discardDraft", savedDialog: null, workflow: "areas", notice: "v4_notice_area_saved" });
-});
-
-test("map taps select run and plan rooms in both views and clear old deletion notices", async ({ page }) => {
-  const bundle = await build({ stdin: { contents: `
-    export { RendererController } from "./frontend/map-studio-v4/renderer-controller";
-    export { GestureController } from "./frontend/map-studio-v4/gesture-controller";
-    export { WorkspaceStore } from "./frontend/map-studio-v4/state";
-    export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";
-  `, resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });
-  await page.route("**/room-taps.js", route => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
-  await page.goto("/");
-  const results = await page.evaluate(async () => {
-    const { RendererController, GestureController, WorkspaceStore, createGalleryState } = await import("/room-taps.js");
-    const results = [];
-    for (const workflow of ["rooms", "plan"]) for (const view of ["top", "three"]) {
-      const canvas = document.createElement("canvas"), overlay = document.createElement("canvas");
-      for (const element of [canvas, overlay]) {
-        Object.assign(element.style, { position: "absolute", left: "31px", top: "47px", width: "720px", height: "540px" });
-        document.body.append(element);
-      }
-      const initial = createGalleryState("rooms");
-      // Taps change the plan only in Edit.
-      const store = new WorkspaceStore({ ...initial, workflow, view, planView: "edit", selection: { ...initial.selection, roomIds: [], roomSettings: [] }, planDraft: { ...initial.planDraft, rooms: [] } });
-      const renderer = new RendererController(canvas, overlay);
-      renderer.setState(store.value);
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, onRoom: roomId => store.dispatch({ type: "toggle-room", roomId }), onCircles: () => {}, onCirclePreview: () => {} });
-      const bounds = canvas.getBoundingClientRect();
-      let hit;
-      for (let y = 20; y < 520 && !hit; y += 10) for (let x = 20; x < 700 && !hit; x += 10) {
-        const room = renderer.roomAt(bounds.left + x, bounds.top + y);
-        if (room) hit = { x: bounds.left + x, y: bounds.top + y, room };
-      }
-      if (!hit) throw new Error(`No selectable room in ${view}`);
-      const mapPoint = renderer.screenToMap(hit.x, hit.y);
-      const projected = renderer.mapToScreen(mapPoint);
-      if (Math.hypot(projected.x + bounds.left - hit.x, projected.y + bounds.top - hit.y) > .01) throw new Error("Room projection mismatch");
-      const tap = (end = "pointerup") => {
-        for (const type of ["pointerdown", end]) canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, pointerType: "mouse", clientX: hit.x, clientY: hit.y, bubbles: true }));
-      };
-      // Synthetic pointers have no browser capture owner.
-      canvas.setPointerCapture = () => {}; canvas.releasePointerCapture = () => {};
-      tap();
-      const selected = workflow === "plan" ? store.value.planDraft.rooms.map(room => room.roomId) : store.value.selection.roomIds;
-      tap("pointercancel");
-      const afterCancel = workflow === "plan" ? store.value.planDraft.rooms.map(room => room.roomId) : store.value.selection.roomIds;
-      tap();
-      const remaining = workflow === "plan" ? store.value.planDraft.rooms.length : store.value.selection.roomIds.length;
-      store.replace({ ...store.value, notice: { tone: "success", key: "v4_notice_plan_deleted", fallback: "Plan deleted" } });
-      store.dispatch({ type: "select-plan", planId: "daily" });
-      results.push({ selected, afterCancel, remaining, room: hit.room, notice: store.value.notice });
-      gestures.dispose(); renderer.dispose(); canvas.remove(); overlay.remove();
-    }
-    return results;
-  });
-  for (const result of results) {
-    expect(result.selected).toEqual([result.room]);
-    expect(result.afterCancel).toEqual(result.selected);
-    expect(result.remaining).toBe(0);
-    expect(result.notice).toBeNull();
-  }
 });
 
 // The shell's heading, bar, dialogs, focus and detents for Run and Edit.

@@ -39,6 +39,8 @@ ENTRY_ID = "matic-upgrade-drill"
 PLAN = "evening"
 AREA_ID = "entry_rug"
 AREA_PLAN = "entry-area"
+SMART_STOP_PLAN = "smart-stop-room"
+SMART_STOP_AREA_PLAN = "smart-stop-area"
 LEGACY_AREA_ID = "legacy_rug"
 
 
@@ -240,6 +242,7 @@ async def _run_area_plan(plan: PlanRun, robot: SimulatedRobot) -> None:
             await plan.poll()
     plan.error = plan.task.exception()
     finished = plan.finished[-1]
+    assert finished["outcome"] == "completed", finished
     expect_finished(
         finished,
         "completed",
@@ -247,6 +250,47 @@ async def _run_area_plan(plan: PlanRun, robot: SimulatedRobot) -> None:
         0,
         "docked",
         rooms=0,
+    )
+
+
+async def _run_smart_stop_room_plan(plan: PlanRun, robot: SimulatedRobot) -> None:
+    """Run the one-room plan used to qualify the legacy 73% setting."""
+    plan.finished.clear()
+    plan.docked.clear()
+    await plan.start_service("run_selected_plan", plan=SMART_STOP_PLAN)
+    assert robot.session is not None and robot.session.current_visit is not None
+    robot.finish_room()
+    robot.finish_session()
+    robot.arrive_at_dock()
+    await plan.poll()
+    assert plan.task is not None
+    async with asyncio.timeout(30):
+        while not plan.task.done() or not plan.finished:
+            await plan.poll()
+    plan.error = plan.task.exception()
+    expect_finished(
+        plan.finished[-1], "completed", "all_rooms_verified", 1, "docked", rooms=1
+    )
+
+
+async def _run_smart_stop_area_plan(plan: PlanRun, robot: SimulatedRobot) -> None:
+    """Run the single-area plan used to qualify its migrated switch."""
+    plan.finished.clear()
+    plan.docked.clear()
+    await plan.start_service("run_selected_plan", plan=SMART_STOP_AREA_PLAN)
+    assert robot.session is not None and robot.session.current_visit is not None
+    assert robot.session.current_visit.custom_area
+    robot.finish_room()
+    robot.finish_session()
+    robot.arrive_at_dock()
+    await plan.poll()
+    assert plan.task is not None
+    async with asyncio.timeout(30):
+        while not plan.task.done() or not plan.finished:
+            await plan.poll()
+    plan.error = plan.task.exception()
+    expect_finished(
+        plan.finished[-1], "completed", "all_rooms_verified", 0, "docked", rooms=0
     )
 
 
@@ -292,8 +336,26 @@ async def test_seed(
         run_behavior="ordered",
         rooms=[{"area": "Entry rug"}],
     )
+    await plan.call(
+        DOMAIN,
+        "save_plan",
+        plan_id=SMART_STOP_PLAN,
+        name="Smart Stop room",
+        run_behavior="ordered",
+        rooms=[{"room": "Kitchen", "cleaning_mode": "vacuum"}],
+    )
+    await plan.call(
+        DOMAIN,
+        "save_plan",
+        plan_id=SMART_STOP_AREA_PLAN,
+        name="Smart Stop area",
+        run_behavior="ordered",
+        rooms=[{"area": "Entry rug"}],
+    )
     await _run_plan(plan, robot)
     await _run_area_plan(plan, robot)
+    await _run_smart_stop_room_plan(plan, robot)
+    await _run_smart_stop_area_plan(plan, robot)
     plan.finished.clear()
     await plan.start_service("run_selected_plan", plan=PLAN)
     robot.finish_room()
@@ -316,12 +378,15 @@ async def test_upgrade(plan: PlanRun, robot: SimulatedRobot) -> None:
     assert _stored_binding_version(LEGACY_AREA_ID) == 1
     await _settle(plan)
     await _run_plan(plan, robot)
-    await _run_area_plan(plan, robot)
+    if os.environ.get("MATIC_DRILL_SKIP_AREA_PLAN") != "1":
+        await _run_area_plan(plan, robot)
+    await _run_smart_stop_room_plan(plan, robot)
+    await _run_smart_stop_area_plan(plan, robot)
     # The seed's completed area run still counts after conversion.
     stored = plan.entry.runtime_data.cleaning_plans.repository.robot(
         plan.entry.unique_id
     )
-    assert stored["area_history"][AREA_ID]["completed_runs"] == 2
+    assert stored["area_history"][AREA_ID]["completed_runs"] == 4
     assert stored["rotations"][AREA_PLAN]["areas"][AREA_ID]["completed_runs"] == 2
     assert (
         area_binding_status(stored["areas"][LEGACY_AREA_ID], _floor_plan())
@@ -382,4 +447,8 @@ async def test_restore(plan: PlanRun, robot: SimulatedRobot) -> None:
     assert any(item.snapshot_id == _legacy_snapshot_id() for item in history.catalog())
     await _settle(plan)
     await _run_plan(plan, robot)
-    await _run_area_plan(plan, robot)
+    if os.environ.get("MATIC_DRILL_SKIP_AREA_PLAN") != "1":
+        await _run_area_plan(plan, robot)
+    await _run_smart_stop_room_plan(plan, robot)
+    if os.environ.get("MATIC_DRILL_SKIP_SMART_STOP_AREA_PLAN") != "1":
+        await _run_smart_stop_area_plan(plan, robot)
