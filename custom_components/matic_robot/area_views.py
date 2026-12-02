@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import secrets
+import time
 from functools import partial
 from http import HTTPStatus
 from typing import Any, TypedDict
@@ -33,6 +35,7 @@ from .client import (
     zone_overlaps_polygon,
 )
 from .http import (
+    AREA_REVIEW_API_URL,
     AREAS_API_URL,
     PRIVATE_NO_STORE_HEADERS,
     runtime_for_entry,
@@ -52,6 +55,7 @@ from .plan_model import (
     AreaFramePointLimitError,
     AreaInUseError,
     AreaSavePreconditionError,
+    plan_floor_token,
 )
 from .plan_repository import MetadataAdmissionClosedError
 
@@ -394,3 +398,100 @@ def _bind_area(
         validate_outline(outline, valid_circles),
         binding_for_area(floor_plan, valid_circles),
     )
+
+
+class MaticAreaReviewView(HomeAssistantView):
+    """Issue short-lived references for unsaved, reviewed outlines."""
+
+    url = AREA_REVIEW_API_URL
+    name = "api:matic_robot:area_review"
+
+    @require_admin
+    async def post(self, request: web.Request, entry_id: str) -> web.Response:
+        if request.content_length is not None and request.content_length > 131_072:
+            return web.Response(
+                status=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                headers=PRIVATE_NO_STORE_HEADERS,
+            )
+        hass = request.app[KEY_HASS]
+        runtime = runtime_for_entry(hass, entry_id)
+        if runtime is None:
+            return web.Response(
+                status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
+            )
+        floor_plan = runtime.session.floor.value
+        map_identity = runtime.slam_map.mission_identity
+        if (
+            floor_plan is None
+            or not floor_plan.rooms
+            or map_identity is None
+            or not runtime.slam_map.floor_plan_is_current(floor_plan)
+        ):
+            return web.Response(
+                status=HTTPStatus.CONFLICT, headers=PRIVATE_NO_STORE_HEADERS
+            )
+        try:
+            encoded = await request.read()
+            if len(encoded) > 131_072:
+                return web.Response(
+                    status=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                    headers=PRIVATE_NO_STORE_HEADERS,
+                )
+            body = json.loads(encoded)
+            if not isinstance(body, dict):
+                raise ValueError
+            name = str(body.get("name", "One-time area")).strip()
+            if not 1 <= len(name) <= 128:
+                raise ValueError
+            cleaning_mode = CleaningMode(str(body["cleaning_mode"]))
+            coverage_setting = CoverageSetting(str(body["coverage_setting"]))
+            circles, outline, binding = await hass.async_add_executor_job(
+                partial(_bind_area, floor_plan, body["circles"], body.get("outline"))
+            )
+        except KeyError, TypeError, ValueError, probatio.Invalid:
+            return web.Response(
+                status=HTTPStatus.BAD_REQUEST, headers=PRIVATE_NO_STORE_HEADERS
+            )
+        if (
+            runtime_for_entry(hass, entry_id) is not runtime
+            or runtime.session.floor.value != floor_plan
+            or runtime.slam_map.mission_identity != map_identity
+            or not runtime.slam_map.floor_plan_is_current(floor_plan)
+        ):
+            return web.Response(
+                status=HTTPStatus.CONFLICT, headers=PRIVATE_NO_STORE_HEADERS
+            )
+        user = request.get("hass_user")
+        if user is None:
+            return web.Response(
+                status=HTTPStatus.UNAUTHORIZED, headers=PRIVATE_NO_STORE_HEADERS
+            )
+        reviews = runtime.cleaning_plans.transient_area_reviews
+        now = time.monotonic()
+        for key, review in tuple(reviews.items()):
+            if review["expires_at"] <= now:
+                reviews.pop(key, None)
+        if len(reviews) >= 256:
+            oldest = min(reviews, key=lambda key: reviews[key]["expires_at"])
+            reviews.pop(oldest, None)
+        ref = secrets.token_urlsafe(32)
+        reviews[ref] = {
+            "entry_id": entry_id,
+            "serial_number": str(runtime.session.info.serial_number),
+            "user_id": user.id,
+            "floor_token": plan_floor_token(floor_plan),
+            "map_identity": map_identity,
+            "map_binding": binding,
+            "schema_version": AREA_SCHEMA_VERSION,
+            "name": name,
+            "circles": circles,
+            "outline": outline,
+            "cleaning_mode": cleaning_mode.value,
+            "coverage_setting": coverage_setting.value,
+            "expires_at": now + 300,
+            "consumed": False,
+        }
+        return self.json(
+            {"area_ref": ref, "name": name, "expires_in": 300},
+            headers=PRIVATE_NO_STORE_HEADERS,
+        )

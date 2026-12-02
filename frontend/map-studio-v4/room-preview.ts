@@ -1,11 +1,11 @@
 // Room previews start only after a cleaning choice. Keep their FIFO queue,
 // deadline and outstanding-wire accounting out of the map startup graph.
 import type { HassLike } from "./contracts";
-import type { CleaningMode, CoverageSetting, ManualRoomSequencePreview, ManualRoomSequencePreviewRoom, NextRunPreviewRoom } from "./backend-contracts";
+import type { ManualRoomSequencePreview, ManualRoomSequencePreviewRoom, NextRunPreviewRoom, OneTimeSequenceEntry } from "./backend-contracts";
 
 type Connection = NonNullable<HassLike["connection"]>;
 // A room without a mode or coverage cleans with the robot's defaults.
-type Room = { readonly room: string; readonly cleaning_mode?: CleaningMode; readonly coverage_setting?: CoverageSetting };
+type Room = OneTimeSequenceEntry;
 const MAX_OUTSTANDING_ROOM_PREVIEW_WIRES = 2;
 const roomPreviewWireCountByConnection = new WeakMap<object, number>();
 
@@ -31,16 +31,23 @@ export const requestRoomPreview = async (
     }
     const rawRooms = response.rooms;
     if (!Array.isArray(rawRooms)) throw new ContractError("invalid-room-sequence-preview-rooms");
-    // A room sequence is one mission of rooms alone, so it has no part breaks.
+    const rawEntries = response.entries;
     const preview = parseNextRunPreview({
-      entries: rawRooms.map((room) => ({ ...objectValue(room, "invalid-room-sequence-preview-room"), kind: "room" })),
+      entries: Array.isArray(rawEntries)
+        ? rawEntries
+        : rawRooms.map((room) => ({ ...objectValue(room, "invalid-room-sequence-preview-room"), kind: "room" })),
       mission_boundaries: response.mission_boundaries,
       blocker: response.blocker,
       daily_limit_held_rooms: response.daily_limit_held_rooms,
     });
-    if (!preview || preview.missionBoundaries.length) throw new ContractError("invalid-room-sequence-preview");
-    const rooms = preview.steps.filter((step): step is NextRunPreviewRoom => "roomId" in step).map((room, index): ManualRoomSequencePreviewRoom => {
-      const source = objectValue(rawRooms[index], "invalid-room-sequence-preview-room");
+    if (!preview || (preview.missionBoundaries.length && rooms.every((entry) => "room" in entry))) {
+      throw new ContractError("invalid-room-sequence-preview");
+    }
+    const rawRoomRows = Array.isArray(rawEntries)
+      ? rawEntries.filter((entry) => objectValue(entry, "invalid-room-sequence-preview-entry").kind === "room")
+      : rawRooms;
+    const roomSummaries = preview.steps.filter((step): step is NextRunPreviewRoom => "roomId" in step).map((room, index): ManualRoomSequencePreviewRoom => {
+      const source = objectValue(rawRoomRows[index], "invalid-room-sequence-preview-room");
       const cadenceProgress = parseCadenceProgress(source.cadence_progress, source.cadence_reasons);
       return { ...room, ...(cadenceProgress === undefined ? {} : { cadenceProgress }) };
     });
@@ -48,7 +55,8 @@ export const requestRoomPreview = async (
       entryId,
       floorToken,
       previewToken,
-      rooms,
+      rooms: roomSummaries,
+      entries: preview.steps,
       blocker: preview.blocker,
       ...(preview.dailyLimitHeldRooms ? { dailyLimitHeldRooms: preview.dailyLimitHeldRooms } : {}),
     };
@@ -106,10 +114,12 @@ export const requestRoomPreview = async (
         service: "preview_room_sequence",
         target: { entity_id: entityId },
         service_data: {
-          rooms: rooms.map(({ room, cleaning_mode, coverage_setting }) => ({
-            room,
-            ...(cleaning_mode ? { cleaning_mode } : {}),
-            ...(coverage_setting ? { coverage_setting } : {}),
+          entries: rooms.map((entry) => ({
+            ...entry,
+            ...( "room" in entry ? {
+              smart_stop: entry.smart_stop ?? false,
+              smart_stop_threshold: entry.smart_stop_threshold ?? 50,
+            } : { smart_stop: entry.smart_stop ?? false }),
           })),
           use_room_schedule: true,
           override_room_schedule: overrideRoomSchedule,

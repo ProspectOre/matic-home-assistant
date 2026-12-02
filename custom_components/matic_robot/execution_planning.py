@@ -69,6 +69,8 @@ class ExecutionPlanner:
         intelligent: bool | None = None,
         floor_plan: FloorPlan | None = None,
         held_rooms: Mapping[str, Mapping[str, str]] | None = None,
+        use_shared_schedule: bool = False,
+        apply_due_settings: bool = True,
     ) -> dict[str, Any]:
         """Return the next complete execution order without changing state.
 
@@ -125,6 +127,8 @@ class ExecutionPlanner:
             [target for target in ordered_targets if isinstance(target, CleaningRoom)],
             floor_token=floor_token,
             room_identities=room_identities,
+            use_shared_schedule=use_shared_schedule,
+            apply_due_settings=apply_due_settings,
         )
         preview_rooms = [
             {
@@ -230,7 +234,11 @@ class ExecutionPlanner:
         floor_plan: FloorPlan | None,
     ) -> dict[str, Any]:
         """Project one area entry, failing closed unless it fits this map."""
-        area = self.repository.robot(serial_number)["areas"].get(entry["area_id"])
+        area = self.catalog.transient_definitions.area(
+            serial_number, str(entry["area_id"])
+        )
+        if area is None:
+            area = self.repository.robot(serial_number)["areas"].get(entry["area_id"])
         if not isinstance(area, Mapping):
             raise PlanAreaMissingError("plan custom area is missing")
         status = (

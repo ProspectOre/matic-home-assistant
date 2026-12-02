@@ -239,6 +239,18 @@ export class MaticPlansSpaceV4 extends SpaceView {
             }}>${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === draft.coverageSetting}>${this.#coverageLabel(option)}</option>`)}</select>
           </label>`}
         </div>
+        ${draft.id === null ? html`<label class="ms-check">
+          <input
+            type="checkbox"
+            aria-label=${this.t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: draft.name || this.t("v4_name_this_area", "this area") })}
+            aria-disabled=${disabled}
+            .checked=${draft.smartStop}
+            @change=${(event: Event) => {
+              if (!disabled) this.emit({ type: "patch-area-draft", patch: { smartStop: (event.currentTarget as HTMLInputElement).checked } });
+            }}
+          >
+          <span>${this.t("v4_smart_stop_area_hint", "Finish the area first")}</span>
+        </label>` : nothing}
         ${mopControl(this.tr, this.state, draft.cleaningMode, "area")}
         ${this.#line(draft.id === null ? null : this.#inPlans(draft.id), "p")}
         ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}

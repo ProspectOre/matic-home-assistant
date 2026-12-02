@@ -293,6 +293,7 @@ interface AreaDraft {
   readonly name: string;
   readonly cleaningMode: CleaningMode;
   readonly coverageSetting: CoverageSetting;
+  readonly smartStop: boolean;
   readonly status: "new" | "current" | "review" | "stale" | "unknown";
   readonly canRebind: boolean;
   readonly dirty: boolean;
@@ -591,6 +592,8 @@ export type WorkspaceIntent =
       readonly roomId: string;
       readonly cleaningMode?: CleaningMode;
       readonly coverageSetting?: CoverageSetting;
+      readonly smartStop?: boolean;
+      readonly smartStopThreshold?: number;
     }
   | { readonly type: "set-use-room-schedule"; readonly value: boolean }
   | {

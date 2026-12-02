@@ -16,6 +16,7 @@ import {
   type HistoryCatalog,
   type MapEntry,
   type ManualRoomSequencePreview,
+  type OneTimeSequenceEntry,
   type PlansCatalog,
   type SceneModel,
   type Unchecked,
@@ -541,11 +542,7 @@ export class MaticBackend {
 
   async previewRoomSequence(
     entityId: string,
-    rooms: readonly {
-      readonly room: string;
-      readonly cleaning_mode?: CleaningMode;
-      readonly coverage_setting?: CoverageSetting;
-    }[],
+    rooms: readonly OneTimeSequenceEntry[],
     overrideRoomSchedule: boolean,
     signal?: AbortSignal,
   ): Promise<ManualRoomSequencePreview> {
@@ -593,6 +590,36 @@ export class MaticBackend {
     const id = payload && typeof payload === "object" ? (payload as Unchecked<wire.AreaSaved>).id : undefined;
     if (typeof id !== "string") throw new ContractError("invalid-area-save-response");
     return id;
+  }
+
+  async reviewTransientArea(
+    path: string,
+    value: {
+      readonly name: string;
+      readonly circles: readonly AreaCircle[];
+      readonly outline?: AreaOutline | null;
+      readonly cleaningMode: CleaningMode;
+      readonly coverageSetting: CoverageSetting;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ readonly areaRef: string; readonly name: string }> {
+    const payload = await this.#json("areaReview", `${path}/review`, REQUEST_TIMEOUTS.mutation, signal, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: value.name,
+        circles: value.circles,
+        ...(value.outline?.closed ? { outline: value.outline.points } : {}),
+        cleaning_mode: value.cleaningMode,
+        coverage_setting: value.coverageSetting,
+      }),
+    });
+    const body = payload as Unchecked<{ area_ref: string; name: string }>;
+    if (!body || typeof body.area_ref !== "string" || !/^[A-Za-z0-9_-]{32,128}$/u.test(body.area_ref)
+      || typeof body.name !== "string" || body.name.length < 1 || body.name.length > 128) {
+      throw new ContractError("invalid-area-review-response");
+    }
+    return { areaRef: body.area_ref, name: body.name };
   }
 
   /**

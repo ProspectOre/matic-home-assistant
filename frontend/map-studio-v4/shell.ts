@@ -70,6 +70,8 @@ import {
   hasStoppableWork,
   heldReasonKey,
   initialWorkspaceState,
+  canStartMotion,
+  canEditCoordinates,
   isSelectedRobotUnavailable,
   selectGoToRoomAction,
   selectGlobalPrimaryAction,
@@ -1028,7 +1030,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
 
-  #actionBar(state: WorkspaceState, primary: PrimaryAction | NoButtonAction | null, secondary: PrimaryAction | null) {
+  #actionBar(state: WorkspaceState, primary: PrimaryAction | NoButtonAction | null, secondary: PrimaryAction | null, tertiary: PrimaryAction | null) {
     // The rooms in run order, then the dock.
     const summary = primary?.enabled && state.workflow === "rooms" && primary.id === "clean-rooms"
       ? this.#home.value?.roomsSummary(this.#t, state) ?? ""
@@ -1039,7 +1041,7 @@ export class MaticMapShellV4 extends LitElement {
     // The area review pairs Redraw, first, with its primary.
     const reviewing = secondary?.id === "redraw";
     // No bar when it would be empty: idle home has none.
-    if (!summary && !editing && !drawing && !(primary && "label" in primary) && !secondary) return nothing;
+    if (!summary && !editing && !drawing && !(primary && "label" in primary) && !secondary && !tertiary) return nothing;
     const leave = (intent: WorkspaceIntent, launcher: EventTarget | null) => this.#leave(intent, launcher);
     const second = secondary ? this.#actionButton(secondary, "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary", "secondary-reason") : nothing;
     return html`
@@ -1049,6 +1051,7 @@ export class MaticMapShellV4 extends LitElement {
         ${reviewing ? second : nothing}
         ${primary ? this.#actionButton(primary, "ms-btn ms-btn--block ms-btn--lg ms-btn--primary", "primary-reason") : nothing}
         ${reviewing ? nothing : second}
+        ${tertiary ? this.#actionButton(tertiary, "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary", "tertiary-reason") : nothing}
       </div>
     `;
   }
@@ -1342,6 +1345,18 @@ export class MaticMapShellV4 extends LitElement {
       ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
       : null;
     const secondary = redraw ?? selectGoToRoomAction(state);
+    const tertiary: PrimaryAction | null = state.workflow === "areaReview" && state.areaDraft.id === null
+      ? {
+        id: "clean-area-once",
+        label: "Clean once",
+        labelKey: "v4_clean_area_once",
+        kind: "neutral",
+        enabled: state.draw.circles.length > 0 && canStartMotion(state) && canEditCoordinates(state),
+        ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_save_area_draw" }
+          : canStartMotion(state) && canEditCoordinates(state) ? {}
+              : { reason: "Can't clean this area until the map and robot are ready.", reasonKey: "v4_reason_run_area" }),
+      }
+      : null;
     // The one Draw hint, above the sheet's tool rows so it reads at peek. The
     // sheet grows upwards, so its arrival with the views chunk moves no tool.
     const sheetHint = narrow && state.workflow === "draw" && this.#plans.value?.drawHint(this.#t, state);
@@ -1504,7 +1519,7 @@ export class MaticMapShellV4 extends LitElement {
                 >
                   <span class="sheet-handle" role="presentation"></span>
                   ${state.fullMap ? nothing : now}
-                  ${compact ? this.#actionBar(state, primary, secondary) : nothing}
+                  ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
                     class="ms-btn ms-btn--icon ms-btn--sm"
                     type="button"
@@ -1533,14 +1548,14 @@ export class MaticMapShellV4 extends LitElement {
                   ${this.#panelTop(state)}
                   <div class="sheet-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
                 </div>
-                ${compact ? nothing : this.#actionBar(state, primary, secondary)}
+                ${compact ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
                 ${this.#sheet.detent === "peek" ? nothing : tabs}
               ` : html`
                 ${state.fullMap ? nothing : html`${now}${tabs}`}
                 <section class="workflow">
                   ${this.#panelTop(state)}
                   <div class="workflow-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                  ${this.#actionBar(state, primary, secondary)}
+                  ${this.#actionBar(state, primary, secondary, tertiary)}
                 </section>
               `}
             </aside>

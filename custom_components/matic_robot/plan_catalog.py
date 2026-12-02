@@ -64,6 +64,7 @@ from .plan_repository import (
     MetadataLockLease,
     PlanRepository,
 )
+from .plan_transient import TransientDefinitions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,6 +84,7 @@ class PlanCatalog:
         self.cadence = cadence
         self.repository = repository
         self.manual_room_sequence_reservations: dict[str, set[str]] = {}
+        self.transient_definitions = TransientDefinitions()
 
     def plans(self, serial_number: str) -> dict[str, dict[str, Any]]:
         """Return a copy of all saved plan definitions."""
@@ -340,6 +342,9 @@ class PlanCatalog:
         """Return one saved plan by ID, name, or current selection."""
         robot = self.repository.robot(serial_number)
         plans = robot["plans"]
+        transient = self.transient_definitions.plan(serial_number, plan_id or "")
+        if transient is not None:
+            return {"id": plan_id, **transient}
         requested = plan_id or robot.get("selected_plan")
         if requested in plans:
             return {"id": requested, **deepcopy(plans[requested])}
