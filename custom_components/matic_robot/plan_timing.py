@@ -298,6 +298,19 @@ def room_timing(
     }
 
 
+def smart_stop_finishes_target(
+    threshold: int | None, estimated_percent: int | None
+) -> bool:
+    """Whether Stop will finish the admitted room or area before docking.
+
+    An enabled area has no estimate, and an unknown room estimate safely
+    keeps the current entry. Callers must short-circuit disabled policies.
+    """
+    return (
+        threshold is None or estimated_percent is None or estimated_percent >= threshold
+    )
+
+
 def _estimated_progress(
     active: ActivePlan, expected: object, *, now: datetime | None = None
 ) -> int | None:
