@@ -49,19 +49,10 @@ export async function cleanEverything(
   loadPlans: () => Promise<PlansCatalog | null>,
   loadPreview: () => Promise<RoomPreviewController | null> | null,
 ): Promise<void> {
-  const initial = store.value;
-  if (initial.workflow !== "none") return;
-  let active = true;
-  const unsubscribe = store.subscribe((state) => {
-    if (state.workflow !== "none" || state.generation !== initial.generation
-      || state.selection.entryId !== initial.selection.entryId) active = false;
-  });
-  try {
-    const catalog = await loadPlans();
-    if (!active || !catalog?.rooms.length) return;
-    const preview = await loadPreview();
-    if (active) await preview?.clean(catalog.rooms.map(({ roomId }) => roomId));
-  } finally {
-    unsubscribe();
-  }
+  if (store.value.workflow !== "none") return;
+  const origin = store.navigationRevision;
+  const catalog = await loadPlans();
+  if (store.navigationRevision !== origin || !catalog?.rooms.length) return;
+  const preview = await loadPreview();
+  if (store.navigationRevision === origin) await preview?.clean(catalog.rooms.map(({ roomId }) => roomId));
 }

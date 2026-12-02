@@ -116,7 +116,7 @@ async function loadEffectHarness(page) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
 }
 
-const runCleanEverything = (page, { blocker = null, plansReady = false, defaults } = {}) => page.evaluate(async ({ blocker, plansReady, defaults }) => {
+const runCleanEverything = (page, { blocker = null, plansReady = false, defaults, leaveBeforeLoad = false } = {}) => page.evaluate(async ({ blocker, plansReady, defaults, leaveBeforeLoad }) => {
   const { EffectController, WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
   const ready = createGalleryState("ready");
   const catalog = { ...ready.resources.plans.value, cleaningDefaults: defaults ?? ready.resources.plans.value.cleaningDefaults };
@@ -147,10 +147,15 @@ const runCleanEverything = (page, { blocker = null, plansReady = false, defaults
   try {
     // The room list is read fresh, which needs a current map.
     await effects.refreshCatalog(true);
-    await effects.executeAction("clean-everything");
+    const done = effects.executeAction("clean-everything");
+    if (leaveBeforeLoad) {
+      store.dispatch({ type: "open-workflow", workflow: "rooms" });
+      store.dispatch({ type: "open-workflow", workflow: "none" });
+    }
+    await done;
     return { roomIds: catalog.rooms.map((room) => room.roomId), previews, calls, notice: store.value.notice?.key ?? null };
   } finally { effects.dispose(); }
-}, { blocker, plansReady, defaults });
+}, { blocker, plansReady, defaults, leaveBeforeLoad });
 
 const startPendingCleanEverything = (page, stage = "preview") => page.evaluate(async (stage) => {
   const { EffectController, WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
@@ -235,6 +240,13 @@ test("Clean everything previews then cleans every room on the floor once", async
     expect(calls[0].data).toMatchObject({ return_to_base: true, use_room_schedule: true, override_room_schedule: false, preview_token: "b".repeat(64) });
     expect(notice).toBeNull();
   }
+});
+
+test("leaving and returning Home before its actions load cancels the original clean", async ({ page }) => {
+  await loadEffectHarness(page);
+  const { previews, calls } = await runCleanEverything(page, { leaveBeforeLoad: true });
+  expect(previews).toEqual([]);
+  expect(calls).toEqual([]);
 });
 
 test("a pending Home clean stays retired after leaving and returning Home", async ({ page }) => {

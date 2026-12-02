@@ -9,6 +9,7 @@ import { reduceWorkspace } from "./workspace-reducer";
 export class WorkspaceStore {
   readonly #listeners = new Set<(state: WorkspaceState) => void>();
   #state: WorkspaceState;
+  #navigationRevision = 0;
 
   constructor(initialState: WorkspaceState = initialWorkspaceState()) {
     this.#state = initialState;
@@ -16,6 +17,10 @@ export class WorkspaceStore {
 
   get value(): WorkspaceState {
     return this.#state;
+  }
+
+  get navigationRevision(): number {
+    return this.#navigationRevision;
   }
 
   dispatch(intent: WorkspaceIntent | WorkspaceResult): WorkspaceState {
@@ -49,6 +54,14 @@ export class WorkspaceStore {
     const presented = taskPresentation(this.#state, missingSubject ? { ...noticed, dialog: null, scheduleDeleteRequest: null } : noticed);
     const committed = presented.followMode !== "off" && !canFollowRobot(presented, presented.followMode)
       && !followWaitsForPose(this.#state, presented) ? { ...presented, followMode: "off" as const } : presented;
+    const previous = this.#state;
+    if (previous.workflow !== committed.workflow || previous.generation !== committed.generation
+      || previous.selection.entryId !== committed.selection.entryId
+      || previous.owner?.userKey !== committed.owner?.userKey || previous.owner?.entryKey !== committed.owner?.entryKey
+      || (committed.workflow === "plan" && previous.selection.planId !== committed.selection.planId)
+      || (committed.workflow === "areaReview" && previous.selection.areaId !== committed.selection.areaId)) {
+      this.#navigationRevision++;
+    }
     this.#state = committed;
     this.#publish();
     return committed;

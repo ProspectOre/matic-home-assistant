@@ -942,7 +942,9 @@ export class EffectController {
     run: (actions: InstanceType<typeof import("./workspace-action-effects").WorkspaceActionEffects>) => Promise<void>,
     settled?: SaveSettled,
   ): Promise<void> {
+    const origin = this.#store.navigationRevision;
     const actions = await this.#workspaceActionEffects();
+    if (this.#disposed || this.#store.navigationRevision !== origin) return settled?.(false);
     if (actions) return run(actions);
     this.#store.dispatch({ type: "result", notice: actionUnconfirmedNotice });
     settled?.(false);
