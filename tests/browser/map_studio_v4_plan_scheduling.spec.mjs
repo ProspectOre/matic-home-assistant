@@ -261,6 +261,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         detail: { type: "set-plan-view", view: "edit" }, bubbles: true, composed: true,
       }));
     }, fixture.panelTag);
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
     const draftRoomCount = () => page.evaluate(
       (tag) => document.querySelector(tag).getWorkspaceSnapshot().planDraft.rooms.length,
@@ -295,6 +296,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         detail: { type: "set-plan-view", view: "edit" }, bubbles: true, composed: true,
       }));
     }, fixture.panelTag);
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
 
     await gallery.getByRole("checkbox", { name: /Legacy room 2$/ }).uncheck();
     expect(await draftRoomCount()).toBe(100);
@@ -319,6 +321,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
     await gallery.getByRole("button", { name: /^Legacy plan/ }).click();
     await gallery.getByRole("button", { name: "Edit Legacy plan", exact: true }).click();
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     await expect(gallery.getByRole("list", { name: "Rooms", exact: true })
       .getByRole("checkbox", { checked: true })).toHaveCount(100);
     await expect.poll(() => page.evaluate((tag) => {

@@ -30,7 +30,9 @@ export async function loadGallery(
     document.body.style.margin = "0";
     document.body.append(gallery);
   }, { tag: GALLERY_TAG, selectedScenario: scenario, selectedNarrow: narrow });
-  return page.locator(GALLERY_TAG);
+  const gallery = page.locator(GALLERY_TAG);
+  await gallery.evaluate((element) => element.updateComplete);
+  return gallery;
 }
 
 export const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
