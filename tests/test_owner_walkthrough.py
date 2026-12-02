@@ -22,8 +22,11 @@ def _quoted_list(name: str) -> set[str]:
 def test_matrix_keeps_numbered_journeys_by_nine_setups() -> None:
     # Slice 6 reserves R16 for Photos because R15 belongs to the live queue slice.
     ids = [row["id"] for row in CELLS["rows"]]
-    assert set(ids) == {*[f"R{n:02}" for n in range(1, 15)], "R16"} | (set(ids) & {"R15"})
-    assert ids == [f"R{n:02}" for n in range(1, 15)] + (["R15"] if "R15" in ids else []) + ["R16"]
+    expected_ids = [f"R{n:02}" for n in range(1, 15)]
+    if "R15" in ids:
+        expected_ids.append("R15")
+    expected_ids.append("R16")
+    assert ids == expected_ids
     assert [col["id"] for col in CELLS["columns"]] == [f"C{n:02}" for n in range(1, 10)]
 
 
