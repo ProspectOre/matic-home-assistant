@@ -147,7 +147,7 @@ export interface RunEntry {
   readonly rooms: readonly RunItem[];
   readonly areas: readonly RunItem[];
   readonly thumbnail: string | null;
-  readonly smart_stop_target?: SmartStopTarget | null;
+  readonly smart_stop_target?: SmartStopTarget;
 }
 
 export type RunOutcome = "running" | "finished" | "not_finished" | "unknown";
