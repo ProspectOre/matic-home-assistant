@@ -94,8 +94,8 @@ and saved maps.
 
 ## One-time cleaning
 
-On **Home**, **Clean everything** cleans every room on the robot's floor with
-your **Cleaning settings**, room schedules and daily limits, then docks;
+On **Home**, **Clean everything** cleans every room on the robot's floor using its default cleaning
+mode and vacuum coverage, room schedules and daily limits, then docks.
 **Repeat** starts the clean named on the button. **Choose rooms** lets you select rooms
 on the map or in the list. Tap the settings row to choose vacuum, mop or both; **Set per room** changes one room,
 including its [daily clean limit](room-schedules.md#daily-clean-limit). Coverage is **Quick**, **Optimal** or

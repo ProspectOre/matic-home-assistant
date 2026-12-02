@@ -19,7 +19,7 @@ from .area_binding import (
 from .area_binding_geometry import floor_identity, room_geometry_index
 from .client import FloorPlan
 from .const import DOMAIN
-from .repair_placeholders import repair_placeholders
+from .repair_placeholders import map_deep_link, repair_placeholders
 
 _AREA_REPAIR_LEARN_MORE_URL = (
     "https://github.com/ProspectOre/matic-home-assistant/"
@@ -90,6 +90,7 @@ def async_sync_custom_area_issue(
             translation_placeholders={
                 **repair_placeholders(hass, entry_id),
                 "count": str(stale_count),
+                "map_url": map_deep_link("plans"),
             },
         )
     else:

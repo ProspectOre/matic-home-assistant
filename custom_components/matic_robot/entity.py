@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
+from urllib.parse import urljoin
 
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -11,7 +12,7 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.util import slugify
 
 from . import MaticConfigEntry
-from .const import DOMAIN
+from .const import DOMAIN, MATIC_MAP_URL_PATH
 from .stores import Store
 
 
@@ -38,6 +39,7 @@ class MaticEntity(Entity):
             identifiers={(DOMAIN, info.serial_number)},
             manufacturer="Matic",
             model="Robot",
+            configuration_url=_configuration_url(entry),
             hw_version=str(info.hardware_revision),
             sw_version=(
                 self.session.telemetry.value.software_version
@@ -94,6 +96,18 @@ class MaticEntity(Entity):
         if key == "vacuum":
             return None
         return slugify(key)
+
+
+def _configuration_url(entry: MaticConfigEntry) -> str | None:
+    """Link to the panel through a base URL configured for this HA instance."""
+    hass = getattr(entry, "hass", None)
+    config = getattr(hass, "config", None)
+    base_url = getattr(config, "external_url", None) or getattr(
+        config, "internal_url", None
+    )
+    if not base_url:
+        return None
+    return urljoin(f"{base_url.rstrip('/')}/", MATIC_MAP_URL_PATH)
 
 
 class MaticPlanDataEntity(MaticEntity):

@@ -266,6 +266,7 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._pairing_ui_progress = False
         # Which flow the import step finishes: "setup", "reauth" or "recover".
         self._import_mode: str | None = None
+        self._advanced_import_route: tuple[str, str] | None = None
 
     @callback
     def _abort_if_configured_with_updates(self, updates: dict[str, Any]) -> None:
@@ -328,38 +329,50 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         step_id: str,
         errors: dict[str, str] | None = None,
     ) -> config_entries.ConfigFlowResult:
-        """Show the pairing steps; without a local adapter, offer the import.
+        """Show local pairing or place credential import under Advanced options.
 
-        Submitting the form without the box checked confirms Bluetooth
-        pairing. A host with no local adapter (for example one that reaches
-        robots only through Bluetooth proxies) cannot pair here, so the form
-        also offers to paste a pairing made on another device. The offer
-        depends only on the host, never on how the flow was started, so the
-        reauth Home Assistant starts by itself offers it too.
+        Import availability depends only on the host, never on how the flow
+        was started, so reauthentication offers it when local pairing cannot
+        run too.
         """
+        if self._import_available():
+            mode = "reauth" if step_id == "reauth_confirm" else "setup"
+            self._advanced_import_route = (step_id, mode)
+            return self.async_show_menu(
+                step_id=step_id,
+                menu_options=["advanced_options"],
+                description_placeholders={
+                    "adapter_note": (
+                        "This Home Assistant has no Bluetooth adapter it can use "
+                        "directly. Bluetooth proxies cannot pair the robot. "
+                    ),
+                    "help_url": BLUETOOTH_HELP_URL,
+                },
+            )
         return self.async_show_form(
             step_id=step_id,
             errors=errors,
-            data_schema=(
-                probatio.Schema(self._import_choice_schema())
-                if self._import_available()
-                else None
-            ),
-            description_placeholders={"help_url": BLUETOOTH_HELP_URL},
+            data_schema=None,
+            description_placeholders={
+                "adapter_note": "",
+                "help_url": BLUETOOTH_HELP_URL,
+            },
         )
 
     def _import_available(self) -> bool:
         """Return whether this host must import a pairing made elsewhere."""
         return not async_has_local_bluetooth_adapter(self.hass)
 
-    @staticmethod
-    def _import_choice_schema() -> dict[Any, Any]:
-        """Return the opt-in box that routes a pairing form to the import."""
-        return {
-            probatio.Optional(CONF_IMPORT_CREDENTIAL, default=False): (
-                selector.BooleanSelector()
-            )
-        }
+    async def async_step_advanced_options(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Open the experimental import only after the user chooses Advanced."""
+        del user_input
+        if self._advanced_import_route is None:
+            return self.async_abort(reason="pairing_session_expired")
+        step_id, mode = self._advanced_import_route
+        self._advanced_import_route = None
+        return await self._async_choose_import(step_id, mode)
 
     async def _async_choose_import(
         self, step_id: str, mode: str
@@ -648,7 +661,7 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # The empty-form display returned above; a submit reached this far.
             assert user_input is not None
             if user_input.get(CONF_IMPORT_CREDENTIAL) is True:
-                return await self._async_choose_import("pair", "setup")
+                return self._show_pairing_form("pair")
             if not async_has_local_bluetooth_adapter(self.hass):
                 return self._show_pairing_form(
                     "pair", {"base": "bluetooth_unavailable"}
@@ -983,7 +996,7 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # The empty-form display returned above; a submit reached this far.
             assert user_input is not None
             if user_input.get(CONF_IMPORT_CREDENTIAL) is True:
-                return await self._async_choose_import("reauth_confirm", "reauth")
+                return self._show_pairing_form("reauth_confirm")
             if not async_has_local_bluetooth_adapter(self.hass):
                 return self._show_pairing_form(
                     "reauth_confirm", {"base": "bluetooth_unavailable"}
@@ -1218,7 +1231,10 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self.async_step_reauth_confirm(user_input)
 
     def _show_recovery_form(
-        self, errors: dict[str, str] | None = None
+        self,
+        errors: dict[str, str] | None = None,
+        *,
+        retry: bool = False,
     ) -> config_entries.ConfigFlowResult:
         """Show recovery pairing, with the robot address one click away."""
         entry = self._get_reconfigure_entry()
@@ -1238,17 +1254,29 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 {"collapsed": not address_suspect},
             )
         }
-        if self._import_available():
-            schema.update(self._import_choice_schema())
         return self.async_show_form(
-            step_id="recover_identity",
+            step_id="recover_identity_retry" if retry else "recover_identity",
             data_schema=probatio.Schema(schema),
             errors=errors,
             description_placeholders={
                 "name": entry.title,
                 "help_url": BLUETOOTH_HELP_URL,
+                "adapter_note": (
+                    "This Home Assistant has no Bluetooth adapter it can use "
+                    "directly. Bluetooth proxies cannot pair the robot. "
+                    "After checking the robot address, choose Advanced options "
+                    "to import a pairing made on another device. "
+                    if self._import_available()
+                    else ""
+                ),
             },
         )
+
+    async def async_step_recover_identity_retry(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Retry recovery after Home Assistant could not confirm pairing."""
+        return await self.async_step_recover_identity(user_input)
 
     async def async_step_recover_identity(
         self, user_input: dict[str, Any] | None = None
@@ -1269,6 +1297,11 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         address = user_input[CONF_ROBOT_ADDRESS]
         self._recovery_address = (address[CONF_HOST], address[CONF_PORT])
+        if (
+            user_input.get(CONF_IMPORT_CREDENTIAL) is True
+            and not self._import_available()
+        ):
+            return self._show_recovery_form()
         # Pre-flight before any code is requested: the endpoint must present a
         # Matic-CA certificate for the stored serial and hostname.
         try:
@@ -1276,10 +1309,20 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         except MaticError as err:
             error = _recovery_error(err)
         else:
-            if user_input.get(CONF_IMPORT_CREDENTIAL) is True:
-                return await self._async_choose_import("recover_identity", "recover")
             if not async_has_local_bluetooth_adapter(self.hass):
-                return self._show_recovery_form({"base": "bluetooth_unavailable"})
+                self._advanced_import_route = ("recover_identity", "recover")
+                return self.async_show_menu(
+                    step_id="recover_identity",
+                    menu_options=["advanced_options"],
+                    description_placeholders={
+                        "name": entry.title,
+                        "help_url": BLUETOOTH_HELP_URL,
+                        "adapter_note": (
+                            "Use Advanced options to import a pairing made on "
+                            "another device."
+                        ),
+                    },
+                )
             self._async_start_pairing("matic_robot_recover_identity")
             return self._async_pairing_progress("recover_identity")
         return self._show_recovery_form({"base": error})
@@ -1297,7 +1340,9 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         try:
             grant = await self._async_reauth_credential(entry)
             if not grant.fresh_passkey_bond:
-                self._pairing_result = self.async_abort(reason="pairing_not_confirmed")
+                self._pairing_result = self._show_recovery_form(
+                    {"base": "pairing_not_confirmed"}, retry=True
+                )
                 return
             fingerprint = await _async_verify_recovered_robot(
                 host, port, entry.data, grant.credential

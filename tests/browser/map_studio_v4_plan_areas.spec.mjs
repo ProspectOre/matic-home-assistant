@@ -260,7 +260,7 @@ test.describe("plan Edit with custom areas", () => {
     await expect(settings).toContainText("Mop");
     await expect(list.getByRole("switch", { name: "Double-pass mopping" })).toBeVisible();
     // An area runs every time: it has no room schedule.
-    await expect(list.getByRole("group", { name: /^Smart cleaning for / })).toHaveCount(0);
+    await expect(list.getByRole("group", { name: /^Room schedule for / })).toHaveCount(0);
     const { planDraft } = await snapshot(page);
     expect(planDraft.areas.find((area) => area.areaId === "entryway")).toMatchObject({ cleaningMode: "mop", coverageSetting: "heavy_duty" });
     // One row is open at a time: opening a room closes the area.

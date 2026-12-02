@@ -357,7 +357,9 @@ async def test_repair_names_plans_with_rooms_off_the_map(hass) -> None:
     issue = _issue(hass)
     assert issue is not None
     assert issue.translation_key == "plan_room_missing"
-    assert issue.translation_placeholders["plans"] == "Home"
+    assert issue.translation_placeholders["plans"] == (
+        "- [Open plan 1](/matic-map#plans/home)"
+    )
 
     # Without a live map the issue stays as it was.
     async_sync_plan_room_issue(hass, "entry", {}, None, {})
@@ -420,7 +422,10 @@ async def test_the_repair_flow_waits_for_the_robot_and_a_steady_plan(hass) -> No
         return_value={"name": "Matic"},
     ):
         form = await flow.async_step_init()
-        assert form["description_placeholders"]["rooms"] == f"- Home: {study.name}"
+        assert form["description_placeholders"]["rooms"] == (
+            "- [Open plan 1](/matic-map#plans/home): "
+            "[open replacement room 1](/matic-map#room/room-study)"
+        )
         # A plan that gained a removed room after the form opened is shown
         # before anything is saved.
         catalog.plans.return_value["away"] = {
@@ -430,7 +435,10 @@ async def test_the_repair_flow_waits_for_the_robot_and_a_steady_plan(hass) -> No
         form = await flow.async_step_init({})
         catalog.async_relink_plan_rooms.assert_not_awaited()
         assert form["description_placeholders"]["rooms"] == (
-            f"- Home: {study.name}\n- Away: {study.name}"
+            "- [Open plan 1](/matic-map#plans/home): "
+            "[open replacement room 1](/matic-map#room/room-study)\n"
+            "- [Open plan 2](/matic-map#plans/away): "
+            "[open replacement room 2](/matic-map#room/room-study)"
         )
         del catalog.plans.return_value["away"]
         form = await flow.async_step_init({})

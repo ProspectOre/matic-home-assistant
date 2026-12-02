@@ -434,6 +434,25 @@ def test_plan_and_area_changes_publish_only_observed_resource_revisions() -> Non
     assert not plans.listeners
 
 
+def test_robot_cleaning_default_changes_invalidate_the_plans_resource() -> None:
+    entry = _LifecycleEntry("entry-a")
+    manager = WorkspaceSocket(_Hass([entry]))
+    connection = _connection()
+    manager.track_entry(entry)
+    manager.subscribe(connection, "entry-a", 22)
+
+    entry.runtime_data.cleaning_mode = SimpleNamespace(value="vacuum")
+    manager.cleaning_defaults_changed("entry-a")
+
+    event = connection.send_event.call_args.args[1]["invalidation"]
+    assert event["resources"] == ["plans"]
+    assert event["revisions"]["plans"] == 1
+
+    manager.cleaning_defaults_changed("entry-a")
+
+    assert connection.send_event.call_count == 1
+
+
 def test_scene_and_history_publish_from_their_authoritative_stores() -> None:
     entry = _LifecycleEntry("entry-a")
     entry.runtime_data.session = _session(
