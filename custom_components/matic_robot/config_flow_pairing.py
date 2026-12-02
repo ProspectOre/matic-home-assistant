@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 import probatio
@@ -12,6 +13,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow, FlowResultType
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import selector
 
 from .bluetooth_pairing import (
@@ -32,6 +34,7 @@ from .client import (
     MaticError,
     MaticHermesClient,
     PairingModeRequiredError,
+    PeerIdentity,
     async_fetch_peer_certificate,
     validate_certificate,
 )
@@ -63,7 +66,7 @@ from .const import (
 )
 
 if TYPE_CHECKING:
-    from .config_flow import MaticRobotConfigFlow
+    from .config_flow_types import ConfigFlowOwner
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,8 +74,19 @@ _LOGGER = logging.getLogger(__name__)
 class PairingSteps:
     """Own setup pairing and credential-import flow steps."""
 
+    _pairing_data: dict[str, Any] | None
+    _pairing_task: asyncio.Task[None] | None
+    _pairing_runner_name: str | None
+    _pairing_checkpoint_task: asyncio.Task[None] | None
+    _import_task: asyncio.Task[config_entries.ConfigFlowResult] | None
+    _passkey_exchange: BluetoothPasskeyExchange | None
+    _pairing_result: config_entries.ConfigFlowResult | None
+    _pairing_diagnostic: str | None
+    _pairing_retry_note: str | None
+    _import_mode: str | None
+
     def _show_import_form(
-        self: MaticRobotConfigFlow, errors: dict[str, str] | None = None
+        self: ConfigFlowOwner, errors: dict[str, str] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Ask for the credential string another pairing produced."""
         return self.async_show_form(
@@ -91,7 +105,7 @@ class PairingSteps:
         )
 
     def _show_passkey_form(
-        self: MaticRobotConfigFlow,
+        self: ConfigFlowOwner,
         errors: dict[str, str] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """Ask for the six-digit code displayed by the active Matic bond."""
@@ -112,12 +126,12 @@ class PairingSteps:
         )
 
     @callback
-    def _async_signal_pairing_update(self: MaticRobotConfigFlow) -> None:
+    def _async_signal_pairing_update(self: ConfigFlowOwner) -> None:
         """Wake the pairing dialog so it can reflect new live state."""
         self._pairing_update.set()
 
     @callback
-    def _async_set_pairing_stage(self: MaticRobotConfigFlow, stage: str) -> None:
+    def _async_set_pairing_stage(self: ConfigFlowOwner, stage: str) -> None:
         """Narrate the live pairing stage in the progress dialog."""
         action = {"searching": "wait_for_pairing"}.get(stage, stage)
         if action != self._pairing_stage:
@@ -125,7 +139,7 @@ class PairingSteps:
             self._async_signal_pairing_update()
 
     @callback
-    def _async_begin_pairing_attempt(self: MaticRobotConfigFlow) -> None:
+    def _async_begin_pairing_attempt(self: ConfigFlowOwner) -> None:
         """Arm a fresh passkey exchange and narration for one bond attempt."""
         if self._passkey_exchange is not None:
             self._passkey_exchange.cancel()
@@ -136,7 +150,7 @@ class PairingSteps:
         self._async_signal_pairing_update()
 
     @callback
-    def _async_start_pairing(self: MaticRobotConfigFlow, runner_name: str) -> None:
+    def _async_start_pairing(self: ConfigFlowOwner, runner_name: str) -> None:
         """Launch the background pairing engine for this flow."""
         self._pairing_runner_name = runner_name
         self._pairing_diagnostic = None
@@ -149,7 +163,7 @@ class PairingSteps:
         self._pairing_task = self.hass.async_create_task(runner(), runner_name)
 
     def _async_pairing_progress(
-        self: MaticRobotConfigFlow, step_id: str
+        self: ConfigFlowOwner, step_id: str
     ) -> config_entries.ConfigFlowResult:
         """Show live pairing progress or hand off to the next dialog state."""
         assert self._pairing_task is not None
@@ -191,7 +205,7 @@ class PairingSteps:
         )
 
     async def async_step_pair(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Finish setup during Matic's active pairing window."""
         if self._pairing_task is None and user_input is None:
@@ -212,7 +226,7 @@ class PairingSteps:
         return self._async_pairing_progress("pair")
 
     def _show_bond_recovery(
-        self: MaticRobotConfigFlow,
+        self: ConfigFlowOwner,
     ) -> config_entries.ConfigFlowResult:
         """Offer only candidates that rejected a write on a reused bond."""
         return self.async_show_form(
@@ -227,7 +241,7 @@ class PairingSteps:
         )
 
     async def async_step_reset_bond(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Reset only the Bluetooth device explicitly selected by the user."""
         runner_name = self._pairing_runner_name
@@ -244,7 +258,7 @@ class PairingSteps:
         ):
             return self._show_bond_recovery()
         self._reset_bond_path = user_input["bluetooth_device"]
-        self._bond_recovery_candidates = {}
+        self._bond_recovery_candidates: dict[str, str] = {}
         self._async_start_pairing(runner_name)
         step_id = {
             "matic_robot_reauth": "reauth_confirm",
@@ -253,7 +267,7 @@ class PairingSteps:
         return self._async_pairing_progress(step_id)
 
     async def async_step_pairing_code(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Resume the live BlueZ bond with the code shown on Matic."""
         if self._pairing_task is None or self._passkey_exchange is None:
@@ -285,7 +299,7 @@ class PairingSteps:
         return self._async_pairing_progress("pairing_code")
 
     async def async_step_finish(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Return the automatically verified pairing result."""
         if self._pairing_task is None:
@@ -329,7 +343,7 @@ class PairingSteps:
             self._pairing_stage = "wait_for_pairing"
 
     async def async_step_import_credential(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Validate a pasted robot credential over the LAN, then save it.
 
@@ -396,13 +410,13 @@ class PairingSteps:
         self._raise_if_flow_removed()
         return result
 
-    def _raise_if_flow_removed(self: MaticRobotConfigFlow) -> None:
+    def _raise_if_flow_removed(self: ConfigFlowOwner) -> None:
         """Fence synchronous commits after flow cancellation or removal."""
         if self._flow_removed:
             raise asyncio.CancelledError
 
     async def _async_import_setup(
-        self: MaticRobotConfigFlow, credential: HermesCredential
+        self: ConfigFlowOwner, credential: HermesCredential
     ) -> config_entries.ConfigFlowResult:
         """Finish first setup with the imported credential, like a paired one."""
         if self._pairing_data is None:
@@ -423,7 +437,7 @@ class PairingSteps:
         return result
 
     async def _async_import_reauth(
-        self: MaticRobotConfigFlow, credential: HermesCredential
+        self: ConfigFlowOwner, credential: HermesCredential
     ) -> config_entries.ConfigFlowResult:
         """Validate an imported credential against the entry's pinned robot."""
         entry = (
@@ -450,7 +464,7 @@ class PairingSteps:
         )
 
     async def _async_import_recover(
-        self: MaticRobotConfigFlow, credential: HermesCredential
+        self: ConfigFlowOwner, credential: HermesCredential
     ) -> config_entries.ConfigFlowResult:
         """Re-pin a reset robot with a pairing made on another device.
 
@@ -490,7 +504,7 @@ class PairingSteps:
 
     @callback
     def _async_finish_recovery(
-        self: MaticRobotConfigFlow,
+        self: ConfigFlowOwner,
         entry: config_entries.ConfigEntry,
         host: str,
         port: int,
@@ -517,7 +531,7 @@ class PairingSteps:
         )
         return result
 
-    async def _async_wait_for_pairing(self: MaticRobotConfigFlow) -> None:
+    async def _async_wait_for_pairing(self: ConfigFlowOwner) -> None:
         """Watch for the short Matic authorization window and finish setup.
 
         Expired or rejected codes never end the flow: the loop starts a fresh
@@ -587,7 +601,7 @@ class PairingSteps:
             "pair", {"base": "pairing_timeout"}
         )
 
-    async def _async_wait_for_pairing_checkpoint(self: MaticRobotConfigFlow) -> None:
+    async def _async_wait_for_pairing_checkpoint(self: ConfigFlowOwner) -> None:
         """Wait until the pairing dialog must change what it shows."""
         assert self._pairing_task is not None
         update_task = asyncio.create_task(self._pairing_update.wait())
@@ -601,7 +615,7 @@ class PairingSteps:
             await asyncio.gather(update_task, return_exceptions=True)
 
     async def _async_create_or_error(
-        self: MaticRobotConfigFlow, data: dict[str, Any], *, error_step_id: str = "pair"
+        self: ConfigFlowOwner, data: dict[str, Any], *, error_step_id: str = "pair"
     ) -> config_entries.ConfigFlowResult:
         """Verify the robot, pair over Bluetooth when needed, and create the entry."""
         host = data[CONF_HOST]
@@ -725,7 +739,7 @@ class PairingSteps:
         )
 
     async def _async_request_credential(
-        self: MaticRobotConfigFlow,
+        self: ConfigFlowOwner,
     ) -> BluetoothCredentialGrant:
         """Request a robot-issued credential for first setup over Bluetooth."""
         _LOGGER.debug("Requesting a robot-issued Bluetooth credential")
@@ -743,7 +757,7 @@ class PairingSteps:
         return grant
 
     def _pairing_error_result(
-        self: MaticRobotConfigFlow,
+        self: ConfigFlowOwner,
         err: MaticError,
         host: str,
         port: int,

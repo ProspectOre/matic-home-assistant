@@ -8,7 +8,6 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.matic_robot import config_flow as flow_module
 from custom_components.matic_robot.const import (
     CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOSTNAME,
@@ -20,6 +19,7 @@ from custom_components.matic_robot.repairs import (
     RobotIdentityRepairFlow,
     async_create_fix_flow,
 )
+from tests.config_flow_support import set_local_adapter
 
 ENTRY_DATA = {
     "host": "192.0.2.1",
@@ -32,9 +32,7 @@ ENTRY_DATA = {
 
 def _local_adapter(monkeypatch) -> None:
     """Answer the recovery form's adapter check without real Bluetooth."""
-    monkeypatch.setattr(
-        flow_module, "async_has_local_bluetooth_adapter", lambda _hass: True
-    )
+    set_local_adapter(monkeypatch, True)
 
 
 def _entry(hass) -> MockConfigEntry:

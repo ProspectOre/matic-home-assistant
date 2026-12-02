@@ -56,6 +56,18 @@ class MaticRobotConfigFlow(
     VERSION = 1
     MINOR_VERSION = 5
 
+    # Home Assistant resolves these entry points by name at runtime. Keep the
+    # dispatch table explicit after the behavior is split across mixins.
+    async_step_pair = PairingSteps.async_step_pair
+    async_step_pairing_code = PairingSteps.async_step_pairing_code
+    async_step_reset_bond = PairingSteps.async_step_reset_bond
+    async_step_advanced_options = PairingImportFlow.async_step_advanced_options
+    async_step_reauth = RecoverySteps.async_step_reauth
+    async_step_reconfigure = RecoverySteps.async_step_reconfigure
+    async_step_recover_identity_retry = RecoverySteps.async_step_recover_identity_retry
+    async_step_replace_local_access = RecoverySteps.async_step_replace_local_access
+    async_step_update_address = RecoverySteps.async_step_update_address
+
     @staticmethod
     def async_get_options_flow(
         config_entry: config_entries.ConfigEntry,

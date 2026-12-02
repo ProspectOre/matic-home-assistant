@@ -22,11 +22,13 @@ from .client import (
     native_session_hash,
 )
 from .managed_leg_observer import (
-    HOME,
-    area_matches_room,
+    HOME as HOME,
 )
 from .managed_leg_observer import (
     LegOutcomeObserver as LegOutcomeObserver,
+)
+from .managed_leg_observer import (
+    area_matches_room,
 )
 from .managed_run import (
     NativeTaskEndedError,

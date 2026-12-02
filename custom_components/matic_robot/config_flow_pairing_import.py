@@ -13,6 +13,9 @@ from .const import BLUETOOTH_HELP_URL
 class PairingImportFlow:
     """Keep credential import behind Advanced options when local BT is absent."""
 
+    _import_mode: str | None
+    _advanced_import_route: tuple[str, str] | None
+
     def _show_pairing_form(
         self: Any,
         step_id: str,

@@ -58,7 +58,7 @@ from .const import (
 )
 
 if TYPE_CHECKING:
-    from .config_flow import MaticRobotConfigFlow
+    from .config_flow_types import ConfigFlowOwner
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,14 +66,20 @@ _LOGGER = logging.getLogger(__name__)
 class RecoverySteps:
     """Own reauthentication and endpoint-identity recovery steps."""
 
+    _recovery_address: tuple[str, int] | None
+    _pairing_result: config_entries.ConfigFlowResult | None
+    _pairing_diagnostic: str | None
+    _pairing_retry_note: str | None
+    _advanced_import_route: tuple[str, str] | None
+
     async def async_step_reauth(
-        self: MaticRobotConfigFlow, entry_data: dict[str, Any]
+        self: ConfigFlowOwner, entry_data: dict[str, Any]
     ) -> config_entries.ConfigFlowResult:
         """Start recovery when the robot rejects its local credential."""
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Issue and verify a replacement credential over Bluetooth.
 
@@ -98,7 +104,7 @@ class RecoverySteps:
         return self._async_pairing_progress("reauth_confirm")
 
     @callback
-    def _async_note_code_outcome(self: MaticRobotConfigFlow) -> None:
+    def _async_note_code_outcome(self: ConfigFlowOwner) -> None:
         """Remember why the last displayed code stopped working."""
         if (exchange := self._passkey_exchange) is None or not exchange.requested:
             return
@@ -107,7 +113,7 @@ class RecoverySteps:
         )
 
     def _other_bluetooth_addresses(
-        self: MaticRobotConfigFlow, entry_id: str | None
+        self: ConfigFlowOwner, entry_id: str | None
     ) -> frozenset[str]:
         """Return the Bluetooth addresses recorded by other configured robots."""
         return frozenset(
@@ -117,7 +123,7 @@ class RecoverySteps:
         )
 
     def _require_selected_grant_address(
-        self: MaticRobotConfigFlow, grant: BluetoothCredentialGrant
+        self: ConfigFlowOwner, grant: BluetoothCredentialGrant
     ) -> BluetoothCredentialGrant:
         """Bind a reset-authorized grant to the selected BlueZ path address."""
         if self._reset_bond_path is None:
@@ -135,13 +141,14 @@ class RecoverySteps:
         return grant
 
     async def _async_reauth_credential(
-        self: MaticRobotConfigFlow, entry: config_entries.ConfigEntry
+        self: ConfigFlowOwner, entry: config_entries.ConfigEntry
     ) -> BluetoothCredentialGrant:
         """Request a replacement credential, renewing expired codes in place."""
         if self._reset_bond_path is not None:
             if self._pairing_runner_name == "matic_robot_recover_identity":
                 assert self._recovery_address is not None
-                await recovery_identity(*self._recovery_address, entry.data)
+                host, port = self._recovery_address
+                await recovery_identity(host, port, entry.data)
             else:
                 certificate = await async_fetch_peer_certificate(
                     entry.data[CONF_HOST], entry.data[CONF_PORT]
@@ -195,7 +202,7 @@ class RecoverySteps:
             pass
         raise last_error
 
-    async def _async_reauth(self: MaticRobotConfigFlow) -> None:
+    async def _async_reauth(self: ConfigFlowOwner) -> None:
         """Reissue and verify the local credential during Matic pairing."""
         entry = (
             self._get_reconfigure_entry()
@@ -255,7 +262,7 @@ class RecoverySteps:
             )
 
     async def async_step_reconfigure(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Choose a connection-management operation.
 
@@ -270,7 +277,7 @@ class RecoverySteps:
         )
 
     async def async_step_update_address(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Update a robot address while preserving its pinned identity."""
         entry = self._get_reconfigure_entry()
@@ -320,13 +327,13 @@ class RecoverySteps:
         )
 
     async def async_step_replace_local_access(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Replace the saved credential through an explicit Bluetooth pairing."""
         return await self.async_step_reauth_confirm(user_input)
 
     def _show_recovery_form(
-        self: MaticRobotConfigFlow,
+        self: ConfigFlowOwner,
         errors: dict[str, str] | None = None,
         *,
         retry: bool = False,
@@ -368,13 +375,13 @@ class RecoverySteps:
         )
 
     async def async_step_recover_identity_retry(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Retry recovery after Home Assistant could not confirm pairing."""
         return await self.async_step_recover_identity(user_input)
 
     async def async_step_recover_identity(
-        self: MaticRobotConfigFlow, user_input: dict[str, Any] | None = None
+        self: ConfigFlowOwner, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Pair a reset robot again; nothing is saved until every check passes."""
         if self._pairing_task is not None:
@@ -400,7 +407,8 @@ class RecoverySteps:
         # Pre-flight before any code is requested: the endpoint must present a
         # Matic-CA certificate for the stored serial and hostname.
         try:
-            await recovery_identity(*self._recovery_address, entry.data)
+            host, port = self._recovery_address
+            await recovery_identity(host, port, entry.data)
         except MaticError as err:
             error = recovery_error(err)
         else:
@@ -422,7 +430,7 @@ class RecoverySteps:
             return self._async_pairing_progress("recover_identity")
         return self._show_recovery_form({"base": error})
 
-    async def _async_recover_identity(self: MaticRobotConfigFlow) -> None:
+    async def _async_recover_identity(self: ConfigFlowOwner) -> None:
         """Re-pin a reset robot after a fresh passkey bond and authenticated check.
 
         Every failure leaves the old pin, credential and Repair untouched; the
@@ -473,7 +481,7 @@ class RecoverySteps:
         self._pairing_result = self._show_recovery_form({"base": error})
 
     async def _async_verify_existing_robot(
-        self: MaticRobotConfigFlow,
+        self: ConfigFlowOwner,
         host: str,
         port: int,
         entry_data: Mapping[str, Any],
