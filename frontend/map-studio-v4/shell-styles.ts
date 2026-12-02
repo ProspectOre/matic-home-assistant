@@ -53,8 +53,9 @@ export const shellStyles = [tokens, base, controls, css`
     .app-bar > .ms-btn:focus-visible, .app-bar > .overflow-wrap > .ms-btn:focus-visible { outline-color: var(--ms-bar-text); }
 
     .ms-select[slot="floor"] { inline-size: auto; max-inline-size: 9rem; }
-    .robot-name { min-inline-size: 0; max-inline-size: 12rem; }
-    .robot-name > bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .robot-name { display: grid; justify-items: start; align-content: center; gap: 0; min-inline-size: 0; max-inline-size: 12rem; }
+    .robot-name > small { font: var(--ms-t-meta); }
+    .robot-name > bdi { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 
     /* The title keeps its own width: the robot's name beside it takes

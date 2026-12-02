@@ -1421,7 +1421,7 @@ export class MaticMapShellV4 extends LitElement {
               title=${this.#t("v4_robot_settings", "Robot settings")}
               data-dialog-launcher="discardDraft"
               @click=${this.#openRobot}
-            ><bdi>${robot}</bdi></button>`}
+            ><small>${this.#t("v4_settings", "Settings")}</small> <bdi>${robot}</bdi></button>`}
 
             <span class="spacer"></span>
             ${canToggleWorkspace ? html`

@@ -379,7 +379,7 @@ test.describe("home by state", () => {
   test("an unavailable robot selection states it once and offers the switcher (H11) @household", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "multi-robot" });
     await patchState(gallery, { robots: [{ entryId: "synthetic-entry-two", label: "Second robot" }] });
-    await expect(gallery.locator(".robot-name")).toHaveText("Selected robot unavailable");
+    await expect(gallery.locator(".robot-name")).toHaveAccessibleName("Settings Selected robot unavailable");
     await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Choose another robot to open its map.");
     await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
