@@ -132,7 +132,7 @@ test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
   const comparison = page.locator("matic-map-comparison-v4");
   await expect(comparison.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
   const selected = await comparison.locator("select").evaluateAll((items) => items.map((item) => item.value));
-  expect(selected).toEqual(["2".padStart(32, "0"), "3".padStart(32, "0")]);
+  expect(selected).toEqual(["2".padStart(32, "0"), "1".padStart(32, "0")]);
   await expect(comparison.getByRole("status")).toContainText("don't line up");
 });
 
@@ -207,7 +207,7 @@ test("forced colours are flagged unless the browser has them on", async ({ page,
 test("every walkthrough cell's hash parses without an error", async ({ page }) => {
   await page.goto("/");
   const ids = cellIds();
-  expect(ids).toHaveLength(126);
+  expect(ids).toHaveLength(135);
   const errors = await page.evaluate(async (hashes) => {
     const { parseStageHash } = await import("/map_studio_v4-review/stage.js");
     return hashes.flatMap((hash) => parseStageHash(hash).errors.map((error) => `${hash}: ${error}`));
