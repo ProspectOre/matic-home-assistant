@@ -77,6 +77,28 @@ test("a room card cleans or visits that room, while zones and the robot show wha
   await card(panel).getByRole("button", { name: "Close details" }).click();
 });
 
+test("a room card shows its verified completion day and its own mop schedule", async ({ page }) => {
+  const attributes = { matic_entry_id: "synthetic-entry", run: null,
+    last_completed_by_room: { "room-a": { at: "2026-12-01T12:00:00Z" }, "room-b": { at: "invalid" } } };
+  await page.clock.setFixedTime(new Date("2026-12-02T12:00:00Z"));
+  const panel = await mount(page, {
+    initialRobotStates: {
+      "vacuum.synthetic": { state: "idle", attributes: { matic_entry_id: "synthetic-entry" } },
+      "sensor.room_history": { state: "ready", attributes },
+      "sensor.other_robot_history": { state: "ready", attributes: { ...attributes, matic_entry_id: "other",
+        last_completed_by_room: { "room-a": { at: "2026-12-02T12:00:00Z" } } } },
+    },
+    initialPlanCatalog: { ...PLANS, rooms: PLANS.rooms.map((room) => ({ ...room,
+      shared_cadence_progress: { mop_due: room.room_id === "room-a" } })) },
+  });
+  await tap(page, panel, 0.5, 0.9);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().roomsLastCleaned)).toEqual({ "room-a": "2026-12-01T12:00:00Z" });
+  await expect(card(panel)).toContainText("Cleaned yesterday · Mop due");
+  await tap(page, panel, 1.35, 0.75);
+  await expect(card(panel).getByRole("heading", { name: "Office" })).toBeVisible();
+  await expect(card(panel)).not.toContainText(/Cleaned|Mop due/u);
+});
+
 test("Enter on the focused map inspects its middle, Escape closes the card, and Close returns focus to the map", async ({ page }) => {
   const panel = await mount(page);
   const map = panel.locator(".map-root");
@@ -140,10 +162,14 @@ test("while the robot cleans, Stop stays in the Now bar, not on its card", async
   await expect(card(panel).getByRole("heading", { name: "Robot" })).toBeVisible();
   await expect(card(panel).getByRole("button", { name: /Stop/ })).toHaveCount(0);
   await expect(panel.getByRole("region", { name: "Robot status and action" }).getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
-  // A Choose for a clean would have nothing to start while the robot works.
+  // Room actions stay visible with a shared explanation during a clean.
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
-  await expect(card(panel).getByRole("button")).toHaveCount(1);
+  for (const name of ["Clean", "Go to room"]) {
+    const action = card(panel).getByRole("button", { name, exact: true });
+    await expect(action).toBeDisabled();
+    await expect(action).toHaveAccessibleDescription(/stop.*clean/i);
+  }
 });
 
 test("the map key and selected trail point identify a recorded backing maneuver", async ({ page }) => {

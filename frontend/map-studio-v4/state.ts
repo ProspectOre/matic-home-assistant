@@ -56,6 +56,7 @@ export const normalizeBrush = (value: number): number =>
   ) / 100;
 
 export const initialWorkspaceState = (): WorkspaceState => ({
+  roomsLastCleaned: {},
   lastRun: null,
   heldRunId: null,
   nextSchedule: null,

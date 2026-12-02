@@ -587,6 +587,7 @@ export class EffectController {
       currentArea: projection.currentArea,
       robotRun: projection.robotRun,
       deepMop: projection.deepMop,
+      roomsLastCleaned: projection.roomsLastCleaned,
       lastRun: projection.lastRun ?? null,
       heldRunId: projection.activity !== "paused" ? null
         : projection.lastRun?.outcome === "running" ? projection.lastRun.runId : this.#store.value.heldRunId,
@@ -796,7 +797,7 @@ export class EffectController {
     // Do not advertise Stop from the old session's operational projection.
     // A fresh authenticated read or HA identity change restores that owner.
     this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null,
-      lastRun: null, heldRunId: null, homePins: initialWorkspaceState().homePins });
+      lastRun: null, roomsLastCleaned: {}, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
 
   #bindBackendAccess(): void {

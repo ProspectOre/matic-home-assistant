@@ -246,6 +246,8 @@
     "v4_key_vent": "Floor vent",
     "v4_key_no_go": "No-go zone",
     "v4_key_robot_zone": "Robot zone, purpose unknown",
+    "v4_room_cleaned_when": "Cleaned {when}",
+    "v4_room_mop_due": "Mop due",
     "v4_inspect_size": "Size",
     "v4_inspect_square_metres": "{area} m²",
     "v4_inspect_here": "Where you tapped",

@@ -418,6 +418,7 @@ export interface PhotoMarks {
 
 export interface ReportedState {
   readonly deepMop: RobotSetting | null;
+  readonly roomsLastCleaned: Readonly<Record<string, string>>;
   readonly lastRun: ManagedRunSummary | null;
   /** The plan run the robot paused in, kept while it stays paused so an ending run shows (`pausedRunEnded`). */
   readonly heldRunId: string | null;
@@ -768,6 +769,7 @@ export interface HassProjection {
   readonly entryKey: string | null;
   readonly robotLabel: string;
   readonly robots: readonly RobotChoice[];
+  readonly roomsLastCleaned: Readonly<Record<string, string>>;
   readonly lastRun: ManagedRunSummary | null;
   readonly smartStop?: SmartStopStatus | null;
   readonly nextSchedule?: ScheduledRun | null;

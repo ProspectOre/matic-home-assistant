@@ -249,13 +249,13 @@ export class RoomPreviewController {
     if (!this.#helpers.canStartMotion(state) || state.dataMode !== "live" || state.floor.readOnly
       || !state.map.available || state.coherence !== "current" || !state.host.robotConnected
       || !state.resources.plans.value?.rooms.some((room) => room.roomId === roomId)) return;
-    await this.#cleanRooms([roomId]);
+    await this.#cleanRooms([roomId], state.selection.roomSettings.find((room) => room.roomId === roomId));
   }
 
   // The given rooms are previewed fresh and started only when the preview
   // admits them and nothing the capture names has changed. It never touches
   // the selection's preview, which belongs to Rooms.
-  async #cleanRooms(roomIds: readonly string[]): Promise<void> {
+  async #cleanRooms(roomIds: readonly string[], roomSetting?: PlanRoom): Promise<void> {
     const helpers = this.#helpers;
     const capture = (state: WorkspaceState): string | null => {
       const entry = state.resources.entry;
@@ -269,7 +269,7 @@ export class RoomPreviewController {
     if (!identity || !entityId || roomIds.length === 0) return;
     const current = (): boolean => !this.#callbacks.disposed() && capture(this.#store.value) === identity;
     // Unset, the service would fall back to vacuum and mop in every room.
-    const { cleaningMode, coverageSetting } = this.#store.value.selection;
+    const { cleaningMode, coverageSetting } = roomSetting ?? this.#store.value.selection;
     const rooms = roomIds.map((room) => ({ room, cleaning_mode: cleaningMode, coverage_setting: coverageSetting }));
     this.#manualPreviewPreflight = true;
     const controller = this.#requests.begin("clean-everything");
