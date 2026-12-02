@@ -1,4 +1,5 @@
 import type { RoomPreviewController, RoomPreviewHelpers } from "./room-preview-controller";
+import { cleanAdmittedRooms } from "./room-clean-admission";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
 import { CHUNK_TIMEOUT_MS, resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
@@ -119,8 +120,7 @@ export class EffectController {
   #optionalScope = "";
   readonly #entry: WorkflowEntry;
   #runs: InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null = null;
-  // Each space's effects, a chunk of their own (plans-effects.ts, activity-effects.ts).
-  // Once one has loaded, its effects start in the same task, as they did in startup.
+  // Each space's effects load in their own chunk when that space opens.
   #plans: Promise<InstanceType<typeof import("./plans-effects").PlansEffects> | null> | null = null;
   #plansLoaded: InstanceType<typeof import("./plans-effects").PlansEffects> | null = null;
   #activity: Promise<InstanceType<typeof import("./activity-effects").ActivityEffects> | null> | null = null;
@@ -197,13 +197,11 @@ export class EffectController {
   ) {
     this.#store = store;
     this.#poseMotion = poseMotion;
-    // A retained ready projection belongs to the prior controller's persistence
-    // helper. Keep controls unavailable until this controller reloads it.
+    // Retained pins stay unavailable until this controller reloads them.
     if (store.value.homePins.status === "ready") {
       store.dispatch({ type: "result", homePins: { status: "loading", pins: [] } });
     }
-    // A remounted controller continues the store's existing public generation
-    // sequence while keeping the coherence machine as the sole authority.
+    // Continue the store's generation sequence; coherence remains authoritative.
     this.#coherence = new CoherenceMachine(store.value.generation);
     this.#backend = backend;
     this.#workspaceConnection = workspaceConnection;
@@ -294,8 +292,7 @@ export class EffectController {
     this.#optionalScope = this.#pinScope(store.value) + `:${store.value.selection.floorId}`;
     this.#entry = new WorkflowEntry(store, {
       writes: () => this.#catalogWritesModule(),
-      // Plans' reads are in its chunk. History's and runs' are in startup, so
-      // Activity only starts loading its chunk, for refresh and Compare.
+      // Plans and Activity load their own effects chunks when those spaces open.
       effects: (space) => {
         if (space === "activity") void this.#activityEffects();
         return space === "plans" ? this.#plansEffects() : null;
@@ -621,7 +618,7 @@ export class EffectController {
         layerChoices: loadedPreferences.layers,
       } : {}),
     });
-    // A new user or robot owns its own home shortcuts from this moment: the
+    // A new user or robot owns its own Home shortcuts from this moment: the
     // last owner's are cleared and its queued writes cut off.
     this.#pins?.syncOwner();
     if (contextChanged) this.#startPinsAdmission();
@@ -803,8 +800,7 @@ export class EffectController {
     this.#catalog.cancelQueued();
     this.#pins?.invalidate();
     this.#clearPrivate("access-required", this.#store.value.selection.entryId);
-    // Do not advertise Stop from the old session's operational projection.
-    // A fresh authenticated read or HA identity change restores that owner.
+    // Stop returns only after a fresh authenticated read or identity change.
     this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null,
       lastRun: null, roomsLastCleaned: {}, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
@@ -1038,39 +1034,14 @@ export class EffectController {
           (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
         return;
       case "clean-rooms": {
-        const initial = this.#store.value;
-        const admitted = admittedManualRoomPreview(initial);
-        const entityId = this.#projection?.vacuumEntityId;
-        const current = (state: WorkspaceState): boolean => !this.#disposed
-          && state.workflow === "rooms" && canStartMotion(state)
-          && admittedManualRoomPreview(state) === admitted
-          && state.manualRoomPreviewRetry === initial.manualRoomPreviewRetry
-          && state.owner?.userKey === initial.owner?.userKey
-          && state.owner?.entryKey === initial.owner?.entryKey
-          && this.#projection?.vacuumEntityId === entityId;
-        if (!admitted || !current(initial)) return;
-        // A click belongs to this admission even while its controller loads.
-        // Retire it permanently on any boundary change, including A -> B -> A.
-        let active = true;
-        let unsubscribe = (): void => {};
-        unsubscribe = this.#store.subscribe((state) => {
-          if (!current(state)) {
-            active = false;
-            unsubscribe();
-          }
+        await cleanAdmittedRooms(this.#store, {
+          disposed: () => this.#disposed,
+          vacuumEntityId: () => this.#projection?.vacuumEntityId,
+          loadPreview: () => this.#loadRoomPreview(),
         });
-        let preview: RoomPreviewController | null;
-        try {
-          preview = await this.#loadRoomPreview();
-        } finally {
-          unsubscribe();
-        }
-        // The controller now owns the fresh server preflight and its fences.
-        if (active && current(this.#store.value)) await preview?.clean();
         return;
       }
-      // Every room on the robot's floor through Rooms' preflight (ruling C-1),
-      // unless Home changed while the room list loaded.
+      // Clean every floor room through Rooms' preflight if Home remains open.
       case "clean-everything": {
         const { generation, workflow } = this.#store.value;
         const rooms = (await this.loadPlans({ force: true, inPlace: true }))?.rooms.map(({ roomId }) => roomId);
