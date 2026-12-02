@@ -5,7 +5,7 @@ import { icon, iconClose } from "./icons";
 import { formatDuration, formatList, formatRelativeDate } from "./localize";
 import type { MapPoint } from "./renderer-camera";
 import { pointInPolygon } from "./renderer-math";
-import { trailVisible } from "./renderer-overlays";
+import { trailVisible, visibleZones } from "./renderer-overlays";
 import type { TrailPoint } from "./run-history-data";
 import { backingLinks } from "./trail-path";
 import { resolveSceneRoom } from "./spatial-identity";
@@ -63,7 +63,7 @@ export const inspectAt = (
     }
     if (nearest) return { kind: "trail", point: nearest };
   }
-  const zone = state.resources.areas.value?.zones.find((candidate) => insideZone(candidate, at));
+  const zone = visibleZones(state)?.find((candidate) => insideZone(candidate, at));
   if (zone) return { kind: "zone", zone, at };
   const { metersPerCell, origin } = scene.metadata;
   const cellX = at.x / metersPerCell - origin[0];
@@ -105,7 +105,7 @@ export const stillInspectable = (state: WorkspaceState, inspected: Inspected): b
   switch (inspected.kind) {
     case "robot": return canShowExactPose(state) && !!state.resources.pose.value?.position;
     case "room": return !!state.resources.scene.value?.metadata.rooms.some((room) => room.id === inspected.roomId);
-    case "zone": return !!state.resources.areas.value?.zones.includes(inspected.zone);
+    case "zone": return !!visibleZones(state)?.includes(inspected.zone);
     case "trail": return trailPlace(state, inspected) !== null;
   }
 };
