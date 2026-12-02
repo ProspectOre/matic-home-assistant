@@ -244,7 +244,7 @@ export const shellStyles = [tokens, base, controls, css`
     }
     /* SheetController #detentHeights (sheet-controller.ts) mirrors these detents for drag snapping. */
     /* Half keeps its content's room and adds the tab bar's: a control (2.75rem) and its 1px rule. */
-    .narrow .mobile-sheet[data-detent="half"] { block-size: calc(min(51%, 26rem) + 2.75rem + 1px); }
+    .narrow .mobile-sheet[data-detent="half"] { block-size: calc(min(56%, 30rem) + 2.75rem + 1px); }
     .narrow .mobile-sheet[data-detent="full"] { block-size: min(92%, calc(100% - 9rem)); }
     .narrow .mobile-sheet.dragging,
     .narrow .mobile-sheet.instant { transition: none; }

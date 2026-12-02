@@ -6149,8 +6149,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     // under Shortcuts. The entry never offers a phantom "Run plan" before a
     // plan has been chosen.
     const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
-    await expect(quick).toHaveText(["Clean everything", "Choose rooms", "RepeatBedroom · Oct 27, 2026 at 2:30 AM"]);
-    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText("Bedroom · Oct 27, 2026 at 2:30 AM");
+    await expect(quick).toHaveText([
+      "Clean everything", "Choose rooms", /^RepeatBedroom · Oct 27, 2026(?: at|,) 2:30 AM$/,
+    ]);
+    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026(?: at|,) 2:30 AM/);
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
@@ -6180,8 +6182,10 @@ test.describe("Map Studio v0.4 foundation", () => {
       const module = window.__galleryModule;
       const element = document.querySelector(tag);
       const state = module.createGalleryState("ready");
+      const mounted = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({
         ...state,
+        optionalUiReady: mounted.optionalUiReady,
         resources: {
           ...state.resources,
           plans: { status: "loading", value: null, problem: null },
@@ -6196,7 +6200,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
     await expect(gallery.getByRole("button", { name: /Create a plan/ })).toHaveCount(0);
     await page.evaluate((tag) => {
-      document.querySelector(tag).replaceWorkspaceState(window.__galleryModule.createGalleryState("ready"));
+      const element = document.querySelector(tag);
+      const mounted = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({ ...window.__galleryModule.createGalleryState("ready"), optionalUiReady: mounted.optionalUiReady });
     }, GALLERY_TAG);
     await expect(gallery.getByText("Loading your saved home choices…", { exact: true })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();

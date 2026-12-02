@@ -211,11 +211,13 @@ for (const narrow of [false, true]) {
 
 test("what wins is shown", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
+  const rooms = roomsGroup(gallery).getByRole("checkbox");
   // Kitchen's schedule adds mopping to a vacuum clean; Living room's due
   // heavy duty pass is its effective setting.
-  await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleName("Kitchen Mop due");
-  await expect(roomBox(gallery, "Living room")).toHaveAccessibleName("Living room Vacuum · Heavy duty");
-  await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office");
+  await expect(rooms).toHaveCount(4);
+  await expect(rooms.nth(0)).toHaveAccessibleName("Kitchen Mop due");
+  await expect(rooms.nth(1)).toHaveAccessibleName("Living room Vacuum · Heavy duty");
+  await expect(rooms.nth(2)).toHaveAccessibleName("Office");
   await settingsRow(gallery).click();
   const why = "Kitchen's room schedule adds mopping this time.";
   await expect(settingsDialog(gallery)).toContainText(why);
@@ -223,12 +225,12 @@ test("what wins is shown", async ({ page }) => {
   await settingsDialog(gallery).getByRole("switch", { name: "Use room schedules" }).click();
   await expect.poll(async () => (await snapshot(page)).selection.useRoomSchedule).toBe(false);
   await expect(settingsDialog(gallery)).not.toContainText(why);
-  await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleName("Kitchen");
+  await expect(rooms.nth(0)).toHaveAccessibleName("Kitchen");
   await settingsDialog(gallery).getByRole("switch", { name: "Use room schedules" }).click();
   // A clean that already mops has nothing added.
   await settingsDialog(gallery).getByRole("combobox", { name: "Cleaning mode", exact: true }).selectOption("vacuum_and_mop");
   await expect(settingsDialog(gallery)).not.toContainText(why);
-  await expect(roomBox(gallery, "Kitchen")).not.toHaveAccessibleName(/Mop due/);
+  await expect(rooms.nth(0)).not.toHaveAccessibleName(/Mop due/);
 });
 
 test("Save as plan opens a new plan with these rooms", async ({ page }) => {
