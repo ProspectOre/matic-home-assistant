@@ -1,7 +1,7 @@
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-retry";
-import { hasStoppableWork, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
+import { canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
 
 export interface StatusPresentation {
   readonly title: string;
@@ -206,7 +206,16 @@ export const homeState = (state: WorkspaceState): HomeKind => {
 // the Now bar's.
 const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
   switch (kind) {
-    case "ready": return "";
+    // Ready, a held Clean bar button still says why: no named rooms, or what
+    // holds a start (home-root.ts).
+    case "ready": {
+      if (readyPlans(state)?.rooms.length === 0) return t("v4_no_rooms_reason", "Can't clean rooms until you name them in the Matic app.");
+      if (canStartMotion(state)) return "";
+      const held = state.command === "failed"
+        ? { reason: "Refresh the robot state before trying the action again.", reasonKey: "v4_recheck_robot_reason" }
+        : heldReasonKey(state) ?? { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
+      return t(held.reasonKey, held.reason);
+    }
     case "locating": return t("v4_reason_locating", "Waiting for the robot to confirm which floor it is on.");
     case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
     case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
@@ -217,8 +226,9 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "reconnecting": return t("v4_reconnecting_body", "Waiting for Home Assistant to reconnect.");
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
-    // A saved map shows only in History, so Home is read only while the live map recovers.
-    case "read-only": return state.smartStop ? "" : t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.");
+    // A saved map or another floor is shown; else the live map is recovering.
+    case "read-only": return state.dataMode === "history" ? t("v4_reason_clean_everything_floor", "Show the robot's current floor to clean everything.")
+      : state.smartStop ? "" : t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.");
     case "setup": return t("v4_no_robot_body", "Check the Matic (Unofficial) integration, or add it if you haven't set up a robot.");
   }
 };

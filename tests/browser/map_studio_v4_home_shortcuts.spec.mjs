@@ -49,7 +49,8 @@ test("Home waits for deferred pins and catalogs before publishing stable wrapped
   })).toBe(true);
   await expect(panel.getByRole("complementary", { name: "Cleaning panel" }).getByRole("status")).toContainText("Loading your saved home choices");
   await expect(panel.locator("button.shortcut")).toHaveCount(0);
-  await expect(panel.locator('[aria-label="Cleaning choices"]')).toHaveCount(0);
+  // The Clean bar doesn't wait for the shortcuts under it.
+  await expect(panel.getByRole("group", { name: "Ways to clean" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingUserDataReadCount())).toBe(1);
   await page.evaluate(() => window.__panelFixture.releaseUserDataRead());
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().homePins.status)).toBe("ready");
@@ -83,7 +84,7 @@ test("failed optional pinned catalog leaves other Home choices usable with recov
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().resources.plans.status)).toBe("error");
   await expect(panel.locator("button.shortcut")).toHaveCount(1);
   await expect(panel.getByText("Saved plan shortcuts couldn't be loaded.")).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Clean rooms" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Open Plans" }).click();
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().resources.plans.status)).toBe("ready");
 });
@@ -104,7 +105,7 @@ for (const kind of ["plan", "area"]) {
     }, kind)).toBe(true);
     await expect(shell.locator(".home-shortcuts .pins-error")).toContainText(
       kind === "plan" ? "Saved plan shortcuts couldn't be loaded." : "Saved area shortcuts couldn't be loaded.");
-    await expect(shell.getByRole("group", { name: "Cleaning choices" })).toBeVisible();
+    await expect(shell.getByRole("group", { name: "Ways to clean" })).toBeVisible();
     await shell.getByRole("button", { name: kind === "plan" ? "Open Plans" : "Open Areas", exact: true }).click();
     await expect.poll(() => panel.evaluate((element, kind) =>
       element.getWorkspaceSnapshot().resources[kind === "plan" ? "plans" : "areas"].status, kind)).toBe("ready");

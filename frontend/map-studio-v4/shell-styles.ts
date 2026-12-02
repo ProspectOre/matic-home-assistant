@@ -169,15 +169,14 @@ export const shellStyles = [tokens, base, controls, css`
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
     .quick-actions .ms-row__body small { color: var(--ms-text-quiet); }
-    /* The featured card is tinted with the accent, which drops the quiet
-       text below AA (4.3:1 on the default light theme). Pull it towards
-       the body text colour so it clears 4.5:1 on both schemes. */
-    .quick-actions .ms-row--featured .ms-row__body small { color: color-mix(in srgb, var(--ms-text-quiet) 70%, var(--ms-text)); }
-    /* A demoted card drops its tint and reads in the disabled colour; it stays
-       in place and focusable, described by the one home reason. */
+    /* A demoted card reads in the disabled colour; it stays in place and
+       focusable, described by the one home reason. */
     .quick-actions .ms-row[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); }
     .quick-actions .ms-row[aria-disabled="true"] .ms-row__lead { color: var(--ms-text-disabled); background: color-mix(in srgb, var(--ms-text) 6%, var(--ms-local)); }
     .quick-actions .ms-row[aria-disabled="true"] :is(strong, small) { color: var(--ms-text-disabled); }
+    /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
+    .clean-bar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
+    .clean-bar > .ms-btn { flex: 1 1 auto; white-space: normal; }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
     .queue .ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); }
@@ -296,7 +295,6 @@ export const shellStyles = [tokens, base, controls, css`
 
     @media (forced-colors: active) {
       .now-pill, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
-      .quick-actions .ms-row--featured:not([aria-disabled="true"]) { border-color: CanvasText; }
       .sheet-handle { background: CanvasText; }
     }
 

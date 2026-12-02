@@ -25,7 +25,7 @@ const mount = async (page) => {
 test("idle Home loads no space chunk", async ({ page }) => {
   await page.goto("/");
   const { panel, requested } = await mount(page);
-  await expect(panel.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
   // Home has settled once its optional controls and shortcuts are in and the
   // frame after that update has painted; any chunk Home asks for is asked by then.
   await expect.poll(() => panel.evaluate((element) => {

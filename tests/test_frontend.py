@@ -416,7 +416,7 @@ def test_one_screen_reader_only_class_ships_in_base() -> None:
         "panel.ts",
         "map-canvas.ts",
         "icons.ts",
-        "shelf-row.ts",
+        "home-root.ts",
         "shared-primitives.ts",
     ):
         assert "clip-path: inset(50%)" not in sources[name], name
