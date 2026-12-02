@@ -6,6 +6,8 @@ export const togglePlanRoom = (state: WorkspaceState, roomId: string): Workspace
   const { rooms, parkedRooms, areas } = state.planDraft;
   const room = rooms.find((candidate) => candidate.roomId === roomId);
   if (!room && rooms.length >= MAX_ROOM_SEQUENCE_SIZE) return state;
+  const cleaningDefaults = state.resources.plans.value?.cleaningDefaults
+    ?? { cleaningMode: "vacuum" as const, coverageSetting: "standard" as const };
   // An unticked room keeps its settings and schedule until Save, so
   // ticking it again restores them.
   const parked = parkedRooms.find((candidate) => candidate.roomId === roomId);
@@ -18,7 +20,7 @@ export const togglePlanRoom = (state: WorkspaceState, roomId: string): Workspace
       rooms: room
         ? others(rooms)
         : [...rooms, parked ?? {
-          roomId, cleaningMode: "vacuum", coverageSetting: "standard", smartStop: false, smartStopThreshold: 50,
+          roomId, ...cleaningDefaults, smartStop: false, smartStopThreshold: 50,
         }],
       parkedRooms: room ? [...others(parkedRooms), room] : others(parkedRooms),
       // The custom areas after a removed room keep their place in the run.
