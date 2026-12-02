@@ -1,10 +1,7 @@
 custom_components/matic_robot/area_binding_geometry.py 1629
-custom_components/matic_robot/config_flow.py 1607
 custom_components/matic_robot/managed_observation.py 1036
 custom_components/matic_robot/plan_ledger.py 1653
 frontend/map-studio-v4/effects.ts 1190
-frontend/map-studio-v4/shell.ts 1728
-frontend/map-studio-v4/state.ts 1293
 tests/browser/map_studio_v4_deferred_assets.spec.mjs 1038
 tests/browser/map_studio_v4_gpu_upload.spec.mjs 1701
 tests/browser/map_studio_v4_home_rooms.spec.mjs 2000
@@ -16,7 +13,6 @@ tests/client/test_api_paths.py 2764
 tests/test_area_binding.py 3029
 tests/test_bluetooth_pairing.py 2334
 tests/test_cadence_manager.py 2972
-tests/test_config_flow.py 1637
 tests/test_config_flow_import.py 1012
 tests/test_config_flow_paths.py 1153
 tests/test_daily_room_limit.py 1395

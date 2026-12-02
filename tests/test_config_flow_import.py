@@ -25,6 +25,9 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.matic_robot import config_flow as flow_module
+from custom_components.matic_robot import config_flow_common as common_module
+from custom_components.matic_robot import config_flow_pairing as pairing_module
+from custom_components.matic_robot import config_flow_recovery as recovery_module
 from custom_components.matic_robot.client.auth import HermesCredential
 from custom_components.matic_robot.client.exceptions import (
     AuthenticationRequiredError,
@@ -52,7 +55,7 @@ from custom_components.matic_robot.const import (
 )
 from tests.test_config_flow_paths import _flow
 
-CONF_IMPORT_CREDENTIAL = flow_module.CONF_IMPORT_CREDENTIAL
+CONF_IMPORT_CREDENTIAL = common_module.CONF_IMPORT_CREDENTIAL
 
 USER_ID = "40dd38c5-0492-49de-b333-41f16f67471e"
 TEST_CREDENTIAL = HermesCredential(
@@ -85,9 +88,10 @@ def _set_adapter(monkeypatch, present: bool) -> None:
         "custom_components.matic_robot.config_flow_pairing_import.async_has_local_bluetooth_adapter",
         lambda _hass: present,
     )
-    monkeypatch.setattr(
-        flow_module, "async_has_local_bluetooth_adapter", lambda _hass: present
-    )
+    for module in (pairing_module, recovery_module):
+        monkeypatch.setattr(
+            module, "async_has_local_bluetooth_adapter", lambda _hass: present
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -202,13 +206,14 @@ def _configured_entry(hass, monkeypatch) -> MockConfigEntry:
 
 def _mock_robot(monkeypatch, **kwargs) -> _Recorder:
     recorder = _Recorder(**kwargs)
-    monkeypatch.setattr(
-        flow_module, "async_fetch_peer_certificate", AsyncMock(return_value=b"c")
-    )
-    monkeypatch.setattr(
-        flow_module, "validate_certificate", MagicMock(return_value=IDENTITY)
-    )
-    monkeypatch.setattr(flow_module, "MaticHermesClient", recorder.factory)
+    for module in (pairing_module, recovery_module):
+        monkeypatch.setattr(
+            module, "async_fetch_peer_certificate", AsyncMock(return_value=b"c")
+        )
+        monkeypatch.setattr(
+            module, "validate_certificate", MagicMock(return_value=IDENTITY)
+        )
+        monkeypatch.setattr(module, "MaticHermesClient", recorder.factory)
     return recorder
 
 
@@ -225,7 +230,7 @@ async def _drive_setup_import(flow: MaticRobotConfigFlow, value: str):
     assert picked["type"] is FlowResultType.FORM
     assert picked["step_id"] == "import_credential"
     assert picked["description_placeholders"] == {
-        "import_help_url": flow_module.IMPORT_HELP_URL
+        "import_help_url": common_module.IMPORT_HELP_URL
     }
     return await flow.async_step_import_credential({CONF_HERMES_CREDENTIAL: value})
 
@@ -288,7 +293,8 @@ async def test_duplicate_import_submits_share_validation_and_one_save(
         clients.append(client)
         return client
 
-    monkeypatch.setattr(flow_module, "MaticHermesClient", client_factory)
+    for module in (pairing_module, recovery_module, common_module):
+        monkeypatch.setattr(module, "MaticHermesClient", client_factory)
     flow = _flow(hass)
     if terminal_abort:
         flow._abort_if_unique_id_configured.side_effect = AbortFlow(
@@ -504,7 +510,7 @@ async def test_setup_import_errors_keep_the_paste_field(
     _mock_robot(monkeypatch, client_error=client_error)
     if fetch_error is not None:
         monkeypatch.setattr(
-            flow_module,
+            pairing_module,
             "async_fetch_peer_certificate",
             AsyncMock(side_effect=fetch_error),
         )
@@ -546,7 +552,7 @@ async def test_import_rejects_malformed_credential_strings(
 ) -> None:
     """Strings that are not a stored credential never reach the robot."""
     fetch = AsyncMock()
-    monkeypatch.setattr(flow_module, "async_fetch_peer_certificate", fetch)
+    monkeypatch.setattr(pairing_module, "async_fetch_peer_certificate", fetch)
     flow = _flow(hass)
     flow._pairing_data = {"host": HOST, "port": PORT}
 
@@ -574,7 +580,7 @@ async def test_import_choice_is_refused_when_a_local_adapter_is_present(
 ) -> None:
     """The offer is checked on submit, not only when the form is shown."""
     fetch = AsyncMock()
-    monkeypatch.setattr(flow_module, "async_fetch_peer_certificate", fetch)
+    monkeypatch.setattr(pairing_module, "async_fetch_peer_certificate", fetch)
     if source is None:
         flow = _flow(hass)
         flow._pairing_data = {"host": HOST, "port": PORT}
@@ -599,7 +605,7 @@ async def test_import_choice_is_refused_when_a_local_adapter_is_present(
 async def test_import_step_needs_the_pairing_form_choice(hass, monkeypatch) -> None:
     """The import step does nothing unless a form that offered it led there."""
     fetch = AsyncMock()
-    monkeypatch.setattr(flow_module, "async_fetch_peer_certificate", fetch)
+    monkeypatch.setattr(pairing_module, "async_fetch_peer_certificate", fetch)
     flow = _flow(hass)
     flow._pairing_data = {"host": HOST, "port": PORT}
 
@@ -618,7 +624,7 @@ async def test_import_setup_aborts_when_pairing_state_expired(
     """An import cannot proceed after its discovered pairing state is lost."""
     fetch = AsyncMock()
     create = AsyncMock()
-    monkeypatch.setattr(flow_module, "async_fetch_peer_certificate", fetch)
+    monkeypatch.setattr(pairing_module, "async_fetch_peer_certificate", fetch)
     flow = _flow(hass)
     flow._import_mode = "setup"
     flow._async_create_or_error = create
@@ -640,12 +646,13 @@ async def test_removing_flow_during_import_validation_cannot_commit(
     release = asyncio.Event()
     cancelled = asyncio.Event()
     exited = asyncio.Event()
-    monkeypatch.setattr(
-        flow_module, "async_fetch_peer_certificate", AsyncMock(return_value=b"c")
-    )
-    monkeypatch.setattr(
-        flow_module, "validate_certificate", MagicMock(return_value=IDENTITY)
-    )
+    for module in (pairing_module, recovery_module, common_module):
+        monkeypatch.setattr(
+            module, "async_fetch_peer_certificate", AsyncMock(return_value=b"c")
+        )
+        monkeypatch.setattr(
+            module, "validate_certificate", MagicMock(return_value=IDENTITY)
+        )
     clients = 0
 
     def client_factory(*args, **kwargs):
@@ -655,7 +662,8 @@ async def test_removing_flow_during_import_validation_cannot_commit(
             return _BlockedClient(entered, release, cancelled, exited)
         return _Client(AsyncMock(return_value=_info()))
 
-    monkeypatch.setattr(flow_module, "MaticHermesClient", client_factory)
+    for module in (pairing_module, recovery_module, common_module):
+        monkeypatch.setattr(module, "MaticHermesClient", client_factory)
     flow = _flow(hass)
     entry = None
     if mode == "setup":
@@ -764,8 +772,8 @@ async def test_import_recovery_aborts_when_recovery_address_expired(
     """Recovery stops before certificate or network checks without its address."""
     verify = AsyncMock()
     fetch = AsyncMock()
-    monkeypatch.setattr(flow_module, "_async_verify_recovered_robot", verify)
-    monkeypatch.setattr(flow_module, "async_fetch_peer_certificate", fetch)
+    monkeypatch.setattr(common_module, "verify_recovered_robot", verify)
+    monkeypatch.setattr(common_module, "async_fetch_peer_certificate", fetch)
     flow = _entry_flow(
         hass, _configured_entry(hass, monkeypatch), config_entries.SOURCE_RECONFIGURE
     )
@@ -822,7 +830,7 @@ async def test_reauth_started_by_home_assistant_has_no_import_with_an_adapter(
     _set_adapter(monkeypatch, True)
     entry = _configured_entry(hass, monkeypatch)
     fetch = AsyncMock()
-    monkeypatch.setattr(flow_module, "async_fetch_peer_certificate", fetch)
+    monkeypatch.setattr(pairing_module, "async_fetch_peer_certificate", fetch)
 
     entry.async_start_reauth(hass)
     await hass.async_block_till_done()
@@ -904,17 +912,17 @@ async def test_reauth_import_reports_connection_errors(
     """Connection and certificate failures keep the import form open."""
     entry = _configured_entry(hass, monkeypatch)
     monkeypatch.setattr(
-        flow_module,
+        recovery_module,
         "async_fetch_peer_certificate",
         AsyncMock(side_effect=failure)
         if not isinstance(failure, EndpointUnsupportedError)
         else AsyncMock(return_value=b"c"),
     )
     monkeypatch.setattr(
-        flow_module, "validate_certificate", MagicMock(return_value=IDENTITY)
+        recovery_module, "validate_certificate", MagicMock(return_value=IDENTITY)
     )
     monkeypatch.setattr(
-        flow_module,
+        recovery_module,
         "MaticHermesClient",
         _Recorder(client_error=failure).factory,
     )
@@ -979,6 +987,6 @@ def test_the_community_tool_is_linked_only_from_the_pairing_doc() -> None:
         and "Apocrathia" in path.read_text(encoding="utf-8", errors="ignore")
     )
     assert linked == ["docs/hermes-pairing.md"]
-    assert flow_module.IMPORT_HELP_URL.endswith(
+    assert common_module.IMPORT_HELP_URL.endswith(
         "docs/hermes-pairing.md#pair-on-another-device"
     )
