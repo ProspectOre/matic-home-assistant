@@ -851,6 +851,8 @@ const heldRoomController = async (t, failModule = false) => {
         entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
         rooms: rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
           cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] })),
+        entries: rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
+          cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] })),
         blocker: null,
       };
     },
@@ -881,7 +883,7 @@ test("an admitted room click waits for its module and duplicate clicks start onl
   assert.equal(f.previews(), 1, "the click must still perform a fresh server preflight");
   assert.equal(f.calls.length, 1);
   assert.deepEqual(f.calls[0], { name: "clean_room_sequence", entityId: "vacuum.robot", data: {
-    rooms: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick" }],
+    entries: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick", smart_stop: false, smart_stop_threshold: 50 }],
     use_room_schedule: true, override_room_schedule: false, return_to_base: true, preview_token: "b".repeat(64),
   } });
   f.service.resolve();

@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from .area_binding_formats import AREA_SCHEMA_VERSION
-from .client import FloorPlan
+from .client import CleaningMode, CoverageSetting, FloorPlan
 from .managed_run import validation_error
 from .plan_model import (
     PLAN_SETTING_DEFAULTS,
@@ -24,6 +24,33 @@ from .service_plans import plan_request_error, resolve_room_id
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
+
+
+def option_sequence_request(
+    data: Mapping[str, Any], entry: MaticConfigEntry
+) -> dict[str, Any]:
+    """Normalize legacy room lists and option entries to one request shape."""
+    runtime = entry.runtime_data
+    default_mode = getattr(runtime, "cleaning_mode", CleaningMode.BOTH)
+    default_coverage = getattr(runtime, "coverage_setting", CoverageSetting.OPTIMAL)
+    default_mode = str(getattr(default_mode, "value", default_mode))
+    default_coverage = str(getattr(default_coverage, "value", default_coverage))
+    source = data.get("entries", data.get("rooms", ()))
+    entries: list[dict[str, Any]] = []
+    for raw in source:
+        item = dict(raw)
+        item["cleaning_mode"] = str(item.get("cleaning_mode", default_mode))
+        item["coverage_setting"] = str(item.get("coverage_setting", default_coverage))
+        item["smart_stop"] = bool(item.get("smart_stop", False))
+        if "room" in item:
+            item["smart_stop_threshold"] = int(item.get("smart_stop_threshold", 50))
+        entries.append(item)
+    return {
+        "entries": entries,
+        "return_to_base": bool(data.get("return_to_base", True)),
+        "use_room_schedule": bool(data.get("use_room_schedule", False)),
+        "override_room_schedule": bool(data.get("override_room_schedule", False)),
+    }
 
 
 def _cadence_reasons(room: Mapping[str, Any]) -> list[str]:

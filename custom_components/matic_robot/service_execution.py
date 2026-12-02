@@ -17,7 +17,7 @@ from homeassistant.core import (
 )
 
 from . import service_context as context
-from .client import CleaningMode, CoverageSetting, FloorPlan
+from .client import FloorPlan
 from .const import (
     DOMAIN,
 )
@@ -27,7 +27,6 @@ from .managed_run import (
     validation_error,
 )
 from .plan_model import (
-    PLAN_SETTING_DEFAULTS,
     CleaningRoom,
     PlanRoomMissingError,
     plan_floor_token,
@@ -37,7 +36,6 @@ from .plans import CleaningPlanManager
 from .robot_port import RobotPort
 from .room_coherence import current_floor_plan as _current_floor_plan
 from .room_coherence import room_completion_names_are_current
-from .room_sequence import resolve_room_sequence
 from .run_stop_policy import ManagedStopPolicy
 from .service_context import ServiceRuntime, register_robot_action
 from .service_names import (
@@ -48,6 +46,7 @@ from .service_names import (
     SERVICE_STOP_INTELLIGENT_CLEANING,
 )
 from .service_option_sequence import (
+    option_sequence_request,
     resolve_option_sequence,
     sequence_preview_entries,
     sequence_preview_rooms,
@@ -56,7 +55,6 @@ from .service_plans import (
     plan_occupancy_holds,
     plan_request_error,
     preview_has_area,
-    resolve_room_id,
     saved_plan_execution,
     saved_plan_preview,
     unknown_plan_error,
@@ -297,104 +295,14 @@ async def _async_start(
     return {"run_id": run_id}
 
 
-def _resolve_sequence(
-    manager: CleaningPlanManager,
-    serial_number: str,
-    entry: MaticConfigEntry,
-    floor_plan: FloorPlan,
-    room_map: Mapping[str, str],
-    data: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Resolve the room sequence a call asks for against one floor plan."""
-    try:
-        return resolve_room_sequence(
-            manager,
-            serial_number,
-            floor_plan,
-            room_map,
-            data["rooms"],
-            entry_id=entry.entry_id,
-            return_to_base=bool(data["return_to_base"]),
-            use_room_schedule=bool(data.get("use_room_schedule", False)),
-            override_room_schedule=bool(data.get("override_room_schedule", False)),
-            default_cleaning_mode=CleaningMode(
-                getattr(entry.runtime_data, "cleaning_mode", CleaningMode.BOTH)
-            ),
-            default_coverage_setting=CoverageSetting(
-                getattr(entry.runtime_data, "coverage_setting", CoverageSetting.OPTIMAL)
-            ),
-            room_resolver=resolve_room_id,
-        )
-    except ValueError as err:
-        raise plan_request_error(err) from err
-
-
 async def _async_clean_room_sequence(
     hass: HomeAssistant,
     manager: CleaningPlanManager,
     call: ServiceCall,
     entity_ids: list[str],
 ) -> dict[str, Any]:
-    """Start an unsaved ordered room sequence with per-room settings."""
-    if "entries" in call.data:
-        return await _async_clean_option_sequence(hass, manager, call, entity_ids)
-    target = context.saved_plan_context(hass, entity_ids, require_current_floor=True)
-    _entity_id, entry, serial_number, room_map = target
-    execution_floor_plan = _current_floor_plan(entry)
-    execution_floor_token = plan_floor_token(execution_floor_plan)
-    resolved = _resolve_sequence(
-        manager, serial_number, entry, execution_floor_plan, room_map, call.data
-    )
-    preview_token = call.data.get("preview_token")
-    if resolved.get("blocker") == "daily_limit_reached":
-        raise validation_error(
-            "Every selected room has reached its daily cleaning limit",
-            "daily_room_limit_reached",
-        )
-    if preview_token is not None and preview_token != resolved["preview_token"]:
-        raise validation_error(
-            "The room-sequence preview is stale; refresh it before starting",
-            "room_sequence_preview_changed",
-        )
-
-    manager.control.require_command_admission(serial_number)
-    internal_plan_id = manager.catalog.reserve_manual_room_sequence_plan_id(
-        serial_number
-    )
-    data = {
-        "plan_id": internal_plan_id,
-        "start_timeout": PLAN_SETTING_DEFAULTS["start_timeout"],
-        "completion_timeout": PLAN_SETTING_DEFAULTS["completion_timeout"],
-        "return_to_base": bool(call.data["return_to_base"]),
-    }
-    execute = partial(
-        _async_execute,
-        hass,
-        manager,
-        ServiceCall(hass, DOMAIN, call.service, data, context=call.context),
-        target,
-        resolved["effective_rooms"],
-        execution_floor_token,
-        cadence_by_room=resolved["cadence_by_room"],
-        validate_prepared_run=partial(
-            _require_unchanged_sequence,
-            manager,
-            serial_number,
-            entry,
-            call.data,
-            resolved["preview_token"],
-        ),
-    )
-
-    async def run(on_started: Callable[[str], None]) -> str:
-        try:
-            return await execute(on_started)
-        finally:
-            manager.catalog.release_manual_room_sequence_plan_id(
-                serial_number, internal_plan_id
-            )
-
-    return await _async_start(hass, manager, call, run)
+    """Start a legacy room list or a mixed option-bearing sequence."""
+    return await _async_clean_option_sequence(hass, manager, call, entity_ids)
 
 
 async def _async_clean_option_sequence(
@@ -406,6 +314,7 @@ async def _async_clean_option_sequence(
     """Run normalized one-time entries through the managed plan executor."""
     target = context.saved_plan_context(hass, entity_ids, require_current_floor=True)
     entity_id, entry, serial_number, room_map = target
+    request = option_sequence_request(call.data, entry)
     floor_plan = _current_floor_plan(entry)
     floor_token = plan_floor_token(floor_plan)
     plan_id = manager.catalog.reserve_manual_room_sequence_plan_id(serial_number)
@@ -417,7 +326,7 @@ async def _async_clean_option_sequence(
             entry,
             floor_plan,
             room_map,
-            call.data,
+            request,
             plan_id=plan_id,
             user_id=user_id,
         )
@@ -427,7 +336,10 @@ async def _async_clean_option_sequence(
         raise
     preview = resolved["preview"]
     preview_token = call.data.get("preview_token")
-    if not isinstance(preview_token, str) or preview_token != preview["preview_token"]:
+    requires_preview = "entries" in call.data
+    if (requires_preview and not isinstance(preview_token, str)) or (
+        preview_token is not None and preview_token != preview["preview_token"]
+    ):
         manager.catalog.transient_definitions.release(serial_number, plan_id)
         manager.catalog.release_manual_room_sequence_plan_id(serial_number, plan_id)
         raise validation_error(
@@ -501,7 +413,7 @@ async def _async_clean_option_sequence(
                     manager,
                     serial_number,
                     entry,
-                    call.data,
+                    request,
                     plan_id,
                     user_id,
                     preview["preview_token"],
@@ -555,26 +467,6 @@ def _require_unchanged_option_sequence(
         )
 
 
-def _require_unchanged_sequence(
-    manager: CleaningPlanManager,
-    serial_number: str,
-    entry: MaticConfigEntry,
-    data: Mapping[str, Any],
-    preview_token: str,
-) -> None:
-    """Reject map, policy, settings, or progress changes before dispatch."""
-    current_floor_plan = _current_floor_plan(entry)
-    current_room_map = {room.id: room.name for room in current_floor_plan.rooms}
-    current = _resolve_sequence(
-        manager, serial_number, entry, current_floor_plan, current_room_map, data
-    )
-    if current["preview_token"] != preview_token:
-        raise validation_error(
-            "The room-sequence resolution changed before starting",
-            "room_sequence_preview_changed",
-        )
-
-
 async def _async_preview_room_sequence(
     hass: HomeAssistant,
     manager: CleaningPlanManager,
@@ -585,51 +477,37 @@ async def _async_preview_room_sequence(
     _entity_id, entry, serial_number, room_map = context.saved_plan_context(
         hass, entity_ids, require_current_floor=True
     )
-    if "entries" in call.data:
-        preview_plan_id = manager.catalog.reserve_manual_room_sequence_plan_id(
-            serial_number
-        )
-        try:
-            resolved_options = resolve_option_sequence(
-                manager,
-                serial_number,
-                entry,
-                _current_floor_plan(entry),
-                room_map,
-                call.data,
-                plan_id=preview_plan_id,
-                user_id=call.context.user_id,
-            )
-            preview = resolved_options["preview"]
-            return {
-                "entry_id": preview["entry_id"],
-                "floor_token": preview["floor_token"],
-                "preview_token": preview["preview_token"],
-                "rooms": sequence_preview_rooms(preview),
-                "entries": sequence_preview_entries(preview),
-                "mission_boundaries": preview.get("mission_boundaries", []),
-                "blocker": preview.get("blocker"),
-                "daily_limit_held_rooms": preview.get("daily_limit_held_rooms", []),
-            }
-        finally:
-            manager.catalog.transient_definitions.release(
-                serial_number, preview_plan_id
-            )
-            manager.catalog.release_manual_room_sequence_plan_id(
-                serial_number, preview_plan_id
-            )
-    resolved = _resolve_sequence(
-        manager, serial_number, entry, _current_floor_plan(entry), room_map, call.data
+    request = option_sequence_request(call.data, entry)
+    preview_plan_id = manager.catalog.reserve_manual_room_sequence_plan_id(
+        serial_number
     )
-    return {
-        "entry_id": resolved["entry_id"],
-        "floor_token": resolved["floor_token"],
-        "preview_token": resolved["preview_token"],
-        "rooms": resolved["rooms"],
-        "mission_boundaries": resolved["mission_boundaries"],
-        "blocker": resolved["blocker"],
-        "daily_limit_held_rooms": resolved.get("daily_limit_held_rooms", []),
-    }
+    try:
+        resolved_options = resolve_option_sequence(
+            manager,
+            serial_number,
+            entry,
+            _current_floor_plan(entry),
+            room_map,
+            request,
+            plan_id=preview_plan_id,
+            user_id=call.context.user_id,
+        )
+        preview = resolved_options["preview"]
+        return {
+            "entry_id": preview["entry_id"],
+            "floor_token": preview["floor_token"],
+            "preview_token": preview["preview_token"],
+            "rooms": sequence_preview_rooms(preview),
+            "entries": sequence_preview_entries(preview),
+            "mission_boundaries": preview.get("mission_boundaries", []),
+            "blocker": preview.get("blocker"),
+            "daily_limit_held_rooms": preview.get("daily_limit_held_rooms", []),
+        }
+    finally:
+        manager.catalog.transient_definitions.release(serial_number, preview_plan_id)
+        manager.catalog.release_manual_room_sequence_plan_id(
+            serial_number, preview_plan_id
+        )
 
 
 async def _async_preview_plan(

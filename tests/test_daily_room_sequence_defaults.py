@@ -1,6 +1,11 @@
-"""Manual room sequencing applies robot cleaning defaults."""
+"""Manual room sequencing keeps daily limits across legacy room inputs."""
 
-from custom_components.matic_robot.room_sequence import resolve_room_sequence
+from types import SimpleNamespace
+
+from custom_components.matic_robot.service_option_sequence import (
+    option_sequence_request,
+    resolve_option_sequence,
+)
 from tests import test_daily_room_limit as limit_tests
 
 
@@ -11,21 +16,27 @@ async def test_manual_sequence_omits_held_room_and_binds_preview_token(hass):
     requested = [
         {"room": "Kitchen", "cleaning_mode": "vacuum", "coverage_setting": "standard"}
     ]
+    entry = SimpleNamespace(
+        entry_id="entry",
+        runtime_data=SimpleNamespace(
+            cleaning_mode="vacuum_and_mop", coverage_setting="standard"
+        ),
+    )
+    sequence = option_sequence_request(
+        {"rooms": requested, "return_to_base": True}, entry
+    )
 
     def preview():
-        return resolve_room_sequence(
+        return resolve_option_sequence(
             manager,
             limit_tests.SERIAL,
+            entry,
             floor,
             {limit_tests.ROOM_ID: "Kitchen"},
-            requested,
-            entry_id="entry",
-            return_to_base=True,
-            use_room_schedule=False,
-            override_room_schedule=False,
-            default_cleaning_mode="vacuum_and_mop",
-            default_coverage_setting="standard",
-        )
+            sequence,
+            plan_id="__matic_manual_room_sequence_daily_limit__",
+            user_id=None,
+        )["preview"]
 
     before = preview()
     await manager.cadence.async_set_daily_limit(

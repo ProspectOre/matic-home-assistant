@@ -53,6 +53,9 @@ export class RoomPreviewController {
   readonly #notices: Readonly<Record<"roomPreviewBlocked" | "roomPreviewChanged" | "roomPreviewFailed" | "cleanEverythingBlocked", WorkspaceNotice>>;
   #manualPreviewRequestIdentity = "";
   #manualPreviewPreflight = false;
+  #areaReviewLease: { controller: AbortController; current: () => boolean } | null = null;
+  #observedWorkflow: WorkspaceState["workflow"] | null = null;
+  #workflowRevision = 0;
 
   constructor(store: WorkspaceStore, backend: Pick<MaticBackend, "previewRoomSequence" | "reviewTransientArea">, requests: ResourceRequests, callbacks: RoomPreviewCallbacks, helpers: RoomPreviewHelpers) {
     this.#store = store;
@@ -105,18 +108,27 @@ export class RoomPreviewController {
     return JSON.stringify([capture.key, capture.generation, capture.retryRevision, capture.floorKey, capture.missionKey, capture.entryId, capture.entityId]);
   }
 
-  #manualPreviewCaptureCurrent(capture: ManualPreviewCapture): boolean {
+  #manualPreviewCaptureCurrent(capture: ManualPreviewCapture, workflowRevision: number): boolean {
     const current = this.#manualPreviewCapture(this.#store.value);
-    return !this.#callbacks.disposed() && current !== null
+    return !this.#callbacks.disposed() && this.#workflowRevision === workflowRevision && current !== null
       && this.#manualPreviewIdentity(current) === this.#manualPreviewIdentity(capture);
   }
 
   reconcile(): void {
     if (this.#callbacks.disposed()) return;
+    const state = this.#store.value;
+    if (state.workflow !== this.#observedWorkflow) {
+      this.#observedWorkflow = state.workflow;
+      this.#workflowRevision += 1;
+    }
     // The store listener fires in the constructor, before sync supplies the
     // owning HA projection. Preserve seeded gallery state until that boundary.
     if (!this.#callbacks.projection()) return;
-    const state = this.#store.value;
+    const areaReviewLease = this.#areaReviewLease;
+    if (areaReviewLease && !areaReviewLease.current()) {
+      this.#requests.cancel("area-review");
+      if (this.#areaReviewLease === areaReviewLease) this.#areaReviewLease = null;
+    }
     const capture = this.#manualPreviewCapture(state);
     if (!capture) {
       this.#requests.cancel("room-preview");
@@ -139,10 +151,10 @@ export class RoomPreviewController {
     this.#manualPreviewRequestIdentity = identity;
     const controller = this.#requests.begin("room-preview");
     this.#store.dispatch({ type: "result", manualRoomPreview: this.#helpers.resource("loading", null) });
-    void this.#loadManualRoomPreview(capture, controller);
+    void this.#loadManualRoomPreview(capture, controller, this.#workflowRevision);
   }
 
-  async #loadManualRoomPreview(capture: ManualPreviewCapture, controller: AbortController): Promise<ManualRoomSequencePreview | null> {
+  async #loadManualRoomPreview(capture: ManualPreviewCapture, controller: AbortController, workflowRevision: number): Promise<ManualRoomSequencePreview | null> {
     try {
       const preview = await this.#backend.previewRoomSequence(
         capture.entityId,
@@ -150,7 +162,7 @@ export class RoomPreviewController {
         capture.overrideRoomSchedule,
         controller.signal,
       );
-      if (!this.#manualPreviewCaptureCurrent(capture) || controller.signal.aborted
+      if (!this.#manualPreviewCaptureCurrent(capture, workflowRevision) || controller.signal.aborted
         || preview.entryId !== capture.entryId) return null;
       this.#store.dispatch({ type: "result", manualRoomPreview: this.#helpers.resource("ready", {
         key: capture.key,
@@ -161,7 +173,7 @@ export class RoomPreviewController {
       }) });
       return preview;
     } catch (error) {
-      if (this.#helpers.isAbort(error) || controller.signal.aborted || !this.#manualPreviewCaptureCurrent(capture)) return null;
+      if (this.#helpers.isAbort(error) || controller.signal.aborted || !this.#manualPreviewCaptureCurrent(capture, workflowRevision)) return null;
       this.#store.dispatch({ type: "result", manualRoomPreview: this.#helpers.resource("error", null, this.#helpers.problemCode(error, "preview-unavailable")) });
       return null;
     } finally {
@@ -179,6 +191,7 @@ export class RoomPreviewController {
     if (rooms) return this.#cleanRooms(rooms);
     const initial = this.#store.value;
     const capture = this.#manualPreviewCapture(initial);
+    const workflowRevision = this.#workflowRevision;
     const admitted = this.#helpers.admittedManualRoomPreview(initial);
     if (!capture || !admitted
       || admitted.key !== capture.key || admitted.generation !== capture.generation
@@ -197,7 +210,7 @@ export class RoomPreviewController {
         capture.overrideRoomSchedule,
         controller.signal,
       );
-      if (controller.signal.aborted || !this.#manualPreviewCaptureCurrent(capture)
+      if (controller.signal.aborted || !this.#manualPreviewCaptureCurrent(capture, workflowRevision)
         || latestPreview.entryId !== capture.entryId) return;
       const latestAdmission = {
         key: capture.key,
@@ -223,7 +236,7 @@ export class RoomPreviewController {
         return;
       }
       this.#store.dispatch({ type: "result", manualRoomPreview: this.#helpers.resource("ready", latestAdmission), notice: null });
-      if (!this.#manualPreviewCaptureCurrent(capture) || !this.#helpers.canStartMotion(this.#store.value)) return;
+      if (!this.#manualPreviewCaptureCurrent(capture, workflowRevision) || !this.#helpers.canStartMotion(this.#store.value)) return;
       await this.#callbacks.dispatchMotion("matic_robot", "clean_room_sequence", {
         entries: capture.rooms,
         use_room_schedule: true,
@@ -232,7 +245,7 @@ export class RoomPreviewController {
         preview_token: latestPreview.previewToken,
       });
     } catch (error) {
-      if (!this.#helpers.isAbort(error) && !controller.signal.aborted && this.#manualPreviewCaptureCurrent(capture)) {
+      if (!this.#helpers.isAbort(error) && !controller.signal.aborted && this.#manualPreviewCaptureCurrent(capture, workflowRevision)) {
         this.#store.dispatch({
           type: "result",
           manualRoomPreview: this.#helpers.resource("error", null, this.#helpers.problemCode(error, "preview-unavailable")),
@@ -257,11 +270,27 @@ export class RoomPreviewController {
       || initial.coherence !== "current" || !initial.host.connected
       || !initial.host.administrator || !initial.host.robotConnected
       || !this.#helpers.canStartMotion(initial)) return;
+    const existingLease = this.#areaReviewLease;
+    if (existingLease?.current()) return;
+    if (existingLease) {
+      this.#requests.cancel("area-review");
+      if (this.#areaReviewLease === existingLease) this.#areaReviewLease = null;
+    }
+    const generation = initial.generation;
+    const workflowRevision = this.#workflowRevision;
+    const floorKey = this.#helpers.entryFloorKey(entry);
+    const missionKey = this.#helpers.entryMissionKey(entry);
     const current = (): boolean => {
       const state = this.#store.value;
+      const activeEntry = state.resources.entry;
       return !this.#callbacks.disposed() && state.workflow === "areaReview"
+        && this.#workflowRevision === workflowRevision
+        && state.generation === generation
         && state.areaDraft === draft && state.draw === draw
         && state.selection.entryId === entry.entryId
+        && activeEntry?.entryId === entry.entryId
+        && this.#helpers.entryFloorKey(activeEntry) === floorKey
+        && this.#helpers.entryMissionKey(activeEntry) === missionKey
         && state.dataMode === "live" && state.coherence === "current"
         && state.command === "idle" && this.#helpers.canStartMotion(state)
         && this.#callbacks.projection()?.vacuumEntityId === entityId;
@@ -269,6 +298,8 @@ export class RoomPreviewController {
     // The Rooms reconciler owns `room-preview` and cancels it on every Home
     // state update. Transient area reviews need their own request lease.
     const controller = this.#requests.begin("area-review");
+    const lease = { controller, current };
+    this.#areaReviewLease = lease;
     this.#store.dispatch({ type: "result", notice: null });
     try {
       const reviewed = await this.#backend.reviewTransientArea(entry.areasUrl, {
@@ -310,6 +341,7 @@ export class RoomPreviewController {
       }
     } finally {
       this.#requests.release("area-review", controller);
+      if (this.#areaReviewLease === lease) this.#areaReviewLease = null;
     }
   }
 
@@ -326,6 +358,7 @@ export class RoomPreviewController {
   // the selection's preview, which belongs to Rooms.
   async #cleanRooms(roomIds: readonly string[]): Promise<void> {
     const helpers = this.#helpers;
+    const workflowRevision = this.#workflowRevision;
     const capture = (state: WorkspaceState): string | null => {
       const entry = state.resources.entry;
       const entityId = this.#callbacks.projection()?.vacuumEntityId;
@@ -337,7 +370,9 @@ export class RoomPreviewController {
     const entityId = this.#callbacks.projection()?.vacuumEntityId;
     const catalog = this.#store.value.resources.plans.value;
     if (!identity || !entityId || !catalog || roomIds.length === 0) return;
-    const current = (): boolean => !this.#callbacks.disposed() && capture(this.#store.value) === identity;
+    const current = (): boolean => !this.#callbacks.disposed()
+      && this.#workflowRevision === workflowRevision
+      && capture(this.#store.value) === identity;
     // Home starts a fresh clean with this robot's defaults. The composer
     // owns its own overrides, which can be retained while it is closed.
     const { cleaningMode, coverageSetting } = catalog.cleaningDefaults;
