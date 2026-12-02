@@ -15,6 +15,7 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .http import (
     HISTORY_API_URL,
+    HISTORY_CURRENT_API_URL,
     HISTORY_EXPORT_API_URL,
     HISTORY_IMPORT_API_URL,
     HISTORY_MANAGE_API_URL,
@@ -24,6 +25,7 @@ from .http import (
     runtime_for_entry,
 )
 from .map_schema import (
+    HistoryCaptureResponse,
     HistoryCatalog,
     HistoryError,
     HistoryExport,
@@ -36,6 +38,7 @@ from .map_schema import (
     HistorySnapshot,
 )
 from .slam_history import HistoryReadCapacityError, SlamHistoryStore
+from .slam_history_collector import async_capture_current_slam_history
 from .slam_history_format import (
     MAX_ARCHIVE_BYTES,
     HistoryErrorCode,
@@ -45,6 +48,57 @@ from .slam_history_format import (
 from .slam_view_data import floor_choices
 
 MAX_HISTORY_IMPORT_REQUEST_BYTES = MAX_ARCHIVE_BYTES + 16 * 1024
+
+
+class MaticSlamHistoryCurrentView(HomeAssistantView):
+    """Persist the exact complete live map requested by an administrator."""
+
+    url = HISTORY_CURRENT_API_URL
+    name = "api:matic_robot:slam_history_current"
+
+    @require_admin
+    async def post(self, request: web.Request, entry_id: str) -> web.Response:
+        hass = request.app[KEY_HASS]
+        runtime = runtime_for_entry(hass, entry_id)
+        if runtime is None:
+            return web.Response(
+                status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
+            )
+        try:
+            body = await _read_json_object(request, 1024)
+            _require_fields(body, set(), set())
+        except HistoryRequestError as err:
+            return _history_error(err)
+        floor_plan = runtime.session.floor.value
+        if (
+            not runtime.slam_map.map_complete
+            or not runtime.slam_map.floor_plan_is_current(floor_plan)
+        ):
+            return web.json_response(
+                {"error": "current-map-unavailable"},
+                status=HTTPStatus.CONFLICT,
+                headers=PRIVATE_NO_STORE_HEADERS,
+            )
+        captured = await async_capture_current_slam_history(
+            hass, runtime.slam_map, runtime.slam_history, floor_plan
+        )
+        if captured is None:
+            status = (
+                HTTPStatus.INSUFFICIENT_STORAGE
+                if runtime.slam_history.capacity_blocked
+                else HTTPStatus.CONFLICT
+            )
+            return web.json_response(
+                {"error": "current-map-capture-failed"},
+                status=status,
+                headers=PRIVATE_NO_STORE_HEADERS,
+            )
+        snapshot, created = captured
+        response: HistoryCaptureResponse = {
+            "snapshot": _history_metadata(entry_id, (snapshot,))[0],
+            "created": created,
+        }
+        return self.json(response, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class MaticSlamHistoryView(HomeAssistantView):

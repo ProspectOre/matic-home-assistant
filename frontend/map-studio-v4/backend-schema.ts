@@ -99,6 +99,12 @@ export interface HistorySnapshot extends HistoryMetadata {
   readonly scene_url: string;
 }
 
+/** The exact retained map returned after an explicit capture commits. */
+export interface HistoryCaptureResponse {
+  readonly snapshot: HistorySnapshot;
+  readonly created: boolean;
+}
+
 /** The live floor has no ordinal; a saved floor has no live flag. */
 export interface HistoryFloor {
   readonly id: string;
@@ -138,17 +144,10 @@ export interface RunEntry {
   readonly plan_name: string | null;
   readonly outcome: RunOutcome;
   readonly ending: string;
-  readonly smart_stop_target?: SmartStopTarget | null;
   readonly rooms: readonly RunItem[];
   readonly areas: readonly RunItem[];
   readonly thumbnail: string | null;
   readonly smart_stop_target?: SmartStopTarget;
-}
-
-export interface SmartStopTarget {
-  readonly kind: "room" | "area";
-  readonly id: string;
-  readonly name: string | null;
 }
 
 export type RunOutcome = "running" | "finished" | "not_finished" | "unknown";
