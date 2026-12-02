@@ -98,8 +98,9 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
 - Go to room, Stay put and Send to sink live in the Now bar's overflow while
   idle or cleaning.
 
-The plan saves each room’s switch and percent and each area’s switch. A run
-keeps those settings fixed, and editing the plan affects the next run. Off
+The plan saves each room’s switch and percent and each area’s switch. Changing
+how Stop will behave invalidates the displayed Run preview. Once the run
+starts, it keeps those settings until it ends. Off
 entries dock without checking progress. A room with Smart Stop on finishes if
 estimated progress meets its threshold or is unavailable; otherwise it docks.
 An area with Smart Stop on finishes before docking and ends the run. Stop labels

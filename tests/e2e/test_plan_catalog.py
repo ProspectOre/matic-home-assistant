@@ -219,6 +219,22 @@ async def test_a_plan_runs_the_preview_its_list_showed(
     assert _sent(robot) == [("Study", {1}), ("Kitchen", {0})]
 
 
+async def test_changing_only_a_rooms_stop_threshold_retires_its_run_preview(
+    matic_map: MaticMap, robot: SimulatedRobot
+) -> None:
+    room = {"room": "Kitchen", "smart_stop": True, "smart_stop_threshold": 40}
+    await matic_map.save("kitchen", room)
+    shown = _saved(await matic_map.plans(), "kitchen")["next_run_preview"]
+    await matic_map.save("kitchen", {**room, "smart_stop_threshold": 80})
+    refreshed = _saved(await matic_map.plans(), "kitchen")["next_run_preview"]
+    assert refreshed["preview_token"] != shown["preview_token"]
+    error = await matic_map.refused(
+        "run_selected_plan", plan="kitchen", preview_token=shown["preview_token"]
+    )
+    assert error["translation_key"] == "plan_preview_changed"
+    assert robot.received() == []
+
+
 async def test_a_room_preview_is_what_the_robot_is_sent(
     matic_map: MaticMap, robot: SimulatedRobot
 ) -> None:
