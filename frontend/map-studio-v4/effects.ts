@@ -55,8 +55,6 @@ import { PageLifecycle } from "./page-lifecycle";
 import { WorkspaceSynchronizer } from "./workspace-synchronizer";
 import { RobotMotionController } from "./robot-motion-controller";
 import { ResourceRequests } from "./resource-requests";
-import { QueuePollingController } from "./queue-polling";
-import { QueueActionAdmission } from "./queue-action-admission";
 import { SpatialResources, needsFloorList } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
 
@@ -98,8 +96,10 @@ export class EffectController {
   readonly #requests = new ResourceRequests();
   readonly #unsentWrites = new Map<string, AbortController>();
   #projection: HassProjection | null = null;
-  readonly #queuePolling: QueuePollingController;
-  readonly #queueActionAdmission: QueueActionAdmission;
+  #queuePolling: InstanceType<typeof import("./queue-polling").QueuePollingController> | null = null;
+  #queueActionAdmission: InstanceType<typeof import("./queue-action-admission").QueueActionAdmission> | null = null;
+  #queueLiveLoad: Promise<void> | null = null;
+  #queueLiveRetry: ReturnType<typeof setTimeout> | null = null;
   #preferenceUser = "";
   #disposed = false;
   #hostConnected = true;
@@ -206,21 +206,6 @@ export class EffectController {
     this.#coherence = new CoherenceMachine(store.value.generation);
     this.#backend = backend;
     this.#workspaceConnection = workspaceConnection;
-    this.#queuePolling = new QueuePollingController({
-      store, backend, requests: this.#requests,
-      disposed: () => this.#disposed,
-      accessDenied: () => this.#accessDenied,
-    });
-    this.#queueActionAdmission = new QueueActionAdmission({
-      store, backend, helpers: CATALOG_WRITE_HELPERS,
-      getWrites: () => this.#catalogWritesModule(),
-      projection: () => {
-        const current = this.#projection;
-        return current ? { entityId: current.vacuumEntityId, entryKey: current.entryKey } : null;
-      },
-      allowed: () => !this.#accessDenied,
-      disposed: () => this.#disposed,
-    });
     this.#bindBackendAccess();
     this.#workspace = new WorkspaceSynchronizer(
       store,
@@ -333,13 +318,12 @@ export class EffectController {
       }
       if (state.activity === "cleaning" && state.optionalUiReady
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
-      this.#queuePolling.observe(state);
+      this.#observeQueueLive(state);
       if (state.workflow === "none" && state.optionalUiReady && state.activity !== "cleaning"
         && state.resources.runs.status === "idle" && canReadFloorResources(state)) {
         void this.#runResources().then((resources) => resources?.loadRuns());
       }
       this.#spatialResources.discoverFloors();
-      this.#queueActionAdmission.observe(state);
       if (this.#roomPreview) this.#roomPreview.reconcile();
       else if (this.#projection && state.workflow === "rooms") void this.#loadRoomPreview();
     });
@@ -350,6 +334,54 @@ export class EffectController {
   #pinContextActive(state: WorkspaceState): boolean {
     return !this.#disposed && !this.#accessDenied && state.pageActive && state.host.connected
       && state.host.administrator;
+  }
+
+  #queueLiveEligible(state: WorkspaceState): boolean {
+    return !this.#disposed && !this.#accessDenied && state.pageActive
+      && state.host.connected && state.host.administrator && state.host.robotConnected
+      && state.activity === "cleaning" && state.optionalUiReady && this.#projection !== null;
+  }
+
+  #observeQueueLive(state: WorkspaceState): void {
+    // Existing controllers see every synchronous store transition, so they
+    // revoke timers, requests, and action admission before a stale UI can run.
+    this.#queuePolling?.observe(state);
+    this.#queueActionAdmission?.observe(state);
+    if (!this.#queueLiveEligible(state) || this.#queuePolling || this.#queueLiveLoad
+      || this.#queueLiveRetry !== null) return;
+    this.#queueLiveLoad = import("./queue-live").then(({ QueueActionAdmission, QueuePollingController }) => {
+      this.#queueLiveLoad = null;
+      const current = this.#store.value;
+      if (!this.#queueLiveEligible(current)) return;
+      this.#queuePolling = new QueuePollingController({
+        store: this.#store, backend: this.#backend, requests: this.#requests,
+        disposed: () => this.#disposed,
+        accessDenied: () => this.#accessDenied,
+      });
+      this.#queueActionAdmission = new QueueActionAdmission({
+        store: this.#store, backend: this.#backend, helpers: CATALOG_WRITE_HELPERS,
+        getWrites: () => this.#catalogWritesModule(),
+        projection: () => {
+          const projection = this.#projection;
+          return projection ? { entityId: projection.vacuumEntityId, entryKey: projection.entryKey } : null;
+        },
+        allowed: () => !this.#accessDenied,
+        disposed: () => this.#disposed,
+      });
+      this.#observeQueueLive(current);
+    }).catch(() => {
+      this.#queueLiveLoad = null;
+      if (!this.#queueLiveEligible(this.#store.value)) return;
+      const current = this.#store.value;
+      this.#queueLiveRetry = setTimeout(() => {
+        this.#queueLiveRetry = null;
+        this.#store.dispatch({ type: "result", queueControllerStatus: "idle" });
+        this.#observeQueueLive(this.#store.value);
+      }, 2_000);
+      this.#store.dispatch({ type: "result", resources: { queue: resource(
+        "error", current.resources.queue.value, "queue-module-load-failed",
+      ) }, queueControllerStatus: "error" });
+    });
   }
 
   #startPinsAdmission(): void {
@@ -1114,7 +1146,7 @@ export class EffectController {
         return;
       case "acknowledge-queue-uncertain":
         if (typeof idOrAction !== "string" && idOrAction.id === "acknowledge-queue-uncertain") {
-          this.#queueActionAdmission.recover(idOrAction);
+          this.#queueActionAdmission?.recover(idOrAction);
         }
         return;
       case "delete-schedule":
@@ -1129,13 +1161,15 @@ export class EffectController {
   }
 
   #changeQueue(action: QueueChangeAction): Promise<void> {
-    return this.#queueActionAdmission.change(action);
+    return this.#queueActionAdmission?.change(action) ?? Promise.resolve();
   }
 
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
-    this.#queuePolling.dispose();
+    if (this.#queueLiveRetry !== null) clearTimeout(this.#queueLiveRetry);
+    this.#queueLiveRetry = null;
+    this.#queuePolling?.dispose();
     this.#pageLifecycle.dispose();
     // The store survives a detached panel. Revoke its public action admission
     // before aborting requests so neither stale controls nor late results can
@@ -1145,7 +1179,7 @@ export class EffectController {
     this.#storeUnsubscribe?.();
     this.#storeUnsubscribe = null;
     this.#entry.dispose();
-    this.#queueActionAdmission.dispose();
+    this.#queueActionAdmission?.dispose();
     this.#store.dispatch({ type: "result", manualRoomPreview: resource("idle", null), rechecking: false, queueControllerStatus: "idle" });
     this.#catalog.stopPolling();
     this.#spatialResources.dispose();
