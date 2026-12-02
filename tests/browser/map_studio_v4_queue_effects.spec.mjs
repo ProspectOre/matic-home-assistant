@@ -30,4 +30,3 @@ test("adding a queue room sends the requested room settings", async ({ page }) =
     room: "room-a", cleaning_mode: "mop", coverage_setting: "quick",
   }, "vacuum.synthetic"]);
 });
-

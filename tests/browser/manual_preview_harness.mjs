@@ -102,4 +102,3 @@ export async function setupEffects(page, { initialPreview = null, previewProvide
   }, { initialPreview, providerSource: previewProvider?.toString() ?? `async () => (${JSON.stringify(preview())})` });
   return page;
 }
-
