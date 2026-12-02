@@ -131,7 +131,7 @@ test("a whole-clean change becomes the default and rewrites every selected room"
   store.dispatch({ type: "set-clean-settings", coverageSetting: "quick" });
   store.dispatch({ type: "toggle-room", roomId: "room-a" });
   assert.deepEqual(store.value.selection.roomSettings.find((room) => room.roomId === "room-a"),
-    { roomId: "room-a", cleaningMode: "vacuum_and_mop", coverageSetting: "quick" });
+    { roomId: "room-a", cleaningMode: "vacuum_and_mop", coverageSetting: "quick", smartStop: false, smartStopThreshold: 50 });
   store.dispatch({ type: "toggle-room", roomId: "room-b" });
   store.dispatch({ type: "patch-room-settings", roomId: "room-b", cleaningMode: "mop" });
   store.dispatch({ type: "set-clean-settings", coverageSetting: "heavy_duty" });
@@ -278,7 +278,9 @@ test("unticking a room in Edit parks its settings until it is ticked again", () 
   assert.deepEqual([parkedRooms.map((room) => room.roomId), dirty], [["room-b"], true]);
   assert.deepEqual(rooms[1], saved);
   assert.deepEqual(rooms.map((room) => room.roomId), ["room-c", "room-a", "room-d"]);
-  assert.deepEqual(rooms[2], { roomId: "room-d", cleaningMode: "vacuum", coverageSetting: "standard" });
+  assert.deepEqual(rooms[2], {
+    roomId: "room-d", cleaningMode: "vacuum", coverageSetting: "standard", smartStop: false, smartStopThreshold: 50,
+  });
 });
 
 test("the plan room limit still refuses a new room in Edit", () => {
