@@ -8,7 +8,7 @@ import { openCustomAreas } from "./map_studio_v4_space_nav.mjs";
 // or an intent enters a place without its root, so these open them directly.
 
 const LOADING = "Loading cleaning history…";
-const EMPTY = "No cleans yet. Each clean appears here once it starts.";
+const EMPTY = "Your cleans appear here after the first one.";
 
 const mount = async (page, options = {}) => {
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", ...options });

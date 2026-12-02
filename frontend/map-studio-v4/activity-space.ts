@@ -5,8 +5,6 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { ACTIVITY_SPACE_TAG, ARCHIVE_WORKSPACE_TAG } from "./element-tags";
 import { formatDateTime } from "./localize";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
-import { iconHistory, iconPhotos } from "./icons";
-import { shelfRow } from "./shelf-row";
 import { SpaceView } from "./space-view";
 
 // Activity's chunk: its workflows' frames; each list, the gallery and the
@@ -24,15 +22,17 @@ export const focusActivityTarget = (
   root: ParentNode,
   visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
 ): boolean => {
+  const launcher = previous.workflow === "history" ? "maps" : previous.workflow;
+  const space = root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot;
   const row = state.workflow === "runs"
-    ? root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(previous.workflow)}"]`)
+    ? space?.querySelector("matic-run-history-v4")?.shadowRoot?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(launcher)}"]`)
     : null;
   if (!visible(row)) return false;
   row.focus({ preventScroll: true });
   return true;
 };
 
-/** The Activity space: its root (the Photos and Saved maps rows over the cleaning history), Photos and Map history. */
+/** Activity keeps the merged timeline, photo gallery and saved-map history under one parent. */
 export class MaticActivitySpaceV4 extends SpaceView {
   static override properties = {
     ...SpaceView.properties,
@@ -44,6 +44,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
   readonly #photos = new LazyChunk(this, () => import("./photo-gallery"));
   readonly #archive = new LazyChunk(this, () => import("./archive-workspace"));
   #historySelectionKey = "";
+  #historyRequestKey = "";
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("state")) return;
@@ -52,6 +53,20 @@ export class MaticActivitySpaceV4 extends SpaceView {
     if (key !== this.#historySelectionKey) {
       this.#historySelectionKey = key;
       this._historyPreviewPosition = null;
+    }
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (!changed.has("state")) return;
+    const state = this.state;
+    const entryId = state.resources.entry?.entryId;
+    if (state.workflow !== "runs" || !state.host.administrator || !state.host.connected || !entryId) return;
+    const key = `${state.owner?.userKey ?? ""}:${entryId}`;
+    if (key === this.#historyRequestKey) return;
+    this.#historyRequestKey = key;
+    if (state.resources.history.value?.entryId !== entryId
+      && state.resources.history.status !== "loading") {
+      this.emit({ type: "refresh-history" });
     }
   }
 
@@ -148,21 +163,13 @@ export class MaticActivitySpaceV4 extends SpaceView {
       ></${archiveWorkspaceTag}>` : chunkStatus(this.#archive.status, this.localize, this.retry)}`;
   }
 
-  // Activity's root: Photos (it reads the robot's photo routes itself, so it
-  // needs Home Assistant's backend) and Saved maps, then the runs.
+  // Activity's root is one timeline; filters open the same photo and map details.
   #runs() {
     this.#runHistory.request();
-    const open = (workflow: "photos" | "history") => () => this.emit({ type: "open-workflow", workflow });
-    return html`<div class="stack">
-      <div class="ms-group">
-        ${this.backend ? shelfRow(open("photos"), this.t("v4_photos", "Photos"), iconPhotos, "photos",
-          this.t("v4_photos_quick_detail", "See photos the robot took and the views you saved.")) : nothing}
-        ${shelfRow(open("history"), this.t("v4_saved_maps", "Saved maps"), iconHistory, "history", this.t("v4_history_quick_detail", "Browse earlier floor maps."))}
-      </div>
-      ${this.#runHistory.status === "ready"
-        ? html`<matic-run-history-v4 .state=${this.state} .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}></matic-run-history-v4>`
-        : chunkStatus(this.#runHistory.status, this.localize, this.retry)}
-    </div>`;
+    return this.#runHistory.status === "ready"
+      ? html`<matic-run-history-v4 .state=${this.state} .backend=${this.backend}
+          .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}></matic-run-history-v4>`
+      : chunkStatus(this.#runHistory.status, this.localize, this.retry);
   }
 
   /** Photos' marks when they are for the live map shown now, so a viewpoint placed on it is saved there. */
