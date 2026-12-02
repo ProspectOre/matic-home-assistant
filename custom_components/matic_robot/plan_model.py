@@ -74,9 +74,11 @@ def normalize_plan_smart_stop(
     normalized = deepcopy(dict(plan))
     legacy_enabled = plan.get("finish_current_room")
     legacy_threshold = plan.get("finish_current_room_threshold")
+    inherited = inherited_plan if isinstance(inherited_plan, Mapping) else {}
+    inherited_rooms = inherited.get("rooms")
     prior_rooms = {
         str(room["room_id"]): room
-        for room in (inherited_plan or {}).get("rooms", [])
+        for room in (inherited_rooms if isinstance(inherited_rooms, list) else [])
         if isinstance(room, Mapping) and room.get("room_id")
     }
     raw_rooms = normalized.get("rooms")
@@ -113,9 +115,10 @@ def normalize_plan_smart_stop(
             rooms.append(room)
         normalized["rooms"] = rooms
 
+    inherited_entries = inherited.get("entries")
     prior_area_flags = {
         str(item["area_id"]): item.get("smart_stop") is True
-        for item in (inherited_plan or {}).get("entries", [])
+        for item in (inherited_entries if isinstance(inherited_entries, list) else [])
         if isinstance(item, Mapping)
         and item.get("kind") == "area"
         and item.get("area_id")

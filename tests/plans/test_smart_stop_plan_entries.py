@@ -1,13 +1,18 @@
 """Per-entry Smart Stop preferences stay within their saved plan."""
 
 from copy import deepcopy
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import probatio
 import pytest
+from homeassistant.core import ServiceCall
 
+from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.plan_model import plan_entries
 from custom_components.matic_robot.plan_views import _preview_steps
 from custom_components.matic_robot.plans import CleaningPlanManager
+from custom_components.matic_robot.service_editing import _async_save_plan
 from custom_components.matic_robot.service_schemas import SAVE_PLAN_SCHEMA
 from tests.plans.fakes import memory_manager
 
@@ -69,6 +74,50 @@ def test_save_plan_schema_validates_per_entry_smart_stop_fields():
         SAVE_PLAN_SCHEMA(
             {**base, "rooms": [{"area": "Office", "smart_stop_threshold": 70}]}
         )
+
+
+async def test_save_plan_action_keeps_per_entry_values_over_legacy_fallback(hass):
+    manager = memory_manager(hass)
+    entry = SimpleNamespace()
+    context = (
+        "vacuum.test",
+        entry,
+        "serial",
+        {"room-kitchen": "Kitchen", "room-study": "Study"},
+    )
+    call = ServiceCall(
+        hass,
+        DOMAIN,
+        "save_plan",
+        SAVE_PLAN_SCHEMA(
+            {
+                "entity_id": ["vacuum.test"],
+                "name": "Away",
+                "rooms": [
+                    {"room": "Kitchen"},
+                    {
+                        "room": "Study",
+                        "smart_stop": False,
+                        "smart_stop_threshold": 20,
+                    },
+                ],
+                "finish_current_room": True,
+                "finish_current_room_threshold": 70,
+            }
+        ),
+    )
+
+    with patch(
+        "custom_components.matic_robot.service_context.saved_plan_context",
+        return_value=context,
+    ):
+        result = await _async_save_plan(hass, manager, call, ["vacuum.test"])
+
+    assert result["plan"]["rooms"][0]["smart_stop"] is True
+    assert result["plan"]["rooms"][0]["smart_stop_threshold"] == 70
+    assert result["plan"]["rooms"][1]["smart_stop"] is False
+    assert result["plan"]["rooms"][1]["smart_stop_threshold"] == 20
+    assert "finish_current_room" not in result["plan"]
 
 
 def test_next_run_preview_projects_each_entries_smart_stop_settings():

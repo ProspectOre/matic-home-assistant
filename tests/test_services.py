@@ -3437,8 +3437,8 @@ async def test_intelligent_exact_preview_stop_and_reset_actions(hass) -> None:
 
     plan = manager.catalog.plan("serial", "upstairs")
     plan_id = plan.pop("id")
-    plan["finish_current_room"] = True
-    plan["finish_current_room_threshold"] = 50
+    plan["rooms"][0]["smart_stop"] = True
+    plan["rooms"][0]["smart_stop_threshold"] = 50
     await manager.catalog.async_save_plan("serial", plan_id, plan, select=False)
     services.async_call.reset_mock()
     stop = ServiceCall(
@@ -3997,8 +3997,6 @@ async def test_plan_crud_is_complete(hass) -> None:
                         "room": "room-study",
                         "cleaning_mode": "vacuum",
                         "coverage_setting": "quick",
-                        "smart_stop": False,
-                        "smart_stop_threshold": 40,
                     },
                     {
                         "room": "Kitchen",
@@ -4006,8 +4004,6 @@ async def test_plan_crud_is_complete(hass) -> None:
                         "coverage_setting": "standard",
                     },
                 ],
-                "finish_current_room": True,
-                "finish_current_room_threshold": 70,
             }
         ),
     )
@@ -4026,12 +4022,6 @@ async def test_plan_crud_is_complete(hass) -> None:
         plans = await _registered_handler(services, "list_plans")(listing)
         deleted = await _registered_handler(services, "delete_plan")(delete)
     assert saved["plan"]["id"] == "away_cleaning"
-    assert saved["plan"]["rooms"][0]["smart_stop"] is False
-    assert saved["plan"]["rooms"][0]["smart_stop_threshold"] == 40
-    assert saved["plan"]["rooms"][1]["smart_stop"] is True
-    assert saved["plan"]["rooms"][1]["smart_stop_threshold"] == 70
-    assert "finish_current_room" not in saved["plan"]
-    assert "finish_current_room_threshold" not in saved["plan"]
     assert [room["room_id"] for room in plans["plans"][0]["rooms"]] == [
         "room-study",
         "room-kitchen",
@@ -4170,6 +4160,8 @@ async def test_save_plan_recovers_malformed_persisted_room_container(
             "room_id": "room-kitchen",
             "cleaning_mode": "vacuum_and_mop",
             "coverage_setting": "standard",
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
         }
     ]
     manager.repository.store.async_save.assert_awaited_once()

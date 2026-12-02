@@ -43,21 +43,18 @@ from .plan_cadence import (
     CadenceMutation,
     PlanCadence,
 )
+from .plan_entry_catalog import normalized_plan_entries
 from .plan_model import (
     MANUAL_ROOM_SEQUENCE_PLAN_NAME,
     AreaBindingUpgradeResult,
     AreaFramePointLimitError,
     AreaInUseError,
     CadenceBindingError,
-    DuplicatePlanAreaError,
-    PlanAreaLimitError,
-    PlanAreaMissingError,
     RoomSequenceLimitError,
     is_manual_room_sequence_plan_id,
     next_manual_room_sequence_plan_id,
     normalize_plan_smart_stop,
     plan_area_fingerprint,
-    plan_entries,
     relink_plan_rooms,
     stored_count,
     stored_entries,
@@ -418,10 +415,8 @@ class PlanCatalog:
         for raw_room in saved_plan.get("rooms", []):
             _normalize_room(save, edits, raw_room)
         saved_plan["rooms"] = edits.rooms
-        saved_plan["entries"] = self.normalized_plan_entries(
-            robot,
-            saved_plan.get("entries"),
-            edits.rooms,
+        saved_plan["entries"] = normalized_plan_entries(
+            robot, saved_plan.get("entries"), edits.rooms
         )
         edits.reset_private_progress.update(
             set(save.prior_rooms) - {room["room_id"] for room in edits.rooms}
@@ -446,31 +441,6 @@ class PlanCatalog:
             frozenset(changed_plan_rooms),
             frozenset(room_id for room_id, _policy in edits.shared_updates),
         )
-
-    @staticmethod
-    def normalized_plan_entries(
-        robot: Mapping[str, Any],
-        raw_entries: object,
-        rooms: Sequence[Mapping[str, Any]],
-    ) -> list[dict[str, Any]]:
-        """Validate the entry order against the saved rooms and areas."""
-        entries = plan_entries(
-            {"rooms": list(rooms), "entries": raw_entries},
-            include_smart_stop=True,
-        )
-        for entry in entries:
-            if entry["kind"] == "area":
-                entry["smart_stop"] = entry.get("smart_stop") is True
-        area_ids = [entry["area_id"] for entry in entries if entry["kind"] == "area"]
-        if len(area_ids) > MAX_ROOM_SEQUENCE_SIZE:
-            raise PlanAreaLimitError(
-                f"A plan can include at most {MAX_ROOM_SEQUENCE_SIZE} custom areas"
-            )
-        if len(set(area_ids)) != len(area_ids):
-            raise DuplicatePlanAreaError("a custom area appears more than once")
-        if any(area_id not in robot["areas"] for area_id in area_ids):
-            raise PlanAreaMissingError("plan custom area is missing")
-        return entries
 
     def plans_using_area(self, serial_number: str, area_id: str) -> list[str]:
         """Return the IDs of saved plans that clean one custom area."""

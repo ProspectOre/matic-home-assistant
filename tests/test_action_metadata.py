@@ -96,16 +96,21 @@ def test_plan_setting_defaults_in_the_action_form_are_the_backend_defaults() -> 
     saved = SAVE_PLAN_SCHEMA(
         {"entity_id": "vacuum.robot", "name": "Plan", "rooms": [{"room": "Room 1"}]}
     )
-    assert {key: saved[key] for key in PLAN_SETTING_DEFAULTS} == {
+    saved_defaults = {
+        key: saved[key]
+        for key in PLAN_SETTING_DEFAULTS
+        if key not in {"finish_current_room", "finish_current_room_threshold"}
+    }
+    assert saved_defaults == {
         "enabled": True,
         "run_behavior": "intelligent",
         "return_to_base": True,
-        "finish_current_room": False,
-        "finish_current_room_threshold": 50,
         "occupancy_aware": False,
         "start_timeout": 120,
         "completion_timeout": 21600,
     }
+    assert "finish_current_room" not in saved
+    assert "finish_current_room_threshold" not in saved
     sequence = CLEAN_ROOM_SEQUENCE_SCHEMA(
         {"entity_id": "vacuum.robot", "rooms": [{"room": "Room 1"}]}
     )
