@@ -1060,6 +1060,7 @@ async def test_options_flow_aborts_when_entry_is_not_loaded(hass) -> None:
         ("reset_history", {"plan": "whole_home"}),
         ("confirm_reset_history", {}),
         ("confirm_reset_all_history", {}),
+        ("reset", None),
     ],
 )
 async def test_options_flow_guards_each_action_when_entry_unloads(
@@ -1246,7 +1247,7 @@ async def test_options_flow_recovers_from_stale_plan_input(hass, step) -> None:
 
 
 @pytest.mark.parametrize(
-    "step", ["default_plan", "reset_history", "confirm_reset_all_history"]
+    "step", ["default_plan", "reset_history", "confirm_reset_all_history", "reset"]
 )
 async def test_options_flow_returns_to_settings_when_no_plans_exist(hass, step) -> None:
     entry, manager = await _options_entry(hass, options={"keep": "value"})

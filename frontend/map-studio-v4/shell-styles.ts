@@ -280,6 +280,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .title { font: var(--ms-t-body); }
     .narrow .ms-select[slot="floor"] { max-inline-size: 7rem; }
     .narrow .robot-name { flex: 0 1 auto; min-inline-size: var(--ms-control); max-inline-size: none; }
+    .narrow .robot-name > small { font-size: .75rem; }
     .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
     .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
     .narrow .workspace.full-map .mobile-sheet { display: none; }
