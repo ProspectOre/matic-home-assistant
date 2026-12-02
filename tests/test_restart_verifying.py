@@ -375,6 +375,26 @@ async def test_recovery_does_not_settle_a_room_after_losing_the_robot(
     assert run["completed_room_count"] == 1
 
 
+async def _recover_with_partial_history(hass, entry, *, expects_retry: bool):
+    deadline = asyncio.timeout(30)
+
+    async def expire_on_retry(_delay):
+        # The first read has already supplied partial proof. Expire the real
+        # timeout while recovery waits for the next read, regardless of host load.
+        deadline.reschedule(asyncio.get_running_loop().time())
+        await asyncio.Future()
+
+    with patch(
+        "custom_components.matic_robot.managed_observation.asyncio", wraps=asyncio
+    ) as clock:
+        clock.timeout.return_value = deadline
+        clock.sleep.side_effect = expire_on_retry
+        await async_recover_managed_run(hass, entry, "serial")
+    (remaining,) = clock.timeout.call_args.args
+    assert 0 < remaining <= 30
+    assert deadline.expired() == expects_retry
+
+
 @pytest.mark.parametrize("stop", [None, "after_room"])
 async def test_partial_proof_survives_real_remaining_timeout(
     hass, recovery_state, stop
@@ -384,7 +404,7 @@ async def test_partial_proof_survives_real_remaining_timeout(
         asdict(CleaningRoom("hall", "Hall", "vacuum", "standard"))
     )
     checkpoint["verification_deadline"] = (
-        dt_util.utcnow() + timedelta(seconds=0.05)
+        dt_util.utcnow() + timedelta(seconds=30)
     ).isoformat()
     checkpoint["stop_intent"] = stop
     manager.repository.robot("serial")["last_run"]["room_count"] = 2
@@ -392,7 +412,7 @@ async def test_partial_proof_survives_real_remaining_timeout(
     entry.runtime_data.client.async_get_cleaning_session_records.return_value = (
         completed_record(),
     )
-    await async_recover_managed_run(hass, entry, "serial")
+    await _recover_with_partial_history(hass, entry, expects_retry=stop is None)
     run = manager.history.snapshot("serial")["last_run"]
     assert run["completed_room_count"] == 1
     assert run["outcome"] == ("cancelled" if stop else "unverified")
@@ -558,7 +578,7 @@ async def test_recovery_closes_an_unproven_room_as_the_leg_runner_does(
         asdict(CleaningRoom("hall", "Hall", "vacuum", "standard"))
     )
     checkpoint["verification_deadline"] = (
-        dt_util.utcnow() + timedelta(seconds=0.05)
+        dt_util.utcnow() + timedelta(seconds=30)
     ).isoformat()
     checkpoint["stop_intent"] = stop
     manager.repository.robot("serial")["last_run"]["room_count"] = 2
@@ -569,7 +589,7 @@ async def test_recovery_closes_an_unproven_room_as_the_leg_runner_does(
     events = []
     for result in ("ended_unverified", "cancelled"):
         hass.bus.async_listen(f"matic_robot_room_{result}", events.append)
-    await async_recover_managed_run(hass, entry, "serial")
+    await _recover_with_partial_history(hass, entry, expects_retry=stop is None)
     await hass.async_block_till_done()
     assert [
         (event.event_type, event.data["room_id"], event.data["reason_code"])
