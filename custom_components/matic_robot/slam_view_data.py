@@ -17,6 +17,7 @@ from .http import (
     areas_api_url,
     history_api_url,
     plans_api_url,
+    queue_api_url,
     scene_api_url,
 )
 from .map_schema import CatalogEntry, MapBlockReason
@@ -208,6 +209,7 @@ def catalog_entry_projection(
         "history_url": history_api_url(entry_id),
         "areas_url": areas_api_url(entry_id),
         "plans_url": plans_api_url(entry_id),
+        "queue_url": queue_api_url(entry_id),
         "wifi_heatmap_url": WIFI_HEATMAP_API_URL.format(entry_id=entry_id),
         "floor_layers_url": FLOOR_LAYERS_API_URL.format(entry_id=entry_id),
         "history_count": len(

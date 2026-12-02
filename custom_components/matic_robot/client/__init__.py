@@ -77,6 +77,7 @@ from .models import (
     RunProgress,
 )
 from .observations import MAX_OBSERVATIONS
+from .queue_snapshot import QueueRoom, QueueSnapshot, decode_queue_snapshot
 from .slam_tiles import (
     MAX_SLAM_TILES,
     MAX_TILE_ENTRY_BYTES,
@@ -142,6 +143,8 @@ __all__ = [
     "PeerIdentity",
     "QueueAction",
     "QueueChangeError",
+    "QueueRoom",
+    "QueueSnapshot",
     "RobotActivity",
     "RobotInfo",
     "RobotOperationalState",
@@ -162,6 +165,7 @@ __all__ = [
     "decode_bot_information",
     "decode_instamatic_snap",
     "decode_mission_client_state",
+    "decode_queue_snapshot",
     "decode_slam_semantic_tile",
     "decode_slam_structure_tile",
     "decode_slam_tile",

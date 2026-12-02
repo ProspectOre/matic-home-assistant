@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const bundle = await build({
   stdin: {
-    contents: 'export { parseCatalog, parsePose } from "./frontend/map-studio-v4/backend-contracts"; export { parseHistoryCatalog } from "./frontend/map-studio-v4/history-catalog"; export { parsePlansCatalog } from "./frontend/map-studio-v4/plan-catalog"; import { areaCatalogHelpers } from "./frontend/map-studio-v4/plan-catalog"; import { parseAreasCatalog as parseAreas } from "./frontend/map-studio-v4/area-catalog"; import * as geometry from "./frontend/map-studio-v4/area-outline"; export const parseAreasCatalog = value => parseAreas(value, areaCatalogHelpers, geometry); export { HassAdapter } from "./frontend/map-studio-v4/hass-adapter";',
+    contents: 'export { parseCatalog, parsePose, parseQueueSnapshot } from "./frontend/map-studio-v4/backend-contracts"; export { parseHistoryCatalog } from "./frontend/map-studio-v4/history-catalog"; export { parsePlansCatalog } from "./frontend/map-studio-v4/plan-catalog"; import { areaCatalogHelpers } from "./frontend/map-studio-v4/plan-catalog"; import { parseAreasCatalog as parseAreas } from "./frontend/map-studio-v4/area-catalog"; import * as geometry from "./frontend/map-studio-v4/area-outline"; export const parseAreasCatalog = value => parseAreas(value, areaCatalogHelpers, geometry); export { HassAdapter } from "./frontend/map-studio-v4/hass-adapter";',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -42,6 +42,27 @@ test("catalog, pose, history, and area parsers reject their own malformed root s
     { name: "history", code: "invalid-history-floors", expected: "invalid-history-floors" },
     { name: "areas", code: "invalid-area-list", expected: "invalid-area-list" },
   ]);
+});
+
+test("queue parser preserves settings and validates the source", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async () => {
+    const { parseQueueSnapshot } = await import("/backend-contracts.js");
+    const queue = parseQueueSnapshot({
+      entry_id: "entry-a", run_id: "run-a", source: "executor", observed_at: 100,
+      current_room_id: "room-a", rooms: [{ room_id: "room-a", name: "Kitchen", position: "current",
+        cleaning_mode: "mop", coverage_setting: "standard" }],
+    });
+    let invalid = "";
+    try {
+      parseQueueSnapshot({ entry_id: "entry-a", run_id: null, source: "guessed", observed_at: null,
+        current_room_id: null, rooms: [] });
+    } catch (error) { invalid = error.code; }
+    return { queue, invalid };
+  });
+
+  expect(result.queue).toMatchObject({ source: "executor", rooms: [{ roomId: "room-a", cleaningMode: "mop", coverageSetting: "standard" }] });
+  expect(result.invalid).toBe("invalid-queue-source");
 });
 
 test("pose heading is kept only beside a position and inside one turn", async ({ page }) => {
@@ -198,7 +219,8 @@ test("Matic Map reads the run summary the history sensor publishes", async ({ pa
   }, histories);
   expect(result).toEqual([
     { lastRun: { runId: "partial-1", outcome: "partial", completedRoomCount: 1, roomCount: 3 }, smartStop: null },
-    { lastRun: { runId: "partial-1", outcome: "running", completedRoomCount: 0, roomCount: 3 }, smartStop: null },
+    { lastRun: { runId: "partial-1", outcome: "running", completedRoomCount: 0, roomCount: 3,
+      target: { kind: "room", id: "room-kitchen", name: "Kitchen" }, smartStopEnabled: true }, smartStop: null },
   ]);
 });
 
