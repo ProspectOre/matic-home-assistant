@@ -68,8 +68,12 @@ unknown" becomes "Zone set in the Matic app".
    approximation `outline-editor.ts` produces), its size and the rooms it
    covers.
 4. Then **Clean once** or **Save** (name, cleaning mode, vacuum coverage).
-   Clean once doesn't require a name. **backend**: `clean_area` takes a saved
-   area, so Clean once needs it to accept an unsaved outline.
+   Clean once doesn't require a name or save the outline. It reviews the outline
+   against the current map, then starts a one-entry clean using a short-lived,
+   user- and robot-bound review reference. The backend checks the map, settings
+   and reference again before dispatch; an expired, changed or restarted review
+   must be reviewed again. The custom area switch applies, with no percent
+   threshold because the robot does not report custom-area progress.
 
 When the map changes under a saved area, the area's review shows before and
 after outlines over the new map, with Keep and Redraw, instead of a warning

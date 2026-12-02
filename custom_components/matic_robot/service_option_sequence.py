@@ -292,9 +292,7 @@ def _append_option_sequence_entry(
             manager, serial_number, floor_plan, item, mode, coverage
         )
     if area_id in area_ids:
-        raise validation_error(
-            "A custom area appears more than once", "duplicate_area"
-        )
+        raise validation_error("A custom area appears more than once", "duplicate_area")
     area_ids.add(area_id)
     entries.append(
         {
