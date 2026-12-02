@@ -4,7 +4,6 @@ import {
   mdiAlert,
   mdiAlertCircle,
   mdiArrowDown,
-  mdiArrowExpandAll,
   mdiArrowLeft,
   mdiArrowUp,
   mdiCalendarCheck,
@@ -16,10 +15,8 @@ import {
   mdiDotsVertical,
   mdiFullscreen,
   mdiFullscreenExit,
-  mdiFormatText,
   mdiHelpCircleOutline,
   mdiHistory,
-  mdiImageMultipleOutline,
   mdiInformationOutline,
   mdiMenu,
   mdiMinus,
@@ -48,8 +45,6 @@ export const iconChevronUp = mdiChevronUp;
 export const iconChevronDown = mdiChevronDown;
 export const iconTiltUp = mdiChevronUp;
 export const iconTiltDown = mdiChevronDown;
-export const iconFit = mdiArrowExpandAll;
-export const iconRoomNames = mdiFormatText;
 export const iconHelp = mdiHelpCircleOutline;
 export const iconOrbitLeft = mdiRotateLeft;
 export const iconOrbitRight = mdiRotateRight;
@@ -60,7 +55,6 @@ export const iconMoveUp = mdiArrowUp;
 export const iconMoveDown = mdiArrowDown;
 export const iconNewArea = mdiShapePolygonPlus;
 export const iconHistory = mdiHistory;
-export const iconPhotos = mdiImageMultipleOutline;
 export const iconPlan = mdiPlaylistCheck;
 export const iconDiagnostics = mdiInformationOutline;
 export { iconRobot } from "./robot-icon";
