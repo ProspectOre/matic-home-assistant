@@ -185,7 +185,7 @@ const cleanBar = (gallery) => gallery.getByRole("group", { name: "Ways to clean"
 const chooseRooms = (gallery) => gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Choose rooms", exact: true });
 const shortcutsGroup = (gallery) => gallery.getByRole("group", { name: "Shortcuts" });
 // Every control on home that starts a clean: the Clean bar, then shortcuts.
-const homeCards = (gallery) => panelOf(gallery).locator(".clean-bar button, .quick-actions button.ms-row--card");
+const homeCards = (gallery) => panelOf(gallery).locator('.clean-bar button, .quick-actions button[data-launcher^="run:"]');
 const home = (gallery) => gallery.getByRole("heading", { name: "Home", level: 2 });
 const LOCATING = "Waiting for the robot to confirm which floor it is on.";
 const BUSY = "You can start a new clean when it's done.";
@@ -200,8 +200,9 @@ test.describe("home by state", () => {
       // The Clean bar first, then the default plan pinned as a one-tap
       // shortcut in its own section.
       await expect(cleanBar(gallery)).toHaveText(["Clean everything", "Choose rooms"]);
-      await expect(shortcutsGroup(gallery).getByRole("button")).toHaveCount(1);
-      await expect(planCard(gallery)).toHaveAccessibleName(/^Run Daily clean/);
+      await expect(shortcutsGroup(gallery).locator(".shortcut")).toHaveCount(1);
+      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Daily clean/);
+      await expect(planCard(gallery).getByRole("button", { name: "Run Daily clean" })).toBeVisible();
       expect(await group.evaluate((element, other) => !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), await shortcutsGroup(gallery).elementHandle())).toBe(true);
       for (const name of ["Your plans", "Clean custom area", "Cleaning history", "Map history", "Map diagnostics"]) {
         await expect(panelOf(gallery).getByRole("button", { name: new RegExp(`^${name}`) })).toHaveCount(0);
@@ -285,7 +286,7 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "paused" });
     await expect(homeReason(gallery)).toHaveText("Resume or stop this clean before starting a new one.");
     await expect(gallery.getByRole("region", { name: "Robot status and action" }).getByRole("button", { name: "Resume", exact: true })).toBeVisible();
-    await expect(planCard(gallery)).toHaveAttribute("aria-disabled", "true");
+    await expect(planRun(gallery)).toHaveAttribute("aria-disabled", "true");
   });
 
   // Map diagnostics has one way in, robot settings, so a problem shows only its line.
@@ -486,13 +487,14 @@ const focusedText = (page) => page.evaluate(() => {
   return active ? `${active.tagName.toLowerCase()} ${active.getAttribute("aria-label") ?? active.textContent.replace(/\s+/g, " ").trim()}` : null;
 });
 
-const planCard = (gallery) => shortcutsGroup(gallery).locator("button.shortcut").first();
+const planCard = (gallery) => shortcutsGroup(gallery).locator(".shortcut").first();
+const planRun = (gallery) => planCard(gallery).getByRole("button", { name: "Run Daily clean" });
 
 test.describe("the plan card", () => {
   test("names the default plan with the picker's lines", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await expect(planCard(gallery)).toHaveAccessibleName(/^Run Daily clean 3 rooms · Smart Order$/);
-    await expect(planCard(gallery).locator("strong bdi")).toHaveText("Daily clean");
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
+    await expect(planCard(gallery).locator(".shortcut-open strong bdi")).toHaveText("Daily clean");
     await expect(planCard(gallery).locator(".line")).toHaveCount(0);
   });
 
@@ -503,7 +505,7 @@ test.describe("the plan card", () => {
     await expect(lines).toHaveText(["Mop due in Kitchen and Living room", "Heavy duty vacuum due in Living room"]);
     await expect(lines.first().locator("svg")).toHaveCount(1);
     expect(await planCard(gallery).locator(".card-lines").evaluate((element) => getComputedStyle(element).webkitLineClamp)).toBe("none");
-    await expect(planCard(gallery)).toHaveAccessibleName(/Mop due in Kitchen and Living room Heavy duty vacuum due in Living room$/);
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
   });
 
   // A shortcut that can't run gives Run plan's own reason.
@@ -513,29 +515,31 @@ test.describe("the plan card", () => {
     await expect(line).toHaveText([/^Can't run this plan until/]);
     await expect(line).toHaveAttribute("data-tone", "warning");
     await expect(line.locator("svg")).toHaveCount(1);
-    await expect(planCard(gallery)).toHaveAttribute("aria-disabled", "true");
+    await expect(planRun(gallery)).toHaveAttribute("aria-disabled", "true");
+    await expect(planRun(gallery)).toHaveAccessibleDescription(/^Can't run this plan until/);
   });
 
   test("shows a paused plan's chip, no due work and why it can't run", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-paused" });
     await expect(planCard(gallery).locator(".ms-chip")).toHaveText("Paused");
     await expect(planCard(gallery).locator(".line")).toHaveText(["Can't run this plan until you turn it on."]);
-    await expect(planCard(gallery)).toHaveAccessibleName(/^Run Daily clean Paused 3 rooms/);
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
+    await expect(planRun(gallery)).toHaveAccessibleDescription("Can't run this plan until you turn it on.");
   });
 
   test("a shortcut held on Run comes back to the shortcut by Back and by Escape", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await planCard(gallery).click();
+    await planCard(gallery).locator(".shortcut-open").click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "home" });
     await gallery.getByRole("button", { name: "Back to Home" }).click();
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Run Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
 
     await page.keyboard.press("Enter");
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "home" });
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Run Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
   });
 
   // The installed panel routes a shortcut's select-plan and Run plan through
@@ -568,7 +572,7 @@ test.describe("the plan card", () => {
     }, fixture.panelTag);
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-    const run = panel.locator("button.shortcut");
+    const run = panel.locator('.shortcut button[data-launcher="run:plan:daily"]');
     await expect(run).toHaveAccessibleName(/^Run Daily/);
     await expect(run).not.toHaveAttribute("aria-disabled", "true", { timeout: 15_000 });
     await page.evaluate(() => window.__panelFixture.failNextService("run_selected_plan", {
@@ -591,7 +595,7 @@ test.describe("the plan card", () => {
         const state = element.getWorkspaceSnapshot();
         element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, status: next, problem: next === "error" ? "plans-unavailable" : null } } });
       }, status);
-      await expect(planCard(gallery)).toHaveAccessibleName(/^Run Daily clean/);
+      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Daily clean/);
       await expect(chooseRooms(gallery)).not.toHaveAttribute("aria-disabled", "true");
     });
   }
@@ -683,8 +687,8 @@ test.describe("the plan card", () => {
       const plans = state.resources.plans;
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, plans: plans.value.plans.map((plan) => ({ ...plan, name: longName })) } } } });
     }, name);
-    await expect(planCard(gallery)).toHaveAccessibleName(new RegExp(`^Run ${name} 3 rooms`));
-    await expect(planCard(gallery).locator("strong bdi")).toHaveText(name);
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(name);
+    await expect(planCard(gallery).locator(".shortcut-open strong bdi")).toHaveText(name);
     const title = planCard(gallery).locator(".card-name");
     const widths = await title.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
     expect(widths.scroll, JSON.stringify(widths)).toBeLessThanOrEqual(widths.client + 1);
