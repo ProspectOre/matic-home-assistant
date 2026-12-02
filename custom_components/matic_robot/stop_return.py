@@ -31,8 +31,8 @@ from homeassistant.exceptions import ServiceValidationError
 from .client import MaticError, UserCommand
 from .const import DOMAIN
 from .native_history import OEM_STOP_FENCE_SECONDS
-from .plans import CleaningPlanManager
 from .plan_schema import RunTarget
+from .plans import CleaningPlanManager
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry

@@ -305,7 +305,10 @@ async def test_smart_stop_target_flows_from_admission_through_history_and_dock(
     (pending,) = manager.history.run_history(serial_number)
     assert pending["ending"] == "stopped"
     assert pending["smart_stop_target"] == target
-    assert manager.repository.last_run(serial_number).published()["smart_stop_target"] == target
+    assert (
+        manager.repository.last_run(serial_number).published()["smart_stop_target"]
+        == target
+    )
 
     assert await manager.ledger.async_mark_run_docked(serial_number, run_id)
     await hass.async_block_till_done()

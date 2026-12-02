@@ -117,9 +117,11 @@ def history_record(robot: Mapping[str, Any], run: LastRun) -> dict[str, Any]:
     }
     if run.checkpoint is not None and run.checkpoint.stop_intent is not None:
         record["stop_intent"] = run.checkpoint.stop_intent
-    elif stored.get("stop_intent") in {"immediate", "after_room", "not_running"}:
+    elif stored.get("stop_intent") in ("immediate", "after_room", "not_running"):
         record["stop_intent"] = stored["stop_intent"]
-    if (target := smart_stop_target_snapshot(stored.get("smart_stop_target"))) is not None:
+    if (
+        target := smart_stop_target_snapshot(stored.get("smart_stop_target"))
+    ) is not None:
         record["smart_stop_target"] = target
     record["rooms"] = run_rooms(robot, run)
     record["areas"] = run_areas(robot, run)
@@ -296,7 +298,9 @@ def smart_stop_target_completed(
     rotation = _mapping(_mapping(robot.get("rotations")).get(plan_id))
     if target["kind"] == "room":
         record = _mapping(_mapping(rotation.get("rooms")).get(target["id"]))
-        return record.get("run_id") == run_id and record.get("last_result") == "completed"
+        return (
+            record.get("run_id") == run_id and record.get("last_result") == "completed"
+        )
     records = (
         _mapping(_mapping(rotation.get("areas")).get(target["id"])),
         _mapping(_mapping(robot.get("area_history")).get(target["id"])),
@@ -313,7 +317,7 @@ def smart_stop_target_snapshot(value: object) -> SmartStopTarget | None:
         return None
     kind, target_id, name = value.get("kind"), value.get("id"), value.get("name")
     if (
-        kind not in {"room", "area"}
+        kind not in ("room", "area")
         or not isinstance(target_id, str)
         or not target_id
         or (name is not None and not isinstance(name, str))

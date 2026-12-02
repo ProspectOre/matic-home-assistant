@@ -186,7 +186,11 @@ def test_run_areas_list_checkpoint_legs_in_plan_order() -> None:
                 "outcome": "stopped_docked",
                 "cause": "smart_stop",
                 "stop_intent": "after_room",
-                "smart_stop_target": {"kind": "room", "id": "kitchen", "name": "Kitchen"},
+                "smart_stop_target": {
+                    "kind": "room",
+                    "id": "kitchen",
+                    "name": "Kitchen",
+                },
             },
             "smart_stop",
         ),
@@ -194,7 +198,11 @@ def test_run_areas_list_checkpoint_legs_in_plan_order() -> None:
             {
                 "outcome": "stopped_docked",
                 "stop_intent": "after_room",
-                "smart_stop_target": {"kind": "room", "id": "kitchen", "name": "Kitchen"},
+                "smart_stop_target": {
+                    "kind": "room",
+                    "id": "kitchen",
+                    "name": "Kitchen",
+                },
             },
             "stopped",
         ),
@@ -203,7 +211,11 @@ def test_run_areas_list_checkpoint_legs_in_plan_order() -> None:
                 "outcome": "stopped_docked",
                 "cause": "smart_stop",
                 "stop_intent": "immediate",
-                "smart_stop_target": {"kind": "room", "id": "kitchen", "name": "Kitchen"},
+                "smart_stop_target": {
+                    "kind": "room",
+                    "id": "kitchen",
+                    "name": "Kitchen",
+                },
             },
             "stopped",
         ),

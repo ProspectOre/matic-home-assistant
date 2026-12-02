@@ -29,12 +29,12 @@ from .coverage_accounting import (
     coverage_evidence_from_storage,
 )
 from .plan_model import plan_floor_token
-from .plan_schema import RunTarget
 from .plan_records import LastRun, RecoveryCheckpoint
 from .plan_repository import (
     MetadataLockLease,
     PlanRepository,
 )
+from .plan_schema import RunTarget
 from .run_machine import RunPhase
 
 if TYPE_CHECKING:
