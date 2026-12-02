@@ -22,7 +22,7 @@ from .plan_model import (
 )
 from .plans import CleaningPlanManager
 from .room_identity import room_cadence_identity
-from .service_plans import plan_request_error, resolve_room_id
+from .service_plans import plan_request_error, resolve_room_id, validated_area_command
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -404,16 +404,13 @@ def _resolve_saved_area(
 ) -> tuple[str, str, str]:
     """Validate a saved area reference against the current map."""
     try:
-        area_id = manager.catalog.area(serial_number, str(item["area"]))["id"]
+        area = manager.catalog.area(serial_number, str(item["area"]))
     except KeyError as err:
         raise validation_error(
             "A custom area in this one-time clean no longer exists",
             "plan_area_missing",
         ) from err
-    area = manager.catalog.area(serial_number, area_id)
-    from .service_plans import validated_area_command
-
     _floor, _circles, resolved_mode, resolved_coverage = validated_area_command(
         area, floor_plan, mode, coverage
     )
-    return area_id, resolved_mode.value, resolved_coverage.value
+    return area["id"], resolved_mode.value, resolved_coverage.value
