@@ -29,11 +29,12 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate): string => {
     connection_lost: ["v4_run_connection_lost", "Home Assistant lost contact with the robot"],
     home_assistant: ["v4_run_home_assistant", "Home Assistant restarted during the clean"],
     interrupted: ["v4_run_interrupted", "Interrupted before it finished"],
-    unknown: [run.outcome === "not_finished" ? "v4_run_not_finished" : "v4_run_unknown",
-      run.outcome === "not_finished" ? "Didn't finish; the reason wasn't reported" : "Result not reported"],
   };
-  const [key, fallback] = copy[run.ending] ?? copy.unknown!;
-  return t(key, fallback);
+  const label = copy[run.ending];
+  if (label) return t(...label);
+  return run.outcome === "not_finished"
+    ? t("v4_run_not_finished", "Didn't finish; the reason wasn't reported")
+    : t("v4_run_unknown", "Result not reported");
 };
 
 export const lastCleanLine = (run: RunRecord, t: Translate, dates?: DateFormat): string => {
@@ -41,14 +42,13 @@ export const lastCleanLine = (run: RunRecord, t: Translate, dates?: DateFormat):
   const completed = [...run.rooms, ...run.areas].filter(({ result }) => result === "completed").length;
   let progress = "";
   if (total) {
-    const values = { completed, total };
     if (!run.areas.length) progress = total === 1
-      ? t("v4_run_single_room_progress", "{completed} of 1 room", values)
-      : t("v4_run_room_progress", "{completed} of {total} rooms", values);
+      ? t("v4_run_single_room_progress", "{completed} of 1 room", { completed })
+      : t("v4_run_room_progress", "{completed} of {total} rooms", { completed, total });
     else if (!run.rooms.length) progress = total === 1
-      ? t("v4_run_single_area_progress", "{completed} of 1 custom area", values)
-      : t("v4_run_area_progress", "{completed} of {total} custom areas", values);
-    else progress = t("v4_run_mixed_progress", "{completed} of {total} rooms and custom areas", values);
+      ? t("v4_run_single_area_progress", "{completed} of 1 custom area", { completed })
+      : t("v4_run_area_progress", "{completed} of {total} custom areas", { completed, total });
+    else progress = t("v4_run_mixed_progress", "{completed} of {total} rooms and custom areas", { completed, total });
   }
   const ending = runOutcomeLabel(run, t);
   const when = run.endedAt ? formatRelativeDate(run.endedAt, dates) : "";
