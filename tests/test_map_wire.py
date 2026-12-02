@@ -13,6 +13,7 @@ from hashlib import sha256
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from homeassistant.helpers.json import json_bytes
 
 from custom_components.matic_robot.area_binding import binding_for_area
@@ -182,6 +183,46 @@ async def test_current_capture_returns_committed_metadata(
     assert payload["snapshot"]["scene_url"].endswith(snapshot.record_id)
     assert "private-scene-bytes" not in response.text
     capture.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("case", "status"),
+    [
+        ("unknown-entry", 404),
+        ("bad-body", 400),
+        ("incomplete", 409),
+        ("changed-floor", 409),
+        ("stale", 409),
+        ("full", 507),
+        ("disk-error", 503),
+    ],
+)
+async def test_capture_failure_never_returns_a_comparison_record(
+    monkeypatch, case, status
+):
+    runtime = _runtime()
+    runtime.slam_map.map_complete = case != "incomplete"
+    runtime.slam_map.floor_plan_is_current = MagicMock(
+        return_value=case != "changed-floor"
+    )
+    runtime.slam_history.capacity_blocked = case == "full"
+    capture = AsyncMock(
+        return_value=None,
+        side_effect=OSError("private path") if case == "disk-error" else None,
+    )
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_view.async_capture_current_slam_history",
+        capture,
+    )
+    hass = _hass(None if case == "unknown-entry" else _entry(runtime))
+    body = {"unknown": True} if case == "bad-body" else {}
+    response = await MaticSlamHistoryCurrentView().post(
+        _json_request(hass, "POST", body), "entry"
+    )
+    assert response.status == status
+    assert "no-store" in response.headers["Cache-Control"]
+    assert "snapshot" not in (response.text or "")
+    assert "private path" not in (response.text or "")
 
 
 def _robot() -> dict[str, object]:
