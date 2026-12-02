@@ -82,6 +82,9 @@ export class MaticMapShellV4 extends LitElement {
 
   static override styles = shellStyles;
 
+  readonly #dialogView = new LazyChunk(this, () => import("./dialog-view"));
+  #dialogStylesApplied = false;
+
   state: WorkspaceState = initialWorkspaceState();
   backend: MaticBackend | null = null;
   localize?: Localize;
@@ -398,10 +401,18 @@ export class MaticMapShellV4 extends LitElement {
   // toast, so it is named for that.
   protected override updated(changed: PropertyValues<this>): void {
     this.#focusRoomCandidates();
-    // The dialog can render a render after the state that asks for it (its
-    // copy comes from the lazy views); showModal() then focuses its [autofocus].
+    if (this.#dialogView.status === "ready" && !this.#dialogStylesApplied) {
+      const styles = this.#dialogView.value?.dialogStyles;
+      if (styles) {
+        const root = this.renderRoot as ShadowRoot;
+        adoptStyles(root, [...root.adoptedStyleSheets, styles]);
+        this.#dialogStylesApplied = true;
+      }
+    }
+    // The dialog's first-use chunk and styles load before it becomes modal, so
+    // its first visible frame has its complete layout and theme treatment.
     const modal = this.renderRoot.querySelector("dialog");
-    if (modal && !modal.open) modal.showModal();
+    if (modal && !modal.open && this.#dialogStylesApplied) modal.showModal();
     if (Boolean(modal) !== this.#liveInDialog) {
       this.#liveInDialog = Boolean(modal);
       for (const region of ["_polite", "_alert"] as const) if (!this.#announced.has(region)) this[region] = "";
@@ -951,6 +962,7 @@ export class MaticMapShellV4 extends LitElement {
   // ---- Templates ----------------------------------------------------------
 
   protected override render() {
+    if (this.state.dialog && this.#dialogView.status === "idle") void this.#dialogView.request();
     const workspaceView = new ShellWorkspaceView({
       state: this.state, dates: this.dates, t: this.#t, localize: this.localize,
       home: this.#home, plans: this.#plans, shared: (state) => this.#shared(state),
@@ -966,6 +978,7 @@ export class MaticMapShellV4 extends LitElement {
       helpOpen: this._helpOpen, helpReturnsFull: this.#helpReturnsFull, polite: this._polite, alert: this._alert, toast: this._toast,
       liveInDialog: this.#liveInDialog, dialogSave: this.#dialogSave, drawOverlayStatus: this.#drawOverlayStatus, outline: this.#outline,
       drawTools: this.#drawTools, plans: this.#plans, home: this.#home, candidates: this.#candidates, mapHelpView: this.#mapHelpView,
+      dialogView: this.#dialogView,
       views: (state) => this.#views(state), shared: (state) => this.#shared(state), t: this.#t, intent: this.#intent, dispatchAction: this.#dispatchAction,
       workspaceView,
       keyboard: this.#keyboard, skipToMap: this.#skipToMap, skipToWorkspace: this.#skipToWorkspace, toggleNavigation: this.#toggleNavigation,

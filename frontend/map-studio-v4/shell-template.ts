@@ -37,6 +37,7 @@ export interface ShellTemplateHost {
   readonly home: LazyChunk<typeof import("./home-space")>;
   readonly candidates: LazyChunk<typeof import("./room-candidates")>;
   readonly mapHelpView: LazyChunk<typeof import("./map-help")>;
+  readonly dialogView: LazyChunk<typeof import("./dialog-view")>;
   readonly views: (state: WorkspaceState) => LazyChunk<SpaceModule>;
   readonly shared: (state: WorkspaceState) => SpaceModule | undefined;
   readonly workspaceView: ShellWorkspaceView;
@@ -298,53 +299,12 @@ export const renderShell = (host: ShellTemplateHost) => {
 
         ${dialog ? nothing : live}
 
-        ${dialog ? html`
-          <dialog
-            class="ms-modal"
-            aria-labelledby="dialog-title"
-            aria-describedby="dialog-detail"
-            @cancel=${(event: Event) => { event.preventDefault(); host.cancelTopLayer(); }}
-            @close=${host.dialogClosed}
-          >
-            <h2 id="dialog-title" class="ms-modal__title">${discard ? html`<bdi dir="auto">${dialog.title}</bdi>` : dialog.title}</h2>
-            <div id="dialog-detail" class="ms-modal__body">
-              <p>${dialog.detail}</p>
-              ${dialog.consequence ? html`<p>${dialog.consequence}</p>` : nothing}
-              ${busy ? html`<p id="dialog-saving" role="status">${host.t("v4_notice_saving", "Saving…")}</p>` : nothing}
-            </div>
-            ${live}
-            <div class="ms-modal__actions">
-              <button
-                class=${discard ? "ms-btn" : "ms-btn ms-btn--secondary"}
-                type="button"
-                autofocus
-                aria-disabled=${busy ? "true" : nothing}
-                aria-describedby=${busy ? "dialog-saving" : nothing}
-                @click=${discard ? host.keepDraft : host.dismissDialog}
-              >${dialog.cancelLabel}</button>
-              ${save ? html`<button
-                class="ms-btn ms-btn--secondary"
-                type="button"
-                aria-disabled=${busy ? "true" : nothing}
-                aria-describedby=${busy ? "dialog-saving" : nothing}
-                @click=${() => {
-                  if (busy) return;
-                  const token = {};
-                  host.onDialogSave(token);
-                  host.requestUpdate();
-                  host.dispatchAction(save, (saved) => host.dialogSaveSettled(token, saved));
-                }}
-              >${host.t("v4_save", "Save")}</button>` : nothing}
-              <button
-                class="ms-btn ms-btn--primary ms-btn--danger"
-                type="button"
-                aria-disabled=${busy ? "true" : nothing}
-                aria-describedby=${busy ? "dialog-saving" : nothing}
-                @click=${() => { if (!busy) host.confirmDialog(dialog); }}
-              >${dialog.confirmLabel}</button>
-            </div>
-          </dialog>
-        ` : nothing}
+        ${dialog ? host.dialogView.value
+          ? host.dialogView.value.renderDialog(host, dialog, live, busy, discard, save)
+          : chunkStatus(host.dialogView.status, host.localize, host.retry, {
+            loading: { key: "v4_confirmation_loading", fallback: "Loading confirmation…" },
+            failed: { key: "v4_confirmation_load_failed", fallback: "The confirmation dialog didn't load. Reload the page to try again." },
+          }) : nothing}
       </div>
     `;
   }

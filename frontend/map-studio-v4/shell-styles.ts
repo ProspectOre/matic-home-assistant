@@ -52,23 +52,9 @@ export const shellStyles = [tokens, base, controls, css`
     .app-bar > .ms-btn, .app-bar > .overflow-wrap > .ms-btn { color: var(--ms-bar-text); }
     .app-bar > .ms-btn:focus-visible, .app-bar > .overflow-wrap > .ms-btn:focus-visible { outline-color: var(--ms-bar-text); }
 
-    .ms-select[slot="floor"] { inline-size: auto; max-inline-size: 9rem; }
-    .robot-name { display: grid; justify-items: start; align-content: center; gap: 0; min-inline-size: 0; max-inline-size: 12rem; }
-    .robot-name > small { font: var(--ms-t-meta); }
-    .robot-name > bdi { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-
-    /* The title keeps its own width: the robot's name beside it takes
-       the rest of the bar and ends in an ellipsis. */
-    .title {
-      flex: none;
-      overflow: hidden;
-      min-inline-size: min-content;
-      margin: 0;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font: var(--ms-t-head);
-    }
+    /* A native floor select is the only select in the startup shell. Its full
+       form skin arrives with the optional form controls; keep the native arrow. */
+    select[slot] { min-block-size: var(--ms-control); max-inline-size: 9rem; font: inherit; }
 
     .spacer { flex: 1; }
 
@@ -285,7 +271,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .sheet-body { flex: 1; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
     .narrow .title { font: var(--ms-t-body); }
-    .narrow .ms-select[slot="floor"] { max-inline-size: 7rem; }
+    .narrow select[slot] { max-inline-size: 7rem; }
     .narrow .robot-name { flex: 0 1 auto; min-inline-size: max(var(--ms-control), 7ch); max-inline-size: 8rem; padding-inline: 0; }
     .narrow .robot-name > bdi { min-inline-size: 0; max-inline-size: 3rem; }
     .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }

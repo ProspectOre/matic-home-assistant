@@ -1,9 +1,41 @@
 import { selectMapView } from "./map_studio_v4_gallery.mjs";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
-import { GALLERY_TAG, loadGallery } from "./map_studio_v4_spec_support.mjs";
+import { GALLERY_TAG, loadGallery, snapshot } from "./map_studio_v4_spec_support.mjs";
 
 test.describe("Map Studio v0.4 foundation", () => {
+
+  test("the first desktop drag navigates while optional annotations are still loading", async ({ page }) => {
+    let requested;
+    const chunkRequested = new Promise((resolve) => { requested = resolve; });
+    let release;
+    const stalled = new Promise((resolve) => { release = resolve; });
+    let loaded;
+    const chunkLoaded = new Promise((resolve) => { loaded = resolve; });
+    await page.route("**/renderer-overlay-view-*.js", async (route) => {
+      requested();
+      await stalled;
+      const response = await route.fetch();
+      await route.fulfill({ response });
+      loaded();
+    });
+    const gallery = await loadGallery(page, { scenario: "ready" });
+    await chunkRequested;
+    const canvas = gallery.locator(".scene-window");
+    const bounds = await canvas.boundingBox();
+    expect(bounds).not.toBeNull();
+    const cameraFitActive = () => gallery.locator("matic-map-canvas-v4")
+      .evaluate((element) => element.rendererDiagnostics()?.fitActive);
+    const before = await cameraFitActive();
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width / 2 + 60, bounds.y + bounds.height / 2 + 36, { steps: 3 });
+    await page.mouse.up();
+    await expect.poll(cameraFitActive).not.toBe(before);
+    release();
+    await chunkLoaded;
+    await page.unroute("**/renderer-overlay-view-*.js");
+  });
 
   test("preserves navigation when a live scene revision arrives", async ({ page }) => {
     const bundle = await build({ stdin: { contents: 'export { RendererController } from "./frontend/map-studio-v4/renderer-controller"; export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";', resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });

@@ -1,6 +1,6 @@
 import { css } from "lit";
 
-// The control primitives. Five patterns replace the nine independent button
+// The shared button, row and surface primitives. Five patterns replace the nine independent button
 // styles that were spread across shell, map-canvas, workflow-panel,
 // precision-controls and panel.
 //
@@ -122,43 +122,10 @@ background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
 .ms-surface { --ms-local: var(--ms-surface-card); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); background: var(--ms-local); }
 .ms-surface--floating { box-shadow: var(--ms-shadow-2); }
 .ms-surface--overlay { border-radius: var(--ms-radius-md); box-shadow: var(--ms-shadow-3); }
-.ms-modal { --ms-local: var(--ms-surface-card); inline-size: 24rem; max-block-size: calc(100% - max(var(--ms-space-4), var(--ms-safe-top)) - max(var(--ms-space-4), var(--ms-safe-bottom))); inset: max(var(--ms-space-4), var(--ms-safe-top)) max(var(--ms-space-4), var(--ms-safe-right)) max(var(--ms-space-4), var(--ms-safe-bottom)) max(var(--ms-space-4), var(--ms-safe-left)); padding: var(--ms-space-5); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-3); transition: var(--ms-d2) var(--ms-ease-out); }
-@starting-style { .ms-modal { opacity: 0; translate: 0 var(--ms-space-2); } }
-.ms-modal::backdrop { background: var(--ms-scrim); }
-.ms-modal__title { margin: 0; font: var(--ms-t-head); }
-.ms-modal__body p { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.ms-modal__actions { display: flex; justify-content: flex-end; gap: var(--ms-space-2); }
-/* Child combinator, not descendant: .ms-field wraps a label and ITS
-   control. A descendant selector at (0,1,1) also matched inputs nested
-   inside composite controls -- precision-controls' .stepper > .number >
-   input -- and beat that component's own input { border: 0; background:
-   transparent } at (0,0,1), painting a second border and background
-   inside a wrapper that already had them, forcing 44px onto the inner
-   input, and drawing a second focus ring over .number:focus-within. */
-.ms-field > input, .ms-select {
---ms-local: var(--ms-surface-card);
-inline-size: 100%;
-min-block-size: var(--ms-control);
-padding-inline: var(--ms-space-3);
-border: 1px solid var(--ms-line-strong);
-border-radius: var(--ms-radius-sm);
-color: var(--ms-text);
-background: var(--ms-local);
-font: var(--ms-t-meta);
-}
-.ms-field > input:focus-visible, .ms-select:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 1px; border-color: var(--ms-resolved-indicator, var(--ms-accent)); }
-.ms-field > input:disabled, .ms-select:disabled { color: var(--ms-text-disabled); cursor: default; }
-/* One chevron, drawn as a single gradient in the text colour so it follows the
-   theme; it sits at the end edge and moves to the start edge under RTL. */
-.ms-select { appearance: none; padding-inline-end: 2rem; background-image: conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0); background-repeat: no-repeat; background-size: 0.625rem 0.625rem; background-position: calc(100% - var(--ms-space-3)) 50%; text-overflow: ellipsis; }
-.ms-select:dir(rtl) { background-position: var(--ms-space-3) 50%; }
 /* After every font shorthand, which would reset it. */
 .ms-num { font-variant-numeric: tabular-nums; }
 @media (forced-colors: active) {
-.ms-btn, .ms-row, .ms-chip, .ms-surface, .ms-modal, .ms-segmented, .ms-field > input, .ms-select { border-color: ButtonBorder; }
-/* Forced colours drop the gradient chevron, so the select draws its own arrow
-   (and none is left beside it where an engine keeps the gradient). */
-.ms-select { appearance: auto; background-image: none; }
+.ms-btn, .ms-row, .ms-chip, .ms-surface, .ms-segmented { border-color: ButtonBorder; }
 .ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > :is([aria-checked="true"], [aria-selected="true"]), .ms-tabbar > [aria-current="page"], .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
 .ms-btn:disabled, .ms-row:disabled, .ms-btn[aria-disabled="true"], .ms-row[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
 }

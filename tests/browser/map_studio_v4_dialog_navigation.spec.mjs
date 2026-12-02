@@ -48,6 +48,33 @@ async function sendIntent(page, tag, detail) {
 }
 
 test.describe("UX2 discard dialog navigation", () => {
+  test("the first Back retains a dirty draft while the dialog's optional UI loads", async ({ page }) => {
+    const { panel } = await setup(page);
+    await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
+    let requested;
+    const chunkRequested = new Promise((resolve) => { requested = resolve; });
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    await page.route("**/chunks/dialog-view-*.js", async (route) => {
+      requested();
+      await gate;
+      await route.fallback();
+    });
+
+    await back(page);
+    await chunkRequested;
+    await expect(panel.getByText("Loading confirmation…")).toBeVisible();
+    expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().dialog)).toBe("discardDraft");
+    await expect(panel.getByRole("dialog")).toHaveCount(0);
+
+    release();
+    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((element) => element.matches("dialog:modal"))).toBe(true);
+    expect(await dialog.evaluate((element) => getComputedStyle(element).width)).not.toBe("0px");
+    await expect(dialog.locator("[autofocus]")).toBeFocused();
+  });
+
   test("the discard prompt is a native modal", async ({ page }) => {
     const { panel } = await setup(page);
     const name = panel.getByRole("textbox", { name: "Plan name" });

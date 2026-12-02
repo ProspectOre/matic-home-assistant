@@ -5,6 +5,33 @@ import { pointer, touchDrag, twoFingerPinch } from "./touch.mjs";
 import { GALLERY_TAG, loadGallery, settleSheet, sheetSeam, shimPointerCapture, slowDrag, snapshot } from "./map_studio_v4_spec_support.mjs";
 
 test.describe("Map Studio v0.4 on touch @mobile", () => {
+  test("the first touch drag navigates while optional annotations are still loading @mobile", async ({ page }) => {
+    let requested;
+    const chunkRequested = new Promise((resolve) => { requested = resolve; });
+    let release;
+    const stalled = new Promise((resolve) => { release = resolve; });
+    let loaded;
+    const chunkLoaded = new Promise((resolve) => { loaded = resolve; });
+    await page.route("**/renderer-overlay-view-*.js", async (route) => {
+      requested();
+      await stalled;
+      const response = await route.fetch();
+      await route.fulfill({ response });
+      loaded();
+    });
+    const gallery = await loadPhone(page, { scenario: "ready" });
+    await requested;
+    const canvas = gallery.locator(".scene-window");
+    const cameraFitActive = () => gallery.locator("matic-map-canvas-v4")
+      .evaluate((element) => element.rendererDiagnostics()?.fitActive);
+    const before = await cameraFitActive();
+    await touchDrag(page, canvas, slowDrag(48, 100, 100), { stepMs: 30 });
+    await expect.poll(cameraFitActive).not.toBe(before);
+    release();
+    await chunkLoaded;
+    await page.unroute("**/renderer-overlay-view-*.js");
+  });
+
   test("keeps offline status above the bottom sheet", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ha-offline", narrow: true });
     const state = await snapshot(page);
