@@ -1202,13 +1202,9 @@ export class MaticMapShellV4 extends LitElement {
         this.#dispatchAction(pin.kind === "plan" ? "run-plan" : "run-area");
       },
       open: (pin: HomePin) => {
-        if (pin.kind === "plan") this.#intent({ type: "select-plan", planId: pin.id, origin: "home" });
-        else {
-          this.#intent({ type: "select-area", areaId: pin.id });
-          this.#intent({ type: "open-workflow", workflow: "areas" });
-          return;
-        }
-        this.#intent({ type: "open-workflow", workflow: "plan" });
+        this.#homeLauncher = `open:${pin.kind}:${pin.id}`;
+        this.#intent(pin.kind === "plan" ? { type: "select-plan", planId: pin.id, origin: "home" }
+          : { type: "select-area", areaId: pin.id, workflow: "areaReview" });
       },
     }) ?? nothing;
   }

@@ -6753,7 +6753,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   for (const translated of [false, true]) {
     for (const [scenario, selector, dialog] of [
-      ["home-shortcuts", '[data-launcher^="run:plan:"] small'],
+      ["home-shortcuts", '[data-launcher^="open:plan:"] small'],
       ["plans", "[data-plan-row] .ms-row__detail"],
       ["plan-saved-intelligent", ".summary"],
       ["plan-edit-ordered", ".list-header small"],

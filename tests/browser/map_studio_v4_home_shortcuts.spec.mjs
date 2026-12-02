@@ -252,8 +252,19 @@ test("shortcut tiles separate navigation from their named Run action", async ({ 
   const panel = page.locator(fixture.panelTag);
   const tile = panel.locator("article.shortcut").filter({ hasText: "Daily clean" });
   await expect(tile.getByRole("button", { name: "Run Daily clean", exact: true })).toBeVisible();
-  await tile.locator("button.shortcut-open").click();
-  await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().workflow)).toBe("plan");
+  const openPlan = tile.getByRole("button", { name: "Daily clean", exact: true });
+  await openPlan.click();
+  const snapshot = () => panel.evaluate((element) => {
+    const { workflow, selection } = element.getWorkspaceSnapshot();
+    return { workflow, planId: selection.planId, areaId: selection.areaId };
+  });
+  await expect.poll(snapshot).toMatchObject({ workflow: "plan", planId: "daily" });
+  await panel.locator("button.panel-back").click();
+  await expect(openPlan).toBeFocused();
+  const openArea = panel.getByRole("button", { name: "Entryway", exact: true });
+  await openArea.click();
+  await expect.poll(snapshot).toMatchObject({ workflow: "areaReview", areaId: "entryway" });
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(0);
 });
 
 test("robot schedule links to Activity and disappears when no next run exists", async ({ page }) => {
@@ -272,6 +283,7 @@ test("robot schedule links to Activity and disappears when no next run exists", 
   const schedule = panel.locator("button.home-schedule");
   await expect(schedule).toContainText("Robot schedule");
   await expect(schedule).toContainText("Weekday clean");
+  await expect(schedule).toContainText(/Dec|12\/8|08\/12/u);
   await schedule.click();
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().workflow)).toBe("runs");
 });
