@@ -168,7 +168,9 @@ test("a room removed by an acknowledged save comes back with defaults after a fa
   expect(await panel.evaluate(element => {
     const { rooms, parkedRooms } = element.getWorkspaceSnapshot().planDraft;
     return { hall: rooms.find(room => room.roomId === "hall"), parked: parkedRooms.length };
-  })).toEqual({ hall: { roomId: "hall", cleaningMode: "vacuum", coverageSetting: "standard" }, parked: 0 });
+  })).toEqual({ hall: {
+    roomId: "hall", cleaningMode: "vacuum", coverageSetting: "standard", smartStop: false, smartStopThreshold: 50,
+  }, parked: 0 });
 });
 
 test("a switch on a plan deleted elsewhere goes back to Plans and sends nothing", async ({ page }) => {

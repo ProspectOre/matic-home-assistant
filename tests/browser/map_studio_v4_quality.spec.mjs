@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 import { loadQualityModules } from "./map_studio_v4_quality_fixture.mjs";
 
@@ -8,6 +8,7 @@ test("keeps checkbox state attached to its room when selected rows move", async 
   const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
   await openPlanPicker(gallery);
   await gallery.getByRole("button", { name: "Create a plan", exact: true }).click();
+  await openPlanRooms(gallery);
   const rows = gallery.getByRole("list", { name: "Rooms", exact: true }).getByRole("listitem");
   await rows.last().getByRole("checkbox").click();
   await expect(rows.first()).toHaveAttribute("data-selected", "true");
@@ -60,40 +61,74 @@ for (const [colorScheme, header] of [["light", false], ["dark", false], ["light"
   });
 }
 
-for (const action of ["save-plan", "clean-rooms"]) {
-  test(`${action} preserves room IDs and never drops a missing target`, async ({ page }) => {
-    await loadQualityModules(page);
-    const result = await page.evaluate(async (action) => {
-      const { EffectController, WorkspaceStore, createGalleryState, withGalleryRoomPreview } = await import("/quality-modules.js");
-      const targets = [
-        { roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "quick" },
-        { roomId: "room-no-longer-listed", cleaningMode: "mop", coverageSetting: "standard" },
-      ];
-      const base = createGalleryState(action === "clean-rooms" ? "rooms" : "ready");
-      const initial = action === "clean-rooms" ? withGalleryRoomPreview({ ...base, workflow: "rooms", selection: {
-        ...base.selection, roomSettings: targets, roomIds: targets.map((room) => room.roomId),
-      } }) : base;
-      const store = new WorkspaceStore({ ...initial,
-        planDraft: { ...initial.planDraft, name: "Exact targets", rooms: targets, dirty: true },
-        selection: { ...initial.selection, roomSettings: targets, roomIds: targets.map((room) => room.roomId) },
-      });
-      const calls = [];
-      const effects = new EffectController(store, {
-        previewRoomSequence: async (_entityId, rooms) => ({
-          entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
-          rooms: rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
-            cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] })),
-          blocker: null,
-        }),
-        service: async (...args) => calls.push(args), dispose() {},
-      });
-      effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "one", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
-      try { await effects.executeAction(action); return { targets: targets.map((room) => room.roomId), sent: calls[0]?.[2]?.rooms.map((room) => room.room) }; }
-      finally { effects.dispose(); }
-    }, action);
-    expect(result.sent).toEqual(result.targets);
+test("save-plan preserves room IDs and never drops a missing target", async ({ page }) => {
+  await loadQualityModules(page);
+  const sent = await page.evaluate(async () => {
+    const { EffectController, WorkspaceStore, createGalleryState } = await import("/quality-modules.js");
+    const rooms = [
+      { roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "quick" },
+      { roomId: "room-no-longer-listed", cleaningMode: "mop", coverageSetting: "standard" },
+    ];
+    const initial = createGalleryState("ready");
+    const store = new WorkspaceStore({
+      ...initial, planDraft: { ...initial.planDraft, name: "Exact targets", rooms, dirty: true },
+    });
+    const calls = [];
+    const effects = new EffectController(store, { service: async (...args) => calls.push(args), dispose() {} });
+    effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic",
+      robots: initial.robots, language: "en", userKey: "one", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+    try {
+      await effects.executeAction("save-plan");
+      return calls[0]?.[2]?.rooms.map((room) => room.room);
+    } finally { effects.dispose(); }
   });
+  expect(sent).toEqual(["room-a", "room-no-longer-listed"]);
+});
+
+async function cleanWithRefreshedRooms(page, roomCount) {
+  await loadQualityModules(page);
+  return page.evaluate(async count => {
+    const { EffectController, WorkspaceStore, createGalleryState, withGalleryRoomPreview } = await import("/quality-modules.js");
+    const targets = [
+      { roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "quick" },
+      { roomId: "room-b", cleaningMode: "mop", coverageSetting: "standard" },
+    ];
+    const base = createGalleryState("ready");
+    const initial = withGalleryRoomPreview({ ...base, workflow: "rooms", selection: {
+      ...base.selection, roomSettings: targets, roomIds: targets.map((room) => room.roomId),
+    } });
+    const accepted = initial.manualRoomPreview.value.preview;
+    const store = new WorkspaceStore(initial);
+    const calls = [];
+    const effects = new EffectController(store, {
+      previewRoomSequence: async () => ({ ...accepted, previewToken: "c".repeat(64),
+        rooms: accepted.rooms.slice(0, count), entries: accepted.entries.slice(0, count) }),
+      service: async (...args) => calls.push(args), dispose() {},
+    });
+    effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic",
+      robots: initial.robots, language: "en", userKey: "one", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+    try {
+      await effects.executeAction("clean-rooms");
+      return {
+        sent: calls.map((call) => call[2].entries.map((entry) => entry.room)),
+        notice: store.value.notice?.key,
+        accepted: accepted.rooms.map((room) => room.roomId),
+        current: store.value.manualRoomPreview.value?.preview.rooms.map((room) => room.roomId),
+      };
+    } finally { effects.dispose(); }
+  }, roomCount);
 }
+
+test("clean-rooms sends every valid selected room in order", async ({ page }) => {
+  const result = await cleanWithRefreshedRooms(page, 2);
+  expect(result.sent).toEqual([["room-a", "room-b"]]);
+});
+
+test("clean-rooms does not start a partial sequence when a selected room disappears @safety", async ({ page }) => {
+  expect(await cleanWithRefreshedRooms(page, 1)).toEqual({
+    sent: [], notice: "v4_notice_room_preview_changed", accepted: ["room-a", "room-b"], current: ["room-a"],
+  });
+});
 
 test("a new session on the same floor waits for its scene even when pose arrives first @safety", async ({ page }) => {
   await loadQualityModules(page);
@@ -550,30 +585,55 @@ for (const outcome of ["success", "failure", "settle-timer"]) {
     await page.clock.install();
     const result = await page.evaluate(async (outcome) => {
       const { EffectController, WorkspaceStore, createGalleryState } = await import("/quality-modules.js");
-      const initial = createGalleryState("draw-saved");
+      const initial = createGalleryState("area-review-new");
       const store = new WorkspaceStore(initial);
       let finish;
       const next = { ...initial.resources.entry, selectedFloorOrdinal: 9, mapFloorOrdinal: 9, mapSessionKey: "next-floor" };
       const aborted = async () => { throw new DOMException("Aborted", "AbortError"); };
-      const effects = new EffectController(store, { catalog: async () => [next], scene: aborted, pose: aborted, history: aborted, plans: aborted,
-        service: () => new Promise((resolve, reject) => { finish = () => outcome === "failure" ? reject(new Error("Late failure")) : resolve(); }), dispose() {} });
+      const reviews = [], previews = [], calls = [];
+      const effects = new EffectController(store, {
+        catalog: async () => [next], scene: aborted, pose: aborted, history: aborted,
+        plans: async () => initial.resources.plans.value,
+        areas: async () => initial.resources.areas.value,
+        reviewTransientArea: async (_path, area) => {
+          reviews.push(area);
+          return { areaRef: "r".repeat(43), name: "One-time area" };
+        },
+        previewRoomSequence: async () => {
+          previews.push(true);
+          return { entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "p".repeat(64),
+            rooms: [], entries: [{ areaId: "one-time-area", name: "One-time area",
+              cleaningMode: initial.areaDraft.cleaningMode, coverageSetting: initial.areaDraft.coverageSetting }], blocker: null };
+        },
+        service: (domain, service) => {
+          calls.push([domain, service]);
+          return new Promise((resolve, reject) => { finish = () => outcome === "failure" ? reject(new Error("Late failure")) : resolve(); });
+        },
+        dispose() {},
+      });
       effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "one", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
-      const pending = effects.executeAction("run-area");
+      const pending = effects.executeAction("clean-area-once");
+      for (let i = 0; i < 50 && !finish; i++) await Promise.resolve();
+      if (!finish) throw new Error("reviewed one-time clean did not reach its asynchronous service");
+      const started = { command: store.value.command, service: calls[0]?.[1] };
       if (outcome === "settle-timer") { finish(); await pending; }
       await effects.refreshCatalog(true);
       store.replace({ ...store.value, command: "starting", notice: { tone: "info", key: "v4_notice_new_floor_action", fallback: "New floor action" } });
       if (outcome !== "settle-timer") { finish(); await pending; }
       window.qualityMotion = { store, effects };
-      return store.value.command;
+      return { started, reviews: reviews.length, previews: previews.length, serviceCalls: calls.length,
+        command: store.value.command, pendingAction: store.value.pendingAction ?? null };
     }, outcome);
-    expect(result).toBe("starting");
+    expect(result).toEqual({ started: { command: "starting", service: "clean_room_sequence" },
+      reviews: 1, previews: 1, serviceCalls: 1, command: "starting", pendingAction: null });
     await page.clock.fastForward(16000);
     expect(await page.evaluate(() => {
       const { store, effects } = window.qualityMotion;
-      const result = { command: store.value.command, key: store.value.notice?.key };
+      const result = { command: store.value.command, key: store.value.notice?.key,
+        pendingAction: store.value.pendingAction ?? null };
       effects.dispose(); delete window.qualityMotion;
       return result;
-    })).toEqual({ command: "starting", key: "v4_notice_new_floor_action" });
+    })).toEqual({ command: "starting", key: "v4_notice_new_floor_action", pendingAction: null });
   });
 }
 

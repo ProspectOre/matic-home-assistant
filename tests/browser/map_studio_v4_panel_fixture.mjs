@@ -97,6 +97,11 @@ export const openPlanPicker = (root) => root.locator("matic-map-shell-v4").first
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true }),
 ));
 
+export async function openPlanRooms(root) {
+  const summary = root.locator('[data-plan-edit-group="rooms"] > summary');
+  if (await summary.getAttribute("aria-expanded") !== "true") await summary.click();
+}
+
 export async function installPanelFixture(page, {
   initialPlanCatalog = emptyPlans,
   initialAreasCatalog = null,
