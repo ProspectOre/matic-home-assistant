@@ -252,9 +252,7 @@ def _plans_with_smart_stop_entry_contract() -> dict[str, Any]:
         plan.pop("finish_current_room_threshold", None)
         plan["rooms"] = [add_entry_fields(room) for room in plan["rooms"]]
         plan["entries"] = [
-            add_entry_fields(
-                entry, area=entry.get("kind") == "area", saved_area=True
-            )
+            add_entry_fields(entry, area=entry.get("kind") == "area", saved_area=True)
             for entry in plan["entries"]
         ]
         preview = plan.get("next_run_preview")

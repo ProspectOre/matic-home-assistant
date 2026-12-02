@@ -36,6 +36,7 @@ from custom_components.matic_robot.plan_records import RecoveryCheckpoint
 from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.room_sequence import saved_plan_preview_token
 from custom_components.matic_robot.service_plans import (
+    normalize_saved_room,
     plan_request_error,
 )
 from custom_components.matic_robot.service_schemas import (
@@ -646,6 +647,40 @@ def test_entry_schemas_keep_room_and_area_exclusive() -> None:
         SAVE_PLAN_SCHEMA({**base, "rooms": []})
 
 
+def test_off_map_room_smart_stop_settings_are_preserved_and_immutable() -> None:
+    stored = {
+        "room_id": "room-off-map",
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+        "smart_stop": True,
+        "smart_stop_threshold": 70,
+    }
+    preserved = normalize_saved_room(
+        {
+            "room": "room-off-map",
+            "cleaning_mode": "vacuum",
+            "coverage_setting": "standard",
+        },
+        {},
+        kept={"room-off-map": stored},
+    )
+    assert preserved["smart_stop"] is True
+    assert preserved["smart_stop_threshold"] == 70
+
+    with pytest.raises(ServiceValidationError) as raised:
+        normalize_saved_room(
+            {
+                "room": "room-off-map",
+                "cleaning_mode": "vacuum",
+                "coverage_setting": "standard",
+                "smart_stop": False,
+            },
+            {},
+            kept={"room-off-map": stored},
+        )
+    assert raised.value.translation_key == "plan_room_off_map_settings"
+
+
 async def test_save_plan_service_stores_areas_with_their_settings(hass) -> None:
     manager = await _manager(hass)
 
@@ -657,7 +692,7 @@ async def test_save_plan_service_stores_areas_with_their_settings(hass) -> None:
         {
             "name": "Mixed",
             "rooms": [
-                {"area": "Rug"},
+                {"area": "Rug", "smart_stop": True},
                 {"room": "Kitchen", "cleaning_mode": "vacuum"},
                 {"area": "mat", "cleaning_mode": "mop", "coverage_setting": "quick"},
             ],
@@ -672,7 +707,7 @@ async def test_save_plan_service_stores_areas_with_their_settings(hass) -> None:
     )
 
     assert saved["plan"]["entries"] == [
-        _area_entry("rug", "vacuum", "standard"),
+        {**_area_entry("rug", "vacuum", "standard"), "smart_stop": True},
         _room_entry("room-kitchen"),
         _area_entry("mat", "mop", "quick"),
     ]

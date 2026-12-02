@@ -76,6 +76,17 @@ def test_save_plan_schema_validates_per_entry_smart_stop_fields():
         )
 
 
+def test_plan_entries_rejects_invalid_area_smart_stop_type():
+    with pytest.raises(ValueError, match="plan entries are invalid"):
+        plan_entries(
+            {
+                "rooms": [],
+                "entries": [{**_area(), "smart_stop": "enabled"}],
+            },
+            include_smart_stop=True,
+        )
+
+
 async def test_save_plan_action_keeps_per_entry_values_over_legacy_fallback(hass):
     manager = memory_manager(hass)
     entry = SimpleNamespace()
@@ -148,6 +159,25 @@ def test_next_run_preview_projects_each_entries_smart_stop_settings():
     assert steps[0]["smart_stop"] is True
     assert steps[0]["smart_stop_threshold"] == 80
     assert steps[1]["smart_stop"] is True
+
+
+@pytest.mark.parametrize("threshold", [True, -1, 101, 50.5])
+def test_next_run_preview_uses_safe_threshold_for_malformed_storage(threshold):
+    steps = _preview_steps(
+        [
+            {
+                "kind": "room",
+                "room_id": "room-kitchen",
+                "name": "Kitchen",
+                "cleaning_mode": "vacuum",
+                "coverage_setting": "standard",
+            }
+        ],
+        {"rooms": [_room(smart_stop=True, threshold=threshold)]},
+    )
+
+    assert steps[0]["smart_stop"] is True
+    assert steps[0]["smart_stop_threshold"] == 50
 
 
 async def test_entry_settings_are_plan_local_and_survive_partial_replacement(hass):
