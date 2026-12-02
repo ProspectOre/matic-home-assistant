@@ -3,6 +3,9 @@ import type * as wire from "./backend-schema";
 import type { AreaCircle, CleaningMode, CoverageSetting } from "./backend-schema";
 
 export type { AreaCircle, CleaningMode, CoverageSetting };
+export const CLEANING_MODES = ["vacuum", "mop", "vacuum_and_mop"] as const satisfies readonly CleaningMode[];
+export const isCleaningMode = (value: unknown): value is CleaningMode =>
+  typeof value === "string" && (CLEANING_MODES as readonly string[]).includes(value);
 export const CATALOG_URL = "/api/matic_robot/slam_entries";
 export const SCENE_HEADER_BYTES = 24;
 export const SCENE_POINT_STRIDE = 8;

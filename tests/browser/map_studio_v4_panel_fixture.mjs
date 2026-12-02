@@ -97,6 +97,11 @@ export const openPlanPicker = (root) => root.locator("matic-map-shell-v4").first
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true }),
 ));
 
+export async function openPlanRooms(root) {
+  const summary = root.locator('[data-plan-edit-group="rooms"] > summary');
+  if (await summary.getAttribute("aria-expanded") !== "true") await summary.click();
+}
+
 export async function installPanelFixture(page, {
   initialPlanCatalog = emptyPlans,
   initialAreasCatalog = null,
@@ -242,8 +247,8 @@ export async function installPanelFixture(page, {
       plan.enabled = data.enabled;
       plan.run_behavior = data.run_behavior;
       plan.return_to_base = data.return_to_base;
-      plan.finish_current_room = data.finish_current_room;
-      plan.finish_current_room_threshold = data.finish_current_room_threshold;
+      if (data.finish_current_room !== undefined) plan.finish_current_room = data.finish_current_room;
+      if (data.finish_current_room_threshold !== undefined) plan.finish_current_room_threshold = data.finish_current_room_threshold;
       plan.occupancy_aware = data.occupancy_aware ?? false;
       plan.occupancy_sensors = data.occupancy_sensors ?? {};
       // Custom areas are steps of the plan, not rooms.
@@ -257,6 +262,8 @@ export async function installPanelFixture(page, {
         room_id: room.room,
         cleaning_mode: room.cleaning_mode,
         coverage_setting: room.coverage_setting,
+        smart_stop: room.smart_stop,
+        smart_stop_threshold: room.smart_stop_threshold,
         cadence: room.cadence && {
           scope: room.cadence.scope,
           mop_every_n: room.cadence.mop_every_n,

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
+import { openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
 
 const HARNESS = "/mop-controls-test.js";
 async function harness(page) {
@@ -245,7 +246,10 @@ for (const scenario of ["area-review-saved", "plan-edit-areas"]) {
   test(`${scenario} shows only relevant controls while preserving coverage`, async ({ page }) => {
     const ui = await gallery(page, scenario);
     const plan = scenario === "plan-edit-areas";
-    if (plan) await ui.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    if (plan) {
+      await openPlanRooms(ui);
+      await ui.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    }
     const mode = ui.getByRole("combobox", { name: plan ? "Cleaning mode for Kitchen" : "Cleaning mode", exact: true });
     const coverage = ui.getByRole("combobox", { name: plan ? "Vacuum coverage for Kitchen" : "Vacuum coverage", exact: true });
     await coverage.selectOption("heavy_duty");

@@ -24,7 +24,7 @@ import {
   type WorkspaceState,
 } from "./contracts";
 import type { AreaCircle, SavedPlan } from "./backend-contracts";
-import { entryCoherenceIdentity, entryFloorKey, entryMissionKey } from "./backend-contracts";
+import { entryCoherenceIdentity, entryFloorKey, entryMissionKey, isCleaningMode } from "./backend-contracts";
 import { notice, readWorkspaceNotice } from "./contracts";
 import { applyResult, type WorkspaceResult } from "./workspace-result";
 import { relinkPlanRoom, togglePlanRoom } from "./plan-draft-rooms";
@@ -316,7 +316,7 @@ export const draftForPlan = (plan: SavedPlan): WorkspaceState["planDraft"] => {
     // The entries as sent: each custom area after the rooms before it. One
     // Matic Map can't read is left out, as the plan views leave it out.
     areas: (plan.entries ?? []).flatMap((entry) => {
-      if (entry.kind !== "area") {
+      if (entry.kind !== "area" || !isCleaningMode(entry.cleaningMode)) {
         slot += 1;
         return [];
       }

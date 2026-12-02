@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 test("keeps checkbox state attached to its room when selected rows move", async ({ page }) => {
@@ -8,6 +8,7 @@ test("keeps checkbox state attached to its room when selected rows move", async 
   const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
   await openPlanPicker(gallery);
   await gallery.getByRole("button", { name: "Create a plan", exact: true }).click();
+  await openPlanRooms(gallery);
   const rows = gallery.getByRole("list", { name: "Rooms", exact: true }).getByRole("listitem");
   await rows.last().getByRole("checkbox").click();
   await expect(rows.first()).toHaveAttribute("data-selected", "true");

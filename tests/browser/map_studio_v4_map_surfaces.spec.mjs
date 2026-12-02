@@ -1054,7 +1054,7 @@ test.describe("Area review", () => {
     await expect(bar.getByRole("button")).toHaveText(["Redraw", "Clean this area"]);
     const remove = panel.getByRole("button", { name: "Delete", exact: true });
     await expect(remove).toHaveClass(/ms-row--danger/);
-    expect(await panel.locator(".workflow-body .stack > :last-child").evaluate((last) => last.textContent.trim())).toBe("Delete");
+    expect(await remove.evaluate((button) => [...button.parentElement.querySelectorAll("button")].at(-1) === button)).toBe(true);
     await remove.click();
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
     await expect(dialog).toBeVisible();
@@ -1069,15 +1069,15 @@ test.describe("Area review", () => {
     const panel = panelOf(gallery);
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Check Entryway");
     const body = panel.locator(".workflow-body .stack");
-    await expect(body.locator("> :first-child")).toHaveText("The map changed since this area was saved. Inspect its saved circle coverage on the current map, then confirm to update the saved map binding. Redraw it if the coverage is uncertain.");
-    await expect(body.locator("> :first-child")).toHaveAttribute("data-tone", "warning");
+    const warning = body.locator('.notice[data-tone="warning"]');
+    await expect(warning).toHaveText("The map changed since this area was saved. Inspect its saved circle coverage on the current map, then confirm to update the saved map binding. Redraw it if the coverage is uncertain.");
     const confirm = gallery.locator(".action-bar").getByRole("button", { name: "Confirm area on current map", exact: true });
     await expect(confirm).toBeEnabled();
     const state = await snapshot(page);
     await patchState(gallery, { areaDraft: { ...state.areaDraft, status: "stale", canRebind: false } });
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Entryway");
-    await expect(body.locator("> :first-child")).toHaveText("Home Assistant can't use this area as it was saved, so redraw it.");
-    await expect(body.locator("> :first-child")).toHaveRole("alert");
+    await expect(body.locator(".problem")).toHaveText("Home Assistant can't use this area as it was saved, so redraw it.");
+    await expect(body.locator(".problem")).toHaveRole("alert");
     await expect(gallery.locator(".action-bar").getByRole("button", { name: "Clean this area", exact: true })).toHaveAccessibleDescription("Can't clean this area until you redraw it.");
   });
 

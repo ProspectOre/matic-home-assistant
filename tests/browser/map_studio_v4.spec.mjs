@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 
 import { settleWorkspace } from "./map_studio_v4_gallery.mjs";
-import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
 import { manifestBytes, pageBytes, pageId } from "./scene_manifest_fixture.mjs";
 import { pointer, touchDrag, twoFingerPinch } from "./touch.mjs";
 import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
@@ -552,6 +552,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         detail: { type: "set-plan-view", view: "edit" }, bubbles: true, composed: true,
       }));
     }, fixture.panelTag);
+    await openPlanRooms(panel);
     await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().uncheck();
     const save = panel.getByRole("button", { name: "Save", exact: true });
     await save.click();
@@ -1311,7 +1312,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans,
         value: { ...state.resources.plans.value, plans: [], selectedPlan: null } } } });
     });
-    await expect(gallery.getByText("Save a plan to repeat a set of rooms.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Save a plan to repeat rooms or custom areas.", { exact: true })).toBeVisible();
     // The card stands alone: no "Tap a plan" description above it.
     await expect(gallery.getByText("Tap a plan to see its next run.")).toHaveCount(0);
     await expect(gallery.locator("[data-plan-row]")).toHaveCount(0);
@@ -1452,10 +1453,10 @@ test.describe("Map Studio v0.4 foundation", () => {
       const state = element.getWorkspaceSnapshot();
       const catalog = state.resources.plans.value;
       const plans = catalog.plans.map((plan) => plan.id !== state.planDraft.id ? plan : { ...plan, entries: [
-        { kind: "room", room_id: plan.rooms[0].roomId },
-        { kind: "area", area_id: "rug", name: "Rug", cleaning_mode: "mop", coverage_setting: "quick" },
-        ...plan.rooms.slice(1).map((room) => ({ kind: "room", room_id: room.roomId })),
-        { kind: "area", area_id: "gone", cleaning_mode: "unknown", coverage_setting: "quick" },
+        { kind: "room", roomId: plan.rooms[0].roomId },
+        { kind: "area", areaId: "rug", name: "Rug", cleaningMode: "mop", coverageSetting: "quick", smartStop: false },
+        ...plan.rooms.slice(1).map((room) => ({ kind: "room", roomId: room.roomId })),
+        { kind: "area", areaId: "gone", name: "Gone", cleaningMode: "unknown", coverageSetting: "quick", smartStop: false },
       ] });
       // The draft is read from the plan as the plans list sends it.
       const planDraft = window.__galleryModule.draftForPlan(plans.find((plan) => plan.id === state.planDraft.id));
@@ -1465,6 +1466,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // An area Map Studio can't read is left out rather than shown wrong.
     await expect(runList(gallery).getByRole("listitem")).toHaveText(["Kitchen Vacuum · Optimal", "Rug Mop", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
     await gallery.getByRole("button", { name: /^Edit / }).click();
+    await openPlanRooms(gallery);
     // Edit lists the area in its place among the rooms, and leaves out the one it can't read.
     await expect(gallery.getByRole("list", { name: "Rooms and custom areas", exact: true }).getByRole("button", { name: /^Settings for / }))
       .toHaveText([/^\s*Kitchen/u, /^\s*Rug/u, /^\s*Living room/u, /^\s*Office/u]);
@@ -9670,8 +9672,8 @@ test.describe("plan effects", () => {
       const catalog = structuredClone(store.value.resources.plans.value);
       const plan = catalog.plans[0];
       const [first, second, third] = plan.rooms.map((room) => room.roomId);
-      const area = (id) => ({ kind: "area", area_id: id, cleaning_mode: "mop", coverage_setting: "quick" });
-      plan.entries = [area("rug"), { kind: "room", room_id: first }, { kind: "room", room_id: second }, area("mat"), { kind: "room", room_id: third }];
+      const area = (areaId) => ({ kind: "area", areaId, name: areaId, cleaningMode: "mop", coverageSetting: "quick", smartStop: false });
+      plan.entries = [area("rug"), { kind: "room", roomId: first }, { kind: "room", roomId: second }, area("mat"), { kind: "room", roomId: third }];
       run.plans = async () => structuredClone(catalog);
       run.service = () => {};
       const steps = (data) => data.rooms.map((item) => item.area ?? item.room);
@@ -9699,7 +9701,7 @@ test.describe("plan effects", () => {
     });
     const [first, second, third] = result.ids;
     expect(result.switched).toEqual(["rug", first, second, "mat", third]);
-    expect(result.rug).toEqual({ area: "rug", cleaning_mode: "mop", coverage_setting: "quick" });
+    expect(result.rug).toEqual({ area: "rug", cleaning_mode: "mop", coverage_setting: "quick", smart_stop: false });
     expect(result.edited).toEqual(["rug", second, third, "mat"]);
     expect(result.areasOnly).toEqual(["rug"]);
     expect(result.saveEnabled).toBe(true);
@@ -10881,6 +10883,9 @@ test.describe("Map Studio resolved theme colours", () => {
     await expect.poll(() => enabled.evaluate((element) => getComputedStyle(element, "::before").backgroundColor), "checked switch").toBe(indicator);
     await gallery.evaluate((element) => element.setScenario("plan-new"));
     await settleWorkspace(gallery);
+    await openPlanRooms(gallery);
+    const orderSummary = gallery.locator('[data-plan-edit-group="cleaning-order"] > summary');
+    if (await orderSummary.getAttribute("aria-expanded") !== "true") await orderSummary.click();
     await expect.poll(() => style(gallery.getByRole("checkbox", { name: /^Include / }).first(), "accentColor"), "plan room").toBe(indicator);
     const saved = gallery.getByRole("radiogroup", { name: "Cleaning order" }).locator('[aria-checked="true"]');
     // A checked segment is the raised card on the sunken track, not an outlined button.

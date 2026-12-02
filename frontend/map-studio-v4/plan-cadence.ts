@@ -8,6 +8,7 @@ import type {
   RoomCadencePolicy,
   RoomCadenceProgress,
 } from "./backend-contracts";
+import { CLEANING_MODES } from "./backend-contracts";
 import type { CadenceResetMode, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { formatNumber, type Translate } from "./plan-copy";
 import { roomBlockReason } from "./workflow-actions";
@@ -17,7 +18,7 @@ import { MOP_INTERVAL_MIN, snapInterval, stepper } from "./stepper";
 
 export { snapInterval, stepInterval } from "./stepper";
 
-export const MODES: readonly CleaningMode[] = ["vacuum", "mop", "vacuum_and_mop"];
+export const MODES: readonly CleaningMode[] = CLEANING_MODES;
 export const COVERAGES: readonly CoverageSetting[] = ["quick", "standard", "heavy_duty"];
 
 export const modeLabel = (t: Translate, mode: CleaningMode): string =>

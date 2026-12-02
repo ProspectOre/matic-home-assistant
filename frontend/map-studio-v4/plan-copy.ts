@@ -1,5 +1,6 @@
 import type { NextRunPreviewStep, PlanAreaEntry, PlanRoom, SavedPlan } from "./backend-contracts";
 import type { PlanDraft, PlanDraftArea } from "./contracts";
+import { isCleaningMode } from "./backend-contracts";
 import { formatList } from "./localize";
 
 // Shared by the shell's home plan card and the plan views, so only what the
@@ -17,7 +18,7 @@ export const formatNumber = (locale: string, value: number): string => new Intl.
  * as sent; one it can't read is left out.
  */
 const planEntrySlots = (entries: SavedPlan["entries"]): (PlanAreaEntry | null)[] =>
-  (entries ?? []).map((entry) => entry.kind === "area" ? entry : null);
+  (entries ?? []).map((entry) => entry.kind === "area" && isCleaningMode(entry.cleaningMode) ? entry : null);
 
 /** A saved plan's custom areas, in run order. */
 export const planAreas = (plan: SavedPlan): PlanAreaEntry[] =>

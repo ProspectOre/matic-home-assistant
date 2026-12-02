@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const plan = (id, name) => ({
@@ -204,6 +204,7 @@ test.describe("UX2 discard dialog navigation", () => {
     const panel = page.locator(fixture.panelTag);
     await spaceTab(panel, "Plans").click();
     await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
+    await openPlanRooms(panel);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("New plan");
     await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().check();
     await back(page);
@@ -240,6 +241,7 @@ test.describe("UX2 discard dialog navigation", () => {
     const panel = page.locator(fixture.panelTag);
     await spaceTab(panel, "Plans").click();
     await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
+    await openPlanRooms(panel);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Escaped plan");
     await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().check();
     await panel.getByRole("textbox", { name: "Plan name" }).press("Escape");

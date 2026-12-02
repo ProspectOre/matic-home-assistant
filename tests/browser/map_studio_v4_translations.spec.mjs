@@ -364,7 +364,8 @@ test("the room summary and selection chip take their rooms and count from placeh
   await expect(gallery.locator("matic-map-canvas-v4").getByText("Gewählt: 3 Räume", { exact: true })).toBeVisible();
   await expect(gallery.locator(".list-header").getByText("Gewählt: 3 Räume", { exact: true })).toBeVisible();
   const dock = await localizeCalls(page, "v4_clean_rooms_summary");
-  expect(dock.at(-1).placeholders).toEqual({ rooms: list });
+  // The dynamic room list is inserted into a translated template inside BDI.
+  expect(dock.at(-1).placeholders).toEqual({ rooms: "\u0000" });
   // Counts arrive written for the locale.
   const chip = await localizeCalls(page, "v4_rooms_selected");
   expect(chip.at(-1).placeholders).toEqual({ count: "3" });
