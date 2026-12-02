@@ -1,5 +1,4 @@
 custom_components/matic_robot/area_binding_geometry.py 1629
-custom_components/matic_robot/managed_observation.py 1036
 custom_components/matic_robot/plan_ledger.py 1653
 frontend/map-studio-v4/effects.ts 1190
 tests/browser/map_studio_v4_deferred_assets.spec.mjs 1038
