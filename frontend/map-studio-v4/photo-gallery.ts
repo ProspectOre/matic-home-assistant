@@ -131,7 +131,12 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   #compareRead: AbortController | null = null;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (!this.hasUpdated || changed.has("entryId") || changed.has("backend")) void this.#read();
+    if (!this.hasUpdated || changed.has("entryId") || changed.has("backend")) {
+      this._roomFilter = null;
+      this._starredOnly = false;
+      this._linkMissing = false;
+      void this.#read();
+    }
   }
 
   protected override updated(): void {
@@ -163,6 +168,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.#dropFull();
     this.#dropCompare();
     this._open = null;
+    this._starring = false;
+    this.#opener = null;
   }
 
   async #read(): Promise<void> {
@@ -339,20 +346,22 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 
   async #star(photo: GalleryPhoto): Promise<void> {
     const { backend, entryId } = this;
-    if (!backend || !entryId || this._starring) return;
+    const read = this.#controller;
+    if (!backend || !entryId || !read || this._starring) return;
     this._starring = true;
     this._viewerError = null;
     try {
       const starred = await backend.starPhoto(entryId, photo.id, !photo.starred);
-      if (!this._gallery) return;
+      if (read.signal.aborted || !this._gallery) return;
       this._gallery = withStar(this._gallery, photo.id, starred);
       if (this._open?.id === photo.id) this._open = { ...this._open, starred };
     } catch (error) {
+      if (read.signal.aborted) return;
       this._viewerError = error instanceof BackendError && error.code === "star_limit"
         ? this.#t("v4_photos_star_limit", "100 photos are starred. Unstar one to star this one.")
         : this.#t("v4_photos_star_failed", "Couldn't change the star. Try again.");
     } finally {
-      this._starring = false;
+      if (!read.signal.aborted) this._starring = false;
     }
   }
 
