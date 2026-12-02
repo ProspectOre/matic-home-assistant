@@ -16,7 +16,7 @@ class MaticArchivePanelV4 extends LitElement {
     localize: { attribute: false }, dates: { attribute: false },
     detailId: { type: String }, showView: { type: Boolean },
     onAction: { attribute: false }, onImport: { attribute: false }, onExport: { attribute: false },
-    onView: { attribute: false }, onCompare: { attribute: false }, onRefresh: { attribute: false },
+    onView: { attribute: false }, onCompare: { attribute: false }, onCompareNow: { attribute: false }, onRefresh: { attribute: false },
     _selected: { state: true }, _confirmation: { state: true }, _includeKept: { state: true },
     _names: { state: true }, _filter: { state: true }, _notice: { state: true }, _otherDate: { state: true },
   };
@@ -55,6 +55,7 @@ class MaticArchivePanelV4 extends LitElement {
   onExport: (ids: readonly string[]) => void = () => {};
   onView: (id: string) => void = () => {};
   onCompare: (ids: readonly [string, string]) => void = () => {};
+  onCompareNow: (id: string) => void = () => {};
   onRefresh: () => void = () => {};
   _selected: readonly string[] = [];
   _confirmation: ArchiveConfirmation | null = null;
@@ -189,6 +190,7 @@ class MaticArchivePanelV4 extends LitElement {
       <p>${formatDateTime(row.createdAt, this.dates)}</p>
       <p class="ms-meta">${this.#t("v4_archive_read_only", "This dated map is read-only and never shows the robot’s current position.")}</p>
       <div class="toolbar">
+        <button type="button" data-map-action="compare-now" ?disabled=${this.busy || !row.sceneUrl} @click=${() => this.onCompareNow(row.id)}>${this.#t("v4_archive_compare_now", "Compare with now")}</button>
         <label>${this.#t("v4_archive_choose_date", "Compare with date")}
           <select class="ms-select" .value=${this._otherDate} ?disabled=${this.busy || !choices.length}
             @change=${(event: Event) => { this._otherDate = (event.currentTarget as HTMLSelectElement).value; }}>

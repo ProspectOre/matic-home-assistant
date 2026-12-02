@@ -45,11 +45,13 @@ const photos: PhotoGallery = {
 let photosEmpty = false;
 let photosAccessDenied = false;
 let activityEmpty = false;
+let captured = false;
 
 export const setActivityFixtureScenario = (scenario: string): void => {
   photosEmpty = scenario === "photos-empty" || scenario === "activity-empty";
   photosAccessDenied = scenario === "photos-access";
   activityEmpty = scenario === "activity-empty";
+  captured = false;
 };
 
 const image = new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="18"><rect width="24" height="18" fill="#c9dbe2"/><circle cx="12" cy="9" r="5" fill="#738b9a"/></svg>`], { type: "image/svg+xml" });
@@ -68,6 +70,12 @@ export const activityFixtureBackend = {
     scene: scene(revision, "history"), floorCoherent: true, revision, notModified: false,
   }),
   archiveRequest: async (_entry: string, operation: string, body?: unknown) => {
+    if (operation === "current") {
+      const created = !captured;
+      captured = true;
+      const saved = record(2);
+      return { created, snapshot: saved };
+    }
     if (operation === "manage" && body) return { generation: 5, request_id: (body as { request_id: string }).request_id };
     if (operation === "manage") {
       const value = management();
@@ -76,6 +84,13 @@ export const activityFixtureBackend = {
         records: [],
         usage: { ...value.usage, record_count: 0, automatic_count: 0, compressed_bytes: 0, active_compressed_bytes: 0 },
       };
+      if (captured) {
+        value.records.unshift(record(2));
+        value.usage.record_count = 3;
+        value.usage.automatic_count = 3;
+        value.usage.compressed_bytes = 3_072;
+        value.usage.active_compressed_bytes = 3_072;
+      }
       return value;
     }
     throw new Error("unsupported walkthrough archive request");
