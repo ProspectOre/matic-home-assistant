@@ -1,0 +1,232 @@
+"""Bounded SLAM pages awaiting two-layer confirmation of a map mission."""
+
+from __future__ import annotations
+
+from collections import OrderedDict, deque
+from dataclasses import dataclass, field
+from operator import attrgetter
+
+from google.protobuf.message import DecodeError
+
+from .client import HermesCollectionEntry, SlamStructureTile, SlamTile
+from .slam_decoded_map import PageDigests
+from .slam_snapshot import (
+    enforce_collection_bounds,
+    entry_bytes,
+    increment_count,
+    tile_key,
+)
+
+
+@dataclass(slots=True)
+class MissionCandidate:
+    """Bounded pages waiting for cross-layer mission confirmation."""
+
+    generation: int
+    first_seen_at: float
+    entries: dict[str, HermesCollectionEntry]
+    structure_entries: dict[str, HermesCollectionEntry]
+    mission_id: int | None
+    blocks_active: bool = True
+    truncated: bool = False
+    dropped_photo_tiles: int = 0
+    dropped_structure_tiles: int = 0
+    raw_bytes: int = 0
+    digests: PageDigests = field(default_factory=PageDigests)
+
+
+class MissionCandidates:
+    """Keep pending missions by recency and remember superseded missions."""
+
+    def __init__(self, retired_limit: int) -> None:
+        self.pending: OrderedDict[str, MissionCandidate] = OrderedDict()
+        self.retired: deque[str] = deque(maxlen=retired_limit)
+        self._candidate_generation = 0
+
+    def clear(self) -> None:
+        self.pending.clear()
+        self.retired.clear()
+        self._candidate_generation = 0
+
+    def select(self, mission_id: int | None) -> None:
+        self.pending = OrderedDict(
+            (token, candidate)
+            for token, candidate in self.pending.items()
+            if mission_id is not None and candidate.mission_id == mission_id
+        )
+        # A mapped floor can become current again later in the same HA session.
+        # Explicit robot selection makes those pages authoritative, rather than
+        # delayed evidence from the previously selected floor.
+        self.retired.clear()
+
+    @property
+    def blocks_active(self) -> bool:
+        return any(candidate.blocks_active for candidate in self.pending.values())
+
+    def relax_before(self, cutoff: float) -> bool:
+        relaxed = False
+        for candidate in self.pending.values():
+            if candidate.blocks_active and candidate.first_seen_at <= cutoff:
+                candidate.blocks_active = False
+                relaxed = True
+        return relaxed
+
+    def latest_complete(
+        self, expected_mission_id: int | None
+    ) -> tuple[str, MissionCandidate] | None:
+        best: tuple[str, MissionCandidate] | None = None
+        for token, candidate in self.pending.items():
+            if self.can_promote(candidate, expected_mission_id) and (
+                best is None or candidate.generation > best[1].generation
+            ):
+                best = token, candidate
+        return best
+
+    def add_page(
+        self,
+        entry: HermesCollectionEntry,
+        tile: SlamTile | SlamStructureTile,
+        digest: bytes,
+        *,
+        structural: bool,
+        allow_retired: bool,
+        blocks_active: bool,
+        now: float,
+        max_missions: int,
+    ) -> MissionCandidate | None:
+        """Admit the page and classify whether active-map proof needs renewing."""
+        mission_token = tile.mission_token
+        if mission_token in self.retired and not allow_retired:
+            return None
+        if (candidate := self.pending.get(mission_token)) is None:
+            if len(self.pending) >= max_missions:
+                evicted_token, _candidate = self.pending.popitem(last=False)
+                self.retired.append(evicted_token)
+            self._candidate_generation += 1
+            candidate = MissionCandidate(
+                generation=self._candidate_generation,
+                first_seen_at=now,
+                entries={},
+                structure_entries={},
+                mission_id=tile.mission_id,
+                blocks_active=blocks_active,
+            )
+            self.pending[mission_token] = candidate
+        else:
+            self.pending.move_to_end(mission_token)
+            if (
+                candidate.mission_id is not None
+                and tile.mission_id is not None
+                and candidate.mission_id != tile.mission_id
+            ):
+                raise DecodeError("candidate SLAM mission identity is inconsistent")
+            if candidate.mission_id is None:
+                candidate.mission_id = tile.mission_id
+        target = candidate.structure_entries if structural else candidate.entries
+        key = tile_key(tile)
+        digests = candidate.digests.layer(structural)
+        previous = target.get(key)
+        fresh_page = (
+            previous is None
+            or digests[key] != digest
+            or (previous.sequence_start_ns, previous.sequence_no)
+            != (entry.sequence_start_ns, entry.sequence_no)
+        )
+        candidate.raw_bytes += entry_bytes(entry) - entry_bytes(previous)
+        target[key] = entry
+        digests[key] = digest
+        # Fresh candidate evidence starts a bounded classification window.
+        # Even an unchanged replay remains contrary live-stream evidence and
+        # must immediately fail closed; ``blocks_active`` only controls whether
+        # delayed active pages may subsequently re-establish two-layer proof.
+        if blocks_active and fresh_page:
+            if not candidate.blocks_active:
+                candidate.first_seen_at = now
+            candidate.blocks_active = True
+        return candidate
+
+    def promote(
+        self, token: str, candidate: MissionCandidate, previous_token: str | None
+    ) -> None:
+        """Remove the selected candidate and retire older missions."""
+        if previous_token is not None:
+            self.retired.append(previous_token)
+        for older_token, pending in tuple(self.pending.items()):
+            if pending.generation < candidate.generation:
+                self.pending.pop(older_token)
+                self.retired.append(older_token)
+        self.pending.pop(token)
+
+    def can_promote(
+        self, candidate: MissionCandidate, expected_mission_id: int | None
+    ) -> bool:
+        """Return whether no newer unclassified candidate outranks ``candidate``."""
+        return (
+            bool(candidate.entries and candidate.structure_entries)
+            and (
+                expected_mission_id is None
+                or candidate.mission_id == expected_mission_id
+            )
+            and not any(
+                pending.blocks_active and pending.generation > candidate.generation
+                for pending in self.pending.values()
+            )
+        )
+
+    def enforce_bounds(
+        self,
+        candidate: MissionCandidate,
+        *,
+        max_tiles: int,
+        max_bytes: int,
+        max_counter: int,
+    ) -> None:
+        """Bound one candidate, then the raw bytes shared by all candidates."""
+        self._bound_candidate(
+            candidate,
+            max_tiles=max_tiles,
+            max_counter=max_counter,
+            max_bytes=max_bytes,
+        )
+        # Older candidates yield first: the newest observed mission remains
+        # authoritative until classified. The newest candidate only shrinks
+        # once every other candidate is empty.
+        for pending in sorted(self.pending.values(), key=attrgetter("generation")):
+            excess = self.raw_bytes - max_bytes
+            if excess <= 0:
+                return
+            self._bound_candidate(
+                pending,
+                max_tiles=max_tiles,
+                max_counter=max_counter,
+                max_bytes=max(0, pending.raw_bytes - excess),
+            )
+
+    @property
+    def raw_bytes(self) -> int:
+        """Return raw key/value bytes retained by every pending candidate."""
+        return sum(candidate.raw_bytes for candidate in self.pending.values())
+
+    @staticmethod
+    def _bound_candidate(
+        candidate: MissionCandidate, *, max_tiles: int, max_bytes: int, max_counter: int
+    ) -> None:
+        eviction = enforce_collection_bounds(
+            candidate.entries,
+            candidate.structure_entries,
+            candidate.digests,
+            raw_bytes=candidate.raw_bytes,
+            max_tiles=max_tiles,
+            max_bytes=max_bytes,
+        )
+        if eviction is not None:
+            dropped_photo, dropped_structure, candidate.raw_bytes = eviction
+            candidate.truncated = True
+            candidate.dropped_photo_tiles = increment_count(
+                candidate.dropped_photo_tiles, dropped_photo, maximum=max_counter
+            )
+            candidate.dropped_structure_tiles = increment_count(
+                candidate.dropped_structure_tiles,
+                dropped_structure,
+                maximum=max_counter,
+            )

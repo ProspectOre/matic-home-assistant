@@ -263,7 +263,7 @@ async def test_pages_leaving_their_layer_are_freed(hass: HomeAssistant) -> None:
         for seed in range(3, 203):
             await store.async_add(textured_photo_entry(0, 0, seed=seed))
         await store.async_add(discarded)
-    assert len(store._candidates) == 1
+    assert len(store._missions.pending) == 1
     refs = (weakref.ref(replaced), weakref.ref(discarded))
     del replaced, discarded
 
@@ -271,7 +271,7 @@ async def test_pages_leaving_their_layer_are_freed(hass: HomeAssistant) -> None:
     gc.collect()
 
     assert [ref() for ref in refs] == [None, None]
-    assert not store._candidates
+    assert not store._missions.pending
     assert store._digests.layer(False).keys() == store._entries.keys()
     assert (await store.async_decoded_map()).tiles == (
         decode_slam_tile(textured_photo_entry(0, 0, seed=202)),

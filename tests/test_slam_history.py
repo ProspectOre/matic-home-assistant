@@ -22,6 +22,7 @@ from custom_components.matic_robot.scene_encoding import (
     MAX_SCENE_BYTES,
     encode_slam_scene,
 )
+from custom_components.matic_robot.slam_decoded_map import SlamMapIdentity
 from custom_components.matic_robot.slam_history import (
     MAX_ACTIVE_HISTORY_READ_BYTES,
     MAX_ACTIVE_HISTORY_READS,
@@ -35,7 +36,6 @@ from custom_components.matic_robot.slam_history_format import (
     decompress_scene,
     enforce_history_bounds,
 )
-from custom_components.matic_robot.slam_map_store import SlamMapIdentity
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 
