@@ -8136,7 +8136,9 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
     await expect(sheet).toHaveAttribute("data-detent", "full");
     const scrim = gallery.locator("matic-map-canvas-v4").getByRole("button", { name: "Collapse panel", exact: true });
     await expect(scrim).toBeVisible();
-    await scrim.click();
+    // The center is occupied by the floor and view controls. Tap an exposed
+    // map corner so the scrim, not a control, receives the pointer.
+    await scrim.click({ position: { x: 4, y: 90 } });
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     await expect(scrim).toHaveCount(0);
     await page.waitForTimeout(150);
