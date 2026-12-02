@@ -1289,11 +1289,14 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState(withGalleryRoomPreview({ ...state, workflow: "rooms", selection: { ...state.selection,
         roomIds: ["room-a"], roomSettings: [{ roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "standard" }] } }));
     }, GALLERY_TAG);
-    // `v4_room_setting_*`: the whole string, not mode + coverage
-    // text, as the selected row's second line.
+    // A row inherits shared settings. Its label stays the room name until its
+    // own setting diverges from the clean's shared setting.
     const kitchen = gallery.getByRole("list", { name: "Rooms to clean", exact: true }).getByRole("checkbox", { name: /^Kitchen/ });
     await expect(kitchen).toBeChecked();
-    await expect(kitchen).toHaveAccessibleName("Kitchen Vacuum · Optimal");
+    await expect(kitchen).toHaveAccessibleName("Kitchen");
+    await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true }).selectOption("mop");
+    await expect(kitchen).toHaveAccessibleName("Kitchen Mop");
   });
 
   test("a picker with no plans offers one filled Create a plan", async ({ page }) => {
@@ -6135,8 +6138,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     // under Shortcuts. The entry never offers a phantom "Run plan" before a
     // plan has been chosen.
     const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
-    await expect(quick).toHaveText(["Clean everything", "Choose rooms"]);
-    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button")).toHaveAccessibleName(/^Run Daily clean 3 rooms/);
+    await expect(quick).toHaveText(["Clean everything", "Choose rooms", "RepeatBedroom · Oct 27, 2026 at 2:30 AM"]);
+    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText("Bedroom · Oct 27, 2026 at 2:30 AM");
+    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(0);
 
