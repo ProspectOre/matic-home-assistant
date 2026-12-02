@@ -584,7 +584,7 @@ export interface RunTarget {
   readonly name: string | null;
 }
 
-/** The latest managed run, the Cleaning history sensor's `run` attribute. `outcome` is the run record's, `running` while it runs. Only the running run has a `target` and a `smart_stop_phase`. */
+/** The latest managed run, the Cleaning history sensor's `run` attribute. `outcome` is the run record's, `running` while it runs. Only the running run has a `target` and a `smart_stop_phase`. `smart_stop_enabled` reports whether Stop will finish that active target under its admitted policy and current estimate; it is not the saved preference by itself. */
 export interface RunSummary {
   readonly run_id: string;
   readonly outcome: string | null;

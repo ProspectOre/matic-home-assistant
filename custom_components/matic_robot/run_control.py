@@ -928,16 +928,12 @@ class RunControl:
             self.cancel(serial_number)
             actor.cancellation_reason = actor.cancellation_reason or "managed_stop"
             return PlanStopDecision("immediate")
-        if threshold is None:
-            # A custom area has no duration history to estimate progress from,
-            # so finishing the current entry means finishing the area.
-            self.cancellation_event(serial_number).clear()
-            self.finish_room_event(serial_number).set()
-            return PlanStopDecision("after_room", target=active.target)
-        progress = plan_timing.room_timing(
-            self.repository.robot(serial_number), active, dt_util.utcnow()
-        )["estimated_percent"]
-        if progress is not None and progress < threshold:
+        progress = None
+        if threshold is not None:
+            progress = plan_timing.room_timing(
+                self.repository.robot(serial_number), active, dt_util.utcnow()
+            )["estimated_percent"]
+        if not plan_timing.smart_stop_finishes_target(enabled, threshold, progress):
             fence_new_motion()
             self.cancel(serial_number)
             actor.cancellation_reason = actor.cancellation_reason or "managed_stop"

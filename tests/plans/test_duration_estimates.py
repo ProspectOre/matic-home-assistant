@@ -1,7 +1,7 @@
 """Run timing, progress and duration estimates."""
 
 from copy import deepcopy
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -18,11 +18,44 @@ from custom_components.matic_robot.plan_records import ActivePlan
 from custom_components.matic_robot.plan_timing import (
     _duration_history,
     _estimated_progress,
+    active_elapsed_seconds,
     compatible_duration_history,
     expected_duration,
 )
 from custom_components.matic_robot.plans import CleaningPlanManager
 from tests.plans.fakes import memory_manager, plan_room
+
+
+def test_active_elapsed_time_is_finite_and_ignores_naive_or_future_segments():
+    now = datetime.max.replace(tzinfo=UTC)
+    started = datetime.min.replace(tzinfo=UTC)
+    elapsed = (now - started).total_seconds()
+    assert elapsed < float("inf")
+    assert (
+        active_elapsed_seconds(
+            SimpleNamespace(elapsed_seconds=3, segment_started=started.isoformat()), now
+        )
+        == int(elapsed) + 3
+    )
+
+    assert (
+        active_elapsed_seconds(
+            SimpleNamespace(elapsed_seconds=9, segment_started="2026-12-02T12:00:00"),
+            now,
+        )
+        == 9
+    )
+    ordinary_now = datetime(2026, 12, 2, 12, tzinfo=UTC)
+    assert (
+        active_elapsed_seconds(
+            SimpleNamespace(
+                elapsed_seconds=9,
+                segment_started=(ordinary_now + timedelta(seconds=1)).isoformat(),
+            ),
+            ordinary_now,
+        )
+        == 9
+    )
 
 
 async def test_snapshot_reports_running_active_elapsed(hass) -> None:

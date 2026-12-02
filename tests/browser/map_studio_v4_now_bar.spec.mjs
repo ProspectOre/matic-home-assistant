@@ -303,6 +303,31 @@ test("Finish after this room appears only for the named active Smart Stop target
   await patchState(gallery, { lastRun: run, currentArea: "Hallway" });
   await expect(stopButton(gallery)).toBeVisible();
   await expect(nowBar(gallery).getByRole("button", { name: "Finish after this room", exact: true })).toHaveCount(0);
+
+  await patchState(gallery, { lastRun: run, currentArea: "Kitchenette" });
+  await expect(stopButton(gallery)).toBeVisible();
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this room", exact: true })).toHaveCount(0);
+});
+
+test("Stop label follows the server's threshold decision for the current room", async ({ page }) => {
+  const gallery = await loadGallery(page, "cleaning", false);
+  const run = { runId: "run-threshold", outcome: "running", roomCount: 2, completedRoomCount: 0,
+    target: { kind: "room", id: "room-kitchen", name: "Kitchen" } };
+  const cases = [
+    { label: "below threshold", enabled: false, percent: 35, button: "Stop cleaning" },
+    { label: "at threshold", enabled: true, percent: 50, button: "Finish after this room" },
+    { label: "unknown estimate", enabled: true, percent: null, button: "Finish after this room" },
+    { label: "disabled policy", enabled: false, percent: 100, button: "Stop cleaning" },
+  ];
+  for (const scenario of cases) {
+    await patchState(gallery, { currentArea: "Kitchen", lastRun: { ...run,
+      smartStopEnabled: scenario.enabled,
+      ...(scenario.percent === null ? {} : { estimate: { roomId: "room-kitchen", room: "Kitchen", percent: scenario.percent } }),
+    } });
+    await expect(nowBar(gallery).getByRole("button", { name: scenario.button, exact: true }), scenario.label).toBeVisible();
+    const alternate = scenario.button === "Stop cleaning" ? "Finish after this room" : "Stop cleaning";
+    await expect(nowBar(gallery).getByRole("button", { name: alternate, exact: true }), scenario.label).toHaveCount(0);
+  }
 });
 
 test("Finish after this area uses the named active area and immediate Stop stays separate", async ({ page }) => {

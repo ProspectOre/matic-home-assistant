@@ -86,8 +86,7 @@ def active_elapsed_seconds(active: ActivePlan, now: datetime) -> int:
         parsed = dt_util.parse_datetime(active.segment_started)
         if parsed is not None and parsed.tzinfo is not None:
             segment_elapsed = (now - parsed).total_seconds()
-            if math.isfinite(segment_elapsed):
-                elapsed += max(0.0, segment_elapsed)
+            elapsed += max(0.0, segment_elapsed)
     return max(0, math.floor(elapsed))
 
 
@@ -296,6 +295,19 @@ def room_timing(
         "estimated_percent": _estimated_progress(active, expected, now=now),
         "baseline_samples": len(history),
     }
+
+
+def smart_stop_finishes_target(
+    enabled: bool, threshold: int | None, estimated_percent: int | None
+) -> bool:
+    """Whether Stop will finish the admitted room or area before docking.
+
+    An enabled area has no estimate, and an unknown room estimate safely
+    keeps the current entry. A disabled policy never consults its threshold.
+    """
+    return enabled and (
+        threshold is None or estimated_percent is None or estimated_percent >= threshold
+    )
 
 
 def _estimated_progress(
