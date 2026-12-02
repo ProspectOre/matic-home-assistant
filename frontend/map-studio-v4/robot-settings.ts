@@ -16,7 +16,7 @@ const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
 
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
- * and Map diagnostics, the one entry to the map's support details, which
+ * and Map details, the one entry to the map's support information, which
  * load as the row opens.
  */
 export class MaticRobotSettingsV4 extends SpaceView {

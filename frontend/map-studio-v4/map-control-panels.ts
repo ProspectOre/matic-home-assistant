@@ -1,0 +1,83 @@
+import { html, nothing, type TemplateResult } from "lit";
+import type { WorkspaceIntent, WorkspaceState } from "./contracts";
+import { icon, iconDone } from "./icons";
+import type { NoticePlaceholders } from "./contracts";
+
+type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
+
+interface MapControlPanelsContext {
+  readonly state: WorkspaceState;
+  readonly taskView: boolean;
+  readonly rideDisabled: boolean;
+  readonly helpOpen: boolean;
+  readonly t: Translate;
+  readonly intent: (intent: WorkspaceIntent) => void;
+  readonly fit: () => void;
+  readonly openHelp: (event: Event) => void;
+}
+
+const styles = html`<style>
+  .map-control-panel { position: absolute; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; z-index: 18; display: grid; gap: var(--ms-space-1); min-inline-size: 13rem; max-inline-size: min(20rem, calc(100vw - 1.5rem)); max-block-size: min(60dvh, 32rem); overflow: auto; padding: var(--ms-space-2); }
+  .map-control-panel .ms-row { justify-content: space-between; text-align: start; }
+  .map-control-panel [role="group"] { display: grid; gap: var(--ms-space-1); }
+  .map-control-panel .layer-note { display: block; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+  .map-control-panel .layer-swatch { display: inline-block; inline-size: 1rem; block-size: .5rem; margin-inline-end: .4rem; border: 1px solid currentColor; vertical-align: middle; }
+  .map-control-panel .layer-swatch[data-kind="trail"] { border: 0; border-radius: 1rem; background: linear-gradient(90deg, #8b5cf6, #22c55e, #f97316); }
+  .map-control-panel .layer-swatch[data-kind="wifi"] { background: linear-gradient(90deg, #2563eb, #facc15, #dc2626); }
+  .map-control-panel .layer-swatch[data-kind="carpet"] { background: #9a6b3e; }
+  .map-control-panel .layer-swatch[data-kind="zones"] { border-style: dashed; }
+  .map-control-panel .layer-swatch[data-kind="labels"] { border: 0; inline-size: auto; block-size: auto; font-weight: var(--ms-w-medium); }
+  .map-control-panel .layer-swatch[data-kind="labels"]::after { content: "Aa"; }
+</style>`;
+
+const layerRow = (
+  name: string,
+  label: string,
+  active: boolean,
+  swatch: string,
+  action: () => void,
+  note?: string,
+) => html`<button class="ms-row ms-row--menu" type="button" aria-pressed=${String(active)} data-layer-control=${name} @click=${action}>
+  <span><span class="layer-swatch" data-kind=${swatch}></span>${label}${note ? html`<small class="layer-note">${note}</small>` : nothing}</span>
+  <span class="ms-switch" aria-hidden="true" aria-checked=${String(active)}></span>
+</button>`;
+
+export const renderViewPanel = ({ state, taskView, rideDisabled, helpOpen, t, intent, fit, openHelp }: MapControlPanelsContext): TemplateResult => html`
+  ${styles}
+  <div class="map-control-panel ms-surface ms-surface--overlay" role="group" aria-label=${t("map_view_label", "Map view")}>
+    <button class="ms-row ms-row--menu" type="button" aria-pressed=${String(state.view === "three")} @click=${(event: Event) => {
+      intent({ type: "set-view", view: "three" });
+      (event.currentTarget as HTMLElement).closest("details")!.open = false;
+    }}>${state.workflow === "rooms" && taskView ? t("v4_task_view_2d", "3D view · choose rooms in 2D") : t("map_view_3d", "3D")}${state.view === "three" ? icon(iconDone) : nothing}</button>
+    <button class="ms-row ms-row--menu" type="button" aria-pressed=${String(state.view === "top" && state.appearance === "photo")} @click=${(event: Event) => {
+      intent({ type: "set-view", view: "top" });
+      intent({ type: "set-appearance", appearance: "photo" });
+      (event.currentTarget as HTMLElement).closest("details")!.open = false;
+    }}>${t("v4_view_2d_photo", "2D photo")}${state.view === "top" && state.appearance === "photo" ? icon(iconDone) : nothing}</button>
+    <button class="ms-row ms-row--menu" type="button" aria-pressed=${String(state.view === "top" && state.appearance === "rooms")} @click=${(event: Event) => {
+      intent({ type: "set-view", view: "top" });
+      intent({ type: "set-appearance", appearance: "rooms" });
+      (event.currentTarget as HTMLElement).closest("details")!.open = false;
+    }}>${t("v4_view_2d_rooms", "2D rooms")}${state.view === "top" && state.appearance === "rooms" ? icon(iconDone) : nothing}</button>
+    <button class="ms-row ms-row--menu" type="button" @click=${(event: Event) => {
+      fit();
+      (event.currentTarget as HTMLElement).closest("details")!.open = false;
+    }}>${t("v4_fit_map", "Fit map")}</button>
+    <button class="ms-row ms-row--menu" type="button" aria-expanded=${String(helpOpen)} aria-controls="navigation-help" @click=${openHelp}>
+      ${t("v4_map_controls_help", "Map controls")}
+    </button>
+    ${state.dataMode === "live" ? html`<button class="ms-row ms-row--menu" type="button" aria-pressed=${String(state.followMode === "ride")} aria-disabled=${String(rideDisabled)} data-ride-along @click=${(event: Event) => {
+      intent({ type: "set-follow-mode", mode: state.followMode === "ride" ? "off" : "ride" });
+      (event.currentTarget as HTMLElement).closest("details")!.open = false;
+    }}>${t("v4_ride_along", "Ride along in 3D")}${state.followMode === "ride" ? icon(iconDone) : nothing}</button>` : nothing}
+  </div>`;
+
+export const renderLayersPanel = ({ state, t, intent }: MapControlPanelsContext): TemplateResult => html`
+  ${styles}
+  <div class="map-control-panel ms-surface ms-surface--overlay" role="group" aria-label=${t("v4_layers_button", "Layers")}>
+    ${state.dataMode === "live" ? layerRow("trail", t("v4_robot_trail", "Trail"), state.trail?.id === "live", "trail", () => intent({ type: "show-trail", trail: state.trail?.id === "live" ? null : "live" })) : nothing}
+    ${state.resources.entry?.wifiHeatmapUrl ? layerRow("wifi", t("v4_wifi_signal", "Wi-Fi signal"), Boolean(state.wifiSignal), "wifi", () => intent({ type: "toggle-wifi-signal" }), t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.")) : nothing}
+    ${state.resources.entry?.floorTypesUrl ? layerRow("floor-types", t("v4_floor_types", "Carpet and vents"), Boolean(state.floorTypes), "carpet", () => intent({ type: "toggle-floor-types" }), t("v4_floor_types_legend", "Brown is carpet, blue is a vent")) : nothing}
+    ${state.dataMode === "live" && state.selection.floorId === "current" ? layerRow("zones", t("v4_no_go_zones", "No-go zones"), state.zonesVisible, "zones", () => intent({ type: "toggle-zones" }), t("v4_key_no_go", "Shaded outline")) : nothing}
+    ${layerRow("labels", t("v4_room_names", "Room names"), state.labelsVisible, "labels", () => intent({ type: "toggle-labels" }), t("v4_layer_room_names_note", "Names shown on the map"))}
+  </div>`;

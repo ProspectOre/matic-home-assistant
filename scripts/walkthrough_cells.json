@@ -44,9 +44,9 @@
     },
     {
       "id": "R08",
-      "journey": "Help popover",
-      "steps": ["ready", "plan-saved-intelligent", "draw"],
-      "check": "Press ? on the map in each step; rows match the input you use, Draw adds its rows"
+      "journey": "Map controls, help and Wi-Fi signal",
+      "steps": ["ready", "plan-saved-intelligent", "draw", "wifi-survey"],
+      "check": "Press ? on the map and check the controls for the current input and drawing mode. In the Wi-Fi survey, toggle Wi-Fi signal under Layers, inspect a spot and read the Kitchen summary."
     },
     {
       "id": "R09",

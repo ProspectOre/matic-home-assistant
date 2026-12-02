@@ -1,3 +1,4 @@
+import { parseWifiSignal } from "../map-studio-v4/wifi-signal";
 import { liveCameraKey } from "../map-studio-v4/camera-preferences";
 import type {
   AreasCatalog,
@@ -250,12 +251,27 @@ const patchFirstRoom = (plan: SavedPlan, patch: Partial<PlanRoom>): SavedPlan =>
   return planWithRooms(plan, [{ ...requireFixture(first, "plan room"), ...patch }, ...rest]);
 };
 
+export const galleryWifiSurvey = () => parseWifiSignal({
+  enabled: true,
+  cell_size: 0.5,
+  cells: [
+    { x: 1.25, y: 1.25, size: 0.5, dbm: -49, samples: 3, updated_at: 1_800_000_000 },
+    { x: 2.25, y: 1.25, size: 0.5, dbm: -77, samples: 2, updated_at: 1_800_000_000 },
+  ],
+  rooms: [{ name: "Kitchen", dbm: -60, weakest: -77, samples: 5 }],
+});
+
 export const createGalleryState = (scenario: GalleryScenario): WorkspaceState => {
   const base = verified();
   const state = { ...base, cameraKey: liveCameraKey(base) };
   switch (scenario) {
     case "ready":
       return state;
+    case "wifi-survey": {
+      const entry = { ...syntheticEntry(), wifiHeatmapUrl: "/api/matic_robot/wifi_heatmap/synthetic" };
+      return { ...state, wifiSignal: galleryWifiSurvey(), resources: { ...state.resources, entry,
+        catalog: { ...state.resources.catalog, value: [entry] } } };
+    }
     case "cleaning":
       return { ...state, activity: "cleaning", currentArea: "Kitchen" };
     case "cleaning-live-queue":

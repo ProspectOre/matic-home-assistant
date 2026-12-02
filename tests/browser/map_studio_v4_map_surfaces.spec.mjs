@@ -1,4 +1,4 @@
-import { fitMap, openMapDetails, selectMapView } from "./map_studio_v4_gallery.mjs";
+import { fitMap, openMapDisplay, selectMapView } from "./map_studio_v4_gallery.mjs";
 // Map surfaces: one input-aware help popover in every workflow, Full map,
 // the Draw tool row and precision, area review and history.
 import AxeBuilder from "@axe-core/playwright";
@@ -38,7 +38,7 @@ const panelOf = (gallery) => gallery.getByRole("complementary", { name: "Cleanin
 const viewButton = (gallery) => canvasOf(gallery).getByRole("button", { name: "View", exact: true });
 const mapControlsButton = (gallery) => canvasOf(gallery).getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true });
 const helpDialog = (gallery) => canvasOf(gallery).getByRole("dialog", { name: "How to move the map" });
-const optionsMenu = (gallery) => gallery.getByRole("menu", { name: "Map details" });
+const optionsMenu = (gallery) => gallery.getByRole("menu", { name: "Map display" });
 
 const openHelp = async (gallery) => {
   const view = viewButton(gallery);
@@ -548,12 +548,12 @@ test.describe("Full map", () => {
     await expect(toggle).toBeFocused();
     expect(await page.evaluate(() => window.__fs.exits)).toBe(1);
 
-    await openMapDetails(gallery);
+    await openMapDisplay(gallery);
     await expect(optionsMenu(gallery).getByRole("menuitem")).toHaveText(["Map zoom"]);
   });
 
-  // Map diagnostics' one entry is a row of robot settings, so Full map reaches it by the robot's name too.
-  test("the robot's name leaves Full map for robot settings and Map diagnostics", async ({ page }) => {
+  // Map details' one entry is a row of robot settings, so Full map reaches it by the robot's name too.
+  test("the robot's name leaves Full map for robot settings and Map details", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
     await installFullscreen(page);
     await fullMapToggle(gallery).click();
@@ -565,7 +565,7 @@ test.describe("Full map", () => {
     }).toEqual([false, "robot"]);
     expect(await page.evaluate(() => window.__fs.exits)).toBe(1);
     await expect(gallery.getByRole("heading", { level: 2, name: "Robot", exact: true })).toBeFocused();
-    await expect(gallery.getByRole("button", { name: /^Map diagnostics/ })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: /^Map details/ })).toBeVisible();
 
     // From robot settings in Full map, the robot's name still leaves Full map.
     await fullMapToggle(gallery).click();

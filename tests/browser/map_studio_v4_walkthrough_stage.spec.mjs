@@ -76,6 +76,25 @@ for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
   });
 }
 
+test("the Wi-Fi walkthrough can hide and restore its surveyed readings", async ({ page }) => {
+  await openFrame(page, "steps=wifi-survey");
+  expect((await snapshot(page)).wifiSignal.rooms.map(({ name }) => name)).toEqual(["Kitchen"]);
+  const legend = page.locator(".wifi-legend");
+  await expect(legend).toBeVisible();
+  const summaries = legend.locator("details").first();
+  await summaries.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(summaries).toHaveJSProperty("open", true);
+  await expect(summaries.getByText("Kitchen", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
+  const wifi = page.locator("[data-layer-control=wifi]");
+  await wifi.click();
+  await expect(legend).toHaveCount(0);
+  await wifi.click();
+  await expect(legend).toBeVisible();
+  expect((await snapshot(page)).wifiSignal.cells).toHaveLength(2);
+});
+
 test("a staged frame lands in its step's scenario and dialog", async ({ page }) => {
   await openFrame(page, "steps=plans,plan-saved-intelligent:confirmDeletePlan&step=2");
   const state = await snapshot(page);
