@@ -147,10 +147,7 @@ class CleaningPlanManager:
                         if isinstance(room, Mapping) and room.get("room_id")
                     ],
                     checkpoint.cadence_by_room,
-                    finish_current_room=checkpoint.finish_current_room,
-                    finish_current_room_threshold=(
-                        checkpoint.finish_current_room_threshold
-                    ),
+                    checkpoint=checkpoint,
                 )
             if (
                 active is not None

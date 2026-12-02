@@ -171,6 +171,13 @@ def _cadence_interval_validator(field: str) -> Callable[[object], int | None]:
     return validate
 
 
+def _smart_stop_threshold(value: object) -> int:
+    """Validate an integer progress percentage without accepting booleans."""
+    if isinstance(value, bool):
+        raise probatio.Invalid("expected an integer percentage")
+    return probatio.All(probatio.Coerce(int), probatio.Range(min=0, max=100))(value)
+
+
 ROOM_CADENCE_SCHEMA = probatio.Schema(
     {
         probatio.Optional("scope", default="plan"): probatio.In(("plan", "shared")),
@@ -201,7 +208,12 @@ _ROOM_FIELDS = {
 }
 SAVED_ROOM_SCHEMA = probatio.Schema(_ROOM_FIELDS)
 SAVED_PLAN_ROOM_SCHEMA = probatio.Schema(
-    {**_ROOM_FIELDS, probatio.Optional("cadence"): ROOM_CADENCE_SCHEMA}
+    {
+        **_ROOM_FIELDS,
+        probatio.Optional("cadence"): ROOM_CADENCE_SCHEMA,
+        probatio.Optional("smart_stop"): cv.boolean,
+        probatio.Optional("smart_stop_threshold"): _smart_stop_threshold,
+    }
 )
 # Areas take the same overrides as clean_area and never a cadence: the robot
 # reports no per-area completion, so an area runs every time.
@@ -216,6 +228,7 @@ SAVED_PLAN_AREA_SCHEMA = probatio.Schema(
         probatio.Optional("coverage_setting"): probatio.In(
             [value.value for value in CoverageSetting]
         ),
+        probatio.Optional("smart_stop"): cv.boolean,
     }
 )
 
@@ -337,13 +350,10 @@ SAVE_PLAN_SCHEMA = cv.make_entity_service_schema(
         probatio.Optional(
             "return_to_base", default=PLAN_SETTING_DEFAULTS["return_to_base"]
         ): cv.boolean,
-        probatio.Optional(
-            "finish_current_room", default=PLAN_SETTING_DEFAULTS["finish_current_room"]
-        ): cv.boolean,
-        probatio.Optional(
-            "finish_current_room_threshold",
-            default=PLAN_SETTING_DEFAULTS["finish_current_room_threshold"],
-        ): probatio.All(probatio.Coerce(int), probatio.Range(min=0, max=100)),
+        # Deprecated save_plan compatibility: when supplied these are fallback
+        # values for entries that omit their own Smart Stop settings.
+        probatio.Optional("finish_current_room"): cv.boolean,
+        probatio.Optional("finish_current_room_threshold"): _smart_stop_threshold,
         probatio.Optional(
             "occupancy_aware", default=PLAN_SETTING_DEFAULTS["occupancy_aware"]
         ): cv.boolean,

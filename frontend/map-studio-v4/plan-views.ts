@@ -877,7 +877,7 @@ export class MaticPlanViewsV4 extends LitElement {
         <summary>${this.#t("v4_run_end_options", "When a run ends")}</summary>
         ${this.#endSwitch("return-dock", this.#t("v4_plan_return_to_dock", "Return to the dock when finished"), null, draft.returnToBase, held,
           (on) => this.#patch({ returnToBase: on }))}
-        ${this.#endSwitch("finish-room", this.#t("v4_plan_finish_room", "Smart Stop"),
+        ${draft.finishCurrentRoom === undefined ? nothing : this.#endSwitch("finish-room", this.#t("v4_plan_finish_room", "Smart Stop"),
           this.#t("v4_plan_finish_room_hint", "When you press Stop, finish the room if it's reached {percent}% of its estimated time. Areas and rooms without an estimate finish first. You can still stop now and dock.", { percent }),
           draft.finishCurrentRoom, held, (on) => this.#patch({ finishCurrentRoom: on }))}
         ${draft.finishCurrentRoom ? html`<div class="threshold">

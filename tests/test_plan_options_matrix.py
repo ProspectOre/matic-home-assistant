@@ -206,9 +206,16 @@ async def test_stop_threshold_is_independent_of_cleaning_configuration(
         "serial",
         "matrix",
         {
-            "finish_current_room": finish_current_room,
-            "finish_current_room_threshold": threshold,
-            "rooms": [],
+            "rooms": [
+                {
+                    "room_id": room.room_id,
+                    "name": room.name,
+                    "cleaning_mode": room.cleaning_mode,
+                    "coverage_setting": room.coverage_setting,
+                    "smart_stop": finish_current_room,
+                    "smart_stop_threshold": threshold,
+                }
+            ],
         },
     )
     manager.repository.robot("serial")["rotations"]["matrix"] = {
@@ -239,9 +246,16 @@ async def test_stop_threshold_does_not_estimate_from_unscoped_duration_history(
         "serial",
         "matrix",
         {
-            "finish_current_room": True,
-            "finish_current_room_threshold": 50,
-            "rooms": [],
+            "rooms": [
+                {
+                    "room_id": room.room_id,
+                    "name": room.name,
+                    "cleaning_mode": room.cleaning_mode,
+                    "coverage_setting": room.coverage_setting,
+                    "smart_stop": True,
+                    "smart_stop_threshold": 50,
+                }
+            ],
         },
     )
     manager.repository.robot("serial")["rotations"]["matrix"] = {

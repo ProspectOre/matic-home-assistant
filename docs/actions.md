@@ -70,13 +70,13 @@ linked to the Home Assistant Areas you pick, with the default mode and coverage.
 
 ### Stopping a plan
 
-Stop cleaning never starts another room. Without Smart Stop, the robot stops
-and docks at once. With Smart Stop, the current room finishes first if it has
-reached the plan's share of its estimated time or has no estimate yet, and a
-custom area always finishes first. While it finishes, `stop_now: true` with
-`expected_run_id` (`run.run_id` on Rooms cleaned by plans) acts as **Stop now &
-dock**. `include_unmanaged: true` also stops a one-time clean, or one started
-in the Matic app, when no plan is running.
+Stop cleaning uses the current room or custom area's Smart Stop setting in this
+plan. Off docks immediately, without checking progress. On finishes a room
+first if it has reached its percent or has no estimate. Below its percent it
+docks immediately. A custom area with Smart Stop on always finishes first.
+While it finishes, `stop_now: true` with `expected_run_id` (`run.run_id` on
+Rooms cleaned by plans) docks immediately. `include_unmanaged: true` also
+stops a one-time clean or a clean started in the Matic app.
 
 ## Sink refill
 

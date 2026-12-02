@@ -47,11 +47,11 @@ from .plan_model import (
     SharedRoomScheduleLockedError,
     SharedRoomScheduleMapChangedError,
     SharedRoomScheduleStaleError,
-    bounded_stop_threshold,
-    managed_stop_policy,
     stored_count,
 )
+from .plan_records import RecoveryCheckpoint
 from .plan_repository import MetadataLockLease, PlanRepository
+from .run_stop_policy import ManagedStopPolicy
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -64,8 +64,7 @@ class _PreparedRunReservation:
     run_id: str
     rooms: Mapping[str, tuple[str, str | None]]
     shared_schedule_rooms: frozenset[str]
-    finish_current_room: bool
-    finish_current_room_threshold: int
+    stop_policy: ManagedStopPolicy
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,8 +174,7 @@ class PlanCadence:
         room_ids: Iterable[str],
         cadence_by_room: Mapping[str, Mapping[str, Any]] | None = None,
         *,
-        finish_current_room: bool | None = None,
-        finish_current_room_threshold: int | None = None,
+        checkpoint: RecoveryCheckpoint | None = None,
     ) -> None:
         """Reserve queued room cadence before the executor's first await."""
         existing = self.prepared_runs.get(serial_number)
@@ -185,11 +183,11 @@ class PlanCadence:
                 return
             raise validation_error("Run already reserved", "plan_already_running")
         plan = self.repository.robot(serial_number)["plans"].get(plan_id, {})
-        stop_enabled, stop_threshold = managed_stop_policy(plan)
-        if finish_current_room is not None:
-            stop_enabled = finish_current_room
-        if finish_current_room_threshold is not None:
-            stop_threshold = bounded_stop_threshold(finish_current_room_threshold)
+        stop_policy = (
+            checkpoint.restored_stop_policy(plan)
+            if checkpoint
+            else ManagedStopPolicy.from_plan(plan)
+        )
         normalized_room_ids = tuple(dict.fromkeys(str(room_id) for room_id in room_ids))
         snapshots = cadence_by_room if isinstance(cadence_by_room, Mapping) else {}
         plan_rooms = {
@@ -248,8 +246,7 @@ class PlanCadence:
             run_id,
             reservations,
             frozenset(shared_schedule_rooms),
-            stop_enabled,
-            stop_threshold,
+            stop_policy,
         )
 
     @callback
@@ -261,8 +258,7 @@ class PlanCadence:
         room_ids: Iterable[str],
         cadence_by_room: Mapping[str, Mapping[str, Any]] | None = None,
         *,
-        finish_current_room: bool | None = None,
-        finish_current_room_threshold: int | None = None,
+        checkpoint: RecoveryCheckpoint | None = None,
     ) -> None:
         """Restore ownership from the durable recovery checkpoint."""
         if room_ids:
@@ -272,8 +268,7 @@ class PlanCadence:
                 run_id,
                 room_ids,
                 cadence_by_room,
-                finish_current_room=finish_current_room,
-                finish_current_room_threshold=finish_current_room_threshold,
+                checkpoint=checkpoint,
             )
 
     @callback
@@ -286,17 +281,14 @@ class PlanCadence:
     @callback
     def prepared_run_stop_policy(
         self, serial_number: str, run_id: str
-    ) -> tuple[bool, int]:
+    ) -> ManagedStopPolicy:
         """Read the stop policy captured during prepared-run admission."""
         reservation = self.prepared_runs.get(serial_number)
         if reservation is None or reservation.run_id != run_id:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="run_not_reserved"
             )
-        return (
-            reservation.finish_current_room,
-            reservation.finish_current_room_threshold,
-        )
+        return reservation.stop_policy
 
     def begin_cadence_mutation(
         self,

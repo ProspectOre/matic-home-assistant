@@ -48,8 +48,6 @@ from .plan_catalog import PlanCatalog
 from .plan_model import (
     AreaLeg,
     CleaningRoom,
-    bounded_stop_threshold,
-    managed_stop_policy,
     normalize_run_outcome,
     normalize_run_provenance,
     plan_floor_token,
@@ -64,8 +62,14 @@ from .room_settlement import count_partial_work, settle_room_record
 from .run_control import (
     RunControl,
 )
-from .run_history import append_run_history, update_run_history
+from .run_history import (
+    append_run_history,
+    smart_stop_target_completed,
+    smart_stop_target_snapshot,
+    update_run_history,
+)
 from .run_machine import CheckpointWrite, count_room
+from .run_stop_policy import ManagedStopPolicy
 from .verified_completion import (
     VerifiedCompletion,
     global_room,
@@ -462,6 +466,7 @@ class PlanLedger:
         trigger: str,
         service: str,
         provenance: str | None = None,
+        stop_policy: ManagedStopPolicy | None = None,
         finish_current_room: bool | None = None,
         finish_current_room_threshold: int | None = None,
         held_rooms: Sequence[Mapping[str, str]] = (),
@@ -471,15 +476,11 @@ class PlanLedger:
         async def commit(_lease: MetadataLockLease) -> None:
             async with self.repository.commit(serial_number) as robot:
                 safe_provenance = normalize_run_provenance(provenance or trigger)
-                stop_enabled, stop_threshold = managed_stop_policy(
-                    robot["plans"].get(plan_id, {})
+                policy = stop_policy or ManagedStopPolicy.for_admission(
+                    robot["plans"].get(plan_id, {}),
+                    finish_current_room,
+                    finish_current_room_threshold,
                 )
-                if finish_current_room is not None:
-                    stop_enabled = finish_current_room
-                if finish_current_room_threshold is not None:
-                    stop_threshold = bounded_stop_threshold(
-                        finish_current_room_threshold
-                    )
                 robot["last_run"] = {
                     "run_id": run_id,
                     "plan_id": plan_id,
@@ -493,8 +494,7 @@ class PlanLedger:
                     "service": service[:128],
                     "room_count": max(0, room_count),
                     "completed_room_count": 0,
-                    "finish_current_room": stop_enabled,
-                    "finish_current_room_threshold": stop_threshold,
+                    **policy.stored(),
                 }
                 if held_rooms:
                     robot["last_run"]["held_rooms"] = [
@@ -690,24 +690,31 @@ class PlanLedger:
                 return None
             now = dt_util.utcnow().isoformat()
             provenance = run.provenance
-            self.repository.draft_run(serial_number).update(
-                {
-                    "outcome": "stopped_docked",
-                    "reason_code": "stopped_docked",
-                    "terminal_activity": "docked",
-                    "docked_at": now,
-                    "provenance": provenance,
-                }
+            published = run.published()
+            target = smart_stop_target_snapshot(published.get("smart_stop_target"))
+            smart_stop = (
+                published.get("stop_intent") == "after_room"
+                and target is not None
+                and smart_stop_target_completed(robot, target, run.plan_id, run_id)
             )
-            update_run_history(
-                robot,
-                run_id,
-                {
-                    "outcome": "stopped_docked",
-                    "reason_code": "stopped_docked",
-                    "terminal_activity": "docked",
-                },
-            )
+            run_end = {
+                "outcome": "stopped_docked",
+                "reason_code": "stopped_docked",
+                "terminal_activity": "docked",
+                "docked_at": now,
+                "provenance": provenance,
+            }
+            if smart_stop:
+                run_end["cause"] = "smart_stop"
+            self.repository.draft_run(serial_number).update(run_end)
+            history_end = {
+                "outcome": "stopped_docked",
+                "reason_code": "stopped_docked",
+                "terminal_activity": "docked",
+            }
+            if smart_stop:
+                history_end["cause"] = "smart_stop"
+            update_run_history(robot, run_id, history_end)
             if stop_fence_token is not None:
                 self.control.clear_stop_pending(serial_number)
             return {
@@ -719,6 +726,16 @@ class PlanLedger:
                 "terminal_activity": "docked",
                 "docked_at": now,
                 "provenance": provenance,
+                **(
+                    {
+                        "ending": "smart_stop",
+                        "cause": "smart_stop",
+                        "stop_intent": "after_room",
+                        "smart_stop_target": target,
+                    }
+                    if smart_stop
+                    else {}
+                ),
             }
 
         def notify_docked(event_data: dict[str, Any] | None) -> None:
@@ -795,12 +812,7 @@ class PlanLedger:
                 else None
             )
             if stop_policy is not None:
-                robot["active_plan"].update(
-                    {
-                        "finish_current_room": stop_policy[0],
-                        "finish_current_room_threshold": stop_policy[1],
-                    }
-                )
+                robot["active_plan"].update(stop_policy.stored())
             if run_id is not None:
                 robot["active_plan"]["run_id"] = run_id
                 if checkpoint is not None:
@@ -851,12 +863,7 @@ class PlanLedger:
                 "run_id": run_id,
             }
             if run.stop_policy is not None:
-                robot["active_plan"].update(
-                    {
-                        "finish_current_room": run.stop_policy[0],
-                        "finish_current_room_threshold": run.stop_policy[1],
-                    }
-                )
+                robot["active_plan"].update(run.stop_policy.stored())
             return True
 
         await self.repository.async_mutate_and_save(serial_number, mutate)

@@ -382,7 +382,7 @@ export interface SavedPlan {
   readonly rooms: readonly PlanRoom[];
   readonly roomOrder: readonly string[];
   readonly returnToBase: boolean;
-  readonly finishCurrentRoom: boolean;
+  readonly finishCurrentRoom: boolean | undefined;
   readonly finishCurrentRoomThreshold: number;
   /** Hold occupied rooms: a run leaves out rooms whose occupancy sensor is on. */
   readonly occupancyAware: boolean;

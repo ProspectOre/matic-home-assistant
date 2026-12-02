@@ -7,6 +7,7 @@ from http import HTTPStatus
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from aiohttp.test_utils import make_mocked_request
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.http import KEY_HASS
@@ -16,6 +17,8 @@ from custom_components.matic_robot.client.models import (
     CleaningSession,
     CleaningSessionRecord,
 )
+from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.managed_executor import async_finish_plan_run
 from custom_components.matic_robot.plan_model import MANUAL_ROOM_SEQUENCE_PLAN_ID
 from custom_components.matic_robot.run_history import LIVE_TRAIL_ID, RunTrails
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
@@ -228,3 +231,93 @@ async def test_manager_history_freezes_runs_and_follows_a_late_dock(
         manager.repository.robot("serial")["run_history"][0]["outcome"]
         == "stopped_docked"
     )
+
+
+@pytest.mark.parametrize(
+    ("kind", "target_id", "target_name", "last_result", "expected_ending"),
+    [
+        ("room", "kitchen", "Kitchen", "completed", "smart_stop"),
+        ("room", "kitchen", "Kitchen", "ended_unverified", "stopped"),
+        ("area", "entryway", "Entryway", "completed", "smart_stop"),
+        ("area", "entryway", "Entryway", "ended_unverified", "stopped"),
+    ],
+)
+async def test_smart_stop_target_flows_from_admission_through_history_and_dock(
+    hass: HomeAssistant,
+    kind: str,
+    target_id: str,
+    target_name: str,
+    last_result: str,
+    expected_ending: str,
+) -> None:
+    manager = memory_manager(hass)
+    serial_number = "serial"
+    plan_id = MANUAL_ROOM_SEQUENCE_PLAN_ID
+    run_id = "run-smart-stop"
+    await manager.ledger.async_begin_run(
+        serial_number,
+        plan_id,
+        run_id,
+        1,
+        trigger="user",
+        service="run_selected_plan",
+        provenance="user",
+    )
+    robot = manager.repository.robot(serial_number)
+    robot["last_run"]["recovery_checkpoint"] = {"stop_intent": None}
+    rotation = robot["rotations"].setdefault(plan_id, {"rooms": {}, "areas": {}})
+    target_record = {"name": target_name, "run_id": run_id, "last_result": last_result}
+    if kind == "room":
+        rotation["rooms"][target_id] = target_record
+    else:
+        rotation["areas"][target_id] = target_record
+        robot["area_history"][target_id] = dict(target_record)
+    target = {"kind": kind, "id": target_id, "name": target_name}
+    await manager.recovery.async_checkpoint_stop_intent(
+        serial_number, "after_room", run_id=run_id, target=target
+    )
+
+    run = manager.repository.run_record(serial_number, run_id)
+    assert run is not None
+    started = run.started()
+    finished_events = []
+    docked_events = []
+    hass.bus.async_listen(f"{DOMAIN}_plan_finished", finished_events.append)
+    hass.bus.async_listen(f"{DOMAIN}_plan_docked", docked_events.append)
+    await async_finish_plan_run(
+        hass,
+        manager,
+        serial_number,
+        "vacuum.matic",
+        started,
+        "cancelled",
+        "managed_stop",
+        "managed_cancellation",
+        0,
+    )
+    await hass.async_block_till_done()
+
+    (finished,) = finished_events
+    assert finished.data["smart_stop_target"] == target
+    assert finished.data["stop_intent"] == "after_room"
+    assert finished.data["cause"] == "managed_cancellation"
+    assert "ending" not in finished.data
+    (pending,) = manager.history.run_history(serial_number)
+    assert pending["ending"] == "stopped"
+    assert pending["smart_stop_target"] == target
+    assert (
+        manager.repository.last_run(serial_number).published()["smart_stop_target"]
+        == target
+    )
+
+    assert await manager.ledger.async_mark_run_docked(serial_number, run_id)
+    await hass.async_block_till_done()
+    (docked,) = manager.history.run_history(serial_number)
+    assert docked["ending"] == expected_ending
+    assert docked["smart_stop_target"] == target
+    (docked_event,) = docked_events
+    if expected_ending == "smart_stop":
+        assert docked_event.data["ending"] == "smart_stop"
+        assert docked_event.data["cause"] == "smart_stop"
+    else:
+        assert "ending" not in docked_event.data

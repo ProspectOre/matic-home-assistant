@@ -148,6 +148,14 @@ class RunItem(TypedDict):
     result: str
 
 
+class SmartStopTarget(TypedDict):
+    """The immutable room or area Smart Stop admitted to finish."""
+
+    kind: Literal["room", "area"]
+    id: str
+    name: str | None
+
+
 class RunEntry(TypedDict):
     """One clean; `ending` and item results pass on what the records hold."""
 
@@ -161,6 +169,7 @@ class RunEntry(TypedDict):
     rooms: list[RunItem]
     areas: list[RunItem]
     thumbnail: str | None
+    smart_stop_target: NotRequired[SmartStopTarget]
 
 
 class RunRecord(RunEntry):

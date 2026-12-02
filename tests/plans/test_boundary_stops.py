@@ -333,7 +333,14 @@ async def test_finish_room_threshold_never_rounds_progress_up(hass) -> None:
             "name": "Away",
             "finish_current_room": True,
             "finish_current_room_threshold": 50,
-            "rooms": [],
+            "rooms": [
+                {
+                    "room_id": room.room_id,
+                    "name": room.name,
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "standard",
+                }
+            ],
         },
     )
     for _ in range(3):
@@ -364,7 +371,10 @@ async def test_finish_room_threshold_never_rounds_progress_up(hass) -> None:
         active["active_segment_started"] = None
 
         assert manager.control.request_stop("serial") == PlanStopDecision(
-            "after_room", 50, 50
+            "after_room",
+            50,
+            50,
+            target={"kind": "room", "id": room.room_id, "name": room.name},
         )
         assert manager.control.finish_room_event("serial").is_set()
         assert not manager.control.cancellation_event("serial").is_set()

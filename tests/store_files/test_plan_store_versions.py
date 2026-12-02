@@ -144,7 +144,7 @@ async def _write(hass, minor_version: int, data: dict[str, Any]) -> Path:
 
 
 async def test_0_5_4_store_loads_and_survives_cold_manager_reload(hass) -> None:
-    """0.5.1 to 0.5.5 save 1.13, which loads unchanged."""
+    """0.5.1 to 0.5.5 plan settings migrate and survive a cold reload."""
     path = await _write(hass, STORAGE_MINOR_VERSION, _v0_5_4_data())
 
     manager = CleaningPlanManager(hass)
@@ -153,7 +153,6 @@ async def test_0_5_4_store_loads_and_survives_cold_manager_reload(hass) -> None:
     loaded = manager.repository.robot(SERIAL)
     stored = _v0_5_4_data()["robots"][SERIAL]
     for key in (
-        "plans",
         "areas",
         "rooms",
         "shared_room_cadence",
@@ -162,6 +161,26 @@ async def test_0_5_4_store_loads_and_survives_cold_manager_reload(hass) -> None:
         "selected_area",
     ):
         assert loaded[key] == stored[key]
+    migrated_plan = loaded["plans"][PLAN]
+    assert "finish_current_room" not in migrated_plan
+    assert "finish_current_room_threshold" not in migrated_plan
+    assert migrated_plan["rooms"] == [
+        {
+            "room_id": ROOM,
+            "name": "Dining room",
+            "cleaning_mode": "vacuum",
+            "coverage_setting": "quick",
+            "cadence": {
+                "scope": "plan",
+                "mop_every_n": 3,
+                "coverage_every_n": 4,
+            },
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
+        }
+    ]
+    expected_entries = deepcopy(stored["plans"][PLAN]["entries"])
+    assert migrated_plan["entries"] == expected_entries
     assert loaded["rotations"][PLAN]["rooms"][ROOM]["duration_profiles"] == {
         "vacuum:quick": TIER
     }

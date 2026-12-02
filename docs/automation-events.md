@@ -45,6 +45,12 @@ the robot may not have reported the stop yet, so read the robot's end from
 Plan docked. One-time room cleans from Matic Map or Clean room sequence send
 room and plan events too, with a `plan_id` starting `__matic_manual_room_sequence__`.
 
+For a run with per-entry Smart Stop, Plan finished can include `stop_intent`
+and `smart_stop_target`. The target has a `kind` of `room` or `area`, its `id`
+and its name when known. After the target finishes and the robot reports
+docking, Plan docked includes `ending: smart_stop`, `cause: smart_stop` and
+the same target.
+
 ## Run events in automations, the logbook and the dashboard
 
 `missing_rooms` lists the plan rooms a map edit in the Matic app removed,

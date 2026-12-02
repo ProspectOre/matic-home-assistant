@@ -264,8 +264,20 @@ async def _async_save_plan(
         "entries": entries,
         "room_order": [room["room_id"] for room in rooms],
         "return_to_base": call.data["return_to_base"],
-        "finish_current_room": call.data["finish_current_room"],
-        "finish_current_room_threshold": call.data["finish_current_room_threshold"],
+        **(
+            {"finish_current_room": call.data["finish_current_room"]}
+            if "finish_current_room" in call.data
+            else {}
+        ),
+        **(
+            {
+                "finish_current_room_threshold": call.data[
+                    "finish_current_room_threshold"
+                ]
+            }
+            if "finish_current_room_threshold" in call.data
+            else {}
+        ),
         "occupancy_aware": call.data["occupancy_aware"],
         "occupancy_sensors": {
             room_id: sensor

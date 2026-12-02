@@ -43,20 +43,18 @@ from .plan_cadence import (
     CadenceMutation,
     PlanCadence,
 )
+from .plan_entry_catalog import normalized_plan_entries
 from .plan_model import (
     MANUAL_ROOM_SEQUENCE_PLAN_NAME,
     AreaBindingUpgradeResult,
     AreaFramePointLimitError,
     AreaInUseError,
     CadenceBindingError,
-    DuplicatePlanAreaError,
-    PlanAreaLimitError,
-    PlanAreaMissingError,
     RoomSequenceLimitError,
     is_manual_room_sequence_plan_id,
     next_manual_room_sequence_plan_id,
+    normalize_plan_smart_stop,
     plan_area_fingerprint,
-    plan_entries,
     relink_plan_rooms,
     stored_count,
     stored_entries,
@@ -399,7 +397,7 @@ class PlanCatalog:
         plans = robot["plans"]
         if plan_id not in plans:
             _assert_plan_can_be_added(plans, plan_id)
-        saved_plan = deepcopy(dict(plan))
+        saved_plan = normalize_plan_smart_stop(plan, inherited_plan=plans.get(plan_id))
         raw_rooms = saved_plan.get("rooms", [])
         previous_rooms: Sequence[object] = ()
         if _is_room_sequence(raw_rooms):
@@ -417,7 +415,7 @@ class PlanCatalog:
         for raw_room in saved_plan.get("rooms", []):
             _normalize_room(save, edits, raw_room)
         saved_plan["rooms"] = edits.rooms
-        saved_plan["entries"] = self.normalized_plan_entries(
+        saved_plan["entries"] = normalized_plan_entries(
             robot, saved_plan.get("entries"), edits.rooms
         )
         edits.reset_private_progress.update(
@@ -443,25 +441,6 @@ class PlanCatalog:
             frozenset(changed_plan_rooms),
             frozenset(room_id for room_id, _policy in edits.shared_updates),
         )
-
-    @staticmethod
-    def normalized_plan_entries(
-        robot: Mapping[str, Any],
-        raw_entries: object,
-        rooms: Sequence[Mapping[str, Any]],
-    ) -> list[dict[str, Any]]:
-        """Validate the entry order against the saved rooms and areas."""
-        entries = plan_entries({"rooms": list(rooms), "entries": raw_entries})
-        area_ids = [entry["area_id"] for entry in entries if entry["kind"] == "area"]
-        if len(area_ids) > MAX_ROOM_SEQUENCE_SIZE:
-            raise PlanAreaLimitError(
-                f"A plan can include at most {MAX_ROOM_SEQUENCE_SIZE} custom areas"
-            )
-        if len(set(area_ids)) != len(area_ids):
-            raise DuplicatePlanAreaError("a custom area appears more than once")
-        if any(area_id not in robot["areas"] for area_id in area_ids):
-            raise PlanAreaMissingError("plan custom area is missing")
-        return entries
 
     def plans_using_area(self, serial_number: str, area_id: str) -> list[str]:
         """Return the IDs of saved plans that clean one custom area."""
@@ -732,6 +711,10 @@ def _normalize_room(save: _PlanSave, edits: _CadenceEdits, raw_room: object) -> 
     room = deepcopy(dict(raw_room))
     room_id = str(room.get("room_id", ""))
     inherited = save.prior_rooms.get(room_id, {})
+    room["smart_stop"] = room.get("smart_stop", inherited.get("smart_stop", False))
+    room["smart_stop_threshold"] = room.get(
+        "smart_stop_threshold", inherited.get("smart_stop_threshold", 50)
+    )
     off_map = is_sha256_hex(save.floor_token) and room_id not in save.room_identities
     if inherited and off_map:
         # A map edit removed this room; runs skip it and it keeps its stored row.

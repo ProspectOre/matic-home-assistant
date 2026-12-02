@@ -82,7 +82,13 @@ def _area(floor: FloorPlan, name: str = "Rug", x: float = 1.0) -> dict:
 
 
 def _room(room_id: str, mode: str = "vacuum", coverage: str = "standard") -> dict:
-    return {"room_id": room_id, "cleaning_mode": mode, "coverage_setting": coverage}
+    return {
+        "room_id": room_id,
+        "cleaning_mode": mode,
+        "coverage_setting": coverage,
+        "smart_stop": False,
+        "smart_stop_threshold": 50,
+    }
 
 
 def _area_entry(area_id: str, mode: str = "vacuum", coverage: str = "quick") -> dict:
@@ -91,6 +97,7 @@ def _area_entry(area_id: str, mode: str = "vacuum", coverage: str = "quick") -> 
         "area_id": area_id,
         "cleaning_mode": mode,
         "coverage_setting": coverage,
+        "smart_stop": False,
     }
 
 
@@ -650,7 +657,7 @@ async def test_save_plan_service_stores_areas_with_their_settings(hass) -> None:
         {
             "name": "Mixed",
             "rooms": [
-                {"area": "Rug"},
+                {"area": "Rug", "smart_stop": True},
                 {"room": "Kitchen", "cleaning_mode": "vacuum"},
                 {"area": "mat", "cleaning_mode": "mop", "coverage_setting": "quick"},
             ],
@@ -665,7 +672,7 @@ async def test_save_plan_service_stores_areas_with_their_settings(hass) -> None:
     )
 
     assert saved["plan"]["entries"] == [
-        _area_entry("rug", "vacuum", "standard"),
+        {**_area_entry("rug", "vacuum", "standard"), "smart_stop": True},
         _room_entry("room-kitchen"),
         _area_entry("mat", "mop", "quick"),
     ]
@@ -674,6 +681,8 @@ async def test_save_plan_service_stores_areas_with_their_settings(hass) -> None:
             "room_id": "room-kitchen",
             "cleaning_mode": "vacuum",
             "coverage_setting": "standard",
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
         }
     ]
     assert saved["plan"]["room_order"] == ["room-kitchen"]

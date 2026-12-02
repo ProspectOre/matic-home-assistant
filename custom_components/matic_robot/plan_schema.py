@@ -105,6 +105,8 @@ class PlanRoom(TypedDict):
     room_id: str
     cleaning_mode: str
     coverage_setting: str
+    smart_stop: bool
+    smart_stop_threshold: int
     daily_limit: NotRequired[DailyLimit]
     cadence: NotRequired[CadencePolicy | None]
     cadence_progress: NotRequired[CadenceProgress | None]
@@ -122,6 +124,7 @@ class PlanAreaEntry(TypedDict):
     cleaning_mode: str
     coverage_setting: str
     name: str
+    smart_stop: bool
 
 
 class PreviewRoomStep(TypedDict):
@@ -130,6 +133,8 @@ class PreviewRoomStep(TypedDict):
     name: str
     cleaning_mode: str
     coverage_setting: str
+    smart_stop: bool
+    smart_stop_threshold: int
     cadence_reasons: list[CadenceReason]
     daily_limit: NotRequired[DailyLimit]
 
@@ -142,6 +147,7 @@ class PreviewAreaStep(TypedDict):
     name: str
     cleaning_mode: str
     coverage_setting: str
+    smart_stop: bool
     cadence_reasons: list[CadenceReason]
 
 
@@ -188,8 +194,6 @@ class SavedPlan(TypedDict):
     room_order: list[str]
     entries: list[PlanRoomEntry | PlanAreaEntry]
     return_to_base: bool
-    finish_current_room: bool
-    finish_current_room_threshold: int
     occupancy_aware: bool
     occupancy_sensors: dict[str, str]
     next_run_preview: NextRunPreview
@@ -242,3 +246,4 @@ class RunSummary(TypedDict):
     room_count: int
     target: RunTarget | None
     smart_stop_phase: SmartStopPhase | None
+    smart_stop_enabled: NotRequired[bool]

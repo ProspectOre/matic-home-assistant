@@ -45,6 +45,7 @@ from .plan_records import LastRun, RecoveryCheckpoint
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort
 from .run_control import ManagedMotionReplacedError
+from .run_history import smart_stop_target_snapshot
 from .run_machine import (
     AreaFinished,
     CheckpointWrite,
@@ -56,6 +57,7 @@ from .run_machine import (
     Run,
     RunProgress,
 )
+from .run_stop_policy import ManagedStopPolicy
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -105,8 +107,7 @@ class _PlanRun:
     # The completed mission a new dispatch may replace, if any.
     expected_identity: bytes | None
     finish_room_event: asyncio.Event = field(init=False)
-    finish_current_room: bool = field(init=False)
-    finish_current_room_threshold: int = field(init=False)
+    stop_policy: ManagedStopPolicy = field(init=False)
     started_at: str = field(init=False)
     provenance: str = field(init=False)
     progress: RunProgress = field(init=False)
@@ -124,8 +125,8 @@ class _PlanRun:
     def __post_init__(self) -> None:
         recovery, manager = self.recovery, self.manager
         self.finish_room_event = manager.control.finish_room_event(self.serial_number)
-        self.finish_current_room, self.finish_current_room_threshold = (
-            manager.cadence.prepared_run_stop_policy(self.serial_number, self.run_id)
+        self.stop_policy = manager.cadence.prepared_run_stop_policy(
+            self.serial_number, self.run_id
         )
         self.run_started = recovery is not None
         save = partial(
@@ -276,8 +277,7 @@ class _PlanRun:
             trigger=self.provenance,
             service=str(self.call.service),
             provenance=self.provenance,
-            finish_current_room=self.finish_current_room,
-            finish_current_room_threshold=self.finish_current_room_threshold,
+            stop_policy=self.stop_policy,
             held_rooms=self.held_rooms,
         )
         bus, context = self.hass.bus, self.call.context
@@ -317,8 +317,7 @@ class _PlanRun:
             "rooms": [asdict(room) for room in self.rooms],
             "data": dict(self.call.data),
             **self.progress.run.position(),
-            "finish_current_room": self.finish_current_room,
-            "finish_current_room_threshold": self.finish_current_room_threshold,
+            **self.stop_policy.stored(),
         }
         if entries is not None:
             checkpoint["entries"] = entries
@@ -861,6 +860,11 @@ async def async_finish_plan_run(
         if run is not None:
             stored = run.published()
             end.update({key: stored[key] for key in _STORED_END if key in stored})
+            if stored.get("stop_intent") == "after_room":
+                target = smart_stop_target_snapshot(stored.get("smart_stop_target"))
+                if target is not None:
+                    end["stop_intent"] = "after_room"
+                    end["smart_stop_target"] = target
     finally:
         try:
             # Room events queue on the bus first; yield so plan_finished
@@ -925,10 +929,7 @@ async def async_execute_rooms(
         run_id,
         (room.room_id for room in rooms),
         cadence_by_room,
-        finish_current_room=saved.finish_current_room if saved else None,
-        finish_current_room_threshold=(
-            saved.finish_current_room_threshold if saved else None
-        ),
+        checkpoint=saved,
     )
     try:
         async with lock:

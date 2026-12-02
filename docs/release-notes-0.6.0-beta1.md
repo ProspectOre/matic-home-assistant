@@ -113,6 +113,13 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Automations
 
+- **Smart Stop for each room or custom area.** In one plan, the robot can dock
+  immediately in Entry and finish Kitchen first when Kitchen is at least 80%
+  done. Existing plans carry their previous settings into each room and custom
+  area. Automations using the old plan-wide fields still work in 0.6. New
+  automations can set Smart Stop for each entry. Thanks to @parkerbxyz for
+  describing the arrival-home case in [#615](https://github.com/ProspectOre/matic-home-assistant/issues/615).
+
 - **Cleaning run.** The event entity `event.matic_cleaning_run` records each
   run event, from a plan starting to the robot's own Cleaning finished, with
   the event's fields as attributes. See

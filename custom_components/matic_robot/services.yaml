@@ -367,8 +367,11 @@ save_plan:
         - room: Kitchen
           cleaning_mode: vacuum_and_mop
           coverage_setting: standard
+          smart_stop: true
+          smart_stop_threshold: 80
         - area: Rug
           coverage_setting: heavy_duty
+          smart_stop: true
         - room: Study
           cleaning_mode: vacuum
           coverage_setting: quick
@@ -395,6 +398,17 @@ save_plan:
                 select:
                   translation_key: coverage_setting
                   options: [quick, standard, heavy_duty]
+            smart_stop:
+              selector:
+                boolean:
+            smart_stop_threshold:
+              selector:
+                number:
+                  min: 0
+                  max: 100
+                  step: 1
+                  unit_of_measurement: "%"
+                  mode: box
             cadence:
               selector:
                 object:
@@ -433,16 +447,16 @@ save_plan:
       selector:
         boolean:
     finish_current_room:
-      default: false
+      advanced: true
       selector:
         boolean:
     finish_current_room_threshold:
-      default: 50
+      advanced: true
       selector:
         number:
           min: 0
           max: 100
-          step: 5
+          step: 1
           unit_of_measurement: "%"
           mode: box
     occupancy_aware:

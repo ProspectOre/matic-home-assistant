@@ -34,6 +34,7 @@ from .plan_repository import (
     MetadataLockLease,
     PlanRepository,
 )
+from .plan_schema import RunTarget
 from .run_machine import RunPhase
 
 if TYPE_CHECKING:
@@ -372,9 +373,31 @@ class PlanRecovery:
         )
 
     async def async_checkpoint_stop_intent(
-        self, serial_number: str, behavior: str, *, run_id: str | None
+        self,
+        serial_number: str,
+        behavior: str,
+        *,
+        run_id: str | None,
+        target: RunTarget | None = None,
     ) -> None:
         """Do not lose a user's stop request if HA restarts before completion."""
+
+        target_snapshot = (
+            {
+                "kind": target["kind"],
+                "id": target["id"],
+                "name": target["name"],
+            }
+            if (
+                behavior == "after_room"
+                and isinstance(target, Mapping)
+                and target.get("kind") in {"room", "area"}
+                and isinstance(target.get("id"), str)
+                and target.get("id")
+                and (target.get("name") is None or isinstance(target.get("name"), str))
+            )
+            else None
+        )
 
         async def commit(_lease: MetadataLockLease) -> bool:
             async with self.repository.commit(serial_number, user=True):
@@ -385,9 +408,18 @@ class PlanRecovery:
                 )
                 if run is None or run.checkpoint is None:
                     return False
-                self.repository.draft_run(serial_number)["recovery_checkpoint"][
-                    "stop_intent"
-                ] = behavior
+                stored_run = self.repository.draft_run(serial_number)
+                checkpoint = stored_run["recovery_checkpoint"]
+                previous_stop_intent = checkpoint.get("stop_intent")
+                checkpoint["stop_intent"] = behavior
+                stored_run["stop_intent"] = behavior
+                if behavior == "after_room":
+                    if target_snapshot is not None:
+                        stored_run["smart_stop_target"] = target_snapshot
+                    elif previous_stop_intent != "after_room":
+                        stored_run.pop("smart_stop_target", None)
+                else:
+                    stored_run.pop("smart_stop_target", None)
                 if behavior == "after_room":
                     self.control.finish_room_event(serial_number).set()
                 elif behavior == "immediate":

@@ -98,6 +98,14 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
 - Go to room, Stay put and Send to sink live in the Now bar's overflow while
   idle or cleaning.
 
+The integration saves each room’s switch and percent, and each custom area’s
+switch, with that plan. It keeps a copy for the run when the run starts.
+On Stop, an entry with Smart Stop off docks immediately without reading progress.
+A room with Smart Stop on finishes first if its estimated progress reaches its
+percent or no estimate is available. Below the percent it docks immediately.
+A custom area with Smart Stop on finishes first. The robot then docks without
+starting the next entry. Editing the plan changes the next run.
+
 ## Plans
 
 The Plans tab lists plans and custom areas:

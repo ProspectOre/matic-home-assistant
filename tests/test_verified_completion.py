@@ -69,6 +69,90 @@ def _json(value: object) -> object:
     return json.loads(json.dumps(value))
 
 
+def _differences(actual: object, expected: object, path: str = "") -> list[str]:
+    if isinstance(actual, dict) and isinstance(expected, dict):
+        return [
+            difference
+            for key in actual.keys() | expected.keys()
+            for difference in _differences(
+                actual.get(key, "<missing>"),
+                expected.get(key, "<missing>"),
+                f"{path}/{key}",
+            )
+        ]
+    if isinstance(actual, list) and isinstance(expected, list):
+        diffs = [
+            difference
+            for index, (left, right) in enumerate(zip(actual, expected, strict=False))
+            for difference in _differences(left, right, f"{path}/{index}")
+        ]
+        if len(actual) != len(expected):
+            diffs.append(f"{path}: list lengths {len(actual)} != {len(expected)}")
+        return diffs
+    return (
+        []
+        if actual == expected
+        else [f"{path}: actual={actual!r}, expected={expected!r}"]
+    )
+
+
+def _expected_entry_smart_stop(
+    value: object, *, include_new_runs: bool = True
+) -> object:
+    """Apply the explicit 0.6.0 per-room default to the frozen 0.6 fixture."""
+    expected = deepcopy(value)
+
+    def add_defaults(plan: object) -> None:
+        if not isinstance(plan, dict):
+            return
+        for room in plan.get("rooms", []):
+            if isinstance(room, dict):
+                room.setdefault("smart_stop", False)
+                room.setdefault("smart_stop_threshold", 50)
+
+    def add_plan_defaults(plans: object) -> None:
+        if isinstance(plans, dict):
+            for plan in plans.values():
+                add_defaults(plan)
+
+    def add_run_policy(node: object, key: str | None = None) -> None:
+        if isinstance(node, dict):
+            if key == "run_history" and node.get("run_id") in {
+                "run-1",
+                "run-2",
+                "run-3",
+                "run-4",
+            }:
+                node.pop("finish_current_room", None)
+                node.pop("finish_current_room_threshold", None)
+            fresh_record = (
+                key == "last_run"
+                and node.get("run_id") in {"run-1", "run-2", "run-3", "run-4"}
+            ) or (key == "last_interrupted_plan" and node.get("run_id") == "run-2")
+            if include_new_runs and fresh_record:
+                node.pop("finish_current_room", None)
+                node.pop("finish_current_room_threshold", None)
+                node["smart_stop_entries"] = {"rooms": {}, "areas": []}
+            for child_key, child in node.items():
+                add_run_policy(child, child_key)
+        elif isinstance(node, list):
+            for child in node:
+                add_run_policy(child, key)
+
+    if isinstance(expected, dict):
+        add_plan_defaults(expected.get("plans"))
+        stored = expected.get("stored")
+        if isinstance(stored, dict):
+            add_plan_defaults(stored.get("plans"))
+        robots = expected.get("robots")
+        if isinstance(robots, dict):
+            for robot in robots.values():
+                if isinstance(robot, dict):
+                    add_plan_defaults(robot.get("plans"))
+        add_run_policy(expected)
+    return expected
+
+
 def _projections(manager: CleaningPlanManager) -> object:
     robot = manager.repository.robot(SERIAL)
     return _json(
@@ -311,9 +395,17 @@ async def test_verified_completions_project_and_save_as_release_0_6(hass, freeze
     golden = json.loads(GOLDEN.read_text())
     manager = _manager(hass)
     await _setup(manager)
-    assert await _run(manager, freezer) == golden["steps"]
+    expected_steps = [_expected_entry_smart_stop(step) for step in golden["steps"]]
+    expected_saved = _expected_entry_smart_stop(golden["saved"])
+    actual_steps = await _run(manager, freezer)
+    assert actual_steps == expected_steps, "\n".join(
+        _differences(actual_steps, expected_steps)[:30]
+    )
     # The same store release/0.6 saved, so either version reads it alike.
-    assert _json(manager.repository.data) == golden["saved"]
+    actual_saved = _json(manager.repository.data)
+    assert actual_saved == expected_saved, "\n".join(
+        _differences(actual_saved, expected_saved)[:30]
+    )
 
 
 async def test_release_0_6_store_loads_to_the_same_projections(hass, freezer):
@@ -321,4 +413,6 @@ async def test_release_0_6_store_loads_to_the_same_projections(hass, freezer):
     freezer.move_to(golden["saved_at"])
     manager = _manager(hass, deepcopy(golden["saved"]))
     await manager.async_load()
-    assert _projections(manager) == golden["steps"][-1]
+    actual = _projections(manager)
+    expected = _expected_entry_smart_stop(golden["steps"][-1], include_new_runs=False)
+    assert actual == expected, "\n".join(_differences(actual, expected)[:30])

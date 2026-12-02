@@ -75,7 +75,7 @@ def test_active_plan_reads_its_frozen_stop_policy() -> None:
             "finish_current_room_threshold": 140,
         }
     )
-    assert frozen.stop_policy == (True, 100)
+    assert frozen.stop_policy.for_target(frozen.target) == (True, 100)
 
 
 def test_published_forms_are_copies_of_the_stored_records() -> None:
