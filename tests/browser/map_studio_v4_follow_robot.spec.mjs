@@ -12,17 +12,28 @@ const openFollowing = async (page) => {
   // The on-map button appears only while the robot's verified pose is moving.
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.exactPose)).toBe(true);
   await expect(followButton).toHaveCount(0);
-  await page.evaluate(() => {
-    const panel = document.querySelector(window.__panelFixture.panelTag);
-    const pose = panel.getWorkspaceSnapshot().resources.pose.value;
-    const [x, y] = pose.position;
-    const at = Math.floor(Date.now() / 1000) + 5;
-    window.__panelFixture.pushPose([x + 0.1, y], { observed_at: at, heading: pose.heading });
-    window.__panelFixture.pushPose([x + 0.2, y], { observed_at: at + 1, heading: pose.heading });
-  });
-  await expect(followButton).toBeVisible();
   expect(await following()).toBe(false);
-  await followButton.click();
+  // A moving robot keeps sending samples while the user reaches for Follow.
+  const motion = await page.evaluateHandle(() => {
+    const fixture = window.__panelFixture;
+    const pose = document.querySelector(fixture.panelTag).getWorkspaceSnapshot().resources.pose.value;
+    const [x, y] = pose.position;
+    let observed = Math.floor(Date.now() / 1000) + 5;
+    let step = 0;
+    const move = () => {
+      const offset = ++step % 2 ? 0.1 : 0.2;
+      fixture.pushPose([x + offset, y], { observed_at: observed++, heading: pose.heading });
+    };
+    move();
+    move();
+    return setInterval(move, 1000);
+  });
+  try {
+    await followButton.click();
+  } finally {
+    await motion.evaluate((timer) => clearInterval(timer));
+    await motion.dispose();
+  }
   await expect.poll(following).toBe(true);
 
   const map = panel.locator("matic-map-shell-v4").locator(".map-root");
