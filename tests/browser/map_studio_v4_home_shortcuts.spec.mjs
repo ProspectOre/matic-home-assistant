@@ -281,7 +281,7 @@ test("robot schedule links to Activity and disappears when no next run exists", 
         matic_next_run: { name: "Weekday clean", start: "2026-12-08T09:00:00-08:00" } } } } };
   });
   const schedule = panel.locator("button.home-schedule");
-  await expect(schedule).toContainText("Robot schedule");
+  await expect(schedule).toContainText("Matic app schedule");
   await expect(schedule).toContainText("Weekday clean");
   await expect(schedule).toContainText(/Dec|12\/8|08\/12/u);
   await schedule.click();

@@ -1,6 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { DateFormat, NoticePlaceholders, Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { liveMapFailed } from "./home-map-status";
 import { homeState, readyPlans } from "./shell-presentation";
 import { canShowLiveMap, canStartMotion } from "./state";
 
@@ -18,6 +17,7 @@ export interface HomeRootHost {
   readonly shortcuts: (held: boolean) => unknown;
   /** Change this clean, while the robot is busy. */
   readonly queue: () => unknown;
+  readonly extras: (host: HomeRootHost, repeat: boolean, held: boolean) => unknown;
 }
 
 // Home's state decides whether the Clean bar shows: no access and an offline
@@ -62,33 +62,7 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   }
   if (!shown(state)) return nothing;
   const held = kind !== "ready";
-  const failed = liveMapFailed(state);
-  const showRetry = failed || kind === "map-unavailable" || kind === "map-limited";
-  const pins = state.homePins.pins;
-  const waiting = (status: string) => status === "idle" || status === "loading";
-  // A failed map never loads the catalogs a pinned shortcut waits for.
-  const pending = !failed && (waiting(state.homePins.status) || state.homePins.status === "ready" && pins.some((pin) =>
-    pin.kind === "plan"
-      ? waiting(state.resources.plans.status) && !state.resources.plans.value?.plans.some((plan) => plan.id === pin.id)
-      : waiting(state.resources.areas.status) && !state.resources.areas.value?.areas.some((area) => area.id === pin.id)));
   const rooms = chooseHeld(state);
-  const runHistory = state.resources.runs.value;
-  const runs = runHistory && runHistory.entryId === state.resources.entry?.entryId ? runHistory.runs : null;
-  const loadHistory = runs === null && state.resources.runs.status !== "loading";
-  const showExtras = runs !== null || showRetry || state.nextSchedule !== null || loadHistory || pending;
-  if (showExtras) void import("./home-clean-history");
-  const extras = showExtras ? {
-    runs: runs ?? [],
-    dates: host.dates,
-    t,
-    repeatDisabled: !canStartMotion(state),
-    schedule: state.nextSchedule,
-    retryState: showRetry ? state : undefined,
-    recheck: () => host.dispatchAction("recheck-status"),
-    openSchedule: host.launch("runs", false),
-    loadHistory,
-    pending,
-  } : null;
   // Clean everything starts motion here, so it also waits for what Rooms' Clean does.
   const everything = rooms || !canStartMotion(state);
   const button = (label: string, disabled: boolean, onClick: () => void, launcher?: string) => html`<button
@@ -101,8 +75,8 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
       ${button(t("v4_clean_everything", "Clean everything"), everything,
         () => { if (!everything) host.dispatchAction("clean-everything"); })}
       ${button(t("v4_choose_rooms", "Choose rooms"), rooms, host.launch("rooms", rooms), "rooms")}
+      ${state.optionalUiReady ? host.extras(host, true, held) : nothing}
     </div>
-    ${extras ? html`<matic-home-clean-history .model=${extras}></matic-home-clean-history>` : nothing}
-    ${pending ? nothing : host.shortcuts(held)}
+    ${state.optionalUiReady ? host.extras(host, false, held) : nothing}
   `;
 };

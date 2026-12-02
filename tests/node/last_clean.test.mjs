@@ -9,7 +9,7 @@ const { outputFiles } = await build({
 });
 const { repeatableRun, lastFinishedRun, roomsSummary, lastCleanLine } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 const run = (id, overrides = {}) => ({ id, source: "robot", startedAt: "2026-12-01T08:00:00Z", endedAt: "2026-12-01T08:30:00Z", planName: null, outcome: "finished", ending: "finished", rooms: [], areas: [], trail: null, thumbnail: id, ...overrides });
-const t = (_key, fallback) => fallback;
+const t = (_key, fallback, values = {}) => fallback.replace(/\{(\w+)\}/gu, (_, name) => String(values[name]));
 
 test("Repeat selects the newest ended robot record with a thumbnail", () => {
   const expected = run("repeatable");
@@ -30,8 +30,15 @@ test("Repeat names its rooms or areas and falls back to the plan", () => {
 });
 
 test("the last-clean line includes room progress and its ending", () => {
-  const ended = run("ended", { ending: "low_battery", outcome: "not_finished", rooms: [
+  const ended = run("ended", { endedAt: new Date().toISOString(), ending: "low_battery", outcome: "not_finished", rooms: [
     { name: "Kitchen", result: "completed" }, { name: "Hall", result: "partial" },
   ] });
-  assert.equal(lastCleanLine(ended, t), "1 of 2 rooms · Stopped because the battery was low · today");
+  assert.equal(lastCleanLine(ended, t, { language: "en", timeZone: "UTC" }), "1 of 2 rooms · Stopped because the battery was low · today");
+});
+
+test("one custom area uses the translated singular progress message", () => {
+  const area = run("rug", { endedAt: new Date().toISOString(), areas: [{ name: "Rug", result: "completed" }] });
+  const localize = (key, fallback, values) => key === "v4_run_single_area_progress"
+    ? `Alfombra (${values.completed}/1)` : t(key, fallback, values);
+  assert.match(lastCleanLine(area, localize), /^Alfombra \(1\/1\)/u);
 });

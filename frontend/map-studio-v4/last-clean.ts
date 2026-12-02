@@ -1,6 +1,7 @@
 import type { RunRecord } from "./run-history-data";
 import type { DateFormat } from "./contracts";
-import { formatRelativeDate, translate } from "./localize";
+import { formatRelativeDate } from "./localize";
+import type { Translate } from "./plan-copy";
 
 export const repeatableRun = (runs: readonly RunRecord[]): RunRecord | null =>
   runs.find((run) => !!run.endedAt && !!run.thumbnail) ?? null;
@@ -8,13 +9,14 @@ export const repeatableRun = (runs: readonly RunRecord[]): RunRecord | null =>
 export const lastFinishedRun = (runs: readonly RunRecord[]): RunRecord | null =>
   runs.find((run) => !!run.endedAt) ?? null;
 
-export const roomsSummary = (run: RunRecord, t: (key: string, placeholders?: Record<string, unknown>) => string): string => {
+export const roomsSummary = (run: RunRecord, t: Translate): string => {
   const items = [...run.rooms, ...run.areas].map(({ name }) => name);
-  if (items.length) return items.length > 1 ? `${items[0]} + ${items.length - 1}` : items[0]!;
-  return run.planName ?? translate(t, "v4_run_clean", "Clean");
+  if (items.length > 1) return t("v4_repeat_rooms_more", "{name} + {count}", { name: items[0]!, count: items.length - 1 });
+  if (items.length === 1) return items[0]!;
+  return run.planName ?? t("v4_run_clean", "Clean");
 };
 
-export const runOutcomeLabel = (run: RunRecord, t: (key: string, placeholders?: Record<string, unknown>) => string): string => {
+export const runOutcomeLabel = (run: RunRecord, t: Translate): string => {
   const copy: Record<string, [string, string]> = {
     running: ["v4_run_running", "In progress"],
     finished: ["v4_run_finished", "Finished"],
@@ -31,13 +33,23 @@ export const runOutcomeLabel = (run: RunRecord, t: (key: string, placeholders?: 
       run.outcome === "not_finished" ? "Didn't finish; the reason wasn't reported" : "Result not reported"],
   };
   const [key, fallback] = copy[run.ending] ?? copy.unknown!;
-  return translate(t, key, fallback);
+  return t(key, fallback);
 };
 
-export const lastCleanLine = (run: RunRecord, t: (key: string, placeholders?: Record<string, unknown>) => string, dates?: DateFormat): string => {
+export const lastCleanLine = (run: RunRecord, t: Translate, dates?: DateFormat): string => {
   const total = run.rooms.length + run.areas.length;
   const completed = [...run.rooms, ...run.areas].filter(({ result }) => result === "completed").length;
-  const progress = total ? `${completed} of ${total} ${translate(t, "v4_run_rooms", "rooms")}` : "";
+  let progress = "";
+  if (total) {
+    const values = { completed, total };
+    if (!run.areas.length) progress = total === 1
+      ? t("v4_run_single_room_progress", "{completed} of 1 room", values)
+      : t("v4_run_room_progress", "{completed} of {total} rooms", values);
+    else if (!run.rooms.length) progress = total === 1
+      ? t("v4_run_single_area_progress", "{completed} of 1 custom area", values)
+      : t("v4_run_area_progress", "{completed} of {total} custom areas", values);
+    else progress = t("v4_run_mixed_progress", "{completed} of {total} rooms and custom areas", values);
+  }
   const ending = runOutcomeLabel(run, t);
   const when = run.endedAt ? formatRelativeDate(run.endedAt, dates) : "";
   return [progress, ending, when].filter(Boolean).join(" · ");

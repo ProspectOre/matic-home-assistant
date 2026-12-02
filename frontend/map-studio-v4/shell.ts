@@ -179,6 +179,7 @@ export class MaticMapShellV4 extends LitElement {
   // with Draw. The shell builds the editor and hands it to the canvas, so the
   // sheet is the one place a failure of either, building included, is said.
   readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
+  readonly #homeExtras = new LazyChunk(this, () => import("./home-clean-history"));
   readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
   readonly #activity = new LazyChunk(this, () => this.#space(import("./activity-space")));
   readonly #robot = new LazyChunk(this, () => this.#space(import("./robot-settings")));
@@ -1164,6 +1165,11 @@ export class MaticMapShellV4 extends LitElement {
       openRobot: this.#openRobot,
       shortcuts: (held) => this.#shortcuts(state, held),
       queue: () => this.#queueControls(state),
+      extras: (host, repeat, held) => {
+        this.#homeExtras.request();
+        if (!repeat && this.#homeExtras.status === "failed") return chunkStatus("failed", this.localize, this.#retry);
+        return this.#homeExtras.value?.renderHomeExtras(host, repeat, held);
+      },
     });
   }
 

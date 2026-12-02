@@ -182,7 +182,8 @@ export const shellStyles = [tokens, base, controls, css`
     .quick-actions .ms-row[aria-disabled="true"] :is(strong, small) { color: var(--ms-text-disabled); }
     /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
     .clean-bar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
-    .clean-bar > .ms-btn { flex: 1 1 auto; white-space: normal; }
+    .clean-bar small { display: block; font: var(--ms-t-meta); }
+    .clean-bar .ms-btn { flex: 1 1 auto; white-space: normal; }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .home-schedule { inline-size: 100%; margin-block-start: var(--ms-space-3); text-align: start; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }

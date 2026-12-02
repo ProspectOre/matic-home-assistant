@@ -1,73 +1,57 @@
-import { html, LitElement, nothing } from "lit";
-import type { DateFormat, NoticePlaceholders, ScheduledRun, WorkspaceState } from "./contracts";
-import { lastCleanLine, lastFinishedRun, repeatableRun } from "./last-clean";
-import type { RunRecord } from "./run-history-data";
-import { WORKSPACE_ACTION_EVENT, WORKSPACE_INTENT_EVENT } from "./map-canvas";
+import { html, nothing } from "lit";
+import type { HomeRootHost } from "./home-root";
+import { liveMapFailed } from "./home-map-status";
+import { homeState } from "./shell-presentation";
+import { canStartMotion } from "./state";
+import { lastCleanLine, lastFinishedRun, repeatableRun, roomsSummary } from "./last-clean";
 import { homeRetry } from "./home-retry";
-import { formatDateTime } from "./localize";
+import { formatDateTime, formatRelativeDate } from "./localize";
 
-interface HomeExtrasModel {
-  readonly runs: readonly RunRecord[];
-  readonly dates: DateFormat | undefined;
-  readonly t: (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
-  readonly repeatDisabled: boolean;
-  readonly schedule: ScheduledRun | null;
-  readonly retryState?: WorkspaceState;
-  readonly recheck: () => void;
-  readonly openSchedule: () => void;
-  readonly loadHistory: boolean;
-  readonly pending: boolean;
-}
-
-export class HomeCleanHistory extends LitElement {
-  static override properties = {
-    model: { attribute: false },
-  };
-
-  model: HomeExtrasModel | undefined;
-
-  protected override createRenderRoot(): HTMLElement {
-    return this;
+/** Render the optional Home actions after the map's first frame. */
+export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: boolean) => {
+  const { state, t, dates } = host;
+  const history = state.resources.runs.value;
+  const runs = history && history.entryId === state.resources.entry?.entryId ? history.runs : null;
+  if (repeatOnly) {
+    const repeat = repeatableRun(runs ?? []);
+    const disabled = !canStartMotion(state);
+    if (!repeat?.endedAt) return nothing;
+    const summary = [roomsSummary(repeat, t), formatRelativeDate(repeat.endedAt, dates)].filter(Boolean).join(" · ");
+    return html`<button class="ms-btn ms-btn--secondary" type="button"
+      aria-label=${t("v4_repeat_clean", "Repeat")}
+      aria-describedby=${disabled ? "home-repeat-description home-reason" : "home-repeat-description"}
+      aria-disabled=${disabled ? "true" : nothing}
+      @click=${() => {
+        if (!disabled) host.dispatchAction("repeat-clean");
+      }}><span>${t("v4_repeat_clean", "Repeat")}<small id="home-repeat-description">${summary}</small></span></button>`;
   }
-
-  override render() {
-    const model = this.model;
-    if (!model) return nothing;
-    const repeat = repeatableRun(model.runs);
-    const last = lastFinishedRun(model.runs);
-    if (!repeat && !last && !model.schedule && !model.retryState && !model.loadHistory && !model.pending) return nothing;
-    const { t, dates } = model;
-    const line = last ? lastCleanLine(last, (key, values) => t(key, key, values as NoticePlaceholders), dates) : "";
-    return html`
-      ${model.loadHistory ? html`<button class="ms-btn ms-btn--secondary" type="button"
-        @click=${() => this.dispatchEvent(new CustomEvent(WORKSPACE_ACTION_EVENT, {
-          detail: { id: "load-runs" }, bubbles: true, composed: true,
-        }))}>${t("v4_load_last_clean", "Load cleaning history")}</button>` : nothing}
-      ${model.retryState ? homeRetry(model.retryState, t, model.recheck) : nothing}
-      ${repeat ? html`<button class="ms-btn ms-btn--secondary" type="button"
-        aria-disabled=${model.repeatDisabled ? "true" : nothing}
-        @click=${() => {
-          if (!model.repeatDisabled) this.dispatchEvent(new CustomEvent(WORKSPACE_ACTION_EVENT, {
-            detail: { id: "repeat-clean" }, bubbles: true, composed: true,
-          }));
-        }}>${t("v4_repeat_clean", "Repeat")}</button>` : nothing}
-      ${last ? html`<button class="ms-row ms-row--card last-clean" type="button"
-        aria-label=${t("v4_last_clean_accessible", "Last clean, {summary}", { summary: line })}
-        @click=${() => this.dispatchEvent(new CustomEvent(WORKSPACE_INTENT_EVENT, {
-          detail: { type: "open-run", runId: last.id }, bubbles: true, composed: true,
-        }))}>
-        <span><strong>${t("v4_last_clean", "Last clean")}</strong><small>${line}</small></span>
-      </button>` : nothing}
-      ${model.schedule ? html`<button class="ms-row ms-row--card home-schedule" type="button" data-launcher="runs"
-        @click=${model.openSchedule}>
-        <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Robot schedule")}</strong>
-          <small>${formatDateTime(model.schedule.startsAt, dates)} · ${model.schedule.name}</small></span>
-      </button>` : nothing}
-      ${model.pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>` : nothing}
-    `;
-  }
-}
-
-if (!customElements.get("matic-home-clean-history")) {
-  customElements.define("matic-home-clean-history", HomeCleanHistory);
-}
+  const last = lastFinishedRun(runs ?? []);
+  const line = last ? lastCleanLine(last, t, dates) : "";
+  const kind = homeState(state);
+  const failed = liveMapFailed(state);
+  const { pins, status } = state.homePins;
+  const waiting = (value: string) => value === "idle" || value === "loading";
+  const pending = !failed && (waiting(status) || status === "ready" && pins.some((pin) =>
+    pin.kind === "plan"
+      ? waiting(state.resources.plans.status) && !state.resources.plans.value?.plans.some((plan) => plan.id === pin.id)
+      : waiting(state.resources.areas.status) && !state.resources.areas.value?.areas.some((area) => area.id === pin.id)));
+  const schedule = state.nextSchedule;
+  return html`
+    ${failed || kind === "map-unavailable" || kind === "map-limited"
+      ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
+    ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
+      : host.shortcuts(held)}
+    ${schedule ? html`<button class="ms-row ms-row--card home-schedule" type="button" data-launcher="runs"
+      @click=${host.launch("runs", false)}>
+      <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Matic app schedule")}</strong>
+        <small>${formatDateTime(schedule.startsAt, dates)} · ${schedule.name}</small></span>
+    </button>` : nothing}
+    ${runs === null && state.resources.runs.status !== "loading" ? html`<button class="ms-btn ms-btn--secondary" type="button"
+      @click=${() => host.dispatchAction("load-runs")}>${t("v4_load_last_clean", "Load cleaning history")}</button>` : nothing}
+    ${last ? html`<button class="ms-row ms-row--card last-clean" type="button"
+      aria-label=${t("v4_last_clean_accessible", "Last clean, {summary}", { summary: line })}
+      @click=${() => host.dispatch({ type: "open-run", runId: last.id })}>
+      <span><strong>${t("v4_last_clean", "Last clean")}</strong><small>${line}</small></span>
+    </button>` : nothing}
+  `;
+};

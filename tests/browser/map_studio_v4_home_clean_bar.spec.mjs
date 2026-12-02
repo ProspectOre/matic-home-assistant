@@ -82,8 +82,8 @@ test("Repeat and last clean use the newest ended run with a robot record", async
     rooms: [{ name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: "robot-run" };
   await patch(gallery, "state", { resources: { ...(await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources)),
     runs: { status: "ready", value: { entryId: "synthetic-entry", mapSessionKey: null, robotHistory: true, runs: [run] }, problem: null } } });
-  const repeat = gallery.getByRole("button", { name: "Repeat", exact: true });
-  await expect(repeat).toBeVisible();
+  const repeat = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Repeat", exact: true });
+  await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
   const lastClean = gallery.getByRole("button", { name: /Last clean/ });
   await expect(lastClean).toBeVisible();
   await repeat.click();

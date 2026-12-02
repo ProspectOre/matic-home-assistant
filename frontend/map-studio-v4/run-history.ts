@@ -101,7 +101,7 @@ class MaticRunHistoryV4 extends LitElement {
   }
 
   #outcome(run: RunRecord): string {
-    return runOutcomeLabel(run, (key) => this.#t(key, key));
+    return runOutcomeLabel(run, (key, fallback) => this.#t(key, fallback));
   }
 
   // One next step, only where the record supports it.
