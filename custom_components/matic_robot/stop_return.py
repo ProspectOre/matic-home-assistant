@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
 from time import monotonic
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, cast
 
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
@@ -32,6 +32,7 @@ from .client import MaticError, UserCommand
 from .const import DOMAIN
 from .native_history import OEM_STOP_FENCE_SECONDS
 from .plans import CleaningPlanManager
+from .plan_schema import RunTarget
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -555,12 +556,13 @@ def schedule_dock_confirmation(
 
 @dataclass(frozen=True, slots=True)
 class StopAdmission:
-    """An admitted Stop: the run it stops, its policy and its fence."""
+    """An admitted Stop: the run, policy, frozen target and its fence."""
 
     run_id: str | None
     behavior: str
     generation: int
     stop_generation: int
+    target: RunTarget | None = None
 
 
 @asynccontextmanager
@@ -587,17 +589,33 @@ async def admit_stop(
             if stop_now
             else control.request_stop(serial_number)
         )
+        decision_target = getattr(decision, "target", None)
         generation = control.motion_generation(serial_number)
         stop_generation = control.stop_request_generation(serial_number)
-        await manager.recovery.async_checkpoint_stop_intent(
-            serial_number, decision.behavior, run_id=run_id
-        )
+        checkpoint = manager.recovery.async_checkpoint_stop_intent
+        if decision.behavior == "after_room" and decision_target is not None:
+            await checkpoint(
+                serial_number,
+                decision.behavior,
+                run_id=run_id,
+                target=decision_target,
+            )
+        else:
+            await checkpoint(serial_number, decision.behavior, run_id=run_id)
         current = (
             control.motion_generation(serial_number) == generation
             and control.stop_request_generation(serial_number) == stop_generation
         )
         yield (
-            StopAdmission(run_id, decision.behavior, generation, stop_generation)
+            StopAdmission(
+                run_id,
+                decision.behavior,
+                generation,
+                stop_generation,
+                cast(RunTarget, dict(decision_target))
+                if decision.behavior == "after_room" and decision_target is not None
+                else None,
+            )
             if current
             else None
         )

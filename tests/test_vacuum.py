@@ -30,6 +30,7 @@ from custom_components.matic_robot.client.mission import decode_mission_client_s
 from custom_components.matic_robot.const import MAX_ROOM_SEQUENCE_SIZE
 from custom_components.matic_robot.plan_model import (
     CleaningRoom,
+    PlanStopDecision,
     plan_area_fingerprint,
     plan_floor_token,
 )
@@ -37,6 +38,7 @@ from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.robot_commands import CleanPlanArea, RobotCommands
 from custom_components.matic_robot.robot_controls import RobotControls
 from custom_components.matic_robot.run_control import ManagedMotionReplacedError
+from custom_components.matic_robot.stop_return import admit_stop
 from tests.client.test_mission import _labeled as _labeled_floor
 from tests.client.test_mission import _state as _mission_client_state
 from tests.plans.fakes import memory_manager
@@ -760,6 +762,38 @@ async def test_after_room_stop_keeps_managed_owner(hass) -> None:
     checkpoint.assert_awaited_once_with(serial_number, "after_room", run_id=None)
     assert manager.control.managed_motion_is_current(serial_number, token)
     entry.runtime_data.session.client.async_send_user_command.assert_not_awaited()
+
+
+async def test_after_room_stop_freezes_its_target_in_the_admission_checkpoint(hass) -> None:
+    entry = _entry()
+    manager = memory_manager(hass)
+    serial_number = "synthetic-serial"
+    run_id = "smart-stop-run"
+    await manager.ledger.async_begin_run(
+        serial_number,
+        "plan",
+        run_id,
+        1,
+        trigger="user",
+        service="run_selected_plan",
+    )
+    manager.repository.robot(serial_number)["last_run"]["recovery_checkpoint"] = {
+        "stop_intent": None
+    }
+    target = {"kind": "room", "id": "kitchen", "name": "Kitchen"}
+    with patch.object(
+        manager.control,
+        "request_stop",
+        return_value=PlanStopDecision("after_room", target=target),
+    ):
+        async with admit_stop(manager, serial_number) as admitted:
+            assert admitted is not None
+            assert admitted.target == target
+
+    stored_run = manager.repository.robot(serial_number)["last_run"]
+    assert stored_run["recovery_checkpoint"]["stop_intent"] == "after_room"
+    assert stored_run["stop_intent"] == "after_room"
+    assert stored_run["smart_stop_target"] == target
 
 
 async def test_queued_stop_rechecks_teardown_before_stop_policy(hass) -> None:

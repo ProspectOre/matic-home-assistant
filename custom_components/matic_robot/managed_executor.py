@@ -861,6 +861,11 @@ async def async_finish_plan_run(
         if run is not None:
             stored = run.published()
             end.update({key: stored[key] for key in _STORED_END if key in stored})
+            if stored.get("stop_intent") == "after_room":
+                target = smart_stop_target_snapshot(stored.get("smart_stop_target"))
+                if target is not None:
+                    end["stop_intent"] = "after_room"
+                    end["smart_stop_target"] = target
     finally:
         try:
             # Room events queue on the bus first; yield so plan_finished

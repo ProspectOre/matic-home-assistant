@@ -64,7 +64,12 @@ from .room_settlement import count_partial_work, settle_room_record
 from .run_control import (
     RunControl,
 )
-from .run_history import append_run_history, update_run_history
+from .run_history import (
+    append_run_history,
+    smart_stop_target_completed,
+    smart_stop_target_snapshot,
+    update_run_history,
+)
 from .run_machine import CheckpointWrite, count_room
 from .verified_completion import (
     VerifiedCompletion,
@@ -690,24 +695,33 @@ class PlanLedger:
                 return None
             now = dt_util.utcnow().isoformat()
             provenance = run.provenance
-            self.repository.draft_run(serial_number).update(
-                {
-                    "outcome": "stopped_docked",
-                    "reason_code": "stopped_docked",
-                    "terminal_activity": "docked",
-                    "docked_at": now,
-                    "provenance": provenance,
-                }
+            published = run.published()
+            smart_stop_target = smart_stop_target_snapshot(
+                published.get("smart_stop_target")
             )
-            update_run_history(
-                robot,
-                run_id,
-                {
-                    "outcome": "stopped_docked",
-                    "reason_code": "stopped_docked",
-                    "terminal_activity": "docked",
-                },
+            smart_stop = (
+                published.get("stop_intent") == "after_room"
+                and smart_stop_target is not None
+                and smart_stop_target_completed(robot, published)
             )
+            run_end = {
+                "outcome": "stopped_docked",
+                "reason_code": "stopped_docked",
+                "terminal_activity": "docked",
+                "docked_at": now,
+                "provenance": provenance,
+            }
+            if smart_stop:
+                run_end["cause"] = "smart_stop"
+            self.repository.draft_run(serial_number).update(run_end)
+            history_end = {
+                "outcome": "stopped_docked",
+                "reason_code": "stopped_docked",
+                "terminal_activity": "docked",
+            }
+            if smart_stop:
+                history_end["cause"] = "smart_stop"
+            update_run_history(robot, run_id, history_end)
             if stop_fence_token is not None:
                 self.control.clear_stop_pending(serial_number)
             return {
@@ -719,6 +733,16 @@ class PlanLedger:
                 "terminal_activity": "docked",
                 "docked_at": now,
                 "provenance": provenance,
+                **(
+                    {
+                        "ending": "smart_stop",
+                        "cause": "smart_stop",
+                        "stop_intent": "after_room",
+                        "smart_stop_target": smart_stop_target,
+                    }
+                    if smart_stop
+                    else {}
+                ),
             }
 
         def notify_docked(event_data: dict[str, Any] | None) -> None:

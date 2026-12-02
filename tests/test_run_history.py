@@ -178,8 +178,37 @@ def test_run_areas_list_checkpoint_legs_in_plan_order() -> None:
         ({"outcome": "running"}, "running"),
         ({"outcome": "completed"}, "finished"),
         ({"outcome": "stopped_docked"}, "stopped"),
+        # Old docked records keep their prior Smart Stop meaning.
         ({"outcome": "stopped_docked", "stop_intent": "after_room"}, "smart_stop"),
-        ({"reason_code": "managed_stop", "stop_intent": "after_room"}, "smart_stop"),
+        # A new-format record needs its typed cause and frozen target.
+        (
+            {
+                "outcome": "stopped_docked",
+                "cause": "smart_stop",
+                "stop_intent": "after_room",
+                "smart_stop_target": {"kind": "room", "id": "kitchen", "name": "Kitchen"},
+            },
+            "smart_stop",
+        ),
+        (
+            {
+                "outcome": "stopped_docked",
+                "stop_intent": "after_room",
+                "smart_stop_target": {"kind": "room", "id": "kitchen", "name": "Kitchen"},
+            },
+            "stopped",
+        ),
+        (
+            {
+                "outcome": "stopped_docked",
+                "cause": "smart_stop",
+                "stop_intent": "immediate",
+                "smart_stop_target": {"kind": "room", "id": "kitchen", "name": "Kitchen"},
+            },
+            "stopped",
+        ),
+        # The accepted graceful intent alone cannot claim a finished entry or dock.
+        ({"reason_code": "managed_stop", "stop_intent": "after_room"}, "stopped"),
         # Stop now overrides a Smart Stop plan's policy.
         (
             {
@@ -224,7 +253,7 @@ def test_append_run_history_freezes_results_replaces_and_bounds() -> None:
     assert "recovery_checkpoint" not in record
     assert record["finish_current_room"] is True
     assert record["stop_intent"] == "after_room"
-    assert run_ending(record) == "smart_stop"
+    assert run_ending(record) == "stopped"
     assert record["rooms"][0] == {"name": "Hall", "result": "stopped"}
     assert record["areas"][0] == {"name": "Living rug", "result": "completed"}
 
