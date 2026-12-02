@@ -1,5 +1,4 @@
 import type { RoomPreviewController, RoomPreviewHelpers } from "./room-preview-controller";
-import { cleanAdmittedRooms } from "./room-clean-admission";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
 import { CHUNK_TIMEOUT_MS, resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
@@ -15,7 +14,6 @@ import {
   type QueueChangeAction,
   type SaveSettled,
   type WorkspaceIntent,
-  type WorkspaceNotice,
   type WorkspaceState,
   type Workflow,
 } from "./contracts";
@@ -28,12 +26,11 @@ import {
   type PlansCatalog,
 } from "./backend-contracts";
 import { BackendError, MaticBackend, isAccessDeniedError } from "./backend";
-import type { CatalogWriteContext, CatalogWriteHelpers } from "./catalog-writes";
+import type { CatalogWriteHelpers } from "./catalog-writes";
 import {
   admittedManualRoomPreview,
   manualRoomPreviewKey,
   canEditCoordinates,
-  canChangeRobotSetting,
   canStartMotion,
   canShowExactPose,
   canReadFloorResources,
@@ -72,15 +69,7 @@ const ROOM_PREVIEW_HELPERS: RoomPreviewHelpers = {
 
 // Effects name every notice by its key; views translate it at render time.
 const actionUnconfirmedNotice = notice("error", "v4_notice_action_unconfirmed", "Home Assistant can't confirm that command, so check the robot before trying again.");
-const statusRefreshedNotice = notice("info", "v4_notice_status_refreshed", "Status refreshed, so check the robot before trying again.");
-const planSaveFailedNotice = notice("error", "v4_notice_plan_save_failed", "Home Assistant can't confirm the plan was saved, so check your plans, then try again.");
-const planDeleteFailedNotice = notice("error", "v4_notice_plan_delete_failed", "The plan wasn't deleted; try again.");
-const areaSaveFailedNotice = notice("error", "v4_notice_area_save_failed", "Home Assistant can't confirm the area was saved, so try again.");
-const areaDeleteFailedNotice = notice("error", "v4_notice_area_delete_failed", "Home Assistant can't confirm the area was deleted, so try again.");
-const resetMopFailedNotice = notice("error", "v4_notice_reset_mop_failed", "Mopping progress wasn't reset; try again.");
-const resetVacuumFailedNotice = notice("error", "v4_notice_reset_vacuum_failed", "Vacuum rotation progress wasn't reset; try again.");
-const resetScheduleFailedNotice = notice("error", "v4_notice_reset_schedule_failed", "Schedule progress wasn't reset; try again.");
-const deepMopFailedNotice = notice("error", "v4_deep_mop_failed", "Couldn't confirm double-pass mopping. Try again.");
+
 
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
 
@@ -96,8 +85,7 @@ export class EffectController {
   readonly #requests = new ResourceRequests();
   readonly #unsentWrites = new Map<string, AbortController>();
   #projection: HassProjection | null = null;
-  #queuePolling: InstanceType<typeof import("./queue-polling").QueuePollingController> | null = null;
-  #queueActionAdmission: InstanceType<typeof import("./queue-action-admission").QueueActionAdmission> | null = null;
+  #queueLive: InstanceType<typeof import("./queue-live-effects").QueueLiveEffects> | null = null;
   #queueLiveLoad: Promise<void> | null = null;
   #queueLiveRetry: ReturnType<typeof setTimeout> | null = null;
   #preferenceUser = "";
@@ -106,16 +94,18 @@ export class EffectController {
   #accessDenied = false;
   #storeUnsubscribe: (() => void) | null = null;
   #catalogWrites: Promise<CatalogWrites | null> | null = null;
+  #workspaceActions: Promise<InstanceType<typeof import("./workspace-action-effects").WorkspaceActionEffects> | null> | null = null;
 
   readonly #workspace: WorkspaceSynchronizer;
   readonly #motion: RobotMotionController;
   readonly #spatialResources: SpatialResources;
   readonly #catalog: CatalogResources;
-  #roomPreview: RoomPreviewController | null = null;
+  #roomPreview: InstanceType<typeof import("./room-preview-controller").RoomPreviewAdmission> | null = null;
   #roomPreviewLoad: Promise<RoomPreviewController | null> | null = null;
+  #roomPreviewLoadRevision = -1;
   #roomPreviewFailureRevision = -1;
-  #pins: InstanceType<typeof import("./home-pin-resources").HomePinResources> | null = null;
-  #pinsLoad: Promise<InstanceType<typeof import("./home-pin-resources").HomePinResources> | null> | null = null;
+  #pins: InstanceType<typeof import("./home-pin-admission").HomePinAdmission> | null = null;
+  #pinsLoad: Promise<InstanceType<typeof import("./home-pin-admission").HomePinAdmission> | null> | null = null;
   #pinImportFailureScope: string | null = null;
   #cancelPinsAdmission: (() => void) | null = null;
   #optionalScope = "";
@@ -128,9 +118,7 @@ export class EffectController {
   #activityLoaded: InstanceType<typeof import("./activity-effects").ActivityEffects> | null = null;
   #runsLoad: Promise<InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null> | null = null;
 
-  refreshCatalog(force = false, queueForcedFollowup = false, preserveGeneration = false): Promise<void> {
-    return this.#catalog.refreshCatalog(force, queueForcedFollowup, preserveGeneration);
-  }
+  refreshCatalog(force = false, queueForcedFollowup = false, preserveGeneration = false): Promise<void> { return this.#catalog.refreshCatalog(force, queueForcedFollowup, preserveGeneration); }
 
   async loadPlans(options: { force?: boolean; inPlace?: boolean; onError?: () => void } = {}): Promise<PlansCatalog | null> {
     const plans = this.#plansLoaded ?? await this.#plansEffects();
@@ -165,10 +153,7 @@ export class EffectController {
   async showTrail(trail: string | null): Promise<void> { await (await this.#runResources())?.showTrail(trail); }
   async loadHomePins(): Promise<void> {
     this.#pinImportFailureScope = null;
-    const pins = await this.#pinResources(true);
-    if (pins) {
-      await pins.loadHomePins();
-    }
+    await (await this.#pinResources(true))?.loadHomePins();
   }
   saveHomePin(pin: HomePin, pinned: boolean, previous: readonly HomePin[]): boolean {
     if (!this.#pins || this.#store.value.homePins.status !== "ready") {
@@ -324,17 +309,15 @@ export class EffectController {
         void this.#runResources().then((resources) => resources?.loadRuns());
       }
       this.#spatialResources.discoverFloors();
-      if (this.#roomPreview) this.#roomPreview.reconcile();
+      if (this.#roomPreview) this.#roomPreview.observe(state);
       else if (this.#projection && state.workflow === "rooms") void this.#loadRoomPreview();
     });
     this.#startPinsAdmission();
     this.#pageLifecycle.start();
   }
 
-  #pinContextActive(state: WorkspaceState): boolean {
-    return !this.#disposed && !this.#accessDenied && state.pageActive && state.host.connected
-      && state.host.administrator;
-  }
+  #pinContextActive(state: WorkspaceState): boolean { return !this.#disposed && !this.#accessDenied
+    && state.pageActive && state.host.connected && state.host.administrator; }
 
   #queueLiveEligible(state: WorkspaceState): boolean {
     return !this.#disposed && !this.#accessDenied && state.pageActive
@@ -345,21 +328,16 @@ export class EffectController {
   #observeQueueLive(state: WorkspaceState): void {
     // Existing controllers see every synchronous store transition, so they
     // revoke timers, requests, and action admission before a stale UI can run.
-    this.#queuePolling?.observe(state);
-    this.#queueActionAdmission?.observe(state);
-    if (!this.#queueLiveEligible(state) || this.#queuePolling || this.#queueLiveLoad
+    this.#queueLive?.observe(state);
+    if (!this.#queueLiveEligible(state) || this.#queueLive || this.#queueLiveLoad
       || this.#queueLiveRetry !== null) return;
-    this.#queueLiveLoad = import("./queue-live").then(({ QueueActionAdmission, QueuePollingController }) => {
+    this.#queueLiveLoad = import("./queue-live-effects").then(({ QueueLiveEffects }) => {
       this.#queueLiveLoad = null;
       const current = this.#store.value;
       if (!this.#queueLiveEligible(current)) return;
-      this.#queuePolling = new QueuePollingController({
-        store: this.#store, backend: this.#backend, requests: this.#requests,
-        disposed: () => this.#disposed,
-        accessDenied: () => this.#accessDenied,
-      });
-      this.#queueActionAdmission = new QueueActionAdmission({
+      this.#queueLive = new QueueLiveEffects({
         store: this.#store, backend: this.#backend, helpers: CATALOG_WRITE_HELPERS,
+        requests: this.#requests,
         getWrites: () => this.#catalogWritesModule(),
         projection: () => {
           const projection = this.#projection;
@@ -368,7 +346,7 @@ export class EffectController {
         allowed: () => !this.#accessDenied,
         disposed: () => this.#disposed,
       });
-      this.#observeQueueLive(current);
+      this.#queueLive.observe(current);
     }).catch(() => {
       this.#queueLiveLoad = null;
       if (!this.#queueLiveEligible(this.#store.value)) return;
@@ -401,34 +379,31 @@ export class EffectController {
     );
   }
 
-  #pinScope(state: WorkspaceState): string {
-    return `${state.generation}:${state.owner?.entryKey ?? ""}:${state.owner?.userKey ?? ""}`;
-  }
+  #pinScope(state: WorkspaceState): string { return `${state.generation}:${state.owner?.entryKey ?? ""}:${state.owner?.userKey ?? ""}`; }
 
-  #pinResources(immediate: boolean, allowWithoutMap = false): Promise<InstanceType<typeof import("./home-pin-resources").HomePinResources> | null> {
-    if (this.#pins) return Promise.resolve(this.#pins);
+  #pinResources(immediate: boolean, allowWithoutMap = false): Promise<InstanceType<typeof import("./home-pin-admission").HomePinAdmission> | null> {
+    if (this.#pins) return this.#pins.load(immediate, allowWithoutMap);
     if (this.#disposed) return Promise.resolve(null);
     const scope = this.#pinScope(this.#store.value);
     if (!immediate && this.#pinImportFailureScope === scope) return Promise.resolve(null);
-    if (!immediate && (!this.#pinContextActive(this.#store.value) || (!allowWithoutMap && !this.#store.value.map.available))) {
-      return Promise.resolve(null);
-    }
     if (!this.#pinsLoad) {
-      const loading = import("./home-pin-resources").then(({ HomePinResources }) => {
-        if (this.#disposed || scope !== this.#pinScope(this.#store.value) || !this.#pinContextActive(this.#store.value)) {
+      const loading = import("./home-pin-admission").then(({ HomePinAdmission }) => {
+        if (this.#disposed || scope !== this.#pinScope(this.#store.value)) {
           this.#pinsLoad = null;
           if (!this.#disposed && this.#pinContextActive(this.#store.value)) this.#startPinsAdmission();
           return null;
         }
-        this.#pins ??= new HomePinResources(this.#store, this.#workspaceConnection, {
+        this.#pins ??= new HomePinAdmission(this.#store, this.#workspaceConnection, {
           disposed: () => this.#disposed,
-          requestFailed: (error) => { if (isAccessDeniedError(error)) this.#denyWorkspaceAccess(); },
+          active: (state) => this.#pinContextActive(state),
+          scope: (state) => this.#pinScope(state),
+          startAdmission: () => this.#startPinsAdmission(),
+          accessDenied: (error) => { if (isAccessDeniedError(error)) this.#denyWorkspaceAccess(); },
           loadAreas: () => this.loadAreas(),
           loadPlans: () => this.loadPlans(),
           resumeAreas: () => this.resumeAreas(),
         });
-        if (!immediate && this.#pinContextActive(this.#store.value)) this.#pins.resume();
-        return this.#pins;
+        return this.#pins.load(immediate, allowWithoutMap);
       }).catch(() => {
         this.#pinsLoad = null;
         const current = this.#store.value;
@@ -444,11 +419,7 @@ export class EffectController {
     return this.#pinsLoad;
   }
 
-  async #resumePins(): Promise<void> {
-    const state = this.#store.value;
-    if (!this.#pinContextActive(state) || !state.map.available) return;
-    this.#pins?.resume();
-  }
+  async #resumePins(): Promise<void> { this.#pins?.resume(); }
 
   #plansEffects(): Promise<InstanceType<typeof import("./plans-effects").PlansEffects> | null> {
     return this.#plans ??= this.#effectsChunk(import("./plans-effects")).then((loaded) => loaded && !this.#disposed
@@ -556,20 +527,26 @@ export class EffectController {
   // Room preview and start preflight are needed only after Rooms opens.
   #loadRoomPreview(): Promise<RoomPreviewController | null> | null {
     const retry = this.#store.value.manualRoomPreviewRetry;
+    if (this.#roomPreviewLoad && retry !== this.#roomPreviewLoadRevision) this.#roomPreviewLoad = null;
     if (retry === this.#roomPreviewFailureRevision) {
       this.#showRoomPreviewFailure();
       return null;
     }
-    return this.#roomPreviewLoad ??= import("./room-preview-controller").then(({ RoomPreviewController }) => {
+    this.#roomPreviewLoadRevision = retry;
+    return this.#roomPreviewLoad ??= import("./room-preview-controller").then(({ RoomPreviewAdmission }) => {
       if (this.#disposed) return null;
-      const preview = new RoomPreviewController(this.#store, this.#backend, this.#requests, {
-        projection: () => this.#projection,
-        disposed: () => this.#disposed,
-        dispatchMotion: (domain, service, data) => this.#motion.dispatch(domain, service, data),
-      }, ROOM_PREVIEW_HELPERS);
-      this.#roomPreview = preview;
-      preview.reconcile();
-      return preview;
+      this.#roomPreview ??= new RoomPreviewAdmission({
+        store: this.#store,
+        backend: this.#backend,
+        requests: this.#requests,
+        callbacks: {
+          projection: () => this.#projection,
+          disposed: () => this.#disposed,
+          dispatchMotion: (domain, service, data) => this.#motion.dispatch(domain, service, data),
+        },
+        helpers: ROOM_PREVIEW_HELPERS,
+      });
+      return this.#roomPreview.load();
     }).catch(() => {
       this.#roomPreviewLoad = null;
       this.#roomPreviewFailureRevision = retry;
@@ -580,9 +557,8 @@ export class EffectController {
 
   #showRoomPreviewFailure(): void {
     const state = this.#store.value;
-    if (!this.#disposed && state.workflow === "rooms" && state.manualRoomPreview.status !== "error") {
-      this.#store.dispatch({ type: "result", manualRoomPreview: resource("error", null, "preview-unavailable") });
-    }
+    if (this.#disposed || state.workflow !== "rooms" || state.manualRoomPreview.status === "error") return;
+    this.#store.dispatch({ type: "result", manualRoomPreview: resource("error", null, "preview-unavailable") });
   }
 
   #observePreferences(state: WorkspaceState): void {
@@ -909,259 +885,86 @@ export class EffectController {
     if (this.#store.value.resources.areas.status === "idle") void this.loadAreas();
   }
 
-  setPlanEnabled(enabled: boolean): Promise<void> {
-    return this.#write("plan-mutation", planSaveFailedNotice, (writes, context) => writes.setPlanEnabled(context, enabled));
-  }
+  setPlanEnabled(enabled: boolean): Promise<void> { return this.#withWorkspaceActions((actions) => actions.setPlanEnabled(enabled)); }
 
-  setDailyRoomLimit(roomId: string, limit: number | null): Promise<void> {
-    const failure = notice("error", "v4_daily_limit_save_failed", "The daily limit wasn't confirmed. Reload the rooms and try again.");
-    return this.#write("plan-mutation", failure, (writes, context) => writes.setDailyRoomLimit(context, roomId, limit));
-  }
+  setDailyRoomLimit(roomId: string, limit: number | null): Promise<void> { return this.#withWorkspaceActions((actions) => actions.setDailyRoomLimit(roomId, limit)); }
 
   selectArea(areaId: string | null): void {
     this.#store.dispatch({ type: "transition", ...areaSelection(this.#store.value, areaId) });
   }
 
-  saveArea(settled?: SaveSettled): Promise<void> {
-    return this.#write("area-mutation", areaSaveFailedNotice, (writes, context) => writes.saveArea(context), settled);
+  saveArea(settled?: SaveSettled): Promise<void> { return this.#withWorkspaceActions((actions) => actions.saveArea(settled), settled); }
+
+  deleteArea(): Promise<void> { return this.#withWorkspaceActions((actions) => actions.deleteArea()); }
+
+  savePlan(settled?: SaveSettled): Promise<void> { return this.#withWorkspaceActions((actions) => actions.savePlan(settled), settled); }
+
+  deletePlan(): Promise<void> { return this.#withWorkspaceActions((actions) => actions.deletePlan()); }
+
+  #workspaceActionEffects(): Promise<InstanceType<typeof import("./workspace-action-effects").WorkspaceActionEffects> | null> {
+    return this.#workspaceActions ??= import("./workspace-action-effects").then(({ WorkspaceActionEffects }) =>
+      new WorkspaceActionEffects({
+        store: this.#store,
+        backend: this.#backend,
+        requests: this.#requests,
+        unsentWrites: this.#unsentWrites,
+        helpers: CATALOG_WRITE_HELPERS,
+        workflow: {
+          loadPlans: (options) => this.loadPlans(options),
+          loadAreas: (options) => this.loadAreas(options),
+          selectPlan: (planId, preserveNotice, origin) => this.selectPlan(planId, preserveNotice, origin),
+          selectArea: (areaId) => this.selectArea(areaId),
+        },
+        motion: this.#motion,
+        projection: () => this.#projection,
+        disposed: () => this.#disposed,
+        accessDenied: () => this.#accessDenied,
+        setAccessDenied: (value) => { this.#accessDenied = value; },
+        refreshCatalog: (force) => this.refreshCatalog(force),
+        retryWorkspace: () => this.#workspace.retry(),
+        sync: (projection) => this.sync(projection),
+        startPinsAdmission: () => this.#startPinsAdmission(),
+        clearPinImportFailure: () => {
+          this.#pinImportFailureScope = null;
+          this.#pins?.clearFailure();
+        },
+        loadHomePins: () => this.loadHomePins(),
+        loadRuns: async () => { await (await this.#runResources())?.loadRuns(); },
+        plansEffects: () => this.#plansLoaded ? Promise.resolve(this.#plansLoaded) : this.#plansEffects(),
+        catalogWritesModule: () => this.#catalogWritesModule(),
+        loadRoomPreview: () => this.#loadRoomPreview(),
+        changeQueue: (action) => this.#queueLive?.change(action) ?? Promise.resolve(),
+        recoverQueue: (action) => this.#queueLive?.recover(action),
+      })).catch(() => null);
   }
 
-  deleteArea(): Promise<void> {
-    return this.#write("area-mutation", areaDeleteFailedNotice, (writes, context) => writes.deleteArea(context));
-  }
-
-  savePlan(settled?: SaveSettled): Promise<void> {
-    return this.#write("plan-mutation", planSaveFailedNotice, (writes, context) => writes.savePlan(context), settled);
-  }
-
-  deletePlan(): Promise<void> {
-    return this.#write("plan-mutation", planDeleteFailedNotice, (writes, context) => writes.deletePlan(context));
+  async #withWorkspaceActions(
+    run: (actions: InstanceType<typeof import("./workspace-action-effects").WorkspaceActionEffects>) => Promise<void>,
+    settled?: SaveSettled,
+  ): Promise<void> {
+    const actions = await this.#workspaceActionEffects();
+    if (actions) return run(actions);
+    this.#store.dispatch({ type: "result", notice: actionUnconfirmedNotice });
+    settled?.(false);
   }
 
   // Opening a workflow that can write starts the load, so a write rarely waits
   // for it. A failed load stays failed for the page, as browsers keep a failed
   // module fetch: each write then shows its failure notice and only a reload
   // recovers.
-  #catalogWritesModule(): Promise<CatalogWrites | null> {
-    return this.#catalogWrites ??= import("./catalog-writes").catch(() => null);
-  }
-
-  // A write starts when it is asked for: it keeps the state of that moment and
-  // takes its mutation resource then, so a floor, entry or user change while
-  // the module loads cancels it as one would cancel its request. Before it is
-  // sent it must still be admitted, as when the old code sent it at once. If
-  // the module failed, the write shows its own failure notice and `command`
-  // stays as it was. `settled` hears once whether this write was saved; a
-  // write refused, cancelled or failed is not.
-  async #write(
-    resource: (typeof MUTATION_RESOURCES)[number],
-    failure: WorkspaceNotice,
-    run: (writes: CatalogWrites, context: CatalogWriteContext) => Promise<void>,
-    settled?: SaveSettled,
-  ): Promise<void> {
-    let answer = settled;
-    const settle = (saved: boolean): void => {
-      const once = answer;
-      answer = undefined;
-      once?.(saved);
-    };
-    const state = this.#store.value;
-    // Every catalog write refuses while a command is pending or another write
-    // holds its resource, so taking the resource never cancels a write.
-    if (state.command === "pending" || this.#requests.has(resource)) return settle(false);
-    const controller = this.#requests.begin(resource);
-    this.#unsentWrites.set(resource, controller);
-    // A cancelled write is not saved, even while its request still waits.
-    controller.signal.addEventListener("abort", () => settle(false), { once: true });
-    try {
-      const writes = await this.#catalogWritesModule();
-      const live = this.#store.value;
-      const admitted = resource === "setting-mutation" ? canChangeRobotSetting(live) : canEditCoordinates(live);
-      if (controller.signal.aborted || !admitted || live.command === "pending") return;
-      if (!writes) {
-        this.#store.dispatch({ type: "result", notice: failure });
-        return;
-      }
-      await run(writes, {
-        state,
-        signal: controller.signal,
-        store: this.#store,
-        backend: this.#backend,
-        effects: this,
-        helpers: CATALOG_WRITE_HELPERS,
-        failure,
-        projection: () => this.#projection,
-        disposed: () => this.#disposed,
-        markSent: () => {
-          if (this.#unsentWrites.get(resource) === controller) this.#unsentWrites.delete(resource);
-        },
-        release: () => this.#requests.release(resource, controller),
-        settled: settle,
-      });
-    } finally {
-      if (this.#unsentWrites.get(resource) === controller) this.#unsentWrites.delete(resource);
-      this.#requests.release(resource, controller);
-      settle(false);
-    }
-  }
+  #catalogWritesModule(): Promise<CatalogWrites | null> { return this.#catalogWrites ??= import("./catalog-writes").catch(() => null); }
 
   async actOnInspectedRoom(intent: Extract<WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void> {
-    const state = this.#store.value;
-    if (this.#accessDenied || state.workflow !== "none" || !canStartMotion(state)
-      || !state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
-    if (intent.type === "go-to-inspected-room") {
-      await this.#motion.dispatch("matic_robot", "go_to_room", { room: intent.roomId });
-      return;
-    }
-    const preview = await this.#loadRoomPreview();
-    if (this.#store.value.generation === state.generation) await preview?.cleanInspectedRoom(intent.roomId);
+    await this.#withWorkspaceActions((actions) => actions.actOnInspectedRoom(intent));
   }
 
   executeAction(id: string, settled?: SaveSettled): Promise<void>;
   executeAction(action: ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction): Promise<void>;
-  async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction, settled?: SaveSettled): Promise<void> {
-    const id = typeof idOrAction === "string" ? idOrAction : idOrAction.id;
-    if (this.#accessDenied && id !== "recheck-status") return;
-    switch (id) {
-      case "toggle-deep-mop":
-        await this.#write("setting-mutation", deepMopFailedNotice, (writes, context) => writes.setDeepMop(context));
-        return;
-      case "recheck-status": {
-        if (this.#store.value.rechecking) return;
-        const entryId = this.#store.value.selection.entryId;
-        this.#store.dispatch({ type: "result", rechecking: true });
-        try {
-          await this.refreshCatalog(true);
-        } finally {
-          if (!this.#disposed) this.#store.dispatch({ type: "result", rechecking: false });
-        }
-        const state = this.#store.value;
-        if (this.#accessDenied && !this.#disposed && state.selection.entryId === entryId
-          && state.resources.catalog.status === "ready" && this.#projection?.host.administrator
-          && this.#projection.host.connected) {
-          this.#accessDenied = false;
-          this.#pinImportFailureScope = null;
-          this.#startPinsAdmission();
-          this.sync(this.#projection);
-          void this.loadHomePins();
-        }
-        if (!this.#accessDenied && state.resources.catalog.status === "ready") this.#workspace.retry();
-        if (!this.#disposed && state.selection.entryId === entryId
-          && state.resources.catalog.status === "ready"
-          && state.host.connected && state.host.robotConnected
-          && state.coherence === "current" && state.command === "failed") {
-          this.#store.dispatch({ type: "result", command: "idle", notice: statusRefreshedNotice });
-        }
-        return;
-      }
-      case "stop":
-        await this.#motion.dispatch("matic_robot", "stop_intelligent_cleaning", { include_unmanaged: true });
-        return;
-      case "stop-now": {
-        const smartStop = this.#store.value.smartStop;
-        if (smartStop && (smartStop.phase === "finishing_room" || smartStop.phase === "finishing_area")) await this.#motion.dispatch("matic_robot", "stop_intelligent_cleaning", {
-          stop_now: true,
-          expected_run_id: smartStop.runId,
-        });
-        return;
-      }
-      case "pause":
-        await this.#motion.dispatch("vacuum", "pause", {});
-        return;
-      case "resume":
-        await this.#motion.dispatch("vacuum", "send_command", { command: "resume" });
-        return;
-      case "load-runs":
-        await (await this.#runResources())?.loadRuns();
-        return;
-      case "repeat-clean":
-        await this.#motion.dispatch("vacuum", "send_command", { command: "redo_last_clean" });
-        return;
-      case "run-plan":
-        // Plans' effects hold the preflight; a plan only runs once its plans were read through them.
-        await (this.#plansLoaded ?? await this.#plansEffects())?.runPlan(() => this.#catalogWritesModule(),
-          (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
-        return;
-      case "clean-rooms": {
-        await cleanAdmittedRooms(this.#store, {
-          disposed: () => this.#disposed,
-          vacuumEntityId: () => this.#projection?.vacuumEntityId,
-          loadPreview: () => this.#loadRoomPreview(),
-        });
-        return;
-      }
-      case "clean-area-once": {
-        const preview = await this.#loadRoomPreview();
-        await preview?.cleanAreaOnce();
-        return;
-      }
-      // Clean every floor room through Rooms' preflight if Home remains open.
-      case "clean-everything": {
-        const { generation, workflow } = this.#store.value;
-        const rooms = (await this.loadPlans({ force: true, inPlace: true }))?.rooms.map(({ roomId }) => roomId);
-        const preview = rooms?.length ? await this.#loadRoomPreview() : null;
-        const state = this.#store.value;
-        if (rooms && state.generation === generation && state.workflow === workflow) await preview?.clean(rooms);
-        return;
-      }
-      case "go-to-room": {
-        const roomIds = this.#store.value.selection.roomIds;
-        if (roomIds.length === 1) await this.#motion.dispatch("matic_robot", "go_to_room", { room: roomIds[0] });
-        return;
-      }
-      case "run-area": {
-        const area = this.#store.value.selection.areaId;
-        if (area) await this.#motion.dispatch("matic_robot", "clean_area", { area });
-        return;
-      }
-      case "review-area":
-        this.#store.dispatch({ type: "open-workflow", workflow: "areaReview" });
-        return;
-      case "save-area":
-        await this.saveArea(settled);
-        return;
-      case "save-plan":
-        // A clean saved plan has nothing to write: Done returns to Run.
-        if (this.#store.value.planDraft.id && !this.#store.value.planDraft.dirty) {
-          this.#store.dispatch({ type: "set-plan-view", view: "run" });
-          settled?.(true);
-        } else await this.savePlan(settled);
-        return;
-      case "delete-plan":
-        await this.deletePlan();
-        return;
-      case "delete-area":
-        await this.deleteArea();
-        return;
-      case "reset-room-cadence":
-        if (typeof idOrAction === "string" || idOrAction.id !== "reset-room-cadence") return;
-        await this.#write(
-          "plan-mutation",
-          { mop: resetMopFailedNotice, coverage: resetVacuumFailedNotice, both: resetScheduleFailedNotice }[idOrAction.mode],
-          (writes, context) => writes.resetRoomCadence(context, idOrAction),
-        );
-        return;
-      case "change-queue":
-        if (typeof idOrAction !== "string" && idOrAction.id === "change-queue") await this.#changeQueue(idOrAction);
-        return;
-      case "acknowledge-queue-uncertain":
-        if (typeof idOrAction !== "string" && idOrAction.id === "acknowledge-queue-uncertain") {
-          this.#queueActionAdmission?.recover(idOrAction);
-        }
-        return;
-      case "delete-schedule":
-        if (typeof idOrAction === "string" || idOrAction.id !== "delete-schedule") return;
-        await this.#write(
-          "plan-mutation",
-          notice("error", "v4_notice_shared_schedule_delete_failed", "The shared schedule wasn't deleted; reload plans, then try again."),
-          (writes, context) => writes.deleteSharedCadence(context, idOrAction),
-        );
-        return;
-    }
-  }
-
-  #changeQueue(action: QueueChangeAction): Promise<void> {
-    return this.#queueActionAdmission?.change(action) ?? Promise.resolve();
+  executeAction(
+    idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction,
+    settled?: SaveSettled,
+  ): Promise<void> {
+    return this.#withWorkspaceActions((actions) => actions.executeAction(idOrAction, settled), settled);
   }
 
   dispose(): void {
@@ -1169,7 +972,7 @@ export class EffectController {
     this.#disposed = true;
     if (this.#queueLiveRetry !== null) clearTimeout(this.#queueLiveRetry);
     this.#queueLiveRetry = null;
-    this.#queuePolling?.dispose();
+    this.#queueLive?.dispose();
     this.#pageLifecycle.dispose();
     // The store survives a detached panel. Revoke its public action admission
     // before aborting requests so neither stale controls nor late results can
@@ -1179,7 +982,6 @@ export class EffectController {
     this.#storeUnsubscribe?.();
     this.#storeUnsubscribe = null;
     this.#entry.dispose();
-    this.#queueActionAdmission?.dispose();
     this.#store.dispatch({ type: "result", manualRoomPreview: resource("idle", null), rechecking: false, queueControllerStatus: "idle" });
     this.#catalog.stopPolling();
     this.#spatialResources.dispose();

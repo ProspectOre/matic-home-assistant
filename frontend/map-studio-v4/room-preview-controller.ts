@@ -18,7 +18,7 @@ export interface RoomPreviewHelpers {
   readonly problemCode: typeof import("./resource-state").problemCode;
 }
 
-interface RoomPreviewCallbacks {
+export interface RoomPreviewCallbacks {
   readonly projection: () => HassProjection | null;
   readonly disposed: () => boolean;
   readonly dispatchMotion: (domain: string, service: string, data: Readonly<Record<string, unknown>>) => Promise<void>;
@@ -363,6 +363,64 @@ export class RoomPreviewController {
     } finally {
       this.#requests.release("clean-everything", controller);
       this.#manualPreviewPreflight = false;
+    }
+  }
+}
+
+/** Admits the room preview only after Rooms or a clean action needs it. */
+export class RoomPreviewAdmission {
+  readonly #store: WorkspaceStore;
+  readonly #backend: MaticBackend;
+  readonly #requests: ResourceRequests;
+  readonly #callbacks: RoomPreviewCallbacks;
+  readonly #helpers: RoomPreviewHelpers;
+  #controller: RoomPreviewController | null = null;
+  #loading: Promise<RoomPreviewController | null> | null = null;
+  #failureRevision = -1;
+
+  constructor(options: {
+    readonly store: WorkspaceStore;
+    readonly backend: MaticBackend;
+    readonly requests: ResourceRequests;
+    readonly callbacks: RoomPreviewCallbacks;
+    readonly helpers: RoomPreviewHelpers;
+  }) {
+    this.#store = options.store;
+    this.#backend = options.backend;
+    this.#requests = options.requests;
+    this.#callbacks = options.callbacks;
+    this.#helpers = options.helpers;
+  }
+
+  load(): Promise<RoomPreviewController | null> | null {
+    const retry = this.#store.value.manualRoomPreviewRetry;
+    if (retry === this.#failureRevision) {
+      this.#showFailure();
+      return null;
+    }
+    return this.#loading ??= Promise.resolve().then(() => {
+      if (this.#callbacks.disposed()) return null;
+      this.#controller ??= new RoomPreviewController(this.#store, this.#backend, this.#requests,
+        this.#callbacks, this.#helpers);
+      this.#controller.reconcile();
+      return this.#controller;
+    }).catch(() => {
+      this.#loading = null;
+      this.#failureRevision = retry;
+      this.#showFailure();
+      return null;
+    });
+  }
+
+  observe(state: WorkspaceState): void {
+    if (this.#controller) this.#controller.reconcile();
+    else if (this.#callbacks.projection() && state.workflow === "rooms") void this.load();
+  }
+
+  #showFailure(): void {
+    const state = this.#store.value;
+    if (!this.#callbacks.disposed() && state.workflow === "rooms" && state.manualRoomPreview.status !== "error") {
+      this.#store.dispatch({ type: "result", manualRoomPreview: this.#helpers.resource("error", null, "preview-unavailable") });
     }
   }
 }
