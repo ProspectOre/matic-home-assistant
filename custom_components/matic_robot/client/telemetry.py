@@ -178,11 +178,10 @@ def decode_uploader_state(payload: object) -> bool | None:
         if field.number == 2:
             if isinstance(field.value, int):
                 return bool(field.value)
-            if isinstance(field.value, bytes):
-                try:
-                    return bool(telemetry_varint(field.value, 1))
-                except DecodeError:
-                    return False
+            try:
+                return bool(telemetry_varint(field.value, 1))
+            except DecodeError:
+                return False
     return None
 
 
