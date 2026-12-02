@@ -150,7 +150,7 @@ export interface SceneMetadata {
   readonly span: readonly [number, number];
   readonly sampleStep: number;
   readonly rooms: readonly SceneRoom[];
-  /** False for older or malformed scene metadata without an explicit room list. */
+  /** True when the scene declares every room and supplies complete closed boundaries. */
   readonly roomIdentityAvailable: boolean;
   readonly coverage?: SceneComparisonCoverage;
 }

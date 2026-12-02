@@ -137,45 +137,32 @@ async def async_capture_current_slam_history(
     identity = slam_map.mission_identity
     if identity is None or not _mission_matches_floor_plan(identity, floor_plan):
         return None
+
+    def still_current() -> bool:
+        return (
+            revision == slam_map.revision
+            and identity == slam_map.mission_identity
+            and slam_map.map_complete
+            and slam_map.floor_plan_is_current(floor_plan)
+        )
+
     try:
         scene = await _async_history_scene(hass, slam_map, floor_plan)
+        if not still_current():
+            return None
+        digest = await hass.async_add_executor_job(sha256, scene)
+        snapshot_id = digest.hexdigest()[:24]
+        snapshot = await history.async_retained_snapshot(
+            snapshot_id, identity.mission_token
+        )
+        created = False
+        if snapshot is None and still_current():
+            created = await history.async_add(
+                scene, revision, mission_token=identity.mission_token, explicit=True
+            )
+            snapshot = await history.async_retained_snapshot(
+                snapshot_id, identity.mission_token
+            )
     except DecodeError:
         return None
-    if (
-        revision != slam_map.revision
-        or identity != slam_map.mission_identity
-        or not slam_map.map_complete
-        or not slam_map.floor_plan_is_current(floor_plan)
-    ):
-        return None
-    snapshot_id = sha256(scene).hexdigest()[:24]
-    existing = next(
-        (
-            snapshot
-            for snapshot in history.catalog()
-            if snapshot.snapshot_id == snapshot_id
-            and snapshot.mission_token == identity.mission_token
-            and snapshot.retention != "trash"
-        ),
-        None,
-    )
-    if existing is not None:
-        return existing, False
-    added = await history.async_add(
-        scene,
-        revision,
-        mission_token=identity.mission_token,
-        explicit=True,
-    )
-    # Another request may have committed this same scene while encoding.
-    persisted = next(
-        (
-            snapshot
-            for snapshot in history.catalog()
-            if snapshot.snapshot_id == snapshot_id
-            and snapshot.mission_token == identity.mission_token
-            and snapshot.retention != "trash"
-        ),
-        None,
-    )
-    return (persisted, added) if persisted is not None else None
+    return (snapshot, created) if snapshot is not None and still_current() else None

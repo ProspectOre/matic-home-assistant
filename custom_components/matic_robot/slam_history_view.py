@@ -79,9 +79,16 @@ class MaticSlamHistoryCurrentView(HomeAssistantView):
                 status=HTTPStatus.CONFLICT,
                 headers=PRIVATE_NO_STORE_HEADERS,
             )
-        captured = await async_capture_current_slam_history(
-            hass, runtime.slam_map, runtime.slam_history, floor_plan
-        )
+        try:
+            captured = await async_capture_current_slam_history(
+                hass, runtime.slam_map, runtime.slam_history, floor_plan
+            )
+        except OSError:
+            return web.json_response(
+                {"error": "current-map-capture-failed"},
+                status=HTTPStatus.SERVICE_UNAVAILABLE,
+                headers=PRIVATE_NO_STORE_HEADERS,
+            )
         if captured is None:
             status = (
                 HTTPStatus.INSUFFICIENT_STORAGE

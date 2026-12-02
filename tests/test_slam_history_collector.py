@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from google.protobuf.message import DecodeError
 
 from custom_components.matic_robot import slam_history_collector as history_collector
 from custom_components.matic_robot.client.models import FloorPlan
@@ -49,6 +50,65 @@ async def test_explicit_capture_persists_stable_scene_and_deduplicates(hass) -> 
     assert len(history.catalog()) == 1
 
 
+async def test_overlapping_captures_only_return_durable_records(hass) -> None:
+    identity = _identity()
+    floor = _floor_plan()
+    slam_map = SimpleNamespace(
+        revision=4,
+        map_complete=True,
+        mission_identity=identity,
+        floor_plan_is_current=MagicMock(return_value=True),
+    )
+    history = SlamHistoryStore(hass, "overlapping-captures")
+    await history.async_load()
+    saving, finish_save, second_lookup = (
+        asyncio.Event(),
+        asyncio.Event(),
+        asyncio.Event(),
+    )
+    first_write = True
+
+    async def save(_):
+        nonlocal first_write
+        if first_write:
+            first_write = False
+            saving.set()
+            await finish_save.wait()
+            raise OSError("disk write failed")
+
+    async def capture():
+        return await async_capture_current_slam_history(hass, slam_map, history, floor)
+
+    original_lookup = history.async_retained_snapshot
+
+    async def lookup(*args):
+        if saving.is_set():
+            second_lookup.set()
+        return await original_lookup(*args)
+
+    with (
+        patch.object(
+            history_collector, "_async_history_scene", AsyncMock(return_value=_scene())
+        ),
+        patch.object(history._store, "async_save", save),
+        patch.object(history, "async_retained_snapshot", lookup),
+    ):
+        first = asyncio.create_task(capture())
+        await saving.wait()
+        second = asyncio.create_task(capture())
+        try:
+            await asyncio.wait_for(second_lookup.wait(), timeout=5)
+            assert not second.done()
+        finally:
+            finish_save.set()
+        with pytest.raises(OSError, match="disk write failed"):
+            await first
+        result = await second
+        assert result is not None and result[1]
+        assert history.catalog() == (result[0],)
+    await history.async_shutdown()
+
+
 async def test_explicit_capture_rejects_map_that_changes_during_encoding(hass) -> None:
     identity = _identity()
     slam_map = SimpleNamespace(
@@ -74,6 +134,28 @@ async def test_explicit_capture_rejects_map_that_changes_during_encoding(hass) -
         )
     assert result is None
     assert history.catalog() == ()
+
+
+@pytest.mark.parametrize("reason", ["incomplete", "missing-identity", "decode-error"])
+async def test_capture_refuses_missing_or_unreadable_current_map(hass, reason) -> None:
+    slam_map = SimpleNamespace(
+        revision=4,
+        mission_identity=None if reason == "missing-identity" else _identity(),
+        map_complete=reason != "incomplete",
+        floor_plan_is_current=MagicMock(return_value=True),
+    )
+    history = SlamHistoryStore(hass, "unavailable-current-capture")
+    await history.async_load()
+    with patch.object(
+        history_collector, "_async_history_scene", AsyncMock(side_effect=DecodeError)
+    ) as encode:
+        captured = await async_capture_current_slam_history(
+            hass, slam_map, history, _floor_plan()
+        )
+    assert captured is None
+    assert history.catalog() == ()
+    assert encode.await_count == int(reason == "decode-error")
+    await history.async_shutdown()
 
 
 def _decoded(*entries) -> AsyncMock:
