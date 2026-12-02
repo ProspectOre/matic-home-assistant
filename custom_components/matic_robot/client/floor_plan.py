@@ -440,6 +440,15 @@ def robot_location_source(
     return "current_area" if room is not None else "unavailable"
 
 
+def unique_room_by_name(floor: FloorPlan, name: str | None) -> Room | None:
+    """Resolve a reported room only when one room on the floor matches."""
+    key = room_name_key(name)
+    if key is None:
+        return None
+    matches = [room for room in floor.rooms if room_name_key(room.name) == key]
+    return matches[0] if len(matches) == 1 else None
+
+
 def room_name_key(value: str | None) -> str | None:
     """Normalize the article and spacing used by the firmware's area phrase."""
     if value is None:

@@ -30,7 +30,7 @@ from .exceptions import (
     ProtocolError,
     TransportError,
 )
-from .floor_plan import decode_floor_plans, decode_pose, room_name_key
+from .floor_plan import decode_floor_plans, decode_pose, unique_room_by_name
 from .hermes_collections import HermesCollections
 from .hermes_connection import RPC_TIMEOUT, HermesConnection
 from .history import (
@@ -252,13 +252,8 @@ class HermesReads(HermesCollections):
         state = await self.async_get_state()
         if not state.cleaning or state.native_session_activity() is not True:
             return None
-        current_key = room_name_key(state.current_area)
-        current_rooms = [
-            room.protocol_id
-            for room in expected_floor_plan.rooms
-            if current_key is not None and room_name_key(room.name) == current_key
-        ]
-        if len(current_rooms) != 1:
+        current = unique_room_by_name(expected_floor_plan, state.current_area)
+        if current is None:
             return None
         payload = await self.async_get_property("coverage_plan")
         try:
@@ -275,7 +270,7 @@ class HermesReads(HermesCollections):
             ):
                 return None
             snapshot = decode_queue_snapshot(
-                payload, current_region_id=current_rooms[0]
+                payload, current_region_id=current.protocol_id
             )
         except DecodeError:
             return None

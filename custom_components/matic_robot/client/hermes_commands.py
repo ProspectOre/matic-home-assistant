@@ -62,7 +62,7 @@ from .exceptions import (
     SinkLocationUnavailableError,
     TransportError,
 )
-from .floor_plan import room_name_key
+from .floor_plan import room_name_key, unique_room_by_name
 from .hermes_reads import HermesReads
 from .mixed_bootstrap import MixedCoverageBootstrap
 from .models import FloorPlan, Room
@@ -260,13 +260,8 @@ class HermesCommands(HermesReads):
         except DecodeError as err:
             raise MaticError("Native task identity cannot be read") from err
         state = await self.async_get_state()
-        area = room_name_key(state.current_area)
-        current = [
-            candidate.protocol_id
-            for candidate in floor_plan.rooms
-            if area is not None and room_name_key(candidate.name) == area
-        ]
-        if len(current) != 1:
+        current = unique_room_by_name(floor_plan, state.current_area)
+        if current is None:
             raise QueueChangeError("current_room_unknown")
         try:
             plan = coverage_plan_goals(await self.async_get_property("coverage_plan"))
@@ -275,8 +270,8 @@ class HermesCommands(HermesReads):
         goals = requeue_coverage_goals(
             [CoverageUpdateGoal(goal.round_id, *goal.signature) for goal in plan],
             action=action,
-            current_region=current[0],
-            target_region=current[0] if room is None else room.protocol_id,
+            current_region=current.protocol_id,
+            target_region=current.protocol_id if room is None else room.protocol_id,
             cleaning_mode=cleaning_mode,
             coverage_setting=coverage_setting,
         )
@@ -286,7 +281,7 @@ class HermesCommands(HermesReads):
             session_id=session_id,
             goals=goals,
         )
-        start = queue_start_index(plan, current[0])
+        start = queue_start_index(plan, current.protocol_id)
         sent = {goal.round_id for goal in goals}
         dropped = {goal.round_id for goal in plan[start:]} - sent
         expected_order = queue_region_order(goals)

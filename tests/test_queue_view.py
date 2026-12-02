@@ -94,6 +94,22 @@ def test_executor_fallback_does_not_guess_when_current_room_is_not_in_plan():
     )
 
 
+@pytest.mark.parametrize(
+    ("mode", "coverage"), [("unknown", "quick"), ("mop", "unknown")]
+)
+def test_queue_omits_a_checkpoint_with_unrecognized_settings(mode, coverage):
+    run = SimpleNamespace(
+        live_checkpoint=SimpleNamespace(
+            cleaning_rooms=lambda: [CleaningRoom("room_1", "Room A", mode, coverage)],
+            completed_room_ids=frozenset(),
+            settled_room_ids=frozenset(),
+        )
+    )
+    assert not _managed_rows(
+        run, {"room_1": _room(CURRENT, "Room A", "room_1")}, "room_1"
+    )
+
+
 def _active_runtime(*, run_id=None, queue=None):
     floor = SimpleNamespace(rooms=[_room(CURRENT, "Room A", "room_1")])
     operational = SimpleNamespace(
@@ -101,7 +117,9 @@ def _active_runtime(*, run_id=None, queue=None):
         current_area="Room A",
         native_session_activity=lambda: True,
     )
-    run = None if run_id is None else SimpleNamespace(run_id=run_id)
+    run = (
+        None if run_id is None else SimpleNamespace(run_id=run_id, live_checkpoint=None)
+    )
     history = SimpleNamespace(running_run=lambda _serial: run)
     runtime = SimpleNamespace(
         session=SimpleNamespace(
@@ -222,27 +240,28 @@ async def test_queue_route_withholds_non_native_or_inactive_cleaning(
     runtime.client.async_get_active_queue.assert_not_awaited()
 
 
-@pytest.mark.parametrize("error", (TimeoutError("late"),))
-async def test_queue_route_uses_executor_checkpoint_when_robot_read_fails(
-    monkeypatch, error
-):
+async def test_queue_fallback_uses_the_checkpoint_after_the_robot_read(monkeypatch):
     runtime, history = _active_runtime(run_id="run-1")
     current = runtime.session.floor.value.rooms[0]
-    next_room = _room(NEXT, "Room B", "room_2")
-    runtime.session.floor.value.rooms = [current, next_room]
-    runtime.client.async_get_active_queue.side_effect = error
+    runtime.session.floor.value.rooms = [current, _room(NEXT, "Room B", "room_2")]
     run = SimpleNamespace(
         run_id="run-1",
         live_checkpoint=SimpleNamespace(
             cleaning_rooms=lambda: [
                 CleaningRoom("room_1", "Room A", "vacuum", "standard"),
+                CleaningRoom("settled", "Room C", "vacuum", "quick"),
                 CleaningRoom("room_2", "Room B", "mop", "quick"),
             ],
             completed_room_ids=frozenset(),
-            settled_room_ids=frozenset(),
+            settled_room_ids=frozenset({"settled"}),
         ),
     )
-    history.running_run = lambda _serial: run
+
+    async def timeout_after_checkpoint_changes(_floor):
+        history.running_run = lambda _serial: run
+        raise TimeoutError("late")
+
+    runtime.client.async_get_active_queue.side_effect = timeout_after_checkpoint_changes
     monkeypatch.setattr(
         "custom_components.matic_robot.queue_view.runtime_for_entry",
         lambda *_: runtime,

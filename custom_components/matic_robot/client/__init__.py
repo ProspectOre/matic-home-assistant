@@ -52,6 +52,7 @@ from .floor_plan import (
     resolve_robot_map_position,
     robot_location_source,
     room_name_key,
+    unique_room_by_name,
 )
 from .mission import decode_mission_client_state
 from .models import (
@@ -183,6 +184,7 @@ __all__ = [
     "room_at",
     "room_name_key",
     "token_request",
+    "unique_room_by_name",
     "uuid_string",
     "validate_certificate",
     "wire_shape",
