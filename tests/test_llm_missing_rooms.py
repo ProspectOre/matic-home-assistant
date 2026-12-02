@@ -9,7 +9,7 @@ from custom_components.matic_robot.llm_plan import (
     MaticGetPlanReadinessTool,
     MaticGetPlanTool,
 )
-from tests.test_llm import _context, _entry, _hass
+from tests.llm_support import _context, _entry, _hass
 
 SKIPPED = [{"room_id": "room-hall", "name": "Hall", "match_room_id": None}]
 

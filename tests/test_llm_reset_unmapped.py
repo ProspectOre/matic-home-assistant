@@ -6,7 +6,7 @@ import pytest
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.matic_robot.llm_control import MaticResetScheduleTool
-from tests.test_llm import _control_hass, _run
+from tests.llm_support import _control_hass, _run
 
 
 async def test_room_reset_without_a_floor_plan_names_the_room_unknown() -> None:

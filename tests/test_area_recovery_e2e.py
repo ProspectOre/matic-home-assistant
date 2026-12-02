@@ -47,13 +47,13 @@ from tests.test_area_frame_witnesses import (
     _locally_refined,
     _witness_plan,
 )
-from tests.test_llm import (
+from tests.llm_support import (
     _context as _llm_context,
 )
-from tests.test_llm import (
+from tests.llm_support import (
     _entry as _llm_entry,
 )
-from tests.test_llm import (
+from tests.llm_support import (
     _hass as _llm_hass,
 )
 from tests.test_slam_scene import _entry, _hass, _json_request, _request, _runtime

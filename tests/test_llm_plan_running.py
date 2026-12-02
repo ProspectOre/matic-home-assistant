@@ -8,7 +8,7 @@ import pytest
 from homeassistant.helpers import llm
 
 from custom_components.matic_robot.llm_plan import MaticGetPlanTool
-from tests.test_llm import _context, _hass
+from tests.llm_support import _context, _hass
 from tests.test_llm_missing_rooms import _plan_entry, _preview
 
 

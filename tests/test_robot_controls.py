@@ -23,6 +23,7 @@ from custom_components.matic_robot.robot_controls import (
     RobotControls,
     ensure_current_room_allows_photo,
 )
+from tests.llm_support import _control_hass, _run
 from tests.service_fakes import (
     reachable_entry,
     registered_handler,
@@ -31,7 +32,6 @@ from tests.service_fakes import (
 )
 from tests.session_fakes import FakeRobot, set_operational
 from tests.test_entities import _entry
-from tests.test_llm import _control_hass, _run
 from tests.test_photo_tours import (
     DOCKED,
     _hass,
