@@ -1043,11 +1043,8 @@ export class EffectController {
       }
       // Clean every floor room through Rooms' preflight if Home remains open.
       case "clean-everything": {
-        const { generation, workflow } = this.#store.value;
-        const rooms = (await this.loadPlans({ force: true, inPlace: true }))?.rooms.map(({ roomId }) => roomId);
-        const preview = rooms?.length ? await this.#loadRoomPreview() : null;
-        const state = this.#store.value;
-        if (rooms && state.generation === generation && state.workflow === workflow) await preview?.clean(rooms);
+        const { cleanEverything } = await import("./room-preview-controller");
+        await cleanEverything(this.#store, () => this.loadPlans({ force: true, inPlace: true }), () => this.#loadRoomPreview());
         return;
       }
       case "go-to-room": {

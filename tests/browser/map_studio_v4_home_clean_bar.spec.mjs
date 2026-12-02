@@ -107,7 +107,7 @@ test("Home lazily loads its cleaning-history recovery action", async ({ page }) 
 async function loadEffectHarness(page) {
   const bundle = await build({
     stdin: {
-      contents: 'export { EffectController } from "./frontend/map-studio-v4/effects"; export { WorkspaceStore } from "./frontend/map-studio-v4/state"; export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";',
+      contents: 'export { EffectController } from "./frontend/map-studio-v4/effects"; export { WorkspaceStore } from "./frontend/map-studio-v4/state"; export { toggleRoom } from "./frontend/map-studio-v4/room-selection"; export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";',
       resolveDir: process.cwd(),
     },
     bundle: true, format: "esm", write: false,
@@ -152,6 +152,75 @@ const runCleanEverything = (page, { blocker = null, plansReady = false, defaults
   } finally { effects.dispose(); }
 }, { blocker, plansReady, defaults });
 
+const startPendingCleanEverything = (page, stage = "preview") => page.evaluate(async (stage) => {
+  const { EffectController, WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
+  const ready = createGalleryState("ready");
+  const initial = { ...ready, workflow: "none", homePins: { status: "ready", pins: [] } };
+  const store = new WorkspaceStore(initial);
+  let resolvePreview;
+  let markPreviewStarted;
+  let resolvePlans;
+  let markPlansStarted;
+  const previewStarted = new Promise((resolve) => { markPreviewStarted = resolve; });
+  const plansStarted = new Promise((resolve) => { markPlansStarted = resolve; });
+  const pendingPreview = new Promise((resolve) => { resolvePreview = resolve; });
+  const pendingPlans = new Promise((resolve) => { resolvePlans = resolve; });
+  const calls = [];
+  let previewSignal;
+  const effects = new EffectController(store, {
+    catalog: async () => [initial.resources.entry],
+    history: async () => initial.resources.history.value,
+    scene: async () => { throw new DOMException("Aborted", "AbortError"); },
+    pose: async () => { throw new DOMException("Aborted", "AbortError"); },
+    plans: async () => {
+      if (stage === "plans") {
+        markPlansStarted();
+        await pendingPlans;
+      }
+      return initial.resources.plans.value;
+    },
+    previewRoomSequence: async (_entityId, _rooms, _override, signal) => {
+      previewSignal = signal;
+      markPreviewStarted();
+      return pendingPreview;
+    },
+    service: async (domain, service, data) => { calls.push({ domain, service, data }); },
+    dispose() {},
+  });
+  effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+  await effects.refreshCatalog(true);
+  const done = effects.executeAction("clean-everything");
+  if (stage === "plans") await plansStarted;
+  else await previewStarted;
+  window.__pendingCleanEverything = {
+    store, effects, done, calls, signal: () => previewSignal,
+    resolvePlans: () => resolvePlans(),
+    resolvePreview: () => resolvePreview({
+      entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
+      rooms: initial.resources.plans.value.rooms.map((room) => ({ roomId: room.roomId, name: room.name, cleaningMode: "vacuum_and_mop", coverageSetting: "standard", cadenceReasons: [] })),
+      blocker: null,
+    }),
+  };
+  return true;
+}, stage);
+
+test("Select all lets a household leave out one room before starting a clean @mobile", async ({ page }) => {
+  const gallery = await stage(page, { width: 320, height: 740 });
+  await bar(gallery).getByRole("button", { name: "Choose rooms" }).click();
+  const boxes = gallery.getByRole("list", { name: "Rooms to clean" }).getByRole("checkbox");
+  await expect(boxes.first()).toBeVisible();
+  const count = await boxes.count();
+  expect(count).toBeGreaterThan(2);
+  const selectAll = gallery.getByRole("button", { name: "Select all", exact: true });
+  await selectAll.click();
+  await expect(boxes.and(gallery.getByRole("checkbox", { checked: true }))).toHaveCount(count);
+  await boxes.first().uncheck();
+  await expect(boxes.and(gallery.getByRole("checkbox", { checked: true }))).toHaveCount(count - 1);
+  await expect(selectAll).toBeVisible();
+  await expect(gallery.getByRole("button", { name: "Clear", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.__actions)).not.toContain("clean-rooms");
+});
+
 test("Clean everything previews then cleans every room on the floor once", async ({ page }) => {
   await loadEffectHarness(page);
   for (const plansReady of [false, true]) {
@@ -168,10 +237,44 @@ test("Clean everything previews then cleans every room on the floor once", async
   }
 });
 
+test("a pending Home clean stays retired after leaving and returning Home", async ({ page }) => {
+  await loadEffectHarness(page);
+  await startPendingCleanEverything(page);
+  const transitions = await page.evaluate(() => {
+    const { store, resolvePreview } = window.__pendingCleanEverything;
+    const visited = [];
+    store.subscribe((state) => visited.push(state.workflow));
+    store.dispatch({ type: "open-workflow", workflow: "rooms" });
+    store.dispatch({ type: "open-workflow", workflow: "none" });
+    resolvePreview();
+    return visited;
+  });
+  await page.evaluate(() => window.__pendingCleanEverything.done);
+  const calls = await page.evaluate(() => window.__pendingCleanEverything.calls);
+  expect(transitions.slice(-3)).toEqual(["none", "rooms", "none"]);
+  expect(calls).toEqual([]);
+  expect(await page.evaluate(() => window.__pendingCleanEverything.signal().aborted)).toBe(true);
+});
+
+test("leaving Home during the room catalog read retires its pending clean", async ({ page }) => {
+  await loadEffectHarness(page);
+  await startPendingCleanEverything(page, "plans");
+  const result = await page.evaluate(async () => {
+    const { store, resolvePlans, done } = window.__pendingCleanEverything;
+    store.dispatch({ type: "open-workflow", workflow: "rooms" });
+    store.dispatch({ type: "open-workflow", workflow: "none" });
+    resolvePlans();
+    await done;
+    return window.__pendingCleanEverything.calls;
+  });
+  expect(result).toEqual([]);
+  expect(await page.evaluate(() => window.__pendingCleanEverything.signal())).toBeUndefined();
+});
+
 test("a fresh composer takes the robot defaults and a reopened selection keeps its edits", async ({ page }) => {
   await loadEffectHarness(page);
   const settings = await page.evaluate(async () => {
-    const { WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
+    const { WorkspaceStore, createGalleryState, toggleRoom } = await import("/clean-bar-test.js");
     const ready = createGalleryState("ready");
     const plans = ready.resources.plans;
     const defaults = { cleaningMode: "mop", coverageSetting: "heavy_duty" };
@@ -180,7 +283,7 @@ test("a fresh composer takes the robot defaults and a reopened selection keeps i
     const read = () => [store.value.selection.cleaningMode, store.value.selection.coverageSetting];
     store.dispatch({ type: "open-workflow", workflow: "rooms" });
     const initial = read();
-    store.dispatch({ type: "toggle-room", roomId: plans.value.rooms[0].roomId });
+    toggleRoom(store, plans.value.rooms[0].roomId);
     store.dispatch({ type: "set-clean-settings", cleaningMode: "vacuum", coverageSetting: "quick" });
     store.dispatch({ type: "open-workflow", workflow: "none" });
     store.dispatch({ type: "open-workflow", workflow: "rooms" });

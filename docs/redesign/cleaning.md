@@ -23,7 +23,7 @@ battery"), which opens its run in Activity. Both are **panel** reads.
 
 ## Choosing rooms
 
-Tap rooms on the map or in the list; both toggle the same rooms. A chip at
+Tap rooms on the map or in the list. Select all keeps the rooms already chosen in order and appends the other rooms on this floor. Remove individual rooms before starting the clean. A chip at
 the top of the map says "Choosing rooms · Done", so the changed meaning of a
 tap is visible. The sheet shows the composer:
 

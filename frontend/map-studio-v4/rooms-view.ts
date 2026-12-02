@@ -110,9 +110,9 @@ export class MaticRoomsViewV4 extends LitElement {
   static override styles = [tokens, base, controls, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.list-header { display: flex; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
+.list-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
 .list-header h3 { flex: 1; margin: 0; }
-@media (any-pointer: coarse) { .clear { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
+@media (any-pointer: coarse) { .selection-action { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
 /* The overflow: one menu under its button (plan-heading.ts). */
 .more { position: relative; }
 .menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 12rem; padding: var(--ms-space-1); }
@@ -504,6 +504,13 @@ export class MaticRoomsViewV4 extends LitElement {
     `;
   }
 
+  #selectionAction(type: "clear-selection" | "select-all-rooms", locked: boolean, held: string | null) {
+    return html`<button class="ms-btn ms-btn--sm ms-btn--secondary selection-action" type="button"
+      aria-disabled=${locked ? "true" : nothing} aria-describedby=${this.#describe(held)}
+      @click=${() => { if (!locked) this.#intent({ type }); }}
+    >${type === "select-all-rooms" ? this.#t("v4_select_all_rooms", "Select all") : this.#t("v4_clear", "Clear")}</button>`;
+  }
+
   protected override render() {
     const t = this.#t;
     const state = this.state;
@@ -515,6 +522,7 @@ export class MaticRoomsViewV4 extends LitElement {
     const held = locked ? (busy ? "rooms-description" : "rooms-held") : null;
     const count = state.selection.roomIds.length;
     const atLimit = count >= MAX_ROOM_SEQUENCE_SIZE;
+    const canAddAll = rooms.length <= MAX_ROOM_SEQUENCE_SIZE && rooms.some(({ roomId }) => !state.selection.roomIds.includes(roomId));
     const admitted = admittedManualRoomPreview(state)?.preview ?? null;
     const preview = admitted ? admitted.rooms.map((room) => ({ ...room, name: roomName(state, room.roomId) ?? room.name })) : null;
     const previewRoom = (roomId: string): NextRunPreviewRoom | null => preview?.find((room) => room.roomId === roomId) ?? null;
@@ -534,16 +542,9 @@ export class MaticRoomsViewV4 extends LitElement {
         ${empty ? nothing : html`
           <div class="list-header">
             <h3 class="ms-section-heading">${count ? roomsAndAreas(t, state.locale, count, 0) : t("v4_rooms_to_clean", "Rooms to clean")}</h3>
-            ${count ? html`
-              <button
-                class="ms-btn ms-btn--sm ms-btn--secondary clear"
-                type="button"
-                aria-disabled=${locked ? "true" : nothing}
-                aria-describedby=${this.#describe(held)}
-                @click=${() => { if (!locked) this.#intent({ type: "clear-selection" }); }}
-              >${t("v4_clear", "Clear")}</button>
-              ${this.#more()}
-            ` : nothing}
+            ${canAddAll || count ? this.#selectionAction(canAddAll ? "select-all-rooms" : "clear-selection", locked, held) : nothing}
+            ${canAddAll && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
+            ${count ? this.#more() : nothing}
           </div>
           ${atLimit ? html`<p class="ms-meta" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
           ${this.#settingsRow(state)}

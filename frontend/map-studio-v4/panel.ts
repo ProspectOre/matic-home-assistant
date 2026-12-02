@@ -74,6 +74,8 @@ class MaticMapPanelV4 extends LitElement {
 
   readonly #adapter = new HassAdapter();
   readonly #store = new WorkspaceStore(this._workspace);
+  #roomSelection: typeof import("./room-selection") | null = null;
+  #roomSelectionLoad?: Promise<typeof import("./room-selection")>;
   #projection: HassProjection | null = null;
   #unsubscribe: (() => void) | null = null;
   #backend: MaticBackend | null = null;
@@ -327,7 +329,21 @@ class MaticMapPanelV4 extends LitElement {
       return;
     }
     if (intent.type === "open-workflow" && intent.workflow !== "none") {
-      void this.#effects?.openWorkflow(intent.workflow);
+      if (intent.workflow === "rooms") {
+        void this.#loadRoomSelection().then(() => this.#effects?.openWorkflow(intent.workflow));
+      } else {
+        void this.#effects?.openWorkflow(intent.workflow);
+      }
+      return;
+    }
+    if (intent.type === "toggle-room" && this.#store.value.workflow === "rooms") {
+      if (this.#roomSelection) this.#roomSelection.toggleRoom(this.#store, intent.roomId);
+      else void this.#loadRoomSelection().then(({ toggleRoom }) => toggleRoom(this.#store, intent.roomId));
+      return;
+    }
+    if (intent.type === "select-all-rooms") {
+      if (this.#roomSelection) this.#roomSelection.selectAllRooms(this.#store);
+      else void this.#loadRoomSelection().then(({ selectAllRooms }) => selectAllRooms(this.#store));
       return;
     }
     if (intent.type === "clean-inspected-room" || intent.type === "go-to-inspected-room") {
@@ -431,6 +447,13 @@ class MaticMapPanelV4 extends LitElement {
     }
     this.#store.dispatch(intent);
   };
+
+  #loadRoomSelection(): Promise<typeof import("./room-selection")> {
+    return this.#roomSelectionLoad ??= import("./room-selection").then((module) => {
+      this.#roomSelection = module;
+      return module;
+    });
+  }
 
   #action(event: CustomEvent<WorkspaceAction>): void {
     event.stopPropagation();
