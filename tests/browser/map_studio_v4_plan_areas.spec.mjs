@@ -497,6 +497,30 @@ test.describe("custom area plan saves", () => {
       : { area: entry.area_id, cleaning_mode: entry.cleaning_mode, coverage_setting: entry.coverage_setting }));
   });
 
+  test("pausing a per-entry plan leaves each entry's Smart Stop policy to the server", async ({ page }) => {
+    await loadPlanEffects(page);
+    const result = await page.evaluate(async () => {
+      const run = await window.planEffects("plan-run-areas");
+      const catalog = run.store.value.resources.plans.value;
+      run.plans = async () => ({ ...catalog, plans: catalog.plans.map((plan) => ({
+        ...plan, finishCurrentRoom: undefined,
+      })) });
+      await run.effects.setPlanEnabled(false);
+      run.effects.dispose();
+      return run.calls;
+    });
+    expect(result).toHaveLength(1);
+    const [[service, data]] = result;
+    expect(service).toBe("save_plan");
+    expect(data.enabled).toBe(false);
+    expect(data).not.toHaveProperty("finish_current_room");
+    expect(data).not.toHaveProperty("finish_current_room_threshold");
+    for (const entry of data.rooms) {
+      expect(entry).not.toHaveProperty("smart_stop");
+      expect(entry).not.toHaveProperty("smart_stop_threshold");
+    }
+  });
+
   test("Save is held while an area in a changed plan needs attention", async ({ page }) => {
     await loadPlanEffects(page);
     const result = await page.evaluate(async () => {

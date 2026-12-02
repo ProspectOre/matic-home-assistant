@@ -8,11 +8,11 @@ Open **Matic Map** in the Home Assistant sidebar to plan, clean and browse maps.
 
 Open the **Plans** tab, then choose **Create a plan**. A plan saves
 its rooms and custom areas in order, each with a cleaning mode and vacuum
-coverage; its **Cleaning order** (**Smart Order** or **Saved order**); and,
-under **When a run ends**, **Return to the dock when finished**. Smart Stop is
-set separately on each room or area in the plan editor; it is off by default.
-New plan rooms use the robot's **Default cleaning mode** and **Default vacuum
-coverage**. A saved entry that omits either setting also uses that robot default.
+coverage and their own **Smart Stop** settings. The plan sets **Cleaning
+order** (**Smart Order** or **Saved order**) and **Return to the dock when
+finished**. Smart Stop is off by default for each room or area. New plan rooms
+use the robot's **Default cleaning mode** and **Default vacuum coverage**. A
+saved entry that omits either setting also uses that robot default.
 
 <a id="run-and-edit"></a>
 The **Run** view previews the next run: its order, each room's settings and any
@@ -74,17 +74,17 @@ every room is held and the plan has no custom areas, the run does not start.
 
 ### Stopping a plan
 
-Stop ends cleaning and returns the robot to the dock. With **Smart Stop** on,
-that room uses its own progress threshold (50% by default):
+Stop uses the Smart Stop setting for the current room or custom area in this
+plan:
 
-- Smart Stop off: stop and dock now, leaving run progress unchanged.
-- Smart Stop on: finish the room when its estimated completion is unknown or
-  at or above the threshold, then dock without starting another. The plan takes
-  waiting rooms out of the robot's own queue, so it ends the clean itself after
-  the room it is in.
-- A custom area with Smart Stop on always finishes first. Its progress
-  threshold does not apply.
+- **Off** sends the robot to the dock immediately, without checking progress.
+- **On for a room** finishes the room before docking when its estimated
+  progress is unknown or reaches its threshold (50% by default). Below that
+  percent the robot docks immediately. Choose **0%** to always finish.
+- **On for a custom area** finishes that area before docking.
 
+The robot starts no further rooms, and an immediate stop leaves run progress
+unchanged. Changes to these settings apply to future runs.
 While a room finishes, **Stop now & dock** stops right away. Progress is a time
 estimate from earlier cleans with the same settings, not measured floor area.
 Pause and resume keep the plan; a separate clean, Stop or Dock replaces it.

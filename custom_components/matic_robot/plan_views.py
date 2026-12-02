@@ -176,11 +176,27 @@ def _occupancy_holds(
 
 def _preview_steps(
     preview_entries: list[dict[str, Any]],
+    plan: Mapping[str, object],
 ) -> list[PreviewRoomStep | PreviewAreaStep]:
     """Project a preview's entries as its ordered steps."""
+    raw_rooms = plan.get("rooms")
+    room_settings = {
+        str(room["room_id"]): room
+        for room in (raw_rooms if isinstance(raw_rooms, list) else [])
+        if isinstance(room, Mapping) and room.get("room_id")
+    }
+    raw_entries = plan.get("entries")
+    area_settings = {
+        str(entry["area_id"]): entry
+        for entry in (raw_entries if isinstance(raw_entries, list) else [])
+        if isinstance(entry, Mapping)
+        and entry.get("kind") == "area"
+        and entry.get("area_id")
+    }
     steps: list[PreviewRoomStep | PreviewAreaStep] = []
     for entry in preview_entries:
         if entry["kind"] == "area":
+            setting = area_settings.get(str(entry["area_id"]), {})
             steps.append(
                 {
                     "kind": "area",
@@ -188,18 +204,29 @@ def _preview_steps(
                     "name": str(entry["name"]),
                     "cleaning_mode": str(entry["cleaning_mode"]),
                     "coverage_setting": str(entry["coverage_setting"]),
+                    "smart_stop": setting.get("smart_stop") is True,
                     # Areas earn no cadence: they run every time.
                     "cadence_reasons": [],
                 }
             )
             continue
         due = entry.get("cadence", {})
+        setting = room_settings.get(str(entry["room_id"]), {})
+        threshold = setting.get("smart_stop_threshold", 50)
+        if (
+            not isinstance(threshold, int)
+            or isinstance(threshold, bool)
+            or not 0 <= threshold <= 100
+        ):
+            threshold = 50
         room: PreviewRoomStep = {
             "kind": "room",
             "room_id": str(entry["room_id"]),
             "name": str(entry["name"]),
             "cleaning_mode": str(entry["cleaning_mode"]),
             "coverage_setting": str(entry["coverage_setting"]),
+            "smart_stop": setting.get("smart_stop") is True,
+            "smart_stop_threshold": threshold,
             "cadence_reasons": [
                 reason
                 for reason in ("mop_due", "coverage_due")
@@ -265,7 +292,7 @@ def _next_run_preview(
             return {**_blocked("daily_limit_reached"), **_held_out(preview)}
         if not preview_entries:
             raise EmptyPlanError("plan has no rooms")
-        steps = _preview_steps(preview_entries)
+        steps = _preview_steps(preview_entries, plan)
         boundaries = leg_boundaries(preview_legs(preview_entries))
     except PlanRoomsHeldError:
         return {
@@ -371,6 +398,8 @@ def _plan_rooms(floor: _Floor, plan_id: str, raw_rooms: list[object]) -> list[Pl
             "room_id": room_id,
             "cleaning_mode": cleaning_mode,
             "coverage_setting": coverage_setting,
+            "smart_stop": room.get("smart_stop") is True,
+            "smart_stop_threshold": int(room.get("smart_stop_threshold", 50)),
         }
         daily_limit = _daily_limit(floor, room_id)
         if daily_limit is not None:
@@ -432,10 +461,12 @@ def _plan_entries(
 ) -> list[PlanRoomEntry | PlanAreaEntry]:
     """List a plan's entries, naming each area for the editor."""
     try:
-        entries = plan_entries(plan)
+        entries = plan_entries(plan, include_smart_stop=True)
     except ValueError:
         # The preview names the problem; list the rooms that remain.
-        entries = plan_entries({"rooms": plan.get("rooms", [])})
+        entries = plan_entries(
+            {"rooms": plan.get("rooms", [])}, include_smart_stop=True
+        )
     # Stored area entries carry only an ID.
     return [
         {
@@ -444,6 +475,7 @@ def _plan_entries(
             "cleaning_mode": entry["cleaning_mode"],
             "coverage_setting": entry["coverage_setting"],
             "name": _area_name(floor, entry["area_id"]),
+            "smart_stop": entry.get("smart_stop") is True,
         }
         if entry["kind"] == "area"
         else {"kind": "room", "room_id": entry["room_id"]}
@@ -470,10 +502,6 @@ def _saved_plan(
         "room_order": [str(room_id) for room_id in plan.get("room_order", [])],
         "entries": entries,
         "return_to_base": bool(plan_setting(plan, "return_to_base")),
-        "finish_current_room": bool(plan_setting(plan, "finish_current_room")),
-        "finish_current_room_threshold": int(
-            plan_setting(plan, "finish_current_room_threshold")
-        ),
         "occupancy_aware": plan.get("occupancy_aware") is True,
         "occupancy_sensors": plan_occupancy_sensors(plan),
         "next_run_preview": preview,

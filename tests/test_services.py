@@ -3457,8 +3457,8 @@ async def test_intelligent_exact_preview_stop_and_reset_actions(hass) -> None:
 
     plan = manager.catalog.plan("serial", "upstairs")
     plan_id = plan.pop("id")
-    plan["finish_current_room"] = True
-    plan["finish_current_room_threshold"] = 50
+    plan["rooms"][0]["smart_stop"] = True
+    plan["rooms"][0]["smart_stop_threshold"] = 50
     await manager.catalog.async_save_plan("serial", plan_id, plan, select=False)
     services.async_call.reset_mock()
     stop = ServiceCall(
@@ -4035,6 +4035,8 @@ async def test_save_plan_seeds_rooms_from_robot_defaults(hass) -> None:
             "room_id": room.id,
             "cleaning_mode": "mop",
             "coverage_setting": "heavy_duty",
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
         }
     ]
 
@@ -4224,6 +4226,8 @@ async def test_save_plan_recovers_malformed_persisted_room_container(
             "room_id": "room-kitchen",
             "cleaning_mode": "vacuum_and_mop",
             "coverage_setting": "standard",
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
         }
     ]
     manager.repository.store.async_save.assert_awaited_once()

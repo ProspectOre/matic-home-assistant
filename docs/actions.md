@@ -80,7 +80,8 @@ or area entry, defaults off, and has no plan-wide control. With Smart Stop off,
 the robot stops and docks at once and the run progress is left unchanged. For a
 room with Smart Stop on, it finishes the room when its estimated completion is
 unknown or at least the entry's `smart_stop_threshold` (default 50%). A custom
-area with Smart Stop on always finishes first. While an entry finishes,
+area with Smart Stop on always finishes first. These settings are separate for
+each room or area in the plan. While an entry finishes,
 `stop_now: true` with `expected_run_id` (`run.run_id` on Rooms cleaned by plans)
 acts as **Stop now & dock**. `include_unmanaged: true` also stops a one-time
 clean, or one started in the Matic app, when no plan is running.

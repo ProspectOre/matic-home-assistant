@@ -51,6 +51,7 @@ PLAN_CORE = frozenset(
         "room_identity",
         "room_results",
         "run_machine",
+        "run_stop_policy",
     )
 )
 # Home Assistant loads an entity platform through its async_setup_entry.

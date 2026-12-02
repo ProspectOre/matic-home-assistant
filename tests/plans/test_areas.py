@@ -38,6 +38,7 @@ from custom_components.matic_robot.plan_model import (
     plan_area_fingerprint,
 )
 from custom_components.matic_robot.plans import CleaningPlanManager
+from custom_components.matic_robot.run_stop_policy import ManagedStopPolicy
 from tests import legacy_bindings
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot
@@ -570,8 +571,7 @@ async def test_area_start_publishes_the_area_without_touching_room_records(
         0,
         trigger="user",
         service="run_selected_plan",
-        finish_current_room=True,
-        finish_current_room_threshold=40,
+        stop_policy=ManagedStopPolicy(areas=frozenset({"rug"})),
     )
     await manager.ledger.async_mark_area_started(
         "serial", "away", _AREA, run_id="other"
@@ -588,8 +588,7 @@ async def test_area_start_publishes_the_area_without_touching_room_records(
         "started": active["started"],
         "status": "running",
         "run_id": "run",
-        "finish_current_room": True,
-        "finish_current_room_threshold": 40,
+        "smart_stop_entries": {"rooms": {}, "areas": ["rug"]},
     }
     assert "room_id" not in active
     assert manager.repository.robot("serial")["rotations"] == {}
@@ -623,11 +622,9 @@ async def test_area_start_without_frozen_stop_policy_omits_it(hass) -> None:
     await manager.ledger.async_begin_run(
         "serial", "away", "run", 0, trigger="user", service="run_selected_plan"
     )
-    manager.repository.robot("serial")["last_run"].pop("finish_current_room")
+    manager.repository.robot("serial")["last_run"].pop("smart_stop_entries")
     await manager.ledger.async_mark_area_started("serial", "away", _AREA, run_id="run")
-    assert (
-        "finish_current_room" not in manager.history.snapshot("serial")["active_plan"]
-    )
+    assert "smart_stop_entries" not in manager.history.snapshot("serial")["active_plan"]
 
 
 @pytest.mark.parametrize("recoverable", [False, True])
@@ -673,8 +670,9 @@ async def test_stop_during_an_area_finishes_the_area_or_stops_now(
         0,
         trigger="user",
         service="run_selected_plan",
-        finish_current_room=finish_current_room,
-        finish_current_room_threshold=30,
+        stop_policy=ManagedStopPolicy(
+            areas=frozenset({"rug"}) if finish_current_room else frozenset()
+        ),
     )
     await manager.ledger.async_mark_area_started("serial", "away", _AREA, run_id="run")
     cancel = manager.control.prepare_run("serial")
@@ -687,7 +685,9 @@ async def test_stop_during_an_area_finishes_the_area_or_stops_now(
 
     if finish_current_room:
         # No duration history exists for an area: finish it, then stop.
-        assert decision == PlanStopDecision("after_room", None, 30)
+        assert decision == PlanStopDecision(
+            "after_room", target={"kind": "area", "id": "rug", "name": "Rug"}
+        )
         assert manager.control.finish_room_event("serial").is_set()
         assert not cancel.is_set()
     else:

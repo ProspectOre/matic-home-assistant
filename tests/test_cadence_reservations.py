@@ -14,8 +14,12 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.managed_executor import async_execute_rooms
-from custom_components.matic_robot.plan_model import CleaningRoom, managed_stop_policy
+from custom_components.matic_robot.plan_model import (
+    CleaningRoom,
+    managed_stop_policy,
+)
 from custom_components.matic_robot.restart import async_recover_managed_run
+from custom_components.matic_robot.run_stop_policy import ManagedStopPolicy
 from tests.plans.fakes import interrupted_run, memory_manager, recovery_record
 from tests.session_fakes import robot_port
 
@@ -375,22 +379,16 @@ async def test_saved_plan_stop_edits_apply_to_future_runs_not_active_run(hass) -
         )
         await entered.wait()
         edited_plan = deepcopy(manager.repository.robot("serial")["plans"]["home"])
-        edited_plan["finish_current_room"] = False
-        edited_plan["finish_current_room_threshold"] = 0
+        edited_plan["rooms"][0]["smart_stop"] = False
+        edited_plan["rooms"][0]["smart_stop_threshold"] = 0
         await manager.catalog.async_save_plan("serial", "home", edited_plan)
         release_preflight.set()
         await room_started.wait()
         try:
-            assert (
-                manager.history.snapshot("serial")["active_plan"]["finish_current_room"]
-                is True
-            )
-            assert (
-                manager.history.snapshot("serial")["active_plan"][
-                    "finish_current_room_threshold"
-                ]
-                == 50
-            )
+            policy = manager.repository.active_plan("serial").stop_policy
+            assert policy.for_target(
+                {"kind": "room", "id": room.room_id, "name": room.name}
+            ) == (True, 50)
             assert manager.control.request_stop("serial").behavior == "after_room"
         finally:
             release_room.set()
@@ -407,9 +405,7 @@ async def test_restart_restores_frozen_stop_policy_after_saved_plan_edit(hass) -
     }
     await manager.catalog.async_save_plan("serial", "home", saved_plan)
     manager.cadence.reserve_prepared_run("serial", "home", "run-frozen", [room.room_id])
-    stop_enabled, stop_threshold = manager.cadence.prepared_run_stop_policy(
-        "serial", "run-frozen"
-    )
+    policy = manager.cadence.prepared_run_stop_policy("serial", "run-frozen")
     await manager.ledger.async_begin_run(
         "serial",
         "home",
@@ -417,8 +413,7 @@ async def test_restart_restores_frozen_stop_policy_after_saved_plan_edit(hass) -
         1,
         trigger="user",
         service="run_selected_plan",
-        finish_current_room=stop_enabled,
-        finish_current_room_threshold=stop_threshold,
+        stop_policy=policy,
     )
     checkpoint = {
         "version": 1,
@@ -431,16 +426,15 @@ async def test_restart_restores_frozen_stop_policy_after_saved_plan_edit(hass) -
                 "coverage_setting": room.coverage_setting,
             }
         ],
-        "finish_current_room": stop_enabled,
-        "finish_current_room_threshold": stop_threshold,
+        **policy.stored(),
     }
     await manager.recovery.async_set_recovery_checkpoint(
         "serial", "run-frozen", checkpoint
     )
     await manager.ledger.async_mark_started("serial", "home", room, run_id="run-frozen")
     edited_plan = deepcopy(manager.repository.robot("serial")["plans"]["home"])
-    edited_plan["finish_current_room"] = False
-    edited_plan["finish_current_room_threshold"] = 10
+    edited_plan["rooms"][0]["smart_stop"] = False
+    edited_plan["rooms"][0]["smart_stop_threshold"] = 10
     await manager.catalog.async_save_plan("serial", "home", edited_plan)
 
     stored = deepcopy(manager.repository.data)
@@ -457,8 +451,7 @@ async def test_restart_restores_frozen_stop_policy_after_saved_plan_edit(hass) -
 
     assert decision.behavior == "after_room"
     assert decision.threshold == 70
-    assert recovered.cadence.prepared_runs["serial"].finish_current_room is True
-    assert recovered.cadence.prepared_runs["serial"].finish_current_room_threshold == 70
+    assert recovered.cadence.prepared_run_stop_policy("serial", "run-frozen") == policy
 
 
 async def test_inflight_shared_write_blocks_a_run_in_another_plan(hass) -> None:
@@ -680,7 +673,10 @@ def test_prepared_stop_policy_requires_the_owning_run(hass) -> None:
         manager.cadence.prepared_run_stop_policy("serial", "run-two")
     assert refused.value.translation_key == "run_not_reserved"
 
-    assert manager.cadence.prepared_run_stop_policy("serial", "run-one") == (False, 50)
+    assert (
+        manager.cadence.prepared_run_stop_policy("serial", "run-one")
+        == ManagedStopPolicy()
+    )
 
 
 async def test_request_stop_uses_matching_recovery_checkpoint_policy(hass) -> None:

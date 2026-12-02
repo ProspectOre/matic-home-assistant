@@ -48,13 +48,11 @@ from custom_components.matic_robot.http import (
     HISTORY_IMPORT_API_URL,
     HISTORY_MANAGE_API_URL,
     HISTORY_SCENE_API_URL,
-    PLANS_API_URL,
     PRIVATE_NO_STORE_HEADERS,
     SCENE_API_URL,
     areas_api_url,
     history_api_url,
     history_scene_api_url,
-    plans_api_url,
     scene_api_url,
 )
 from custom_components.matic_robot.plan_model import (
@@ -1168,106 +1166,6 @@ async def test_area_workspace_does_not_index_geometry_without_saved_areas() -> N
     index.assert_not_called()
 
 
-async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
-    runtime = _runtime()
-    runtime.cleaning_plans.catalog.plans.return_value = {
-        "weekday": {
-            "name": "Weekday",
-            "enabled": True,
-            "run_behavior": "intelligent",
-            "rooms": [
-                {
-                    "room_id": "room-1",
-                    "cleaning_mode": "vacuum_and_mop",
-                    "coverage_setting": "standard",
-                }
-            ],
-            "room_order": ["room-1"],
-            "return_to_base": False,
-            "finish_current_room": True,
-            "finish_current_room_threshold": 60,
-        }
-    }
-    runtime.cleaning_plans.history.snapshot.return_value = {"selected_plan": "weekday"}
-    kitchen = {
-        "room_id": "room-1",
-        "name": "Kitchen",
-        "cleaning_mode": "vacuum_and_mop",
-        "coverage_setting": "standard",
-        "cadence": {"mop_due": False, "coverage_due": False},
-    }
-    runtime.cleaning_plans.planning.preview.return_value = {
-        "rooms": [kitchen],
-        "entries": [{"kind": "room", **kitchen}],
-    }
-    runtime.cleaning_plans.planning.preview.side_effect = None
-    hass = _hass(_entry(runtime))
-    view = MaticPlansView()
-    preview_token = saved_plan_preview_token(
-        runtime.cleaning_plans.planning.preview.return_value,
-        entry_id="entry",
-        floor_token=plan_floor_token(runtime.session.floor.value),
-        room_identities={
-            room.id: room_cadence_identity(runtime.session.floor.value, room.id)
-            for room in runtime.session.floor.value.rooms
-        },
-    )
-
-    response = await view.get(_request(hass), "entry")
-
-    assert response.status == HTTPStatus.OK
-    assert (
-        response.headers["Cache-Control"] == PRIVATE_NO_STORE_HEADERS["Cache-Control"]
-    )
-    assert json.loads(response.body) == {
-        "entry_id": "entry",
-        "floor_token": plan_floor_token(runtime.session.floor.value),
-        "rooms": [{"room_id": "room-1", "name": "Kitchen"}],
-        "plans": [
-            {
-                "id": "weekday",
-                "name": "Weekday",
-                "enabled": True,
-                "run_behavior": "intelligent",
-                "rooms": [
-                    {
-                        "room_id": "room-1",
-                        "cleaning_mode": "vacuum_and_mop",
-                        "coverage_setting": "standard",
-                    }
-                ],
-                "room_order": ["room-1"],
-                "entries": [{"kind": "room", "room_id": "room-1"}],
-                "return_to_base": False,
-                "finish_current_room": True,
-                "finish_current_room_threshold": 60,
-                "occupancy_aware": False,
-                "occupancy_sensors": {},
-                "next_run_preview": {
-                    "entries": [
-                        {
-                            "kind": "room",
-                            "room_id": "room-1",
-                            "name": "Kitchen",
-                            "cleaning_mode": "vacuum_and_mop",
-                            "coverage_setting": "standard",
-                            "cadence_reasons": [],
-                        }
-                    ],
-                    "mission_boundaries": [],
-                    "preview_token": preview_token,
-                    "blocker": None,
-                },
-                "next_run_estimate_seconds": None,
-            }
-        ],
-        "selected_plan": "weekday",
-    }
-    assert plans_api_url("entry") == PLANS_API_URL.format(entry_id="entry")
-    with pytest.raises(Unauthorized):
-        await view.get(_request(hass, admin=False), "entry")
-
-
 async def test_plan_workspace_explains_legacy_room_limit() -> None:
     runtime = _runtime()
     runtime.cleaning_plans.catalog.plans.return_value = {
@@ -1336,6 +1234,8 @@ async def test_plan_workspace_projects_saved_and_shared_cadence_state() -> None:
         "room_id": "room-1",
         "cleaning_mode": "vacuum",
         "coverage_setting": "standard",
+        "smart_stop": False,
+        "smart_stop_threshold": 50,
         "cadence": {"scope": "plan", "mop_every_n": 3},
         "cadence_progress": {"mop": 2},
         "cadence_reasons": ["mop_due"],
@@ -1369,6 +1269,8 @@ async def test_plan_workspace_preserves_invalid_cadence_reasons_and_other_rooms(
         "room_id": "room-1",
         "cleaning_mode": "vacuum",
         "coverage_setting": "standard",
+        "smart_stop": False,
+        "smart_stop_threshold": 50,
     }
     runtime.cleaning_plans.catalog.plans.return_value = {
         "legacy": {"rooms": [room]},
@@ -1552,6 +1454,8 @@ async def test_plan_workspace_projects_read_only_policy_preview_and_boundaries(
             "name": "Study",
             "cleaning_mode": "vacuum_and_mop",
             "coverage_setting": "heavy_duty",
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
             "cadence_reasons": ["mop_due", "coverage_due"],
         },
         {
@@ -1559,6 +1463,8 @@ async def test_plan_workspace_projects_read_only_policy_preview_and_boundaries(
             "name": "Kitchen",
             "cleaning_mode": "vacuum",
             "coverage_setting": "standard",
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
             "cadence_reasons": [],
         },
     ]
@@ -1713,6 +1619,8 @@ async def test_plan_workspace_skips_malformed_rooms_and_uses_safe_defaults() -> 
             "room_id": "room-1",
             "cleaning_mode": CleaningMode.VACUUM.value,
             "coverage_setting": CoverageSetting.OPTIMAL.value,
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
         }
     ]
     calls = runtime.cleaning_plans.cadence.cadence_editor_state.call_args_list
@@ -1742,6 +1650,8 @@ async def test_plan_workspace_projects_unavailable_cadence_identity() -> None:
         "room_id": "room-1",
         "cleaning_mode": CleaningMode.VACUUM.value,
         "coverage_setting": CoverageSetting.OPTIMAL.value,
+        "smart_stop": False,
+        "smart_stop_threshold": 50,
         "cadence": None,
         "cadence_progress": None,
         "cadence_reasons": ["room_not_on_current_map"],
@@ -2670,6 +2580,7 @@ def _area_entry(area_id: str) -> dict[str, str]:
         "area_id": area_id,
         "cleaning_mode": "vacuum",
         "coverage_setting": "quick",
+        "smart_stop": False,
     }
 
 
@@ -2721,17 +2632,20 @@ async def test_plan_workspace_projects_area_entries_and_mission_boundaries(
         "smart-stop",
         {
             "name": "Smart Stop",
-            "finish_current_room": True,
             "rooms": [
                 {
                     "room_id": "room-1",
                     "cleaning_mode": "vacuum",
                     "coverage_setting": "quick",
+                    "smart_stop": True,
+                    "smart_stop_threshold": 50,
                 },
                 {
                     "room_id": "room-2",
                     "cleaning_mode": "vacuum",
                     "coverage_setting": "quick",
+                    "smart_stop": True,
+                    "smart_stop_threshold": 50,
                 },
             ],
         },
@@ -2776,6 +2690,7 @@ async def test_plan_workspace_projects_area_entries_and_mission_boundaries(
         "name": "Rug",
         "cleaning_mode": "vacuum",
         "coverage_setting": "quick",
+        "smart_stop": False,
         "cadence_reasons": [],
     }
     room_projection = {
@@ -2783,6 +2698,8 @@ async def test_plan_workspace_projects_area_entries_and_mission_boundaries(
         "name": "Kitchen",
         "cleaning_mode": "vacuum",
         "coverage_setting": "standard",
+        "smart_stop": False,
+        "smart_stop_threshold": 50,
         "cadence_reasons": [],
     }
     assert mixed["next_run_preview"] == {

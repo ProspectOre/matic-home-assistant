@@ -677,8 +677,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       if (next) patch(next);
     }}
   >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${coverageLabel(t, option)}</option>`)}</select>`;
-  return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Smart cleaning for {room}", { room: name })}>
-    <div class="schedule-head"><h3>${t("v4_room_schedule", "Smart cleaning")}</h3>${overflow}</div>
+  return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Room schedule for {room}", { room: name })}>
+    <div class="schedule-head"><h3>${t("v4_room_schedule", "Room schedule")}</h3>${overflow}</div>
     <p class="schedule-note">${t("v4_cadence_smart_intro", "Add mopping or vary vacuum coverage automatically, based on completed cleans.")}</p>
     ${model.roomReason ? reasonLine(null, withRoom(model.roomReason, name), "p") : nothing}
     ${model.resettable.both && draft.id ? html`${resetButton("both", "ms-btn ms-btn--secondary", "sched-reset-reason")}

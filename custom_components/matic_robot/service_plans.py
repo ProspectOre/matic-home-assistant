@@ -307,6 +307,11 @@ def normalize_saved_room(
             else {}
         ),
     }
+    for field in ("smart_stop", "smart_stop_threshold"):
+        if field in raw:
+            normalized[field] = raw[field]
+        elif stored is not None and field in stored:
+            normalized[field] = stored[field]
     if stored is not None and not _same_room_settings(normalized, stored):
         raise validation_error(
             f"Room {identifier} is not on the map, so its settings can't change",
@@ -321,6 +326,9 @@ def _same_room_settings(room: Mapping[str, Any], stored: Mapping[str, Any]) -> b
     coverage = str(stored.get("coverage_setting", CoverageSetting.OPTIMAL.value))
     if (room["cleaning_mode"], room["coverage_setting"]) != (mode, coverage):
         return False
+    for field, default in (("smart_stop", False), ("smart_stop_threshold", 50)):
+        if field in room and room[field] != stored.get(field, default):
+            return False
     if "cadence" not in room:
         return True
     try:
@@ -354,12 +362,15 @@ def normalize_saved_area(
         item.get("cleaning_mode"),
         item.get("coverage_setting"),
     )
-    return {
+    normalized = {
         "kind": "area",
         "area_id": area["id"],
         "cleaning_mode": mode.value,
         "coverage_setting": coverage.value,
     }
+    if "smart_stop" in item:
+        normalized["smart_stop"] = item["smart_stop"]
+    return normalized
 
 
 def resolve_room_id(identifier: str, room_map: Mapping[str, str]) -> str:
