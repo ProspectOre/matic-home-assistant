@@ -69,6 +69,7 @@ async def test_v1_1_envelope_migrates_and_uses_history_decoder(hass) -> None:
     assert disk_before["data"] == legacy_payload
 
     current = SlamHistoryStore(hass, entry_id)
+    assert current._store._atomic_writes
     await current.async_load()
     assert STORAGE_VERSION == 2
     assert len(current.catalog()) == 1

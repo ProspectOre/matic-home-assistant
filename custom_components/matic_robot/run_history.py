@@ -587,6 +587,7 @@ class RunTrails:
             TRAIL_STORAGE_VERSION,
             f"{DOMAIN}.run_trails.{entry_id}",
             private=True,
+            atomic_writes=True,
             minor_version=TRAIL_STORAGE_MINOR_VERSION,
         )
         self._trails: list[dict[str, Any]] = []
