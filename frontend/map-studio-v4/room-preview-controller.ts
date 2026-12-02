@@ -266,7 +266,9 @@ export class RoomPreviewController {
         && state.command === "idle" && this.#helpers.canStartMotion(state)
         && this.#callbacks.projection()?.vacuumEntityId === entityId;
     };
-    const controller = this.#requests.begin("room-preview");
+    // The Rooms reconciler owns `room-preview` and cancels it on every Home
+    // state update. Transient area reviews need their own request lease.
+    const controller = this.#requests.begin("area-review");
     this.#store.dispatch({ type: "result", notice: null });
     try {
       const reviewed = await this.#backend.reviewTransientArea(entry.areasUrl, {
@@ -307,7 +309,7 @@ export class RoomPreviewController {
         this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewFailed });
       }
     } finally {
-      this.#requests.release("room-preview", controller);
+      this.#requests.release("area-review", controller);
     }
   }
 

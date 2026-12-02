@@ -152,6 +152,52 @@ const runCleanEverything = (page, { blocker = null, plansReady = false, defaults
   } finally { effects.dispose(); }
 }, { blocker, plansReady, defaults });
 
+const runCleanAreaOnce = (page) => page.evaluate(async () => {
+  const { EffectController, WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
+  const ready = createGalleryState("ready");
+  const initial = {
+    ...ready,
+    workflow: "areaReview",
+    areaDraft: { ...ready.areaDraft, cleaningMode: "mop", coverageSetting: "heavy_duty", smartStop: true },
+    draw: { ...ready.draw, circles: [{ x: 1.25, y: 2.5, radius: 0.4 }] },
+  };
+  const store = new WorkspaceStore(initial);
+  const events = [];
+  const reviews = [];
+  const previews = [];
+  const calls = [];
+  const effects = new EffectController(store, {
+    catalog: async () => [initial.resources.entry],
+    history: async () => initial.resources.history.value,
+    scene: async () => { throw new DOMException("Aborted", "AbortError"); },
+    pose: async () => { throw new DOMException("Aborted", "AbortError"); },
+    plans: async () => initial.resources.plans.value,
+    reviewTransientArea: async (_path, value) => {
+      events.push("review");
+      reviews.push(value);
+      return { areaRef: "synthetic-transient-area", name: value.name };
+    },
+    previewRoomSequence: async (_entityId, entries, override) => {
+      events.push("preview");
+      previews.push({ entries, override });
+      return {
+        entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
+        rooms: [], entries: [{ kind: "area", areaId: "synthetic-area", name: "One-time area",
+          cleaningMode: "mop", coverageSetting: "heavy_duty" }], missionBoundaries: [], blocker: null,
+      };
+    },
+    service: async (domain, service, data) => { events.push("service"); calls.push({ domain, service, data }); },
+    dispose() {},
+  });
+  effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic",
+    robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId,
+    vacuumEntityId: "vacuum.synthetic" });
+  try {
+    await effects.executeAction("clean-area-once");
+    return { events, reviews, previews, calls };
+  } finally { effects.dispose(); }
+});
+
 test("Clean everything previews then cleans every room on the floor once", async ({ page }) => {
   await loadEffectHarness(page);
   for (const plansReady of [false, true]) {
@@ -199,6 +245,27 @@ test("Clean everything sends this robot's configured defaults to preview and exe
   expect(calls[0].data.rooms).toEqual(rooms);
 });
 
+test("an unsaved custom area is reviewed and previewed before it is cleaned", async ({ page }) => {
+  await loadEffectHarness(page);
+  const { events, reviews, previews, calls } = await runCleanAreaOnce(page);
+  expect(events).toEqual(["review", "preview", "service"]);
+  expect(reviews).toEqual([{
+    name: "One-time area",
+    circles: [{ x: 1.25, y: 2.5, radius: 0.4 }],
+    cleaningMode: "mop",
+    coverageSetting: "heavy_duty",
+  }]);
+  expect(previews).toEqual([{
+    entries: [{ area_ref: "synthetic-transient-area", name: "One-time area", cleaning_mode: "mop",
+      coverage_setting: "heavy_duty", smart_stop: true }],
+    override: false,
+  }]);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ domain: "matic_robot", service: "clean_room_sequence",
+    data: { entries: previews[0].entries, use_room_schedule: false, override_room_schedule: false,
+      return_to_base: true, preview_token: "b".repeat(64) } });
+});
+
 test("Clean everything that the preview refuses cleans nothing and says why once", async ({ page }) => {
   await loadEffectHarness(page);
   const { previews, calls, notice } = await runCleanEverything(page, { blocker: "plan_rooms_held" });
@@ -220,11 +287,20 @@ test("Clean everything from the packaged panel with nothing pinned", async ({ pa
   const rooms = WIRE.plans.rooms.map((room) => room.room_id);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service }) => service)))
     .toEqual(["clean_room_sequence"]);
-  const [[preview], [clean]] = await page.evaluate(() => [window.__panelFixture.roomPreviews, window.__panelFixture.serviceCalls]);
+  const { roomPreviews, serviceCalls } = await page.evaluate(() => ({
+    roomPreviews: window.__panelFixture.roomPreviews,
+    serviceCalls: window.__panelFixture.serviceCalls,
+  }));
   const sent = rooms.map((room) => ({ room, ...WIRE.plans.cleaning_defaults }));
-  expect(preview.rooms).toEqual(sent);
-  expect(clean.data.rooms).toEqual(sent);
-  expect(clean.data).toMatchObject({ return_to_base: true, use_room_schedule: true });
+  expect(roomPreviews).toHaveLength(1);
+  expect(roomPreviews[0]).toMatchObject({
+    entries: sent,
+    use_room_schedule: true,
+    override_room_schedule: false,
+  });
+  expect(serviceCalls).toHaveLength(1);
+  expect(serviceCalls[0].data.rooms).toEqual(sent);
+  expect(serviceCalls[0].data).toMatchObject({ return_to_base: true, use_room_schedule: true });
 });
 
 test("the Clean bar is held while cleaning and hidden without access or offline", async ({ page }) => {

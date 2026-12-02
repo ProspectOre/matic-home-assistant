@@ -1,5 +1,5 @@
 import type { RoomPreviewController, RoomPreviewHelpers } from "./room-preview-controller";
-import { cleanAdmittedRooms } from "./room-clean-admission";
+import { cleanAdmittedRooms, cleanAreaOnce, cleanEverything } from "./one-time-clean-effects";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
 import { CHUNK_TIMEOUT_MS, resource, cancelLoading, isAbort, problemCode } from "./shared-primitives";
@@ -1033,28 +1033,17 @@ export class EffectController {
         await (this.#plansLoaded ?? await this.#plansEffects())?.runPlan(() => this.#catalogWritesModule(),
           (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
         return;
-      case "clean-rooms": {
-        await cleanAdmittedRooms(this.#store, {
+      case "clean-rooms":
+        return cleanAdmittedRooms(this.#store, {
           disposed: () => this.#disposed,
           vacuumEntityId: () => this.#projection?.vacuumEntityId,
           loadPreview: () => this.#loadRoomPreview(),
         });
-        return;
-      }
-      case "clean-area-once": {
-        const preview = await this.#loadRoomPreview();
-        await preview?.cleanAreaOnce();
-        return;
-      }
-      // Clean every floor room through Rooms' preflight if Home remains open.
-      case "clean-everything": {
-        const { generation, workflow } = this.#store.value;
-        const rooms = (await this.loadPlans({ force: true, inPlace: true }))?.rooms.map(({ roomId }) => roomId);
-        const preview = rooms?.length ? await this.#loadRoomPreview() : null;
-        const state = this.#store.value;
-        if (rooms && state.generation === generation && state.workflow === workflow) await preview?.clean(rooms);
-        return;
-      }
+      case "clean-area-once":
+        return cleanAreaOnce(() => this.#loadRoomPreview());
+      case "clean-everything":
+        return cleanEverything(this.#store,
+          () => this.loadPlans({ force: true, inPlace: true }), () => this.#loadRoomPreview());
       case "go-to-room": {
         const roomIds = this.#store.value.selection.roomIds;
         if (roomIds.length === 1) await this.#motion.dispatch("matic_robot", "go_to_room", { room: roomIds[0] });
