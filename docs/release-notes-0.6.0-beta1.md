@@ -70,11 +70,6 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **One-time room clean.** Unsaved room runs started from Matic Map are called
   **One-time room clean**.
 
-## Thanks
-
-Thanks to @parkerbxyz for reporting the missing-room issue and @simplytoast1
-for reporting and proposing the fix for newer firmware pairing IDs.
-
 ## Robot commands
 
 - **Cleaning defaults.** Actions that omit cleaning mode or vacuum coverage now
@@ -123,12 +118,12 @@ for reporting and proposing the fix for newer firmware pairing IDs.
 
 ## Automations
 
-- **Smart Stop for each room or custom area.** In one plan, the robot can dock
-  immediately in Entry and finish Kitchen first when Kitchen is at least 80%
-  done. Existing plans carry their previous settings into each room and custom
-  area. Automations using the old plan-wide fields still work in 0.6. New
-  automations can set Smart Stop for each entry. Thanks to @parkerbxyz for
-  describing the arrival-home case in [#615](https://github.com/ProspectOre/matic-home-assistant/issues/615).
+- **Smart Stop for each room or custom area.** Turn it off to dock immediately
+  without checking progress. For a room, turn it on to finish the room when it
+  reaches its progress threshold (50% by default); for a custom area, turn it
+  on to finish that area before docking. Existing plans carry their previous
+  settings into each room and custom area. Automations using the old plan-wide
+  fields still work in 0.6. New automations can set Smart Stop for each entry.
 
 - **Cleaning run.** The event entity `event.matic_cleaning_run` records each
   run event, from a plan starting to the robot's own Cleaning finished, with
@@ -244,3 +239,10 @@ and the first use of each logs a warning. Matic 0.7 removes them.
 - **What carries over.** Your plans, room schedules and saved maps carry over.
 - **Install.** HACS installs `matic_robot.zip` from the release. For a manual
   install, unpack that zip into `custom_components/matic_robot`.
+
+## Thanks
+
+Thanks to @parkerbxyz for reporting the [missing-room issue](https://github.com/ProspectOre/matic-home-assistant/issues/517)
+and sharing the [arrival-home use case](https://github.com/ProspectOre/matic-home-assistant/issues/615).
+Thanks to @simplytoast1 for reporting newer-firmware pairing IDs and proposing
+the fix in [#608](https://github.com/ProspectOre/matic-home-assistant/pull/608).

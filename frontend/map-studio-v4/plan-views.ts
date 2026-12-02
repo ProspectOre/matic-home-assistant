@@ -415,10 +415,17 @@ export class MaticPlanViewsV4 extends LitElement {
   // A custom area ticked or unticked moves between the lists: its checkbox
   // there takes focus, else the first checkbox of Edit.
   protected override updated(changed: PropertyValues<this>): void {
-    if (!this.#refocus || !changed.has("state")) return;
-    (this.renderRoot.querySelector<HTMLElement>(this.#refocus)
-      ?? this.renderRoot.querySelector<HTMLElement>(".edit input[type=checkbox]"))?.focus();
-    this.#refocus = null;
+    if (!changed.has("state")) return;
+    const previous = changed.get("state") as WorkspaceState | undefined;
+    if (previous?.planView === "run" && this.state.planView === "edit" && this.state.expandedRoom !== null) {
+      const rooms = this.renderRoot.querySelector<HTMLDetailsElement>('[data-plan-edit-group="rooms"]');
+      if (rooms) rooms.open = true;
+    }
+    if (this.#refocus) {
+      (this.renderRoot.querySelector<HTMLElement>(this.#refocus)
+        ?? this.renderRoot.querySelector<HTMLElement>(".edit input[type=checkbox]"))?.focus();
+      this.#refocus = null;
+    }
   }
 
   /** The id of the shared reason while a save holds every Edit control, else null. */

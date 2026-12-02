@@ -31,7 +31,7 @@ async function loadGallery(page, { scenario = "ready", narrow = false, groupsClo
   const gallery = page.locator(GALLERY_TAG);
   await settleWorkspace(gallery);
   if (scenario.startsWith("plan-edit-") && !groupsClosed) {
-    await gallery.locator("details[data-plan-edit-group]").evaluateAll((groups) => {
+    await gallery.locator("details.edit-group[data-plan-edit-group]").evaluateAll((groups) => {
       for (const group of groups) group.open = true;
     });
   }
@@ -119,6 +119,20 @@ test.describe("plan Edit with custom areas", () => {
     await expect(summary).not.toContainText("Bedroom");
     expect(axeFindings((await new AxeBuilder({ page }).include(GALLERY_TAG).analyze()).violations)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  test("Review counts coincident robot-cleanable circles once", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "area-review-saved" });
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const circle = { x: 0.4, y: 0.5, radius: 0.4 };
+      element.replaceWorkspaceState({
+        ...state,
+        workflow: "areaReview",
+        draw: { ...state.draw, circles: [circle, { ...circle }] },
+      });
+    });
+    await expect(gallery.getByRole("region", { name: "Area summary" })).toContainText("0.5 m²");
   });
 
   test("a new plan room starts with the robot's cleaning defaults", async ({ page }) => {
