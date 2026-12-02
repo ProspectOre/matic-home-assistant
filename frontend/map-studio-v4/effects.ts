@@ -1,4 +1,4 @@
-import type { RoomPreviewController, RoomPreviewHelpers } from "./room-preview-controller";
+import type { RoomPreviewHelpers } from "./room-preview-controller";
 import { cleanAdmittedRooms } from "./room-clean-admission";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
@@ -8,7 +8,6 @@ import {
   type HassProjection,
   type HomePin,
   type PlanOrigin,
-  type ResourceStamp,
   type ResetCadenceAction,
   type DeleteSharedCadenceAction,
   type AcknowledgeQueueUncertainAction,
@@ -16,18 +15,16 @@ import {
   type SaveSettled,
   type WorkspaceIntent,
   type WorkspaceNotice,
-  type WorkspaceState,
   type Workflow,
 } from "./contracts";
 import {
   entryFloorKey,
   entryMissionKey,
   parseSavedPlanId,
-  type MapEntry,
   type AreasCatalog,
   type PlansCatalog,
 } from "./backend-contracts";
-import { BackendError, MaticBackend, isAccessDeniedError } from "./backend";
+import { BackendError, MaticBackend } from "./backend";
 import type { CatalogWriteContext, CatalogWriteHelpers } from "./catalog-writes";
 import {
   admittedManualRoomPreview,
@@ -45,17 +42,18 @@ import {
   planSelection,
   WorkspaceStore,
   areaSelection,
-  needsHistoryCatalog,
-  needsPlanCatalog,
 } from "./state";
-import { PreferenceStore, preferencesOf, samePreferences, type MapPreferences } from "./preferences";
+import { PreferenceStore } from "./preferences";
 import type { WorkspaceConnection } from "./workspace-transport";
-import { scheduleAfterMapAdmission } from "./map-admission-gate";
+import { HomePinAdmission } from "./home-pin-admission";
+import { QueueLiveAdmission } from "./queue-live-admission";
+import { RoomPreviewAdmission } from "./room-preview-admission";
+import { WorkspaceResourceAdmission } from "./workspace-resource-admission";
 import { PageLifecycle } from "./page-lifecycle";
 import { WorkspaceSynchronizer } from "./workspace-synchronizer";
 import { RobotMotionController } from "./robot-motion-controller";
 import { ResourceRequests } from "./resource-requests";
-import { SpatialResources, needsFloorList } from "./spatial-resources";
+import { SpatialResources } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
 
 type CatalogWrites = typeof import("./catalog-writes");
@@ -88,18 +86,12 @@ export class EffectController {
   readonly #store: WorkspaceStore;
   readonly #coherence: CoherenceMachine;
   readonly #backend: MaticBackend;
-  readonly #workspaceConnection: WorkspaceConnection | null;
   readonly #poseMotion: () => PoseMotion | null;
   readonly #pageLifecycle: PageLifecycle;
   readonly #preferences = new PreferenceStore();
-  #preferenceSnapshot: MapPreferences | null = null;
   readonly #requests = new ResourceRequests();
   readonly #unsentWrites = new Map<string, AbortController>();
   #projection: HassProjection | null = null;
-  #queuePolling: InstanceType<typeof import("./queue-polling").QueuePollingController> | null = null;
-  #queueActionAdmission: InstanceType<typeof import("./queue-action-admission").QueueActionAdmission> | null = null;
-  #queueLiveLoad: Promise<void> | null = null;
-  #queueLiveRetry: ReturnType<typeof setTimeout> | null = null;
   #preferenceUser = "";
   #disposed = false;
   #hostConnected = true;
@@ -111,14 +103,10 @@ export class EffectController {
   readonly #motion: RobotMotionController;
   readonly #spatialResources: SpatialResources;
   readonly #catalog: CatalogResources;
-  #roomPreview: RoomPreviewController | null = null;
-  #roomPreviewLoad: Promise<RoomPreviewController | null> | null = null;
-  #roomPreviewFailureRevision = -1;
-  #pins: InstanceType<typeof import("./home-pin-resources").HomePinResources> | null = null;
-  #pinsLoad: Promise<InstanceType<typeof import("./home-pin-resources").HomePinResources> | null> | null = null;
-  #pinImportFailureScope: string | null = null;
-  #cancelPinsAdmission: (() => void) | null = null;
-  #optionalScope = "";
+  readonly #pinAdmission: HomePinAdmission;
+  readonly #queueLive: QueueLiveAdmission;
+  readonly #roomPreviewAdmission: RoomPreviewAdmission;
+  readonly #resourceAdmission: WorkspaceResourceAdmission;
   readonly #entry: WorkflowEntry;
   #runs: InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null = null;
   // Each space's effects load in their own chunk when that space opens.
@@ -163,28 +151,11 @@ export class EffectController {
 
   async loadRunThumbnail(id: string): Promise<void> { await (await this.#runResources())?.loadRunThumbnail(id); }
   async showTrail(trail: string | null): Promise<void> { await (await this.#runResources())?.showTrail(trail); }
-  async loadHomePins(): Promise<void> {
-    this.#pinImportFailureScope = null;
-    const pins = await this.#pinResources(true);
-    if (pins) {
-      await pins.loadHomePins();
-    }
-  }
+  loadHomePins(): Promise<void> { return this.#pinAdmission.load(); }
   saveHomePin(pin: HomePin, pinned: boolean, previous: readonly HomePin[]): boolean {
-    if (!this.#pins || this.#store.value.homePins.status !== "ready") {
-      this.#store.dispatch({ type: "result", notice: notice("warning", "v4_pins_unavailable", "Home shortcuts are still loading. Try again shortly.") });
-      return false;
-    }
-    this.#pins.saveHomePin(pin, pinned, previous);
-    return true;
+    return this.#pinAdmission.save(pin, pinned, previous);
   }
-  moveHomePin(pin: HomePin, direction: -1 | 1): void {
-    if (!this.#pins || this.#store.value.homePins.status !== "ready") {
-      this.#store.dispatch({ type: "result", notice: notice("warning", "v4_pins_unavailable", "Home shortcuts are still loading. Try again shortly.") });
-      return;
-    }
-    this.#pins.moveHomePin(pin, direction);
-  }
+  moveHomePin(pin: HomePin, direction: -1 | 1): void { this.#pinAdmission.move(pin, direction); }
 
   workspaceDiagnostics() {
     return this.#workspace.diagnostics;
@@ -205,7 +176,30 @@ export class EffectController {
     // Continue the store's generation sequence; coherence remains authoritative.
     this.#coherence = new CoherenceMachine(store.value.generation);
     this.#backend = backend;
-    this.#workspaceConnection = workspaceConnection;
+    this.#roomPreviewAdmission = new RoomPreviewAdmission(store, backend, this.#requests, {
+      projection: () => this.#projection,
+      disposed: () => this.#disposed,
+      dispatchMotion: (domain, service, data) => this.#motion.dispatch(domain, service, data),
+    }, ROOM_PREVIEW_HELPERS);
+    this.#queueLive = new QueueLiveAdmission(store, backend, this.#requests, {
+      disposed: () => this.#disposed,
+      accessDenied: () => this.#accessDenied,
+      helpers: CATALOG_WRITE_HELPERS,
+      getWrites: () => this.#catalogWritesModule(),
+      projection: () => {
+        const projection = this.#projection;
+        return projection ? { entityId: projection.vacuumEntityId, entryKey: projection.entryKey } : null;
+      },
+    });
+    this.#pinAdmission = new HomePinAdmission(store, workspaceConnection, {
+      disposed: () => this.#disposed,
+      accessDenied: () => this.#accessDenied,
+      denyWorkspaceAccess: () => this.#denyWorkspaceAccess(),
+      loadAreas: () => this.loadAreas(),
+      loadPlans: () => this.loadPlans(),
+      resumeAreas: () => this.resumeAreas(),
+      canLoadPlans: (state) => canReadFloorResources(state),
+    });
     this.#bindBackendAccess();
     this.#workspace = new WorkspaceSynchronizer(
       store,
@@ -218,7 +212,7 @@ export class EffectController {
         catalogRequestGeneration: () => this.#catalog?.catalogRequestGeneration ?? 0,
         catalogSuccessfulGeneration: () => this.#catalog?.catalogSuccessfulGeneration ?? 0,
         loadResources: (entry, stamp, resources, refreshCatalogProjection) =>
-          this.#loadWorkspaceResources(entry, stamp, resources, refreshCatalogProjection),
+          this.#resourceAdmission.load(entry, stamp, resources, refreshCatalogProjection),
         spatialRecoveryBlocks: (entry) => this.#spatialResources.recoveryPending(entry, true),
         receivePose: (entryId, pose) => this.#spatialResources.receivePose(entryId, pose),
         sceneRevision: (entryId, revision) => this.#spatialResources.sceneRevision(entryId, revision),
@@ -250,7 +244,8 @@ export class EffectController {
         this.#poseMotion()?.push(pose);
         if (this.#runs || this.#store.value.trail?.id === "live") void this.#runResources().then((runs) => runs?.extendLiveTrail(pose));
       },
-      loadWorkspaceResources: (entry, stamp, resources, refresh) => this.#loadWorkspaceResources(entry, stamp, resources, refresh),
+      loadWorkspaceResources: (entry, stamp, resources, refresh) =>
+        this.#resourceAdmission.load(entry, stamp, resources, refresh),
     });
     this.#catalog = new CatalogResources(store, backend, this.#requests, {
       disposed: () => this.#disposed,
@@ -266,6 +261,11 @@ export class EffectController {
       clearPrivate: (problem, entryId) => problem === "access-required"
         ? this.#denyWorkspaceAccess() : this.#clearPrivate(problem, entryId),
       loadPlans: (options) => { void this.loadPlans(options); },
+    });
+    this.#resourceAdmission = new WorkspaceResourceAdmission(store, this.#catalog, this.#spatialResources, {
+      loadPlans: () => this.loadPlans(),
+      loadAreas: () => this.loadAreas(),
+      refreshCatalog: (force, queue, preserve) => this.refreshCatalog(force, queue, preserve),
     });
     this.#pageLifecycle = new PageLifecycle({
       onSuspend: () => this.#suspendPage(),
@@ -290,7 +290,6 @@ export class EffectController {
       },
     });
     this.#store.dispatch({ type: "result", pageActive: this.#pageLifecycle.active });
-    this.#optionalScope = this.#pinScope(store.value) + `:${store.value.selection.floorId}`;
     this.#entry = new WorkflowEntry(store, {
       writes: () => this.#catalogWritesModule(),
       // Plans and Activity load their own effects chunks when those spaces open.
@@ -305,150 +304,29 @@ export class EffectController {
     }, (comparison) => this.selectFloor("current").then(() => { if (comparison) this.#spatialResources.startPolling(); }));
     this.#storeUnsubscribe = store.subscribe((state) => {
       this.#entry.observe(state);
-      this.#observePreferences(state);
+      this.#preferences.observe(state);
       if (state.map.available && state.dataMode === "live" && state.activity === "docked"
         && !canShowExactPose(state)) void this.#runResources();
-      const optionalScope = this.#pinScope(state) + `:${state.selection.floorId}`;
-      if (optionalScope !== this.#optionalScope) {
-        this.#optionalScope = optionalScope;
-        this.#startPinsAdmission();
-      }
+      this.#pinAdmission.observe(state);
       if (state.map.available && !this.#accessDenied && this.#projection) {
         this.#workspace.sync(this.#projection);
       }
       if (state.activity === "cleaning" && state.optionalUiReady
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
-      this.#observeQueueLive(state);
+      this.#queueLive.observe(state);
       if (state.workflow === "none" && state.optionalUiReady && state.activity !== "cleaning"
         && state.resources.runs.status === "idle" && canReadFloorResources(state)) {
         void this.#runResources().then((resources) => resources?.loadRuns());
       }
       this.#spatialResources.discoverFloors();
-      if (this.#roomPreview) this.#roomPreview.reconcile();
-      else if (this.#projection && state.workflow === "rooms") void this.#loadRoomPreview();
+      this.#roomPreviewAdmission.reconcile();
+      if (this.#projection && state.workflow === "rooms") void this.#loadRoomPreview();
     });
-    this.#startPinsAdmission();
+    this.#pinAdmission.start();
     this.#pageLifecycle.start();
   }
 
-  #pinContextActive(state: WorkspaceState): boolean {
-    return !this.#disposed && !this.#accessDenied && state.pageActive && state.host.connected
-      && state.host.administrator;
-  }
-
-  #queueLiveEligible(state: WorkspaceState): boolean {
-    return !this.#disposed && !this.#accessDenied && state.pageActive
-      && state.host.connected && state.host.administrator && state.host.robotConnected
-      && state.activity === "cleaning" && state.optionalUiReady && this.#projection !== null;
-  }
-
-  #observeQueueLive(state: WorkspaceState): void {
-    // Existing controllers see every synchronous store transition, so they
-    // revoke timers, requests, and action admission before a stale UI can run.
-    this.#queuePolling?.observe(state);
-    this.#queueActionAdmission?.observe(state);
-    if (!this.#queueLiveEligible(state) || this.#queuePolling || this.#queueLiveLoad
-      || this.#queueLiveRetry !== null) return;
-    this.#queueLiveLoad = import("./queue-live").then(({ QueueActionAdmission, QueuePollingController }) => {
-      this.#queueLiveLoad = null;
-      const current = this.#store.value;
-      if (!this.#queueLiveEligible(current)) return;
-      this.#queuePolling = new QueuePollingController({
-        store: this.#store, backend: this.#backend, requests: this.#requests,
-        disposed: () => this.#disposed,
-        accessDenied: () => this.#accessDenied,
-      });
-      this.#queueActionAdmission = new QueueActionAdmission({
-        store: this.#store, backend: this.#backend, helpers: CATALOG_WRITE_HELPERS,
-        getWrites: () => this.#catalogWritesModule(),
-        projection: () => {
-          const projection = this.#projection;
-          return projection ? { entityId: projection.vacuumEntityId, entryKey: projection.entryKey } : null;
-        },
-        allowed: () => !this.#accessDenied,
-        disposed: () => this.#disposed,
-      });
-      this.#observeQueueLive(current);
-    }).catch(() => {
-      this.#queueLiveLoad = null;
-      if (!this.#queueLiveEligible(this.#store.value)) return;
-      const current = this.#store.value;
-      this.#queueLiveRetry = setTimeout(() => {
-        this.#queueLiveRetry = null;
-        this.#store.dispatch({ type: "result", queueControllerStatus: "idle" });
-        this.#observeQueueLive(this.#store.value);
-      }, 2_000);
-      this.#store.dispatch({ type: "result", resources: { queue: resource(
-        "error", current.resources.queue.value, "queue-module-load-failed",
-      ) }, queueControllerStatus: "error" });
-    });
-  }
-
-  #startPinsAdmission(): void {
-    this.#cancelPinsAdmission?.();
-    this.#store.dispatch({ type: "result", optionalUiReady: false });
-    this.#cancelPinsAdmission = scheduleAfterMapAdmission(
-      this.#store,
-      (state) => this.#pinContextActive(state),
-      () => {
-        this.#store.dispatch({ type: "result", optionalUiReady: true });
-        void this.#pinResources(false, true);
-        if (this.#store.value.activity === "cleaning" && this.#store.value.resources.plans.status === "idle"
-          && canReadFloorResources(this.#store.value)) {
-          void this.loadPlans();
-        }
-      },
-    );
-  }
-
-  #pinScope(state: WorkspaceState): string {
-    return `${state.generation}:${state.owner?.entryKey ?? ""}:${state.owner?.userKey ?? ""}`;
-  }
-
-  #pinResources(immediate: boolean, allowWithoutMap = false): Promise<InstanceType<typeof import("./home-pin-resources").HomePinResources> | null> {
-    if (this.#pins) return Promise.resolve(this.#pins);
-    if (this.#disposed) return Promise.resolve(null);
-    const scope = this.#pinScope(this.#store.value);
-    if (!immediate && this.#pinImportFailureScope === scope) return Promise.resolve(null);
-    if (!immediate && (!this.#pinContextActive(this.#store.value) || (!allowWithoutMap && !this.#store.value.map.available))) {
-      return Promise.resolve(null);
-    }
-    if (!this.#pinsLoad) {
-      const loading = import("./home-pin-resources").then(({ HomePinResources }) => {
-        if (this.#disposed || scope !== this.#pinScope(this.#store.value) || !this.#pinContextActive(this.#store.value)) {
-          this.#pinsLoad = null;
-          if (!this.#disposed && this.#pinContextActive(this.#store.value)) this.#startPinsAdmission();
-          return null;
-        }
-        this.#pins ??= new HomePinResources(this.#store, this.#workspaceConnection, {
-          disposed: () => this.#disposed,
-          requestFailed: (error) => { if (isAccessDeniedError(error)) this.#denyWorkspaceAccess(); },
-          loadAreas: () => this.loadAreas(),
-          loadPlans: () => this.loadPlans(),
-          resumeAreas: () => this.resumeAreas(),
-        });
-        if (!immediate && this.#pinContextActive(this.#store.value)) this.#pins.resume();
-        return this.#pins;
-      }).catch(() => {
-        this.#pinsLoad = null;
-        const current = this.#store.value;
-        if (!this.#disposed && scope === this.#pinScope(current) && this.#pinContextActive(current)) {
-          this.#pinImportFailureScope = scope;
-          this.#store.dispatch({ type: "result", homePins: { status: "error", pins: [] },
-            notice: notice("warning", "v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.") });
-        }
-        return null;
-      });
-      this.#pinsLoad = loading;
-    }
-    return this.#pinsLoad;
-  }
-
-  async #resumePins(): Promise<void> {
-    const state = this.#store.value;
-    if (!this.#pinContextActive(state) || !state.map.available) return;
-    this.#pins?.resume();
-  }
+  async #resumePins(): Promise<void> { this.#pinAdmission.resume(); }
 
   #plansEffects(): Promise<InstanceType<typeof import("./plans-effects").PlansEffects> | null> {
     return this.#plans ??= this.#effectsChunk(import("./plans-effects")).then((loaded) => loaded && !this.#disposed
@@ -516,7 +394,7 @@ export class EffectController {
     // Revoke admission before cancellation, including transports that ignore
     // abort. Retained geometry and drafts stay available as read-only context.
     this.#spatialResources.invalidateFence(false, MUTATION_RESOURCES);
-    this.#stopPolling();
+    this.#resourceAdmission.stopPolling();
     this.#spatialResources.clearPoseExpiry();
     // A transmitted write cannot be undone by aborting its acknowledgement.
     // Keep its independent owner until it settles or its scope changes.
@@ -542,56 +420,19 @@ export class EffectController {
   async #resumePage(): Promise<void> {
     if (this.#disposed || !this.#pageLifecycle.active) return;
     this.#store.dispatch({ type: "result", pageActive: true });
-    this.#startPinsAdmission();
+    this.#pinAdmission.start();
     const projection = this.#projection;
     if (this.#disposed || this.#accessDenied || !this.#pageLifecycle.active || !projection?.host.connected || !projection.host.administrator
       || !projection.host.robotConnected || projection.host.robotCount === 0) return;
     const suspended = this.#store.value;
-    this.#startPolling();
+    this.#resourceAdmission.startPolling();
     this.#workspace.sync(projection);
     await this.refreshCatalog(true, true);
     await this.#spatialResources.resumeHistory(suspended);
   }
 
   // Room preview and start preflight are needed only after Rooms opens.
-  #loadRoomPreview(): Promise<RoomPreviewController | null> | null {
-    const retry = this.#store.value.manualRoomPreviewRetry;
-    if (retry === this.#roomPreviewFailureRevision) {
-      this.#showRoomPreviewFailure();
-      return null;
-    }
-    return this.#roomPreviewLoad ??= import("./room-preview-controller").then(({ RoomPreviewController }) => {
-      if (this.#disposed) return null;
-      const preview = new RoomPreviewController(this.#store, this.#backend, this.#requests, {
-        projection: () => this.#projection,
-        disposed: () => this.#disposed,
-        dispatchMotion: (domain, service, data) => this.#motion.dispatch(domain, service, data),
-      }, ROOM_PREVIEW_HELPERS);
-      this.#roomPreview = preview;
-      preview.reconcile();
-      return preview;
-    }).catch(() => {
-      this.#roomPreviewLoad = null;
-      this.#roomPreviewFailureRevision = retry;
-      this.#showRoomPreviewFailure();
-      return null;
-    });
-  }
-
-  #showRoomPreviewFailure(): void {
-    const state = this.#store.value;
-    if (!this.#disposed && state.workflow === "rooms" && state.manualRoomPreview.status !== "error") {
-      this.#store.dispatch({ type: "result", manualRoomPreview: resource("error", null, "preview-unavailable") });
-    }
-  }
-
-  #observePreferences(state: WorkspaceState): void {
-    if (!state.owner) return;
-    const next = preferencesOf(state);
-    const previous = this.#preferenceSnapshot;
-    this.#preferenceSnapshot = next;
-    if (previous && !samePreferences(previous, next)) this.#preferences.schedule(next);
-  }
+  #loadRoomPreview() { return this.#roomPreviewAdmission.load(); }
 
   sync(projection: HassProjection): void {
     if (this.#disposed) return;
@@ -605,7 +446,7 @@ export class EffectController {
     if (contextChanged || this.#projection?.host.connected !== projection.host.connected
       || this.#projection?.host.administrator !== projection.host.administrator) {
       this.#bindBackendAccess();
-      this.#pins?.invalidate();
+      this.#pinAdmission.invalidate();
     }
     if (this.#accessDenied && !contextChanged) {
       // Routine HA entity updates do not override an authenticated denial.
@@ -631,7 +472,7 @@ export class EffectController {
       : null;
     if (loadedPreferences) {
       this.#preferenceUser = projection.userKey;
-      this.#preferenceSnapshot = loadedPreferences;
+      this.#preferences.adopt(loadedPreferences);
     }
     this.#store.dispatch({
       type: "transition",
@@ -669,10 +510,10 @@ export class EffectController {
     });
     // A new user or robot owns its own Home shortcuts from this moment: the
     // last owner's are cleared and its queued writes cut off.
-    this.#pins?.syncOwner();
-    if (contextChanged) this.#startPinsAdmission();
+    this.#pinAdmission.syncOwner();
+    if (contextChanged) this.#pinAdmission.start();
     if (!projection.host.administrator) {
-      this.#stopPolling();
+      this.#resourceAdmission.stopPolling();
       this.#clearPrivate("access-required", projection.entryKey);
       return;
     }
@@ -684,7 +525,7 @@ export class EffectController {
         this.#spatialResources.stopSceneUpdates();
         this.#spatialResources.resetIdentity();
       }
-      this.#stopPolling();
+      this.#resourceAdmission.stopPolling();
       this.#catalog.cancelQueued();
       this.#poseMotion()?.clear();
       this.#abortResources();
@@ -704,12 +545,12 @@ export class EffectController {
       return;
     }
     if (projection.host.robotCount === 0) {
-      this.#stopPolling();
+      this.#resourceAdmission.stopPolling();
       this.#clearPrivate("map-unavailable", projection.entryKey);
       return;
     }
     if (projection.entryKey && !projection.vacuumEntityId) {
-      this.#stopPolling();
+      this.#resourceAdmission.stopPolling();
       this.#clearPrivate("no-loaded-robot", projection.entryKey);
       return;
     }
@@ -723,7 +564,7 @@ export class EffectController {
         this.#catalog.cancelQueued();
         this.#poseMotion()?.clear();
       }
-      this.#stopPolling();
+      this.#resourceAdmission.stopPolling();
       const state = this.#store.value;
       const retainedScene = state.resources.scene.value;
       this.#store.dispatch({
@@ -739,7 +580,7 @@ export class EffectController {
       return;
     }
     if (!this.#pageLifecycle.active) return;
-    this.#startPolling();
+    this.#resourceAdmission.startPolling();
     if (!wasConnected || robotReconnected || authorizationRestored) {
       // Host or robot reconnection only restores access after a new catalog
       // proof. Authorization recovery also needs a fresh read when the same
@@ -751,37 +592,6 @@ export class EffectController {
       || (projection.entryKey && projection.entryKey !== this.#store.value.selection.entryId)) {
       void this.refreshCatalog(true);
     }
-  }
-
-  #loadWorkspaceResources(
-    entry: MapEntry,
-    stamp: ResourceStamp,
-    resources: ReadonlySet<string>,
-    refreshCatalogProjection = true,
-  ): void {
-    if ((resources.has("plans") || resources.has("plan_state"))
-      && needsPlanCatalog(this.#store.value)) void this.loadPlans();
-    if (resources.has("areas")) void this.loadAreas();
-    if (resources.has("history") && (needsHistoryCatalog(this.#store.value) || needsFloorList(this.#store.value))) {
-      void this.#spatialResources.loadHistory(entry, stamp);
-    }
-    if (refreshCatalogProjection
-      && ["status", "robot_state", "activity", "plan_state"].some((resourceName) => resources.has(resourceName))) {
-      // These lightweight catalog fields own runner locks and verified
-      // operational state. Refresh them without changing spatial generation;
-      // floor and scene changes use the separate coherence boundary above.
-      void this.refreshCatalog(true, true, true);
-    }
-  }
-
-  #startPolling(): void {
-    this.#catalog.startPolling();
-    this.#spatialResources.startPolling();
-  }
-
-  #stopPolling(): void {
-    this.#catalog.stopPolling();
-    this.#spatialResources.stopPolling();
   }
 
   #abortResources(except: readonly string[] = []): void {
@@ -845,9 +655,9 @@ export class EffectController {
     this.#bindBackendAccess();
     this.#accessDenied = true;
     this.#workspace.pause();
-    this.#stopPolling();
+    this.#resourceAdmission.stopPolling();
     this.#catalog.cancelQueued();
-    this.#pins?.invalidate();
+    this.#pinAdmission.invalidate();
     this.#clearPrivate("access-required", this.#store.value.selection.entryId);
     // Stop returns only after a fresh authenticated read or identity change.
     this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null,
@@ -1040,8 +850,7 @@ export class EffectController {
           && state.resources.catalog.status === "ready" && this.#projection?.host.administrator
           && this.#projection.host.connected) {
           this.#accessDenied = false;
-          this.#pinImportFailureScope = null;
-          this.#startPinsAdmission();
+          this.#pinAdmission.start();
           this.sync(this.#projection);
           void this.loadHomePins();
         }
@@ -1142,11 +951,11 @@ export class EffectController {
         );
         return;
       case "change-queue":
-        if (typeof idOrAction !== "string" && idOrAction.id === "change-queue") await this.#changeQueue(idOrAction);
+        if (typeof idOrAction !== "string" && idOrAction.id === "change-queue") await this.#queueLive.change(idOrAction);
         return;
       case "acknowledge-queue-uncertain":
         if (typeof idOrAction !== "string" && idOrAction.id === "acknowledge-queue-uncertain") {
-          this.#queueActionAdmission?.recover(idOrAction);
+          this.#queueLive.recover(idOrAction);
         }
         return;
       case "delete-schedule":
@@ -1160,16 +969,10 @@ export class EffectController {
     }
   }
 
-  #changeQueue(action: QueueChangeAction): Promise<void> {
-    return this.#queueActionAdmission?.change(action) ?? Promise.resolve();
-  }
-
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
-    if (this.#queueLiveRetry !== null) clearTimeout(this.#queueLiveRetry);
-    this.#queueLiveRetry = null;
-    this.#queuePolling?.dispose();
+    this.#queueLive.dispose();
     this.#pageLifecycle.dispose();
     // The store survives a detached panel. Revoke its public action admission
     // before aborting requests so neither stale controls nor late results can
@@ -1179,13 +982,10 @@ export class EffectController {
     this.#storeUnsubscribe?.();
     this.#storeUnsubscribe = null;
     this.#entry.dispose();
-    this.#queueActionAdmission?.dispose();
     this.#store.dispatch({ type: "result", manualRoomPreview: resource("idle", null), rechecking: false, queueControllerStatus: "idle" });
     this.#catalog.stopPolling();
     this.#spatialResources.dispose();
-    this.#cancelPinsAdmission?.();
-    this.#cancelPinsAdmission = null;
-    this.#pins?.dispose();
+    this.#pinAdmission.dispose();
     this.#runs?.dispose();
     this.#abortResources();
     this.#motion.dispose();

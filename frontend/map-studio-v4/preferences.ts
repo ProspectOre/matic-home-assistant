@@ -98,6 +98,19 @@ export class PreferenceStore {
   #userKey = "local-user";
   #saveTimer: number | null = null;
   #pending: { key: string; value: MapPreferences } | null = null;
+  #snapshot: MapPreferences | null = null;
+
+  adopt(snapshot: MapPreferences): void {
+    this.#snapshot = snapshot;
+  }
+
+  observe(state: WorkspaceState): void {
+    if (!state.owner) return;
+    const next = preferencesOf(state);
+    const previous = this.#snapshot;
+    this.#snapshot = next;
+    if (previous && !samePreferences(previous, next)) this.schedule(next);
+  }
 
   load(userKey: string): MapPreferences {
     this.#flush();

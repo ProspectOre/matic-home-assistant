@@ -113,12 +113,14 @@ serve photos and previews, and the [photo guide](photo-tours.md) has the limits.
 The frontend's [HA adapter](../frontend/map-studio-v4/hass-adapter.ts) projects Home Assistant state, with the current room and run status from their sensors and the managed run, its target and its Smart Stop phase from the `run` summary that History publishes on the Cleaning history sensor;
 the [workspace store and coherence machine](../frontend/map-studio-v4/state.ts)
 manage state, identity and admission. The [effect controller](../frontend/map-studio-v4/effects.ts)
-routes Home Assistant admission and actions around that shared state. Separate
+routes Home Assistant admission and actions around that shared state. Dedicated
+admission controllers own [workspace resource reads](../frontend/map-studio-v4/workspace-resource-admission.ts),
+[home shortcuts](../frontend/map-studio-v4/home-pin-admission.ts), the live queue
+and [room previews](../frontend/map-studio-v4/room-preview-admission.ts). Separate
 controllers own [workspace synchronization](../frontend/map-studio-v4/workspace-synchronizer.ts),
 [catalog resources](../frontend/map-studio-v4/catalog-resources.ts),
 [spatial reads and recovery](../frontend/map-studio-v4/spatial-resources.ts),
-[motion](../frontend/map-studio-v4/robot-motion-controller.ts), room previews,
-home shortcuts and run history. The [sheet controller](../frontend/map-studio-v4/sheet-controller.ts)
+[motion](../frontend/map-studio-v4/robot-motion-controller.ts) and run history. The [sheet controller](../frontend/map-studio-v4/sheet-controller.ts)
 owns sheet interaction. The [renderer](../frontend/map-studio-v4/renderer-controller.ts)
 owns the canvases and the frame loop; its camera, GPU resources, overlays,
 robot mesh and hit-testing are modules beside it, held to a [frame cost](performance-frame-cost.md).

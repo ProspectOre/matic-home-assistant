@@ -1,5 +1,4 @@
 custom_components/matic_robot/plan_ledger.py 1653
-frontend/map-studio-v4/effects.ts 1190
 tests/browser/map_studio_v4_deferred_assets.spec.mjs 1038
 tests/browser/map_studio_v4_gpu_upload.spec.mjs 1701
 tests/browser/map_studio_v4_home_rooms.spec.mjs 2000
