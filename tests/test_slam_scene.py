@@ -916,7 +916,6 @@ async def test_scene_and_catalog_require_admin_and_loaded_catalog_entries() -> N
                 "entry_id": loaded.entry_id,
                 "scene_url": f"/api/matic_robot/slam_scene/{loaded.entry_id}",
                 "history_url": f"/api/matic_robot/slam_history/{loaded.entry_id}",
-                "queue_url": f"/api/matic_robot/queue/{loaded.entry_id}",
                 "areas_url": f"/api/matic_robot/areas/{loaded.entry_id}",
                 "plans_url": f"/api/matic_robot/plans/{loaded.entry_id}",
                 "queue_url": f"/api/matic_robot/queue/{loaded.entry_id}",
