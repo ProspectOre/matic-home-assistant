@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
+from contextlib import nullcontext
 from functools import partial
 from hashlib import sha256
 from http import HTTPStatus
@@ -66,7 +68,13 @@ class MaticSlamHistoryCurrentView(HomeAssistantView):
             )
         try:
             body = await _read_json_object(request, 1024)
-            _require_fields(body, set(), set())
+            _require_fields(body, set(), {"compare_record_id"})
+            compare_id = body.get("compare_record_id")
+            if "compare_record_id" in body and (
+                not isinstance(compare_id, str)
+                or not re.fullmatch(r"[0-9a-f]{32}", compare_id)
+            ):
+                raise HistoryRequestError("invalid-history-request-fields")
         except HistoryRequestError as err:
             return _history_error(err)
         floor_plan = runtime.session.floor.value
@@ -79,33 +87,44 @@ class MaticSlamHistoryCurrentView(HomeAssistantView):
                 status=HTTPStatus.CONFLICT,
                 headers=PRIVATE_NO_STORE_HEADERS,
             )
+        history = runtime.slam_history
+        protection = (
+            history.protect_comparison_source(compare_id)
+            if compare_id is not None
+            else nullcontext()
+        )
         try:
-            captured = await async_capture_current_slam_history(
-                hass, runtime.slam_map, runtime.slam_history, floor_plan
-            )
+            async with protection:
+                captured = await async_capture_current_slam_history(
+                    hass, runtime.slam_map, history, floor_plan
+                )
+                if captured is not None:
+                    snapshot, created = captured
+                    response: HistoryCaptureResponse = {
+                        "snapshot": _history_metadata(entry_id, (snapshot,))[0],
+                        "created": created,
+                    }
+                    if compare_id is not None:
+                        response["catalog"] = _management_catalog(entry_id, history)
+                    return self.json(response, headers=PRIVATE_NO_STORE_HEADERS)
+        except HistoryRequestError as err:
+            return _history_error(err)
         except OSError:
             return web.json_response(
                 {"error": "current-map-capture-failed"},
                 status=HTTPStatus.SERVICE_UNAVAILABLE,
                 headers=PRIVATE_NO_STORE_HEADERS,
             )
-        if captured is None:
-            status = (
-                HTTPStatus.INSUFFICIENT_STORAGE
-                if runtime.slam_history.capacity_blocked
-                else HTTPStatus.CONFLICT
-            )
-            return web.json_response(
-                {"error": "current-map-capture-failed"},
-                status=status,
-                headers=PRIVATE_NO_STORE_HEADERS,
-            )
-        snapshot, created = captured
-        response: HistoryCaptureResponse = {
-            "snapshot": _history_metadata(entry_id, (snapshot,))[0],
-            "created": created,
-        }
-        return self.json(response, headers=PRIVATE_NO_STORE_HEADERS)
+        status = (
+            HTTPStatus.INSUFFICIENT_STORAGE
+            if history.capacity_blocked
+            else HTTPStatus.CONFLICT
+        )
+        return web.json_response(
+            {"error": "current-map-capture-failed"},
+            status=status,
+            headers=PRIVATE_NO_STORE_HEADERS,
+        )
 
 
 class MaticSlamHistoryView(HomeAssistantView):
@@ -258,18 +277,10 @@ class MaticSlamHistoryManageView(HomeAssistantView):
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
-        history = runtime.slam_history
-        management: HistoryManagement = {
-            "generation": history.generation,
-            "capture_paused": history.capture_paused,
-            "capacity_blocked": history.capacity_blocked,
-            "usage": history.usage(),
-            "records": [
-                _history_record_metadata(entry_id, snapshot)
-                for snapshot in history.catalog()
-            ],
-        }
-        return self.json(management, headers=PRIVATE_NO_STORE_HEADERS)
+        return self.json(
+            _management_catalog(entry_id, runtime.slam_history),
+            headers=PRIVATE_NO_STORE_HEADERS,
+        )
 
     @require_admin
     async def post(self, request: web.Request, entry_id: str) -> web.Response:
@@ -470,6 +481,19 @@ def _history_metadata(
         for snapshot in snapshots
         if snapshot.retention != "trash"
     ]
+
+
+def _management_catalog(entry_id: str, history: SlamHistoryStore) -> HistoryManagement:
+    return {
+        "generation": history.generation,
+        "capture_paused": history.capture_paused,
+        "capacity_blocked": history.capacity_blocked,
+        "usage": history.usage(),
+        "records": [
+            _history_record_metadata(entry_id, snapshot)
+            for snapshot in history.catalog()
+        ],
+    }
 
 
 def _history_record_metadata(

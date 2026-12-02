@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -12,13 +11,12 @@ from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.components import frontend, panel_custom
-from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from custom_components.matic_robot import (
     async_remove_entry,
     async_setup,
     async_setup_entry,
-    async_unload_entry,
 )
 from custom_components.matic_robot.activity_events import ActivityEvents
 from custom_components.matic_robot.area_binding import (
@@ -30,13 +28,10 @@ from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSI
 from custom_components.matic_robot.client.exceptions import CannotConnectError
 from custom_components.matic_robot.client.models import (
     FloorPlan,
-    RobotOperationalState,
     Room,
 )
 from custom_components.matic_robot.const import (
-    CONF_CERTIFICATE_FINGERPRINT,
     CONF_HERMES_CREDENTIAL,
-    CONF_HOSTNAME,
     CONF_SERIAL_NUMBER,
     DATA_FIRMWARE_TRACKER,
     DATA_LLM_API,
@@ -45,68 +40,15 @@ from custom_components.matic_robot.const import (
     PLATFORMS,
 )
 from custom_components.matic_robot.media_source import DATA_PHOTO_ATTACHMENT_SOURCE
-from custom_components.matic_robot.photo_tours import PhotoTours
 from custom_components.matic_robot.plan_model import AreaBindingUpgradeResult
-from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.slam_view_data import observe_trail
 from custom_components.matic_robot.stores import CleaningHistory
 from custom_components.matic_robot.workspace_socket import DATA_WORKSPACE_SOCKET
 from tests import legacy_bindings
+from tests.init_fakes import _entry, _wifi_survey
+from tests.init_fakes import robot_session as _robot_session_fixture  # noqa: F401
 from tests.plans.fakes import memory_manager
-from tests.session_fakes import fake_session, stub_viewpoints  # noqa: F401
-
-
-@pytest.fixture(autouse=True)
-def robot_session() -> Iterator[SimpleNamespace]:
-    """Put a fake session over the fake client and return it.
-
-    Its ``async_start`` is a mock, and stopping it shuts the client down.
-    """
-    session = fake_session(
-        operational=RobotOperationalState(
-            50, (), (), False, False, False, False, False, False
-        )
-    )
-    session.async_start = AsyncMock()
-
-    def build(_hass, _entry, client) -> SimpleNamespace:
-        session.client = client
-        session.async_stop = client.async_shutdown
-        return session
-
-    with patch("custom_components.matic_robot.RobotSession", build):
-        yield session
-
-
-def _wifi_survey() -> SimpleNamespace:
-    return SimpleNamespace(
-        async_load=AsyncMock(),
-        async_collect=MagicMock(return_value=MagicMock()),
-        async_shutdown=AsyncMock(),
-        async_remove=AsyncMock(),
-    )
-
-
-def _entry() -> SimpleNamespace:
-    def close_background_coroutine(hass, target, name):
-        target.close()
-
-    return SimpleNamespace(
-        data={
-            "host": "192.0.2.1",
-            "port": 16320,
-            CONF_HOSTNAME: "robot.invalid",
-            CONF_SERIAL_NUMBER: "synthetic-serial",
-            CONF_CERTIFICATE_FINGERPRINT: "00" * 32,
-            CONF_HERMES_CREDENTIAL: "test-credential",
-        },
-        options={},
-        runtime_data=None,
-        entry_id="entry",
-        async_create_background_task=MagicMock(side_effect=close_background_coroutine),
-        async_on_unload=MagicMock(),
-        add_update_listener=MagicMock(),
-    )
+from tests.session_fakes import stub_viewpoints  # noqa: F401
 
 
 async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
@@ -144,13 +86,7 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         assert await async_setup(hass, {}) is True
 
     hass.http.async_register_static_paths.assert_awaited_once()
-    from custom_components.matic_robot.slam_history_view import (
-        MaticSlamHistoryCurrentView,
-    )
-
-    registered = [call.args[0] for call in hass.http.register_view.call_args_list]
-    assert MaticSlamHistoryCurrentView in registered
-    assert len({view.url for view in registered}) == len(registered) == 24
+    from custom_components.matic_robot.area_views import MaticAreaReviewView
     from custom_components.matic_robot.frontend import (
         DATA_FLOOR_LAYERS_VIEW,
         DATA_RUN_THUMBNAIL_VIEW,
@@ -160,16 +96,22 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         MATIC_MAP_STUDIO_V4_PATH,
         MATIC_MAP_STUDIO_V4_ROOT_PATH,
     )
+    from custom_components.matic_robot.queue_view import MaticQueueView
+    from custom_components.matic_robot.slam_history_view import (
+        MaticSlamHistoryCurrentView,
+    )
 
-    assert hass.data[DATA_SLAM_SCENE_VIEW] in {
-        call.args[0] for call in hass.http.register_view.call_args_list
-    }
-    assert hass.data[DATA_FLOOR_LAYERS_VIEW] in {
-        call.args[0] for call in hass.http.register_view.call_args_list
-    }
-    assert hass.data[DATA_RUN_THUMBNAIL_VIEW] in {
-        call.args[0] for call in hass.http.register_view.call_args_list
-    }
+    registered = [call.args[0] for call in hass.http.register_view.call_args_list]
+    assert len({view.url for view in registered}) == len(registered) == 24
+    assert {
+        MaticQueueView,
+        MaticAreaReviewView,
+        MaticSlamHistoryCurrentView,
+        hass.data[DATA_SLAM_SCENE_VIEW],
+        hass.data[DATA_FLOOR_LAYERS_VIEW],
+        hass.data[DATA_RUN_THUMBNAIL_VIEW],
+    }.issubset(registered)
+    assert MaticAreaReviewView.url == "/api/matic_robot/areas/{entry_id}/review"
     registered_paths = {
         config.url_path
         for config in hass.http.async_register_static_paths.await_args.args[0]
@@ -728,305 +670,6 @@ async def test_setup_closes_client_when_platform_forwarding_fails() -> None:
     slam_map.async_shutdown.assert_awaited_once()
     slam_history.async_shutdown.assert_awaited_once()
     photo_library.return_value.async_shutdown.assert_awaited_once_with()
-
-
-@pytest.mark.parametrize("unload_ok", [True, False])
-@pytest.mark.parametrize("disabled", [True, False])
-@pytest.mark.parametrize("stopping", [True, False])
-async def test_unload_closes_client_only_after_all_platforms_unload(
-    unload_ok, disabled, stopping
-) -> None:
-    client = MagicMock()
-    client.async_shutdown = AsyncMock()
-    slam_map = SimpleNamespace(async_shutdown=AsyncMock())
-    slam_history = SimpleNamespace(async_shutdown=AsyncMock())
-    run_trails = SimpleNamespace(async_shutdown=AsyncMock())
-    plans = SimpleNamespace(
-        repository=SimpleNamespace(async_close_metadata_admission_and_wait=AsyncMock()),
-        control=SimpleNamespace(
-            async_cancel_and_wait=AsyncMock(),
-            async_close_command_admission_and_wait=AsyncMock(),
-            begin_command_teardown=MagicMock(),
-            reopen_metadata_admission=MagicMock(),
-            pending_stop_run_id=MagicMock(return_value=None),
-        ),
-        ledger=SimpleNamespace(),
-        recovery=SimpleNamespace(
-            async_retire_recovery=AsyncMock(), recovery_run=MagicMock(return_value=None)
-        ),
-    )
-    entry = SimpleNamespace(
-        entry_id="entry",
-        disabled_by="user" if disabled else None,
-        data={CONF_SERIAL_NUMBER: "synthetic-serial"},
-        runtime_data=SimpleNamespace(
-            session=SimpleNamespace(async_stop=client.async_shutdown),
-            slam_map=slam_map,
-            slam_history=slam_history,
-            run_trails=run_trails,
-            wifi_survey=_wifi_survey(),
-            photos=SimpleNamespace(async_shutdown=AsyncMock()),
-            photo_tours=PhotoTours(),
-            cleaning_plans=plans,
-        ),
-    )
-    scene_view = SimpleNamespace(clear_entry=MagicMock())
-    floor_layers_view = SimpleNamespace(clear_entry=MagicMock())
-    run_thumbnail_view = SimpleNamespace(clear_entry=MagicMock())
-    photo_source = SimpleNamespace(
-        activate_entry=MagicMock(), async_release_entry=AsyncMock()
-    )
-    from custom_components.matic_robot.frontend import (
-        DATA_FLOOR_LAYERS_VIEW,
-        DATA_RUN_THUMBNAIL_VIEW,
-        DATA_SLAM_SCENE_VIEW,
-    )
-
-    hass = SimpleNamespace(
-        is_stopping=stopping,
-        config_entries=SimpleNamespace(
-            async_unload_platforms=AsyncMock(return_value=unload_ok)
-        ),
-        data={
-            DOMAIN: {DATA_PHOTO_ATTACHMENT_SOURCE: photo_source},
-            DATA_SLAM_SCENE_VIEW: scene_view,
-            DATA_FLOOR_LAYERS_VIEW: floor_layers_view,
-            DATA_RUN_THUMBNAIL_VIEW: run_thumbnail_view,
-        },
-    )
-
-    assert await async_unload_entry(hass, entry) is unload_ok
-    plans.control.async_cancel_and_wait.assert_awaited_once_with(
-        "synthetic-serial", preserve_run=not disabled
-    )
-    plans.control.begin_command_teardown.assert_called_once_with("synthetic-serial")
-    plans.control.async_close_command_admission_and_wait.assert_awaited_once_with(
-        "synthetic-serial"
-    )
-    plans.repository.async_close_metadata_admission_and_wait.assert_awaited_once_with(
-        "synthetic-serial"
-    )
-    assert plans.control.reopen_metadata_admission.called is not unload_ok
-    # A failed unload leaves the entry loaded, so it takes tours again.
-    assert entry.runtime_data.photo_tours._closed is unload_ok
-    if disabled:
-        plans.recovery.async_retire_recovery.assert_awaited_once_with(
-            "synthetic-serial", "config_entry_unload"
-        )
-    else:
-        plans.recovery.async_retire_recovery.assert_not_awaited()
-    assert client.async_shutdown.called is unload_ok
-    assert entry.runtime_data.photos.async_shutdown.called is unload_ok
-    assert scene_view.clear_entry.called is unload_ok
-    assert floor_layers_view.clear_entry.called is unload_ok
-    assert run_thumbnail_view.clear_entry.called is unload_ok
-    if unload_ok:
-        photo_source.async_release_entry.assert_awaited_once_with("entry")
-    else:
-        photo_source.async_release_entry.assert_not_awaited()
-    assert slam_map.async_shutdown.await_count == int(unload_ok)
-    assert slam_history.async_shutdown.await_count == int(unload_ok)
-    assert run_trails.async_shutdown.await_count == int(unload_ok)
-
-
-async def test_unload_fences_external_command_before_managed_cleanup_wait(
-    hass, monkeypatch
-) -> None:
-    """External dispatch closes synchronously while managed cleanup can settle."""
-    from custom_components.matic_robot.frontend import (
-        DATA_SLAM_SCENE_VIEW,
-    )
-
-    manager = CleaningPlanManager(hass)
-    serial = "synthetic-serial"
-    token = manager.control.begin_managed_motion(serial)
-    cleanup_started = asyncio.Event()
-    release_cleanup = asyncio.Event()
-    dispatched: list[str] = []
-
-    async def hold_existing_cleanup(_serial: str, *, preserve_run: bool) -> None:
-        assert preserve_run
-        async with manager.control.managed_command(
-            serial, token, teardown_cleanup=True
-        ):
-            cleanup_started.set()
-            await release_cleanup.wait()
-
-    manager.control.async_cancel_and_wait = hold_existing_cleanup
-    client = SimpleNamespace(async_shutdown=AsyncMock())
-    slam_map = SimpleNamespace(async_shutdown=AsyncMock())
-    slam_history = SimpleNamespace(async_shutdown=AsyncMock())
-    run_trails = SimpleNamespace(async_shutdown=AsyncMock())
-    entry = SimpleNamespace(
-        entry_id="entry",
-        disabled_by=None,
-        data={CONF_SERIAL_NUMBER: serial},
-        runtime_data=SimpleNamespace(
-            cleaning_plans=manager,
-            session=SimpleNamespace(async_stop=client.async_shutdown),
-            slam_map=slam_map,
-            slam_history=slam_history,
-            run_trails=run_trails,
-            wifi_survey=_wifi_survey(),
-            photos=SimpleNamespace(async_shutdown=AsyncMock()),
-            photo_tours=PhotoTours(),
-        ),
-    )
-    scene_view = SimpleNamespace(clear_entry=MagicMock())
-    hass.data[DATA_SLAM_SCENE_VIEW] = scene_view
-    monkeypatch.setattr(
-        hass.config_entries,
-        "async_unload_platforms",
-        AsyncMock(return_value=True),
-    )
-
-    unload = asyncio.create_task(async_unload_entry(hass, entry))
-    external: asyncio.Task[None] | None = None
-    try:
-        await asyncio.wait_for(cleanup_started.wait(), timeout=3)
-
-        async def external_dispatch() -> None:
-            async with manager.control.external_command(serial):
-                dispatched.append("sent")
-
-        external = asyncio.create_task(external_dispatch())
-        await asyncio.sleep(0)
-        assert external.done()
-        with pytest.raises(HomeAssistantError, match="unavailable during unload"):
-            await external
-        assert dispatched == []
-        release_cleanup.set()
-    finally:
-        release_cleanup.set()
-        await asyncio.gather(unload, return_exceptions=True)
-        if external is not None and not external.done():
-            external.cancel()
-            await asyncio.gather(external, return_exceptions=True)
-
-    client.async_shutdown.assert_awaited_once()
-    with pytest.raises(HomeAssistantError, match="unavailable during unload"):
-        manager.control.require_command_admission(serial)
-
-
-async def test_teardown_allows_only_existing_managed_token_cleanup(
-    hass, monkeypatch
-) -> None:
-    """The staged fence preserves cleanup for the current managed owner only."""
-    manager = CleaningPlanManager(hass)
-    serial = "synthetic-serial"
-    token = manager.control.begin_managed_motion(serial)
-    persistence_started = asyncio.Event()
-    release_persistence = asyncio.Event()
-    dispatched: list[str] = []
-
-    async def delay_reconciliation_removal(_serial: str, _removed: bool) -> None:
-        persistence_started.set()
-        await release_persistence.wait()
-
-    monkeypatch.setattr(
-        manager.control,
-        "async_persist_reconciliation_removal",
-        delay_reconciliation_removal,
-    )
-
-    async def managed_cleanup() -> None:
-        async with manager.control.managed_command(
-            serial, token, teardown_cleanup=True
-        ):
-            dispatched.append("managed")
-
-    command = asyncio.create_task(managed_cleanup())
-    try:
-        await asyncio.wait_for(persistence_started.wait(), timeout=3)
-        manager.control.begin_command_teardown(serial)
-        with pytest.raises(HomeAssistantError, match="unavailable during unload"):
-            manager.control.begin_managed_motion(serial)
-        release_persistence.set()
-        await command
-        assert dispatched == ["managed"]
-        with pytest.raises(HomeAssistantError, match="unavailable during unload"):
-            async with manager.control.managed_command(serial, token):
-                dispatched.append("clean")
-        assert dispatched == ["managed"]
-    finally:
-        release_persistence.set()
-        if not command.done():
-            command.cancel()
-            await asyncio.gather(command, return_exceptions=True)
-
-
-@pytest.mark.parametrize(
-    ("recovery_run", "pending_stop_run_id"),
-    [({"run_id": "run"}, None), (None, "run")],
-    ids=["recovery", "pending_stop_settlement"],
-)
-async def test_failed_enabled_unload_reschedules_recovery(
-    hass, recovery_run, pending_stop_run_id
-) -> None:
-    """A failed platform unload must not strand a preserved run or its stop."""
-    plans = SimpleNamespace(
-        repository=SimpleNamespace(async_close_metadata_admission_and_wait=AsyncMock()),
-        control=SimpleNamespace(
-            async_cancel_and_wait=AsyncMock(),
-            async_close_command_admission_and_wait=AsyncMock(),
-            begin_command_teardown=MagicMock(),
-            reopen_metadata_admission=MagicMock(),
-            pending_stop_run_id=MagicMock(return_value=pending_stop_run_id),
-        ),
-        ledger=SimpleNamespace(),
-        recovery=SimpleNamespace(
-            recovery_run=MagicMock(return_value=recovery_run),
-            async_retire_recovery=AsyncMock(),
-        ),
-    )
-    target_tasks = []
-
-    def capture_task(_hass, target, name):
-        target_tasks.append((target, name))
-        target.close()
-
-    entry = SimpleNamespace(
-        disabled_by=None,
-        data={CONF_SERIAL_NUMBER: "serial"},
-        entry_id="entry",
-        async_create_background_task=MagicMock(side_effect=capture_task),
-        runtime_data=SimpleNamespace(cleaning_plans=plans, photo_tours=PhotoTours()),
-    )
-    hass.config_entries.async_unload_platforms = AsyncMock(return_value=False)
-    await async_unload_entry(hass, entry)
-    plans.control.reopen_metadata_admission.assert_called_once_with("serial")
-    entry.async_create_background_task.assert_called_once()
-    assert target_tasks[0][1] == f"{DOMAIN} managed run recovery after unload failure"
-
-
-async def test_failed_shutdown_unload_does_not_resume_recovery(hass) -> None:
-    plans = SimpleNamespace(
-        repository=SimpleNamespace(async_close_metadata_admission_and_wait=AsyncMock()),
-        control=SimpleNamespace(
-            async_cancel_and_wait=AsyncMock(),
-            async_close_command_admission_and_wait=AsyncMock(),
-            begin_command_teardown=MagicMock(),
-            reopen_metadata_admission=MagicMock(),
-            pending_stop_run_id=MagicMock(return_value="run"),
-        ),
-        ledger=SimpleNamespace(),
-        recovery=SimpleNamespace(
-            recovery_run=MagicMock(return_value={"run_id": "run"}),
-            async_retire_recovery=AsyncMock(),
-        ),
-    )
-    entry = SimpleNamespace(
-        disabled_by=None,
-        data={CONF_SERIAL_NUMBER: "serial"},
-        entry_id="entry",
-        async_create_background_task=MagicMock(),
-        runtime_data=SimpleNamespace(cleaning_plans=plans, photo_tours=PhotoTours()),
-    )
-    hass.is_stopping = True
-    hass.config_entries.async_unload_platforms = AsyncMock(return_value=False)
-    await async_unload_entry(hass, entry)
-    plans.control.reopen_metadata_admission.assert_called_once_with("serial")
-    entry.async_create_background_task.assert_not_called()
 
 
 @pytest.mark.parametrize("with_plans", [True, False])

@@ -2,7 +2,7 @@
 
 from homeassistant.data_entry_flow import FlowResultType
 
-from tests import test_config_flow as flow_tests
+from tests import test_config_flow_options as flow_tests
 
 
 async def test_history_reset_actions_are_grouped_under_reset(hass) -> None:

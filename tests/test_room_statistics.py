@@ -18,8 +18,8 @@ from custom_components.matic_robot.client.models import (
     Room,
 )
 from custom_components.matic_robot.stores import CleaningHistory
+from tests.entity_test_support import _entry as entity_entry
 from tests.plans.fakes import memory_manager
-from tests.test_entities import _entry as entity_entry
 
 
 def _floor(*names: tuple[str, str]) -> FloorPlan:

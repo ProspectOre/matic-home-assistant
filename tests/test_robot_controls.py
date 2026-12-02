@@ -24,6 +24,7 @@ from custom_components.matic_robot.robot_controls import (
     ensure_current_room_allows_photo,
 )
 from tests import photo_tour_fakes
+from tests.entity_test_support import _entry
 from tests.llm_support import _control_hass, _run
 from tests.photo_tour_fakes import (
     DOCKED,
@@ -41,7 +42,6 @@ from tests.service_fakes import (
     service_session,
 )
 from tests.session_fakes import FakeRobot, set_operational
-from tests.test_entities import _entry
 
 clock = photo_tour_fakes.clock
 

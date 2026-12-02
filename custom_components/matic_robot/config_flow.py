@@ -16,6 +16,7 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .bluetooth_pairing import (
     BluetoothPasskeyExchange,
+    async_has_local_bluetooth_adapter,
 )
 from .client import (
     CannotConnectError,
@@ -54,6 +55,11 @@ class MaticRobotConfigFlow(
     """Configure a certificate-pinned local Matic robot."""
 
     VERSION = 1
+
+    def _has_local_bluetooth_adapter(self) -> bool:
+        """Expose the adapter capability through the flow's owning module."""
+        return async_has_local_bluetooth_adapter(self.hass)
+
     MINOR_VERSION = 5
 
     # Home Assistant resolves these entry points by name at runtime. Keep the

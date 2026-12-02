@@ -20,10 +20,11 @@ const editDaily = async (page, patch = {}, extra = {}) => {
 test.describe("Map view", () => {
   test("View exposes three pressed-state choices and persists the household selection", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
+    await settleWorkspace(gallery);
     await gallery.getByRole("button", { name: "View", exact: true }).click();
     const group = gallery.getByRole("group", { name: "Map view" });
     const choices = group.getByRole("button");
-    await expect(choices).toHaveText(["3D", "2D photo", "2D rooms", "Fit map", "Map controls", "Ride along in 3D"]);
+    await expect(choices).toHaveText(["3D", "2D photo", "2D rooms", "Map controls", "Fit map", "Ride along in 3D"], { useInnerText: true });
     await expect(group.getByRole("button", { name: "3D", exact: true })).toHaveAttribute("aria-pressed", "true");
     await group.getByRole("button", { name: "2D rooms", exact: true }).click();
     expect((await snapshot(page)).view).toBe("top");

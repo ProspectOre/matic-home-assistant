@@ -150,8 +150,10 @@ export interface SceneMetadata {
   readonly span: readonly [number, number];
   readonly sampleStep: number;
   readonly rooms: readonly SceneRoom[];
-  /** True when the scene declares every room and supplies complete closed boundaries. */
+  /** Every emitted room outline passed the parser. */
   readonly roomIdentityAvailable: boolean;
+  /** The coverage plan and photograph account for every room on this floor. */
+  readonly roomInventoryComplete: boolean;
   readonly coverage?: SceneComparisonCoverage;
 }
 

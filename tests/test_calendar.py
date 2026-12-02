@@ -21,7 +21,7 @@ from custom_components.matic_robot.native_schedules import (
     schedule_occurrences,
     schedule_zone,
 )
-from tests.test_entities import _entry, _floor_plan
+from tests.entity_test_support import _entry, _floor_plan
 
 LOS_ANGELES = ZoneInfo("America/Los_Angeles")
 

@@ -1,4 +1,4 @@
-"""Saved custom areas as typed entries inside cleaning plans."""
+"""Plan Entries tests."""
 
 from copy import deepcopy
 from types import SimpleNamespace
@@ -6,13 +6,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import probatio
 import pytest
-from homeassistant.core import ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from custom_components.matic_robot.area_binding import binding_for_area
-from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSION
-from custom_components.matic_robot.client.models import FloorPlan, Room
-from custom_components.matic_robot.const import DOMAIN, MAX_ROOM_SEQUENCE_SIZE
+from custom_components.matic_robot.const import MAX_ROOM_SEQUENCE_SIZE
 from custom_components.matic_robot.plan_model import (
     AreaInUseError,
     AreaLeg,
@@ -32,100 +28,24 @@ from custom_components.matic_robot.plan_model import (
     preview_legs,
     run_entries,
 )
-from custom_components.matic_robot.plan_records import RecoveryCheckpoint
-from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.room_sequence import saved_plan_preview_token
-from custom_components.matic_robot.service_plans import (
-    plan_request_error,
+from custom_components.matic_robot.service_plans import plan_request_error
+from custom_components.matic_robot.service_schemas import SAVE_PLAN_SCHEMA
+from tests.plan_entry_support import (
+    ROOM_MAP,
+    SERIAL,
+    _area,
+    _area_entry,
+    _call,
+    _context,
+    _floor,
+    _handler,
+    _manager,
+    _mixed_manager,
+    _room,
+    _room_entry,
 )
-from custom_components.matic_robot.service_schemas import (
-    SAVE_PLAN_SCHEMA,
-)
-from tests.plans.fakes import memory_manager
 from tests.service_fakes import registered_handler, registered_services
-
-SERIAL = "serial"
-ROOM_MAP = {"room-kitchen": "Kitchen", "room-study": "Study", "room-hall": "Hall"}
-
-
-def _legs(checkpoint: dict) -> list:
-    return RecoveryCheckpoint.parse(checkpoint).legs()
-
-
-def _floor(*, mission_id: int = 42) -> FloorPlan:
-    return FloorPlan(
-        mission_id,
-        "synthetic-partition",
-        b"synthetic-partition",
-        tuple(
-            Room(
-                room_id,
-                name,
-                f"protocol-{room_id}",
-                room_id.encode(),
-                ((0, 0), (4, 0), (4, 4), (0, 4)),
-            )
-            for room_id, name in ROOM_MAP.items()
-        ),
-    )
-
-
-def _area(floor: FloorPlan, name: str = "Rug", x: float = 1.0) -> dict:
-    return {
-        "schema_version": AREA_SCHEMA_VERSION,
-        "name": name,
-        "circles": [{"x": x, "y": 2.0, "radius": 0.35}],
-        "cleaning_mode": "vacuum",
-        "coverage_setting": "standard",
-        "map_binding": binding_for_area(floor, [{"x": x, "y": 2.0, "radius": 0.35}]),
-    }
-
-
-def _room(room_id: str, mode: str = "vacuum", coverage: str = "standard") -> dict:
-    return {
-        "room_id": room_id,
-        "cleaning_mode": mode,
-        "coverage_setting": coverage,
-        "smart_stop": False,
-        "smart_stop_threshold": 50,
-    }
-
-
-def _area_entry(area_id: str, mode: str = "vacuum", coverage: str = "quick") -> dict:
-    return {
-        "kind": "area",
-        "area_id": area_id,
-        "cleaning_mode": mode,
-        "coverage_setting": coverage,
-        "smart_stop": False,
-    }
-
-
-def _room_entry(room_id: str) -> dict:
-    return {"kind": "room", "room_id": room_id}
-
-
-async def _manager(hass, floor: FloorPlan | None = None) -> CleaningPlanManager:
-    manager = memory_manager(hass)
-    floor = floor or _floor()
-    await manager.catalog.async_save_area(SERIAL, "rug", _area(floor))
-    await manager.catalog.async_save_area(SERIAL, "mat", _area(floor, "Mat", 2.0))
-    return manager
-
-
-def _entry(floor: FloorPlan) -> SimpleNamespace:
-    return SimpleNamespace(
-        entry_id="entry",
-        runtime_data=SimpleNamespace(
-            session=SimpleNamespace(floor=SimpleNamespace(value=floor)),
-            slam_map=SimpleNamespace(
-                floor_plan_is_current=MagicMock(return_value=True)
-            ),
-        ),
-    )
-
-
-# Storage -----------------------------------------------------------------
 
 
 async def test_room_only_save_stores_identical_rooms_and_room_entries(hass) -> None:
@@ -268,9 +188,6 @@ def test_plan_entries_reads_unstamped_plans_and_rejects_corrupt_order() -> None:
         plan_entries({"rooms": [], "entries": [{"kind": "area"}]})
 
 
-# Area deletion -------------------------------------------------------------
-
-
 async def test_deleting_an_area_removes_it_from_every_plan_atomically(hass) -> None:
     manager = await _manager(hass)
     await manager.catalog.async_save_plan(
@@ -373,34 +290,6 @@ async def test_deleting_an_unused_area_keeps_plans_untouched(hass) -> None:
 
     assert "rug" not in manager.catalog.areas(SERIAL)
     assert manager.catalog.plans(SERIAL) == plans
-
-
-# Preview -----------------------------------------------------------------
-
-
-async def _mixed_manager(hass, floor: FloorPlan) -> CleaningPlanManager:
-    manager = await _manager(hass, floor)
-    await manager.catalog.async_save_plan(
-        SERIAL,
-        "mixed",
-        {
-            "name": "Mixed",
-            "run_behavior": "intelligent",
-            "rooms": [
-                _room("room-kitchen"),
-                _room("room-study", "mop"),
-                _room("room-hall"),
-            ],
-            "entries": [
-                _room_entry("room-kitchen"),
-                _room_entry("room-study"),
-                _area_entry("rug"),
-                _area_entry("mat", "vacuum_and_mop", "heavy_duty"),
-                _room_entry("room-hall"),
-            ],
-        },
-    )
-    return manager
 
 
 async def test_preview_rotates_rooms_and_areas_together_but_saved_order_is_exact(hass):
@@ -595,29 +484,6 @@ def test_leg_boundaries_mark_where_each_later_leg_starts() -> None:
     assert leg_boundaries([area, rooms]) == [1]
     # A recovered 0.5 Smart Stop run still has one leg per room.
     assert leg_boundaries(leg_groups(rooms, single_room_missions=True)) == [1]
-
-
-# Services ----------------------------------------------------------------
-
-
-def _context(floor: FloorPlan):
-    return ("vacuum.test", _entry(floor), SERIAL, dict(ROOM_MAP))
-
-
-def _call(hass, service: str, data: dict) -> ServiceCall:
-    return ServiceCall(hass, DOMAIN, service, {"entity_id": ["vacuum.test"], **data})
-
-
-async def _handler(hass, manager, service: str, schema, data: dict, floor=None):
-    services = await registered_services(hass, manager)
-    floor = floor or _floor()
-    with patch(
-        "custom_components.matic_robot.service_context.saved_plan_context",
-        return_value=_context(floor),
-    ):
-        return await registered_handler(services, service)(
-            _call(hass, service, schema({"entity_id": ["vacuum.test"], **data}))
-        )
 
 
 def test_entry_schemas_keep_room_and_area_exclusive() -> None:
@@ -859,194 +725,3 @@ async def test_preview_plan_service_returns_typed_entries(hass) -> None:
         "room",
     ]
     assert len(preview["preview_token"]) == 64
-
-
-# Run legs ------------------------------------------------------------------
-
-_FINGERPRINT = "f" * 64
-
-
-def _run_area(area_id: str, mode: str = "vacuum", coverage: str = "quick") -> dict:
-    return {
-        "kind": "area",
-        "area_id": area_id,
-        "name": area_id.title(),
-        "cleaning_mode": mode,
-        "coverage_setting": coverage,
-        "fingerprint": _FINGERPRINT,
-    }
-
-
-def _rooms() -> list[CleaningRoom]:
-    return [
-        CleaningRoom("room-kitchen", "Kitchen", "vacuum", "standard"),
-        CleaningRoom("room-study", "Study", "mop", "standard"),
-        CleaningRoom("room-hall", "Hall", "vacuum", "standard"),
-    ]
-
-
-def test_run_entries_keep_room_only_plans_on_their_legacy_checkpoint() -> None:
-    assert run_entries(None) is None
-    assert run_entries("corrupt") is None
-    assert run_entries([_room_entry("room-kitchen"), "corrupt"]) is None
-
-    preview_entries = [
-        {"kind": "room", "room_id": "room-kitchen", "name": "Kitchen"},
-        {
-            "kind": "area",
-            "area_id": "rug",
-            "name": "Rug",
-            "cleaning_mode": "vacuum",
-            "coverage_setting": "quick",
-            "binding_status": "current",
-            "binding_fingerprint": _FINGERPRINT,
-        },
-    ]
-    assert run_entries(preview_entries) == [
-        {"kind": "room", "room_id": "room-kitchen"},
-        {**_run_area("rug"), "name": "Rug"},
-    ]
-
-
-def test_plan_legs_split_rooms_at_every_area_in_entry_order() -> None:
-    rooms = _rooms()
-    # Without areas the legs are exactly the room groups.
-    assert plan_legs(rooms, None) == leg_groups(rooms)
-
-    entries = [
-        _run_area("rug"),
-        _room_entry("room-kitchen"),
-        _room_entry("room-study"),
-        _run_area("mat", "vacuum_and_mop", "heavy_duty"),
-        _room_entry("room-hall"),
-    ]
-    legs = plan_legs(rooms, entries)
-    assert legs == [
-        AreaLeg("rug", "Rug", "vacuum", "quick", _FINGERPRINT),
-        rooms[:2],
-        AreaLeg("mat", "Mat", "vacuum_and_mop", "heavy_duty", _FINGERPRINT),
-        rooms[2:],
-    ]
-    # One mission per room still splits the rooms between two areas.
-    assert plan_legs(rooms, entries, single_room_missions=True)[1:3] == [
-        rooms[:1],
-        rooms[1:2],
-    ]
-    assert plan_legs([], [_run_area("rug"), _run_area("mat")]) == [
-        AreaLeg("rug", "Rug", "vacuum", "quick", _FINGERPRINT),
-        AreaLeg("mat", "Mat", "vacuum", "quick", _FINGERPRINT),
-    ]
-
-
-@pytest.mark.parametrize(
-    ("room_count", "entries", "message"),
-    [
-        (0, "corrupt", "invalid"),
-        (0, ["corrupt"], "invalid"),
-        (0, [{"kind": "zone"}], "invalid"),
-        # Room entries must name the run's rooms, in order, exactly once.
-        (1, [_room_entry("room-study")], "do not match"),
-        (1, [_room_entry("room-kitchen")] * 2, "do not match"),
-        (2, [_room_entry("room-kitchen")], "do not match"),
-        (
-            0,
-            [{key: value for key, value in _run_area("rug").items() if key != "name"}],
-            "invalid",
-        ),
-        (0, [{**_run_area("rug"), "extra": "x"}], "invalid"),
-        (0, [{**_run_area("rug"), "name": ""}], "invalid"),
-        (0, [{**_run_area("rug"), "name": 1}], "invalid"),
-        (0, [_run_area("rug", "steam")], "invalid"),
-        (0, [_run_area("rug", "vacuum", "deep")], "invalid"),
-        (0, [{**_run_area("rug"), "fingerprint": "f" * 63}], "invalid"),
-    ],
-)
-def test_plan_legs_reject_entries_that_do_not_describe_the_run(
-    room_count, entries, message
-) -> None:
-    with pytest.raises(ValueError, match=message):
-        plan_legs(_rooms()[:room_count], entries)
-
-
-def test_checkpoint_legs_rebuild_the_runs_legs() -> None:
-    rooms = _rooms()
-    room_only_checkpoint = {
-        "rooms": [
-            {
-                "room_id": room.room_id,
-                "name": room.name,
-                "cleaning_mode": room.cleaning_mode,
-                "coverage_setting": room.coverage_setting,
-            }
-            for room in rooms
-        ],
-    }
-    assert _legs(room_only_checkpoint) == [rooms]
-    assert _legs({**room_only_checkpoint, "single_room_missions": True}) == [
-        [room] for room in rooms
-    ]
-
-    checkpoint = {
-        "rooms": [
-            {
-                "room_id": room.room_id,
-                "name": room.name,
-                "cleaning_mode": room.cleaning_mode,
-                "coverage_setting": room.coverage_setting,
-            }
-            for room in rooms
-        ],
-        "entries": [
-            _room_entry("room-kitchen"),
-            _run_area("rug"),
-            _room_entry("room-study"),
-            _room_entry("room-hall"),
-        ],
-    }
-    assert _legs(checkpoint) == [
-        rooms[:1],
-        AreaLeg("rug", "Rug", "vacuum", "quick", _FINGERPRINT),
-        rooms[1:],
-    ]
-    smart_stop = {**checkpoint, "single_room_missions": True}
-    assert _legs(smart_stop) == [[room] for room in rooms[:1]] + [
-        AreaLeg("rug", "Rug", "vacuum", "quick", _FINGERPRINT),
-        *[[room] for room in rooms[1:]],
-    ]
-
-
-def test_single_room_mission_grouping_is_opt_in_and_keeps_area_boundaries() -> None:
-    rooms = _rooms()
-    assert leg_groups(rooms, single_room_missions=True) == [[room] for room in rooms]
-
-
-@pytest.mark.parametrize(
-    ("entries", "leg_index", "dispatching"),
-    [
-        (None, 0, True),
-        (None, 1, False),
-        ([_room_entry("room-kitchen"), _run_area("rug")], 0, True),
-        ([_room_entry("room-kitchen"), _run_area("rug")], 1, False),
-        ([_room_entry("room-kitchen"), _run_area("rug")], 2, False),
-        ([_room_entry("room-kitchen"), _run_area("rug")], -1, False),
-        ([_room_entry("room-kitchen"), _run_area("rug")], True, False),
-        ([_run_area("rug")], 0, False),
-        ("corrupt", 0, False),
-    ],
-)
-def test_only_a_room_leg_is_a_mixed_dispatch(entries, leg_index, dispatching) -> None:
-    checkpoint = {
-        "rooms": [
-            {
-                "room_id": "room-kitchen",
-                "name": "Kitchen",
-                "cleaning_mode": "vacuum",
-                "coverage_setting": "standard",
-            }
-        ],
-        "mixed_settings": True,
-        "leg_index": leg_index,
-    }
-    if entries is not None:
-        checkpoint["entries"] = entries
-    assert RecoveryCheckpoint.parse(checkpoint).dispatching_room_leg() is dispatching

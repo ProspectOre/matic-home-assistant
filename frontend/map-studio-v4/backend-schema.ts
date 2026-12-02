@@ -100,12 +100,6 @@ export interface HistorySnapshot extends HistoryMetadata {
   readonly scene_url: string;
 }
 
-/** The exact retained map returned after an explicit capture commits. */
-export interface HistoryCaptureResponse {
-  readonly snapshot: HistorySnapshot;
-  readonly created: boolean;
-}
-
 /** The live floor has no ordinal; a saved floor has no live flag. */
 export interface HistoryFloor {
   readonly id: string;
@@ -148,7 +142,7 @@ export interface RunEntry {
   readonly rooms: readonly RunItem[];
   readonly areas: readonly RunItem[];
   readonly thumbnail: string | null;
-  readonly smart_stop_target?: SmartStopTarget;
+  readonly smart_stop_target?: SmartStopTarget | null;
 }
 
 export type RunOutcome = "running" | "finished" | "not_finished" | "unknown";
@@ -305,6 +299,13 @@ export interface HistoryManagement {
   readonly records: readonly HistoryRecord[];
 }
 
+/** The exact retained map returned after an explicit capture commits. */
+export interface HistoryCaptureResponse {
+  readonly snapshot: HistorySnapshot;
+  readonly created: boolean;
+  readonly catalog?: HistoryManagement;
+}
+
 /** A change to saved maps; the view also takes `trash` and `delete_all`. */
 export interface HistoryMutation {
   readonly action: HistoryAction;
@@ -411,6 +412,7 @@ export interface SceneMetadata {
   readonly span_cells: readonly number[];
   readonly sample_step: number;
   readonly rooms: readonly SceneRoom[];
+  readonly room_inventory_complete?: boolean;
   readonly coverage?: SceneCoverage;
 }
 

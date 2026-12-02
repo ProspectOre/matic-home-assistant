@@ -19,8 +19,8 @@ from custom_components.matic_robot.cadence_accounting import (
 from custom_components.matic_robot.native_completion import RobotEnded
 from custom_components.matic_robot.plan_model import CleaningRoom, plan_floor_token
 from custom_components.matic_robot.room_identity import room_cadence_identity
+from tests.cadence_test_support import _floor
 from tests.plans.fakes import memory_manager
-from tests.test_cadence_manager import _floor
 
 ROOM = CleaningRoom("room-a", "Kitchen", "vacuum", "standard")
 

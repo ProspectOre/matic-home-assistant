@@ -33,9 +33,9 @@ from custom_components.matic_robot.native_completion import (
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.robot_commands import PlanStart, RobotCommands
 from tests.client.test_coverage_receipts import history_key
+from tests.entity_test_support import _entry
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot, take_robot_after_room_completed
-from tests.test_entities import _entry
 from tests.test_queue_changes import (
     CURRENT,
     FLOOR,

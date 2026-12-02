@@ -22,6 +22,7 @@ from custom_components.matic_robot.client.models import (
     RobotTelemetry,
     RunProgress,
 )
+from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.robot_commands import PlanStart, RobotCommands
 from custom_components.matic_robot.robot_port import RobotPort
 from custom_components.matic_robot.run_machine import (
@@ -35,6 +36,10 @@ from custom_components.matic_robot.session import RobotSession
 from custom_components.matic_robot.stores import CleaningHistory, LiveState, Store
 from tests.client.test_coverage_receipts import history_key
 from tests.wire_builders import _session_identity
+
+ROOM = CleaningRoom("room-kitchen", "Kitchen", "vacuum", "standard")
+ORIGINAL = b"synthetic-original-session"
+REPLACEMENT = b"synthetic-oem-session"
 
 SYNTHETIC_INFO = RobotInfo(
     "synthetic",

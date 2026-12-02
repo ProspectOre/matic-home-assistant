@@ -18,10 +18,9 @@ from custom_components.matic_robot.plan_model import (
     CleaningRoom,
     plan_floor_token,
 )
+from tests.entity_test_support import _entry
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import managed_clean_rooms
-
-from .test_entities import _entry
 
 
 @pytest.mark.parametrize("mixed", [False, True])

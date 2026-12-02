@@ -62,10 +62,14 @@ Photos from this clean  [▢][▢]
 A saved map opens dated and read-only, with no robot. Its actions:
 
 - **Compare with now** asks Home Assistant to save the current floor before opening the comparison.
-  Administrators can do this with automatic saving paused. Activity shows the saved map’s actual date. An identical map keeps its original
-  date. If the selected map already matches, Activity says so. If saving fails, the existing comparison stays open.
+  The selected map stays available during capture and catalog readback. If it is the only map that
+  could make room, capture stops and the original stays saved. Administrators can capture with
+  automatic saving paused. Activity shows the saved map’s actual date. An identical map keeps
+  its original date. If the selected map already matches, Activity says so. If saving fails,
+  the existing comparison stays open.
 - **Compare with…** opens another saved date. Both dates are shown. Both maps share a camera and a reveal slider.
   Room changes use the robot’s stable room IDs and the cells observed in both maps.
+  A room is added or removed only when the opposite map accounts for every planning room. Earlier maps and maps with missing room outlines leave that change unknown.
   An incomplete outline, an unverified floor match or missing survey coverage leaves the result **Unknown**.
 - **Keep** (protects it from automatic removal) and **Delete** (to Recently
   deleted, restorable for 24 hours).

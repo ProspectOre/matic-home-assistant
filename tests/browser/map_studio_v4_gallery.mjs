@@ -35,6 +35,12 @@ export async function loadGallery(
 
 export const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
 
+export const patchState = (gallery, patch) => gallery.evaluate((element, applied) => {
+  element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), ...applied });
+}, patch);
+
+export const panelOf = (gallery) => gallery.getByRole("complementary", { name: "Cleaning panel" });
+
 export async function openMapView(gallery) {
   const menu = gallery.getByRole("group", { name: "Map view", exact: true });
   if (!await menu.isVisible()) await gallery.getByRole("button", { name: "View", exact: true }).click();

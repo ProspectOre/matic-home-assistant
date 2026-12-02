@@ -26,8 +26,8 @@ from custom_components.matic_robot.room_statistics import (
     native_room_statistics_by_session,
 )
 from custom_components.matic_robot.stores import CleaningHistory
+from tests.entity_test_support import _entry as entity_entry
 from tests.plans.fakes import memory_manager
-from tests.test_entities import _entry as entity_entry
 from tests.test_room_statistics import _import_history
 
 

@@ -39,6 +39,7 @@ def _notify_cleaning_defaults_changed(hass: HomeAssistant, entry_id: str) -> Non
     if manager is not None:
         manager.cleaning_defaults_changed(entry_id)
 
+
 SAVED_PLAN_DESCRIPTION = SelectEntityDescription(
     key="saved_cleaning_plan",
     translation_key="saved_cleaning_plan",

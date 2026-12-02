@@ -1,5 +1,6 @@
 """Manual room sequencing applies robot cleaning defaults."""
 
+from custom_components.matic_robot.room_sequence import resolve_room_sequence
 from tests import test_daily_room_limit as limit_tests
 
 
@@ -12,7 +13,7 @@ async def test_manual_sequence_omits_held_room_and_binds_preview_token(hass):
     ]
 
     def preview():
-        return limit_tests.resolve_room_sequence(
+        return resolve_room_sequence(
             manager,
             limit_tests.SERIAL,
             floor,

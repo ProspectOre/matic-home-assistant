@@ -1,4 +1,4 @@
-import { fitMap, openMapDisplay, selectMapView } from "./map_studio_v4_gallery.mjs";
+import { fitMap, openMapDisplay, selectMapView, settleWorkspace } from "./map_studio_v4_gallery.mjs";
 import { expect, test } from "@playwright/test";
 
 const tag = "matic-map-studio-gallery-v0-4-0";
@@ -31,6 +31,7 @@ async function openZoom(gallery) {
 for (const mode of ["top", "three"]) for (const narrow of [false, true]) {
   test(`numeric zoom shares the ${mode} camera and Fit${narrow ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await mount(page, "ready", narrow);
+    if (narrow) await gallery.locator(".map-key summary").click();
     await selectMapView(gallery, mode === "top" ? "2D photo" : "3D");
     const canvas = gallery.locator(".map-canvas");
     await fitMap(gallery);
@@ -117,16 +118,16 @@ test("numeric zoom rejects invalid input and closes without losing camera state"
 
 for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes without replacing an edit in ${mode}`, async ({ page }) => {
   const gallery = await mount(page, "ready", false);
-  // Keep the perspective viewport narrower than its height without crossing a shell breakpoint.
-  if (mode === "3D") await gallery.locator(".stage").evaluate(element => { element.style.blockSize = "1400px"; });
   await selectMapView(gallery, mode === "2D" ? "2D photo" : "3D");
   const canvas = gallery.locator(".map-canvas");
   const dialog = await openZoom(gallery);
+  // Keep the perspective viewport narrower than its height without crossing a shell breakpoint.
+  if (mode === "3D") await gallery.locator(".stage").evaluate(element => { element.style.blockSize = "1400px"; });
   const input = dialog.getByLabel("Map zoom percent", { exact: true });
   const output = dialog.getByLabel("Current zoom", { exact: true });
   await dialog.getByRole("button", { name: "400%", exact: true }).click();
   await expect.poll(() => percent(canvas)).toBeCloseTo(400, 5);
-  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.setViewportSize({ width: 1100, height: 760 });
   await expect.poll(() => percent(canvas)).not.toBeCloseTo(400, 1);
   const resized = Math.round(await percent(canvas));
   await expect(output).toHaveText(`${resized}%`);
@@ -139,8 +140,36 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes
   await expect.poll(() => percent(canvas)).not.toBeCloseTo(resized, 1);
   await expect(output).toHaveText(`${Math.round(await percent(canvas))}%`);
   await expect(input).toHaveValue("375");
+  await expect(input).toBeFocused();
   await input.press("Enter");
   await expect.poll(() => percent(canvas)).toBeCloseTo(375, 5);
+});
+
+test("Map zoom closes when keyboard or pointer focus leaves its controls", async ({ page }) => {
+  const gallery = await mount(page, "ready", false);
+  let dialog = await openZoom(gallery);
+  const details = gallery.getByRole("button", { name: /Map details/u });
+  const display = gallery.getByRole("button", { name: "Map display", exact: true });
+
+  await dialog.getByRole("button", { name: "Close", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(details).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  await expect(display).toHaveAttribute("aria-expanded", "false");
+
+  await display.click();
+  const menu = gallery.getByRole("menu", { name: "Map display", exact: true });
+  await menu.getByRole("menuitem", { name: "Map zoom", exact: true }).click();
+  dialog = gallery.getByRole("dialog", { name: "Map zoom", exact: true });
+  await gallery.locator(".robot-name").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(display).toHaveAttribute("aria-expanded", "false");
+
+  dialog = await openZoom(gallery);
+  await dialog.getByLabel("Map zoom percent", { exact: true }).evaluate((input) => input.blur());
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });
 
 test("numeric zoom stays accurate through fitted resizing, host reconnect and reopening @safety", async ({ page }) => {
@@ -174,11 +203,13 @@ test("numeric zoom stays accurate through fitted resizing, host reconnect and re
 });
 
 for (const narrow of [false, true]) test(`numeric zoom stays reachable in compact RTL forced colors${narrow ? " @mobile" : ""}`, async ({ page }) => {
-  const gallery = await mount(page, "draw", narrow);
+  const gallery = await mount(page, "ready", narrow);
   await page.setViewportSize({ width: 320, height: 256 });
   await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
   await page.evaluate(() => { document.documentElement.dir = "rtl"; });
-  const dialog = await openZoom(gallery);
+  const menu = await openMapDisplay(gallery);
+  await menu.getByRole("menuitem", { name: "Map zoom", exact: true }).click();
+  const dialog = gallery.getByRole("dialog", { name: "Map zoom", exact: true });
   const box = await dialog.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
@@ -210,15 +241,32 @@ test("out-of-range gesture zoom remains visible without an invalid prefilled ent
   await expect.poll(() => percent(canvas)).toBeCloseTo(400, 5);
 });
 
-test("numeric zoom keeps live and saved camera preferences separate", async ({ page }) => {
+test("leaving saved history for Map display preserves saved camera preferences", async ({ page }) => {
   const gallery = await mount(page, "history", false);
-  await expect.poll(() => gallery.locator(".map-canvas").evaluate((element) => element.rendererDiagnostics()?.sceneRevision)).not.toBeNull();
+  await settleWorkspace(gallery);
   const before = await snapshot(page);
+  const savedCamera = { yaw: -Math.PI / 4, pitch: 1.12, zoom: 1.25, targetX: 0.1, targetZ: -0.1 };
+  await gallery.evaluate(async (element, camera) => {
+    const state = element.getWorkspaceSnapshot();
+    const view = state.view;
+    element.replaceWorkspaceState({ ...state, historyCameras: { ...state.historyCameras, [view]: camera }, view: view === "three" ? "top" : "three" });
+    await element.updateComplete;
+    const switched = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...switched, view });
+    await element.updateComplete;
+  }, savedCamera);
+  await expect.poll(() => percent(gallery.locator(".map-canvas"))).toBeCloseTo(125, 5);
+  const prepared = await snapshot(page);
+  expect(prepared.historyCameras[prepared.view]).toEqual(savedCamera);
   const dialog = await openZoom(gallery);
+  const opened = await snapshot(page);
+  expect(opened.dataMode).toBe("live");
+  expect(opened.historyCameras).toEqual(prepared.historyCameras);
   await dialog.getByRole("button", { name: "400%", exact: true }).click();
   const after = await snapshot(page);
-  expect(after.cameras).toEqual(before.cameras);
-  expect(after.historyCameras[after.view].zoom).toBe(4);
+  expect(after.cameras[after.view].zoom).toBe(4);
+  expect(after.historyCameras).toEqual(prepared.historyCameras);
+  expect(before.dataMode).toBe("history");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 });
 

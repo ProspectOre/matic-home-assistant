@@ -126,13 +126,6 @@ class HistorySnapshot(HistoryMetadata):
     scene_url: str
 
 
-class HistoryCaptureResponse(TypedDict):
-    """The exact retained map returned after an explicit capture commits."""
-
-    snapshot: HistorySnapshot
-    created: bool
-
-
 class HistoryFloor(TypedDict):
     """The live floor has no ordinal; a saved floor has no live flag."""
 
@@ -178,7 +171,7 @@ class RunEntry(TypedDict):
     rooms: list[RunItem]
     areas: list[RunItem]
     thumbnail: str | None
-    smart_stop_target: NotRequired[SmartStopTarget]
+    smart_stop_target: NotRequired[SmartStopTarget | None]
 
 
 class RunRecord(RunEntry):
@@ -328,6 +321,14 @@ class HistoryManagement(TypedDict):
     capacity_blocked: bool
     usage: HistoryUsage
     records: list[HistoryRecord]
+
+
+class HistoryCaptureResponse(TypedDict):
+    """The exact retained map returned after an explicit capture commits."""
+
+    snapshot: HistorySnapshot
+    created: bool
+    catalog: NotRequired[HistoryManagement]
 
 
 type HistoryAction = Literal[

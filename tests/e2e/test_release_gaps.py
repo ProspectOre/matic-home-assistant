@@ -156,7 +156,13 @@ async def test_clean_area_sends_saved_geometry_over_hermes(
 ) -> None:
     circles = await _save_area(plan, "living-rug", "Living rug")
 
-    await plan.call(DOMAIN, "clean_area", area="Living rug")
+    await plan.call(
+        DOMAIN,
+        "clean_area",
+        area="Living rug",
+        cleaning_mode="vacuum",
+        coverage_setting="quick",
+    )
 
     assert robot.phase is Phase.CLEANING
     assert robot.session is not None

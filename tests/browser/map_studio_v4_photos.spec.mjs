@@ -155,7 +155,7 @@ test("Photos explains an empty library and offers Try again after a failed read"
     }] }] };
   }, ROUTE);
   await panel.getByRole("button", { name: "Back to Activity" }).click();
-  await panel.getByRole("button", { name: /^Photos See photos the robot took/ }).click();
+  await openPhotosRow(panel);
   await expect(gallery.getByRole("alert")).toHaveText("Couldn't load the photos.");
   expect(await photoReads(page)).toEqual([]);
 

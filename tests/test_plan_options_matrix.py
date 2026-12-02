@@ -278,10 +278,6 @@ async def test_after_room_stop_docks_after_one_room_and_leaves_next_uncredited(
 ):
     one_room_missions(monkeypatch)
     robot = FakeRobot()
-    monkeypatch.setattr(
-        "custom_components.matic_robot.managed_observation.SESSION_HISTORY_TIMEOUT_SECONDS",
-        0.01,
-    )
     manager = memory_manager(hass)
     rooms = [
         CleaningRoom("room-a", "Room A", "vacuum", "quick"),

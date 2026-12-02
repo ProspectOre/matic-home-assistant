@@ -35,9 +35,11 @@ from custom_components.matic_robot.scene_encoding import (
     encode_slam_scene,
 )
 from custom_components.matic_robot.slam_catalog_view import MaticSlamCatalogView
+from custom_components.matic_robot.slam_history import SlamHistoryStore
 from custom_components.matic_robot.slam_history_format import SlamHistorySnapshot
 from custom_components.matic_robot.slam_history_view import (
     MaticSlamHistoryCurrentView,
+    MaticSlamHistoryManageView,
     MaticSlamHistoryView,
 )
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
@@ -49,6 +51,7 @@ from tests.scene_view_fixtures import _entry, _hass, _json_request, _request, _r
 from tests.test_floor_types import _request as _floor_request
 from tests.test_floor_types import _runtime as _floor_runtime
 from tests.test_run_history_view import _query
+from tests.test_slam_history import _scene
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 
@@ -223,6 +226,47 @@ async def test_capture_failure_never_returns_a_comparison_record(
     assert "no-store" in response.headers["Cache-Control"]
     assert "snapshot" not in (response.text or "")
     assert "private path" not in (response.text or "")
+
+
+async def test_compare_with_now_returns_the_protected_pair_and_its_catalog(
+    hass, monkeypatch
+):
+    runtime = _runtime()
+    history = runtime.slam_history = SlamHistoryStore(hass, "compare-readback")
+    await history.async_load()
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_format.MAX_HISTORY_ITEMS", 2
+    )
+
+    async def capture(source):
+        return await MaticSlamHistoryCurrentView().post(
+            _json_request(hass, "POST", {"compare_record_id": source}), "entry"
+        )
+
+    for page in (1, 2):
+        assert await history.async_add(_scene(page_x=page), page, explicit=True)
+    selected, oldest_alternative = history.catalog()
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_collector._async_history_scene",
+        AsyncMock(return_value=_scene(page_x=3)),
+    )
+    response = await capture(selected.record_id)
+    assert response.status == 200
+    result = json.loads(response.body)
+    assert result["created"] is True
+    ids = [row["id"] for row in result["catalog"]["records"]]
+    assert ids == [selected.record_id, result["snapshot"]["id"]]
+    canonical = await MaticSlamHistoryManageView().get(_request(hass), "entry")
+    assert result["catalog"] == json.loads(canonical.body)
+    assert (await capture(oldest_alternative.record_id)).status == 404
+    for invalid in (None, 123, "?", "z" * 32):
+        assert (await capture(invalid)).status == 400
+    assert [row.record_id for row in history.catalog()] == ids
+    await history.async_shutdown()
 
 
 def _robot() -> dict[str, object]:

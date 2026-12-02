@@ -22,8 +22,8 @@ from custom_components.matic_robot.plan_model import (
     plan_floor_token,
 )
 from custom_components.matic_robot.robot_commands import CleanPlanArea, RobotCommands
+from tests.entity_test_support import _entry
 from tests.plans.fakes import memory_manager
-from tests.test_entities import _entry
 
 # Plan custom areas -----------------------------------------------------------
 

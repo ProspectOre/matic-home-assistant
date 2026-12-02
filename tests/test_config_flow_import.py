@@ -24,7 +24,6 @@ from homeassistant.data_entry_flow import AbortFlow, FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.matic_robot import config_flow as flow_module
 from custom_components.matic_robot import config_flow_common as common_module
 from custom_components.matic_robot import config_flow_pairing as pairing_module
 from custom_components.matic_robot import config_flow_recovery as recovery_module
@@ -53,7 +52,7 @@ from custom_components.matic_robot.const import (
     CONF_SERIAL_NUMBER,
     DOMAIN,
 )
-from tests.test_config_flow_paths import _flow
+from tests.config_flow_support import _flow
 
 CONF_IMPORT_CREDENTIAL = common_module.CONF_IMPORT_CREDENTIAL
 
@@ -85,7 +84,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 def _set_adapter(monkeypatch, present: bool) -> None:
     monkeypatch.setattr(
-        "custom_components.matic_robot.config_flow_pairing_import.async_has_local_bluetooth_adapter",
+        "custom_components.matic_robot.config_flow.async_has_local_bluetooth_adapter",
         lambda _hass: present,
     )
     for module in (pairing_module, recovery_module):

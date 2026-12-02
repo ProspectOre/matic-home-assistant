@@ -68,9 +68,9 @@ async def recovery_state(hass: HomeAssistant) -> tuple[Any, ...]:
 def local_bluetooth_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pass the config flow's adapter pre-check; a test may fail it again."""
     for module in (
+        "config_flow",
         "config_flow_pairing",
         "config_flow_recovery",
-        "config_flow_pairing_import",
     ):
         monkeypatch.setattr(
             f"custom_components.matic_robot.{module}.async_has_local_bluetooth_adapter",

@@ -26,10 +26,10 @@ from custom_components.matic_robot.plans import (
     CleaningPlanManager,
     room_cadence_identity,
 )
+from tests.cadence_test_support import _floor
 from tests.client.test_coverage_receipts import history_key
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot
-from tests.test_cadence_manager import _floor
 
 
 def scenario():

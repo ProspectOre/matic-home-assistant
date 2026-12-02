@@ -30,7 +30,7 @@ from tests.service_fakes import (
 async def test_stop_service_immediately_stops_after_owner_replacement(hass) -> None:
     """A Stop after replacement must not honor a stale plan's after-room rule."""
     from custom_components.matic_robot import vacuum as vacuum_platform
-    from tests.test_entities import _entry as entity_entry
+    from tests.entity_test_support import _entry as entity_entry
 
     serial_number = "synthetic-serial"
     manager = memory_manager(hass)
@@ -157,7 +157,7 @@ async def test_stop_service_preserves_managed_stop_reason_for_return_to_base(
 ) -> None:
     """The Stop service keeps its reason across HA's nested service task."""
     from custom_components.matic_robot import vacuum as vacuum_platform
-    from tests.test_entities import _entry as entity_entry
+    from tests.entity_test_support import _entry as entity_entry
 
     serial_number = "synthetic-serial"
     manager = memory_manager(hass)
@@ -226,7 +226,7 @@ async def test_stop_service_return_to_base_does_not_stop_replacement_motion(
 ) -> None:
     """A delayed Stop Return Home cannot stop motion admitted after its request."""
     from custom_components.matic_robot import vacuum as vacuum_platform
-    from tests.test_entities import _entry as entity_entry
+    from tests.entity_test_support import _entry as entity_entry
 
     serial_number = "synthetic-serial"
     manager = memory_manager(hass)
@@ -310,7 +310,7 @@ async def test_stop_service_return_to_base_does_not_stop_replacement_motion(
 async def test_stop_service_blocks_resume_until_stop_dispatch(hass) -> None:
     """A paused task cannot resume between Stop acceptance and physical STOP."""
     from custom_components.matic_robot import vacuum as vacuum_platform
-    from tests.test_entities import _entry as entity_entry
+    from tests.entity_test_support import _entry as entity_entry
 
     serial_number = "synthetic-serial"
     manager = memory_manager(hass)
@@ -397,7 +397,7 @@ async def test_stale_stop_does_not_discard_replacement_room_tracking(hass) -> No
     """The Stop tracker discard must not cross a replacement generation."""
     from custom_components.matic_robot import vacuum as vacuum_platform
     from custom_components.matic_robot.session_tracking import CleaningSessionTracker
-    from tests.test_entities import _entry as entity_entry
+    from tests.entity_test_support import _entry as entity_entry
 
     serial_number = "synthetic-serial"
     manager = memory_manager(hass)
@@ -503,7 +503,7 @@ async def test_stop_checkpoint_does_not_target_replacement_run(
 ) -> None:
     """Replacing the owner during persistence cannot inherit a pending Stop."""
     from custom_components.matic_robot import vacuum as vacuum_platform
-    from tests.test_entities import _entry as entity_entry
+    from tests.entity_test_support import _entry as entity_entry
 
     serial = "synthetic-serial"
     manager = memory_manager(hass)
@@ -655,7 +655,7 @@ async def test_stop_expected_run_mismatch_has_no_effect(hass, active_run) -> Non
         assert manager.ledger.active_run_id("serial") == "old-run"
         assert manager.control.cancellation_reason("serial") == "motion_replaced"
     services = await registered_services(hass, manager)
-    from tests.test_entities import _entry as entity_entry
+    from tests.entity_test_support import _entry as entity_entry
 
     entry = entity_entry()
     stop = ServiceCall(

@@ -8,8 +8,8 @@ from custom_components.matic_robot.plan_model import (
     plan_floor_token,
     room_cadence_identity,
 )
+from tests.cadence_test_support import _floor
 from tests.plans.fakes import memory_manager
-from tests.test_cadence_manager import _floor
 from tests.test_completion_ledger import _snapshot
 
 

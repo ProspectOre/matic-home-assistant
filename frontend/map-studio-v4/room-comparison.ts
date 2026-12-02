@@ -162,8 +162,8 @@ export const compareRooms = (
     const room = newRoom ?? oldRoom!;
     let status: RoomChangeStatus = "unknown";
     if (observed(oldRoom) && observed(newRoom)) {
-      if (!oldRoom) status = "added";
-      else if (!newRoom) status = "removed";
+      if (!oldRoom) status = first.metadata.roomInventoryComplete ? "added" : "unknown";
+      else if (!newRoom) status = second.metadata.roomInventoryComplete ? "removed" : "unknown";
       else status = sameCells(oldRoom.cells, newRoom.cells) ? "unchanged" : "changed";
     }
     rows.push({ id, name: room.name, status });

@@ -146,10 +146,16 @@ async def _async_clean_area(
         hass, entity_ids, require_current_floor=True
     )
     commands = RobotControls(hass, entry, entity_id)
+    cleaning_options = {}
+    if "cleaning_mode" in call.data:
+        cleaning_options["cleaning_mode"] = call.data["cleaning_mode"]
+    if "coverage_setting" in call.data:
+        cleaning_options["coverage"] = call.data["coverage_setting"]
+    effective_options = commands.clean_options(cleaning_options)
     area_command = partial(
         validated_area_command,
-        cleaning_mode=call.data.get("cleaning_mode"),
-        coverage_setting=call.data.get("coverage_setting"),
+        cleaning_mode=effective_options["cleaning_mode"],
+        coverage_setting=effective_options["coverage_setting"],
     )
     fence = await commands.async_admit_motion()
     area = _saved_area(manager, serial_number, call.data["area"])

@@ -22,9 +22,9 @@ from custom_components.matic_robot.run_stop_policy import ManagedStopPolicy
 from custom_components.matic_robot.service_option_sequence import (
     resolve_option_sequence,
 )
+from tests.entity_test_support import _entry as entity_entry
 from tests.plans.fakes import memory_manager
 from tests.service_fakes import area_binding, area_floor_plan
-from tests.test_entities import _entry as entity_entry
 
 
 def _entry(floor_plan) -> SimpleNamespace:

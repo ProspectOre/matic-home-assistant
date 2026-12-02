@@ -6,12 +6,10 @@ from types import SimpleNamespace
 
 from homeassistant.data_entry_flow import FlowResultType
 
+from custom_components.matic_robot import config_flow as flow_module
 from custom_components.matic_robot import config_flow_pairing as pairing_module
-from custom_components.matic_robot import (
-    config_flow_pairing_import as pairing_import_module,
-)
 from custom_components.matic_robot import config_flow_recovery as recovery_module
-from tests.test_config_flow_paths import ENTRY_DATA, _flow
+from tests.config_flow_support import ENTRY_DATA, _flow
 
 
 async def test_pairing_checks_for_a_local_adapter_before_starting(
@@ -20,7 +18,7 @@ async def test_pairing_checks_for_a_local_adapter_before_starting(
     flow = _flow(hass)
     flow._pairing_data = {"host": "192.0.2.1", "port": 16320}
     flow._get_reauth_entry = lambda: SimpleNamespace(entry_id="entry", data=ENTRY_DATA)
-    for module in (pairing_module, recovery_module, pairing_import_module):
+    for module in (flow_module, pairing_module, recovery_module):
         monkeypatch.setattr(
             module, "async_has_local_bluetooth_adapter", lambda _hass: False
         )

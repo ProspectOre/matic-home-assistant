@@ -33,6 +33,7 @@ from tests.bluetooth_pairing_fakes import (
     _credential_client,
     _install_two_robot_home,
 )
+from tests.config_flow_support import _flow
 from tests.test_config_flow_import import (
     HOST,
     PORT,
@@ -40,7 +41,6 @@ from tests.test_config_flow_import import (
     _mock_robot,
     _set_adapter,
 )
-from tests.test_config_flow_paths import _flow
 
 USER_ID = "40dd38c5-0492-49de-b333-41f16f67471e"
 SUFFIXED_USER_ID = f"{USER_ID}-1a2b3c4d"

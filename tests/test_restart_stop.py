@@ -14,9 +14,8 @@ from custom_components.matic_robot import plan_storage
 from custom_components.matic_robot.client.commands import UserCommand
 from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.restart import async_recover_managed_run
+from tests.restart_test_support import _set_interrupted_mixed_dispatch
 from tests.session_fakes import direct_state
-
-from .test_restart import _set_interrupted_mixed_dispatch
 
 
 async def reload_manager(hass, entry, manager):

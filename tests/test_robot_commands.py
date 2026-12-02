@@ -8,7 +8,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.robot_commands import CleanRooms, RobotCommands
-from tests.test_entities import _entry
+from tests.entity_test_support import _entry
 
 
 async def test_a_plan_start_sends_nothing_while_the_robot_is_unreachable(hass):

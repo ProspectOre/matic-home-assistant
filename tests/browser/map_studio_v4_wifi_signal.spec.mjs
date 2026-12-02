@@ -225,7 +225,26 @@ test("an empty, disabled survey keeps its state explicit", async ({ page }) => {
   });
   await expect.poll(() => wifiRow(panel)).toEqual({
     checked: "true",
-    text: "Wi-Fi signal The robot measures Wi-Fi while cleaning. Color shows surveyed cells.",
+    text: "Wi-Fi signal Wi-Fi surveying is off. Turn it on in the Matic app, then clean a room to collect readings.",
+  });
+});
+
+test("Layers explains empty and failed Wi-Fi reads while keeping the selected state visible", async ({ page }) => {
+  const panel = await mountPanel(page, { enabled: true, cell_size: 0.5, cells: [] });
+  await clickInShadow(panel, "[data-layer-menu]");
+  await clickInShadow(panel, "[data-layer-control=wifi]");
+  await expect.poll(() => wifiRow(panel)).toEqual({
+    checked: "true",
+    text: "Wi-Fi signal No Wi-Fi readings are available yet. The robot measures Wi-Fi while cleaning.",
+  });
+
+  await clickInShadow(panel, "[data-layer-control=wifi]");
+  await page.evaluate(() => { window.__wifiSignalReply = { enabled: true, cell_size: 0.5, cells: "invalid" }; });
+  await clickInShadow(panel, "[data-layer-control=wifi]");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal?.status)).toBe("failed");
+  await expect.poll(() => wifiRow(panel)).toEqual({
+    checked: "true",
+    text: "Wi-Fi signal Wi-Fi readings couldn't be loaded. Turn the layer off and on to try again.",
   });
 });
 

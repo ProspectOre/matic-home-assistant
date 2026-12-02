@@ -33,8 +33,8 @@ from custom_components.matic_robot.plans import (
     CleaningPlanManager,
     async_get_plan_manager,
 )
+from tests.entity_test_support import _entry
 from tests.session_fakes import set_operational
-from tests.test_entities import _entry
 
 BUTTONS = ("run_selected_plan", "clean_selected_area")
 PLATFORMS = ["button", "select", "vacuum", "switch", "number"]

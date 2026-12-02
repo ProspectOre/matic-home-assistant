@@ -433,7 +433,7 @@ async def test_saved_plan_context_reads_rooms_the_vacuum_actually_exposes() -> N
     floor plan so a state-attribute change can never break plan services.
     """
     from custom_components.matic_robot import vacuum as vacuum_platform
-    from tests.test_entities import _entry as entity_entry
+    from tests.entity_test_support import _entry as entity_entry
 
     entry = entity_entry()
     entity = vacuum_platform.MaticVacuum(entry)

@@ -50,7 +50,7 @@ mixed_client = mixed_coverage_fakes.mixed_client
 async def test_entity_mixed_dispatch_guards(hass, failure, monkeypatch):
     from homeassistant.exceptions import HomeAssistantError
 
-    from tests.test_entities import _entry
+    from tests.entity_test_support import _entry
 
     entry = _entry()
     manager = memory_manager(hass)
@@ -150,7 +150,7 @@ async def test_entity_mixed_dispatch_guards(hass, failure, monkeypatch):
 
 
 async def test_managed_vacuum_supplies_mixed_session_checkpoint(hass):
-    from tests.test_entities import _entry
+    from tests.entity_test_support import _entry
 
     entry = _entry()
     manager = memory_manager(hass)
@@ -219,7 +219,7 @@ async def test_entity_rejects_unowned_or_invalid_mixed_parameters(hass, extra):
     from homeassistant.exceptions import ServiceValidationError
 
     from custom_components.matic_robot.plans import CleaningPlanManager
-    from tests.test_entities import _entry
+    from tests.entity_test_support import _entry
 
     entry = _entry()
     entry.runtime_data.cleaning_plans = CleaningPlanManager(hass)

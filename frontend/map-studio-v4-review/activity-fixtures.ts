@@ -15,13 +15,16 @@ const record = (index: number) => ({
   frame: null, compressed_bytes: 1_024,
 });
 
-const management = () => ({
-  generation: 4, capture_paused: false, capacity_blocked: false,
-  records: [record(1), record(0)],
+const management = (includeCurrentCapture = false) => ({
+  generation: includeCurrentCapture ? 5 : 4, capture_paused: false, capacity_blocked: false,
+  records: includeCurrentCapture ? [record(2), record(1), record(0)] : [record(1), record(0)],
   usage: {
-    record_count: 2, automatic_count: 2, kept_count: 0, trash_count: 0,
-    compressed_bytes: 2_048, active_compressed_bytes: 2_048, trash_compressed_bytes: 0,
-    reserved_bytes: 0, reserved_count: 0,
+    record_count: includeCurrentCapture ? 3 : 2,
+    automatic_count: includeCurrentCapture ? 3 : 2,
+    kept_count: 0, trash_count: 0,
+    compressed_bytes: includeCurrentCapture ? 3_072 : 2_048,
+    active_compressed_bytes: includeCurrentCapture ? 3_072 : 2_048,
+    trash_compressed_bytes: 0, reserved_bytes: 0, reserved_count: 0,
   },
 });
 
@@ -74,23 +77,19 @@ export const activityFixtureBackend = {
       const created = !captured;
       captured = true;
       const saved = record(2);
-      return { created, snapshot: saved };
+      const capture = { created, snapshot: saved };
+      const compareRequested = body !== null && typeof body === "object"
+        && !Array.isArray(body) && "compare_record_id" in body;
+      return compareRequested ? { ...capture, catalog: management(true) } : capture;
     }
     if (operation === "manage" && body) return { generation: 5, request_id: (body as { request_id: string }).request_id };
     if (operation === "manage") {
-      const value = management();
+      const value = management(captured);
       if (activityEmpty) return {
         ...value,
         records: [],
         usage: { ...value.usage, record_count: 0, automatic_count: 0, compressed_bytes: 0, active_compressed_bytes: 0 },
       };
-      if (captured) {
-        value.records.unshift(record(2));
-        value.usage.record_count = 3;
-        value.usage.automatic_count = 3;
-        value.usage.compressed_bytes = 3_072;
-        value.usage.active_compressed_bytes = 3_072;
-      }
       return value;
     }
     throw new Error("unsupported walkthrough archive request");

@@ -10,7 +10,7 @@ import pytest
 
 from custom_components.matic_robot.plan_model import AreaLeg, plan_area_fingerprint
 from custom_components.matic_robot.plans import CleaningPlanManager
-from tests.test_plan_entries import ROOM_MAP, SERIAL, _area, _floor, _mixed_manager
+from tests.plan_entry_support import ROOM_MAP, SERIAL, _area, _floor, _mixed_manager
 
 
 def _leg(manager, area_id="rug"):
