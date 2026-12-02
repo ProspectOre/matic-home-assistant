@@ -29,10 +29,13 @@ These change defaults; existing installs keep what they have.
   links to the matching deep link (`#plans/{id}`, `#room/{id}`). The
   firmware Repair says what changed and what still works, in the three-part
   form, and offers one action or none.
-- **One vocabulary**: "room schedule" everywhere ("Smart cleaning" and
-  "cadence" go); "Robot schedules" becomes "Matic app schedules", so it can't
-  be mistaken for room schedules; one name for past cleans, "Cleaning
-  history", across the entity, panel and docs.
+- **One vocabulary**, from [copy style](../copy-style.md#vocabulary): Smart
+  Order and Smart Stop are the feature names; "room schedule" everywhere
+  ("Smart cleaning" and "cadence" go); "Matic app schedules", not "Robot
+  schedules"; "Cleaning history" for past runs across the entity, panel and
+  docs. Action IDs, fields and wire values keep their names.
+- **Blueprints** run a plan in its own cleaning order instead of forcing
+  Smart Order.
 - **Device trigger names** in household words: "Room ended unconfirmed"
   becomes "Room result not confirmed"; "Room confirmed late" becomes "Room
   result confirmed after the clean". Trigger types stay the same, so

@@ -30,8 +30,8 @@ unlinked screens. The [audit](audit.md) has the evidence.
    repeats) and Activity (what happened). Everything else is a detail of one
    of these or a robot setting.
 4. **Defaults first, rules on request.** A clean starts with sensible settings
-   in one or two taps. Room schedules, holds, daily limits and Smart Stop are
-   rules you add to a plan, each summarized in one line.
+   in one or two taps. Room schedules, holds and daily clean limits are rules
+   you add to a plan, and Smart Stop is set per room; each reads as one line.
 5. **Say less, show more.** Status is a sentence of at most eight words. A row
    has a title and at most one short detail. Disabled reasons are one
    sentence. Pictures, progress and order carry the rest.
@@ -70,10 +70,11 @@ These are proposals for the owner to accept or reject one by one:
   Activity and robot settings.
 - Map history's storage tools (Keep, Pause, Export, Import, Recently deleted)
   move to robot settings; Compare moves to any saved map.
-- Robot-wide settings (Double-pass mopping, daily clean limit, Wi-Fi survey,
-  photo privacy) leave the cleaning screens.
-- The UI says "Intelligent rotation", as copy style already requires, instead
-  of "Smart Order".
+- Robot-wide settings (Double-pass mopping, Wi-Fi survey, photo privacy)
+  leave the cleaning screens.
+- Owner decisions of 2026-12-01: the feature names are Smart Order and Smart
+  Stop, and every other name follows [copy style](../copy-style.md#vocabulary).
+  Smart Stop is set per room and per custom area in a plan (PRO-229).
 
 ## Reading the evidence
 
