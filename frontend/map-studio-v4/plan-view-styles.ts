@@ -1,0 +1,85 @@
+import { css } from "lit";
+import { controls } from "./controls";
+import { formControls } from "./form-controls";
+import { listStyles } from "./list-styles";
+import { base, tokens } from "./tokens";
+import { stepperStyles } from "./stepper";
+
+export const planViewStyles = [tokens, base, controls, formControls, listStyles, stepperStyles, css`
+:host { display: block; }
+.ms-chip--attention { gap: var(--ms-space-1); background: color-mix(in srgb, var(--ms-warning) 14%, var(--ms-surface-sunken)); }
+.ms-chip--attention .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
+/* Line 3 keeps the text colour; the glyph carries the tone. */
+.lines { display: grid; gap: 0.125rem; margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
+.line { display: flex; gap: var(--ms-space-1); align-items: flex-start; margin: 0; color: var(--ms-text); }
+.line .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
+.line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
+.summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
+.plan-list-row { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; padding: var(--ms-space-1) var(--ms-space-2) var(--ms-space-1) var(--ms-space-4); }
+.plan-list-row > .plan-open { flex: 1; min-inline-size: 0; padding-inline: 0; }
+.plan-list-row > .plan-run { flex: none; min-inline-size: var(--ms-control); min-block-size: var(--ms-control); padding-inline: var(--ms-space-2); }
+.plan-run-reason { display: block; margin: 0 var(--ms-space-4) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
+.areas-row { margin-block-start: var(--ms-space-3); }
+/* Edit. */
+.edit { display: grid; gap: var(--ms-space-3); }
+.edit-group { min-inline-size: 0; }
+.edit-group > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); padding: var(--ms-space-1) var(--ms-space-2); border-radius: var(--ms-radius-sm); color: var(--ms-text); font-weight: var(--ms-w-medium); cursor: pointer; }
+.edit-group > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
+.edit-group > summary small { min-inline-size: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: 400; text-align: end; }
+.edit-group__body { display: grid; gap: var(--ms-space-3); padding-block-start: var(--ms-space-2); }
+.edit-group__body > .order { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
+.edit-group__body > .ms-group-title { margin-block: 0; }
+.edit-group__body > .edit-group__nested { padding-block-start: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); }
+.edit-group__nested > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
+.edit-group__nested > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
+.edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
+.edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
+.edit-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-d1) var(--ms-ease-out); }
+.edit-disclosure[aria-expanded="true"] > .ms-icon { rotate: 90deg; }
+.edit-disclosure:dir(rtl) > .ms-icon { scale: -1 1; }
+/* scale applies before rotate, so the mirrored chevron turns the other way to point down. */
+.edit-disclosure[aria-expanded="true"]:dir(rtl) > .ms-icon { rotate: -90deg; }
+.edit-moves { display: flex; }
+.relink { display: grid; flex: 1 0 100%; gap: var(--ms-space-1); padding-block-end: var(--ms-space-3); padding-inline-start: var(--ms-space-4); justify-items: start; }
+.run-end { display: grid; gap: var(--ms-space-2); }
+.run-end > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
+.threshold { display: grid; gap: var(--ms-space-1); font: var(--ms-t-body); }
+.threshold input { inline-size: 100%; min-block-size: var(--ms-control); accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
+/* The Schedule block: the room card is its only border; groups are separated
+   by space and a heading. */
+.schedule { display: grid; gap: var(--ms-space-3); min-inline-size: 0; margin-block-start: var(--ms-space-2); }
+.schedule-head { display: flex; align-items: center; gap: var(--ms-space-2); }
+.schedule-head h3 { flex: 1; margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+/* Each row is a label line, a control line and a status line. */
+.sched-body { display: grid; gap: var(--ms-space-1); justify-items: start; min-inline-size: 0; }
+/* Row 2's level select (9 rem) leads and the stepper (170 px) follows on the
+   same line when the content is at least 326 px wide, else it wraps below. */
+.sched-controls { display: flex; flex-wrap: wrap; gap: var(--ms-space-3); align-items: center; }
+.sched-level { flex: none; inline-size: 9rem; block-size: var(--ms-control); font: var(--ms-t-body); }
+/* Reasons keep the text colour; the glyph carries the tone. */
+.sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
+.sched-reason .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
+.sched-off { justify-self: start; }
+/* "More for {room}": the plan tools' menu, anchored to the heading's end. */
+.room-more { position: relative; }
+.room-more .menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 14rem; padding: var(--ms-space-1); }
+.room-more .menu .ms-row { justify-content: flex-start; inline-size: 100%; }
+.room-more__reason { padding: var(--ms-space-1) var(--ms-space-3); }
+.ms-row--danger { color: var(--ms-resolved-danger-text, var(--ms-danger)); }
+.room-more-divider { block-size: 1px; margin: var(--ms-space-1) var(--ms-space-2); background: var(--ms-line); }
+/* Advanced: a 44 px disclosure with the ms-* chevron, opened without animation. */
+.advanced > summary { display: flex; gap: var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); list-style: none; cursor: pointer; }
+.advanced > summary::-webkit-details-marker { display: none; }
+.advanced > summary .ms-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+.advanced[open] > summary .ms-icon { rotate: 90deg; }
+.advanced > summary:dir(rtl) .ms-icon { scale: -1 1; }
+.advanced[open] > summary:dir(rtl) .ms-icon { rotate: -90deg; }
+.advanced > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; border-radius: var(--ms-radius-xs); }
+.scope { display: grid; margin: 0 0 var(--ms-space-2); padding: 0; border: 0; }
+.scope legend { padding: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
+.schedule-note { margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
+/* A selected row is Highlight in forced colors; its open settings return to
+   the system's own colours so their text stays readable. */
+@media (forced-colors: active) { .problem { border: 1px solid CanvasText; } }
+`];
