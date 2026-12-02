@@ -147,6 +147,20 @@ def test_privacy_scan_skips_generated_browser_artifacts(
     assert scan_tree(tmp_path) == []
 
 
+def test_privacy_scan_skips_symlinked_generated_browser_artifacts(
+    tmp_path: Path,
+) -> None:
+    """Skip generated dependencies linked from an active sibling worktree."""
+    target = tmp_path.parent / f"{tmp_path.name}-node-modules-target"
+    target.mkdir()
+    (target / "generated.txt").write_text(
+        "host=" + ".".join(("192", "168", "50", "12"))
+    )
+    (tmp_path / "node_modules").symlink_to(target, target_is_directory=True)
+
+    assert scan_tree(tmp_path) == []
+
+
 def test_privacy_scan_skips_generated_ux_audit_screenshots(tmp_path: Path) -> None:
     """Do not flag gitignored synthetic UX audit captures as household imagery."""
     screenshot = (
