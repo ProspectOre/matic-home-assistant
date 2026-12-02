@@ -201,6 +201,52 @@ test("catalog ignores the retired live workspace flag; scene revision is optiona
   expect(result).toEqual({ sameRow: [true, true], sceneRevisions: [null, 8] });
 });
 
+test("catalog accepts the optional queue route from current and older servers", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async () => {
+    const { parseCatalog } = await import("/backend-contracts.js");
+    const entry = {
+      entry_id: "entry-a",
+      scene_url: "/api/matic_robot/scene",
+      history_url: "/api/matic_robot/history",
+      areas_url: "/api/matic_robot/areas",
+      plans_url: "/api/matic_robot/plans",
+      queue_url: "/api/matic_robot/queue/entry-a",
+      map_revision: 0,
+      map_floor_coherent: true,
+      map_session_verified: true,
+      map_session_key: null,
+      map_block_reason: null,
+      runner_locked: false,
+      stop_settle_pending: false,
+      plan_running: false,
+      native_reconciliation_pending: false,
+      native_session_active: null,
+      map_complete: false,
+      map_truncated: false,
+      selected_floor_ordinal: null,
+      map_floor_ordinal: null,
+      history_count: 0,
+      history_floor_count: 0,
+      map_health: "unknown",
+      stream_failures: 0,
+      bootstrap_state: "not_started",
+      bootstrap_photo_seen: false,
+      bootstrap_structure_seen: false,
+      bootstrap_failures: 0,
+    };
+    const parse = value => parseCatalog({ entries: [value] })[0];
+    const current = parse(entry);
+    const historical = { ...entry };
+    delete historical.queue_url;
+    return { current: current.queueUrl, historical: parse(historical).queueUrl };
+  });
+  expect(result).toEqual({
+    current: "/api/matic_robot/queue/entry-a",
+    historical: null,
+  });
+});
+
 // tests/test_entities.py checks each fixture's `run` against a real snapshot.
 const historyFixture = name => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8"));
 

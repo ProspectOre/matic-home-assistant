@@ -20,6 +20,7 @@ from .hermes_sim import SimulatedRobot
 from .plan_run import HISTORY, PlanRun, expect_finished
 
 ACTIVE = "sensor.simulated_matic_active_cleaning_plan"
+ROOM_TIMING = "sensor.simulated_matic_current_room_active_time"
 
 
 async def test_a_two_room_run_stays_running_between_rooms(
@@ -54,8 +55,23 @@ async def test_a_two_room_run_stays_running_between_rooms(
 
     unsubscribe = async_track_state_change_event(hass, [HISTORY, ACTIVE], changed)
     await plan.start()
+    timing = hass.states.get(ROOM_TIMING)
+    assert timing is not None
+    assert timing.attributes["run_id"] == plan.run_id
+    assert timing.attributes["room_id"] == plan.room_id
+    assert timing.attributes["room"] == "Kitchen"
+    assert timing.attributes["status"] == "running"
+    assert float(timing.state) >= 0
     robot.finish_room()
     await plan.poll()
+    await plan.wait_for_room_start()
+    timing = hass.states.get(ROOM_TIMING)
+    assert timing is not None
+    assert timing.attributes["run_id"] == plan.run_id
+    assert timing.attributes["room_id"] == plan.room_id
+    assert timing.attributes["room"] == "Study"
+    assert timing.attributes["status"] == "running"
+    assert float(timing.state) >= 0
     robot.finish_room()
     robot.finish_session()
     await plan.poll()
@@ -70,6 +86,9 @@ async def test_a_two_room_run_stays_running_between_rooms(
     assert all(flag and row for _, flag, row in running)
     assert last["outcome"] == "completed"
     assert (last_running, last_row) == (False, False)
+    timing = hass.states.get(ROOM_TIMING)
+    assert timing is not None
+    assert timing.state == "unknown"
     # Kitchen is confirmed before Study: running with no room.
     assert any(
         run["completed_room_count"] == 1 and run["target"] is None
