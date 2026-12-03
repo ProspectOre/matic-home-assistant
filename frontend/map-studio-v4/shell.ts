@@ -8,7 +8,6 @@ import type {
   DateFormat,
   AcknowledgeQueueUncertainAction,
   DeleteSharedCadenceAction,
-  HomePin,
   Localize,
   NoticePlaceholders,
   NoticeTone,
@@ -1195,20 +1194,12 @@ export class MaticMapShellV4 extends LitElement {
         return this.updateComplete.then(() => undefined);
       },
       emit: this.#intent,
-      run: (pin: HomePin) => {
-        // Run plan needs its Run view (effects.ts run-plan), which home
-        // stands in for until the run starts. Clean this area runs from here.
-        if (pin.kind === "plan") {
-          this.#pinRun = pin.id;
-          this.#intent({ type: "select-plan", planId: pin.id, origin: "home" });
-        } else this.#intent({ type: "select-area", areaId: pin.id });
-        this.#homeLauncher = `run:${pin.kind}:${pin.id}`;
-        this.#dispatchAction(pin.kind === "plan" ? "run-plan" : "run-area");
-      },
-      open: (pin: HomePin) => {
-        this.#homeLauncher = `open:${pin.kind}:${pin.id}`;
-        this.#intent(pin.kind === "plan" ? { type: "select-plan", planId: pin.id, origin: "home" }
-          : { type: "select-area", areaId: pin.id, workflow: "areaReview" });
+      launch: ({ key, intent, planRun, action }) => {
+        // Home stands in for the plan's Run view while its shortcut starts.
+        if (planRun) this.#pinRun = planRun;
+        this.#homeLauncher = key;
+        this.#intent(intent);
+        if (action) this.#dispatchAction(action);
       },
     }, () => this.requestUpdate());
   }

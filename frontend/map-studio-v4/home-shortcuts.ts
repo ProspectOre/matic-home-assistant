@@ -140,11 +140,20 @@ const homeShortcuts = (host: ShortcutHost) => {
     </div>`;
 };
 
+interface ShortcutListHost extends Omit<ShortcutHost, "editing" | "canReorder" | "toggleEditing" | "open" | "run"> {
+  launch(target: {
+    key: string;
+    intent: WorkspaceIntent;
+    planRun?: string;
+    action?: "run-plan" | "run-area";
+  }): void;
+}
+
 export class HomeShortcutList {
   #editing = false;
   #owner: string | null = null;
 
-  render(host: Omit<ShortcutHost, "editing" | "canReorder" | "toggleEditing">, update: () => void) {
+  render(host: ShortcutListHost, update: () => void) {
     const { state } = host;
     const { pins } = state.homePins;
     const owner = state.owner && state.selection.entryId ? JSON.stringify([state.owner.userKey, state.selection.entryId]) : null;
@@ -156,6 +165,13 @@ export class HomeShortcutList {
       editing: this.#editing,
       canReorder: pins.every((pin) => (pin.kind === "plan" ? state.resources.plans : state.resources.areas).status === "ready"),
       toggleEditing: () => { this.#editing = !this.#editing; update(); },
+      run: (pin) => host.launch(pin.kind === "plan"
+        ? { key: `run:plan:${pin.id}`, intent: { type: "select-plan", planId: pin.id, origin: "home" }, planRun: pin.id, action: "run-plan" }
+        : { key: `run:area:${pin.id}`, intent: { type: "select-area", areaId: pin.id }, action: "run-area" }),
+      open: (pin) => host.launch({ key: `open:${pin.kind}:${pin.id}`,
+        intent: pin.kind === "plan" ? { type: "select-plan", planId: pin.id, origin: "home" }
+          : { type: "select-area", areaId: pin.id, workflow: "areaReview" },
+      }),
     });
   }
 }

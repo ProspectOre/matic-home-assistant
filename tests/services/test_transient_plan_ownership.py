@@ -25,7 +25,15 @@ def area_floor_plan() -> FloorPlan:
         42,
         "synthetic-partition",
         b"synthetic-partition",
-        (Room("room-office", "Office", "protocol-office", b"office", ((0, 0), (4, 0), (4, 4), (0, 4))),),
+        (
+            Room(
+                "room-office",
+                "Office",
+                "protocol-office",
+                b"office",
+                ((0, 0), (4, 0), (4, 4), (0, 4)),
+            ),
+        ),
     )
 
 
@@ -41,12 +49,19 @@ def service_session(*, floor_plan: FloorPlan) -> SimpleNamespace:
 
 
 def registered_handler(services, service: str):
-    handler = next(item.args[2] for item in services.async_register.call_args_list if item.args[1] == service)
+    handler = next(
+        item.args[2]
+        for item in services.async_register.call_args_list
+        if item.args[1] == service
+    )
     if not isinstance(handler, partial):
         return handler
     action = handler.args[2]
     return lambda call: action(
-        [SimpleNamespace(entity_id=entity_id) for entity_id in cv.ensure_list(call.data.get("entity_id", []))],
+        [
+            SimpleNamespace(entity_id=entity_id)
+            for entity_id in cv.ensure_list(call.data.get("entity_id", []))
+        ],
         call,
     )
 
@@ -60,13 +75,24 @@ async def registered_services(hass, manager):
     hass.is_running = False
     manager.async_load = AsyncMock()
     firmware = SimpleNamespace(
-        async_load=AsyncMock(), occurrence_generation=MagicMock(return_value=0),
-        async_record_snapshot=AsyncMock(return_value={"baseline": True, "changed_endpoints": []}),
-        async_configure_investigator=AsyncMock(), async_notification_action=AsyncMock(), replay_reports=MagicMock(),
+        async_load=AsyncMock(),
+        occurrence_generation=MagicMock(return_value=0),
+        async_record_snapshot=AsyncMock(
+            return_value={"baseline": True, "changed_endpoints": []}
+        ),
+        async_configure_investigator=AsyncMock(),
+        async_notification_action=AsyncMock(),
+        replay_reports=MagicMock(),
     )
     with (
-        patch("custom_components.matic_robot.plans.CleaningPlanManager", return_value=manager),
-        patch("custom_components.matic_robot.services.FirmwareTracker", return_value=firmware),
+        patch(
+            "custom_components.matic_robot.plans.CleaningPlanManager",
+            return_value=manager,
+        ),
+        patch(
+            "custom_components.matic_robot.services.FirmwareTracker",
+            return_value=firmware,
+        ),
     ):
         await async_register_services(hass)
     if original_bus is not None:
@@ -145,9 +171,7 @@ async def test_rejected_room_run_cannot_release_its_replacements_identity(
         first, second = plan_ids
         assert first == second
         assert manager.catalog.transient_definitions.plan("serial", second) is not None
-        assert manager.catalog.manual_room_sequence_reservations["serial"] == {
-            second
-        }
+        assert manager.catalog.manual_room_sequence_reservations["serial"] == {second}
     finally:
         finish.set()
         await hass.async_block_till_done(wait_background_tasks=True)

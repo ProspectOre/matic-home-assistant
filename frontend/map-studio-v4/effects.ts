@@ -14,7 +14,6 @@ import {
   type QueueChangeAction,
   type SaveSettled,
   type WorkspaceIntent,
-  type WorkspaceNotice,
   type WorkspaceState,
   type Workflow,
 } from "./contracts";
@@ -55,6 +54,7 @@ import { SpatialResources, needsFloorList } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
 
 type CatalogWrites = typeof import("./catalog-writes");
+type CatalogNotices = typeof import("./catalog-action-notices").catalogActionNotices;
 
 const CATALOG_WRITE_HELPERS: CatalogWriteHelpers = {
   notice, parseSavedPlanId, BackendError, isAbort, canEditCoordinates, initialWorkspaceState, draftForPlan, hasStoppableWork,
@@ -64,14 +64,6 @@ const CATALOG_WRITE_HELPERS: CatalogWriteHelpers = {
 // Effects name every notice by its key; views translate it at render time.
 const actionUnconfirmedNotice = notice("error", "v4_notice_action_unconfirmed", "Home Assistant can't confirm that command, so check the robot before trying again.");
 const statusRefreshedNotice = notice("info", "v4_notice_status_refreshed", "Status refreshed, so check the robot before trying again.");
-const planSaveFailedNotice = notice("error", "v4_notice_plan_save_failed", "Home Assistant can't confirm the plan was saved, so check your plans, then try again.");
-const planDeleteFailedNotice = notice("error", "v4_notice_plan_delete_failed", "The plan wasn't deleted; try again.");
-const areaSaveFailedNotice = notice("error", "v4_notice_area_save_failed", "Home Assistant can't confirm the area was saved, so try again.");
-const areaDeleteFailedNotice = notice("error", "v4_notice_area_delete_failed", "Home Assistant can't confirm the area was deleted, so try again.");
-const resetMopFailedNotice = notice("error", "v4_notice_reset_mop_failed", "Mopping progress wasn't reset; try again.");
-const resetVacuumFailedNotice = notice("error", "v4_notice_reset_vacuum_failed", "Vacuum rotation progress wasn't reset; try again.");
-const resetScheduleFailedNotice = notice("error", "v4_notice_reset_schedule_failed", "Schedule progress wasn't reset; try again.");
-const deepMopFailedNotice = notice("error", "v4_deep_mop_failed", "Couldn't confirm double-pass mopping. Try again.");
 
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
 
@@ -95,6 +87,7 @@ export class EffectController {
   #accessDenied = false;
   #storeUnsubscribe: (() => void) | null = null;
   #catalogWrites: Promise<CatalogWrites | null> | null = null;
+  #catalogNotices: Promise<CatalogNotices | null> | null = null;
 
   readonly #workspace: WorkspaceSynchronizer;
   readonly #motion: RobotMotionController;
@@ -270,8 +263,7 @@ export class EffectController {
           && request.data.command === "redo_last_clean"
           && refusal.translation_domain === "matic_robot"
           && refusal.translation_key === "daily_room_limit_requires_managed") {
-          return notice("error", "v4_repeat_daily_limit",
-            "A room has a daily clean limit. Choose rooms to start a clean that respects it.");
+          return (await this.#actionNotices())?.repeatDailyLimit ?? actionUnconfirmedNotice;
         }
         const writes = await this.#catalogWritesModule();
         return writes?.coverageGuardNotice(CATALOG_WRITE_HELPERS.notice, error)
@@ -356,10 +348,6 @@ export class EffectController {
       () => {
         this.#store.dispatch({ type: "result", optionalUiReady: true });
         void this.#pinResources(false, true);
-        if (this.#store.value.activity === "cleaning" && this.#store.value.resources.plans.status === "idle"
-          && canReadFloorResources(this.#store.value)) {
-          void this.loadPlans();
-        }
       },
     );
   }
@@ -873,12 +861,11 @@ export class EffectController {
   }
 
   setPlanEnabled(enabled: boolean): Promise<void> {
-    return this.#write("plan-mutation", planSaveFailedNotice, (writes, context) => writes.setPlanEnabled(context, enabled));
+    return this.#write("plan-mutation", "planSaveFailed", (writes, context) => writes.setPlanEnabled(context, enabled));
   }
 
   setDailyRoomLimit(roomId: string, limit: number | null): Promise<void> {
-    const failure = notice("error", "v4_daily_limit_save_failed", "The daily limit wasn't confirmed. Reload the rooms and try again.");
-    return this.#write("plan-mutation", failure, (writes, context) => writes.setDailyRoomLimit(context, roomId, limit));
+    return this.#write("plan-mutation", "dailyLimitFailed", (writes, context) => writes.setDailyRoomLimit(context, roomId, limit));
   }
 
   selectArea(areaId: string | null): void {
@@ -886,19 +873,19 @@ export class EffectController {
   }
 
   saveArea(settled?: SaveSettled): Promise<void> {
-    return this.#write("area-mutation", areaSaveFailedNotice, (writes, context) => writes.saveArea(context), settled);
+    return this.#write("area-mutation", "areaSaveFailed", (writes, context) => writes.saveArea(context), settled);
   }
 
   deleteArea(): Promise<void> {
-    return this.#write("area-mutation", areaDeleteFailedNotice, (writes, context) => writes.deleteArea(context));
+    return this.#write("area-mutation", "areaDeleteFailed", (writes, context) => writes.deleteArea(context));
   }
 
   savePlan(settled?: SaveSettled): Promise<void> {
-    return this.#write("plan-mutation", planSaveFailedNotice, (writes, context) => writes.savePlan(context), settled);
+    return this.#write("plan-mutation", "planSaveFailed", (writes, context) => writes.savePlan(context), settled);
   }
 
   deletePlan(): Promise<void> {
-    return this.#write("plan-mutation", planDeleteFailedNotice, (writes, context) => writes.deletePlan(context));
+    return this.#write("plan-mutation", "planDeleteFailed", (writes, context) => writes.deletePlan(context));
   }
 
   // Opening a workflow that can write starts the load, so a write rarely waits
@@ -907,6 +894,10 @@ export class EffectController {
   // recovers.
   #catalogWritesModule(): Promise<CatalogWrites | null> {
     return this.#catalogWrites ??= import("./catalog-writes").catch(() => null);
+  }
+
+  #actionNotices(): Promise<CatalogNotices | null> {
+    return this.#catalogNotices ??= import("./catalog-action-notices").then((loaded) => loaded.catalogActionNotices).catch(() => null);
   }
 
   // A write starts when it is asked for: it keeps the state of that moment and
@@ -918,7 +909,7 @@ export class EffectController {
   // write refused, cancelled or failed is not.
   async #write(
     resource: (typeof MUTATION_RESOURCES)[number],
-    failure: WorkspaceNotice,
+    failureKey: keyof CatalogNotices,
     run: (writes: CatalogWrites, context: CatalogWriteContext) => Promise<void>,
     settled?: SaveSettled,
   ): Promise<void> {
@@ -937,7 +928,11 @@ export class EffectController {
     // A cancelled write is not saved, even while its request still waits.
     controller.signal.addEventListener("abort", () => settle(false), { once: true });
     try {
-      const writes = await this.#catalogWritesModule();
+      const [writes, notices] = await Promise.all([
+        this.#catalogWritesModule(),
+        this.#actionNotices(),
+      ]);
+      const failure = notices?.[failureKey] ?? actionUnconfirmedNotice;
       const live = this.#store.value;
       const admitted = resource === "setting-mutation" ? canChangeRobotSetting(live) : canEditCoordinates(live);
       if (controller.signal.aborted || !admitted || live.command === "pending") return;
@@ -993,7 +988,7 @@ export class EffectController {
     });
     switch (id) {
       case "toggle-deep-mop":
-        await this.#write("setting-mutation", deepMopFailedNotice, (writes, context) => writes.setDeepMop(context));
+        await this.#write("setting-mutation", "deepMopFailed", (writes, context) => writes.setDeepMop(context));
         return;
       case "recheck-status": {
         if (this.#store.value.rechecking) return;
@@ -1094,7 +1089,7 @@ export class EffectController {
         if (typeof idOrAction === "string" || idOrAction.id !== "reset-room-cadence") return;
         await this.#write(
           "plan-mutation",
-          { mop: resetMopFailedNotice, coverage: resetVacuumFailedNotice, both: resetScheduleFailedNotice }[idOrAction.mode],
+          ({ mop: "resetMopFailed", coverage: "resetVacuumFailed", both: "resetScheduleFailed" } as const)[idOrAction.mode],
           (writes, context) => writes.resetRoomCadence(context, idOrAction),
         );
         return;
@@ -1110,7 +1105,7 @@ export class EffectController {
         if (typeof idOrAction === "string" || idOrAction.id !== "delete-schedule") return;
         await this.#write(
           "plan-mutation",
-          notice("error", "v4_notice_shared_schedule_delete_failed", "The shared schedule wasn't deleted; reload plans, then try again."),
+          "sharedScheduleDeleteFailed",
           (writes, context) => writes.deleteSharedCadence(context, idOrAction),
         );
         return;

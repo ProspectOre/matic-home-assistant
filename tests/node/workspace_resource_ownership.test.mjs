@@ -3,24 +3,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
-// Effects use browser frame scheduling to admit optional UI after the map has
-// rendered. Model each frame as a cancellable macrotask for Node tests.
-let nextAnimationFrame = 0;
-const animationFrames = new Map();
-globalThis.requestAnimationFrame = (callback) => {
-  const id = ++nextAnimationFrame;
-  const handle = setImmediate(() => {
-    animationFrames.delete(id);
-    callback(Date.now());
-  });
-  animationFrames.set(id, handle);
-  return id;
-};
-globalThis.cancelAnimationFrame = (id) => {
-  const handle = animationFrames.get(id);
-  if (handle !== undefined) clearImmediate(handle);
-  animationFrames.delete(id);
-};
+import { entryFor, flush, sceneResponse } from "./workspace-test-environment.mjs";
 
 // Compile only these resource owners in memory. This does not build or load the
 // production bundle; the tests exercise real stores and coherence admission.
@@ -63,21 +46,12 @@ const {
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 globalThis.window = globalThis;
-const flush = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
 const deferred = () => {
   let resolve;
   let reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 };
-const entryFor = (overrides = {}) => ({
-  entryId: "robot-a", sceneUrl: "/scene", historyUrl: "/history",
-  areasUrl: "/areas", plansUrl: "/plans", wifiHeatmapUrl: null, floorTypesUrl: null,
-  mapRevision: 10, mapSceneEpoch: "epoch-a", mapFloorCoherent: true,
-  mapSessionVerified: true, mapSessionKey: "session-a", selectedFloorOrdinal: 1,
-  mapFloorOrdinal: 1, mapComplete: true, mapTruncated: false, historyFloorCount: 1,
-  health: "ready", ...overrides,
-});
 const fixture = () => {
   const store = new WorkspaceStore();
   const coherence = new CoherenceMachine();
@@ -121,7 +95,6 @@ const sceneOwner = (f, read, overrides = {}) => new SpatialScene(
     admitPose() {}, loadPlans() {}, resumeAreaCatalog() {}, ...overrides,
   },
 );
-const sceneResponse = (label) => ({ floorCoherent: true, revision: 10, scene: { revision: 10, label } });
 const livePose = (overrides = {}) => ({
   floorCoherent: true, mapSessionKey: "session-a", position: [1, 2], heading: null, ageSeconds: 0, ...overrides,
 });
