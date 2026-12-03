@@ -145,14 +145,14 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes
   await expect.poll(() => percent(canvas)).toBeCloseTo(375, 5);
 });
 
-test("Map zoom closes when keyboard or pointer focus leaves its controls", async ({ page }) => {
+test("Map zoom closes when keyboard or pointer focus leaves its controls", async ({ page, browserName }) => {
   const gallery = await mount(page, "ready", false);
   let dialog = await openZoom(gallery);
   const details = gallery.getByRole("button", { name: /Map details/u });
   const display = gallery.getByRole("button", { name: "Map display", exact: true });
 
   await dialog.getByRole("button", { name: "Close", exact: true }).focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
   await expect(details).toBeFocused();
   await expect(dialog).toHaveCount(0);
   await expect(display).toHaveAttribute("aria-expanded", "false");

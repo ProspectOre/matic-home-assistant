@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 
 import { loadGallery } from "./map_studio_v4_gallery.mjs";
-import { openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
 
 const roomsGroup = (gallery) => gallery.getByRole("list", { name: "Rooms to clean", exact: true });
 const roomBox = (gallery, name) => roomsGroup(gallery).getByRole("checkbox", { name: new RegExp(`^${name}( |$)`) });
@@ -63,6 +63,7 @@ test.describe("list rows", () => {
     }
     await page.goto("about:blank");
     const edit = await loadGallery(page, { scenario: "plan-edit-ordered" });
+    await openPlanRooms(edit);
     const rooms = edit.getByRole("list", { name: "Rooms", exact: true }).getByRole("listitem");
     await expect(rooms.first()).toBeVisible();
     expect(await rooms.count()).toBeGreaterThan(1);
@@ -81,6 +82,7 @@ test.describe("list rows", () => {
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+    await openPlanRooms(gallery);
     const inspector = gallery.locator(".inspector");
     const rows = inspector.getByRole("list", { name: "Rooms", exact: true }).getByRole("listitem");
     await expect(rows.first()).toBeVisible();

@@ -1219,6 +1219,10 @@ export class MaticMapShellV4 extends LitElement {
       backend: this.backend, localize: this.localize, dates: this.dates, retry: this.#retry,
       mapCanvas: state.workflow === "robot" ? this.renderRoot.querySelector(".map-canvas") : null,
       captureDialogLauncher: this.#captureDialogLauncher,
+      runPlan: (event) => {
+        this.#intent({ type: "select-plan", planId: event.detail.planId });
+        this.#dispatchAction("run-plan");
+      },
     }) ?? nothing;
   }
 

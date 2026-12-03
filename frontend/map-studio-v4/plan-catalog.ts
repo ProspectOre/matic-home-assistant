@@ -7,6 +7,8 @@ import {
   boundedString,
   objectValue,
   privatePath,
+  CLEANING_MODES,
+  type CleaningMode,
   type CadenceReason,
   type DailyRoomLimit,
   type MapRoom,
@@ -17,6 +19,7 @@ import {
   type NextRunPreviewStep,
   type PlanRoom,
   type PlansCatalog,
+  type SavedPlanEntry,
   type RoomCadencePolicy,
   type RoomCadenceProgress,
   type SavedPlan,
@@ -49,8 +52,8 @@ const parseRooms = (value: unknown, includeBoundary: boolean): readonly MapRoom[
   });
 };
 
-const parseCleaningMode = (value: unknown): "vacuum" | "mop" | "vacuum_and_mop" => {
-  if (value === "vacuum" || value === "mop" || value === "vacuum_and_mop") return value;
+const parseCleaningMode = (value: unknown): CleaningMode => {
+  if ((CLEANING_MODES as readonly unknown[]).includes(value)) return value as CleaningMode;
   throw new ContractError("invalid-cleaning-mode");
 };
 
@@ -61,6 +64,9 @@ const parseCoverage = (value: unknown): "quick" | "standard" | "heavy_duty" => {
 
 const optionalBooleanDefaultFalse = (value: unknown, code: string): boolean =>
   value === undefined ? false : booleanValue(value, code);
+
+const optionalBoolean = (value: unknown, fallback: boolean, code: string): boolean =>
+  value === undefined ? fallback : booleanValue(value, code);
 
 const nullableInterval = (value: unknown, code: string): number | null =>
   value === null || value === undefined ? null : boundedInteger(value, 1, 100, code);
@@ -226,8 +232,8 @@ export const areaCatalogHelpers = {
   privatePath, parseRooms, parseCleaningMode, parseCoverage, selectedId,
 };
 
-const parsePlanRoom = (value: unknown): PlanRoom => {
-  const room: Unchecked<wire.PlanRoom> = objectValue(value, "invalid-plan-room");
+const parsePlanRoom = (value: unknown, legacySmartStop: boolean, legacyThreshold: number): PlanRoom => {
+  const room: Unchecked<wire.PlanRoom> & { readonly smart_stop?: unknown; readonly smart_stop_threshold?: unknown } = objectValue(value, "invalid-plan-room");
   const cadence = parseCadencePolicy(room.cadence);
   const cadenceProgress = parseCadenceProgress(room.cadence_progress, room.cadence_reasons);
   const cadenceReasons = parseCadenceReasons(room.cadence_reasons);
@@ -236,11 +242,39 @@ const parsePlanRoom = (value: unknown): PlanRoom => {
     roomId: boundedString(room.room_id, 128, "invalid-plan-room-id"),
     cleaningMode: parseCleaningMode(room.cleaning_mode),
     coverageSetting: parseCoverage(room.coverage_setting),
+    smartStop: optionalBoolean(room.smart_stop, legacySmartStop, "invalid-plan-room-smart-stop"),
+    smartStopThreshold: room.smart_stop_threshold === undefined
+      ? legacyThreshold : boundedInteger(room.smart_stop_threshold, 0, 100, "invalid-plan-room-smart-stop-threshold"),
     ...(cadence === undefined ? {} : { cadence }),
     ...(cadenceProgress === undefined ? {} : { cadenceProgress }),
     ...(cadenceReasons.length ? { cadenceReasons } : {}),
     ...(dailyLimit ? { dailyLimit } : {}),
   };
+};
+
+const parsePlanEntries = (value: unknown, legacySmartStop: boolean): readonly SavedPlanEntry[] | undefined => {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.length > 2 * MAX_LEGACY_PLAN_ROOM_SEQUENCE_SIZE) {
+    throw new ContractError("invalid-plan-entries");
+  }
+  return value.map((candidate): SavedPlanEntry => {
+    const entry = objectValue(candidate, "invalid-plan-entry") as Record<string, unknown>;
+    if (entry.kind === "room") {
+      return { kind: "room", roomId: boundedString(entry.room_id, 128, "invalid-plan-entry-room-id") };
+    }
+    if (entry.kind === "area") {
+      const area = entry as Record<string, unknown> & { readonly smart_stop?: unknown };
+      return {
+        kind: "area",
+        areaId: boundedString(area.area_id, 128, "invalid-plan-entry-area-id"),
+        name: boundedString(area.name, 128, "invalid-plan-entry-area-name"),
+        cleaningMode: parseCleaningMode(area.cleaning_mode),
+        coverageSetting: parseCoverage(area.coverage_setting),
+        smartStop: optionalBoolean(area.smart_stop, legacySmartStop, "invalid-plan-area-smart-stop"),
+      };
+    }
+    throw new ContractError("invalid-plan-entry-kind");
+  });
 };
 
 const occupancySensors = (value: unknown): Readonly<Record<string, string>> => {
@@ -295,33 +329,36 @@ export const parsePlansCatalog = (value: unknown): PlansCatalog => {
     ...(payload.floor_token === undefined ? {} : { floorToken: boundedString(payload.floor_token, 128, "invalid-floor-token") }),
     selectedPlan: selectedId(payload.selected_plan, "invalid-selected-plan"),
     plans: payload.plans.map((candidate) => {
-      // Earlier 0.6 catalogs put Smart Stop on the whole plan.
-      const plan: Unchecked<wire.SavedPlan & { finish_current_room: boolean; finish_current_room_threshold: number }> =
-        objectValue(candidate, "invalid-plan");
+      const plan: Unchecked<wire.SavedPlan> & {
+        readonly finish_current_room?: unknown;
+        readonly finish_current_room_threshold?: unknown;
+      } = objectValue(candidate, "invalid-plan");
       if (!Array.isArray(plan.rooms) || plan.rooms.length > MAX_LEGACY_PLAN_ROOM_SEQUENCE_SIZE || !Array.isArray(plan.room_order)) {
         throw new ContractError("invalid-plan-rooms");
       }
       const runBehavior = plan.run_behavior;
       if (runBehavior !== "intelligent" && runBehavior !== "ordered") throw new ContractError("invalid-run-behavior");
       const nextRunPreview = parseNextRunPreview(plan.next_run_preview);
+      const legacySmartStop = optionalBooleanDefaultFalse(plan.finish_current_room, "invalid-finish-room");
+      const legacyThreshold = plan.finish_current_room_threshold === undefined
+        ? 50 : boundedInteger(plan.finish_current_room_threshold, 0, 100, "invalid-finish-threshold");
+      const entries = parsePlanEntries(plan.entries, legacySmartStop);
       return {
         id: boundedString(plan.id, 128, "invalid-plan-id"),
         name: boundedString(plan.name, 128, "invalid-plan-name"),
         enabled: booleanValue(plan.enabled, "invalid-plan-enabled"),
         runBehavior,
-        rooms: plan.rooms.map(parsePlanRoom),
+        rooms: plan.rooms.map((room) => parsePlanRoom(room, legacySmartStop, legacyThreshold)),
         roomOrder: plan.room_order.slice(0, MAX_LEGACY_PLAN_ROOM_SEQUENCE_SIZE).map((roomId) =>
           boundedString(roomId, 128, "invalid-room-order")),
         returnToBase: booleanValue(plan.return_to_base, "invalid-return-to-base"),
-        finishCurrentRoom: plan.finish_current_room === undefined
-          ? undefined : booleanValue(plan.finish_current_room, "invalid-finish-room"),
-        finishCurrentRoomThreshold: plan.finish_current_room_threshold === undefined
-          ? 50 : boundedInteger(plan.finish_current_room_threshold, 0, 100, "invalid-finish-threshold"),
+        finishCurrentRoom: legacySmartStop,
+        finishCurrentRoomThreshold: legacyThreshold,
         occupancyAware: plan.occupancy_aware === undefined ? false : booleanValue(plan.occupancy_aware, "invalid-occupancy-aware"),
         occupancySensors: occupancySensors(plan.occupancy_sensors),
         ...(nextRunPreview === undefined ? {} : { nextRunPreview }),
         nextRunEstimateSeconds: estimateSeconds(plan.next_run_estimate_seconds),
-        entries: plan.entries,
+        ...(entries === undefined ? {} : { entries }),
       } satisfies SavedPlan;
     }),
   };

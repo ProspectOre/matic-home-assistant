@@ -54,11 +54,13 @@ for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
   test(`plan item names wrap and hidden reasons stay inside the page at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openFrame(page, "steps=plan-edit-area-stale");
+    await page.locator('[data-plan-edit-group="rooms"] > summary').click();
     const last = page.getByRole("button", { name: "Move Old rug later", exact: true });
     await expect(last).toHaveAccessibleDescription("Old rug is already last");
     expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual({ width, height });
     await page.goto("about:blank");
     await openFrame(page, "steps=plan-edit-areas");
+    await page.locator('[data-plan-edit-group="rooms"] > summary').click();
     const name = page.getByRole("button", { name: /^Settings for Under the dining table/ }).getByText("Under the dining table", { exact: true });
     await expect(name).toBeVisible();
     const bounds = await name.evaluate((element) => {

@@ -119,7 +119,13 @@ def public_files(root: Path = ROOT) -> Iterator[Path]:
             and not (directory / name / ".git").exists()
         ]
         yield from (
-            directory / name for name in filenames if not (directory / name).is_dir()
+            directory / name
+            for name in filenames
+            if not (
+                (name in EXCLUDED_PARTS or name.endswith(".egg-info"))
+                and (directory / name).is_symlink()
+                and (directory / name).is_dir()
+            )
         )
 
 

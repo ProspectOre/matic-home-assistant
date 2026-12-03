@@ -18,6 +18,8 @@ const addRooms = (state: WorkspaceState, roomIds: readonly string[]): WorkspaceS
         roomId,
         cleaningMode: state.selection.cleaningMode,
         coverageSetting: state.selection.coverageSetting,
+        smartStop: false,
+        smartStopThreshold: 50,
       }))],
     },
   };

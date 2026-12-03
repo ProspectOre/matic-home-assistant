@@ -1057,7 +1057,7 @@ test.describe("Area review", () => {
     await expect(bar.getByRole("button")).toHaveText(["Redraw", "Clean this area"]);
     const remove = panel.getByRole("button", { name: "Delete", exact: true });
     await expect(remove).toHaveClass(/ms-row--danger/);
-    expect(await remove.evaluate((button) => button.parentElement?.lastElementChild === button)).toBe(true);
+    expect(await remove.evaluate((button) => [...button.parentElement.querySelectorAll("button")].at(-1) === button)).toBe(true);
     await remove.click();
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
     await expect(dialog).toBeVisible();

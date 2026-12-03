@@ -268,6 +268,63 @@ test("cadence flags preserve supplied booleans and default omitted flags to fals
   expect(result).toEqual({ supplied: [true, false, false, true], omitted: [false, false, false, false] });
 });
 
+test("per-entry Smart Stop defaults safely and reads legacy plan settings only as a fallback", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async payload => {
+    const { parsePlansCatalog } = await import("/backend-contracts.js");
+    const defaults = parsePlansCatalog(payload).plans[0];
+    const legacy = structuredClone(payload);
+    Object.assign(legacy.plans[0], { finish_current_room: true, finish_current_room_threshold: 70 });
+    legacy.plans[0].entries = [
+      { kind: "room", room_id: "room-a" },
+      { kind: "area", area_id: "entry", name: "Entry", cleaning_mode: "vacuum", coverage_setting: "standard" },
+    ];
+    const inherited = parsePlansCatalog(legacy).plans[0];
+    const explicit = structuredClone(legacy);
+    explicit.plans[0].rooms[0].smart_stop = false;
+    explicit.plans[0].rooms[0].smart_stop_threshold = 85;
+    explicit.plans[0].entries[1].smart_stop = false;
+    const overrides = parsePlansCatalog(explicit).plans[0];
+    const invalid = structuredClone(explicit);
+    invalid.plans[0].rooms[0].smart_stop_threshold = 101;
+    let invalidThresholdRejected = false;
+    try { parsePlansCatalog(invalid); } catch { invalidThresholdRejected = true; }
+    return {
+      defaults: [defaults.rooms[0].smartStop, defaults.rooms[0].smartStopThreshold],
+      inherited: [inherited.rooms[0].smartStop, inherited.rooms[0].smartStopThreshold,
+        inherited.entries[1].smartStop],
+      overrides: [overrides.rooms[0].smartStop, overrides.rooms[0].smartStopThreshold,
+        overrides.entries[1].smartStop],
+      invalidThresholdRejected,
+    };
+  }, plansPayload());
+
+  expect(result).toEqual({
+    defaults: [false, 50],
+    inherited: [true, 70, true],
+    overrides: [false, 85, false],
+    invalidThresholdRejected: true,
+  });
+});
+
+test("plan entries reject unsupported custom-area cleaning modes at the wire boundary", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async payload => {
+    const { parsePlansCatalog } = await import("/backend-contracts.js");
+    payload.plans[0].entries = [{
+      kind: "area", area_id: "entry", name: "Entry", cleaning_mode: "unsupported", coverage_setting: "quick",
+    }];
+    try {
+      parsePlansCatalog(payload);
+      return null;
+    } catch (error) {
+      return error.code;
+    }
+  }, plansPayload());
+
+  expect(result).toBe("invalid-cleaning-mode");
+});
+
 test("plan catalog validates robot cleaning defaults and supports older servers", async ({ page }) => {
   await load(page);
   const result = await page.evaluate(async () => {
@@ -303,25 +360,6 @@ test("plan catalog validates robot cleaning defaults and supports older servers"
     rejectsBadMode: true,
     rejectsBadCoverage: true,
   });
-});
-
-test("the plan editor distinguishes old plan-wide Smart Stop from per-entry settings", async ({ page }) => {
-  await load(page);
-  const result = await page.evaluate(async payload => {
-    const { parsePlansCatalog } = await import("/backend-contracts.js");
-    const read = () => {
-      const plan = parsePlansCatalog(payload).plans[0];
-      return [plan.finishCurrentRoom ?? null, plan.finishCurrentRoomThreshold];
-    };
-    payload.plans[0].finish_current_room = true;
-    payload.plans[0].finish_current_room_threshold = 75;
-    const previous = read();
-    delete payload.plans[0].finish_current_room;
-    delete payload.plans[0].finish_current_room_threshold;
-    Object.assign(payload.plans[0].rooms[0], { smart_stop: true, smart_stop_threshold: 75 });
-    return { previous, current: read() };
-  }, plansPayload());
-  expect(result).toEqual({ previous: [true, 75], current: [null, 50] });
 });
 
 test("plan catalog reads occupancy settings and held rooms", async ({ page }) => {
@@ -631,7 +669,7 @@ test("saved-plan preview parsing accepts plans with custom areas", async ({ page
     const parse = (preview) => {
       const candidate = structuredClone(payload);
       candidate.plans[0].entries = [
-        { kind: "area", area_id: "rug", cleaning_mode: "mop", coverage_setting: "quick" },
+        { kind: "area", area_id: "rug", name: "Rug", cleaning_mode: "mop", coverage_setting: "quick" },
         { kind: "room", room_id: "room-a" },
       ];
       candidate.plans[0].next_run_preview = preview;

@@ -23,6 +23,7 @@ interface WorkflowHost {
   readonly retry: (event: Event) => void;
   readonly mapCanvas: Element | null;
   readonly captureDialogLauncher: (event: Event) => void;
+  readonly runPlan: (event: CustomEvent<{ readonly planId: string }>) => void;
 }
 
 export const renderWorkflow = (state: WorkspaceState, narrow: boolean, host: WorkflowHost) => {
@@ -36,6 +37,7 @@ export const renderWorkflow = (state: WorkspaceState, narrow: boolean, host: Wor
     .narrow=${narrow}
     .mapCanvas=${host.mapCanvas}
     @matic-workspace-intent=${host.captureDialogLauncher}
+    @matic-plan-run=${host.runPlan}
   ></${tag}>`;
 };
 

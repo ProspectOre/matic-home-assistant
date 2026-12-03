@@ -32,6 +32,7 @@ test("a re-created plan room is skipped in Run and moved in Edit", async ({ page
   );
 
   await gallery.getByRole("button", { name: /^Edit / }).click();
+  await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
   const list = gallery.getByRole("list", { name: "Rooms", exact: true });
   const stale = list.locator("li", { has: page.locator("[data-room-missing]") });
   await expect(stale).toContainText("Bedroom");
@@ -53,6 +54,7 @@ test("a re-created plan room is skipped in Run and moved in Edit", async ({ page
 test("a plan room no longer on the map can be removed in Edit", async ({ page }) => {
   const gallery = await loadGallery(page, "plan-run-room-missing");
   await gallery.getByRole("button", { name: /^Edit / }).click();
+  await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
   const list = gallery.getByRole("list", { name: "Rooms", exact: true });
   const stale = list.locator("li", { has: page.locator("[data-room-missing]") });
   const draftIds = async () => (await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft.rooms)).map((room) => room.roomId);
