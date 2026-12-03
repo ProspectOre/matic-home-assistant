@@ -74,12 +74,13 @@ export const nowBar = (p: {
   readonly pillExit?: TemplateResult;
 }): TemplateResult => {
   const t = (key: string, fallback: string): string => translate(p.localize, key, fallback);
-  const label = (action: NowAction): string => action.finishLabel
-    ? t(`v4_action_finish_${action.finishLabel}`, `Finish after this ${action.finishLabel}`)
-    : action.id === "pause" ? t("v4_action_pause", "Pause")
-      : action.id === "resume" ? t("v4_action_resume", "Resume")
-        : action.id === "stop" ? t("v4_action_stop", "Stop")
-          : t("v4_action_stop_now_dock", "Stop now & dock");
+  const label = (action: NowAction): string => {
+    if (action.finishLabel === "room") return t("v4_action_finish_room", "Finish after this room");
+    if (action.finishLabel === "area") return t("v4_action_finish_area", "Finish after this area");
+    if (action.id === "pause") return t("v4_action_pause", "Pause");
+    if (action.id === "resume") return t("v4_action_resume", "Resume");
+    return action.id === "stop" ? t("v4_action_stop", "Stop") : t("v4_action_stop_now_dock", "Stop now & dock");
+  };
   const detail = [p.status.detail, p.status.estimate].filter(Boolean).join(" · ");
   // A disabled button says why through the status and its detail.
   const why = detail ? "now-status now-detail" : "now-status";

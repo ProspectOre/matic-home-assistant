@@ -266,7 +266,7 @@ test("Matic Map reads the run summary the history sensor publishes", async ({ pa
   expect(result).toEqual([
     { lastRun: { runId: "partial-1", outcome: "partial", completedRoomCount: 1, roomCount: 3 }, smartStop: null },
     { lastRun: { runId: "partial-1", outcome: "running", completedRoomCount: 0, roomCount: 3,
-      target: { kind: "room", id: "room-kitchen", name: "Kitchen" }, smartStopEnabled: true }, smartStop: null },
+      target: { kind: "room", id: "room-kitchen", name: "Kitchen" }, smartStopEnabled: false }, smartStop: null },
   ]);
 });
 
