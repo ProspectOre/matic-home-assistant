@@ -35,7 +35,7 @@ interface QueueControlsOptions {
   localize?: Localize | undefined;
   dates?: DateFormat | undefined;
   setRoom: (roomId: string) => void;
-  setQueueSettings: (mode: CleaningMode, setting: CoverageSetting) => void;
+  setQueueSettings: (roomId: string, mode: CleaningMode | null, setting: CoverageSetting | null) => void;
   queueMode: CleaningMode | null;
   queueSetting: CoverageSetting | null;
   currentState: () => WorkspaceState;
@@ -44,6 +44,7 @@ interface QueueControlsOptions {
 }
 
 export class LiveQueuePanel {
+  #clean = "";
   #roomId = "";
   #mode: CleaningMode | null = null;
   #setting: CoverageSetting | null = null;
@@ -51,6 +52,15 @@ export class LiveQueuePanel {
   constructor(private readonly update: () => void) {}
 
   render(options: Omit<QueueControlsOptions, "roomId" | "queueMode" | "queueSetting" | "setRoom" | "setQueueSettings">) {
+    const { state } = options;
+    const clean = JSON.stringify([state.owner, state.selection.entryId, state.selection.floorId,
+      state.lastRun?.outcome === "running" ? state.lastRun.runId : null]);
+    if (clean !== this.#clean) {
+      this.#clean = clean;
+      this.#roomId = "";
+      this.#mode = null;
+      this.#setting = null;
+    }
     return queueControls({
       ...options,
       roomId: this.#roomId,
@@ -62,7 +72,8 @@ export class LiveQueuePanel {
         this.#setting = null;
         this.update();
       },
-      setQueueSettings: (mode, setting) => {
+      setQueueSettings: (roomId, mode, setting) => {
+        this.#roomId = roomId;
         this.#mode = mode;
         this.#setting = setting;
         this.update();
@@ -122,8 +133,12 @@ export const queueControls = ({
     ?? (mappedRoom || undefined)
     ?? rooms[0]!;
   const selectedQueued = queue?.rooms.find((queued) => queued.roomId === room.roomId);
-  const cleaningMode = queueMode ?? selectedQueued?.cleaningMode ?? state.selection.cleaningMode;
-  const coverageSetting = queueSetting ?? selectedQueued?.coverageSetting ?? state.selection.coverageSetting;
+  const addingRoom = queue?.source === "robot" && !selectedQueued;
+  const cleaningMode = queueMode ?? selectedQueued?.cleaningMode ?? "";
+  const coverageSetting = queueSetting ?? selectedQueued?.coverageSetting ?? "";
+  const emptySetting = addingRoom
+    ? t("v4_queue_choose_setting", "Choose a setting")
+    : t("v4_queue_keep_setting", "Keep current setting");
   const held = !canChangeQueue(state);
   // Capture the scope at render time. A detached button can still receive a
   // click before Lit replaces it after an owner, floor, or catalog change.
@@ -138,21 +153,25 @@ export const queueControls = ({
   };
   const selectedRoomId = room.roomId;
   const selectedRoomName = room.name;
-  const button = (change: QueueChangeAction["change"], label: string) => html`
-    <button class="ms-row" type="button" aria-disabled=${held ? "true" : nothing}
+  const button = (change: QueueChangeAction["change"], label: string) => {
+    const cleanAgain = change === "clean_room_again";
+    const needsSettings = cleanAgain && addingRoom && (!queueMode || !queueSetting);
+    return html`<button class="ms-row" type="button" aria-disabled=${held || needsSettings ? "true" : nothing}
       @click=${() => {
         const current = currentState();
         const currentCatalog = current.resources.plans.status === "ready" ? current.resources.plans.value : null;
         const currentRoom = currentCatalog?.rooms.find((candidate) => candidate.roomId === selectedRoomId);
-        if (!canChangeQueue(current) || current.generation !== scope.generation
+        if (needsSettings || !canChangeQueue(current) || current.generation !== scope.generation
           || (current.owner?.userKey ?? null) !== scope.ownerUserKey || (current.owner?.entryKey ?? null) !== scope.ownerEntryKey
           || current.selection.entryId !== scope.entryId || current.selection.floorId !== scope.floorId
           || currentCatalog !== catalog || !currentRoom || currentRoom.name !== selectedRoomName) return;
         dispatch({ id: "change-queue", change, roomId: currentRoom.roomId, room: currentRoom.name,
-          ...(change === "clean_room_again" ? { cleaningMode, coverageSetting } : {}),
+          ...(cleanAgain && queueMode ? { cleaningMode: queueMode } : {}),
+          ...(cleanAgain && queueSetting ? { coverageSetting: queueSetting } : {}),
           scope });
       }}
     ><span class="ms-row__body">${label}</span></button>`;
+  };
   return html`
     <section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
@@ -163,7 +182,11 @@ export const queueControls = ({
       </label>
       <label class="ms-field">${t("v4_queue_cleaning_mode", "Cleaning mode")}
         <select class="ms-select" name="queue-cleaning-mode" .value=${cleaningMode}
-          @change=${(event: Event) => setQueueSettings((event.currentTarget as HTMLSelectElement).value as CleaningMode, coverageSetting)}>
+          @change=${(event: Event) => {
+            const value = (event.currentTarget as HTMLSelectElement).value as CleaningMode | "";
+            setQueueSettings(room.roomId, value || null, queueSetting);
+          }}>
+          <option value="">${emptySetting}</option>
           <option value="vacuum">${t("v4_mode_vacuum", "Vacuum")}</option>
           <option value="mop">${t("v4_mode_mop", "Mop")}</option>
           <option value="vacuum_and_mop">${t("v4_mode_vacuum_mop", "Vacuum and mop")}</option>
@@ -171,7 +194,11 @@ export const queueControls = ({
       </label>
       <label class="ms-field">${t("v4_queue_coverage", "Coverage")}
         <select class="ms-select" name="queue-coverage-setting" .value=${coverageSetting}
-          @change=${(event: Event) => setQueueSettings(cleaningMode, (event.currentTarget as HTMLSelectElement).value as CoverageSetting)}>
+          @change=${(event: Event) => {
+            const value = (event.currentTarget as HTMLSelectElement).value as CoverageSetting | "";
+            setQueueSettings(room.roomId, queueMode, value || null);
+          }}>
+          <option value="">${emptySetting}</option>
           <option value="quick">${t("v4_coverage_quick", "Quick")}</option>
           <option value="standard">${t("v4_coverage_standard", "Standard")}</option>
           <option value="heavy_duty">${t("v4_coverage_heavy_duty", "Heavy Duty")}</option>
@@ -202,9 +229,7 @@ export const queueControls = ({
       <div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: room.name })}>
         ${button("skip_room", t("v4_queue_skip", "Skip"))}
         ${button("clean_room_next", t("v4_queue_next", "Clean next"))}
-        ${button("clean_room_again", selectedQueued || !queue || queue.source === "unavailable"
-          ? t("v4_queue_again", "Clean again")
-          : t("v4_queue_add_room", "Add room"))}
+        ${button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : t("v4_queue_again", "Clean again"))}
       </div>
       ${state.queuePending ? html`<p class="ms-meta" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">

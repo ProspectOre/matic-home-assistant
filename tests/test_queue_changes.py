@@ -377,7 +377,8 @@ def _sent(client) -> tuple[CoveragePlanGoal, ...]:
     return coverage_plan_goals(_plan(payload))
 
 
-async def test_skip_waits_until_the_room_leaves_the_plan(monkeypatch):
+@pytest.mark.parametrize("area", ["the current", ROOMS[1].id])
+async def test_skip_waits_until_the_room_leaves_the_plan(monkeypatch, area):
     skipped = LIVE[:4] + LIVE[6:]
     client = _client(
         monkeypatch,
@@ -385,6 +386,7 @@ async def test_skip_waits_until_the_room_leaves_the_plan(monkeypatch):
         _readback(LIVE),
         b"\xff",
         _readback(skipped),
+        area=area,
     )
 
     await client.async_change_queue(FLOOR, QueueAction.SKIP, ROOMS[2])
