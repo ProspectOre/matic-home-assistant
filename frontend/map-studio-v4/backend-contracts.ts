@@ -17,6 +17,7 @@ export const SCENE_MAX_PAGES = 4096;
 export const MANIFEST_MAX_BYTES = MANIFEST_HEADER_BYTES + 1024 * 1024 + SCENE_MAX_PAGES * MANIFEST_PAGE_BYTES;
 export const PAGE_POINT_BYTES = 6;
 export const PAGES_PER_REQUEST = 256;
+export const MAX_ROOM_NAME_BYTES = 256;
 
 export type LoadStatus = "idle" | "loading" | "ready" | "empty" | "error";
 type MapHealth = "ready" | "building" | "limited" | "problem" | "unknown";

@@ -8,6 +8,7 @@ import {
   objectValue,
   privatePath,
   CLEANING_MODES,
+  MAX_ROOM_NAME_BYTES,
   type CleaningMode,
   type CadenceReason,
   type DailyRoomLimit,
@@ -46,7 +47,7 @@ const parseRooms = (value: unknown, includeBoundary: boolean): readonly MapRoom[
     const room: Unchecked<wire.MapRoom> = objectValue(candidate, "invalid-room");
     return {
       roomId: boundedString(room.room_id, 128, "invalid-room-id"),
-      name: boundedString(room.name, 256, "invalid-room-name", true),
+      name: boundedString(room.name, MAX_ROOM_NAME_BYTES, "invalid-room-name", true),
       boundary: includeBoundary ? boundary(room.boundary, "invalid-room-boundary") : [],
     };
   });

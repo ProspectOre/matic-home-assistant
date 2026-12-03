@@ -3,6 +3,7 @@ import {
   boundedNumber,
   boundedString,
   ContractError,
+  MAX_ROOM_NAME_BYTES,
   objectValue,
   type QueueSnapshot,
   type Unchecked,
@@ -39,7 +40,7 @@ export const parseQueueSnapshot = (value: unknown): QueueSnapshot => {
       }
       return {
         roomId: boundedString(room.room_id, 128, "invalid-queue-room-id"),
-        name: boundedString(room.name, 128, "invalid-queue-room-name"),
+        name: boundedString(room.name, MAX_ROOM_NAME_BYTES, "invalid-queue-room-name", true),
         position: room.position,
         cleaningMode: mode,
         coverageSetting: setting,
