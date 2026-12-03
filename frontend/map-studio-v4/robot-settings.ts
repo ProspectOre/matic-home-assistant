@@ -5,6 +5,8 @@ import { icon, iconDiagnostics } from "./icons";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
 import { isSelectedRobotUnavailable } from "./state";
+import { MapOptions } from "./map-options";
+import type { MaticMapCanvasV4 } from "./map-canvas";
 
 // Robot settings' chunk, opened from the robot's name in the app bar and
 // belonging to the space it was opened from (spaces.ts spaceOf).
@@ -14,19 +16,28 @@ const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
 
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
- * and Map diagnostics, the one entry to the map's support details, which
+ * and Map details, the one entry to the map's support information, which
  * load as the row opens.
  */
 export class MaticRobotSettingsV4 extends SpaceView {
   static override properties = {
     ...SpaceView.properties,
-    _diagnostics: { state: true }, _mapsStorage: { state: true },
+    _diagnostics: { state: true },
+    _mapsStorage: { state: true },
+    mapCanvas: { attribute: false },
   };
 
   _diagnostics = false;
   _mapsStorage = false;
+  mapCanvas: MaticMapCanvasV4 | null = null;
   readonly #diagnostics = new LazyChunk(this, () => import("./diagnostics-panel"));
   readonly #archive = new LazyChunk(this, () => import("./archive-workspace"));
+  readonly #mapOptions: MapOptions;
+
+  constructor() {
+    super();
+    this.#mapOptions = new MapOptions(this, () => this.mapCanvas);
+  }
 
   #robots() {
     const { robots, selection } = this.state;
@@ -66,6 +77,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
     const open = this._diagnostics;
     return html`<div class="stack">
       ${this.#robots()}
+      ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
       ${this.state.host.administrator ? html`<div class="ms-group">
         <button class="ms-row" type="button" aria-expanded=${String(this._mapsStorage)}
           @click=${() => { this._mapsStorage = !this._mapsStorage; }}>

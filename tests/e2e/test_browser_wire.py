@@ -190,6 +190,10 @@ async def _record(plan: PlanRun, http: Any, ws: Any, events: Any) -> dict[str, A
                 and [shot["revision"] for shot in saved] == [row["map_revision"]]
             ):
                 break
+    # Map collection can outlast the robot's five-second pose freshness
+    # window. Record a new sensor observation before sampling the live wire.
+    plan.robot.set_current_area(plan.robot.current_area)
+    await plan.poll()
     await events.send_json_auto_id(
         {"type": "matic_robot/workspace_subscribe", "version": 1}
         | {"entry_id": entry_id, "poses": True}

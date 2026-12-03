@@ -11,19 +11,19 @@ Three ways to start, in one row under the Now bar:
 
 | Button | Does | Tag |
 | --- | --- | --- |
-| **Clean everything** | Cleans every room on the robot's floor with the robot's default cleaning mode and coverage, through the same preview and run as Choose rooms (ruling C-1). | panel |
+| **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Room schedules and daily limits apply. | panel |
 | **Choose rooms** | Switches the map to 2D room colors and starts a selection. | panel |
-| **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Hidden when the robot has no finished clean. | panel |
+| **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Names the latest ended clean with a robot record. Hidden until one is available. | panel |
 
 Shortcuts sit under it as tiles (a plan or custom area with one Run button
 each; Run starts it at once). Then one line for the next scheduled run from
-`calendar.matic_native_schedules` ("Matic app schedule · Tue 9:00 · 4 rooms") and
+`calendar.matic_native_schedules` ("Matic app schedule · Tue 9:00 · Weekday clean") and
 one for the last clean's result ("Last clean · 7 of 8 rooms · stopped: low
 battery"), which opens its run in Activity. Both are **panel** reads.
 
 ## Choosing rooms
 
-Tap rooms on the map or in the list; both toggle the same rooms. A chip at
+Tap rooms on the map or in the list. Select all keeps the rooms already chosen in order and appends the other rooms on this floor. Remove individual rooms before starting the clean. A chip at
 the top of the map says "Choosing rooms · Done", so the changed meaning of a
 tap is visible. The sheet shows the composer:
 
@@ -63,9 +63,8 @@ Cleaned yesterday · Mop due
 [ Clean ]  [ Go to room ]  [ Photos ]  [ Activity ]
 ```
 
-Clean uses the robot's default cleaning mode and coverage; Go to room drives
-there without cleaning.
-Photos and Activity open Activity filtered to that room. Last cleaned and due
+Clean uses the robot's default cleaning mode and coverage. Go to room drives there without cleaning.
+Slice 6 adds Photos and Activity, each opening Activity filtered to that room. Last cleaned and due
 come from run history and the plan preview (**panel**; the per-room "last
 cleaned" field is already computed for the disabled per-room sensors, so a
 panel read may need a **backend** field).
@@ -98,14 +97,6 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
 - Go to room, Stay put and Send to sink live in the Now bar's overflow while
   idle or cleaning.
 
-The integration saves each room’s switch and percent, and each custom area’s
-switch, with that plan. It keeps a copy for the run when the run starts.
-On Stop, an entry with Smart Stop off docks immediately without reading progress.
-A room with Smart Stop on finishes first if its estimated progress reaches its
-percent or no estimate is available. Below the percent it docks immediately.
-A custom area with Smart Stop on finishes first. The robot then docks without
-starting the next entry. Editing the plan changes the next run.
-
 ## Plans
 
 The Plans tab lists plans and custom areas:
@@ -124,19 +115,21 @@ order), each room's effective setting and due work, the map highlighting
 them, and Run. "Edit" opens a form in four short groups, each closed to a
 one-line summary:
 
-1. **Rooms**, chosen on the map or list, with order and per-room settings:
-   cleaning mode, vacuum coverage, Smart Stop (on or off, with a percent for
-   a room) and the room's daily clean limit, which
-   applies in every plan and one-time clean. A row shows what differs.
+1. **Rooms**, chosen on the map or list, with per-room and custom-area settings.
+   Smart Stop is off by default; rooms show a percent when on and areas finish
+   first. New rooms use robot defaults for mode and vacuum coverage. Room daily
+   clean limits apply across plans and one-time cleans. A row shows differences.
 2. **Cleaning order**: Smart Order or Saved order.
-3. **Rules**, each off by default and one line when on: Room schedules ("Mop
-   Kitchen every 3 cleans"), Hold occupied rooms ("Uses 2 sensors"), When
-   finished ("Back to the dock · Smart Stop in 3 rooms").
+3. **Rules**, summarized from the saved plan: room schedules, Hold occupied
+   rooms and When finished. When finished contains only Return to the dock;
+   its summary can include the enabled Smart Stop room and area counts.
 4. **On Home**: show this plan as a Home shortcut.
 
-Room schedules keep "Across all plans" as the default. Joining, leaving and
-Reset move into the room schedule's own sheet; the plan form shows only the
-summary line.
+Room schedules keep "Across all plans" as the default; Joining, leaving and
+Reset stay in the schedule sheet, while the plan form shows only the summary.
+
+Drawing an area from Plans or a room card moves through Draw and Review. Review
+shows the circles the robot can clean, approximate size and the map rooms they touch.
 
 ## Robot settings, not cleaning settings
 

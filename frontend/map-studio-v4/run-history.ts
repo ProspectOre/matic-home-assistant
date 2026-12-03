@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { controls } from "./controls";
 import { base, tokens } from "./tokens";
@@ -11,6 +11,7 @@ import { setPhotoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
 import { runPhotoInterval, type RunHistory, type RunItem, type RunItemResult, type RunRecord } from "./run-history-data";
+import { runOutcomeLabel } from "./last-clean";
 
 const RUN_HISTORY_TAG = "matic-run-history-v4";
 
@@ -241,33 +242,8 @@ class MaticRunHistoryV4 extends LitElement {
     });
   }
 
-  #outcome(run: RunRecord): string | TemplateResult {
-    switch (run.ending) {
-      case "running": return this.#t("v4_run_running", "In progress");
-      case "finished": return this.#t("v4_run_finished", "Finished");
-      case "stopped": return this.#t("v4_run_stopped", "Stopped before it finished");
-      case "smart_stop": {
-        const target = run.smartStopTarget;
-        if (!target) return this.#t("v4_run_smart_stop", "Smart Stop finished the room, then docked.");
-        const marker = "\uE000";
-        const phrase = this.#t("v4_run_smart_stop_target", "Smart Stop finished {target}, then docked.", { target: marker });
-        const position = phrase.indexOf(marker);
-        const name = target.name || (target.kind === "room"
-          ? this.#t("v4_smart_stop_room", "the room")
-          : this.#t("v4_smart_stop_custom_area", "the custom area"));
-        return position < 0 ? phrase : html`${phrase.slice(0, position)}<bdi>${name}</bdi>${phrase.slice(position + marker.length)}`;
-      }
-      case "replaced": return this.#t("v4_run_replaced", "Another clean took over");
-      case "low_battery": return this.#t("v4_run_low_battery", "Stopped because the battery was low");
-      case "robot_problem": return this.#t("v4_run_robot_problem", "The robot reported a problem");
-      case "taken_over": return this.#t("v4_run_taken_over", "The robot started a different task");
-      case "connection_lost": return this.#t("v4_run_connection_lost", "Home Assistant lost contact with the robot");
-      case "home_assistant": return this.#t("v4_run_home_assistant", "Home Assistant restarted during the clean");
-      case "interrupted": return this.#t("v4_run_interrupted", "Interrupted before it finished");
-      case "unknown": return run.outcome === "not_finished"
-        ? this.#t("v4_run_not_finished", "Didn't finish; the reason wasn't reported")
-        : this.#t("v4_run_unknown", "Result not reported");
-    }
+  #outcome(run: RunRecord): string {
+    return runOutcomeLabel(run, (key, fallback) => this.#t(key, fallback));
   }
 
   // One next step, only where the record supports it.

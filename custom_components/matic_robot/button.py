@@ -101,9 +101,6 @@ class _MaticFloorBoundButton(_MaticRobotButton):
 class MaticPlanButton(MaticPlanDataEntity, _MaticFloorBoundButton):
     """Run the default saved plan for this robot."""
 
-    # Matic Map and the standard vacuum controls cover everyday use. This
-    # entry point is for dashboards and automations.
-    _attr_entity_registry_enabled_default = False
     _attr_translation_key = "run_selected_plan"
 
     def __init__(self, entry: MaticConfigEntry) -> None:

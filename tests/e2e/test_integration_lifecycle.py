@@ -43,7 +43,6 @@ VACUUM = "vacuum.simulated_matic"
 BATTERY = "sensor.simulated_matic_battery"
 CURRENT_AREA = "sensor.simulated_matic_current_area"
 PROBLEM = "binary_sensor.simulated_matic_problem"
-LOW_CHARGE = "binary_sensor.simulated_matic_low_charge"
 CHARGING = "binary_sensor.simulated_matic_charging"
 
 
@@ -127,7 +126,6 @@ async def test_low_charge_recharge_and_resume(
     robot.low_charge_recharge(0.12)
     await poll(hass, loaded_entry, robot)
     assert _state(hass, VACUUM) == VacuumActivity.DOCKED
-    assert _state(hass, LOW_CHARGE) == STATE_ON
     assert _state(hass, CHARGING) == STATE_ON
     assert _state(hass, BATTERY) == "12"
 

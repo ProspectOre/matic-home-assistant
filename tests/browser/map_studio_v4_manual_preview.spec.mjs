@@ -6,7 +6,7 @@ const bundle = await build({
     contents: `export { MaticBackend } from "./frontend/map-studio-v4/backend";
       export { QueueActionController } from "./frontend/map-studio-v4/queue-action-controller";
       export { EffectController } from "./frontend/map-studio-v4/effects";
-      export { MAX_ROOM_SEQUENCE_SIZE } from "./frontend/map-studio-v4/contracts";
+      export { MAX_ROOM_SEQUENCE_SIZE } from "./frontend/map-studio-v4/contracts"; export { toggleRoom } from "./frontend/map-studio-v4/room-selection";
       export { WorkspaceStore, manualRoomPreviewKey, selectGoToRoomAction } from "./frontend/map-studio-v4/state";
       export { notice } from "./frontend/map-studio-v4/contracts";
       export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";
@@ -225,7 +225,7 @@ test("@safety keeps manual selection and plan drafts within the service room lim
   }));
   await page.goto("/");
   const result = await page.evaluate(async () => {
-    const { MAX_ROOM_SEQUENCE_SIZE, WorkspaceStore, createGalleryState, manualRoomPreviewKey } = await import("/room-state-limit-test.js");
+    const { MAX_ROOM_SEQUENCE_SIZE, WorkspaceStore, createGalleryState, manualRoomPreviewKey, toggleRoom } = await import("/room-state-limit-test.js");
     const room = (roomId) => ({ roomId, cleaningMode: "vacuum", coverageSetting: "standard" });
     const selected = Array.from({ length: MAX_ROOM_SEQUENCE_SIZE - 1 }, (_, index) => room(`room-${index + 1}`));
     const base = createGalleryState("ready");
@@ -234,8 +234,8 @@ test("@safety keeps manual selection and plan drafts within the service room lim
       workflow: "rooms",
       selection: { ...base.selection, roomIds: selected.map((candidate) => candidate.roomId), roomSettings: selected },
     });
-    manual.dispatch({ type: "toggle-room", roomId: "room-100" });
-    manual.dispatch({ type: "toggle-room", roomId: "room-101" });
+    toggleRoom(manual, "room-100");
+    toggleRoom(manual, "room-101");
     const invalidManual = new WorkspaceStore({
       ...manual.value,
       selection: {

@@ -97,6 +97,11 @@ export const openPlanPicker = (root) => root.locator("matic-map-shell-v4").first
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true }),
 ));
 
+export async function openPlanRooms(root) {
+  const summary = root.locator('[data-plan-edit-group="rooms"] > summary');
+  if (await summary.getAttribute("aria-expanded") !== "true") await summary.click();
+}
+
 export async function installPanelFixture(page, {
   initialPlanCatalog = emptyPlans,
   initialAreasCatalog = null,
@@ -210,6 +215,8 @@ export async function installPanelFixture(page, {
     let deferredLayerReads = 0;
     const pendingLayerReads = [];
     const serviceCalls = [];
+    // preview_room_sequence requests; a preview starts nothing, so it isn't a service call here.
+    const roomPreviews = [];
     const serviceFailures = [];
     let deferredServices = 0;
     let deferredServiceResponses = 0;
@@ -242,8 +249,8 @@ export async function installPanelFixture(page, {
       plan.enabled = data.enabled;
       plan.run_behavior = data.run_behavior;
       plan.return_to_base = data.return_to_base;
-      plan.finish_current_room = data.finish_current_room;
-      plan.finish_current_room_threshold = data.finish_current_room_threshold;
+      if (data.finish_current_room !== undefined) plan.finish_current_room = data.finish_current_room;
+      if (data.finish_current_room_threshold !== undefined) plan.finish_current_room_threshold = data.finish_current_room_threshold;
       plan.occupancy_aware = data.occupancy_aware ?? false;
       plan.occupancy_sensors = data.occupancy_sensors ?? {};
       // Custom areas are steps of the plan, not rooms.
@@ -257,6 +264,8 @@ export async function installPanelFixture(page, {
         room_id: room.room,
         cleaning_mode: room.cleaning_mode,
         coverage_setting: room.coverage_setting,
+        smart_stop: room.smart_stop,
+        smart_stop_threshold: room.smart_stop_threshold,
         cadence: room.cadence && {
           scope: room.cadence.scope,
           mop_every_n: room.cadence.mop_every_n,
@@ -471,6 +480,18 @@ export async function installPanelFixture(page, {
     const pendingUserDataReads = [];
     const connection = userStore ? {
       sendMessagePromise: async (message) => {
+        // As preview_room_sequence: each room with the settings it would
+        // run with, the robot's defaults where none is given.
+        if (message.type === "call_service" && message.service === "preview_room_sequence") {
+          roomPreviews.push(structuredClone(message.service_data));
+          const names = new Map(planCatalog.rooms.map((room) => [room.room_id, room.name]));
+          return { response: {
+            entry_id: backend.catalogEntry.entry_id, floor_token: "f".repeat(64), preview_token: "b".repeat(64),
+            rooms: message.service_data.rooms.map((room) => ({ kind: "room", room_id: room.room, name: names.get(room.room) ?? room.room,
+              cleaning_mode: room.cleaning_mode ?? "vacuum_and_mop", coverage_setting: room.coverage_setting ?? "standard", cadence_reasons: [] })),
+            mission_boundaries: [], blocker: null,
+          } };
+        }
         if (message.type?.startsWith("matic_robot/workspace_")) {
           const panel = document.querySelector(MATIC_MAP_PANEL_TAG);
           workspaceCalls.push({
@@ -625,6 +646,7 @@ export async function installPanelFixture(page, {
       pendingCatalogCount: () => pendingCatalogs.length,
       get catalogReads() { return catalogReads; },
       serviceCalls,
+      roomPreviews,
       deferNextService: () => { deferredServices += 1; },
       deferNextServiceResponse: () => { deferredServiceResponses += 1; },
       failNextPlansRead: () => { failedPlanReads += 1; },

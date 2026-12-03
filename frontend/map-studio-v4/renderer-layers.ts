@@ -6,7 +6,7 @@ import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
 
 export { OverlayGeometry } from "./overlay-geometry";
-export { layerToggles, mapLegends } from "./map-layers";
+export { mapLegends } from "./map-layers";
 export { drawViewpoints } from "./photo-marks";
 export { drawInspectMarker, inspectAt, inspectMarker, inspectPanel, inspectRoom, stillInspectable } from "./map-inspect";
 

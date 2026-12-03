@@ -1,10 +1,7 @@
 import { html, nothing } from "lit";
 import type { WorkspaceState } from "./contracts";
-
-/** The live map did not load: nothing is shown, or a saved map stands in for it. */
-export const liveMapFailed = (state: WorkspaceState): boolean =>
-  state.dataMode === "live" && state.coherence === "degraded"
-  && state.resources.scene.status !== "loading" && state.resources.scene.value?.source !== "live";
+import { liveMapFailed } from "./home-map-status";
+export { liveMapFailed } from "./home-map-status";
 
 /** Home's Try again, which reads the map again; a failed live map says what failed. */
 export const homeRetry = (

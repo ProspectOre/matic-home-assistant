@@ -104,7 +104,7 @@ test("an overlapping map tap opens the room candidate picker", async ({ page }) 
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
-  await panel.getByRole("button", { name: /^Clean rooms/ }).click();
+  await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("rooms");
   const shell = panel.locator("matic-map-shell-v4");
   const map = shell.locator("matic-map-canvas-v4").locator(".map-root");
