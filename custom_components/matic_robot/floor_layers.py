@@ -10,7 +10,7 @@ session Matic Map draws in: a re-mapped floor partition starts over.
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from http import HTTPStatus
 from time import monotonic
@@ -106,7 +106,11 @@ class MaticFloorLayersView(HomeAssistantView):
         changed()
 
     def _async_selected_map_changed(
-        self, hass: HomeAssistant, entry: MaticConfigEntry
+        self,
+        hass: HomeAssistant,
+        entry: MaticConfigEntry,
+        *,
+        schedule_warm: bool = True,
     ) -> None:
         entry_id = entry.entry_id
         runtime = entry.runtime_data
@@ -127,6 +131,8 @@ class MaticFloorLayersView(HomeAssistantView):
             cached = self._cache.get(entry_id)
             if cached is not None and cached.map_key != map_key:
                 self._cache.pop(entry_id, None)
+        if not schedule_warm:
+            return
         operational = runtime.session.state.value.operational
         if (
             not usable
@@ -138,8 +144,11 @@ class MaticFloorLayersView(HomeAssistantView):
             or monotonic() < refresh.retry_after
         ):
             return
+        cached = self._cache.get(entry_id)
+        if cached is not None and cached.map_key == map_key:
+            return
         refresh.warm_attempted = True
-        self._start_refresh(hass, entry, runtime, map_key)
+        self._start_refresh(hass, entry, runtime, map_key, confirm_empty=True)
 
     @callback
     def _start_refresh(
@@ -148,6 +157,8 @@ class MaticFloorLayersView(HomeAssistantView):
         entry: MaticConfigEntry,
         runtime: MaticRuntimeData,
         map_key: str,
+        *,
+        confirm_empty: bool = False,
     ) -> asyncio.Task[_CachedLayers | None] | None:
         refresh = self._refreshes.setdefault(entry.entry_id, _RefreshState())
         if refresh.map_key != map_key:
@@ -158,7 +169,7 @@ class MaticFloorLayersView(HomeAssistantView):
             return None
         task = entry.async_create_background_task(
             hass,
-            self._refresh(hass, entry.entry_id, runtime, map_key),
+            self._refresh(hass, entry.entry_id, runtime, map_key, confirm_empty),
             f"{DOMAIN} floor layer refresh",
             eager_start=False,
         )
@@ -171,8 +182,9 @@ class MaticFloorLayersView(HomeAssistantView):
         entry_id: str,
         runtime: MaticRuntimeData,
         map_key: str,
+        confirm_empty: bool,
     ) -> _CachedLayers | None:
-        """Read and merge tracked pages once for the current map frame."""
+        """Read tracked pages, confirming an empty result only for prewarming."""
         refresh = self._refreshes[entry_id]
         owner = asyncio.current_task()
         result = None
@@ -185,20 +197,40 @@ class MaticFloorLayersView(HomeAssistantView):
             async with asyncio.timeout(FLOOR_LAYERS_READ_SECONDS):
                 pages = await read("map_semantics", limit=MAX_SLAM_TILES)
                 overrides = await read("map_semantics_override", limit=MAX_SLAM_TILES)
-            merged = await hass.async_add_executor_job(
-                _merge,
-                previous,
-                pages,
-                overrides,
-                identity.mission_id,
-                map_key,
-            )
-            if (
-                refresh.task is not owner
-                or refresh.map_key != map_key
-                or not _still_current(hass, entry_id, runtime, map_key)
-            ):
-                return None
+                merged = await hass.async_add_executor_job(
+                    _merge,
+                    previous,
+                    pages,
+                    overrides,
+                    identity.mission_id,
+                    map_key,
+                )
+                if not _refresh_is_current(
+                    hass, entry_id, runtime, map_key, refresh, owner
+                ):
+                    return None
+                if confirm_empty and not any(merged.layer.layers.values()):
+                    pages = await read("map_semantics", limit=MAX_SLAM_TILES)
+                    overrides = await read(
+                        "map_semantics_override", limit=MAX_SLAM_TILES
+                    )
+                    merged = await hass.async_add_executor_job(
+                        _merge,
+                        merged,
+                        pages,
+                        overrides,
+                        identity.mission_id,
+                        map_key,
+                    )
+                    if not _refresh_is_current(
+                        hass, entry_id, runtime, map_key, refresh, owner
+                    ):
+                        return None
+                    if not any(merged.layer.layers.values()):
+                        merged = replace(
+                            merged,
+                            expires_at=monotonic() + FLOOR_LAYERS_EMPTY_RETRY_SECONDS,
+                        )
             self._cache[entry_id] = merged
             result = merged
             return result
@@ -229,7 +261,7 @@ class MaticFloorLayersView(HomeAssistantView):
             )
         if entry is None or entry.runtime_data is not runtime:
             return _conflict()
-        self._async_selected_map_changed(hass, entry)
+        self._async_selected_map_changed(hass, entry, schedule_warm=False)
         cached = self._cache.get(entry_id)
         if cached is not None and cached.map_key != map_key:
             return _conflict()
@@ -289,6 +321,22 @@ def _still_current(
 
 def _conflict() -> web.Response:
     return web.Response(status=HTTPStatus.CONFLICT, headers=PRIVATE_NO_STORE_HEADERS)
+
+
+def _refresh_is_current(
+    hass: HomeAssistant,
+    entry_id: str,
+    runtime: MaticRuntimeData,
+    map_key: str,
+    refresh: _RefreshState,
+    owner: asyncio.Task[_CachedLayers | None] | None,
+) -> bool:
+    """Check ownership and frame identity before continuing a layer refresh."""
+    return (
+        refresh.task is owner
+        and refresh.map_key == map_key
+        and _still_current(hass, entry_id, runtime, map_key)
+    )
 
 
 def _merge(
