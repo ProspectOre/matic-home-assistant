@@ -101,6 +101,7 @@ class PlanRepository:
             plan_storage.STORAGE_VERSION,
             plan_storage.STORAGE_KEY,
             private=True,
+            atomic_writes=True,
             minor_version=plan_storage.STORAGE_MINOR_VERSION,
         )
         self.data: dict[str, Any] = self.empty_data()
