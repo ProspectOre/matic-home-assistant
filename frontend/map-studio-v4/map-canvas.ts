@@ -224,6 +224,9 @@ export class MaticMapCanvasV4 extends LitElement {
 
 
 /* The rail shows icons with tooltips; the labels stay for screen readers (.ms-sr-only). */
+@container (max-width: 36rem) {
+  .map-rail:has(.map-tools:not([hidden])) > .ms-chip { inset-block-start: calc(2 * var(--row)); }
+}
 @container (max-width: 29rem) {
 .map-tools > button { padding-inline: 0; inline-size: var(--ms-control); }
 }

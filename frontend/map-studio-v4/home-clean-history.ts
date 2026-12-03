@@ -51,7 +51,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     ${last ? html`<button class="ms-row ms-row--card last-clean" type="button"
       aria-label=${t("v4_last_clean_accessible", "Last clean, {summary}", { summary: line })}
       @click=${() => host.dispatch({ type: "open-run", runId: last.id })}>
-      <span><strong>${t("v4_last_clean", "Last clean")}</strong><small>${line}</small></span>
+      <span class="ms-row__body"><strong>${t("v4_last_clean", "Last clean")}</strong><small>${line}</small></span>
     </button>` : nothing}
   `;
 };
