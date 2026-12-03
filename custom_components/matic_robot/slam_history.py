@@ -74,6 +74,7 @@ class SlamHistoryStore:
             STORAGE_VERSION,
             f"{DOMAIN}.slam_history.{entry_id}",
             private=True,
+            atomic_writes=True,
             serialize_in_event_loop=False,
         )
         self._snapshots: list[_history_format.SlamHistorySnapshot] = []
