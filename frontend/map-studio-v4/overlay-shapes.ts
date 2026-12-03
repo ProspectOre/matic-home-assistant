@@ -2,7 +2,7 @@ import type { SceneModel } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
 import type { CanvasPalette, Channel } from "./theme-probe";
 import { selectedRoomNames } from "./renderer-hit-test";
-import { roomColours, trailVisible } from "./renderer-overlays";
+import { roomColours, trailVisible, visibleZones } from "./renderer-overlays";
 import { ROOM_PALETTE, roomSlots } from "./room-palette";
 import type { TrailPoint } from "./run-history-data";
 import { TRAIL_ARROW_SPACING, TRAIL_COLOURS, TRAIL_EDGE, TRAIL_WIDTH, trailColourRuns, trailDistance } from "./trail-colours";
@@ -174,16 +174,13 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
     }
   }
 
-  // Zones describe the robot's current map, so a saved history map leaves them out.
-  if (state.dataMode === "live" && state.selection.floorId === "current") {
-    // Read-only: no-go zones are shaded and outlined; zones the robot made
-    // itself, whose meaning is not known, get only a dashed outline.
-    for (const zone of state.resources.areas.value?.zones ?? []) {
-      const rings = [zone.outline, ...zone.holes].map(fromMeters);
-      const noGo = zone.kind === "no_go";
-      if (noGo) shapes.push({ kind: "fill", rings, colour: palette.text, alpha: .22, height: 0 });
-      outline(rings, palette.text, noGo ? .9 : .6, 1.5, 0, !noGo);
-    }
+  // Read-only: no-go zones are shaded and outlined; zones the robot made
+  // itself, whose meaning is not known, get only a dashed outline.
+  for (const zone of visibleZones(state) ?? []) {
+    const rings = [zone.outline, ...zone.holes].map(fromMeters);
+    const noGo = zone.kind === "no_go";
+    if (noGo) shapes.push({ kind: "fill", rings, colour: palette.text, alpha: .22, height: 0 });
+    outline(rings, palette.text, noGo ? .9 : .6, 1.5, 0, !noGo);
   }
 
   const trail = trailVisible(state) ? state.trail : null;

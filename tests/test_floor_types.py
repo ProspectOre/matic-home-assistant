@@ -28,7 +28,7 @@ from custom_components.matic_robot.floor_types import (
     SemanticKind,
     floor_type_layer,
 )
-from custom_components.matic_robot.slam_map_store import SlamMapIdentity
+from custom_components.matic_robot.slam_decoded_map import SlamMapIdentity
 
 from .test_slam_map import synthetic_semantic_entry
 

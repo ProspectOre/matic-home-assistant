@@ -1,56 +1,29 @@
 import { html, nothing, type ReactiveControllerHost } from "lit";
-import type { NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
+import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { icon, iconDone } from "./icons";
 import { MenuController } from "./menu-controller";
-import { canFollowRobot, topView } from "./state";
-import { switchStyles } from "./switch-styles";
 import { MapZoom } from "./map-zoom";
-
-// The row's second line explains an empty or failed layer and the source coverage.
-const wifiNote = ({ wifiSignal: layer }: WorkspaceState, t: MapOptionsContext["t"]) => {
-  if (!layer || layer.status === "loading") return nothing;
-  const note = layer.status === "failed"
-    ? t("v4_wifi_signal_failed", "Couldn't load the survey")
-    : layer.cells.length
-      ? t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.")
-      : layer.surveying
-        ? t("v4_wifi_signal_waiting", "No samples yet · they arrive during cleaning")
-        : t("v4_wifi_signal_off", "Turn on Wi-Fi survey in the robot's settings");
-  return html`<small class="ms-meta">${note}</small>`;
-};
-
-const floorTypesNote = (layer: WorkspaceState["floorTypes"], t: MapOptionsContext["t"]) => {
-  if (!layer || layer.status === "loading") return nothing;
-  const note = layer.status === "failed"
-    ? t("v4_floor_types_failed", "Couldn't load carpet and vents")
-    : layer.carpet.length || layer.vent.length
-      ? t("v4_floor_types_legend", "Brown is carpet, blue is a vent")
-      : t("v4_floor_types_empty", "None mapped yet · the robot finds them while cleaning");
-  return html`<small class="ms-meta">${note}</small>`;
-};
 
 type Host = ReactiveControllerHost & HTMLElement & { readonly renderRoot: ParentNode };
 
 type MapOptionsContext = {
   state: WorkspaceState;
-  narrow: boolean;
-  t: (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
+  t: (key: string, fallback: string) => string;
   intent: (intent: WorkspaceIntent) => void;
 };
 
 /**
- * The ⋮ Map options menu: the phone's Map display rows, the map detail choice and Map
- * zoom. The shell loads it on the first press, since the menu is off the
- * startup path. A display or detail row keeps the menu open so
+ * Robot settings' Map display menu, with the detail choice and Map zoom. The
+ * robot settings chunk loads it only when that page opens. A detail row keeps the menu open so
  * the change shows on the map behind it; an action row closes it.
  */
 export class MapOptions {
   readonly menu: MenuController;
   readonly #zoom: MapZoom;
 
-  constructor(host: Host) {
-    this.menu = new MenuController(host, ".overflow-wrap", ".overflow");
-    this.#zoom = new MapZoom(host, this.menu);
+  constructor(host: Host, getCanvas?: () => import("./map-canvas").MaticMapCanvasV4 | null) {
+    this.menu = new MenuController(host, ".map-details", ".map-details-button");
+    this.#zoom = new MapZoom(host, this.menu, getCanvas);
   }
 
   get popupRole(): "menu" | "dialog" {
@@ -62,22 +35,19 @@ export class MapOptions {
     this.menu.toggle();
   }
 
-  render({ state, narrow, t, intent }: MapOptionsContext) {
-    const followReady = canFollowRobot(state, "follow");
-    const rideReady = canFollowRobot(state, "ride");
+  render({ state, t, intent }: MapOptionsContext) {
     const radio = (checked: boolean, label: string, select: () => void) => html`
       <button class="ms-row ms-row--menu" type="button" role="menuitemradio" aria-checked=${String(checked)} data-selected=${checked ? "true" : nothing} tabindex="-1" @click=${select}><span>${label}</span>${checked ? icon(iconDone) : nothing}</button>
     `;
     const detail = (quality: WorkspaceState["quality"], label: string) =>
       radio(state.quality === quality, label, () => intent({ type: "set-quality", quality }));
-    return html`
+    return html`<div class="map-details" @keydown=${this.menu.keydown} @focusout=${this.menu.focusout}>
       <style>
-        ${switchStyles.cssText}
     .overflow-menu {
       position: absolute;
-      z-index: 18;
       inset-block-start: calc(100% + var(--ms-space-1));
-      inset-inline-end: 0;
+      inset-inline-start: 0;
+      z-index: 18;
       display: grid;
       gap: var(--ms-space-1);
       min-inline-size: 14rem;
@@ -86,82 +56,19 @@ export class MapOptions {
       overflow-y: auto;
       padding: var(--ms-space-1);
     }
+    .map-details { position: relative; }
+    .map-details .map-details-button { inline-size: 100%; }
     .overflow-menu .ms-row { justify-content: flex-start; }
-    .overflow-menu [role="menuitemcheckbox"] { justify-content: space-between; gap: var(--ms-space-3); }
     .overflow-menu [role="group"] { display: grid; gap: var(--ms-space-1); }
     .overflow-menu [role="group"] + * { border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-1); }
-    .overflow-menu :is([data-wifi-signal], [data-floor-types], [data-robot-trail]) > span:first-child { display: grid; text-align: start; }
     .menu-heading { margin: 0; padding: var(--ms-space-2) var(--ms-space-3) var(--ms-space-1); color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 
       </style>
-      ${this.#zoom.open ? this.#zoom.render(t) : html`<div id="map-options" class="overflow-menu ms-surface ms-surface--overlay" role="menu" tabindex="0" aria-label=${t("v4_map_options", "Map options")}>
-        ${narrow ? html`
-          <div role="group" aria-labelledby="menu-display">
-            <p class="menu-heading" id="menu-display" role="presentation">${t("v4_map_display", "Map display")}</p>
-            ${topView(state) === "top" ? html`
-              ${radio(state.appearance === "photo", t("map_style_photo", "Photo"), () => intent({ type: "set-appearance", appearance: "photo" }))}
-              ${radio(state.appearance === "rooms", t("v4_room_colours", "Room colors"), () => intent({ type: "set-appearance", appearance: "rooms" }))}
-            ` : nothing}
-            <button
-              class="ms-row ms-row--menu"
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked=${String(state.labelsVisible)}
-              tabindex="-1"
-              @click=${() => intent({ type: "toggle-labels" })}
-            ><span>${t("v4_room_names", "Room names")}</span><span class="ms-switch" aria-checked=${String(state.labelsVisible)} aria-hidden="true"></span></button>
-          </div>
-        ` : nothing}
-        <p class="menu-heading" role="presentation">${t("v4_map_layers_button", "Layers")}</p>
-        ${state.dataMode === "live" ? html`<button
-          class="ms-row ms-row--menu"
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked=${String(state.trail?.id === "live")}
-          data-robot-trail
-          tabindex="-1"
-          @click=${() => intent({ type: "show-trail", trail: state.trail?.id === "live" ? null : "live" })}
-        ><span>${t("v4_robot_trail", "Robot trail")}${state.trail?.id === "live" ? html`<small class="ms-meta">${t("v4_robot_trail_hint", "The sampled path can have gaps.")}</small>` : nothing}</span><span class="ms-switch" aria-checked=${String(state.trail?.id === "live")} aria-hidden="true"></span></button>` : nothing}
-        ${state.resources.entry?.wifiHeatmapUrl ? html`
-          <button
-            class="ms-row ms-row--menu"
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked=${String(Boolean(state.wifiSignal))}
-            tabindex="-1"
-            data-wifi-signal
-            @click=${() => intent({ type: "toggle-wifi-signal" })}
-          ><span>${t("v4_wifi_signal", "Wi-Fi signal")}${wifiNote(state, t)}</span><span class="ms-switch" aria-checked=${String(Boolean(state.wifiSignal))} aria-hidden="true"></span></button>
-        ` : nothing}
-        ${state.resources.entry?.floorTypesUrl ? html`
-          <button
-            class="ms-row ms-row--menu"
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked=${String(Boolean(state.floorTypes))}
-            tabindex="-1"
-            data-floor-types
-            @click=${() => intent({ type: "toggle-floor-types" })}
-          ><span>${t("v4_floor_types", "Carpet and vents")}${floorTypesNote(state.floorTypes, t)}</span><span class="ms-switch" aria-checked=${String(Boolean(state.floorTypes))} aria-hidden="true"></span></button>
-        ` : nothing}
-        ${state.dataMode === "live" ? html`
-          <button
-            class="ms-row ms-row--menu"
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked=${String(state.followMode === "follow")}
-            tabindex="-1"
-            data-follow-robot
-            aria-disabled=${String(!followReady && state.followMode !== "follow")}
-            @click=${() => intent({ type: "set-follow-mode", mode: state.followMode === "follow" ? "off" : "follow" })}
-          ><span>${t("v4_follow_robot", "Follow the robot")}</span><span class="ms-switch" aria-checked=${String(state.followMode === "follow")} aria-hidden="true"></span></button>
-          <button class="ms-row ms-row--menu" type="button" role="menuitemcheckbox"
-            aria-checked=${String(state.followMode === "ride")} tabindex="-1" data-ride-along
-            aria-disabled=${String(!rideReady && state.followMode !== "ride")}
-            @click=${() => intent({ type: "set-follow-mode", mode: state.followMode === "ride" ? "off" : "ride" })}
-          ><span>${t("v4_ride_along", "Ride along in 3D")}</span><span class="ms-switch" aria-checked=${String(state.followMode === "ride")} aria-hidden="true"></span></button>
-          ${!followReady || !rideReady ? html`<small class="ms-meta">${t("v4_follow_needs_live_pose", "Following needs a live position; Ride along also needs the robot's heading.")}</small>` : nothing}
-        ` : nothing}
+      <button class="map-details-button ms-row" type="button" aria-haspopup=${this.popupRole} aria-expanded=${String(this.menu.open)} aria-controls="map-details" @click=${() => this.toggle()}>
+        <span>${t("v4_map_display", "Map display")}</span><span aria-hidden="true">⌄</span>
+      </button>
+      ${this.menu.open ? this.#zoom.open ? this.#zoom.render(t) : html`<div id="map-details" class="overflow-menu ms-surface ms-surface--overlay" role="menu" tabindex="0" aria-label=${t("v4_map_display", "Map display")}>
+        <p class="menu-heading" role="presentation">${t("v4_map_display", "Map display")}</p>
         <div role="group" aria-labelledby="menu-detail">
           <p class="menu-heading" id="menu-detail" role="presentation">${t("map_quality_label", "Map detail")}</p>
           ${detail("auto", t("map_quality_auto", "Auto detail"))}
@@ -170,7 +77,7 @@ export class MapOptions {
           ${detail("maximum", t("map_quality_maximum", "Maximum"))}
         </div>
         ${this.#zoom.available() ? html`<button class="ms-row ms-row--menu" type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" @click=${() => this.#zoom.show()}>${t("v4_map_zoom", "Map zoom")}</button>` : nothing}
-      </div>`}
-    `;
+      </div>` : nothing}
+    </div>`;
   }
 }

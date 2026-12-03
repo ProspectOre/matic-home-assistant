@@ -11,7 +11,6 @@ from uuid import uuid4
 import pytest
 from homeassistant.components import frontend as ha_frontend
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import (
@@ -23,18 +22,15 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.matic_robot.client import tls
 from custom_components.matic_robot.client.api import MaticHermesClient
 from custom_components.matic_robot.client.auth import HermesCredential
-from custom_components.matic_robot.const import (
-    CONF_CERTIFICATE_FINGERPRINT,
-    CONF_HERMES_CREDENTIAL,
-    CONF_HOSTNAME,
-    CONF_PAIRING_METHOD,
-    CONF_SERIAL_NUMBER,
-    DOMAIN,
-    PAIRING_METHOD_BLUETOOTH,
-)
+from custom_components.matic_robot.const import DOMAIN
 
-from .hermes_sim import RunningSimulator, SimulatedRobot, start_simulator
+from .hermes_sim import (
+    RunningSimulator,
+    SimulatedRobot,
+    start_simulator,
+)
 from .plan_run import PlanRun
+from .sim_config_entry import entry_data
 from .sim_mission import SimFloor, two_room_floor
 
 
@@ -110,21 +106,6 @@ async def client(
 ) -> AsyncIterator[MaticHermesClient]:
     async with hermes_client(simulator, credential) as client:
         yield client
-
-
-def entry_data(
-    simulator: RunningSimulator, credential: HermesCredential
-) -> dict[str, object]:
-    """Return config entry data as a completed pairing stores it."""
-    return {
-        CONF_HOST: simulator.host,
-        CONF_PORT: simulator.port,
-        CONF_HOSTNAME: simulator.robot.hostname,
-        CONF_SERIAL_NUMBER: simulator.robot.serial_number,
-        CONF_CERTIFICATE_FINGERPRINT: simulator.certificate.fingerprint,
-        CONF_HERMES_CREDENTIAL: credential.to_storage(),
-        CONF_PAIRING_METHOD: PAIRING_METHOD_BLUETOOTH,
-    }
 
 
 @pytest.fixture

@@ -82,12 +82,11 @@ try {
       const gallery = document.createElement('matic-map-studio-gallery-v0-4-0'); gallery.controls = false; document.body.append(gallery);
       await gallery.updateComplete;
     });
-    await page.locator('matic-map-studio-gallery-v0-4-0').getByRole('button', { name: '3D', exact: true }).click();
     return page.evaluate(async count => {
     const gallery = document.querySelector('matic-map-studio-gallery-v0-4-0');
     const state = gallery.getWorkspaceSnapshot(), previous = state.resources.scene.value;
     state.resources.scene.value = { ...previous, buffer: window.__capacity.buffer.slice(0), floorCount: count, surfaceCount: 0, total: count, revision: previous.revision + 1 };
-    const start = performance.now(); gallery.replaceWorkspaceState(state); await gallery.updateComplete;
+    const start = performance.now(); gallery.replaceWorkspaceState({ ...state, view: 'three' }); await gallery.updateComplete;
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     const snapshot = gallery.getWorkspaceSnapshot();
     return { elapsedMs: performance.now() - start, admitted: snapshot.resources.scene.value.total, view: snapshot.view };
