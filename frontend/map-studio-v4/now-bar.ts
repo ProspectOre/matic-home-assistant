@@ -25,9 +25,10 @@ const stopInFlight = (state: WorkspaceState): boolean =>
 const finishLabel = (state: WorkspaceState): "room" | "area" | undefined => {
   const run = state.lastRun;
   const target = run?.target;
+  const currentRoom = roomKey(state.currentArea);
   if (run?.outcome !== "running" || run.smartStopEnabled !== true || !target
-    || (target.kind === "room" && (!target.name || !state.currentArea
-      || roomKey(target.name) !== roomKey(state.currentArea)))) return undefined;
+    || (target.kind === "room" && (!currentRoom
+      || (currentRoom !== roomKey(target.name) && currentRoom !== roomKey(target.id))))) return undefined;
   return target.kind;
 };
 

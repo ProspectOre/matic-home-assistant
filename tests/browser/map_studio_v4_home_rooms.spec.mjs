@@ -1597,6 +1597,20 @@ test.describe("change this clean", () => {
     }
   });
 
+  test("labels a Smart Stop matched by room ID even when the target has no name", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "cleaning" });
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({ ...state, currentArea: "room-b", lastRun: {
+        ...state.lastRun, runId: "running-room", outcome: "running", smartStopEnabled: true,
+        target: { kind: "room", id: "room-b", name: null },
+      } });
+    });
+    await expect(gallery.getByRole("button", { name: "Finish after this room", exact: true })).toBeEnabled();
+    await patchState(gallery, { currentArea: "room-a" });
+    await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true })).toBeEnabled();
+  });
+
   for (const smartStopEnabled of [false, true]) {
     test(`shows an active custom area without room edits (Smart Stop ${smartStopEnabled ? "on" : "off"})`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "cleaning" });
