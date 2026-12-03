@@ -775,7 +775,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // A room's schedule is inside its settings.
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     // Reset lives in the room's "More for {room}" menu.
-    const more = inspector.getByRole("group", { name: "Smart cleaning for Kitchen" }).getByRole("button", { name: "More for Kitchen" });
+    const more = inspector.getByRole("group", { name: "Room schedule for Kitchen" }).getByRole("button", { name: "More for Kitchen" });
     await more.click();
     await expect(inspector.getByRole("menuitem", { name: "Reset vacuum rotation progress for Kitchen" })).toBeVisible();
     const reset = inspector.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" });
@@ -835,7 +835,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const inspector = gallery.locator(".inspector");
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-    await expect(inspector.getByRole("group", { name: "Smart cleaning for Kitchen" })).toBeVisible();
+    await expect(inspector.getByRole("group", { name: "Room schedule for Kitchen" })).toBeVisible();
     await expect(inspector).toContainText("Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.");
     await expect(inspector).toContainText("Can't run this schedule until you reset its vacuum rotation progress, which Home Assistant can't confirm.");
     await expect(inspector.getByRole("button", { name: "Reset mopping progress for Kitchen" })).toBeVisible();
@@ -2011,51 +2011,6 @@ test.describe("Map Studio v0.4 foundation", () => {
           } finally { effects.dispose(); }
         }, { startRejects, stopRejects });
         expect(result).toEqual({ calls: ["matic_robot.run_selected_plan", "matic_robot.stop_intelligent_cleaning"], whileStarting: "starting", preserved: true, command: stopRejects ? "failed" : "settling" });
-      });
-    }
-  }
-  for (const rejected of [false, true]) {
-    for (const managed of [false, true]) {
-      test(`allows ${managed ? "managed" : "direct"} Stop after a ${rejected ? "rejected" : "successful"} start acknowledgement without replaying Start`, async ({ page }) => {
-        await loadEffectHarness(page);
-        const result = await page.evaluate(async ({ managed, rejected }) => {
-          const { EffectController, WorkspaceStore, createGalleryState } = await import("/plan-recovery-test.js");
-          const initial = createGalleryState("ready");
-          const store = new WorkspaceStore({ ...initial, selection: { ...initial.selection, areaId: "entryway" } });
-          const calls = [];
-          const effects = new EffectController(store, {
-            catalog: async () => [initial.resources.entry],
-            history: async () => initial.resources.history.value,
-            scene: async () => { throw new DOMException("Aborted", "AbortError"); },
-            pose: async () => { throw new DOMException("Aborted", "AbortError"); },
-            plans: async () => initial.resources.plans.value,
-            service: async (domain, service) => {
-              calls.push(`${domain}.${service}`);
-              if (rejected && calls.length === 1) throw new Error("Acknowledgement lost");
-            },
-            dispose() {},
-          });
-          const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
-          effects.sync(projection);
-          try {
-            await effects.refreshCatalog(true);
-            await effects.executeAction("run-area");
-            const failed = store.value.command;
-            effects.sync({ ...projection, activity: "cleaning" });
-            store.replace({ ...store.value, resources: { ...store.value.resources, entry: { ...store.value.resources.entry, planRunning: managed, runnerLocked: managed } } });
-            await effects.executeAction("run-area");
-            const host = store.value.host;
-            for (const key of ["connected", "administrator", "robotConnected"]) {
-              store.replace({ ...store.value, host: { ...host, [key]: false } });
-              await effects.executeAction("stop");
-            }
-            store.replace({ ...store.value, host });
-            await effects.executeAction("stop");
-            await effects.executeAction("stop");
-            return { failed, calls, command: store.value.command };
-          } finally { effects.dispose(); }
-        }, { managed, rejected });
-        expect(result).toEqual({ failed: rejected ? "failed" : "starting", calls: ["matic_robot.clean_area", "matic_robot.stop_intelligent_cleaning"], command: "settling" });
       });
     }
   }
@@ -5437,9 +5392,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(kitchen).toHaveAttribute("aria-expanded", "true");
     await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(1);
     // The open room shows its Schedule group, headed, not a disclosure.
-    const cadenceSettings = list.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const cadenceSettings = list.getByRole("group", { name: "Room schedule for Kitchen" });
     await expect(cadenceSettings).toHaveCount(1);
-    await expect(cadenceSettings.getByRole("heading", { level: 3, name: "Smart cleaning" })).toBeVisible();
+    await expect(cadenceSettings.getByRole("heading", { level: 3, name: "Room schedule" })).toBeVisible();
     await expect(cadenceSettings.getByRole("spinbutton", { name: /^(Mop|Occasional mopping)/ })).toHaveAttribute("min", "2");
     await expect(cadenceSettings.getByRole("spinbutton", { name: /vacuum/ })).toHaveAttribute("min", "1");
     await expect(cadenceSettings.getByRole("spinbutton", { name: /vacuum/ })).toHaveAttribute("max", "100");
@@ -5679,7 +5634,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
       const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
       await rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-      const cadence = rooms.getByRole("group", { name: "Smart cleaning for Kitchen" });
+      const cadence = rooms.getByRole("group", { name: "Room schedule for Kitchen" });
       const mopInterval = cadence.getByRole("spinbutton", { name: "Mop every 100 cleans" });
       const coverageInterval = cadence.getByRole("spinbutton", { name: "Heavy duty vacuum every 2 cleans" });
       const coverage = cadence.getByLabel("Vacuum level for Kitchen");

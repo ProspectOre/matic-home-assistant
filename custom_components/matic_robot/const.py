@@ -3,6 +3,10 @@
 from typing import Final
 
 DOMAIN: Final = "matic_robot"
+BLUETOOTH_HELP_URL: Final = (
+    "https://github.com/ProspectOre/matic-home-assistant/"
+    "blob/main/docs/hermes-pairing.md#home-assistant-container"
+)
 # Matic Map's panel, at /matic-map in Home Assistant.
 MATIC_MAP_URL_PATH: Final = "matic-map"
 PLATFORMS: Final = [

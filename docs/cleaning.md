@@ -6,11 +6,10 @@ Open **Matic Map** in the Home Assistant sidebar to plan, clean and browse maps.
 
 ## Saved plans
 
-Open the **Plans** tab, then choose **Create a plan**. A plan saves
-its rooms and custom areas in order, each with a cleaning mode and vacuum
-coverage and their own **Smart Stop** settings. The plan sets **Cleaning
-order** (**Smart Order** or **Saved order**) and **Return to the dock when
-finished**.
+Open **Plans** > **Create a plan**. Plans save ordered rooms/areas with mode, coverage
+and per-entry **Smart Stop** (off by default). Set **Cleaning order** (**Smart
+Order** or **Saved order**) and **Return to the dock when finished**. New rooms/entries omitting
+mode/coverage use **Default cleaning mode** and **Default vacuum coverage**.
 
 <a id="run-and-edit"></a>
 The **Run** view previews the next run: its order, each room's settings and any
@@ -72,17 +71,18 @@ every room is held and the plan has no custom areas, the run does not start.
 
 ### Stopping a plan
 
-Stop uses the setting for the current room or custom area in this plan.
+Stop uses the Smart Stop setting for the current room or custom area in this
+plan:
 
 - **Off** sends the robot to the dock immediately, without checking progress.
 - **On for a room** finishes the room before docking when its estimated
-  progress reaches the chosen percent or no estimate is available. Below
-  that percent the robot docks immediately. Choose **0%** to always finish.
+  progress is unknown or reaches its threshold (50% by default). Below that
+  percent the robot docks immediately. Choose **0%** to always finish.
 - **On for a custom area** finishes that area before docking.
 
-The robot starts no further rooms. Changes to the settings apply to future runs.
-While a room finishes, **Stop now & dock** stops right away. Progress is a time
-estimate from earlier cleans with the same settings, not measured floor area.
+The robot starts no further rooms; an immediate stop leaves progress unchanged.
+Changes apply to future runs. While a room finishes, **Stop now & dock** stops
+right away. Progress is estimated from earlier cleans, not measured floor area.
 Pause and resume keep the plan; a separate clean, Stop or Dock replaces it.
 
 <a id="map-studio"></a>
@@ -95,8 +95,9 @@ and saved maps.
 ## One-time cleaning
 
 On **Home**, choose **Clean rooms**, then tick rooms on the map or in the
-list. **Cleaning settings** picks vacuum, mop or both, and the vacuum coverage
-for the whole clean; **Settings for {room}** changes one room, including its
+list. **Cleaning settings** starts from the robot's defaults and picks vacuum,
+mop or both, and the vacuum coverage for the whole clean; **Settings for
+{room}** changes one room, including its
 [daily clean limit](room-schedules.md#daily-clean-limit). Vacuum coverage is **Quick**,
 **Optimal** or **Heavy duty** and doesn't change mopping; use the robot's
 **Double-pass mopping** setting for an extra mop pass. When a room's schedule

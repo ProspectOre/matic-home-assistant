@@ -8,6 +8,8 @@ they are plain strings here.
 
 from typing import Literal, NotRequired, TypedDict
 
+from .client import CleaningMode, CoverageSetting
+
 type CadenceReason = Literal[
     "coverage_requires_vacuum",
     "mop_due",
@@ -212,9 +214,17 @@ class PlanCatalogRoom(TypedDict):
     shared_cadence_reasons: NotRequired[list[CadenceReason]]
 
 
+class CleaningDefaults(TypedDict):
+    """The current robot defaults used to seed new cleaning entries."""
+
+    cleaning_mode: CleaningMode
+    coverage_setting: CoverageSetting
+
+
 class PlansCatalog(TypedDict):
     entry_id: str
     floor_token: str
+    cleaning_defaults: CleaningDefaults
     rooms: list[PlanCatalogRoom]
     plans: list[SavedPlan]
     selected_plan: str | None

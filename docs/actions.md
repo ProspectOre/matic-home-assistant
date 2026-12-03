@@ -21,16 +21,14 @@ Assistant user settings. The full schema is in
 | Action | Fields and behavior |
 | --- | --- |
 | Start cleaning (`clean`) | Optional `rooms` (up to 100), `cleaning_mode`, `coverage_setting` and `ordered` (default `false`). Omit rooms for the whole floor; omit mode or coverage to use the Default cleaning mode and Default vacuum coverage settings. |
-| Clean room sequence (`clean_room_sequence`) | Required `rooms` (up to 100, in order), each a `room` with optional `cleaning_mode` (default `vacuum_and_mop`) and `coverage_setting` (default `standard`); optional `return_to_base` (default `true`). Matic Map's **Clean rooms** uses this action. |
+| Clean room sequence (`clean_room_sequence`) | Required `rooms` (up to 100, in order), each a `room` with optional `cleaning_mode` and `coverage_setting`; omitted values use the robot defaults. Optional `return_to_base` (default `true`). Matic Map's **Clean rooms** uses this action. |
 | Preview room sequence (`preview_room_sequence`) | Takes the same fields and returns each room's effective settings and due work, and a `preview_token`, without starting cleaning. Administrators only. |
-| Clean custom area (`clean_area`) | Required `area` (name or ID); optional `cleaning_mode` and `coverage_setting` override the area's saved settings. |
+| Clean custom area (`clean_area`) | Required `area` (name or ID); optional `cleaning_mode` and `coverage_setting`; omitted values use the robot defaults. |
 | Run plan (`run_selected_plan`) | Runs `plan`, or the default plan, the way it is saved. Optional `run_behavior` picks the order for this run instead: `intelligent` (Smart Order) starts with the rooms and custom areas that have waited longest, and `ordered` (Saved order) goes top to bottom. Optional `preview_token` from Preview next plan run refuses the run if the plan changed since, or if `run_behavior` asks for a different order than the preview showed. |
 | Stop cleaning (`stop_intelligent_cleaning`) | Stops the running plan and docks, following its Smart Stop setting. See [stopping a plan](#stopping-a-plan). |
 
-Matic 0.6 removed Run Smart Order (`intelligent_clean`) and Run saved order
-(`clean_entire_plan`); call Run plan with `run_behavior` instead.
-[Removed in 0.6](release-notes-0.6.0-beta1.md#removed-in-06) lists every removed
-action and entity with its replacement.
+0.6 replaced Run Smart Order and Run saved order with Run plan's `run_behavior`.
+[Removed actions](release-notes-0.6.0-beta1.md#removed-in-06) lists the rest and their replacements.
 
 Clean room sequence and Run plan return once the robot has the run's first
 command, with the run's `run_id` in the response. A refusal, such as a plan
@@ -55,11 +53,8 @@ actions:
           run_id: "{{ run.run_id }}"
 ```
 
-Both sequence actions also take `use_room_schedule` (**Use room schedules** in
-Matic Map, default `false`), which adds the work shared room schedules say is
-due and counts those cleans, and `override_room_schedule` to keep your own
-settings; matching cleans still count. In YAML, Clean room sequence also takes
-a preview's `preview_token` and refuses the run if anything changed since.
+Sequence actions support `use_room_schedule` (add due shared work) and
+`override_room_schedule` (keep settings); matching cleans count. Clean room sequence accepts `preview_token` and refuses stale runs.
 
 Leave `plan` empty to use the default plan; List cleaning plans returns every
 plan's name and ID. Cleaning modes: `vacuum`, `mop`, `vacuum_and_mop`. Vacuum
@@ -68,15 +63,20 @@ mopping, so use Double-pass mopping for an extra mop pass. Use Home Assistant's
 vacuum actions to pause, resume and dock; `vacuum.clean_area` cleans the rooms
 linked to the Home Assistant Areas you pick, with the default mode and coverage.
 
+Omitted fields use **Default cleaning mode** and **Default vacuum coverage**.
+This changes automations relying on vacuum+mop and standard. Set both fields
+explicitly to preserve an automation's previous behavior.
+
 ### Stopping a plan
 
-Stop cleaning uses the current room or custom area's Smart Stop setting in this
-plan. Off docks immediately, without checking progress. On finishes a room
-first if it has reached its percent or has no estimate. Below its percent it
-docks immediately. A custom area with Smart Stop on always finishes first.
-While it finishes, `stop_now: true` with `expected_run_id` (`run.run_id` on
-Rooms cleaned by plans) docks immediately. `include_unmanaged: true` also
-stops a one-time clean or a clean started in the Matic app.
+Stop never starts another room. Smart Stop is per-entry, off by default, with
+no plan-wide control. With Smart Stop off, Stop docks immediately without
+checking progress. With it on, a room finishes first if progress is unknown or
+has reached its threshold (50% by default). An area with Smart Stop on always
+finishes first. While a room finishes, `stop_now: true` with `expected_run_id`
+(`run.run_id` for Rooms cleaned by plans) acts as **Stop now & dock**.
+`include_unmanaged: true` also stops one-time or Matic app cleans when no plan
+runs.
 
 ## Sink refill
 

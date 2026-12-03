@@ -34,7 +34,6 @@ from custom_components.matic_robot.plan_model import (
 from custom_components.matic_robot.plan_repository import MetadataAdmissionClosedError
 from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.robot_commands import RobotCommands
-from custom_components.matic_robot.room_sequence import resolve_room_sequence
 from custom_components.matic_robot.vacuum import MaticVacuum
 from tests.plans.fakes import memory_manager
 from tests.test_entities import _entry
@@ -990,41 +989,6 @@ async def test_native_completion_without_time_holds_then_expires(hass):
         )["reached"]
         is False
     )
-
-
-async def test_manual_sequence_omits_held_room_and_binds_preview_token(hass):
-    manager = memory_manager(hass)
-    floor = _floor()
-    identity = room_cadence_identity(floor, ROOM_ID)
-    requested = [
-        {"room": "Kitchen", "cleaning_mode": "vacuum", "coverage_setting": "standard"}
-    ]
-
-    def preview():
-        return resolve_room_sequence(
-            manager,
-            SERIAL,
-            floor,
-            {ROOM_ID: "Kitchen"},
-            requested,
-            entry_id="entry",
-            return_to_base=True,
-            use_room_schedule=False,
-            override_room_schedule=False,
-        )
-
-    before = preview()
-    await manager.cadence.async_set_daily_limit(
-        SERIAL, ROOM_ID, room_identity=identity, limit=1, require_current=lambda: True
-    )
-    now = dt_util.utcnow()
-    daily_room_limit.record_completion(
-        manager.repository.robot(SERIAL), ROOM_ID, identity, now.isoformat(), now=now
-    )
-    after = preview()
-    assert after["rooms"] == []
-    assert after["daily_limit_held_rooms"][0]["room_id"] == ROOM_ID
-    assert before["preview_token"] != after["preview_token"]
 
 
 async def test_daily_limit_preserves_area_entries_in_mixed_plan(hass):

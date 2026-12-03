@@ -24,6 +24,7 @@ from custom_components.matic_robot.cadence import (
     cadence_snapshot,
     normalize_cadence_policy,
 )
+from custom_components.matic_robot.client.commands import CleaningMode, CoverageSetting
 from custom_components.matic_robot.client.models import Room
 from custom_components.matic_robot.daily_limit_view import MaticDailyLimitView
 from custom_components.matic_robot.daily_room_limit import daily_state
@@ -65,6 +66,8 @@ STUDY = Room(
 
 def _plans_runtime() -> Any:
     runtime = _runtime()
+    runtime.cleaning_mode = CleaningMode.MOP
+    runtime.coverage_setting = CoverageSetting.HEAVY_DUTY
     floor = runtime.session.floor.value
     runtime.session.floor.value = replace(floor, rooms=(*floor.rooms, STUDY))
     runtime.cleaning_plans.catalog.plans.return_value = {
@@ -430,6 +433,10 @@ def _sizes(body: bytes) -> bytes:
 PLANS: dict[str, Any] = {
     "entry_id": "entry",
     "floor_token": "0257454c143d32c280e26b81ca19b74a3be172ac2d3c0e5e50f8d43060349e46",
+    "cleaning_defaults": {
+        "cleaning_mode": "mop",
+        "coverage_setting": "heavy_duty",
+    },
     "rooms": [
         {
             "room_id": "room-1",

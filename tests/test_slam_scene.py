@@ -190,6 +190,8 @@ def _runtime(*, entries=None, revision: int = 7, pose=True) -> SimpleNamespace:
     return SimpleNamespace(
         client=SimpleNamespace(),
         session=_pose_session(robot_pose, floor_plan),
+        cleaning_mode=CleaningMode.BOTH,
+        coverage_setting=CoverageSetting.OPTIMAL,
         slam_map=slam_map,
         slam_history=runtime_fakes.mock_history(),
         cleaning_plans=SimpleNamespace(

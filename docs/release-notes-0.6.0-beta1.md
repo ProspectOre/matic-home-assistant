@@ -65,12 +65,22 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   Order it is first in line for the next run. The Run view names the sensor
   holding each room, and each held room fires **Room held**.
 - **Rooms removed from the map.** If a map edit in the Matic app removes a room
-  a plan uses, a Repair names the plans to update.
+  a plan uses, a Repair links to the affected plans; plan names appear after
+  you open a plan in Matic Map.
 - **One-time room clean.** Unsaved room runs started from Matic Map are called
   **One-time room clean**.
 
+## Thanks
+
+Thanks to @parkerbxyz for reporting the missing-room issue and @simplytoast1
+for reporting and proposing the fix for newer firmware pairing IDs.
+
 ## Robot commands
 
+- **Cleaning defaults.** Actions that omit cleaning mode or vacuum coverage now
+  use the robot's configured defaults. Existing automations that relied on
+  omitted fields now follow those settings instead of the former vacuum-and-mop
+  and standard-coverage defaults. Explicit action settings are unchanged.
 - **Send to sink.** `vacuum.send_command` with `command: sink_summon` sends the
   robot to the sink location saved in the Matic app and waits up to 15 minutes
   for a refill. Sent during a clean, the robot keeps its task and carries on
