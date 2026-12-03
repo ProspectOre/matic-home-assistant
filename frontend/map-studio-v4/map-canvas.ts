@@ -15,7 +15,7 @@ import { GestureController, isNativeSelectControl } from "./gesture-controller";
 import { RendererController, topView, type CameraState, type RendererDiagnostics, type RendererModuleName, type RendererModuleStatus, type RendererSurfaceDetail } from "./renderer-controller";
 import type { MapPoint } from "./renderer-camera";
 import type { Inspected } from "./map-inspect";
-import { layersNeeded } from "./renderer-overlays";
+import { layersNeeded, trailVisible } from "./renderer-overlays";
 import {
   canFollowRobot,
   canShowExactPose,
@@ -410,6 +410,14 @@ export class MaticMapCanvasV4 extends LitElement {
   inspectRoom(roomId: string): void {
     this.#linkedRoom = roomId;
     this.requestUpdate();
+  }
+
+  /** Selects a stored trail point from Activity's scrubber. */
+  inspectTrailPoint(position: number): void {
+    const trail = this.state.trail;
+    if (!Number.isSafeInteger(position) || !trail || !trailVisible(this.state)) return;
+    const point = trail.segments.flat()[position];
+    if (point) this.#inspect({ kind: "trail", point });
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {

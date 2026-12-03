@@ -24,10 +24,10 @@ import {
   syntheticScene,
   syntheticTrail,
 } from "./synthetic-fixtures";
+import { galleryActivityState } from "./gallery-activity-state";
 import { withGalleryRoomPreview } from "./gallery-room-preview";
-import type { GalleryScenario } from "./gallery-scenarios";
-
 export { withGalleryRoomPreview } from "./gallery-room-preview";
+import type { GalleryScenario } from "./gallery-scenarios";
 
 const verified = (): WorkspaceState => ({
   ...initialWorkspaceState(),
@@ -262,6 +262,8 @@ export const galleryWifiSurvey = () => parseWifiSignal({
 export const createGalleryState = (scenario: GalleryScenario): WorkspaceState => {
   const base = verified();
   const state = { ...base, cameraKey: liveCameraKey(base) };
+  const activityState = galleryActivityState(scenario, state, createGalleryState);
+  if (activityState) return activityState;
   switch (scenario) {
     case "ready":
       return state;
@@ -319,42 +321,6 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       const redraw = createGalleryState("draw-saved");
       return { ...redraw, draw: { ...redraw.draw, dirty: false, strokeCount: 0 } };
     }
-    case "history":
-      return {
-        ...state,
-        dataMode: "history",
-        workflow: "history",
-        floor: { ...state.floor, displayName: "Shed", readOnly: true },
-        map: { ...state.map, exactPose: false },
-        selection: {
-          ...state.selection,
-          floorId: "saved-1",
-          historyId: "saved-one",
-        },
-      };
-    case "history-floors":
-      // Two unlabelled floors; four saved maps on the saved one, the second
-      // on show (the scrubber needs three or more).
-      return {
-        ...createGalleryState("history"),
-        floor: { ...state.floor, displayName: "Saved floor 1", readOnly: true },
-        resources: {
-          ...state.resources,
-          history: { status: "ready", problem: null, value: {
-            ...syntheticHistory(),
-            floors: [
-              { ...requireFixture(syntheticHistory().floors[0], "floor"), label: null },
-              { ...requireFixture(syntheticHistory().floors[1], "floor"), label: null, ordinal: 1, snapshots: [
-                { id: "saved-one", createdAt: "2026-08-25T09:00:00Z", revision: 3, pointCount: 3_100, sceneUrl: "/synthetic-history-saved" },
-                { id: "saved-two", createdAt: "2026-08-26T10:15:00Z", revision: 4, pointCount: 3_100, sceneUrl: "/synthetic-history-saved" },
-                { id: "saved-three", createdAt: "2026-08-27T18:40:00Z", revision: 5, pointCount: 3_100, sceneUrl: "/synthetic-history-saved" },
-                { id: "saved-four", createdAt: "2026-08-28T11:30:00Z", revision: 6, pointCount: 3_100, sceneUrl: "/synthetic-history-saved" },
-              ] },
-            ],
-          } },
-        },
-        selection: { ...state.selection, floorId: "saved-1", historyId: "saved-two" },
-      };
     case "transition":
       return {
         ...state,
@@ -914,4 +880,5 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return { ...plans, homePins: { status: "ready", pins: [{ kind: "plan", id: "daily" }, { kind: "plan", id: "spots" }] } };
     }
   }
+  return state;
 };

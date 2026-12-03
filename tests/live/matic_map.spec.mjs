@@ -392,7 +392,6 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   // while that update is held and verify it does not report success early.
   await spaceTab(page, "Activity").click();
   const history = page.locator("matic-run-history-v4");
-  const latest = history.locator("section.run:not(.next)").first();
   const entryId = (await robotState(robot)).entry_id;
   expect(entryId).toBeTruthy();
   const before = await runHistory(page, entryId);
@@ -403,6 +402,7 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   );
   await captureNativeOwnership(page, robot, testInfo, "held-history-run-observation");
   expect(runBefore?.outcome).toBe("running");
+  const latest = history.locator(`[data-run="${runBefore.id}"]`);
   await expect(latest).toContainText("In progress");
   const pageMarker = await page.evaluate(() => {
     const value = `${Date.now()}-${Math.random()}`;
@@ -423,7 +423,9 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   await expect(latest).toContainText("Finished", { timeout: 30_000 });
   await expect(latest).toContainText("Kitchen");
   await expect(latest).toContainText("Study");
-  await expect(latest.locator("dd[data-done]")).toHaveCount(2);
+  await latest.click();
+  await expect(latest).toHaveAttribute("aria-expanded", "true");
+  await expect(history.locator("dd[data-done]")).toHaveCount(2);
   expect(await page.evaluate(() => window.__maticRunHistoryMarker)).toBe(pageMarker);
 });
 

@@ -25,7 +25,7 @@ const ambiguousMutationFailure = (error: unknown): boolean => {
 class MaticArchiveWorkspaceV4 extends LitElement {
   static override properties = {
     state: { attribute: false }, backend: { attribute: false }, localize: { attribute: false },
-    dates: { attribute: false }, emit: { attribute: false },
+    dates: { attribute: false }, emit: { attribute: false }, detailId: { attribute: false },
     _catalog: { state: true }, _busy: { state: true }, _message: { state: true },
     _error: { state: true }, _pair: { state: true },
   };
@@ -34,6 +34,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   localize?: Localize;
   dates?: DateFormat;
   emit: (intent: WorkspaceIntent) => void = () => {};
+  detailId = "";
   _catalog: ArchiveCatalog | null = null;
   _busy = false;
   _message = "";
@@ -52,7 +53,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   #contextKey(): string {
     const { host, owner, pageActive, selection, workflow } = this.state;
     const key = this.isConnected && this.backend && host.administrator && host.connected && pageActive
-      && workflow === "history" && owner && selection.entryId
+      && (workflow === "history" || workflow === "robot") && owner && selection.entryId
       ? JSON.stringify([owner.userKey, selection.entryId]) : "";
     return key === this.#deniedKey ? "" : key;
   }
@@ -244,8 +245,11 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     return html`
       ${!this._pair ? html`<${archiveTag} .catalog=${this._catalog} .entryId=${this.state.selection.entryId ?? ""}
         .busy=${this._busy} .authorized=${authorized} .message=${this._message} .error=${this._error}
-        .localize=${this.localize} .dates=${this.dates} .onAction=${this.#mutate} .onImport=${this.#import}
-        .onExport=${this.#export} .onView=${(id: string) => this.#refreshHistoryView(id)}
+        .localize=${this.localize} .dates=${this.dates} .detailId=${this.detailId}
+        .showView=${this.state.workflow === "history"}
+        .onAction=${this.#mutate} .onImport=${this.#import}
+        .onExport=${this.#export} .onView=${(id: string) => this.state.workflow === "history"
+          ? this.#refreshHistoryView(id) : this.emit({ type: "set-history", historyId: id })}
         .onCompare=${(ids: readonly [string, string]) => { this.#setPair(ids); }}
         .onRefresh=${() => { this.#deniedKey = ""; this.#key = this.#contextKey(); void this.#refresh(); }}
       ></${archiveTag}>` : nothing}

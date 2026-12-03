@@ -47,7 +47,8 @@ const snapshot = (panel) => panel.evaluate((element) => {
 });
 const address = (page) => page.evaluate(() => location.hash);
 const follow = (page, hash) => page.evaluate((value) => { location.hash = value; }, hash);
-const earlier = (panel) => panel.getByRole("list", { name: "Earlier" }).getByRole("button");
+const runRows = (panel) => panel.locator("matic-run-history-v4 article.entry button[data-run]");
+const runRow = (panel, id) => panel.locator(`matic-run-history-v4 button[data-run="${id}"]`);
 const card = (panel) => panel.locator(".inspect");
 
 test.describe("deep links open the right place and fall back to the root", () => {
@@ -69,16 +70,17 @@ test.describe("deep links open the right place and fall back to the root", () =>
   test("a known run opens its row in Activity; an unknown one leaves every row closed", async ({ page }) => {
     const panel = await mount(page, "#activity/run-2");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready", notice: null });
-    await expect(earlier(panel)).toHaveCount(2);
-    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "true");
-    await expect(earlier(panel).nth(0)).toBeFocused();
-    await expect(earlier(panel).nth(1)).toHaveAttribute("aria-expanded", "false");
+    await expect(runRows(panel)).toHaveCount(3);
+    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "true");
+    await expect(runRow(panel, "run-2")).toBeFocused();
+    for (const row of await runRows(panel).all()) {
+      if (await row.getAttribute("data-run") !== "run-2") await expect(row).toHaveAttribute("aria-expanded", "false");
+    }
     expect(await address(page)).toBe("");
 
     await follow(page, "#activity/gone");
     await expect.poll(() => address(page)).toBe("");
-    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "false");
-    await expect(earlier(panel).nth(1)).toHaveAttribute("aria-expanded", "false");
+    for (const row of await runRows(panel).all()) await expect(row).toHaveAttribute("aria-expanded", "false");
     expect(await snapshot(panel)).toMatchObject({ workflow: "runs", notice: null });
   });
 
@@ -153,18 +155,18 @@ test.describe("after a link", () => {
 
   test("a run's row opens for its link only, and again when the link is followed again", async ({ page }) => {
     const panel = await mount(page, "#activity/run-2");
-    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "true");
+    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "true");
     await follow(page, "#home");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
     await follow(page, "#activity");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
-    await expect(earlier(panel)).toHaveCount(2);
-    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "false");
+    await expect(runRows(panel)).toHaveCount(3);
+    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "false");
     await follow(page, "#home");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
     await follow(page, "#activity/run-2");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs" });
-    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "true");
+    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "true");
   });
 });
 
@@ -275,7 +277,7 @@ test.describe("a link that would leave a dirty draft asks once", () => {
     await expect(discard(panel)).toBeVisible();
     await discard(panel).getByRole("button", { name: "Discard", exact: true }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready", dialog: null });
-    await expect(earlier(panel).nth(0)).toHaveAttribute("aria-expanded", "true");
+    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "true");
     await expect(discard(panel)).toHaveCount(0);
   });
 

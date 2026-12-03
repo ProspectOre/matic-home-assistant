@@ -32,6 +32,7 @@ export interface RunRecord {
   readonly planName: string | null;
   readonly outcome: wire.RunOutcome;
   readonly ending: RunEnding;
+  readonly smartStopTarget: wire.SmartStopTarget | null;
   readonly rooms: readonly RunItem[];
   readonly areas: readonly RunItem[];
   /** A trail recorded on the map shown now; null when none matches it. */
@@ -47,6 +48,14 @@ export interface RunHistory {
   readonly robotHistory: boolean;
   readonly runs: readonly RunRecord[];
 }
+
+/** Bounds photos to a known run interval; only an explicitly running run may end now. */
+export const runPhotoInterval = (run: RunRecord, now = Date.now()): readonly [number, number] | null => {
+  if (!run.startedAt) return null;
+  const start = Date.parse(run.startedAt);
+  const end = run.endedAt ? Date.parse(run.endedAt) : run.outcome === "running" ? now : NaN;
+  return Number.isFinite(start) && Number.isFinite(end) && end >= start ? [start, end] : null;
+};
 
 /**
  * Map metres, then the robot's own time of that pose in epoch seconds
@@ -101,6 +110,22 @@ const items = (value: unknown): RunItem[] => {
   });
 };
 
+const smartStopTarget = (
+  value: unknown,
+): RunRecord["smartStopTarget"] => {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return null;
+  const target = value as Record<string, unknown>;
+  if ((target.kind !== "room" && target.kind !== "area")
+    || typeof target.id !== "string" || !target.id || target.id.length > 128
+    || (target.name !== null && (typeof target.name !== "string" || target.name.length > 128))) return null;
+  return {
+    kind: target.kind,
+    id: target.id,
+    name: target.name,
+  };
+};
+
 export const parseRunHistory = (value: unknown): RunHistory => {
   const payload: Unchecked<wire.RunHistory> = record(value, "invalid-runs");
   if (!Array.isArray(payload.runs) || payload.runs.length > MAX_RUNS) return fail("invalid-runs");
@@ -118,6 +143,7 @@ export const parseRunHistory = (value: unknown): RunHistory => {
         planName: optionalText(run.plan_name, 128, "invalid-run"),
         outcome: member(run.outcome, OUTCOMES, "unknown"),
         ending: member(run.ending, ENDINGS, "unknown"),
+        smartStopTarget: smartStopTarget(run.smart_stop_target),
         rooms: items(run.rooms),
         areas: items(run.areas),
         trail: optionalText(run.trail, 64, "invalid-run"),

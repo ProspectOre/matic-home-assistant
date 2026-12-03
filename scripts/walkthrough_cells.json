@@ -15,7 +15,14 @@
     {
       "id": "R03",
       "journey": "Room schedules",
-      "steps": ["plan-cadence-shared", "plan-schedule-available", "plan-schedule-joining", "plan-schedule-conflict", "plan-cadence-blocked", "plan-cadence-shared:confirmResetCadence"],
+      "steps": [
+        "plan-cadence-shared",
+        "plan-schedule-available",
+        "plan-schedule-joining",
+        "plan-schedule-conflict",
+        "plan-cadence-blocked",
+        "plan-cadence-shared:confirmResetCadence"
+      ],
       "check": "Each schedule row says when work is due; sharing, joining and Reset read plainly"
     },
     {
@@ -27,19 +34,38 @@
     {
       "id": "R05",
       "journey": "Custom areas: draw, review, redraw, delete",
-      "steps": ["draw", "draw-points", "draw-saved", "area-review-new", "area-review-saved", "draw-redraw", "area-review-rebind", "area-review-stale", "area-review-rebind:confirmDeleteArea"],
+      "steps": [
+        "draw",
+        "draw-points",
+        "draw-saved",
+        "area-review-new",
+        "area-review-saved",
+        "draw-redraw",
+        "area-review-rebind",
+        "area-review-stale",
+        "area-review-rebind:confirmDeleteArea"
+      ],
       "check": "One tool row, one hint, Cancel beside the primary; review titles and Delete last"
     },
     {
       "id": "R06",
       "journey": "Saved maps",
-      "steps": ["history", "history-floors"],
-      "check": "Saved maps, from Activity, are dated, show no robot and never start anything; leaving one returns the live map"
+      "steps": [
+        "history",
+        "history-floors",
+        "history-detail",
+        "history-comparison"
+      ],
+      "check": "Activity opens dated, read-only saved maps; Compare with a selected date keeps both dates visible and leaves the historical map unchanged. Exiting returns to live Home."
     },
     {
       "id": "R07",
       "journey": "Full map",
-      "steps": ["full-map", "full-map-cleaning", "full-map-locating"],
+      "steps": [
+        "full-map",
+        "full-map-cleaning",
+        "full-map-locating"
+      ],
       "check": "The bar keeps the status, the main action, Stop when it applies and Exit full map"
     },
     {
@@ -51,25 +77,58 @@
     {
       "id": "R09",
       "journey": "Stop, pending and held states",
-      "steps": ["cleaning", "cleaning-between-rooms", "starting-command", "starting", "stopping-command", "stopping", "paused", "returning", "recharging", "task-in-progress"],
+      "steps": [
+        "cleaning",
+        "cleaning-between-rooms",
+        "starting-command",
+        "starting",
+        "stopping-command",
+        "stopping",
+        "paused",
+        "returning",
+        "recharging",
+        "task-in-progress"
+      ],
       "check": "Stop is always reachable when it applies; held controls say why"
     },
     {
       "id": "R10",
       "journey": "Offline, locating, error and access states",
-      "steps": ["ha-offline", "robot-offline", "transition", "problem", "map-unavailable", "map-limited", "access", "unsupported"],
+      "steps": [
+        "ha-offline",
+        "robot-offline",
+        "transition",
+        "problem",
+        "map-unavailable",
+        "map-limited",
+        "access",
+        "unsupported"
+      ],
       "check": "Each state says what is true, what it stops and one next action"
     },
     {
       "id": "R11",
       "journey": "Setup and first clean",
-      "steps": ["empty", "multi-robot", "rooms", "rooms-ready"],
+      "steps": [
+        "empty",
+        "multi-robot",
+        "rooms",
+        "rooms-ready"
+      ],
       "check": "No robot leads to Open integration; the first clean reads as one obvious path"
     },
     {
       "id": "R12",
       "journey": "Your areas",
-      "steps": ["areas-list", "areas-stale", "areas-in-plans", "areas-empty", "area-review-saved", "area-delete-refused", "draw"],
+      "steps": [
+        "areas-list",
+        "areas-stale",
+        "areas-in-plans",
+        "areas-empty",
+        "area-review-saved",
+        "area-delete-refused",
+        "draw"
+      ],
       "check": "Each row shows its setting, the plans that clean it and what a changed map needs; a refused Delete names the plan to change; New area, last, is the one way into Draw; Back returns to the list"
     },
     {
@@ -81,19 +140,88 @@
     {
       "id": "R14",
       "journey": "Home, Plans, Activity and robot settings",
-      "steps": ["ready", "plans", "plans-empty", "runs", "runs-empty", "robot", "robot-from-plans", "robot-robots", "robot-unavailable"],
-      "check": "Each tab opens its space's root; Plans ends with Custom areas even with no plans; robot settings open from the robot's name, keep the tab they came from and name it in Back; the Robot choice shows only with a second robot or when the selected one is gone, which also hides the tabs"
+      "steps": [
+        "ready",
+        "plans",
+        "plans-empty",
+        "runs",
+        "runs-empty",
+        "activity-empty",
+        "activity-access",
+        "robot",
+        "robot-from-plans",
+        "robot-robots",
+        "robot-unavailable",
+        "robot-storage",
+        "robot-map-details"
+      ],
+      "check": "Tabs open their own roots, including truthful empty and access states. Plans ends with Custom areas. Robot settings preserve the source tab in Back, and show a Robot choice only when needed."
+    },
+    {
+      "id": "R16",
+      "journey": "Activity Photos",
+      "steps": [
+        "photos",
+        "photos-empty",
+        "photos-access"
+      ],
+      "check": "Photos remain separate from run history, group by tour and retain room, star and time captions. Empty, access-denied and retry states keep the data private and preserve the current view."
     }
   ],
   "columns": [
-    {"id": "C01", "setup": "Phone 390 portrait", "hash": "w=390&h=844", "stage": "safari"},
-    {"id": "C02", "setup": "Phone landscape", "hash": "w=844&h=390", "stage": "safari"},
-    {"id": "C03", "setup": "Tablet 1024", "hash": "w=1024&h=768", "stage": "safari"},
-    {"id": "C04", "setup": "Desktop 1440", "hash": "w=1440&h=900", "stage": "safari"},
-    {"id": "C05", "setup": "Touch / mouse+keyboard", "hash": "input=touch", "stage": "touch"},
-    {"id": "C06", "setup": "Light/dark", "hash": "w=390&h=844&theme=dark", "stage": "safari"},
-    {"id": "C07", "setup": "RTL + one non-English language", "hash": "w=390&h=844&dir=rtl&lang=xa", "stage": "safari"},
-    {"id": "C08", "setup": "Forced colours", "hash": "w=1024&h=768&contrast=forced&motion=reduce", "stage": "chromium"},
-    {"id": "C09", "setup": "Screen-reader name/role read-out", "hash": "w=390&h=844&readout=tree", "stage": "readout"}
+    {
+      "id": "C01",
+      "setup": "Phone 390 portrait",
+      "hash": "w=390&h=844",
+      "stage": "safari"
+    },
+    {
+      "id": "C02",
+      "setup": "Phone landscape",
+      "hash": "w=844&h=390",
+      "stage": "safari"
+    },
+    {
+      "id": "C03",
+      "setup": "Tablet 1024",
+      "hash": "w=1024&h=768",
+      "stage": "safari"
+    },
+    {
+      "id": "C04",
+      "setup": "Desktop 1440",
+      "hash": "w=1440&h=900",
+      "stage": "safari"
+    },
+    {
+      "id": "C05",
+      "setup": "Touch / mouse+keyboard",
+      "hash": "input=touch",
+      "stage": "touch"
+    },
+    {
+      "id": "C06",
+      "setup": "Light/dark",
+      "hash": "w=390&h=844&theme=dark",
+      "stage": "safari"
+    },
+    {
+      "id": "C07",
+      "setup": "RTL + one non-English language",
+      "hash": "w=390&h=844&dir=rtl&lang=xa",
+      "stage": "safari"
+    },
+    {
+      "id": "C08",
+      "setup": "Forced colours",
+      "hash": "w=1024&h=768&contrast=forced&motion=reduce",
+      "stage": "chromium"
+    },
+    {
+      "id": "C09",
+      "setup": "Screen-reader name/role read-out",
+      "hash": "w=390&h=844&readout=tree",
+      "stage": "readout"
+    }
   ]
 }

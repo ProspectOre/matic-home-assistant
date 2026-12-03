@@ -167,20 +167,6 @@ export const shellStyles = [tokens, base, controls, css`
     }
     .notice-toast[hidden] { display: none; }
 
-    /* minmax(0, 1fr): a card's one-line name must not widen the column. */
-    .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
-    .quick-actions.home-shortcuts { grid-template-columns: minmax(0, 1fr); border: 0; gap: var(--ms-space-2); }
-    .home-shortcuts .shortcut { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-2); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); padding: var(--ms-space-2); }
-    .home-shortcuts .shortcut-open { min-inline-size: 44px; min-block-size: 44px; display: flex; align-items: center; gap: var(--ms-space-2); padding: 0; border: 0; background: transparent; color: inherit; text-align: start; font: inherit; }
-    .home-shortcuts .shortcut-open .ms-row__body { min-inline-size: 0; }
-    .home-shortcuts .shortcut > .ms-btn { min-block-size: 2.75rem; }
-    @media (min-width: 600px) { .quick-actions.home-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .quick-actions .ms-row__body small { color: var(--ms-text-quiet); }
-    /* A demoted card reads in the disabled colour; it stays in place and
-       focusable, described by the one home reason. */
-    .quick-actions .ms-row[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); }
-    .quick-actions .ms-row[aria-disabled="true"] .ms-row__lead { color: var(--ms-text-disabled); background: color-mix(in srgb, var(--ms-text) 6%, var(--ms-local)); }
-    .quick-actions .ms-row[aria-disabled="true"] :is(strong, small) { color: var(--ms-text-disabled); }
     /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
     .clean-bar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
     .clean-bar small { display: block; font: var(--ms-t-meta); }
@@ -188,7 +174,6 @@ export const shellStyles = [tokens, base, controls, css`
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .home-schedule { inline-size: 100%; margin-block-start: var(--ms-space-3); text-align: start; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
-    .queue .ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); }
     .problem { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
     .problem p, .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .problem .ms-btn { justify-self: start; text-decoration: none; }

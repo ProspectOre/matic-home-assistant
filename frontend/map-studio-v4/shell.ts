@@ -650,6 +650,10 @@ export class MaticMapShellV4 extends LitElement {
       this.#intent({ type: "open-dialog", dialog: "discardDraft" });
       return;
     }
+    if (intent.type === "inspect-trail-point") {
+      this.renderRoot.querySelector<MaticMapCanvasV4>(MAP_CANVAS_TAG)?.inspectTrailPoint(intent.position);
+      return;
+    }
     this.#emit(intent);
   };
 
@@ -928,6 +932,16 @@ export class MaticMapShellV4 extends LitElement {
   #captureDialogLauncher(event: Event): void {
     const launcher = this.#views().value?.dialogLauncher(event, this.state, this.#intent);
     if (launcher) this.#dialogLauncher = launcher;
+  }
+
+  #spaceIntent(event: Event): void {
+    const intent = (event as CustomEvent<WorkspaceIntent>).detail;
+    if (intent?.type === "inspect-trail-point") {
+      event.stopPropagation();
+      this.#intent(intent);
+      return;
+    }
+    this.#captureDialogLauncher(event);
   }
 
   // Focus after a dialog: its launcher, else where the views say (a schedule
@@ -1218,7 +1232,7 @@ export class MaticMapShellV4 extends LitElement {
     return this.#views(state).value?.renderWorkflow(state, narrow, {
       backend: this.backend, localize: this.localize, dates: this.dates, retry: this.#retry,
       mapCanvas: state.workflow === "robot" ? this.renderRoot.querySelector(".map-canvas") : null,
-      captureDialogLauncher: this.#captureDialogLauncher,
+      captureDialogLauncher: this.#spaceIntent,
       runPlan: (event) => {
         this.#intent({ type: "select-plan", planId: event.detail.planId });
         this.#dispatchAction("run-plan");

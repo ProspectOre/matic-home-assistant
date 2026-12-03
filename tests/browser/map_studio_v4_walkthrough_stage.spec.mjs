@@ -11,6 +11,7 @@ const FRAME = "/map-studio-v4-stage-frame";
 const GALLERY = "matic-map-studio-gallery-v0-4-0";
 
 async function openFrame(page, hash) {
+  await page.goto("about:blank");
   await page.goto(`${FRAME}#${hash}`);
   await page.locator("html[data-stage-ready]").waitFor({ state: "attached" });
 }
@@ -145,6 +146,33 @@ test("the stage page sizes the frame, names the cell and switches steps", async 
   expect((await snapshot(await stageFrame(page))).workflow).toBe("plan");
 });
 
+test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
+  await openFrame(page, "steps=history-comparison");
+  const state = await snapshot(page);
+  expect(state.workflow).toBe("history");
+  const comparison = page.locator("matic-map-comparison-v4");
+  await expect(comparison.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
+  const selected = await comparison.locator("select").evaluateAll((items) => items.map((item) => item.value));
+  expect(selected).toEqual(["2".padStart(32, "0"), "1".padStart(32, "0")]);
+  await expect(comparison.getByRole("status")).toContainText("don't line up");
+});
+
+test("Photos walkthrough covers populated, empty and forbidden libraries", async ({ page }) => {
+  await openFrame(page, "steps=photos");
+  let gallery = page.locator("matic-photo-gallery-v4");
+  await expect(gallery.getByRole("heading", { name: "Photos" })).toBeVisible();
+  await expect(gallery.getByRole("group", { name: "Filter photos" })).toBeVisible();
+
+  await openFrame(page, "steps=photos,photos-empty&step=2");
+  gallery = page.locator("matic-photo-gallery-v4");
+  await expect(gallery).toContainText("No photos yet.");
+
+  await openFrame(page, "steps=photos,photos-access&step=2");
+  gallery = page.locator("matic-photo-gallery-v4");
+  await expect(gallery.getByRole("alert")).toContainText("Couldn't load the photos.");
+  await expect(gallery.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
 test("theme and direction stage Home Assistant's dark palette and RTL", async ({ page }) => {
   await openFrame(page, "steps=ready&theme=dark&dir=rtl");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
@@ -202,7 +230,7 @@ test("forced colours are flagged unless the browser has them on", async ({ page,
 test("every walkthrough cell's hash parses without an error", async ({ page }) => {
   await page.goto("/");
   const ids = cellIds();
-  expect(ids).toHaveLength(126);
+  expect(ids).toHaveLength(135);
   const errors = await page.evaluate(async (hashes) => {
     const { parseStageHash } = await import("/map_studio_v4-review/stage.js");
     return hashes.flatMap((hash) => parseStageHash(hash).errors.map((error) => `${hash}: ${error}`));

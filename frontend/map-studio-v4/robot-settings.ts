@@ -1,5 +1,6 @@
 import { html, nothing } from "lit";
-import { ROBOT_SETTINGS_TAG } from "./element-tags";
+import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
+import { ARCHIVE_WORKSPACE_TAG, ROBOT_SETTINGS_TAG } from "./element-tags";
 import { icon, iconDiagnostics } from "./icons";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
@@ -11,6 +12,8 @@ import type { MaticMapCanvasV4 } from "./map-canvas";
 // belonging to the space it was opened from (spaces.ts spaceOf).
 export * from "./space-shell";
 
+const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
+
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
  * and Map details, the one entry to the map's support information, which
@@ -20,12 +23,15 @@ export class MaticRobotSettingsV4 extends SpaceView {
   static override properties = {
     ...SpaceView.properties,
     _diagnostics: { state: true },
+    _mapsStorage: { state: true },
     mapCanvas: { attribute: false },
   };
 
   _diagnostics = false;
+  _mapsStorage = false;
   mapCanvas: MaticMapCanvasV4 | null = null;
   readonly #diagnostics = new LazyChunk(this, () => import("./diagnostics-panel"));
+  readonly #archive = new LazyChunk(this, () => import("./archive-workspace"));
   readonly #mapOptions: MapOptions;
 
   constructor() {
@@ -55,11 +61,31 @@ export class MaticRobotSettingsV4 extends SpaceView {
     ></matic-map-diagnostics-v4>`;
   }
 
+  #storage() {
+    if (!this.state.host.administrator) return nothing;
+    const open = this._mapsStorage;
+    if (!open) return nothing;
+    if (!this.state.host.connected) return html`<p class="ms-meta" role="status">${this.t("v4_archive_reconnect", "Reconnect Home Assistant to manage saved maps.")}</p>`;
+    this.#archive.request();
+    if (this.#archive.status !== "ready") return chunkStatus(this.#archive.status, this.localize, this.retry);
+    return staticHtml`<${archiveWorkspaceTag} .state=${this.state} .backend=${this.backend}
+      .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}
+      .detailId=""></${archiveWorkspaceTag}>`;
+  }
+
   protected override render() {
     const open = this._diagnostics;
     return html`<div class="stack">
       ${this.#robots()}
       ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
+      ${this.state.host.administrator ? html`<div class="ms-group">
+        <button class="ms-row" type="button" aria-expanded=${String(this._mapsStorage)}
+          @click=${() => { this._mapsStorage = !this._mapsStorage; }}>
+          <span class="ms-row__body"><strong>${this.t("v4_archive_title", "Maps & storage")}</strong>
+            <small>${this.t("v4_archive_settings_detail", "Manage saved maps and automatic history.")}</small></span>
+        </button>
+      </div>` : nothing}
+      ${this.#storage()}
       <div class="ms-group">
         <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${() => { this._diagnostics = !open; }}>
           <span class="ms-row__lead">${icon(iconDiagnostics)}</span>
