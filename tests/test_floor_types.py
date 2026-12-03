@@ -458,6 +458,101 @@ async def test_warming_waits_for_entry_loaded_and_only_runs_once() -> None:
     assert "entry" in view._cache
 
 
+async def test_empty_background_warm_confirms_with_a_second_tracked_snapshot() -> None:
+    base = _semantic_entry(_blank())
+    override_cells = np.zeros((32, 32), dtype=np.uint8)
+    override_cells[0:8, 0:8] = SemanticKind.CARPET
+    override = _semantic_entry(override_cells)
+    runtime = _runtime(read=AsyncMock(side_effect=((base,), (), (), (override,))))
+    request = _request(runtime)
+    hass = request.app[KEY_HASS]
+    entry = hass.config_entries.async_get_entry.return_value
+    view = MaticFloorLayersView()
+
+    view._async_selected_map_changed(hass, entry)
+    await view._refreshes["entry"].task
+
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 4
+    assert view._cache["entry"].layer.page_count == 1
+    assert len(view._cache["entry"].layer.layers["carpet"]) == 1
+
+
+async def test_confirmed_empty_warm_retries_soon_without_repeated_warming() -> None:
+    runtime = _runtime(read=AsyncMock(return_value=(_semantic_entry(_blank()),)))
+    request = _request(runtime)
+    hass = request.app[KEY_HASS]
+    entry = hass.config_entries.async_get_entry.return_value
+    view = MaticFloorLayersView()
+    with patch("custom_components.matic_robot.floor_layers.monotonic", return_value=50):
+        view._async_selected_map_changed(hass, entry)
+        await view._refreshes["entry"].task
+
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 4
+    assert view._cache["entry"].layer.page_count == 1
+    assert not any(view._cache["entry"].layer.layers.values())
+    assert view._cache["entry"].expires_at == 80
+    view._async_selected_map_changed(hass, entry)
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 4
+
+
+async def test_nonempty_warm_and_on_demand_empty_read_use_one_snapshot() -> None:
+    runtime = _runtime()
+    request = _request(runtime)
+    entry = request.app[KEY_HASS].config_entries.async_get_entry.return_value
+    view = MaticFloorLayersView()
+    view._async_selected_map_changed(request.app[KEY_HASS], entry)
+    await view._refreshes["entry"].task
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 2
+
+    empty_runtime = _runtime(read=AsyncMock(return_value=(_semantic_entry(_blank()),)))
+    empty_view = MaticFloorLayersView()
+    empty_request = _request(empty_runtime)
+    response = await empty_view.get(empty_request, "entry")
+    assert response.status == 200
+    assert empty_runtime.client.async_get_tracked_collection_entries.await_count == 2
+    empty_entry = empty_request.app[
+        KEY_HASS
+    ].config_entries.async_get_entry.return_value
+    empty_view.async_track_entry(empty_request.app[KEY_HASS], empty_entry)
+    assert empty_runtime.client.async_get_tracked_collection_entries.await_count == 2
+
+
+@pytest.mark.parametrize(("change_after_merge", "expected_reads"), [(1, 2), (2, 4)])
+async def test_frame_change_before_publish_discards_confirmation(
+    change_after_merge, expected_reads
+) -> None:
+    runtime = _runtime(
+        read=AsyncMock(
+            side_effect=lambda name, limit: (
+                (_semantic_entry(_blank()),) if name == "map_semantics" else ()
+            )
+        )
+    )
+    request = _request(runtime)
+    hass = request.app[KEY_HASS]
+    entry = hass.config_entries.async_get_entry.return_value
+    merge_count = 0
+
+    async def remap_after_merge(target, *args):
+        nonlocal merge_count
+        merged = target(*args)
+        merge_count += 1
+        if merge_count == change_after_merge:
+            runtime.session.floor.value.partition_id_wire = b"changed-frame"
+        return merged
+
+    hass.async_add_executor_job = AsyncMock(side_effect=remap_after_merge)
+    view = MaticFloorLayersView()
+    view._async_selected_map_changed(hass, entry)
+    await view._refreshes["entry"].task
+
+    assert (
+        runtime.client.async_get_tracked_collection_entries.await_count
+        == expected_reads
+    )
+    assert view._cache == {}
+
+
 async def test_stale_requests_share_refresh_and_return_cached_layers() -> None:
     runtime = _runtime()
     view = MaticFloorLayersView()
@@ -571,13 +666,13 @@ async def test_unready_same_floor_keeps_the_warmed_cache() -> None:
     runtime = _runtime()
     view = MaticFloorLayersView()
     request = _request(runtime)
-    await view.get(request, "entry")
+    hass = request.app[KEY_HASS]
+    entry = hass.config_entries.async_get_entry.return_value
+    view._async_selected_map_changed(hass, entry)
+    await view._refreshes["entry"].task
     cache = view._cache["entry"]
     runtime.slam_map.floor_plan_is_current = lambda floor_plan: False
-    view._async_selected_map_changed(
-        request.app[KEY_HASS],
-        request.app[KEY_HASS].config_entries.async_get_entry.return_value,
-    )
+    view._async_selected_map_changed(hass, entry)
     assert view._cache["entry"] is cache
     assert view._refreshes["entry"].warm_attempted
 
