@@ -3,8 +3,11 @@ import { expect, test as baseTest } from "./fixtures.mjs";
 import { openCustomAreas, spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
 
 const test = baseTest.extend({
-  robot: async ({ request, baseURL }, use) => {
-    const controlURL = `http://127.0.0.1:${Number(new URL(baseURL).port) + 1}`;
+  robot: async ({ request }, use, testInfo) => {
+    const controlURL = testInfo.project.metadata.liveSimulatorControlURL;
+    if (typeof controlURL !== "string") {
+      throw new Error("The live simulator control URL is missing from the Playwright project");
+    }
     await use({
       step: async (name) => {
         const response = await request.post(`${controlURL}/step/${name}`);
