@@ -33,7 +33,6 @@ export interface ShellTemplateHost {
   readonly drawTools: LazyChunk<typeof import("./draw-tools")>;
   readonly outline: LazyChunk<OutlineEditor>;
   readonly plans: LazyChunk<typeof import("./plans-space")>;
-  readonly home: LazyChunk<typeof import("./home-space")>;
   readonly candidates: LazyChunk<typeof import("./room-candidates")>;
   readonly mapHelpView: LazyChunk<typeof import("./map-help")>;
   readonly dialogView: LazyChunk<typeof import("./dialog-view")>;
@@ -171,9 +170,9 @@ export const renderShell = (host: ShellTemplateHost) => {
                   ></button>
                 ` : nothing}
               </${mapCanvasTag}>
-              ${state.roomCandidates.length ? html`<div style="position:absolute;inset-block-start:4rem;inset-inline-start:.75rem;max-inline-size:calc(100% - 1.5rem);z-index:6"
-                @keydown=${(event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); host.intent({ type: "show-room-candidates", roomIds: [] }); } }}
-              >${(host.candidates.request(), host.candidates.value?.renderRoomCandidates(state, host.intent, host.t)) ?? nothing}</div>` : nothing}
+              ${state.roomCandidates.length
+                ? (host.candidates.request(), host.candidates.value?.renderRoomCandidates(state, host.intent, host.t)) ?? nothing
+                : nothing}
               <div
                 class="notice notice-toast"
                 data-notice-toast

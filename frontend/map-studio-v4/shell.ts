@@ -972,7 +972,7 @@ export class MaticMapShellV4 extends LitElement {
       state: this.state, pinRun: this.#pinRun, sheet: this.#sheet, localize: this.localize, dates: this.dates, scheme: this.scheme,
       helpOpen: this._helpOpen, helpReturnsFull: this.#helpReturnsFull, polite: this._polite, alert: this._alert, toast: this._toast,
       liveInDialog: this.#liveInDialog, dialogSave: this.#dialogSave, drawOverlayStatus: this.#drawOverlayStatus, outline: this.#outline,
-      drawTools: this.#drawTools, plans: this.#plans, home: this.#home, candidates: this.#candidates, mapHelpView: this.#mapHelpView,
+      drawTools: this.#drawTools, plans: this.#plans, candidates: this.#candidates, mapHelpView: this.#mapHelpView,
       dialogView: this.#dialogView,
       views: (state) => this.#views(state), shared: (state) => this.#shared(state), t: this.#t, intent: this.#intent, dispatchAction: this.#dispatchAction,
       workspaceView,
