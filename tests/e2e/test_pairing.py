@@ -14,14 +14,21 @@ from uuid import uuid4
 
 import pytest
 from homeassistant.config_entries import (
+    SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
     SOURCE_ZEROCONF,
     ConfigEntryState,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import (
+    EVENT_DATA_ENTRY_FLOW_PROGRESSED,
+    FlowResultType,
+)
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_capture_events,
+)
 
 from custom_components.matic_robot import config_flow
 from custom_components.matic_robot.client import HermesCredential
@@ -369,6 +376,42 @@ async def test_reconfigure_pairs_again_and_keeps_the_pin(
     }
     await hass.async_block_till_done()
     assert config_entry.state is ConfigEntryState.LOADED
+    await _unload(hass)
+
+
+async def test_reauth_delivers_completion_before_reloading_the_entry(
+    hass: HomeAssistant,
+    robot: SimulatedRobot,
+    window: PairingWindow,
+    config_entry: MockConfigEntry,
+) -> None:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    saved = config_entry.data[CONF_HERMES_CREDENTIAL]
+    flows = hass.config_entries.flow
+    pairing = await flows.async_init(
+        DOMAIN,
+        context={"source": SOURCE_REAUTH, "entry_id": config_entry.entry_id},
+        data=dict(config_entry.data),
+    )
+    flow_id = pairing["flow_id"]
+    assert (await _answer(hass, flow_id, {}))["step_id"] == "pairing_code"
+
+    events = async_capture_events(hass, EVENT_DATA_ENTRY_FLOW_PROGRESSED)
+    verifying = await flows.async_configure(flow_id, {"passkey": CODE})
+    assert verifying["progress_action"] == "verifying"
+    await hass.async_block_till_done()
+
+    # The frontend must be able to fetch the final result after the background
+    # task fires the event. An early reload removes every pending reauth flow.
+    assert any(event.data["flow_id"] == flow_id for event in events)
+    assert config_entry.data[CONF_HERMES_CREDENTIAL] == saved
+    assert (await flows.async_configure(flow_id))["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert config_entry.data[CONF_HERMES_CREDENTIAL] != saved
+    assert f"Bearer: {config_entry.data[CONF_HERMES_CREDENTIAL]}" in robot.credentials
+    assert not flows.async_progress_by_handler(DOMAIN)
     await _unload(hass)
 
 

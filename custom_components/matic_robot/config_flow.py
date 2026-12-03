@@ -6,7 +6,8 @@ import asyncio
 import logging
 import re
 import ssl
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 import probatio
@@ -261,7 +262,11 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
         self._import_flow_removed = asyncio.Event()
         self._flow_removed = False
         self._passkey_exchange: BluetoothPasskeyExchange | None = None
-        self._pairing_result: config_entries.ConfigFlowResult | None = None
+        self._pairing_result: (
+            config_entries.ConfigFlowResult
+            | Callable[[], config_entries.ConfigFlowResult]
+            | None
+        ) = None
         self._pairing_diagnostic: str | None = None
         self._pairing_update = asyncio.Event()
         self._pairing_stage = "wait_for_pairing"
@@ -682,8 +687,9 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
         """Return the automatically verified pairing result."""
         if self._pairing_task is None:
             return self.async_abort(reason="pairing_session_expired")
+        result = self._pairing_result
         try:
-            if self._pairing_result is None:
+            if result is None:
                 # Every runner records a result unless it failed unexpectedly;
                 # retrieve that failure so it is logged, not silently dropped.
                 task = self._pairing_task
@@ -693,16 +699,13 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
                     )
                 return self.async_abort(reason="pairing_session_expired")
             self._pairing_task.result()
-            return self._pairing_result
+            # Entry reload aborts active reauth flows. Save only while replying
+            # to the frontend's final step, after Core has notified it.
+            return result() if callable(result) else result
         finally:
-            keep_reset_form = (
-                self._pairing_result is not None
-                and self._pairing_result.get("step_id") == "reset_bond"
-            )
-            keep_reset_budget = (
-                self._pairing_result is not None
-                and self._pairing_result.get("type") is FlowResultType.FORM
-            )
+            step: Mapping[str, object] = result if isinstance(result, dict) else {}
+            keep_reset_form = step.get("step_id") == "reset_bond"
+            keep_reset_budget = step.get("type") is FlowResultType.FORM
             if self._pairing_checkpoint_task is not None:
                 self._pairing_checkpoint_task.cancel()
             if self._passkey_exchange is not None:
@@ -1089,7 +1092,8 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
         else:
             await self.async_set_unique_id(entry.unique_id)
             self._abort_if_unique_id_mismatch()
-            self._pairing_result = self._update_reload_and_abort(
+            self._pairing_result = partial(
+                self._update_reload_and_abort,
                 entry,
                 data_updates=_bluetooth_credential_data(grant),
                 reason="reauth_successful",
@@ -1307,8 +1311,13 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
         except MaticError as err:
             error = _recovery_error(err)
         else:
-            self._pairing_result = self._async_finish_recovery(
-                entry, host, port, fingerprint, _bluetooth_credential_data(grant)
+            self._pairing_result = partial(
+                self._async_finish_recovery,
+                entry,
+                host,
+                port,
+                fingerprint,
+                _bluetooth_credential_data(grant),
             )
             return
         self._pairing_result = self._show_recovery_form({"base": error})
