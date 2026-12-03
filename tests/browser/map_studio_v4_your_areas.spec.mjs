@@ -115,6 +115,11 @@ test.describe("the plan shortcut shows every due line in full", () => {
 // ---- Home shortcuts ------------------------------------------------------
 
 test.describe("home shortcuts", () => {
+  // The repeat-clean fixture is 9:30 UTC, or 2:30 AM in the user's Pacific
+  // timezone. Pin the browser zone so this user-facing local time is stable on
+  // hosted Linux (whose default timezone is UTC).
+  test.use({ timezoneId: "America/Los_Angeles" });
+
   test("home lists the shortcuts in pin order under Shortcuts, below the Clean bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     const shortcutTiles = choices(gallery).locator(".shortcut");

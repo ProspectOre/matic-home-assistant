@@ -28,6 +28,9 @@ from custom_components.matic_robot.client.proto.hermes_auth_pb2 import (
     TokenRequest,
 )
 from tests.bluetooth_pairing_fakes import TEST_ADDRESS
+from tests.bluetooth_pairing_fakes import (
+    mock_bluez_pairing_agent as mock_bluez_pairing_agent,
+)
 
 
 async def test_pairing_agent_is_skipped_off_linux(monkeypatch) -> None:

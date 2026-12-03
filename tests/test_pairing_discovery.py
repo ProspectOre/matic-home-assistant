@@ -36,6 +36,9 @@ from tests.bluetooth_pairing_fakes import (
     _proxy_heard_while_local_is_stale,
     _RemoteScanner,
 )
+from tests.bluetooth_pairing_fakes import (
+    mock_bluez_pairing_agent as mock_bluez_pairing_agent,
+)
 
 
 async def test_requires_a_local_matic_cache_entry(monkeypatch) -> None:

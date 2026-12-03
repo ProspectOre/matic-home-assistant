@@ -246,6 +246,9 @@ test("keyboard drawing paints erases and restores one centered mark", async ({ p
     element.replaceWorkspaceState({ ...state, draw: { ...state.draw, circles: [], undo: [], redo: [], strokeCount: 0, dirty: false } });
   }, GALLERY_TAG);
   const map = gallery.locator(".map-root");
+  const canvas = gallery.locator("matic-map-canvas-v4");
+  // The keyboard edit guard stays closed until the Draw modules are ready.
+  await expect.poll(() => canvas.evaluate((element) => element.drawReady), { timeout: 15_000 }).toBe(true);
   await map.focus();
   await expect(gallery.locator(".keyboard-aim")).toBeVisible();
   // The fitted scene center is the unmapped gap between rooms. Aim onto floor.

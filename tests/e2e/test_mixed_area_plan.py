@@ -394,13 +394,14 @@ async def test_mixed_plan_stop_uses_the_active_area_policy_and_robot_readback(
     await plan.poll()
     robot.arrive_at_dock()
     await plan.poll()
-    await _poll_until(
-        plan,
-        lambda: (
-            robot.session is not None
-            and robot.session.current_visit is not None
-            and robot.session.current_visit.custom_area
-        ),
+    # The simulator records dispatch before the executor records the accepted
+    # area and its frozen stop policy. Wait for that owned admission boundary,
+    # then keep the independent simulator readback assertion below.
+    await plan.wait_for_area_accepted(AREA_ID)
+    assert (
+        robot.session is not None
+        and robot.session.current_visit is not None
+        and robot.session.current_visit.custom_area
     )
 
     summary = manager.history.run_summary(serial)

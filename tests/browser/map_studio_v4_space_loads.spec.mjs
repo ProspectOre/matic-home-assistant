@@ -31,7 +31,9 @@ const emit = (panel, detail) => panel.locator("matic-map-canvas-v4").evaluate((e
 test("Back from Map history shows the loaded Activity timeline, not a loading line", async ({ page }) => {
   const panel = await mount(page);
   await emit(panel, { type: "open-workflow", workflow: "history" });
-  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "history", runs: "ready" });
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "history" });
+  // Map history isn't the Activity root, so it doesn't load the timeline.
+  // Back returns to Activity, which must load before its timeline is shown.
   await page.keyboard.press("Escape");
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
   await expect(activityTimeline(panel)).toBeVisible();

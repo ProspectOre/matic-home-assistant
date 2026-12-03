@@ -124,58 +124,65 @@ test.describe("Map Studio v0.4 foundation", () => {
       .not.toBeNull();
   });
 
-  test("makes the first cleaning decision explicit without a phantom Run plan action", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "ready" });
+  test.describe("first clean local time", () => {
+    // The repeat-clean fixture is 9:30 UTC, or 2:30 AM in the user's Pacific
+    // timezone. Pin the browser zone so this user-facing local time is stable
+    // on hosted Linux (whose default timezone is UTC).
+    test.use({ timezoneId: "America/Los_Angeles" });
 
-    const navigation = gallery.getByRole("button", { name: "Open Home Assistant sidebar" });
-    await expect(navigation).toBeVisible();
-    await page.evaluate((tag) => {
-      window.__navigationToggles = 0;
-      document.querySelector(tag).addEventListener("hass-toggle-menu", () => {
-        window.__navigationToggles += 1;
-      });
-    }, GALLERY_TAG);
-    await navigation.click();
-    expect(await page.evaluate(() => window.__navigationToggles)).toBe(1);
+    test("makes the first cleaning decision explicit without a phantom Run plan action", async ({ page }) => {
+      const gallery = await loadGallery(page, { scenario: "ready" });
 
-    await expect(gallery.getByRole("heading", { name: "Home", level: 2 })).toBeVisible();
-    await expect(gallery.getByRole("combobox", { name: "Robot", exact: true })).toHaveCount(0);
-    await expect(gallery.getByLabel("Choose floor", { exact: true })).toBeVisible();
-    await expect(gallery.getByLabel("Choose floor", { exact: true })).toHaveAttribute("name", "map-floor");
-    await expect(gallery.getByLabel("Choose floor", { exact: true })).toBeEnabled();
-    await expect(gallery.getByLabel("Choose floor", { exact: true }).locator("option"))
-      .toHaveText(["House", "Shed", "Annex · No saved map for this floor yet"]);
-    await expect(gallery.getByLabel("Choose floor", { exact: true }).locator('option[value="saved-2"]'))
-      .toBeDisabled();
-    // The Clean bar, then the default plan pinned as a one-tap shortcut
-    // under Shortcuts. The entry never offers a phantom "Run plan" before a
-    // plan has been chosen.
-    const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
-    await expect(quick).toHaveText([
-      "Clean everything", "Choose rooms", /^RepeatBedroom · Oct 27, 2026(?: at|,) 2:30 AM$/,
-    ]);
-    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026(?: at|,) 2:30 AM/);
-    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();
-    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
-    await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(0);
+      const navigation = gallery.getByRole("button", { name: "Open Home Assistant sidebar" });
+      await expect(navigation).toBeVisible();
+      await page.evaluate((tag) => {
+        window.__navigationToggles = 0;
+        document.querySelector(tag).addEventListener("hass-toggle-menu", () => {
+          window.__navigationToggles += 1;
+        });
+      }, GALLERY_TAG);
+      await navigation.click();
+      expect(await page.evaluate(() => window.__navigationToggles)).toBe(1);
 
-    // A saved floor opens in History; leaving History returns the live floor.
-    await gallery.getByLabel("Choose floor", { exact: true }).selectOption("saved-1");
-    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["history", "saved-1"]);
-    await gallery.getByRole("button", { name: "Back to Activity" }).click();
-    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["runs", "current"]);
-    await spaceTab(gallery, "Home").click();
-    await gallery.getByRole("button", { name: "Choose rooms", exact: true }).click();
-    await expect(gallery.getByRole("heading", { name: "Choose rooms" })).toBeVisible();
-    // Disabled actions stay focusable and explain themselves: aria-disabled
-    // plus an aria-describedby reason, which is stronger than `disabled`.
-    const cleanRooms = gallery.getByRole("button", { name: "Clean rooms", exact: true });
-    await expect(cleanRooms).toHaveCount(1);
-    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
-    await expect(cleanRooms).toHaveAttribute("aria-disabled", "true");
-    await expect(cleanRooms).toHaveAccessibleDescription(/room/i);
-    await expect(cleanRooms).not.toHaveAttribute("disabled");
+      await expect(gallery.getByRole("heading", { name: "Home", level: 2 })).toBeVisible();
+      await expect(gallery.getByRole("combobox", { name: "Robot", exact: true })).toHaveCount(0);
+      await expect(gallery.getByLabel("Choose floor", { exact: true })).toBeVisible();
+      await expect(gallery.getByLabel("Choose floor", { exact: true })).toHaveAttribute("name", "map-floor");
+      await expect(gallery.getByLabel("Choose floor", { exact: true })).toBeEnabled();
+      await expect(gallery.getByLabel("Choose floor", { exact: true }).locator("option"))
+        .toHaveText(["House", "Shed", "Annex · No saved map for this floor yet"]);
+      await expect(gallery.getByLabel("Choose floor", { exact: true }).locator('option[value="saved-2"]'))
+        .toBeDisabled();
+      // The Clean bar, then the default plan pinned as a one-tap shortcut
+      // under Shortcuts. The entry never offers a phantom "Run plan" before a
+      // plan has been chosen.
+      const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
+      await expect(quick).toHaveText([
+        "Clean everything", "Choose rooms", /^RepeatBedroom · Oct 27, 2026(?: at|,) 2:30 AM$/,
+      ]);
+      await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026(?: at|,) 2:30 AM/);
+      await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();
+      await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
+      await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
+      await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(0);
+
+      // A saved floor opens in History; leaving History returns the live floor.
+      await gallery.getByLabel("Choose floor", { exact: true }).selectOption("saved-1");
+      await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["history", "saved-1"]);
+      await gallery.getByRole("button", { name: "Back to Activity" }).click();
+      await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["runs", "current"]);
+      await spaceTab(gallery, "Home").click();
+      await gallery.getByRole("button", { name: "Choose rooms", exact: true }).click();
+      await expect(gallery.getByRole("heading", { name: "Choose rooms" })).toBeVisible();
+      // Disabled actions stay focusable and explain themselves: aria-disabled
+      // plus an aria-describedby reason, which is stronger than `disabled`.
+      const cleanRooms = gallery.getByRole("button", { name: "Clean rooms", exact: true });
+      await expect(cleanRooms).toHaveCount(1);
+      await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
+      await expect(cleanRooms).toHaveAttribute("aria-disabled", "true");
+      await expect(cleanRooms).toHaveAccessibleDescription(/room/i);
+      await expect(cleanRooms).not.toHaveAttribute("disabled");
+    });
   });
 
   test("keeps the plan action honest while saved plans are loading", async ({ page }) => {
