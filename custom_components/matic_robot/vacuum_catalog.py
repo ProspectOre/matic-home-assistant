@@ -43,7 +43,11 @@ def _segments_for_floor(floor_plan: FloorPlan) -> list[Segment]:
 
 def _store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     return Store(
-        hass, STORAGE_VERSION, f"{DOMAIN}.floor_catalogs.{entry_id}", private=True
+        hass,
+        STORAGE_VERSION,
+        f"{DOMAIN}.floor_catalogs.{entry_id}",
+        private=True,
+        atomic_writes=True,
     )
 
 
