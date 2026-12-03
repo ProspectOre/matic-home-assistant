@@ -17,8 +17,9 @@ from .client import (
 from .scene_encoding import (
     encode_slam_scene,
 )
+from .slam_decoded_map import SlamMapIdentity
 from .slam_history import SlamHistoryStore
-from .slam_map_store import MAP_SETTLE_SECONDS, SlamMapIdentity, SlamMapStore
+from .slam_map_store import MAP_SETTLE_SECONDS, SlamMapStore
 
 
 async def async_collect_slam_history(
