@@ -1,6 +1,10 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
+    throw 'Windows assistive qualification may change High Contrast only on a GitHub-hosted Windows runner.'
+}
+
 $nvdaVersion = '2026.2'
 $nvdaSha256 = 'f3f8d29974a88d687b3c4809be192219ec579c5bdabcda5aaf53635288bca824'
 $installer = Join-Path $env:RUNNER_TEMP "nvda_$nvdaVersion.exe"
@@ -116,11 +120,12 @@ $originalHighContrastState = Get-HighContrastState
 $originalHighContrast = (($originalHighContrastState.Flags -band 0x00000001) -ne 0)
 try {
     $result.candidateSha = (& git rev-parse HEAD).Trim()
-    Set-HighContrastState ($originalHighContrastState.Flags -bor 0x00000001) $originalHighContrastState.Scheme
+    # Keep the user's selected scheme untouched while enabling the feature bit.
+    Set-HighContrastState ($originalHighContrastState.Flags -bor 0x00000001) $null
     $result.highContrastObserved = Read-HighContrast
     if (-not $result.highContrastObserved) { throw 'Windows did not report HCF_HIGHCONTRASTON after setting it.' }
 
-    Invoke-WebRequest -Uri "https://download.nvaccess.org/releases/stable/nvda_$nvdaVersion.exe" -OutFile $installer
+    Invoke-WebRequest -Uri "https://download.nvaccess.org/releases/$nvdaVersion/nvda_$nvdaVersion.exe" -OutFile $installer
     $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
     if ($actualHash -ne $nvdaSha256) { throw "NVDA SHA-256 mismatch: $actualHash" }
     $signature = Get-AuthenticodeSignature -LiteralPath $installer
