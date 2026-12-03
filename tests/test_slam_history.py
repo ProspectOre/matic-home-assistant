@@ -135,6 +135,42 @@ async def test_history_is_scoped_per_floor_mission(hass) -> None:
     ] == [2]
 
 
+async def test_explicit_capture_bypasses_pause_and_spacing_without_duplicates(
+    hass,
+) -> None:
+    store = SlamHistoryStore(hass, "explicit-capture-entry")
+    await store.async_load()
+    mission = _identity().mission_token
+    started = datetime(2026, 7, 26, 12, 0, tzinfo=UTC)
+    assert await store.async_add(
+        _scene(page_x=0), 1, created_at=started, mission_token=mission
+    )
+
+    store._capture_paused = True
+    assert await store.async_add(
+        _scene(page_x=1),
+        2,
+        created_at=started + timedelta(seconds=1),
+        mission_token=mission,
+        explicit=True,
+    )
+    assert await store.async_add(
+        _scene(page_x=2),
+        3,
+        created_at=started + timedelta(seconds=2),
+        mission_token=mission,
+        explicit=True,
+    )
+    assert not await store.async_add(
+        _scene(page_x=2),
+        4,
+        created_at=started + timedelta(seconds=3),
+        mission_token=mission,
+        explicit=True,
+    )
+    assert [item.revision for item in store.catalog()] == [1, 2, 3]
+
+
 @pytest.mark.parametrize("close_method", ["async_remove", "async_shutdown"])
 async def test_history_discards_encoding_finished_after_close(hass, close_method):
     store = SlamHistoryStore(hass, "closing-history")

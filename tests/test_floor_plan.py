@@ -92,6 +92,15 @@ def _plan_payload(*regions: bytes) -> bytes:
     return _field(10, _varint_field(1, 42) + _field(2, partition))
 
 
+def test_skipped_region_keeps_the_room_inventory_unconfirmed() -> None:
+    plan = _decode_floor_plan(
+        _plan_payload(_region_wire(REGION_ID, "Room A", ((0, 0), (1, 0))))
+    )
+    assert plan.rooms == ()
+    assert not plan.room_inventory_complete
+    assert _decode_floor_plan(_floor_plan_payload()).room_inventory_complete
+
+
 def test_decode_named_rooms_and_protocol_ids() -> None:
     floor_plan = _decode_floor_plan(_floor_plan_payload())
 

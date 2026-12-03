@@ -86,10 +86,13 @@ export const syntheticScene = (): SceneModel => {
       sampleStep: 1,
       rooms: metadata.rooms.map((room, index) => ({
         id: rooms[index]?.roomId || `room-${index}`,
+        identityVerified: Boolean(rooms[index]?.roomId),
         name: room.name,
         boundary: room.boundary,
         center: room.center,
       })),
+      roomIdentityAvailable: true,
+      roomInventoryComplete: true,
     },
   };
 };

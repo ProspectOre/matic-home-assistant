@@ -15,13 +15,16 @@ const record = (index: number) => ({
   frame: null, compressed_bytes: 1_024,
 });
 
-const management = () => ({
-  generation: 4, capture_paused: false, capacity_blocked: false,
-  records: [record(1), record(0)],
+const management = (includeCurrentCapture = false) => ({
+  generation: includeCurrentCapture ? 5 : 4, capture_paused: false, capacity_blocked: false,
+  records: includeCurrentCapture ? [record(2), record(1), record(0)] : [record(1), record(0)],
   usage: {
-    record_count: 2, automatic_count: 2, kept_count: 0, trash_count: 0,
-    compressed_bytes: 2_048, active_compressed_bytes: 2_048, trash_compressed_bytes: 0,
-    reserved_bytes: 0, reserved_count: 0,
+    record_count: includeCurrentCapture ? 3 : 2,
+    automatic_count: includeCurrentCapture ? 3 : 2,
+    kept_count: 0, trash_count: 0,
+    compressed_bytes: includeCurrentCapture ? 3_072 : 2_048,
+    active_compressed_bytes: includeCurrentCapture ? 3_072 : 2_048,
+    trash_compressed_bytes: 0, reserved_bytes: 0, reserved_count: 0,
   },
 });
 
@@ -45,11 +48,13 @@ const photos: PhotoGallery = {
 let photosEmpty = false;
 let photosAccessDenied = false;
 let activityEmpty = false;
+let captured = false;
 
 export const setActivityFixtureScenario = (scenario: string): void => {
   photosEmpty = scenario === "photos-empty" || scenario === "activity-empty";
   photosAccessDenied = scenario === "photos-access";
   activityEmpty = scenario === "activity-empty";
+  captured = false;
 };
 
 const image = new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="18"><rect width="24" height="18" fill="#c9dbe2"/><circle cx="12" cy="9" r="5" fill="#738b9a"/></svg>`], { type: "image/svg+xml" });
@@ -68,9 +73,18 @@ export const activityFixtureBackend = {
     scene: scene(revision, "history"), floorCoherent: true, revision, notModified: false,
   }),
   archiveRequest: async (_entry: string, operation: string, body?: unknown) => {
+    if (operation === "current") {
+      const created = !captured;
+      captured = true;
+      const saved = record(2);
+      const capture = { created, snapshot: saved };
+      const compareRequested = body !== null && typeof body === "object"
+        && !Array.isArray(body) && "compare_record_id" in body;
+      return compareRequested ? { ...capture, catalog: management(true) } : capture;
+    }
     if (operation === "manage" && body) return { generation: 5, request_id: (body as { request_id: string }).request_id };
     if (operation === "manage") {
-      const value = management();
+      const value = management(captured);
       if (activityEmpty) return {
         ...value,
         records: [],

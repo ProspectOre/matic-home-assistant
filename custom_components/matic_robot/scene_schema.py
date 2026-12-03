@@ -40,4 +40,5 @@ class SceneMetadata(TypedDict):
     span_cells: list[int]
     sample_step: int
     rooms: list[SceneRoom]
+    room_inventory_complete: NotRequired[bool]
     coverage: NotRequired[SceneCoverage]

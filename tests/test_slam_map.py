@@ -411,6 +411,32 @@ def test_encode_slam_scene_deterministically_bounds_point_count() -> None:
     assert floor_count + surface_count == 2
 
 
+def test_room_inventory_marker_yields_to_the_existing_scene_byte_limit(monkeypatch):
+    tile = decode_slam_tile(synthetic_slam_entry())
+
+    def metadata(floor_plan):
+        scene = encode_slam_scene((tile,), floor_plan=floor_plan)
+        header = parse_slam_scene_header(scene)
+        start = struct.calcsize("<8sHHIII")
+        return json.loads(
+            scene[start : start + header.metadata_bytes]
+        ), header.metadata_bytes
+
+    known = FloorPlan(1, "partition", b"partition", ())
+    full, size = metadata(known)
+    assert full["room_inventory_complete"] is True
+    unknown, original_size = metadata(
+        FloorPlan(1, "partition", b"partition", (), room_inventory_complete=False)
+    )
+    assert original_size < size
+    assert "room_inventory_complete" not in unknown
+    monkeypatch.setattr(
+        "custom_components.matic_robot.scene_encoding.MAX_SCENE_METADATA_BYTES",
+        original_size,
+    )
+    assert metadata(known) == (unknown, original_size)
+
+
 def test_encode_slam_scene_clips_room_geometry_to_photographed_floor() -> None:
     source = decode_slam_tile(synthetic_slam_entry(page_x=0, page_y=0))
     floor = np.zeros((32, 32, 4), dtype=np.uint8)
@@ -496,6 +522,7 @@ def test_encode_slam_scene_omits_rooms_without_photographed_floor() -> None:
     )
 
     assert metadata["rooms"] == []
+    assert "room_inventory_complete" not in metadata
 
 
 def test_scene_header_parser_rejects_incomplete_and_inconsistent_payloads() -> None:
@@ -568,6 +595,7 @@ def test_encode_slam_scene_near_limit_preserves_all_room_identities() -> None:
     metadata = json.loads(
         scene[metadata_start : metadata_start + header.metadata_bytes]
     )
+    assert metadata["room_inventory_complete"] is True
     assert len(metadata["rooms"]) == 256
     assert [room["room_id"] for room in metadata["rooms"]] == [
         f"room_{index:016x}" for index in range(256)

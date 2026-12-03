@@ -487,6 +487,7 @@ class FloorPlan:
     floor_label: str | None = None
     mapped_floors: tuple[MappedFloor, ...] = ()
     history_floor_plans: tuple[FloorPlan, ...] = ()
+    room_inventory_complete: bool = True
 
 
 @dataclass(frozen=True, slots=True)

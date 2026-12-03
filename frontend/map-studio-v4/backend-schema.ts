@@ -277,6 +277,13 @@ export interface HistoryManagement {
   readonly records: readonly HistoryRecord[];
 }
 
+/** The exact retained map returned after an explicit capture commits. */
+export interface HistoryCaptureResponse {
+  readonly snapshot: HistorySnapshot;
+  readonly created: boolean;
+  readonly catalog?: HistoryManagement;
+}
+
 /** A change to saved maps; the view also takes `trash` and `delete_all`. */
 export interface HistoryMutation {
   readonly action: HistoryAction;
@@ -383,6 +390,7 @@ export interface SceneMetadata {
   readonly span_cells: readonly number[];
   readonly sample_step: number;
   readonly rooms: readonly SceneRoom[];
+  readonly room_inventory_complete?: boolean;
   readonly coverage?: SceneCoverage;
 }
 

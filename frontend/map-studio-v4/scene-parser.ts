@@ -144,9 +144,10 @@ const parseTransfer = (buffer: ArrayBuffer): ParsedScene => {
     || span.length !== 2
     || !span.every((value) => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65_536)
   ) fail();
-  const rawRooms = Array.isArray(payload.rooms) ? payload.rooms.slice(0, 256) : [];
+  const rawRooms = Array.isArray(payload.rooms) ? payload.rooms : null;
+  let completeBoundaries = true;
   const roomIds = new Set<string>();
-  const rooms = rawRooms.flatMap((candidate, index) => {
+  const rooms = (rawRooms ?? []).slice(0, 256).flatMap((candidate, index) => {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return [];
     const room = candidate as Unchecked<wire.SceneRoom>;
     const name = typeof room.name === "string" ? room.name.trim() : "";
@@ -160,21 +161,25 @@ const parseTransfer = (buffer: ArrayBuffer): ParsedScene => {
         ? [[x, y] as const]
         : [];
     });
+    if (room.boundary_closed !== true || boundary.length !== room.boundary.length) completeBoundaries = false;
     const center = room.center;
     if (boundary.length < 3 || !Array.isArray(center) || center.length !== 2) return [];
     const [centerX, centerY] = center;
     if (typeof centerX !== "number" || !Number.isFinite(centerX)
       || typeof centerY !== "number" || !Number.isFinite(centerY)) return [];
-    const id = typeof room.room_id === "string" && /^room_[a-f0-9]{16}$/u.test(room.room_id)
-      && !roomIds.has(room.room_id) ? room.room_id : `scene-room-${index + 1}`;
-    roomIds.add(id);
+    const identityVerified = typeof room.room_id === "string"
+      && /^room_[a-f0-9]{16}$/u.test(room.room_id) && !roomIds.has(room.room_id);
+    const id = identityVerified ? room.room_id as string : `scene-room-${index + 1}`;
+    if (identityVerified) roomIds.add(id);
     return [{
       id,
+      identityVerified,
       name,
       boundary,
       center: [centerX, centerY] as const,
     }];
   });
+  const roomIdentityAvailable = completeBoundaries && rooms.length === rawRooms?.length;
   const sampleStep = typeof payload.sample_step === "number" && Number.isInteger(payload.sample_step)
     ? Math.max(1, Math.min(MAX_POINTS, payload.sample_step))
     : 1;
@@ -195,6 +200,8 @@ const parseTransfer = (buffer: ArrayBuffer): ParsedScene => {
       span: sceneSpan,
       sampleStep,
       rooms,
+      roomIdentityAvailable,
+      roomInventoryComplete: payload.room_inventory_complete === true && roomIdentityAvailable,
     },
     ...(tileIndex ? { tileIndex } : {}),
   };

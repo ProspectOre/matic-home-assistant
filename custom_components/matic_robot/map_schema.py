@@ -300,6 +300,14 @@ class HistoryManagement(TypedDict):
     records: list[HistoryRecord]
 
 
+class HistoryCaptureResponse(TypedDict):
+    """The exact retained map returned after an explicit capture commits."""
+
+    snapshot: HistorySnapshot
+    created: bool
+    catalog: NotRequired[HistoryManagement]
+
+
 type HistoryAction = Literal[
     "keep",
     "unkeep",
