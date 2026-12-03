@@ -47,7 +47,7 @@ class SnapshotLimits:
 
     def increment(self, value: int, amount: int = 1) -> int:
         """Saturate a diagnostic counter without accepting negative increments."""
-        return min(self.max_health_counter, value + max(0, amount))
+        return increment_count(value, amount, maximum=self.max_health_counter)
 
 
 class SnapshotMetadata(NamedTuple):
@@ -112,6 +112,7 @@ class LoadedSnapshot:
     # latch from bounds smaller than this build applies may be cleared by a
     # complete live replay; one from the current bounds cannot.
     bounds: tuple[int, int]
+    raw_bytes: int
     # The retained set recovery was armed with, when a snapshot persisted one.
     baseline: RecoveryBaseline | None = None
     # Content digests of the loaded pages.
@@ -162,10 +163,37 @@ def encode_entry(item: HermesCollectionEntry) -> StoredEntry:
     }
 
 
+def _decode_stored_entry(
+    item: Mapping[str, str], maximum: int
+) -> HermesCollectionEntry:
+    """Check both encoded fields before allocating their combined value."""
+    encoded_key = item["key"]
+    encoded_value = item["value"]
+    encoded_limit = ((maximum + 2) // 3) * 4
+    if any(
+        not isinstance(value, str) or len(value) > encoded_limit
+        for value in (encoded_key, encoded_value)
+    ):
+        raise ValueError("stored tile exceeds the encoded byte limit")
+    decoded_bytes = sum(
+        ((len(value) + 3) // 4) * 3
+        - (2 if value.endswith("==") else int(value.endswith("=")))
+        for value in (encoded_key, encoded_value)
+    )
+    if decoded_bytes > maximum:
+        raise ValueError("stored tile exceeds the combined byte limit")
+    return HermesCollectionEntry(
+        base64.b64decode(encoded_key, validate=True),
+        base64.b64decode(encoded_value, validate=True),
+    )
+
+
 def decode_snapshot(stored: object, limits: SnapshotLimits) -> LoadedSnapshot:
     """Decode and bound one private cache snapshot away from the event loop."""
     if not isinstance(stored, Mapping):
-        return LoadedSnapshot(None, None, {}, {}, False, 0, 0, 1, True, limits.bounds)
+        return LoadedSnapshot(
+            None, None, {}, {}, False, 0, 0, 1, True, limits.bounds, raw_bytes=0
+        )
     stored_mission = _stored_mission_token(stored.get("mission_token"))
     mission_token = stored_mission
     truncated = stored.get("truncated") is True
@@ -199,6 +227,7 @@ def decode_snapshot(stored: object, limits: SnapshotLimits) -> LoadedSnapshot:
     structure_entries: dict[str, HermesCollectionEntry] = {}
     digests = PageDigests()
     mission_ids: set[int] = set()
+    raw_bytes = 0
 
     for structural, name in ((False, "tiles"), (True, "structure_tiles")):
         items = stored.get(name, ())
@@ -223,25 +252,7 @@ def decode_snapshot(stored: object, limits: SnapshotLimits) -> LoadedSnapshot:
                 dirty = True
                 continue
             try:
-                encoded_key = item["key"]
-                encoded_value = item["value"]
-                encoded_limit = ((limits.max_tile_entry_bytes + 2) // 3) * 4
-                if any(
-                    not isinstance(value, str) or len(value) > encoded_limit
-                    for value in (encoded_key, encoded_value)
-                ):
-                    raise ValueError("stored tile exceeds the encoded byte limit")
-                decoded_bytes = sum(
-                    ((len(value) + 3) // 4) * 3
-                    - (2 if value.endswith("==") else int(value.endswith("=")))
-                    for value in (encoded_key, encoded_value)
-                )
-                if decoded_bytes > limits.max_tile_entry_bytes:
-                    raise ValueError("stored tile exceeds the combined byte limit")
-                entry = HermesCollectionEntry(
-                    base64.b64decode(encoded_key, validate=True),
-                    base64.b64decode(encoded_value, validate=True),
-                )
+                entry = _decode_stored_entry(item, limits.max_tile_entry_bytes)
                 tile = (
                     decode_slam_structure_tile(entry)
                     if structural
@@ -262,6 +273,8 @@ def decode_snapshot(stored: object, limits: SnapshotLimits) -> LoadedSnapshot:
                     continue
                 entries.clear()
                 structure_entries.clear()
+                digests = PageDigests()
+                raw_bytes = 0
                 mission_ids.clear()
                 truncated = False
                 bounds = limits.bounds
@@ -275,17 +288,21 @@ def decode_snapshot(stored: object, limits: SnapshotLimits) -> LoadedSnapshot:
             mission_token = tile.mission_token
             target = structure_entries if structural else entries
             key = tile_key(tile)
-            if key in target:
-                dirty = True
+            previous = target.get(key)
+            dirty |= previous is not None
+            raw_bytes += entry_bytes(entry) - entry_bytes(previous)
             target[key] = entry
             digests.layer(structural)[key] = page_digest(tile)
-            evicted_photo, evicted_structure = enforce_collection_bounds(
+            eviction = enforce_collection_bounds(
                 entries,
                 structure_entries,
+                digests,
+                raw_bytes=raw_bytes,
                 max_tiles=limits.max_tiles,
                 max_bytes=limits.max_bytes,
             )
-            if evicted_photo or evicted_structure:
+            if eviction is not None:
+                evicted_photo, evicted_structure, raw_bytes = eviction
                 # Evicted under the current bounds: not recoverable by replay.
                 truncated = True
                 bounds = limits.bounds
@@ -308,8 +325,9 @@ def decode_snapshot(stored: object, limits: SnapshotLimits) -> LoadedSnapshot:
         invalid,
         dirty,
         bounds,
-        baseline,
-        digests,
+        raw_bytes=raw_bytes,
+        baseline=baseline,
+        digests=digests,
     )
 
 
@@ -356,30 +374,46 @@ def _stored_bounds(value: object) -> tuple[int, int] | None:
     return tiles, stored_bytes
 
 
+class Eviction(NamedTuple):
+    photo_tiles: int
+    structure_tiles: int
+    remaining_bytes: int
+
+
 def enforce_collection_bounds(
     entries: dict[str, HermesCollectionEntry],
     structure_entries: dict[str, HermesCollectionEntry],
+    digests: PageDigests,
     *,
+    raw_bytes: int,
     max_tiles: int,
     max_bytes: int,
-) -> tuple[int, int]:
-    """Mutate two layers to bounded, spatially useful paired coverage."""
+) -> Eviction | None:
+    """Evict pages and their digests together, updating byte usage on each drop."""
+    if (
+        len(entries) <= max_tiles
+        and len(structure_entries) <= max_tiles
+        and raw_bytes <= max_bytes
+    ):
+        return None
     dropped_photo = 0
     dropped_structure = 0
 
     def drop_layer(
         collection: dict[str, HermesCollectionEntry], *, structural: bool
     ) -> None:
-        nonlocal dropped_photo, dropped_structure
+        nonlocal dropped_photo, dropped_structure, raw_bytes
         counterpart = entries if structural else structure_entries
         key = _spatial_victim(collection)
-        collection.pop(key)
+        raw_bytes -= entry_bytes(collection.pop(key))
+        digests.layer(structural).pop(key)
         if structural:
             dropped_structure += 1
         else:
             dropped_photo += 1
         if key in counterpart:
-            counterpart.pop(key)
+            raw_bytes -= entry_bytes(counterpart.pop(key))
+            digests.layer(not structural).pop(key)
             if structural:
                 dropped_photo += 1
             else:
@@ -389,7 +423,7 @@ def enforce_collection_bounds(
         drop_layer(entries, structural=False)
     while len(structure_entries) > max_tiles:
         drop_layer(structure_entries, structural=True)
-    while stored_bytes(entries, structure_entries) > max_bytes:
+    while raw_bytes > max_bytes:
         photo_only = entries.keys() - structure_entries.keys()
         structure_only = structure_entries.keys() - entries.keys()
         if photo_only or structure_only:
@@ -402,18 +436,15 @@ def enforce_collection_bounds(
             continue
         if entries:
             drop_layer(entries, structural=False)
-    return dropped_photo, dropped_structure
+    return Eviction(dropped_photo, dropped_structure, raw_bytes)
 
 
-def stored_bytes(
-    entries: Mapping[str, HermesCollectionEntry],
-    structure_entries: Mapping[str, HermesCollectionEntry],
-) -> int:
-    return sum(
-        len(item.key) + len(item.value)
-        for collection in (entries, structure_entries)
-        for item in collection.values()
-    )
+def increment_count(value: int, amount: int = 1, *, maximum: int) -> int:
+    return min(maximum, value + max(0, amount))
+
+
+def entry_bytes(entry: HermesCollectionEntry | None) -> int:
+    return 0 if entry is None else len(entry.key) + len(entry.value)
 
 
 def _spatial_victim(
@@ -494,3 +525,61 @@ def tile_key(tile: SlamTile | SlamStructureTile) -> str:
 def parse_tile_key(key: str) -> tuple[int, int]:
     x, y = key.split(":", 1)
     return int(x), int(y)
+
+
+@dataclass(slots=True)
+class LegacyRecovery:
+    """Evidence a live replay must produce before a restored latch clears.
+
+    Legacy spatial eviction removed interior pages only, retaining the
+    bounding-box edge. The missing pages are
+    therefore inside that box, and a replayed page inside the box that the
+    old cache lacked is one of them (or a later refinement of that gap).
+    """
+
+    pending: tuple[set[str], set[str]]
+    retained: tuple[frozenset[str], frozenset[str]]
+    boxes: tuple[tuple[int, int, int, int], tuple[int, int, int, int]]
+    gap_filled: list[bool]
+
+    @classmethod
+    def from_baseline(cls, layers: RecoveryBaseline) -> LegacyRecovery:
+        """Start, or after a restart resume, recovery from the retained set.
+
+        The baseline is persisted while recovery is armed: a snapshot saved
+        after gap pages arrived but before the map settled must not promote
+        those pages into the retained set, or no later replay could ever
+        demonstrate that it reaches into the old gaps.
+        """
+        return cls(
+            pending=(set(layers[0]), set(layers[1])),
+            retained=layers,
+            boxes=(_bounding_box(layers[0]), _bounding_box(layers[1])),
+            gap_filled=[False, False],
+        )
+
+    def observe(self, key: str, *, structural: bool) -> None:
+        """Record one live page of the active mission."""
+        layer = int(structural)
+        self.pending[layer].discard(key)
+        if key not in self.retained[layer] and _inside(
+            parse_tile_key(key), self.boxes[layer]
+        ):
+            self.gap_filled[layer] = True
+
+    @property
+    def satisfied(self) -> bool:
+        """Return whether both layers replayed past the retained subset."""
+        return not (self.pending[0] or self.pending[1]) and all(self.gap_filled)
+
+
+def _bounding_box(keys: frozenset[str]) -> tuple[int, int, int, int]:
+    """Return (min_x, max_x, min_y, max_y) of a non-empty page set."""
+    points = [parse_tile_key(key) for key in keys]
+    xs = [x for x, _ in points]
+    ys = [y for _, y in points]
+    return min(xs), max(xs), min(ys), max(ys)
+
+
+def _inside(point: tuple[int, int], box: tuple[int, int, int, int]) -> bool:
+    return box[0] <= point[0] <= box[1] and box[2] <= point[1] <= box[3]
