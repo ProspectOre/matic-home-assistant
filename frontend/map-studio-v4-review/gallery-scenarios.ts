@@ -59,6 +59,8 @@ export type GalleryScenario =
   | "rooms-busy"
   | "rooms-failed"
   | "rooms-empty"
+  | "home-room-card"
+  | "home-daily-summary"
   | "home-plan-due"
   | "home-plan-paused"
   | "home-plan-blocked"
@@ -146,6 +148,8 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "rooms-busy",
   "rooms-failed",
   "rooms-empty",
+  "home-room-card",
+  "home-daily-summary",
   "home-plan-due",
   "home-plan-paused",
   "home-plan-blocked",

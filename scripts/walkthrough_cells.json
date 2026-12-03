@@ -3,8 +3,8 @@
     {
       "id": "R01",
       "journey": "Home and the plan shortcut",
-      "steps": ["home-plan-due", "home-plan-paused", "home-plan-blocked", "ready"],
-      "check": "The pinned plan's due lines in full, then Clean rooms; Plans and Activity are tabs"
+      "steps": ["home-plan-due", "home-plan-paused", "home-plan-blocked", "home-daily-summary", "ready"],
+      "check": "Read how the last clean ended without leaving Home. Repeat names the earlier clean with a robot record. The schedule row names Weekday clean."
     },
     {
       "id": "R02",
@@ -21,8 +21,8 @@
     {
       "id": "R04",
       "journey": "Rooms view",
-      "steps": ["rooms", "rooms-ready", "rooms-busy", "rooms-failed", "rooms-empty", "room-limit"],
-      "check": "Map and list stay in step; each disabled Clean says why"
+      "steps": ["home-room-card", "rooms", "rooms-ready", "rooms-busy", "rooms-failed", "rooms-empty", "room-limit"],
+      "check": "Open Kitchen’s card and check Clean and Go to room. Choosing rooms and Done stay on the map. Select rooms in either view, open their settings, then leave through Done."
     },
     {
       "id": "R05",
@@ -76,7 +76,7 @@
       "id": "R13",
       "journey": "Home shortcuts",
       "steps": ["home-shortcuts", "home-shortcut-areas", "home-plan-due-full", "home-unpinned", "home-shortcut-blocked", "home-shortcut-running", "home-pins-error", "plan-saved-intelligent"],
-      "check": "One tap runs a pinned plan or area; a plan with custom areas counts them; a held one says why; no separate Open button; Show on home pins and unpins"
+      "check": "Run starts the named shortcut in one tap. Its name opens the plan or area. A held shortcut says why. Show on home pins and unpins."
     },
     {
       "id": "R14",

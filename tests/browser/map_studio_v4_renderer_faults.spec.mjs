@@ -107,7 +107,7 @@ test("packaged Map Studio keeps a live frame across WebGL loss and restoration @
   }
   await expect.poll(() => map.evaluate((element) => element.rendererDiagnostics()?.mode)).toBe("webgl2");
 
-  await panel.getByRole("button", { name: /Clean rooms/ }).click();
+  await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await expect.poll(() => page.evaluate(() =>
     window.__rendererFaultPanel.getWorkspaceSnapshot().resources.plans.status,
   )).toBe("ready");

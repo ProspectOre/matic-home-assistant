@@ -21,7 +21,7 @@ Assistant user settings. The full schema is in
 | Action | Fields and behavior |
 | --- | --- |
 | Start cleaning (`clean`) | Optional `rooms` (up to 100), `cleaning_mode`, `coverage_setting` and `ordered` (default `false`). Omit rooms for the whole floor; omit mode or coverage to use the Default cleaning mode and Default vacuum coverage settings. |
-| Clean room sequence (`clean_room_sequence`) | Required `rooms` (up to 100, in order), each a `room` with optional `cleaning_mode` and `coverage_setting`; omitted values use the robot defaults. Optional `return_to_base` (default `true`). Matic Map's **Clean rooms** uses this action. |
+| Clean room sequence (`clean_room_sequence`) | Required `rooms` (up to 100, in order), each a `room` with optional `cleaning_mode` and `coverage_setting`; omitted values use the robot defaults. Optional `return_to_base` (default `true`). Matic Map's **Clean everything** and **Choose rooms** use this action. |
 | Preview room sequence (`preview_room_sequence`) | Takes the same fields and returns each room's effective settings and due work, and a `preview_token`, without starting cleaning. Administrators only. |
 | Clean custom area (`clean_area`) | Required `area` (name or ID); optional `cleaning_mode` and `coverage_setting`; omitted values use the robot defaults. |
 | Run plan (`run_selected_plan`) | Runs `plan`, or the default plan, the way it is saved. Optional `run_behavior` picks the order for this run instead: `intelligent` (Smart Order) starts with the rooms and custom areas that have waited longest, and `ordered` (Saved order) goes top to bottom. Optional `preview_token` from Preview next plan run refuses the run if the plan changed since, or if `run_behavior` asks for a different order than the preview showed. |

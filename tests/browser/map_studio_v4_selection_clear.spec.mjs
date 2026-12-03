@@ -5,10 +5,10 @@ async function installSelectionHarness(page) {
   const bundle = await build({
     stdin: {
       contents: `
-        import { MaticMapCanvasV4 } from "./frontend/map-studio-v4/map-canvas";
+        import { MaticRoomsViewV4 } from "./frontend/map-studio-v4/rooms-view";
         import { createGalleryState, withGalleryRoomPreview } from "./frontend/map-studio-v4-review/gallery-state";
         import { WorkspaceStore, manualRoomPreviewKey } from "./frontend/map-studio-v4/state"; import { selectPrimaryAction } from "./frontend/map-studio-v4/workflow-actions";
-        window.__selectionHarnessModule = { MaticMapCanvasV4, createGalleryState, withGalleryRoomPreview, WorkspaceStore, manualRoomPreviewKey, selectPrimaryAction };
+        window.__selectionHarnessModule = { MaticRoomsViewV4, createGalleryState, withGalleryRoomPreview, WorkspaceStore, manualRoomPreviewKey, selectPrimaryAction };
       `,
       resolveDir: process.cwd(),
     },
@@ -38,23 +38,21 @@ async function installSelectionHarness(page) {
     state.selection = { ...state.selection, entryId: "synthetic-entry", roomIds: rooms.map(({ roomId }) => roomId), roomSettings };
     const ready = api.withGalleryRoomPreview(state);
     const store = new api.WorkspaceStore(ready);
-    const canvas = document.createElement("matic-map-canvas-v4");
-    canvas.state = ready;
-    canvas.style.width = "900px";
-    canvas.style.height = "700px";
-    document.body.append(canvas);
+    const composer = document.createElement("matic-map-rooms-v4");
+    composer.state = ready;
+    document.body.append(composer);
     const metrics = { commits: 0, nonemptyPreviewKeys: 0, previousKey: api.manualRoomPreviewKey(ready) };
     store.subscribe((next) => {
       metrics.commits += 1;
-      canvas.state = next;
+      composer.state = next;
       const key = api.manualRoomPreviewKey(next);
       if (key && key !== metrics.previousKey) metrics.nonemptyPreviewKeys += 1;
       metrics.previousKey = key;
     });
     // Do not include WorkspaceStore.subscribe's initial delivery in the measured changes.
     metrics.commits = 0;
-    canvas.addEventListener("matic-workspace-intent", (event) => store.dispatch(event.detail));
-    window.__selectionHarness = { api, canvas, store, metrics };
+    composer.addEventListener("matic-workspace-intent", (event) => store.dispatch(event.detail));
+    window.__selectionHarness = { api, composer, store, metrics };
   });
 }
 
@@ -70,12 +68,12 @@ test("clears 100 rooms atomically without starting intermediate previews", async
   expect(before).toEqual({ roomCount: 100, actionEnabled: true });
 
   const cleared = await page.evaluate(() => {
-    const { api, canvas, store, metrics } = window.__selectionHarness;
+    const { api, composer, store, metrics } = window.__selectionHarness;
     // Measure the clear action in one task, excluding initial camera publication.
     metrics.commits = 0;
     metrics.nonemptyPreviewKeys = 0;
     metrics.previousKey = api.manualRoomPreviewKey(store.value);
-    canvas.shadowRoot.querySelector(".map-dock button").click();
+    composer.shadowRoot.querySelector(".list-header .selection-action").click();
     return {
       roomCount: store.value.selection.roomIds.length,
       settingsCount: store.value.selection.roomSettings.length,
@@ -91,11 +89,11 @@ test("clears 100 rooms atomically without starting intermediate previews", async
   expect(cleared.action).toMatchObject({ id: "clean-rooms", enabled: false });
 
   const noOp = await page.evaluate(() => {
-    const { canvas, store, metrics } = window.__selectionHarness;
+    const { composer, store, metrics } = window.__selectionHarness;
     const before = store.value;
     const commits = metrics.commits;
     const previews = metrics.nonemptyPreviewKeys;
-    canvas.dispatchEvent(new CustomEvent("matic-workspace-intent", {
+    composer.dispatchEvent(new CustomEvent("matic-workspace-intent", {
       detail: { type: "clear-selection" }, bubbles: true, composed: true,
     }));
     return {

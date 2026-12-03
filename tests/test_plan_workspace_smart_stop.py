@@ -80,6 +80,10 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
             "coverage_setting": "standard",
         },
         "floor_token": plan_floor_token(runtime.session.floor.value),
+        "cleaning_defaults": {
+            "cleaning_mode": "vacuum_and_mop",
+            "coverage_setting": "standard",
+        },
         "rooms": [{"room_id": "room-1", "name": "Kitchen"}],
         "plans": [
             {

@@ -192,7 +192,7 @@ for (const mobile of [false, true]) {
   test(`contextual mop controls preserve values and report unknown without a false off state${mobile ? " @mobile" : ""}`, async ({ page }) => {
     const ui = await gallery(page, "rooms-ready");
     await ui.getByRole("button", { name: /^Cleaning settings / }).click();
-    const settings = ui.locator("#clean-settings");
+    const settings = ui.getByRole("dialog", { name: "Cleaning settings" });
     const mode = settings.getByRole("combobox", { name: "Cleaning mode", exact: true });
     const coverage = settings.getByRole("combobox", { name: "Vacuum coverage", exact: true });
     // The fixture has scheduled mopping due even though its base mode is Vacuum.

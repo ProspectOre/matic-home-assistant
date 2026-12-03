@@ -50,7 +50,7 @@ export class RoomPreviewController {
   readonly #requests: ResourceRequests;
   readonly #callbacks: RoomPreviewCallbacks;
   readonly #helpers: RoomPreviewHelpers;
-  readonly #notices: Readonly<Record<"roomPreviewBlocked" | "roomPreviewChanged" | "roomPreviewFailed", WorkspaceNotice>>;
+  readonly #notices: Readonly<Record<"roomPreviewBlocked" | "roomPreviewChanged" | "roomPreviewFailed" | "cleanEverythingBlocked", WorkspaceNotice>>;
   #manualPreviewRequestIdentity = "";
   #manualPreviewPreflight = false;
 
@@ -65,6 +65,7 @@ export class RoomPreviewController {
       roomPreviewBlocked: notice("warning", "v4_notice_room_preview_blocked", "A room can't use these settings, so check the note above the rooms."),
       roomPreviewChanged: notice("info", "v4_notice_room_preview_changed", "The room settings changed, so check them and start again."),
       roomPreviewFailed: notice("warning", "v4_notice_room_preview_failed", "Home Assistant couldn't check the room settings, so try starting again."),
+      cleanEverythingBlocked: notice("warning", "v4_notice_clean_everything_blocked", "A room can't be cleaned right now, so open Choose rooms to see why."),
     };
   }
 
@@ -166,8 +167,14 @@ export class RoomPreviewController {
     }
   }
 
-  async clean(): Promise<void> {
+  /**
+   * Starts the admitted selection, or with `rooms` those room ids (Clean
+   * everything on Home). Each room takes the whole-clean setting, as a room
+   * added in Rooms does, and its room schedule adjusts it when due.
+   */
+  async clean(rooms?: readonly string[]): Promise<void> {
     if (this.#manualPreviewPreflight) return;
+    if (rooms) return this.#cleanRooms(rooms);
     const initial = this.#store.value;
     const capture = this.#manualPreviewCapture(initial);
     const admitted = this.#helpers.admittedManualRoomPreview(initial);
@@ -234,6 +241,73 @@ export class RoomPreviewController {
       this.#requests.release("room-preview", controller);
       this.#manualPreviewPreflight = false;
       this.reconcile();
+    }
+  }
+
+  async cleanInspectedRoom(roomId: string): Promise<void> {
+    const state = this.#store.value;
+    if (state.workflow !== "none" || !this.#helpers.canStartMotion(state) || state.dataMode !== "live" || state.floor.readOnly
+      || !state.map.available || state.coherence !== "current" || !state.host.robotConnected
+      || !state.resources.plans.value?.rooms.some((room) => room.roomId === roomId)) return;
+    await this.#cleanRooms([roomId]);
+  }
+
+  // The given rooms are previewed fresh and started only when the preview
+  // admits them and nothing the capture names has changed. It never touches
+  // the selection's preview, which belongs to Rooms.
+  async #cleanRooms(roomIds: readonly string[]): Promise<void> {
+    const helpers = this.#helpers;
+    const capture = (state: WorkspaceState): string | null => {
+      const entry = state.resources.entry;
+      const entityId = this.#callbacks.projection()?.vacuumEntityId;
+      return entry && entityId && state.workflow === "none" && state.selection.entryId && helpers.canStartMotion(state)
+        ? JSON.stringify([state.generation, state.selection.entryId, entityId, helpers.entryFloorKey(entry), helpers.entryMissionKey(entry)])
+        : null;
+    };
+    const identity = capture(this.#store.value);
+    const entityId = this.#callbacks.projection()?.vacuumEntityId;
+    const catalog = this.#store.value.resources.plans.value;
+    if (!identity || !entityId || !catalog || roomIds.length === 0) return;
+    const current = (state: WorkspaceState): boolean => !this.#callbacks.disposed() && capture(state) === identity;
+    let active = true;
+    let unsubscribe = (): void => {};
+    unsubscribe = this.#store.subscribe((state) => {
+      if (!current(state)) {
+        active = false;
+        this.#requests.cancel("clean-everything");
+        this.#manualPreviewPreflight = false;
+        unsubscribe();
+      }
+    });
+    // Home starts a fresh clean with this robot's defaults. The composer
+    // owns its own overrides, which can be retained while it is closed.
+    const { cleaningMode, coverageSetting } = catalog.cleaningDefaults;
+    const rooms = roomIds.map((room) => ({ room, cleaning_mode: cleaningMode, coverage_setting: coverageSetting }));
+    this.#manualPreviewPreflight = true;
+    const controller = this.#requests.begin("clean-everything");
+    try {
+      const preview = await this.#backend.previewRoomSequence(entityId, rooms, false, controller.signal);
+      if (!active || controller.signal.aborted || !current(this.#store.value)
+        || preview.entryId !== this.#store.value.selection.entryId) return;
+      if (preview.blocker || preview.rooms.length === 0) {
+        this.#store.dispatch({ type: "result", notice: this.#notices.cleanEverythingBlocked });
+        return;
+      }
+      await this.#callbacks.dispatchMotion("matic_robot", "clean_room_sequence", {
+        rooms,
+        use_room_schedule: true,
+        override_room_schedule: false,
+        return_to_base: true,
+        preview_token: preview.previewToken,
+      });
+    } catch (error) {
+      if (active && !helpers.isAbort(error) && !controller.signal.aborted && current(this.#store.value)) {
+        this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewFailed });
+      }
+    } finally {
+      unsubscribe();
+      this.#requests.release("clean-everything", controller);
+      this.#manualPreviewPreflight = false;
     }
   }
 }

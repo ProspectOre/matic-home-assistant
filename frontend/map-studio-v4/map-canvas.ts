@@ -18,7 +18,6 @@ import type { Inspected } from "./map-inspect";
 import { layersNeeded } from "./renderer-overlays";
 import {
   canFollowRobot,
-  canSelectRooms,
   canShowExactPose,
   canShowLiveMap,
   forcesTop,
@@ -150,10 +149,14 @@ export class MaticMapCanvasV4 extends LitElement {
 
 
     .map-dock, .map-scale, .map-message { position: absolute; z-index: 4; }
-    /* The saved-map chip sits below the control row. */
-    .map-rail > .ms-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; pointer-events: none; }
+    /* Both status chips sit below the first row of controls. */
+    .map-rail > .ms-chip, .choosing { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; }
+    .map-rail > .ms-chip { pointer-events: none; }
     .map-rail > .ms-chip > span { overflow: hidden; text-overflow: ellipsis; }
     .map-rail:has(> .ms-chip) .map-tools { inset-block-start: var(--row); }
+    /* Centred in the row beside the map tools' column (44px, its padding and the gap). */
+    .choosing { inset-inline-end: calc(44px + 2 * var(--ms-space-1) + var(--ms-space-2)); align-items: center; }
+    @media (any-pointer: coarse) { .choosing .ms-btn { min-inline-size: var(--ms-control); min-block-size: var(--ms-control); } }
 
     .map-dock {
       inset-inline: 0;
@@ -162,8 +165,6 @@ export class MaticMapCanvasV4 extends LitElement {
       inline-size: fit-content;
       max-inline-size: calc(100% - 1rem);
     }
-    @media (any-pointer: coarse) { .map-dock .ms-btn--sm { min-inline-size: var(--ms-control); min-block-size: var(--ms-control); } }
-    .map-dock.ms-cluster { align-items: center; }
 
 
     .scene-window {
@@ -754,6 +755,11 @@ export class MaticMapCanvasV4 extends LitElement {
             <span class="ms-sr-only">${this.#t("v4_history_chip_label", "Saved map, read only, {date}, {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
             <span aria-hidden="true">${this.#t("v4_saved_map", "Saved map")} · ${this.#t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
           </div>
+        ` : state.workflow === "rooms" ? html`
+          <div class="choosing ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_choosing_rooms", "Choosing rooms")}>
+            <span class="ms-chip ms-chip--selected" aria-hidden="true">${this.#t("v4_choosing_rooms", "Choosing rooms")}</span>
+            <button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
+          </div>
         ` : nothing}
         <div class="map-context"><slot name="floor"></slot></div>
 
@@ -796,20 +802,6 @@ export class MaticMapCanvasV4 extends LitElement {
             openBrush: () => this.#intent({ type: "set-precision-open", value: !state.precisionOpen }),
             t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders),
           }, "row")}
-        </div>
-      `;
-    }
-    // On a phone the sheet's action bar, in view at every detent, already
-    // reads "Clean N rooms", so the map chip would only duplicate it.
-    const count = state.selection.roomIds.length;
-    if (state.workflow === "rooms" && count > 0 && !this.narrow) {
-      // Clear shares the rows' gate: while
-      // the selection is held the chip keeps the count and the panel's Clear
-      // says why (startup budget, Task 6 ruling).
-      return html`
-        <div class="map-dock ms-cluster ms-surface ms-surface--floating" data-map-control>
-          <span class="ms-chip ms-chip--selected">${this.#t("v4_rooms_selected", "{count} selected", { count: new Intl.NumberFormat(state.locale).format(count) })}</span>
-          ${canSelectRooms(state) ? html`<button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "clear-selection" })}>${this.#t("v4_clear", "Clear")}</button>` : nothing}
         </div>
       `;
     }
@@ -869,7 +861,7 @@ export class MaticMapCanvasV4 extends LitElement {
         ` : nothing}
         ${this.#rendererStatus(showScene)}
         <div class="ms-sr-only" aria-live="polite" aria-atomic="true">
-          ${description}
+          ${description}${state.workflow === "rooms" ? ` ${this.#t("v4_choosing_rooms", "Choosing rooms")}` : ""}
         </div>
       </section>
     `;

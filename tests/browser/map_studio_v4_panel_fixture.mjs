@@ -215,6 +215,8 @@ export async function installPanelFixture(page, {
     let deferredLayerReads = 0;
     const pendingLayerReads = [];
     const serviceCalls = [];
+    // preview_room_sequence requests; a preview starts nothing, so it isn't a service call here.
+    const roomPreviews = [];
     const serviceFailures = [];
     let deferredServices = 0;
     let deferredServiceResponses = 0;
@@ -478,6 +480,18 @@ export async function installPanelFixture(page, {
     const pendingUserDataReads = [];
     const connection = userStore ? {
       sendMessagePromise: async (message) => {
+        // As preview_room_sequence: each room with the settings it would
+        // run with, the robot's defaults where none is given.
+        if (message.type === "call_service" && message.service === "preview_room_sequence") {
+          roomPreviews.push(structuredClone(message.service_data));
+          const names = new Map(planCatalog.rooms.map((room) => [room.room_id, room.name]));
+          return { response: {
+            entry_id: backend.catalogEntry.entry_id, floor_token: "f".repeat(64), preview_token: "b".repeat(64),
+            rooms: message.service_data.rooms.map((room) => ({ kind: "room", room_id: room.room, name: names.get(room.room) ?? room.room,
+              cleaning_mode: room.cleaning_mode ?? "vacuum_and_mop", coverage_setting: room.coverage_setting ?? "standard", cadence_reasons: [] })),
+            mission_boundaries: [], blocker: null,
+          } };
+        }
         if (message.type?.startsWith("matic_robot/workspace_")) {
           const panel = document.querySelector(MATIC_MAP_PANEL_TAG);
           workspaceCalls.push({
@@ -632,6 +646,7 @@ export async function installPanelFixture(page, {
       pendingCatalogCount: () => pendingCatalogs.length,
       get catalogReads() { return catalogReads; },
       serviceCalls,
+      roomPreviews,
       deferNextService: () => { deferredServices += 1; },
       deferNextServiceResponse: () => { deferredServiceResponses += 1; },
       failNextPlansRead: () => { failedPlanReads += 1; },

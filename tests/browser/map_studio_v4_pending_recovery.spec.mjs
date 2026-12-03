@@ -14,7 +14,7 @@ for (const coherence of ["degraded", "unavailable"]) {
       await page.evaluate(({ panelTag, coherence, pending }) => {
         const state = document.querySelector(panelTag).getWorkspaceSnapshot();
         const element = document.createElement("matic-map-shell-v4");
-        element.state = { ...state, coherence,
+        element.state = { ...state, coherence, optionalUiReady: true,
           homePins: pending === "preferences"
             ? { status: "loading", pins: [] }
             : { status: "ready", pins: [{ kind: "area", id: "missing-area" }] },
@@ -30,7 +30,7 @@ for (const coherence of ["degraded", "unavailable"]) {
       await shell.evaluate(element => {
         element.state = { ...element.state, homePins: { status: "ready", pins: [] } };
       });
-      await expect(shell.getByRole("group", { name: "Cleaning choices" })).toBeVisible();
+      await expect(shell.getByRole("group", { name: "Ways to clean" })).toBeVisible();
       await expect(retry).toBeFocused();
       const after = await retry.boundingBox();
       expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);

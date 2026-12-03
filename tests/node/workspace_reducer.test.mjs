@@ -7,19 +7,25 @@ import { build } from "esbuild";
 const frontend = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { WorkspaceStore, reduceWorkspace, canSelectRooms, topView } from "./state"; export { isWorkspaceIntent } from "./contracts"; export { layerDepth } from "./layer-history"; export { createGalleryState } from "../map-studio-v4-review/gallery-state"; export { roomBlocker } from "./workflow-actions"; export { SPACE_ROOT, spaceOf, parentOf } from "./spaces"; export { GALLERY_SCENARIOS } from "../map-studio-v4-review/gallery-scenarios";',
+    contents: 'export { WorkspaceStore, reduceWorkspace, canSelectRooms, topView } from "./state"; export { selectAllRooms, toggleRoom } from "./room-selection"; export { isWorkspaceIntent } from "./contracts"; export { layerDepth } from "./layer-history"; export { createGalleryState } from "../map-studio-v4-review/gallery-state"; export { roomBlocker } from "./workflow-actions"; export { SPACE_ROOT, spaceOf, parentOf } from "./spaces"; export { GALLERY_SCENARIOS } from "../map-studio-v4-review/gallery-scenarios";',
     resolveDir: frontend, loader: "ts",
   }, bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { WorkspaceStore, reduceWorkspace, canSelectRooms, topView, isWorkspaceIntent, layerDepth, createGalleryState, roomBlocker,
+const { WorkspaceStore, reduceWorkspace, canSelectRooms, selectAllRooms, toggleRoom, topView, isWorkspaceIntent, layerDepth, createGalleryState, roomBlocker,
   SPACE_ROOT, spaceOf, parentOf, GALLERY_SCENARIOS } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
+
+const dispatch = (store, intent) => {
+  if (intent.type === "toggle-room" && store.value.workflow === "rooms") toggleRoom(store, intent.roomId);
+  else if (intent.type === "select-all-rooms") selectAllRooms(store);
+  else store.dispatch(intent);
+};
 
 // Dispatches `intents` to a store holding the gallery scenario (with `patch`
 // spread over it) and returns the fields the plan rules change.
 const run = (scenario, intents, patch = {}) => {
   const store = new WorkspaceStore({ ...createGalleryState(scenario), ...patch });
   const before = store.value;
-  for (const intent of intents) store.dispatch(intent);
+  for (const intent of intents) dispatch(store, intent);
   const state = store.value;
   return {
     unchanged: state === before,
@@ -50,6 +56,38 @@ test("a result replaces the fields it names and merges the nested objects", () =
   assert.equal(after.floor, before.floor);
   assert.equal(after.selection, before.selection);
   assert.equal(after.planDraft, before.planDraft);
+});
+
+test("leaving Choose rooms for Home discards only its temporary selection", () => {
+  const ready = createGalleryState("rooms-ready");
+  const selected = {
+    ...ready,
+    workflow: "rooms",
+    selection: {
+      ...ready.selection,
+      roomIds: ["room-a"],
+      roomSettings: [{ roomId: "room-a", cleaningMode: "mop", coverageSetting: "standard" }],
+    },
+    manualRoomPreview: { ...ready.manualRoomPreview, status: "ready" },
+  };
+  const defaults = { cleaningMode: selected.selection.cleaningMode, coverageSetting: selected.selection.coverageSetting };
+  for (const exit of [
+    reduceWorkspace(selected, { type: "open-workflow", workflow: "none" }),
+    reduceWorkspace(selected, { type: "dismiss-top-layer" }),
+  ]) {
+    assert.deepEqual(exit.selection.roomIds, []);
+    assert.deepEqual(exit.selection.roomSettings, []);
+    assert.equal(exit.manualRoomPreview.status, "idle");
+    assert.deepEqual({ cleaningMode: exit.selection.cleaningMode, coverageSetting: exit.selection.coverageSetting }, defaults);
+  }
+  const plan = reduceWorkspace(selected, { type: "open-workflow", workflow: "plans" });
+  assert.deepEqual(plan.selection.roomIds, ["room-a"]);
+  assert.deepEqual(plan.selection.roomSettings, selected.selection.roomSettings);
+
+  const replaced = new WorkspaceStore(selected);
+  replaced.replace({ ...selected, workflow: "none" });
+  assert.deepEqual(replaced.value.selection.roomIds, []);
+  assert.deepEqual(replaced.value.selection.roomSettings, []);
 });
 
 test("a room task forces 2D without discarding the household's selected view", () => {
@@ -141,10 +179,10 @@ test("a whole-clean change becomes the default and rewrites every selected room"
   const store = new WorkspaceStore(createGalleryState("rooms"));
   store.dispatch({ type: "set-clean-settings", cleaningMode: "vacuum_and_mop" });
   store.dispatch({ type: "set-clean-settings", coverageSetting: "quick" });
-  store.dispatch({ type: "toggle-room", roomId: "room-a" });
+  toggleRoom(store, "room-a");
   assert.deepEqual(store.value.selection.roomSettings.find((room) => room.roomId === "room-a"),
     { roomId: "room-a", cleaningMode: "vacuum_and_mop", coverageSetting: "quick", smartStop: false, smartStopThreshold: 50 });
-  store.dispatch({ type: "toggle-room", roomId: "room-b" });
+  toggleRoom(store, "room-b");
   store.dispatch({ type: "patch-room-settings", roomId: "room-b", cleaningMode: "mop" });
   store.dispatch({ type: "set-clean-settings", coverageSetting: "heavy_duty" });
   assert.deepEqual(store.value.selection.roomSettings.map((room) => [room.roomId, room.cleaningMode, room.coverageSetting]), [
@@ -154,6 +192,26 @@ test("a whole-clean change becomes the default and rewrites every selected room"
   store.dispatch({ type: "clear-selection" });
   const { roomIds, cleaningMode, coverageSetting } = store.value.selection;
   assert.deepEqual([roomIds.length, cleaningMode, coverageSetting], [0, "vacuum_and_mop", "heavy_duty"]);
+});
+
+test("Select all appends this floor's remaining rooms with their whole-clean defaults", () => {
+  const store = new WorkspaceStore(createGalleryState("rooms"));
+  const ids = store.value.resources.plans.value.rooms.map(({ roomId }) => roomId);
+  assert.ok(ids.length > 2);
+  const first = ids.at(-1);
+  store.dispatch({ type: "set-clean-settings", coverageSetting: "quick" });
+  toggleRoom(store, first);
+  store.dispatch({ type: "patch-room-settings", roomId: first, cleaningMode: "mop" });
+  const preserved = store.value.selection.roomSettings[0];
+  selectAllRooms(store);
+  assert.deepEqual(store.value.selection.roomIds, [first, ...ids.slice(0, -1)]);
+  assert.equal(store.value.selection.roomSettings[0], preserved);
+  assert.ok(store.value.selection.roomSettings.slice(1).every((room) => room.coverageSetting === "quick"));
+  const complete = store.value;
+  selectAllRooms(store);
+  assert.equal(store.value, complete);
+  toggleRoom(store, first);
+  assert.deepEqual(store.value.selection.roomIds, ids.slice(0, -1));
 });
 
 test("every rooms intent is refused while the selection is locked", () => {
@@ -173,8 +231,6 @@ test("every rooms intent is refused while the selection is locked", () => {
   assert.equal(canSelectRooms(locked), false);
   const store = new WorkspaceStore(locked);
   for (const intent of [
-    { type: "toggle-room", roomId: "room-c" },
-    { type: "toggle-room", roomId: "room-a" },
     { type: "patch-room-settings", roomId: "room-a", cleaningMode: "mop" },
     { type: "set-clean-settings", cleaningMode: "mop", coverageSetting: "quick" },
     { type: "set-use-room-schedule", value: false },
@@ -183,11 +239,16 @@ test("every rooms intent is refused while the selection is locked", () => {
     store.dispatch(intent);
     assert.deepEqual(store.value.selection, locked.selection, intent.type);
   }
+  toggleRoom(store, "room-c");
+  toggleRoom(store, "room-a");
+  assert.deepEqual(store.value.selection, locked.selection, "toggle-room");
+  selectAllRooms(store);
+  assert.deepEqual(store.value.selection, locked.selection, "select-all-rooms");
 });
 
 test("a refused add at the limit raises the limit notice", () => {
   const store = new WorkspaceStore(createGalleryState("room-limit"));
-  store.dispatch({ type: "toggle-room", roomId: "room-extra" });
+  toggleRoom(store, "room-extra");
   assert.equal(store.value.selection.roomIds.length, 100);
   has(store.value.notice, { tone: "info", key: "v4_room_limit_reached", placeholders: { limit: 100 } });
 });

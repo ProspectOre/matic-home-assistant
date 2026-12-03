@@ -93,7 +93,7 @@ class MaticRunPlanTool(MaticTool):
 
 
 class MaticCleanRoomsTool(MaticTool):
-    """Clean named rooms exactly as Matic Map's Clean rooms does."""
+    """Clean named rooms exactly as Matic Map's Choose rooms does."""
 
     name = "MaticCleanRooms"
     title = "Clean rooms"

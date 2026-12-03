@@ -329,7 +329,8 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
   const unsubscribe = store.subscribe((state) => {
     const run = state.lastRun;
     const managed = run ? `${run.runId}:${run.outcome}:${run.completedRoomCount}` : "";
-    const key = run?.outcome === "running" ? managed : `${managed}:${WORKING.includes(state.activity)}`;
+    const runState = run?.outcome === "running" ? managed : `${managed}:${WORKING.includes(state.activity)}`;
+    const key = `${state.workflow}:${runState}`;
     const changed = shown !== undefined && key !== shown && state.workflow === "runs";
     shown = key;
     if (changed) refresh();
