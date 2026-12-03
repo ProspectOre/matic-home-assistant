@@ -1,21 +1,31 @@
 import { expect, test } from "@playwright/test";
 import { loadGallery } from "./map_studio_v4_gallery.mjs";
 
-test("the saved-map date leaves View and Layers clear at compact widths", async ({ page }) => {
-  const gallery = await loadGallery(page, { scenario: "history-comparison", narrow: true });
-  const date = gallery.locator(".map-rail > .ms-chip").filter({ hasText: "Saved map" });
-  await expect(date).toBeVisible();
-  for (const width of [320, 390, 480]) {
-    await page.setViewportSize({ width, height: 844 });
-    for (const name of ["View", "Layers"]) {
-      const control = gallery.getByRole("button", { name, exact: true });
-      await expect(control).toBeVisible();
-      const button = await control.boundingBox();
-      const chip = await date.boundingBox();
-      expect(chip.y, `${width}px ${name}`).toBeGreaterThanOrEqual(button.y + button.height);
+for (const [scenario, multipleFloors] of [["history-comparison", false], ["history-floors", true]]) {
+  test(`the saved-map date leaves View and Layers clear at compact widths (${scenario})`, async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario, narrow: true });
+    const date = gallery.locator(".map-rail > .ms-chip").filter({ hasText: "Saved map" });
+    await expect(date).toBeVisible();
+    const floor = gallery.getByRole("combobox", { name: "Choose floor" });
+    await expect(floor).toHaveCount(multipleFloors ? 1 : 0);
+    for (const width of [320, 390, 480]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const name of ["View", "Layers"]) {
+        const control = gallery.getByRole("button", { name, exact: true });
+        await expect(control).toBeVisible();
+        const button = await control.boundingBox();
+        const chip = await date.boundingBox();
+        expect(chip.y, `${width}px ${name}`).toBeGreaterThanOrEqual(button.y + button.height);
+        expect(chip.y - button.y, "the date follows the tools in the next row").toBeLessThan(60);
+        if (multipleFloors) {
+          const picker = await floor.boundingBox();
+          const overlap = Math.min(picker.x + picker.width, button.x + button.width) - Math.max(picker.x, button.x);
+          expect(overlap, `${width}px floor picker and ${name}`).toBeLessThanOrEqual(0);
+        }
+      }
     }
-  }
-});
+  });
+}
 
 test("Home spaces the last clean text and gives a single shortcut the whole row", async ({ page }) => {
   const gallery = await loadGallery(page, { viewport: { width: 1440, height: 900 } });

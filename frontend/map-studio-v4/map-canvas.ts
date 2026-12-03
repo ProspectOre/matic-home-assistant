@@ -225,7 +225,16 @@ export class MaticMapCanvasV4 extends LitElement {
 
 /* The rail shows icons with tooltips; the labels stay for screen readers (.ms-sr-only). */
 @container (max-width: 36rem) {
-  .map-rail:has(.map-tools:not([hidden])) > .ms-chip { inset-block-start: calc(2 * var(--row)); }
+  .map-rail:has(> .ms-chip) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 44px auto 1fr;
+    gap: var(--ms-space-2);
+    align-items: start;
+  }
+  .map-rail:has(> .ms-chip) .map-context { position: static; grid-area: 1 / 1; max-inline-size: 100%; }
+  .map-rail:has(> .ms-chip) .map-tools { position: static; grid-area: 1 / 2; }
+  .map-rail > .ms-chip { position: static; grid-area: 2 / 1 / auto / -1; }
 }
 @container (max-width: 29rem) {
 .map-tools > button { padding-inline: 0; inline-size: var(--ms-control); }
