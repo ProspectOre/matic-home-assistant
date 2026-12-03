@@ -160,9 +160,10 @@ class PlanHistory:
             "smart_stop_phase": self.control.smart_stop_phase(serial_number),
         }
         if target is not None and active is not None:
-            summary["smart_stop_enabled"] = self.control.active_smart_stop(
-                serial_number, active
-            )[0]
+            summary["smart_stop_enabled"] = (
+                self.control.smart_stop_decision(serial_number, active).behavior
+                == "after_room"
+            )
         return summary
 
     def snapshot(self, serial_number: str) -> dict[str, Any]:

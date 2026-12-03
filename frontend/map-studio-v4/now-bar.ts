@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { Localize, WorkspaceState } from "./contracts";
 import { icon, iconChevronRight } from "./icons";
 import { translate } from "./localize";
-import type { StatusPresentation } from "./shell-presentation";
+import { roomKey, type StatusPresentation } from "./shell-presentation";
 import { canPauseMotion, canResumeMotion, canStopMotion, hasStoppableWork, hostCanMove, pausedRunEnded } from "./state";
 
 /** What the Now bar can offer. */
@@ -12,6 +12,7 @@ export type NowActionId = "pause" | "resume" | "stop" | "stop-now";
 export interface NowAction {
   readonly id: NowActionId;
   readonly enabled: boolean;
+  readonly finishLabel?: "room" | "area";
 }
 
 const stopInFlight = (state: WorkspaceState): boolean =>
@@ -21,11 +22,23 @@ const stopInFlight = (state: WorkspaceState): boolean =>
 // checks the result or docks, and while a Stop settles, Stop stays in place
 // disabled and the status says why. Once the robot reports stopping there is
 // nothing left to stop, and the shell hands focus on (MS-KEY-01).
+const finishLabel = (state: WorkspaceState): "room" | "area" | undefined => {
+  const run = state.lastRun;
+  const target = run?.target;
+  const currentRoom = roomKey(state.currentArea);
+  if (run?.outcome !== "running" || run.smartStopEnabled !== true || !target
+    || (target.kind === "room" && (!currentRoom
+      || (currentRoom !== roomKey(target.name) && currentRoom !== roomKey(target.id))))) return undefined;
+  return target.kind;
+};
+
 const stopAction = (state: WorkspaceState): NowAction | null => {
   if (!hasStoppableWork(state)) return null;
   const phase = state.smartStop?.phase;
   const enabled = canStopMotion(state) && phase !== "verifying_completion" && phase !== "returning_to_dock";
-  return { id: state.smartStop ? "stop-now" : "stop", enabled };
+  const label = state.smartStop ? undefined : finishLabel(state);
+  return { id: state.smartStop ? "stop-now" : "stop", enabled,
+    ...(label === undefined ? {} : { finishLabel: label }) };
 };
 
 // Pause and Resume stay in place while their own command is in flight; a Stop
@@ -62,10 +75,13 @@ export const nowBar = (p: {
   readonly pillExit?: TemplateResult;
 }): TemplateResult => {
   const t = (key: string, fallback: string): string => translate(p.localize, key, fallback);
-  const label = (id: NowActionId): string => id === "pause" ? t("v4_action_pause", "Pause")
-    : id === "resume" ? t("v4_action_resume", "Resume")
-      : id === "stop" ? t("v4_action_stop", "Stop")
-        : t("v4_action_stop_now_dock", "Stop now & dock");
+  const label = (action: NowAction): string => {
+    if (action.finishLabel === "room") return t("v4_action_finish_room", "Finish after this room");
+    if (action.finishLabel === "area") return t("v4_action_finish_area", "Finish after this area");
+    if (action.id === "pause") return t("v4_action_pause", "Pause");
+    if (action.id === "resume") return t("v4_action_resume", "Resume");
+    return action.id === "stop" ? t("v4_action_stop", "Stop") : t("v4_action_stop_now_dock", "Stop now & dock");
+  };
   const detail = [p.status.detail, p.status.estimate].filter(Boolean).join(" · ");
   // A disabled button says why through the status and its detail.
   const why = detail ? "now-status now-detail" : "now-status";
@@ -74,14 +90,14 @@ export const nowBar = (p: {
       <span class="now-title" id="now-status">${p.status.title}</span>
       ${detail ? html`<span class="now-detail ms-meta ms-num" id="now-detail">${detail}</span>` : nothing}
     </span>
-    ${p.actions.map(({ id, enabled }) => html`<button
+    ${p.actions.map((action) => { const { id, enabled } = action; const buttonLabel = label(action); return html`<button
       class=${id === "stop" || id === "stop-now" ? "ms-btn ms-btn--primary ms-btn--danger" : "ms-btn ms-btn--secondary"}
       type="button"
-      aria-label=${id === "stop" ? t("v4_stop_cleaning_label", "Stop cleaning") : nothing}
+      aria-label=${id === "stop" && !action.finishLabel ? t("v4_stop_cleaning_label", "Stop cleaning") : nothing}
       aria-disabled=${enabled ? nothing : "true"}
       aria-describedby=${enabled ? nothing : why}
       @click=${() => { if (enabled) p.onAction(id); }}
-    >${label(id)}</button>`)}
+    >${buttonLabel}</button>`; })}
     ${p.onOpen ? html`<button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_open_this_run", "Open this run")}
       title=${t("v4_open_this_run", "Open this run")} @click=${p.onOpen}>${icon(iconChevronRight, { directional: true })}</button>` : nothing}
     ${p.pillExit ?? nothing}

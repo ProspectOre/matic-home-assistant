@@ -482,7 +482,7 @@ async def _async_stop_intelligent_cleaning(
     fence = await _async_reserve_stop(manager, serial_number, call.data)
     if fence is None:
         return
-    expected_generation, expected_stop_generation = fence
+    expected_generation, expected_stop_generation, run_id = fence
     if (
         manager.control.motion_generation(serial_number) == expected_generation
         and manager.control.stop_request_generation(serial_number)
@@ -494,6 +494,7 @@ async def _async_stop_intelligent_cleaning(
             serial_number,
             expected_generation=expected_generation,
             expected_stop_generation=expected_stop_generation,
+            run_id=run_id,
         ):
             await hass.services.async_call(
                 VACUUM_DOMAIN,
@@ -512,7 +513,7 @@ async def _async_stop_intelligent_cleaning(
 
 async def _async_reserve_stop(
     manager: CleaningPlanManager, serial_number: str, data: Mapping[str, Any]
-) -> tuple[int, int] | None:
+) -> tuple[int, int, str | None] | None:
     """Admit the stop and reserve its dispatch.
 
     Returns the motion and stop generations the dispatch is fenced to, or
@@ -536,7 +537,7 @@ async def _async_reserve_stop(
             expected_generation=admitted.generation,
             expected_stop_generation=admitted.stop_generation,
         )
-        return admitted.generation, admitted.stop_generation
+        return admitted.generation, admitted.stop_generation, admitted.run_id
 
 
 def _require_expected_run(

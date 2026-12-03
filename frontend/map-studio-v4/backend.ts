@@ -17,6 +17,7 @@ import {
   type MapEntry,
   type ManualRoomSequencePreview,
   type PlansCatalog,
+  type QueueSnapshot,
   type SceneModel,
   type Unchecked,
 } from "./backend-contracts";
@@ -512,6 +513,14 @@ export class MaticBackend {
       this.#json("plans", path, REQUEST_TIMEOUTS.workflow, signal),
     ]);
     return parsePlansCatalog(value);
+  }
+
+  async queue(path: string, signal?: AbortSignal): Promise<QueueSnapshot> {
+    const [{ parseQueueSnapshot }, value] = await Promise.all([
+      import("./queue-contracts"),
+      this.#json("queue", path, REQUEST_TIMEOUTS.workflow, signal),
+    ]);
+    return parseQueueSnapshot(value);
   }
 
   async areas(path: string, signal?: AbortSignal): Promise<AreasCatalog> {

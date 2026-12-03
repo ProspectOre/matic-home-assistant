@@ -206,12 +206,15 @@ def saved_plan_preview_token(
         "completion_timeout",
     )
     rooms = preview.get("rooms")
+    execution = {key: preview.get(key) for key in execution_keys}
+    if "smart_stop_entries" in preview:
+        execution["smart_stop_entries"] = preview["smart_stop_entries"]
     payload = {
         "kind": "saved_plan_preview_v1",
         "entry_id": entry_id,
         "floor_token": floor_token,
         "room_identities": dict(sorted(room_identities.items())),
-        "execution": {key: preview.get(key) for key in execution_keys},
+        "execution": execution,
         "rooms": rooms if isinstance(rooms, list) else [],
     }
     entries = preview.get("entries")

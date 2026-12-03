@@ -477,7 +477,7 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
   // Queue changes live on Home.
   await returnToTasksHome(page);
   const queue = page.getByRole("region", { name: "Change this clean" });
-  await queue.getByLabel("Room").selectOption({ label: "Study" });
+  await queue.getByRole("combobox", { name: "Room", exact: true }).selectOption({ label: "Study" });
   await queue.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByLabel("Cleaning panel").getByText("Study skipped.")).toBeVisible({
     timeout: 30_000,

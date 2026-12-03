@@ -59,7 +59,6 @@ import { SpatialResources, needsFloorList } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
 
 type CatalogWrites = typeof import("./catalog-writes");
-type QueueActions = InstanceType<typeof import("./queue-action-controller").QueueActionController>;
 
 const CATALOG_WRITE_HELPERS: CatalogWriteHelpers = {
   notice, parseSavedPlanId, BackendError, isAbort, canEditCoordinates, initialWorkspaceState, draftForPlan, hasStoppableWork,
@@ -97,8 +96,8 @@ export class EffectController {
   readonly #requests = new ResourceRequests();
   readonly #unsentWrites = new Map<string, AbortController>();
   #projection: HassProjection | null = null;
-  #queueActions: QueueActions | null = null;
-  #queueActionsLoad: Promise<void> | null = null;
+  #queueLive: InstanceType<typeof import("./queue-live").QueueLiveController> | null = null;
+  #queueLiveLoad: Promise<void> | null = null;
   #preferenceUser = "";
   #disposed = false;
   #hostConnected = true;
@@ -317,12 +316,12 @@ export class EffectController {
       }
       if (state.activity === "cleaning" && state.optionalUiReady
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
+      this.#observeQueueLive(state);
       if (state.workflow === "none" && state.optionalUiReady && state.activity !== "cleaning"
         && state.resources.runs.status === "idle" && canReadFloorResources(state)) {
         void this.#runResources().then((resources) => resources?.loadRuns());
       }
       this.#spatialResources.discoverFloors();
-      this.#ensureQueueActions(state);
       if (this.#roomPreview) this.#roomPreview.reconcile();
       else if (this.#projection && state.workflow === "rooms") void this.#loadRoomPreview();
     });
@@ -333,6 +332,28 @@ export class EffectController {
   #pinContextActive(state: WorkspaceState): boolean {
     return !this.#disposed && !this.#accessDenied && state.pageActive && state.host.connected
       && state.host.administrator;
+  }
+
+  #observeQueueLive(state: WorkspaceState): void {
+    this.#queueLive?.observe(state);
+    if (this.#disposed || state.activity !== "cleaning" || !state.optionalUiReady
+      || this.#queueLive || this.#queueLiveLoad) return;
+    this.#queueLiveLoad = import("./queue-live").then(({ QueueLiveController }) => {
+      this.#queueLiveLoad = null;
+      this.#queueLive = new QueueLiveController({
+        store: this.#store, backend: this.#backend, requests: this.#requests, helpers: CATALOG_WRITE_HELPERS,
+        getWrites: () => this.#catalogWritesModule(),
+        projection: () => {
+          const projection = this.#projection;
+          return projection ? { entityId: projection.vacuumEntityId, entryKey: projection.entryKey } : null;
+        },
+        allowed: () => !this.#accessDenied,
+        disposed: () => this.#disposed,
+      });
+      this.#queueLive.observe(this.#store.value);
+    }).catch(() => {
+      if (!this.#disposed) this.#store.dispatch({ type: "result", queueControllerStatus: "error" });
+    });
   }
 
   #startPinsAdmission(): void {
@@ -1094,7 +1115,7 @@ export class EffectController {
         return;
       case "acknowledge-queue-uncertain":
         if (typeof idOrAction !== "string" && idOrAction.id === "acknowledge-queue-uncertain") {
-          this.#queueActions?.recoverUncertain(idOrAction);
+          this.#queueLive?.recover(idOrAction);
         }
         return;
       case "delete-schedule":
@@ -1108,71 +1129,21 @@ export class EffectController {
     }
   }
 
-  #queueEligible(state: WorkspaceState): boolean {
-    return !this.#disposed && !this.#accessDenied && this.#projection !== null
-      && state.optionalUiReady && state.activity === "cleaning" && state.resources.plans.status === "ready"
-      && canReadFloorResources(state) && state.host.connected && state.host.administrator
-      && state.host.robotConnected && state.pageActive;
-  }
-
-  #ensureQueueActions(state: WorkspaceState): void {
-    if (!this.#queueEligible(state) || this.#queueActions || this.#queueActionsLoad
-      || state.queueControllerStatus === "error") return;
-    // Keep a sentinel assigned before patching: subscribers run synchronously.
-    this.#queueActionsLoad = Promise.resolve();
-    this.#store.dispatch({ type: "result", queueControllerStatus: "loading" });
-    this.#queueActionsLoad = (async (): Promise<void> => {
-      const writes = await this.#catalogWritesModule();
-      if (this.#disposed) return;
-      if (!writes) {
-        this.#store.dispatch({ type: "result", queueControllerStatus: "error" });
-        return;
-      }
-      const latest = this.#store.value;
-      if (!this.#queueEligible(latest)) {
-        this.#store.dispatch({ type: "result", queueControllerStatus: "idle" });
-        return;
-      }
-      const controller = writes.createQueueActionController({
-        store: this.#store,
-        backend: this.#backend,
-        helpers: CATALOG_WRITE_HELPERS,
-        projection: () => {
-          const current = this.#projection;
-          return current ? { entityId: current.vacuumEntityId, entryKey: current.entryKey } : null;
-        },
-        allowed: () => !this.#accessDenied,
-        disposed: () => this.#disposed,
-      });
-      if (this.#disposed) {
-        controller.dispose();
-        return;
-      }
-      this.#queueActions = controller;
-      this.#store.dispatch({ type: "result", queueControllerStatus: "ready" });
-    })().catch(() => {
-      if (!this.#disposed) this.#store.dispatch({ type: "result", queueControllerStatus: "error" });
-    }).finally(() => { this.#queueActionsLoad = null; });
-  }
-
   #changeQueue(action: QueueChangeAction): Promise<void> {
-    return this.#queueActions?.changeQueue(action) ?? Promise.resolve();
+    return this.#queueLive?.change(action) ?? Promise.resolve();
   }
 
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
+    this.#queueLive?.dispose();
     this.#pageLifecycle.dispose();
-    // The store survives a detached panel. Revoke its public action admission
-    // before aborting requests so neither stale controls nor late results can
-    // reuse the prior controller's proof during the remount gap. Flags this
-    // controller sets end with it.
+    // Revoke admission before aborting requests; the store survives a detached panel.
+    // Controller-owned flags end with this instance.
     this.#spatialResources.invalidateFence(false);
     this.#storeUnsubscribe?.();
     this.#storeUnsubscribe = null;
     this.#entry.dispose();
-    this.#queueActions?.dispose();
-    this.#queueActions = null;
     this.#store.dispatch({ type: "result", manualRoomPreview: resource("idle", null), rechecking: false, queueControllerStatus: "idle" });
     this.#catalog.stopPolling();
     this.#spatialResources.dispose();

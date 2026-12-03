@@ -1,5 +1,6 @@
 """A Stop uses the admitted policy for this target in this plan."""
 
+from copy import deepcopy
 from unittest.mock import patch
 
 import pytest
@@ -56,18 +57,18 @@ async def test_stop_uses_only_the_active_entry(
         **policy.stored(),
     }
     robot["last_run"] = {"plan_id": "home", "run_id": "one", "outcome": "running"}
-    assert manager.history.run_summary("serial")["smart_stop_enabled"] is enabled
     with patch(
         "custom_components.matic_robot.run_control.plan_timing.room_timing",
         return_value={"estimated_percent": progress},
     ) as timing:
+        before = deepcopy(manager.repository.robot("serial"))
+        summary = manager.history.run_summary("serial")
+        assert summary["smart_stop_enabled"] is (expected == "after_room")
+        assert manager.repository.robot("serial") == before
         async with manager.control.lock("serial"):
             decision = manager.control.request_stop("serial")
     assert decision.behavior == expected
-    if kind == "room" and enabled:
-        timing.assert_called_once()
-    else:
-        timing.assert_not_called()
+    assert timing.call_count == (2 if kind == "room" and enabled else 0)
     assert manager.control.finish_room_event("serial").is_set() is (
         expected == "after_room"
     )

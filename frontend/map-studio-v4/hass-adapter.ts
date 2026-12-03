@@ -123,7 +123,10 @@ const runProjection = (value: unknown, timing: HassEntityLike | undefined) => {
   if (typeof runId !== "string" || !RUN_ID.test(runId) || !Number.isSafeInteger(rooms) || !Number.isSafeInteger(completed)
     || (completed as number) < 0 || (completed as number) > (rooms as number)) return {};
   const raw = isRecord(rawTarget) ? rawTarget as Unchecked<RunTarget> : null;
-  const target = raw && (raw.kind === "room" || raw.kind === "area") && typeof raw.id === "string" ? raw : null;
+  const target = raw && (raw.kind === "room" || raw.kind === "area") && typeof raw.id === "string"
+    ? raw as RunTarget : null;
+  const rawSmartStopEnabled = (value as Unchecked<RunSummary>).smart_stop_enabled;
+  const smartStopEnabled = typeof rawSmartStopEnabled === "boolean" ? rawSmartStopEnabled : undefined;
   const phase = SMART_STOP_PHASES.has(rawPhase) ? rawPhase as SmartStopPhase : null;
   const running = outcome === "running";
   const shown = running ? rooms !== 0 : outcome === "unverified" || PARTIAL_OUTCOMES.has(outcome);
@@ -136,7 +139,10 @@ const runProjection = (value: unknown, timing: HassEntityLike | undefined) => {
   const kind = phase === "finishing_area" || target?.kind === "area" ? "area" as const : "room" as const;
   return {
     lastRun: shown ? Object.freeze({ runId, outcome: running ? "running" as const : outcome === "unverified" ? "unverified" as const : "partial" as const,
-      ...(estimate ? { estimate } : {}), completedRoomCount: completed as number, roomCount: rooms as number }) : null,
+      ...(estimate ? { estimate } : {}),
+      ...(target ? { target: { kind: target.kind, id: target.id as string, name: safeLabel(target.name) } } : {}),
+      ...(smartStopEnabled === undefined ? {} : { smartStopEnabled }),
+      completedRoomCount: completed as number, roomCount: rooms as number }) : null,
     smartStop: running && phase
       ? Object.freeze({ runId, target: target?.kind === kind ? safeLabel(target.name) : null, kind, phase }) : null,
   };

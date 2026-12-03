@@ -17,6 +17,7 @@ export const SCENE_MAX_PAGES = 4096;
 export const MANIFEST_MAX_BYTES = MANIFEST_HEADER_BYTES + 1024 * 1024 + SCENE_MAX_PAGES * MANIFEST_PAGE_BYTES;
 export const PAGE_POINT_BYTES = 6;
 export const PAGES_PER_REQUEST = 256;
+export const MAX_ROOM_NAME_BYTES = 256;
 
 export type LoadStatus = "idle" | "loading" | "ready" | "empty" | "error";
 type MapHealth = "ready" | "building" | "limited" | "problem" | "unknown";
@@ -37,6 +38,7 @@ export interface MapEntry {
   readonly historyUrl: string;
   readonly areasUrl: string;
   readonly plansUrl: string;
+  readonly queueUrl: string | null;
   /** Absent on integrations without the Wi-Fi survey. */
   readonly wifiHeatmapUrl: string | null;
   /** Absent on integrations without the carpet and vent layer. */
@@ -66,6 +68,21 @@ export interface MapEntry {
   readonly bootstrapPhotoSeen: boolean;
   readonly bootstrapStructureSeen: boolean;
   readonly bootstrapFailures: number;
+}
+
+export interface QueueSnapshot {
+  readonly entryId: string;
+  readonly runId: string | null;
+  readonly source: "robot" | "executor" | "current_room" | "unavailable";
+  readonly observedAt: number | null;
+  readonly currentRoomId: string | null;
+  readonly rooms: readonly {
+    readonly roomId: string;
+    readonly name: string;
+    readonly position: "current" | "waiting";
+    readonly cleaningMode: "vacuum" | "mop" | "vacuum_and_mop" | null;
+    readonly coverageSetting: "quick" | "standard" | "heavy_duty" | null;
+  }[];
 }
 
 // These private keys are shared by preview production and admission. Floor
@@ -585,6 +602,7 @@ export const parseCatalog = (value: unknown): readonly MapEntry[] => {
       historyUrl: privatePath(entry.history_url, "invalid-history-url"),
       areasUrl: privatePath(entry.areas_url, "invalid-areas-url"),
       plansUrl: privatePath(entry.plans_url, "invalid-plans-url"),
+      queueUrl: entry.queue_url === undefined ? null : privatePath(entry.queue_url, "invalid-queue-url"),
       wifiHeatmapUrl: entry.wifi_heatmap_url === undefined || entry.wifi_heatmap_url === null
         ? null
         : privatePath(entry.wifi_heatmap_url, "invalid-wifi-heatmap-url"),

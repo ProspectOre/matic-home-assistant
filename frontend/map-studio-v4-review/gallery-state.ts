@@ -61,6 +61,7 @@ const verified = (): WorkspaceState => ({
     pose: { status: "ready", value: syntheticPose(), problem: null },
     history: { status: "ready", value: syntheticHistory(), problem: null },
     plans: { status: "ready", value: syntheticPlans(), problem: null },
+    queue: { status: "idle", value: null, problem: null },
     areas: { status: "ready", value: syntheticAreas(), problem: null },
     runs: { status: "ready", value: syntheticRuns(), problem: null },
   },
@@ -274,6 +275,21 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
     }
     case "cleaning":
       return { ...state, activity: "cleaning", currentArea: "Kitchen" };
+    case "cleaning-live-queue":
+      return {
+        ...state,
+        activity: "cleaning",
+        currentArea: "Kitchen",
+        lastRun: { runId: "gallery-run", outcome: "running", completedRoomCount: 0, roomCount: 2,
+          smartStopEnabled: true, target: { kind: "room", id: "room-a", name: "Kitchen" } },
+        resources: { ...state.resources, queue: { status: "ready", problem: null, value: {
+          entryId: state.selection.entryId!, runId: "gallery-run", source: "robot",
+          observedAt: 1_800_000_000, currentRoomId: "room-a", rooms: [
+            { roomId: "room-a", name: "Kitchen", position: "current", cleaningMode: "vacuum", coverageSetting: "standard" },
+            { roomId: "room-b", name: "Living room", position: "waiting", cleaningMode: "mop", coverageSetting: "heavy_duty" },
+          ],
+        } } },
+      };
     case "cleaning-between-rooms":
       // A run stays shown after one room is confirmed and before the next starts.
       return { ...state, activity: "cleaning", currentArea: null,

@@ -24,6 +24,7 @@ type MapBlockReason = Literal[
     "floor_plan_mismatch",
 ]
 type RunOutcome = Literal["running", "finished", "not_finished", "unknown"]
+type QueueSource = Literal["robot", "executor", "current_room", "unavailable"]
 # Map metres, then the robot's own observation time of that pose in epoch
 # seconds (latest_pose field 5). Points saved before times were kept have none.
 type TrailPoint = tuple[float, float] | tuple[float, float, int]
@@ -37,6 +38,7 @@ class CatalogEntry(TypedDict):
     history_url: str
     areas_url: str
     plans_url: str
+    queue_url: NotRequired[str]
     wifi_heatmap_url: str
     floor_layers_url: str
     history_count: int
@@ -181,6 +183,27 @@ class RunHistory(TypedDict):
     map_session_key: str | None
     robot_history: bool
     runs: list[RunRecord]
+
+
+class QueueRoom(TypedDict):
+    """One current or waiting room, without native goal identifiers."""
+
+    room_id: str
+    name: str
+    position: Literal["current", "waiting"]
+    cleaning_mode: Literal["vacuum", "mop", "vacuum_and_mop"] | None
+    coverage_setting: Literal["quick", "standard", "heavy_duty"] | None
+
+
+class QueueSnapshot(TypedDict):
+    """Private, current-run queue projection for Home."""
+
+    entry_id: str
+    run_id: str | None
+    source: QueueSource
+    observed_at: float | None
+    current_room_id: str | None
+    rooms: list[QueueRoom]
 
 
 class RunTrail(TypedDict):

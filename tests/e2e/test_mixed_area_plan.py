@@ -16,7 +16,7 @@ from custom_components.matic_robot.area_binding import (
 from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSION
 from custom_components.matic_robot.const import DOMAIN
 
-from .hermes_sim import DOCK_PAYLOAD, Phase, SimulatedRobot
+from .hermes_sim import DOCK_PAYLOAD, STOP_PAYLOAD, Phase, SimulatedRobot
 from .plan_run import HISTORY, PlanRun, expect_finished
 from .sim_mission import SimFloor, message, messages, read_fields
 
@@ -36,6 +36,15 @@ async def _poll_until(plan: PlanRun, predicate: Any) -> None:
                     + "".join(traceback.format_exception(error))
                     + f"; finished={plan.finished}"
                 )
+            await plan.poll()
+
+
+async def _wait_for_robot_command(
+    plan: PlanRun, command: bytes, *, after_count: int
+) -> None:
+    """Poll until the robot records a new command after the supplied count."""
+    async with asyncio.timeout(20):
+        while plan.robot.received().count(command) <= after_count:
             await plan.poll()
 
 
@@ -347,3 +356,122 @@ async def test_area_end_sends_no_dock_to_a_robot_already_returning(
     assert finished == [AREA_NAME]
     assert robot.phase is Phase.RETURNING
     assert DOCK_PAYLOAD not in robot.received()
+
+
+@pytest.mark.parametrize("smart_stop", [False, True], ids=["off", "on"])
+async def test_mixed_plan_stop_uses_the_active_area_policy_and_robot_readback(
+    plan: PlanRun,
+    robot: SimulatedRobot,
+    hass: HomeAssistant,
+    smart_stop: bool,
+) -> None:
+    """Stop during a mixed plan reads the area's saved switch, then its result."""
+    await _save_area(plan)
+    await plan.call(
+        DOMAIN,
+        "save_plan",
+        plan_id="mixed-area-stop",
+        name="Kitchen, Entry rug, Study",
+        run_behavior="ordered",
+        rooms=[
+            {"room": "Kitchen", "cleaning_mode": "vacuum"},
+            {"area": AREA_NAME, "smart_stop": smart_stop},
+            {"room": "Study", "cleaning_mode": "vacuum"},
+        ],
+    )
+    manager = plan.entry.runtime_data.cleaning_plans
+    serial = plan.entry.runtime_data.session.info.serial_number
+    area_finished: list[str] = []
+    hass.bus.async_listen(
+        f"{DOMAIN}_area_finished",
+        callback(lambda event: area_finished.append(event.data["area"])),
+    )
+
+    await plan.start_service("run_selected_plan", plan="mixed-area-stop")
+    robot.finish_room()
+    await plan.poll()
+    robot.finish_session()
+    await plan.poll()
+    robot.arrive_at_dock()
+    await plan.poll()
+    await _poll_until(
+        plan,
+        lambda: (
+            robot.session is not None
+            and robot.session.current_visit is not None
+            and robot.session.current_visit.custom_area
+        ),
+    )
+
+    area_target = {"kind": "area", "id": AREA_ID, "name": AREA_NAME}
+    await _poll_until(
+        plan,
+        lambda: (
+            (latest := manager.history.run_summary(serial)) is not None
+            and latest["target"] == area_target
+        ),
+    )
+    summary = manager.history.run_summary(serial)
+    assert summary is not None
+    assert summary["smart_stop_enabled"] is smart_stop
+    assert "smart_stop_threshold" not in summary
+    active_plan = manager.history.snapshot(serial)["active_plan"]
+    assert active_plan["area_id"] == AREA_ID
+    assert active_plan["smart_stop_entries"]["areas"] == (
+        [AREA_ID] if smart_stop else []
+    )
+    assert manager.ledger.active_run_id(serial) == plan.run_id
+
+    dock_count_before_stop = robot.received().count(DOCK_PAYLOAD)
+    await plan.call(DOMAIN, "stop_intelligent_cleaning")
+    received_before_area_ends = robot.received()
+    if smart_stop:
+        await _poll_until(
+            plan,
+            lambda: (
+                manager.history.snapshot(serial)["active_plan"].get("smart_stop_phase")
+                == "finishing_area"
+            ),
+        )
+        assert STOP_PAYLOAD not in received_before_area_ends
+        robot.finish_room()
+        await plan.poll()
+        robot.finish_session()
+        await _poll_until(plan, lambda: area_finished == [AREA_NAME])
+        assert DOCK_PAYLOAD not in robot.received()[dock_count_before_stop:]
+    else:
+        await _wait_for_robot_command(
+            plan, DOCK_PAYLOAD, after_count=dock_count_before_stop
+        )
+        assert STOP_PAYLOAD in robot.received()
+        assert area_finished == []
+        assert manager.history.run_summary(serial)["target"] is None
+
+    assert len(plan.coverage_commands()) == 2
+    robot.arrive_at_dock()
+    async with asyncio.timeout(20):
+        while (
+            state := hass.states.get("vacuum.simulated_matic")
+        ) is None or state.state != "docked":
+            await plan.poll()
+    async with asyncio.timeout(20):
+        while not plan.docked:
+            await plan.poll()
+    assert len(plan.docked) == 1
+    run = manager.repository.run_record(serial, plan.run_id)
+    assert run is not None
+    assert run.outcome == "stopped_docked", {
+        "stop_pending": manager.control.stop_pending(serial),
+        "stop_fence_run_id": manager.repository.robot(serial).get("stop_fence_run_id"),
+        "active_watchers": manager.control.actor(serial).dock_watchers,
+        "ended_run_id": manager.control.actor(serial).ended_run_id,
+    }
+    expect_finished(
+        await plan.outcome(),
+        "cancelled",
+        "managed_stop",
+        1,
+        "cleaning",
+        "returning",
+        "docked",
+    )

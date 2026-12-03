@@ -73,7 +73,10 @@ test("retained outcomes are entry-scoped, invalidate on outcome-only changes, re
     invalidCounts: [null, null, null, null, null],
     terminalOutcomes: { failed: "partial", stopped_docked: "partial", cancelled: "partial", unverified: "unverified", completed: null, recharge_suspended: "partial", running: "running" },
     // A malformed target or phase is dropped; the running run still shows.
-    activeResults: Array(9).fill({ runId: "run-1", outcome: "running", completedRoomCount: 2, roomCount: 4 }),
+    activeResults: Array.from({ length: 9 }, (_, index) => ({
+      runId: "run-1", outcome: "running", completedRoomCount: 2, roomCount: 4,
+      ...(index === 6 ? { target: { kind: "room", id: "kitchen", name: null } } : {}),
+    })),
     areaOnly: null,
   });
 });

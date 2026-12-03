@@ -49,6 +49,7 @@ from .floor_plan import (
     pose_observation_age_seconds,
     pose_observation_is_current,
     pose_vector_paths,
+    resolve_current_queue_room,
     resolve_robot_map_position,
     robot_location_source,
     room_name_key,
@@ -77,6 +78,7 @@ from .models import (
     RunProgress,
 )
 from .observations import MAX_OBSERVATIONS
+from .queue_snapshot import QueueRoom, QueueSnapshot, decode_queue_snapshot
 from .slam_tiles import (
     MAX_SLAM_TILES,
     MAX_TILE_ENTRY_BYTES,
@@ -142,6 +144,8 @@ __all__ = [
     "PeerIdentity",
     "QueueAction",
     "QueueChangeError",
+    "QueueRoom",
+    "QueueSnapshot",
     "RobotActivity",
     "RobotInfo",
     "RobotOperationalState",
@@ -162,6 +166,7 @@ __all__ = [
     "decode_bot_information",
     "decode_instamatic_snap",
     "decode_mission_client_state",
+    "decode_queue_snapshot",
     "decode_slam_semantic_tile",
     "decode_slam_structure_tile",
     "decode_slam_tile",
@@ -174,6 +179,7 @@ __all__ = [
     "pose_observation_is_current",
     "pose_vector_paths",
     "receipt_from_storage",
+    "resolve_current_queue_room",
     "resolve_robot_map_position",
     "robot_location_source",
     "room_at",

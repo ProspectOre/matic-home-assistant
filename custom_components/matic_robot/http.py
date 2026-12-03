@@ -26,6 +26,7 @@ AREAS_API_URL = "/api/matic_robot/areas/{entry_id}"
 PLANS_API_URL = "/api/matic_robot/plans/{entry_id}"
 DAILY_LIMIT_API_URL = "/api/matic_robot/plans/{entry_id}/daily_limit"
 RUNS_API_URL = "/api/matic_robot/runs/{entry_id}"
+QUEUE_API_URL = "/api/matic_robot/queue/{entry_id}"
 WIFI_HEATMAP_API_URL = "/api/matic_robot/wifi_heatmap/{entry_id}"
 FLOOR_LAYERS_API_URL = "/api/matic_robot/floor_layers/{entry_id}"
 PHOTO_GALLERY_API_URL = "/api/matic_robot/photo_gallery/{entry_id}"
@@ -65,6 +66,11 @@ def areas_api_url(entry_id: str) -> str:
 def plans_api_url(entry_id: str) -> str:
     """Return the authenticated cleaning-plan workspace URL for one entry."""
     return PLANS_API_URL.format(entry_id=entry_id)
+
+
+def queue_api_url(entry_id: str) -> str:
+    """Return the authenticated URL for the current robot queue."""
+    return QUEUE_API_URL.format(entry_id=entry_id)
 
 
 def runtime_for_entry(hass: HomeAssistant, entry_id: str) -> MaticRuntimeData | None:

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const bundle = await build({
   stdin: {
-    contents: 'export { parseCatalog, parsePose } from "./frontend/map-studio-v4/backend-contracts"; export { parseHistoryCatalog } from "./frontend/map-studio-v4/history-catalog"; export { parsePlansCatalog } from "./frontend/map-studio-v4/plan-catalog"; import { areaCatalogHelpers } from "./frontend/map-studio-v4/plan-catalog"; import { parseAreasCatalog as parseAreas } from "./frontend/map-studio-v4/area-catalog"; import * as geometry from "./frontend/map-studio-v4/area-outline"; export const parseAreasCatalog = value => parseAreas(value, areaCatalogHelpers, geometry); export { HassAdapter } from "./frontend/map-studio-v4/hass-adapter";',
+    contents: 'export { parseCatalog, parsePose } from "./frontend/map-studio-v4/backend-contracts"; export { parseQueueSnapshot } from "./frontend/map-studio-v4/queue-contracts"; export { parseHistoryCatalog } from "./frontend/map-studio-v4/history-catalog"; export { parsePlansCatalog } from "./frontend/map-studio-v4/plan-catalog"; import { areaCatalogHelpers } from "./frontend/map-studio-v4/plan-catalog"; import { parseAreasCatalog as parseAreas } from "./frontend/map-studio-v4/area-catalog"; import * as geometry from "./frontend/map-studio-v4/area-outline"; export const parseAreasCatalog = value => parseAreas(value, areaCatalogHelpers, geometry); export { HassAdapter } from "./frontend/map-studio-v4/hass-adapter";',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -42,6 +42,44 @@ test("catalog, pose, history, and area parsers reject their own malformed root s
     { name: "history", code: "invalid-history-floors", expected: "invalid-history-floors" },
     { name: "areas", code: "invalid-area-list", expected: "invalid-area-list" },
   ]);
+});
+
+test("queue parser preserves settings and validates the source", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async () => {
+    const { parseQueueSnapshot } = await import("/backend-contracts.js");
+    const queue = parseQueueSnapshot({
+      entry_id: "entry-a", run_id: "run-a", source: "executor", observed_at: 100,
+      current_room_id: "room-a", rooms: [{ room_id: "room-a", name: "Kitchen", position: "current",
+        cleaning_mode: "mop", coverage_setting: "standard" }],
+    });
+    let invalid = "";
+    try {
+      parseQueueSnapshot({ entry_id: "entry-a", run_id: null, source: "guessed", observed_at: null,
+        current_room_id: null, rooms: [] });
+    } catch (error) { invalid = error.code; }
+    return { queue, invalid };
+  });
+
+  expect(result.queue).toMatchObject({ source: "executor", rooms: [{ roomId: "room-a", cleaningMode: "mop", coverageSetting: "standard" }] });
+  expect(result.invalid).toBe("invalid-queue-source");
+});
+
+test("queue room names use the native UTF-8 byte limit", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async () => {
+    const { parseQueueSnapshot } = await import("/backend-contracts.js");
+    return ["a".repeat(129), "é".repeat(128), "é".repeat(129)].map((name) => {
+      try {
+        return parseQueueSnapshot({
+          entry_id: "entry-a", run_id: "run-a", source: "robot", observed_at: 100,
+          current_room_id: "room-a", rooms: [{ room_id: "room-a", name, position: "current",
+            cleaning_mode: null, coverage_setting: null }],
+        }).rooms[0].name;
+      } catch (error) { return error.code; }
+    });
+  });
+  expect(result).toEqual(["a".repeat(129), "é".repeat(128), "invalid-queue-room-name"]);
 });
 
 test("pose heading is kept only beside a position and inside one turn", async ({ page }) => {
@@ -180,6 +218,52 @@ test("catalog ignores the retired live workspace flag; scene revision is optiona
   expect(result).toEqual({ sameRow: [true, true], sceneRevisions: [null, 8] });
 });
 
+test("catalog accepts the optional queue route from current and older servers", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async () => {
+    const { parseCatalog } = await import("/backend-contracts.js");
+    const entry = {
+      entry_id: "entry-a",
+      scene_url: "/api/matic_robot/scene",
+      history_url: "/api/matic_robot/history",
+      areas_url: "/api/matic_robot/areas",
+      plans_url: "/api/matic_robot/plans",
+      queue_url: "/api/matic_robot/queue/entry-a",
+      map_revision: 0,
+      map_floor_coherent: true,
+      map_session_verified: true,
+      map_session_key: null,
+      map_block_reason: null,
+      runner_locked: false,
+      stop_settle_pending: false,
+      plan_running: false,
+      native_reconciliation_pending: false,
+      native_session_active: null,
+      map_complete: false,
+      map_truncated: false,
+      selected_floor_ordinal: null,
+      map_floor_ordinal: null,
+      history_count: 0,
+      history_floor_count: 0,
+      map_health: "unknown",
+      stream_failures: 0,
+      bootstrap_state: "not_started",
+      bootstrap_photo_seen: false,
+      bootstrap_structure_seen: false,
+      bootstrap_failures: 0,
+    };
+    const parse = value => parseCatalog({ entries: [value] })[0];
+    const current = parse(entry);
+    const historical = { ...entry };
+    delete historical.queue_url;
+    return { current: current.queueUrl, historical: parse(historical).queueUrl };
+  });
+  expect(result).toEqual({
+    current: "/api/matic_robot/queue/entry-a",
+    historical: null,
+  });
+});
+
 // tests/test_entities.py checks each fixture's `run` against a real snapshot.
 const historyFixture = name => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8"));
 
@@ -198,7 +282,8 @@ test("Matic Map reads the run summary the history sensor publishes", async ({ pa
   }, histories);
   expect(result).toEqual([
     { lastRun: { runId: "partial-1", outcome: "partial", completedRoomCount: 1, roomCount: 3 }, smartStop: null },
-    { lastRun: { runId: "partial-1", outcome: "running", completedRoomCount: 0, roomCount: 3 }, smartStop: null },
+    { lastRun: { runId: "partial-1", outcome: "running", completedRoomCount: 0, roomCount: 3,
+      target: { kind: "room", id: "room-kitchen", name: "Kitchen" }, smartStopEnabled: false }, smartStop: null },
   ]);
 });
 

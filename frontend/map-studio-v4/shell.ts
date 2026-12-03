@@ -104,7 +104,6 @@ export class MaticMapShellV4 extends LitElement {
     _polite: { state: true },
     _alert: { state: true },
     _toast: { state: true },
-    _queueRoom: { state: true },
   };
 
   static override styles = shellStyles;
@@ -185,12 +184,12 @@ export class MaticMapShellV4 extends LitElement {
   // (made in the moving update) is set once the region is connected.
   #liveInDialog = false;
   protected _toast: WorkspaceNotice | null = null;
-  // The room the Change this clean controls act on; "" follows the robot.
-  protected _queueRoom = "";
+  #queuePanel: InstanceType<typeof import("./home-space").LiveQueuePanel> | null = null;
   // A chunk loads when the first view that needs it opens: a space's with its
   // first workflow (Home's with a shortcut or a queue too), the outline editor
   // with Draw. The shell builds the editor and hands it to the canvas, so the
   // sheet is the one place a failure of either, building included, is said.
+  readonly #floorPicker = new LazyChunk(this, () => import("./floor-switcher"));
   readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
   readonly #homeExtras = new LazyChunk(this, () => import("./home-clean-history"));
   readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
@@ -1081,33 +1080,12 @@ export class MaticMapShellV4 extends LitElement {
   #floorSwitcher(state: WorkspaceState) {
     const floors = state.resources.history.value?.floors;
     if (!floors || floors.length <= 1) return nothing;
-    const floorChoices = floors.map((floor, index) => {
-      const disabled = !floor.active && floor.snapshots.length === 0;
-      const label = floor.label || (floor.active
-        ? this.#t("v4_current_floor", "Current floor")
-        : this.#t("v4_saved_floor", "Saved floor {number}", { number: floor.ordinal ?? index + 1 }));
-      return {
-        id: floor.active ? "current" : floor.id,
-        label: disabled ? `${label} · ${this.#t("v4_floor_not_captured", "No saved map for this floor yet")}` : label,
-        disabled,
-      };
-    });
-    return html`
-      <select
-        class="ms-select"
-        slot="floor"
-        data-map-control
-        name="map-floor"
-        aria-label=${this.#t("v4_choose_floor", "Choose floor")}
-        .value=${state.selection.floorId}
-        @change=${(event: Event) => this.#intent({
-          type: "set-floor",
-          floorId: (event.currentTarget as HTMLSelectElement).value,
-        })}
-      >${floorChoices.map((floor) => html`
-        <option value=${floor.id} ?selected=${floor.id === state.selection.floorId} ?disabled=${floor.disabled}>${floor.label}</option>
-      `)}</select>
-    `;
+    this.#floorPicker.request();
+    if (this.#floorPicker.status === "failed") {
+      return html`<div slot="floor">${chunkStatus("failed", this.localize, this.#retry)}</div>`;
+    }
+    return this.#floorPicker.value?.floorSwitcher(state.selection.floorId, floors, this.#t,
+      (floorId) => this.#intent({ type: "set-floor", floorId })) ?? nothing;
   }
 
   // While the robot cleans a room, any room of the floor can be skipped, moved
@@ -1116,7 +1094,9 @@ export class MaticMapShellV4 extends LitElement {
   #queueControls(state: WorkspaceState) {
     const rooms = readyPlans(state)?.rooms ?? [];
     const plansReady = state.resources.plans.status === "ready";
-    if (state.activity !== "cleaning" || state.smartStop || (plansReady && rooms.length === 0)) {
+    const activeArea = state.smartStop?.kind === "area" || state.lastRun?.target?.kind === "area";
+    if (state.activity !== "cleaning") this.#queuePanel = null;
+    if (state.activity !== "cleaning" || (!activeArea && (state.smartStop || (plansReady && rooms.length === 0)))) {
       return nothing;
     }
     if (!state.optionalUiReady) {
@@ -1124,18 +1104,18 @@ export class MaticMapShellV4 extends LitElement {
         ? this.#queueLoading() : nothing;
     }
     if (!state.map.available && state.resources.plans.status !== "error") return this.#queueHeld();
-    const render = this.#home.value?.queueControls;
-    if (render) {
+    const home = this.#home.value;
+    if (home) {
       if (plansReady && state.queueControllerStatus !== "ready") {
         if (state.queueControllerStatus === "error") return this.#queueLoading(chunkStatus("failed", this.localize, this.#retry));
         if (state.queueControllerStatus === "loading") return this.#queueLoading();
         return this.#queueHeld();
       }
-      return render({ state, roomId: this._queueRoom,
-        ...(this.localize === undefined ? {} : { localize: this.localize }),
-        ...(this.dates === undefined ? {} : { dates: this.dates }),
-        setRoom: (roomId) => { this._queueRoom = roomId; }, currentState: () => this.state,
-        dispatch: (action) => this.#dispatchAction(action), retry: this.#retry });
+      this.#queuePanel ??= new home.LiveQueuePanel(() => this.requestUpdate());
+      return this.#queuePanel.render({
+        state, localize: this.localize, dates: this.dates, currentState: () => this.state,
+        dispatch: (action) => this.#dispatchAction(action), retry: this.#retry,
+      });
     }
     if (this.#home.status === "failed") {
       return chunkStatus(this.#home.status, this.localize, this.#retry);

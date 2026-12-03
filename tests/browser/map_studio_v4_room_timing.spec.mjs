@@ -272,6 +272,73 @@ test("Smart Stop projection is bound to the active run and its phase", async ({ 
   });
 });
 
+for (const smartStopEnabled of [false, true]) {
+  test(`an active custom area stops according to stored policy and readback (${smartStopEnabled ? "on" : "off"})`, async ({ page }) => {
+    await page.clock.install();
+    const activeHistory = structuredClone(history);
+    Object.assign(activeHistory.run, {
+      target: { kind: "area", id: "entry-rug", name: "Entry rug" },
+      smart_stop_enabled: smartStopEnabled,
+    });
+    const fixture = await installPanelFixture(page, { initialRobotStates: {
+      "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry", battery_level: 70 } },
+      "sensor.synthetic_current_room": currentRoom("Entry rug"),
+      "sensor.synthetic_history": { state: "ready", attributes: activeHistory },
+    } });
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    const panel = page.locator(fixture.panelTag);
+    const shell = panel.locator("matic-map-shell-v4");
+    await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().coherence)).toBe("current");
+    const stop = smartStopEnabled
+      ? shell.getByRole("button", { name: "Finish after this area", exact: true })
+      : shell.getByRole("button", { name: "Stop cleaning", exact: true });
+    await expect(stop).toBeEnabled();
+    await expect(shell.locator(".now-copy")).not.toContainText("%");
+    await stop.click();
+    const calls = await page.evaluate(() => window.__panelFixture.serviceCalls);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      domain: "matic_robot",
+      service: "stop_intelligent_cleaning",
+      data: { include_unmanaged: true },
+    });
+
+    if (smartStopEnabled) {
+      await panel.evaluate((element) => {
+        const states = structuredClone(element.hass.states);
+        states["sensor.synthetic_history"].attributes.run.smart_stop_phase = "finishing_area";
+        element.hass = { ...element.hass, states };
+      });
+      await expect(shell.locator(".now-copy")).toContainText("Finishing Entry rug, then returning to the dock.");
+      await expect(shell.locator(".now-copy")).not.toContainText("%");
+      await panel.evaluate((element) => {
+        const states = structuredClone(element.hass.states);
+        states["vacuum.synthetic"].state = "returning";
+        Object.assign(states["sensor.synthetic_history"].attributes.run, {
+          smart_stop_phase: "returning_to_dock",
+          target: null,
+        });
+        element.hass = { ...element.hass, states };
+      });
+      await expect(shell.locator(".now-copy")).toContainText("Smart Stop is returning to the dock.");
+    }
+
+    await panel.evaluate((element) => {
+      const states = structuredClone(element.hass.states);
+      states["vacuum.synthetic"].state = "docked";
+      Object.assign(states["sensor.synthetic_history"].attributes.run, {
+        outcome: "stopped_docked",
+        smart_stop_phase: null,
+        target: null,
+      });
+      element.hass = { ...element.hass, states };
+    });
+    await page.clock.runFor(15_000);
+    await expect(shell.locator(".now-copy")).toContainText("Last run did not finish");
+    await expect(shell.locator(".now-copy")).not.toContainText("Finishing Entry rug");
+  });
+}
+
 test("Smart Stop shows paused and return phases without hiding connection problems", async ({ page }) => {
   const activeHistory = structuredClone(history);
   Object.assign(activeHistory.run, { target: { ...activeHistory.run.target, name: "Master Bedroom" }, smart_stop_phase: "finishing_room" });
