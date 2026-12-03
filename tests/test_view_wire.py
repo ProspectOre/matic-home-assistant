@@ -274,8 +274,12 @@ def _plans_with_smart_stop_entry_contract() -> dict[str, Any]:
                 for entry in preview["entries"]
             ]
             preview_tokens = {
-                "weekday": "9084bb04644404296210d18f2d8c6a5440d69a0e2679e84da636f2eac761425c",
-                "rooms_only": "e941ee26a56245af58bee73de20ee7232777a75ed816d0cd972c2908acaa89af",
+                "weekday": (
+                    "9084bb04644404296210d18f2d8c6a5440d69a0e2679e84da636f2eac761425c"
+                ),
+                "rooms_only": (
+                    "e941ee26a56245af58bee73de20ee7232777a75ed816d0cd972c2908acaa89af"
+                ),
             }
             if plan["id"] in preview_tokens:
                 preview["preview_token"] = preview_tokens[plan["id"]]
