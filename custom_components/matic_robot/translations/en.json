@@ -805,6 +805,8 @@
     "v4_queue_active_area_unknown": "Cleaning a custom area",
     "v4_queue_heading": "Change this clean",
     "v4_queue_add_room": "Add room",
+    "v4_queue_choose_setting": "Choose a setting",
+    "v4_queue_keep_setting": "Keep current setting",
     "v4_queue_cleaning_mode": "Cleaning mode",
     "v4_queue_coverage": "Coverage",
     "v4_queue_current": "Cleaning now",
