@@ -93,7 +93,7 @@ for (const [name, service] of [["Clean", "clean_room_sequence"], ["Go to room", 
     if (service === "clean_room_sequence") {
       const rooms = [{ room: "room-a", cleaning_mode: "mop", coverage_setting: "quick" }];
       expect(previews).toHaveLength(1);
-      expect(previews[0].rooms).toEqual(rooms);
+      expect(previews[0].entries).toEqual(rooms.map((room) => ({ ...room, smart_stop: false, smart_stop_threshold: 50 })));
       expect(data).toMatchObject({ rooms, use_room_schedule: true });
     } else {
       expect(data.room).toBe("room-a");

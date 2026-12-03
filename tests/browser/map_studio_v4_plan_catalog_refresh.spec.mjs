@@ -57,9 +57,11 @@ for (const boundary of ["service", "catalog"]) {
         const initial = createGalleryState("ready");
         const store = new WorkspaceStore({ ...initial, workflow: "plan", planDraft: { ...initial.planDraft, dirty: true } });
         let finish;
+        let start;
         const pending = new Promise((resolve) => { finish = resolve; });
+        const started = new Promise((resolve) => { start = resolve; });
         let reading = false;
-        const effects = new EffectController(store, { service: async () => { if (boundary === "service") await pending; }, dispose() {} });
+        const effects = new EffectController(store, { service: async () => { if (boundary === "service") { start(); await pending; } }, dispose() {} });
         effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92,
           robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test",
           entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
@@ -69,6 +71,8 @@ for (const boundary of ["service", "catalog"]) {
           if (boundary === "catalog") {
             for (let i = 0; i < 20 && !reading; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
             if (!reading) throw new Error("Save did not reach catalog refresh");
+          } else {
+            await started;
           }
           store.dispatch({ type: "discard-draft" });
           store.dispatch({ type: "open-workflow", workflow: destination === "other-editor" ? "plan" : destination });
@@ -94,14 +98,17 @@ test("late plan deletion clears the deleted identity without replacing another w
       const initial = createGalleryState("ready");
       const store = new WorkspaceStore({ ...initial, workflow: "plan" });
       let finish;
+      let start;
       const pending = new Promise((resolve) => { finish = resolve; });
-      const effects = new EffectController(store, { service: async () => pending, dispose() {} });
+      const started = new Promise((resolve) => { start = resolve; });
+      const effects = new EffectController(store, { service: async () => { start(); return pending; }, dispose() {} });
       effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92,
         robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test",
         entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
       effects.loadPlans = async () => {};
       try {
         const deleting = effects.deletePlan();
+        await started;
         store.dispatch({ type: "open-workflow", workflow: destination.endsWith("editor") ? "plan" : destination });
         if (destination === "other-editor") store.replace({ ...store.value, selection: { ...store.value.selection, planId: "second" }, planDraft: { ...initial.planDraft, id: "second", name: "Keep later edits", dirty: true } });
         finish();

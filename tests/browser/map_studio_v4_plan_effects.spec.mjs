@@ -280,8 +280,8 @@ test.describe("plan effects", () => {
       const catalog = structuredClone(store.value.resources.plans.value);
       const plan = catalog.plans[0];
       const [first, second, third] = plan.rooms.map((room) => room.roomId);
-      const area = (id) => ({ kind: "area", area_id: id, cleaning_mode: "mop", coverage_setting: "quick" });
-      plan.entries = [area("rug"), { kind: "room", room_id: first }, { kind: "room", room_id: second }, area("mat"), { kind: "room", room_id: third }];
+      const area = (id) => ({ kind: "area", areaId: id, name: id, cleaningMode: "mop", coverageSetting: "quick", smartStop: false });
+      plan.entries = [area("rug"), { kind: "room", roomId: first }, { kind: "room", roomId: second }, area("mat"), { kind: "room", roomId: third }];
       run.plans = async () => structuredClone(catalog);
       run.service = () => {};
       const steps = (data) => data.rooms.map((item) => item.area ?? item.room);
@@ -309,7 +309,7 @@ test.describe("plan effects", () => {
     });
     const [first, second, third] = result.ids;
     expect(result.switched).toEqual(["rug", first, second, "mat", third]);
-    expect(result.rug).toEqual({ area: "rug", cleaning_mode: "mop", coverage_setting: "quick" });
+    expect(result.rug).toEqual({ area: "rug", cleaning_mode: "mop", coverage_setting: "quick", smart_stop: false });
     expect(result.edited).toEqual(["rug", second, third, "mat"]);
     expect(result.areasOnly).toEqual(["rug"]);
     expect(result.saveEnabled).toBe(true);
@@ -424,14 +424,16 @@ test.describe("plan effects", () => {
             throw new Error("Queue controller did not settle before plan switch assertion");
           }
         }
-        const before = run.store.value;
+        const snapshot = ({ workflow, planView, selection, planDraft, command, notice }) =>
+          ({ workflow, planView, selection, planDraft, command, notice });
+        const before = snapshot(run.store.value);
         await run.effects.setPlanEnabled(false);
-        outcome[name] = { unchanged: run.store.value === before, calls: run.calls.length, reloads: run.reloads };
+        outcome[name] = { unchanged: JSON.stringify(snapshot(run.store.value)) === JSON.stringify(before), calls: run.calls.length, reloads: run.reloads };
         run.effects.dispose();
       }
       return outcome;
     });
-    for (const value of Object.values(result)) expect(value).toEqual({ unchanged: true, calls: 0, reloads: 0 });
+    for (const [name, value] of Object.entries(result)) expect(value, name).toEqual({ unchanged: true, calls: 0, reloads: 0 });
     expect(Object.keys(result)).toHaveLength(7);
   });
 

@@ -102,7 +102,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans,
         value: { ...state.resources.plans.value, plans: [], selectedPlan: null } } } });
     });
-    await expect(gallery.getByText("Save a plan to repeat a set of rooms.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Save a plan to repeat rooms or custom areas.", { exact: true })).toBeVisible();
     // The card stands alone: no "Tap a plan" description above it.
     await expect(gallery.getByText("Tap a plan to see its next run.")).toHaveCount(0);
     await expect(gallery.locator("[data-plan-row]")).toHaveCount(0);
@@ -237,31 +237,36 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true })).toBeDisabled();
   });
 
-  test("a paused plan with custom areas lists them in their places, in the picker and in Edit", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "plan-run-paused" });
+  test("a paused plan keeps its missing custom area visible until it is removed", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-edit-areas" });
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       const catalog = state.resources.plans.value;
-      const plans = catalog.plans.map((plan) => plan.id !== state.planDraft.id ? plan : { ...plan, entries: [
-        { kind: "room", room_id: plan.rooms[0].roomId },
-        { kind: "area", area_id: "rug", name: "Rug", cleaning_mode: "mop", coverage_setting: "quick" },
-        ...plan.rooms.slice(1).map((room) => ({ kind: "room", room_id: room.roomId })),
-        { kind: "area", area_id: "gone", cleaning_mode: "unknown", coverage_setting: "quick" },
-      ] });
-      // The draft is read from the plan as the plans list sends it.
-      const planDraft = window.__galleryModule.draftForPlan(plans.find((plan) => plan.id === state.planDraft.id));
-      element.replaceWorkspaceState({ ...state, planDraft, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...catalog, plans } } } });
+      const plan = catalog.plans.find((candidate) => candidate.id === state.planDraft.id);
+      const saved = { ...plan, enabled: false, entries: [
+        { kind: "room", roomId: plan.rooms[0].roomId },
+        { kind: "area", areaId: "entryway", name: "Entryway", cleaningMode: "mop", coverageSetting: "quick", smartStop: false },
+        ...plan.rooms.slice(1).map((room) => ({ kind: "room", roomId: room.roomId })),
+        { kind: "area", areaId: "gone", name: "Unknown area", cleaningMode: "vacuum", coverageSetting: "standard", smartStop: false },
+      ] };
+      const plans = catalog.plans.map((candidate) => candidate.id === saved.id ? saved : candidate);
+      const planDraft = window.__galleryModule.draftForPlan(saved);
+      element.replaceWorkspaceState({ ...state, planView: "run", planDraft, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...catalog, plans } } } });
     });
-    await expect(gallery.getByText("3 rooms · 1 custom area", { exact: true })).toBeVisible();
-    // An area Map Studio can't read is left out rather than shown wrong.
-    await expect(runList(gallery).getByRole("listitem")).toHaveText(["Kitchen Vacuum · Optimal", "Rug Mop", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
+    await expect(gallery.getByText("3 rooms · 2 custom areas", { exact: true })).toBeVisible();
+    await expect(runList(gallery).getByRole("listitem")).toHaveText([
+      "Kitchen Vacuum · Optimal", "Entryway Mop", "Living room Vacuum · Optimal", "Office Vacuum · Optimal",
+      "Unknown area Vacuum · Optimal",
+    ]);
     await gallery.getByRole("button", { name: /^Edit / }).click();
-    // Edit lists the area in its place among the rooms, and leaves out the one it can't read.
-    await expect(gallery.getByRole("list", { name: "Rooms and custom areas", exact: true }).getByRole("button", { name: /^Settings for / }))
-      .toHaveText([/^\s*Kitchen/u, /^\s*Rug/u, /^\s*Living room/u, /^\s*Office/u]);
+    // Edit keeps the saved sequence and lets the user remove a missing area.
+    await gallery.locator('[data-plan-edit-group="rooms"] summary').click();
+    const settings = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true }).getByRole("button", { name: /^Settings for / });
+    await expect(settings).toContainText(["Kitchen", "Entryway", "Living room", "Office", "Unknown area"]);
+    await expect(settings.last()).toContainText("Not found · Remove it from this plan");
     await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
     await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
-    await expect(gallery.getByRole("button", { name: /^Daily clean/ })).toContainText("3 rooms · 1 custom area · ");
+    await expect(gallery.getByRole("button", { name: /^Daily clean/ })).toContainText("3 rooms · 2 custom areas · ");
   });
 
   test("a room that blocks the run says Needs attention, and Review opens it in Edit", async ({ page }) => {

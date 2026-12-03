@@ -386,23 +386,16 @@ test("@safety page suspension aborts saved-plan preflight and preserves its draf
   await panel.evaluate((element) => {
     const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
     shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
-      detail: { type: "open-workflow", workflow: "plan" }, bubbles: true, composed: true,
+      detail: { type: "select-plan", planId: "daily" }, bubbles: true, composed: true,
     }));
   });
   await expect.poll(() => panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return state.workflow === "plan" && state.resources.plans.status === "ready";
   })).toBe(true);
-  await panel.evaluate((element) => {
-    const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
-    shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
-      detail: { type: "patch-plan-draft", patch: { name: "Unsaved daily draft" } },
-      bubbles: true, composed: true,
-    }));
-  });
   const beforePreflight = await panel.evaluate((element) => element.getWorkspaceSnapshot());
-  expect(beforePreflight.planDraft.dirty).toBe(true);
-  expect(beforePreflight.planDraft.name).toBe("Unsaved daily draft");
+  expect(beforePreflight.planDraft.id).toBe("daily");
+  expect(beforePreflight.planDraft.dirty).toBe(false);
   await page.evaluate(() => { window.__planLifecycleProbe.armed = true; });
   await panel.evaluate((element) => {
     element.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(new CustomEvent("matic-workspace-action", {
@@ -420,8 +413,9 @@ test("@safety page suspension aborts saved-plan preflight and preserves its draf
   expect(await page.evaluate(() => window.__planLifecycleProbe.pending.aborted)).toBe(true);
   const suspended = await panel.evaluate((element) => element.getWorkspaceSnapshot());
   expect(suspended.command).toBe("idle");
-  expect(suspended.planDraft.dirty).toBe(true);
-  expect(suspended.planDraft.name).toBe("Unsaved daily draft");
+  expect(suspended.planDraft.dirty).toBe(false);
+  expect(suspended.planDraft.id).toBe("daily");
+  expect(suspended.planDraft.name).toBe("Daily clean");
 
   // Deliver a valid but stale preflight result after suspension. The aborted
   // generation must not turn it into a robot service call.
@@ -453,7 +447,8 @@ test("@safety page suspension aborts saved-plan preflight and preserves its draf
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().command)).toBe("idle");
   const afterLateRead = await panel.evaluate((element) => element.getWorkspaceSnapshot());
   expect(afterLateRead.generation).toBe(suspended.generation);
-  expect(afterLateRead.planDraft.dirty).toBe(true);
-  expect(afterLateRead.planDraft.name).toBe("Unsaved daily draft");
+  expect(afterLateRead.planDraft.dirty).toBe(false);
+  expect(afterLateRead.planDraft.id).toBe("daily");
+  expect(afterLateRead.planDraft.name).toBe("Daily clean");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

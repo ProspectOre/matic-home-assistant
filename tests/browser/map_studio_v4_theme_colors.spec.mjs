@@ -217,7 +217,9 @@ test.describe("Map Studio resolved theme colours", () => {
     await expect.poll(() => enabled.evaluate((element) => getComputedStyle(element, "::before").backgroundColor), "checked switch").toBe(indicator);
     await gallery.evaluate((element) => element.setScenario("plan-new"));
     await settleWorkspace(gallery);
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     await expect.poll(() => style(gallery.getByRole("checkbox", { name: /^Include / }).first(), "accentColor"), "plan room").toBe(indicator);
+    await gallery.locator('[data-plan-edit-group="cleaning-order"] > summary').click();
     const saved = gallery.getByRole("radiogroup", { name: "Cleaning order" }).locator('[aria-checked="true"]');
     // A checked segment is the raised card on the sunken track, not an outlined button.
     await expect.poll(() => style(saved, "boxShadow"), "checked order").not.toBe("none");

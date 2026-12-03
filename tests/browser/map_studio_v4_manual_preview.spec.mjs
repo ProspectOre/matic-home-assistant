@@ -726,12 +726,18 @@ test("@safety a saved-plan preview without an authoritative token cannot start",
       const { previewToken, ...nextRunPreview } = plan.nextRunPreview;
       return { ...plan, nextRunPreview };
     }) };
+    const selectedPlan = plans.plans.find((plan) => plan.id === plans.selectedPlan);
     const initial = { ...base, workflow: "plan", resources: {
       ...base.resources, plans: { status: "ready", value: plans, problem: null },
-    } };
+    }, selection: { ...base.selection, planId: selectedPlan.id },
+      planView: "run", planDraft: { ...base.planDraft, id: selectedPlan.id,
+        name: selectedPlan.name, enabled: selectedPlan.enabled, rooms: selectedPlan.rooms, dirty: false } };
     const store = new WorkspaceStore(initial);
     let calls = 0;
     const effects = new EffectController(store, { service: async () => { calls += 1; }, dispose() {} });
+    effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92,
+      robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test",
+      entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
     try {
       await effects.executeAction("run-plan");
       return { calls, notice: store.value.notice?.key };

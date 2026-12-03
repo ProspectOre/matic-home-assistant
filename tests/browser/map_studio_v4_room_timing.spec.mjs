@@ -394,7 +394,9 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       const estimate = shell.locator(".now-detail", { hasText: "Estimated room progress" });
       await expect(estimate).toContainText("Estimated room progress: 35% (based on time)");
       expect(await estimate.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-      const stop = shell.getByRole("button", { name: "Stop cleaning", exact: true });
+      // This synthetic run has Smart Stop enabled and a current-room match,
+      // so the immediate override is labelled by its room-finish policy.
+      const stop = shell.getByRole("button", { name: "Finish after this room", exact: true });
       await expect(stop).toBeVisible();
       const box = await stop.boundingBox();
       expect(box.y).toBeGreaterThanOrEqual(0);

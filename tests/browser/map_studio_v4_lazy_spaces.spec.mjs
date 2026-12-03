@@ -362,6 +362,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         detail: { type: "set-plan-view", view: "edit" }, bubbles: true, composed: true,
       }));
     }, fixture.panelTag);
+    await panel.locator('[data-plan-edit-group="rooms"] summary').click();
     await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().uncheck();
     const save = panel.getByRole("button", { name: "Save", exact: true });
     await save.click();

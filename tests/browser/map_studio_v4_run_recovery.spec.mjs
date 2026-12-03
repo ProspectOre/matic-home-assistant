@@ -379,43 +379,44 @@ test.describe("Map Studio v0.4 foundation", () => {
     await loadEffectHarness(page);
     const result = await page.evaluate(async () => {
       const { EffectController, WorkspaceStore, createGalleryState, withGalleryRoomPreview } = await import("/plan-recovery-test.js");
-      const base = createGalleryState("ready");
-      const initial = withGalleryRoomPreview({ ...base, workflow: "rooms", selection: {
-        ...base.selection, roomIds: ["room-a"],
-        roomSettings: [{ roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "quick" }],
-      } });
-      const store = new WorkspaceStore(initial);
-      const calls = [];
-      const effects = new EffectController(store, {
-        catalog: async () => new Promise(() => {}),
-        history: async () => initial.resources.history.value,
-        scene: async () => { throw new DOMException("Aborted", "AbortError"); },
-        pose: async () => { throw new DOMException("Aborted", "AbortError"); },
-        plans: async () => initial.resources.plans.value,
-        previewRoomSequence: async (_entityId, rooms) => ({
-          entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
-          rooms: rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
-            cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] })),
-          blocker: null,
-        }),
-        service: async (...args) => { calls.push(args); },
-        dispose() {},
-      });
-      effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
-      try {
-        for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));
-        await effects.executeAction("clean-rooms");
-        store.replace({ ...store.value, selection: { ...store.value.selection, useRoomSchedule: false } });
-        for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));
-        await effects.executeAction("clean-rooms");
-        return calls;
-      } finally { effects.dispose(); }
+      const run = async (useRoomSchedule) => {
+        const base = createGalleryState("ready");
+        const initial = withGalleryRoomPreview({ ...base, workflow: "rooms", selection: {
+          ...base.selection, roomIds: ["room-a"], useRoomSchedule,
+          roomSettings: [{ roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "quick" }],
+        } });
+        const store = new WorkspaceStore(initial);
+        const calls = [];
+        const effects = new EffectController(store, {
+          catalog: async () => new Promise(() => {}),
+          history: async () => initial.resources.history.value,
+          scene: async () => { throw new DOMException("Aborted", "AbortError"); },
+          pose: async () => { throw new DOMException("Aborted", "AbortError"); },
+          plans: async () => initial.resources.plans.value,
+          previewRoomSequence: async (_entityId, rooms) => {
+            const previewRooms = rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
+              cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] }));
+            return {
+              entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
+              rooms: previewRooms, entries: previewRooms, blocker: null,
+            };
+          },
+          service: async (...args) => { calls.push(args); },
+          dispose() {},
+        });
+        effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+        try {
+          await effects.executeAction("clean-rooms");
+          return calls;
+        } finally { effects.dispose(); }
+      };
+      return [...await run(true), ...await run(false)];
     });
     expect(result).toHaveLength(2);
     for (const [domain, service, data] of result) {
       expect(domain).toBe("matic_robot");
       expect(service).toBe("clean_room_sequence");
-      expect(data.rooms).toEqual([{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick" }]);
+      expect(data.entries).toEqual([{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick", smart_stop: false, smart_stop_threshold: 50 }]);
       expect(data.use_room_schedule).toBe(true);
     }
     expect(result[0][2].override_room_schedule).toBe(false);

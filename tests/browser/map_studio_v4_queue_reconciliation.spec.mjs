@@ -200,6 +200,7 @@ test("a battery-only refresh leaves a retained queue action valid", async ({ pag
     h.effects.sync(h.projection);
     const revision = h.store.value.queueScopeRevision;
     const sent = h.effects.executeAction(action);
+    await sent;
     const output = { battery: h.store.value.batteryPercent, sameRevision: revision === action.scope.revision, calls: h.calls.length };
     h.effects.dispose();
     return output;
