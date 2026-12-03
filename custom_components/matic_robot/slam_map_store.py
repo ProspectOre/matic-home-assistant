@@ -102,6 +102,7 @@ class SlamMapStore:
             STORAGE_VERSION,
             f"{DOMAIN}.slam_map.{entry_id}",
             private=True,
+            atomic_writes=True,
             serialize_in_event_loop=False,
         )
         self._mission_token: str | None = None
