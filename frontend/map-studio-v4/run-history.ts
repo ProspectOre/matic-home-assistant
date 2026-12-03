@@ -1,4 +1,5 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import type { Translate } from "./plan-copy";
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { controls } from "./controls";
 import { base, tokens } from "./tokens";
@@ -11,7 +12,7 @@ import { setPhotoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
 import { runPhotoInterval, type RunHistory, type RunItem, type RunItemResult, type RunRecord } from "./run-history-data";
-import { runOutcomeLabel } from "./last-clean";
+import { runOutcomeLabel, smartStopTargetName } from "./last-clean";
 
 const RUN_HISTORY_TAG = "matic-run-history-v4";
 
@@ -242,8 +243,13 @@ class MaticRunHistoryV4 extends LitElement {
     });
   }
 
-  #outcome(run: RunRecord): string {
-    return runOutcomeLabel(run, (key, fallback) => this.#t(key, fallback));
+  #outcome(run: RunRecord): string | TemplateResult {
+    const t: Translate = (key, fallback, values) => this.#t(key, fallback, values);
+    if (run.ending !== "smart_stop" || !run.smartStopTarget) return runOutcomeLabel(run, t);
+    const marker = "\uE000";
+    const phrase = runOutcomeLabel(run, t, marker);
+    const position = phrase.indexOf(marker);
+    return position < 0 ? phrase : html`${phrase.slice(0, position)}<bdi>${smartStopTargetName(run.smartStopTarget, t)}</bdi>${phrase.slice(position + marker.length)}`;
   }
 
   // One next step, only where the record supports it.
