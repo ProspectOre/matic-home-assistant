@@ -68,14 +68,15 @@ def test_unmatched_speech_and_focus_are_counted_without_private_text(probe):
 
 def test_allowlisted_speech_still_has_the_original_evidence_provenance(probe):
     plugin, focus, _, root = probe
+    focus.name = "View"
     plugin.event_gainFocus(focus, lambda: None)
-    plugin._on_speech_queued(["Map options"], None)
+    plugin._on_speech_queued(["View"], None)
     events = [
         json.loads(line) for line in (root / "events.jsonl").read_text().splitlines()
     ]
     assert [event["kind"] for event in events] == ["loaded", "focus", "speech"]
-    assert events[-1]["segments"] == ["Map options"]
-    assert events[-1]["focusName"] == "Map options"
+    assert events[-1]["segments"] == ["View"]
+    assert events[-1]["focusName"] == "View"
     assert events[-1]["module"] == "msedge"
     assert events[-1]["pid"] == events[0]["pid"]
     assert events[-1]["sourceHash"] == events[0]["sourceHash"]

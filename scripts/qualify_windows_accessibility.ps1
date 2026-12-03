@@ -275,7 +275,7 @@ finally {
         }
     }
     try {
-        Set-HighContrastState $originalHighContrastState.Flags $originalHighContrastState.Scheme
+        Set-HighContrastState $originalHighContrastState.Flags $null
         $restoredHighContrastState = Get-HighContrastState
         $result.highContrastFlagsRestored = ($restoredHighContrastState.Flags -eq $originalHighContrastState.Flags)
         $result.highContrastSchemeRestored = [string]::Equals(
