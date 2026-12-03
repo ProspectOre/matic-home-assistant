@@ -3,39 +3,45 @@ import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 // Follow the robot keeps the live robot centred until the user moves the map.
 
-const clickInShadow = (panel, selector) => panel.evaluate((element, target) => {
-  const scan = (root) => {
-    const match = root.querySelector(target);
-    if (match) return match;
-    for (const child of root.querySelectorAll("*")) {
-      const found = child.shadowRoot && scan(child.shadowRoot);
-      if (found) return found;
-    }
-    return null;
-  };
-  scan(element.shadowRoot).click();
-}, selector);
-
 const openFollowing = async (page) => {
   const { panelTag } = await installPanelFixture(page);
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(panelTag);
   const following = () => panel.evaluate((element) => element.getWorkspaceSnapshot().followMode === "follow");
-  // Following needs the robot's position, which arrives once the workspace subscription opens.
+  const followButton = panel.locator("matic-map-canvas-v4 [data-follow-map]");
+  // The on-map button appears only while the robot's verified pose is moving.
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.exactPose)).toBe(true);
+  await expect(followButton).toHaveCount(0);
   expect(await following()).toBe(false);
-
-  await clickInShadow(panel, "[aria-controls=map-options]");
-  await clickInShadow(panel, "[data-follow-robot]");
+  // A moving robot keeps sending samples while the user reaches for Follow.
+  const motion = await page.evaluateHandle(() => {
+    const fixture = window.__panelFixture;
+    const pose = document.querySelector(fixture.panelTag).getWorkspaceSnapshot().resources.pose.value;
+    const [x, y] = pose.position;
+    let observed = Math.floor(Date.now() / 1000) + 5;
+    let step = 0;
+    const move = () => {
+      const offset = ++step % 2 ? 0.1 : 0.2;
+      fixture.pushPose([x + offset, y], { observed_at: observed++, heading: pose.heading });
+    };
+    move();
+    move();
+    return setInterval(move, 1000);
+  });
+  try {
+    await followButton.click();
+  } finally {
+    await motion.evaluate((timer) => clearInterval(timer));
+    await motion.dispose();
+  }
   await expect.poll(following).toBe(true);
-  await page.keyboard.press("Escape");
 
   const map = panel.locator("matic-map-shell-v4").locator(".map-root");
   const bounds = await map.boundingBox();
   return { following, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 };
 
-test("Map options turns following on and a drag turns it off", async ({ page }) => {
+test("Map details turns following on and a drag turns it off", async ({ page }) => {
   const { following, x, y } = await openFollowing(page);
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -60,7 +66,9 @@ test("the wheel and the arrow keys turn following off too", async ({ page }) => 
 
 test("Fit map turns following off", async ({ page }) => {
   const { following } = await openFollowing(page);
-  await page.locator("matic-map-canvas-v4").getByRole("button", { name: "Fit the whole map on screen" }).click();
+  const canvas = page.locator("matic-map-canvas-v4");
+  await canvas.getByRole("button", { name: "View", exact: true }).click();
+  await canvas.getByRole("button", { name: "Fit map", exact: true }).click();
   await expect.poll(following).toBe(false);
 });
 

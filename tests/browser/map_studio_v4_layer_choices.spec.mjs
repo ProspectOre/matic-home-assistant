@@ -30,64 +30,81 @@ const shown = (panel) => panel.evaluate((element) => {
   const { trail, wifiSignal, floorTypes } = element.getWorkspaceSnapshot();
   return { trail: trail?.id ?? null, wifi: wifiSignal?.status ?? null, floorTypes: floorTypes?.status ?? null };
 });
-const quick = (panel, layer) => panel.locator(`[data-quick-layer=${layer}]`);
+const quick = (panel, layer) => panel.locator(`[data-layer-control=${layer}]`);
+const openLayers = async (panel) => {
+  const menu = panel.locator(".map-control-panel[aria-label='Layers']");
+  if (!(await menu.isVisible().catch(() => false))) await panel.getByRole("button", { name: "Layers", exact: true }).click();
+};
 const keyRows = (panel) => panel.locator(".map-key li").allInnerTexts();
 const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null")?.layers ?? null, PREFERENCES);
 
-test("each layer is one tap away, stays in step with Map options and comes back after a reload", async ({ page }) => {
+test("each layer is available in Layers and comes back after a reload", async ({ page }) => {
   let panel = await mount(page);
+  await openLayers(panel);
   await expect(quick(panel, "wifi")).toHaveAttribute("aria-pressed", "false");
-  await expect(quick(panel, "floor-types")).toHaveAccessibleName("Carpet and vents");
+  await expect(quick(panel, "floor-types")).toContainText("Carpet and vents");
   expect(await saved(page) ?? {}).toEqual({});
 
   await quick(panel, "floor-types").click();
   await quick(panel, "wifi").click();
   await expect.poll(() => shown(panel)).toEqual({ trail: null, wifi: "ready", floorTypes: "ready" });
   await expect(quick(panel, "floor-types")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent"]);
-  await panel.getByRole("button", { name: "Map options" }).click();
-  await expect(panel.locator("[data-wifi-signal]")).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
-  await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": { trail: false, wifi: true, floorTypes: true } });
+  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent", "Room names"]);
+  await expect(quick(panel, "wifi")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": { trail: false, wifi: true, floorTypes: true, zones: true, labels: true } });
 
   // Home Assistant mounts the panel afresh on every page load.
   panel = await mount(page);
   await expect.poll(() => shown(panel)).toEqual({ trail: null, wifi: "ready", floorTypes: "ready" });
+  await openLayers(panel);
   await expect(quick(panel, "wifi")).toHaveAttribute("aria-pressed", "true");
   await quick(panel, "wifi").click();
-  await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": { trail: false, wifi: false, floorTypes: true } });
+  await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": { trail: false, wifi: false, floorTypes: true, zones: true, labels: true } });
 });
 
 test("the live trail is saved too, and the key names it", async ({ page }) => {
   let panel = await mount(page);
+  await openLayers(panel);
   await quick(panel, "trail").click();
   await expect.poll(() => shown(panel)).toMatchObject({ trail: "live" });
-  await expect.poll(() => keyRows(panel)).toEqual(["Robot trail, earlier to later", "Direction of travel"]);
-  await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": { trail: true, wifi: false, floorTypes: false } });
+  await expect.poll(() => keyRows(panel)).toEqual(["Room names", "Robot trail, earlier to later", "Direction of travel"]);
+  await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": { trail: true, wifi: false, floorTypes: false, zones: true, labels: true } });
 
   panel = await mount(page);
   await expect.poll(() => shown(panel)).toEqual({ trail: "live", wifi: null, floorTypes: null });
+  await openLayers(panel);
   await expect(quick(panel, "trail")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the key tells a no-go zone from a robot zone of unknown purpose", async ({ page }) => {
   const panel = await mount(page, { initialAreasCatalog: AREAS });
-  await expect.poll(() => keyRows(panel)).toEqual(["No-go zone", "Robot zone, purpose unknown"]);
+  await expect.poll(() => keyRows(panel)).toEqual(["No-go zone", "Zone set in the Matic app", "Room names"]);
   await page.screenshot({ path: test.info().outputPath("map-key.png") });
 });
 
 test("the layer toggles and key fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const panel = await mount(page, { initialAreasCatalog: AREAS });
+  await openLayers(panel);
+  const sheet = panel.locator(".map-control-panel[aria-label='Layers']");
+  const row = quick(panel, "floor-types");
+  await expect(row).toBeVisible();
+  expect((await row.boundingBox()).width).toBeGreaterThan((await sheet.boundingBox()).width * 0.8);
   await quick(panel, "floor-types").click();
-  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent", "No-go zone", "Robot zone, purpose unknown"]);
+  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent", "No-go zone", "Zone set in the Matic app", "Room names"]);
   for (const target of [panel.locator(".map-tools"), panel.locator(".map-key")]) {
     const box = await target.boundingBox();
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844).toBe(true);
   }
   await page.screenshot({ path: test.info().outputPath("layers-mobile.png") });
-  // Help opens below the toggles stacked under Fit map.
-  await panel.getByRole("button", { name: "How to move the map", exact: true }).click();
+  // Help lives in View with Fit.
+  await panel.getByRole("button", { name: "View", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Layers", exact: true })).toHaveAttribute("aria-expanded", "false");
+  const view = panel.locator(".map-control-panel[aria-label='Map view']");
+  const helpAction = view.getByRole("button", { name: "Map controls", exact: true });
+  await expect(helpAction).toBeVisible();
+  expect((await helpAction.boundingBox()).width).toBeGreaterThan((await view.boundingBox()).width * 0.8);
+  await helpAction.click();
   const help = await panel.getByRole("dialog", { name: "How to move the map", exact: true }).boundingBox();
   const tools = await panel.locator(".map-tools").boundingBox();
   expect(help.y).toBeGreaterThanOrEqual(tools.y + tools.height);
@@ -115,6 +132,7 @@ test("each robot keeps its own layers, and a robot with none saved starts with t
       "vacuum.synthetic_b": { state: "docked", attributes: { matic_entry_id: "synthetic-entry-b" } },
     },
   });
+  await openLayers(panel);
   await quick(panel, "wifi").click();
   await expect.poll(() => shown(panel)).toMatchObject({ wifi: "ready" });
 
@@ -128,8 +146,8 @@ test("each robot keeps its own layers, and a robot with none saved starts with t
   await (await robotPicker(panel)).selectOption("synthetic-entry");
   await expect.poll(() => shown(panel)).toEqual({ trail: null, wifi: "ready", floorTypes: null });
   await expect.poll(() => saved(page)).toEqual({
-    "synthetic-entry": { trail: false, wifi: true, floorTypes: false },
-    "synthetic-entry-b": { trail: false, wifi: false, floorTypes: true },
+    "synthetic-entry": { trail: false, wifi: true, floorTypes: false, zones: true, labels: true },
+    "synthetic-entry-b": { trail: false, wifi: false, floorTypes: true, zones: true, labels: true },
   });
 });
 
@@ -151,6 +169,7 @@ test("a late layer read for one robot never replaces the next robot's layers @ho
       "vacuum.synthetic_b": { state: "docked", attributes: { matic_entry_id: "synthetic-entry-b" } },
     },
   });
+  await openLayers(panel);
   const content = () => panel.evaluate((element) => {
     const { resources, wifiSignal, floorTypes } = element.getWorkspaceSnapshot();
     return { entry: resources.entry?.entryId, wifi: wifiSignal?.status === "ready" ? wifiSignal.cells.map((cell) => cell.dbm) : null,
