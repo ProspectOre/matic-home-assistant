@@ -403,10 +403,16 @@ async def test_mixed_plan_stop_uses_the_active_area_policy_and_robot_readback(
         ),
     )
 
+    area_target = {"kind": "area", "id": AREA_ID, "name": AREA_NAME}
+    await _poll_until(
+        plan,
+        lambda: (
+            (latest := manager.history.run_summary(serial)) is not None
+            and latest["target"] == area_target
+        ),
+    )
     summary = manager.history.run_summary(serial)
     assert summary is not None
-    area_target = {"kind": "area", "id": AREA_ID, "name": AREA_NAME}
-    assert summary["target"] == area_target
     assert summary["smart_stop_enabled"] is smart_stop
     assert "smart_stop_threshold" not in summary
     active_plan = manager.history.snapshot(serial)["active_plan"]
