@@ -5,6 +5,8 @@
 // It imports "./review" so the production graph's chunks stay unchanged.
 import "./review";
 import type { DialogKind, Localize, WorkspaceState } from "../map-studio-v4/contracts";
+import type { MaticMapShellV4 } from "../map-studio-v4/shell";
+import { SHELL_TAG } from "../map-studio-v4/element-tags";
 import type { MaticMapStudioGalleryV4 } from "./gallery";
 import { GALLERY_DIALOGS, GALLERY_SCENARIOS, type GalleryScenario } from "./gallery-scenarios";
 import { HA_THEMES } from "./themes";
@@ -198,6 +200,13 @@ export async function mountStageFrame(doc: Document): Promise<void> {
   const shadow = gallery.shadowRoot;
   if (shadow) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, fill];
   await gallery.updateComplete;
+  if (current.scenario === "home-room-card") {
+    const shell = gallery.shadowRoot?.querySelector<MaticMapShellV4>(SHELL_TAG);
+    if (shell) {
+      await shell.updateComplete;
+      shell.followLink({ room: "room-a" });
+    }
+  }
   if (current.dialog) {
     const patch: Partial<WorkspaceState> = current.dialog === "confirmResetCadence"
       ? { dialog: current.dialog, cadenceResetRequest: { planId: "daily", roomId: "room-a", mode: "mop" } }

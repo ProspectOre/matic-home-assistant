@@ -71,3 +71,25 @@ export const formatDateTime = (value: string, dates?: DateFormat): string => {
     }
   }
 };
+
+/** Compare calendar days in Home Assistant's display time zone, including DST changes. */
+export const formatRelativeDate = (value: string, dates?: DateFormat): string => {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  try {
+    const dayFormat = new Intl.DateTimeFormat("en", {
+      timeZone: dates?.timeZone, year: "numeric", month: "numeric", day: "numeric",
+    });
+    const dayNumber = (instant: Date) => {
+      const parts = Object.fromEntries(dayFormat.formatToParts(instant).map((part) => [part.type, part.value]));
+      return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86_400_000;
+    };
+    const days = dayNumber(date) - dayNumber(new Date());
+    if (days === -1 || days === 0) {
+      return new Intl.RelativeTimeFormat(dates?.language, { numeric: "auto" }).format(days, "day");
+    }
+  } catch {
+    // Home Assistant may supply a locale or time zone this browser cannot format.
+  }
+  return formatDateTime(value, dates);
+};

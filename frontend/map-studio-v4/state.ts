@@ -2,7 +2,7 @@ import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
 import { needsDraftConfirmation } from "./draft-navigation";
-import { SPACE_ROOT, parentOf, settleSpaces, spaceTarget } from "./spaces";
+import { SPACE_ROOT, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget } from "./spaces";
 import { PLAN_SETTING_DEFAULTS as planDefaults } from "./backend-schema";
 import {
   DRAW_BRUSH_MAX_METERS,
@@ -25,7 +25,7 @@ import {
 } from "./contracts";
 import type { AreaCircle, SavedPlan } from "./backend-contracts";
 import { entryCoherenceIdentity, entryFloorKey, entryMissionKey } from "./backend-contracts";
-import { notice, readWorkspaceNotice } from "./contracts";
+import { readWorkspaceNotice } from "./contracts";
 import { applyResult, type WorkspaceResult } from "./workspace-result";
 import { relinkPlanRoom, togglePlanRoom } from "./plan-draft-rooms";
 
@@ -56,6 +56,7 @@ export const normalizeBrush = (value: number): number =>
   ) / 100;
 
 export const initialWorkspaceState = (): WorkspaceState => ({
+  roomsLastCleaned: {},
   lastRun: null,
   heldRunId: null,
   nextSchedule: null,
@@ -483,6 +484,8 @@ const reduceIntent = (
       return {
         ...state,
         workflow: intent.workflow,
+        ...(intent.workflow === "rooms" && state.workflow !== "rooms" && !state.selection.roomIds.length
+          ? { selection: { ...state.selection, ...state.resources.plans.value?.cleaningDefaults } } : {}),
         notice: state.notice?.tone === "success" ? null : state.notice,
         precisionOpen: false,
       };
@@ -604,38 +607,7 @@ const reduceIntent = (
       return relinkPlanRoom(state, intent.roomId, intent.toRoomId);
     case "toggle-room": {
       if (state.workflow === "plan") return togglePlanRoom(state, intent.roomId);
-      if (state.workflow === "rooms" && !canSelectRooms(state)) return state;
-      const selected = state.selection.roomIds.includes(intent.roomId);
-      // A refused add says why in the slot; the list's rows are described by
-      // the same line.
-      if (!selected && state.selection.roomIds.length >= MAX_ROOM_SEQUENCE_SIZE) {
-        return state.workflow === "rooms"
-          ? {
-            ...state,
-            notice: notice("info", "v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE }),
-          }
-          : state;
-      }
-      // A new room takes the whole-clean setting.
-      return {
-        ...state,
-        selection: {
-          ...state.selection,
-          roomIds: selected
-            ? state.selection.roomIds.filter((roomId) => roomId !== intent.roomId)
-            : [...state.selection.roomIds, intent.roomId],
-          roomSettings: selected
-            ? state.selection.roomSettings.filter((room) => room.roomId !== intent.roomId)
-            : [
-              ...state.selection.roomSettings,
-              {
-                roomId: intent.roomId,
-                cleaningMode: state.selection.cleaningMode,
-                coverageSetting: state.selection.coverageSetting,
-              },
-            ],
-        },
-      };
+      return state;
     }
     // The rooms selection is locked while a clean runs or the map is not
     // ready: every change to it is refused, and Clear keeps the whole-clean
@@ -917,7 +889,8 @@ export class WorkspaceStore {
   // pending command, so every way a command settles or is cancelled clears it.
   replace(next: WorkspaceState): WorkspaceState {
     if (next === this.#state) return next;
-    const settled = next.pendingAction && next.command !== "pending" ? { ...next, pendingAction: null } : next;
+    const exitedRooms = clearRoomSelectionOnHomeExit(this.#state, next);
+    const settled = exitedRooms.pendingAction && exitedRooms.command !== "pending" ? { ...exitedRooms, pendingAction: null } : exitedRooms;
     const left = settled.workflow !== "plan"
       && (settled.planView !== "run" || settled.expandedRoom !== null || settled.planOrigin !== "plans")
       ? { ...settled, planView: "run" as const, planOrigin: "plans" as const, expandedRoom: null }

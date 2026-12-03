@@ -74,7 +74,7 @@ test("switching Home Assistant's theme switches the panel", async ({ page }) => 
   // repaint; the default 3D home map draws nothing in the accent.
   await app.getByRole("button", { name: "View", exact: true }).click();
   await app.getByRole("button", { name: "2D rooms", exact: true }).click();
-  await app.getByRole("button", { name: /^Clean rooms/ }).click();
+  await app.getByRole("button", { name: "Choose rooms", exact: true }).click();
   const shell = page.locator("matic-map-shell-v4");
   await shell.getByRole("list", { name: "Rooms to clean", exact: true }).getByRole("checkbox", { name: "Kitchen" }).check();
   // The contrast-resolved primary and Stop fills and the indicator, which

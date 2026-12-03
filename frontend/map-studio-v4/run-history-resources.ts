@@ -10,6 +10,13 @@ interface RunHistoryCallbacks {
   readonly pageActive: () => boolean;
 }
 
+type RunHistoryData = typeof import("./run-history-data");
+let runHistoryDataLoad: Promise<RunHistoryData> | null = null;
+const loadRunHistoryData = (): Promise<RunHistoryData> => {
+  runHistoryDataLoad ??= import("./run-history-data");
+  return runHistoryDataLoad;
+};
+
 const thumbnailScope = () => ({
   reads: new Set<string>(), retry: new Map<string, number>(),
   timers: new Set<number>(), controller: new AbortController(),
@@ -21,11 +28,14 @@ export class RunHistoryResources {
   readonly #backend: MaticBackend;
   readonly #requests: ResourceRequests;
   readonly #callbacks: RunHistoryCallbacks;
-  #runs: typeof import("./run-history-data") | null = null;
+  #runs: RunHistoryData | null = null;
+  #runsLoad: Promise<RunHistoryData> | null = null;
   #unwatchRuns: (() => void) | null = null;
   #thumbnails = thumbnailScope();
   #owner = "";
   #seenContext = "";
+  #lastSeenKey = "";
+  #lastSeenCompletedKey = "";
   readonly #unwatchOwner: () => void;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, requests: ResourceRequests, callbacks: RunHistoryCallbacks) {
@@ -39,6 +49,8 @@ export class RunHistoryResources {
         state.selection.floorId]);
       if (owner !== this.#owner) {
         this.#owner = owner;
+        this.#lastSeenKey = "";
+        this.#lastSeenCompletedKey = "";
         this.#retireThumbnails();
         this.#requests.cancel("last-seen");
         if (state.seen) this.#store.dispatch({ type: "result", seen: undefined });
@@ -52,7 +64,23 @@ export class RunHistoryResources {
         state.managedLock, canShowExactPose(state)].join("|");
       if (context === this.#seenContext) return;
       this.#seenContext = context;
-      this.#requests.cancel("last-seen");
+      const lastSeenContextValid = !!entry && state.map.available && state.pageActive && state.dataMode === "live"
+        && state.selection.floorId === "current" && state.activity === "docked"
+        && !state.managedLock && !canShowExactPose(state)
+        && entry.mapSessionKey === state.resources.pose.value?.mapSessionKey;
+      if (!lastSeenContextValid) {
+        this.#lastSeenKey = "";
+        this.#lastSeenCompletedKey = "";
+        this.#requests.cancel("last-seen");
+      }
+      const previous = this.#lastSeenKey;
+      const next = entry?.mapSessionKey ? [state.generation, state.owner?.entryKey, state.owner?.userKey,
+        state.selection.entryId, entry.entryId, entry.mapSessionKey, entry.mapFloorCoherent,
+        entry.mapSessionVerified, state.resources.pose.value?.mapSessionKey].join("|") : "";
+      if (previous !== next) {
+        this.#requests.cancel("last-seen");
+        this.#lastSeenKey = "";
+      }
       if ((state.activity !== "docked" || state.managedLock || !entry?.mapFloorCoherent
         || !entry.mapSessionVerified || state.selection.floorId !== "current"
         || state.seen?.mapSessionKey !== state.resources.pose.value?.mapSessionKey
@@ -88,8 +116,7 @@ export class RunHistoryResources {
     if (!this.#runs) {
       const { generation, owner, selection, trail } = this.#store.value;
       if (trail?.id !== "live") return;
-      const runs = await import("./run-history-data");
-      this.#runs ??= runs;
+      this.#runs = await this.#runHistoryData();
       const now = this.#store.value;
       if (this.#callbacks.disposed() || now.generation !== generation || now.selection.entryId !== selection.entryId
         || now.owner?.entryKey !== owner?.entryKey || now.owner?.userKey !== owner?.userKey) return;
@@ -123,6 +150,9 @@ export class RunHistoryResources {
     const identity = [state.generation, state.owner?.entryKey, state.owner?.userKey,
       state.selection.entryId, entry.entryId, session, entry.mapFloorCoherent,
       entry.mapSessionVerified, state.resources.pose.value?.mapSessionKey].join("|");
+    if (identity === this.#lastSeenCompletedKey) return;
+    if (identity === this.#lastSeenKey && this.#requests.has("last-seen")) return;
+    this.#lastSeenKey = identity;
     const controller = this.#requests.begin("last-seen");
     const current = (): boolean => {
       const now = this.#store.value;
@@ -137,7 +167,7 @@ export class RunHistoryResources {
         && now.resources.pose.value?.mapSessionKey === session;
     };
     this.#store.dispatch({ type: "result", seen: undefined });
-    this.#runs ??= await import("./run-history-data");
+    this.#runs = await this.#runHistoryData();
     try {
       const history = this.#runs.parseRunHistory(await this.#backend.runs(entry.entryId, null, controller.signal));
       if (!current() || !history.robotHistory || history.entryId !== entry.entryId
@@ -153,10 +183,12 @@ export class RunHistoryResources {
       if (marker && !canShowExactPose(this.#store.value)) {
         this.#store.dispatch({ type: "result", seen: marker });
       }
+      this.#lastSeenCompletedKey = identity;
     } catch {
       // History is optional; never replace the live-position status with a read error.
     } finally {
       this.#requests.release("last-seen", controller);
+      if (this.#lastSeenKey === identity) this.#lastSeenKey = "";
     }
   }
 
@@ -165,7 +197,7 @@ export class RunHistoryResources {
     if (!entry || this.#callbacks.disposed()) return;
     const scope = this.#thumbnails;
     const retired = (): boolean => this.#callbacks.disposed() || this.#thumbnails !== scope;
-    this.#runs ??= await import("./run-history-data");
+    this.#runs = await this.#runHistoryData();
     if (retired()) return;
     await this.#runs.readRunThumbnail(this.#store, this.#backend, entry.entryId, id, scope, retired, scope.controller.signal);
   }
@@ -181,7 +213,7 @@ export class RunHistoryResources {
     try {
       if (name === "trail" && !trail) this.#store.dispatch({ type: "result", trail: null });
       else if (entry && this.#callbacks.pageActive()) {
-        this.#runs = await import("./run-history-data");
+        this.#runs = await this.#runHistoryData();
         if (controller.signal.aborted || this.#callbacks.disposed()) return;
         if (!this.#unwatchRuns && !this.#callbacks.disposed()) this.#unwatchRuns = this.#runs.watchRuns(this.#store, () => this.loadRuns());
         await this.#runs.readRuns(this.#store, this.#backend, entry, trail, controller.signal);
@@ -194,5 +226,13 @@ export class RunHistoryResources {
         this.#store.dispatch({ type: "result", resources: { runs: cancelLoading(this.#store.value.resources.runs) } });
       }
     }
+  }
+
+  async #runHistoryData(): Promise<RunHistoryData> {
+    this.#runsLoad ??= loadRunHistoryData().then((runs) => {
+      this.#runs = runs;
+      return runs;
+    });
+    return this.#runsLoad;
   }
 }

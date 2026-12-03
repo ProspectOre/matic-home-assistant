@@ -420,6 +420,7 @@ export interface PhotoMarks {
 
 export interface ReportedState {
   readonly deepMop: RobotSetting | null;
+  readonly roomsLastCleaned: Readonly<Record<string, string>>;
   readonly lastRun: ManagedRunSummary | null;
   /** The plan run the robot paused in, kept while it stays paused so an ending run shows (`pausedRunEnded`). */
   readonly heldRunId: string | null;
@@ -534,6 +535,8 @@ export interface ViewState {
 export interface WorkspaceState extends ReportedState, ViewState {}
 
 export type WorkspaceIntent =
+  | { readonly type: "clean-inspected-room"; readonly roomId: string }
+  | { readonly type: "go-to-inspected-room"; readonly roomId: string }
   | { readonly type: "set-host"; readonly host: HostState }
   | {
       readonly type: "set-operational-state";
@@ -588,6 +591,7 @@ export type WorkspaceIntent =
   | { readonly type: "toggle-room"; readonly roomId: string }
   /** Moves a plan room a map edit removed to the room now on the map with its name. */
   | { readonly type: "relink-room"; readonly roomId: string; readonly toRoomId: string }
+  | { readonly type: "select-all-rooms" }
   | { readonly type: "clear-selection" }
   | {
       readonly type: "patch-room-settings";
@@ -771,6 +775,7 @@ export interface HassProjection {
   readonly entryKey: string | null;
   readonly robotLabel: string;
   readonly robots: readonly RobotChoice[];
+  readonly roomsLastCleaned: Readonly<Record<string, string>>;
   readonly lastRun: ManagedRunSummary | null;
   readonly smartStop?: SmartStopStatus | null;
   readonly nextSchedule?: ScheduledRun | null;
@@ -816,6 +821,8 @@ export interface RouteLike {
 }
 
 const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
+  "clean-inspected-room": true,
+  "go-to-inspected-room": true,
   "set-host": true,
   "set-operational-state": true,
   "set-narrow-hint": true,
@@ -850,6 +857,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "redo-draft": true,
   "toggle-room": true,
   "relink-room": true,
+  "select-all-rooms": true,
   "clear-selection": true,
   "patch-room-settings": true,
   "set-use-room-schedule": true,

@@ -25,7 +25,7 @@ async function mount(page, { visual = true, top = 0, embedded = false, moduleSou
   }, { embedded, top });
   const panel = page.locator(panelTag);
   await expect(panel.locator(".app")).toBeVisible();
-  await panel.getByRole("button", { name: /^Clean rooms /u }).click();
+  await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   return panel;
 }
 

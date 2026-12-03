@@ -527,7 +527,7 @@ test("Back returns from area review to Your areas, then to the task chooser", as
   await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
   await expect(gallery.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
   await spaceTab(gallery, "Home").click();
-  await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+  await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
 });
 
 

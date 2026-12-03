@@ -114,7 +114,7 @@ test.describe("deep links open the right place and fall back to the root", () =>
   test("the review stage's hash is left alone, and a later link still opens", async ({ page }) => {
     const panel = await mount(page, "#w=390&h=844&step=3");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none", scene: "ready" });
-    await expect(panel.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
     expect(await address(page)).toBe("#w=390&h=844&step=3");
     expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
 

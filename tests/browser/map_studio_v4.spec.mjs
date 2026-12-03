@@ -195,6 +195,8 @@ function slowDrag(dy, x = 160, y = 20) {
 }
 
 test.describe("Map Studio v0.4 foundation", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
   test("loads a space's tools on first open and diagnostics only when requested", async ({ page }) => {
     const workflowRequests = [];
     const diagnosticsRequests = [];
@@ -1152,7 +1154,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...state,
         resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...plans, rooms } } } });
     }, GALLERY_TAG);
-    await gallery.getByRole("button", { name: /^Clean rooms/ }).click();
+    await gallery.getByRole("button", { name: "Choose rooms", exact: true }).click();
     const roomList = gallery.getByRole("list", { name: "Rooms to clean", exact: true });
     // Due work: the shared schedule's due work puts the
     // "Use room schedules" switch in the settings row, on by
@@ -1290,11 +1292,14 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState(withGalleryRoomPreview({ ...state, workflow: "rooms", selection: { ...state.selection,
         roomIds: ["room-a"], roomSettings: [{ roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "standard" }] } }));
     }, GALLERY_TAG);
-    // `v4_room_setting_*`: the whole string, not mode + coverage
-    // text, as the selected row's second line.
+    // A row inherits shared settings. Its label stays the room name until its
+    // own setting diverges from the clean's shared setting.
     const kitchen = gallery.getByRole("list", { name: "Rooms to clean", exact: true }).getByRole("checkbox", { name: /^Kitchen/ });
     await expect(kitchen).toBeChecked();
-    await expect(kitchen).toHaveAccessibleName("Kitchen Vacuum · Optimal");
+    await expect(kitchen).toHaveAccessibleName("Kitchen");
+    await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true }).selectOption("mop");
+    await expect(kitchen).toHaveAccessibleName("Kitchen Mop");
   });
 
   test("a picker with no plans offers one filled Create a plan", async ({ page }) => {
@@ -2402,8 +2407,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator(".now-title")).toHaveText("Map limited");
     await expect(gallery.locator(".now-detail")).toHaveText("Cleaning can't start");
     await expect(gallery.locator("#home-reason")).toContainText("Home Assistant can show this map but can't confirm it well enough to start cleaning.");
-    // The cards stay, demoted.
-    await expect(gallery.locator('.quick-actions .ms-row[aria-disabled="true"]')).toHaveCount(2);
+    // The Clean bar and the shortcut stay, held.
+    await expect(gallery.locator('.clean-bar .ms-btn[aria-disabled="true"], .quick-actions .ms-row[aria-disabled="true"]')).toHaveCount(3);
     const retry = gallery.locator(".home-actions").getByRole("button", { name: "Try again", exact: true });
     await expect(retry).not.toHaveAttribute("aria-disabled", "true");
     await page.evaluate((tag) => {
@@ -3177,13 +3182,13 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = page.locator(GALLERY_TAG);
     await expect(gallery).toBeVisible();
     await expect(gallery.getByRole("heading", { name: "Home" })).toBeVisible();
-    await expect(gallery.getByRole("button", { name: "Clean rooms" })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Choose rooms" })).toBeVisible();
 
     await page.reload();
     const reloaded = page.locator(GALLERY_TAG);
     await expect(reloaded).toBeVisible();
     await expect(reloaded.getByRole("heading", { name: "Home" })).toBeVisible();
-    await expect(reloaded.getByRole("button", { name: "Clean rooms" })).toBeVisible();
+    await expect(reloaded.getByRole("button", { name: "Choose rooms" })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -4987,7 +4992,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "history" });
     await expect(gallery.getByRole("heading", { name: "Map history", level: 2 })).toBeVisible();
     await expect(gallery.getByRole("heading", { name: "Saved map is read only" })).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: "Clean rooms" })).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "Choose rooms" })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Run a plan" })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Clean custom area" })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Show live map" })).toHaveCount(0);
@@ -5497,6 +5502,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       }, { tag: GALLERY_TAG, cadence });
       expect(rooms).toBe(3);
       const settings = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
+      await settings.click();
       await expect(settings.getByText(line, { exact: true })).toBeVisible();
       // The second room has no schedule of its own: it keeps its mode line and shows no schedule line.
       const second = gallery.getByRole("button", { name: /^Settings for / }).nth(1);
@@ -6032,7 +6038,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "ready" });
 
     await gallery.getByRole("complementary", { name: "Cleaning panel" })
-      .getByRole("button", { name: /^Clean rooms Pick rooms and clean them now\./ }).click();
+      .getByRole("button", { name: "Choose rooms", exact: true }).click();
     await selectMapView(gallery, "2D rooms");
     await expect.poll(async () => (await snapshot(page)).appearance).toBe("rooms");
     const view = await openMapView(gallery);
@@ -6086,17 +6092,18 @@ test.describe("Map Studio v0.4 foundation", () => {
       .toHaveText(["House", "Shed", "Annex · No saved map for this floor yet"]);
     await expect(gallery.getByLabel("Choose floor", { exact: true }).locator('option[value="saved-2"]'))
       .toBeDisabled();
-    // The default plan pinned as a one-tap shortcut under Shortcuts, then
-    // Clean rooms. The entry never offers a phantom "Run plan" before a plan
-    // has been chosen.
-    const quick = gallery.getByRole("group", { name: "Cleaning choices" }).getByRole("button");
-    await expect(quick).toHaveCount(1);
-    await expect(quick.nth(0)).toHaveAccessibleName(/^Clean rooms Pick rooms and clean them now\./);
-    await expect(quick.nth(0)).not.toHaveClass(/ms-row--featured/);
-    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button")).toHaveAccessibleName(/^Run Daily clean 3 rooms/);
+    // The Clean bar, then the default plan pinned as a one-tap shortcut
+    // under Shortcuts. The entry never offers a phantom "Run plan" before a
+    // plan has been chosen.
+    const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
+    await expect(quick).toHaveText([
+      "Clean everything", "Choose rooms", /^RepeatBedroom · Oct 27, 2026(?: at|,) 2:30 AM$/,
+    ]);
+    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026(?: at|,) 2:30 AM/);
+    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
-    // The launcher and the Rooms strip action share "Clean rooms"; each view holds only one.
-    await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(1);
+    await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(0);
 
     // A saved floor opens in History; leaving History returns the live floor.
     await gallery.getByLabel("Choose floor", { exact: true }).selectOption("saved-1");
@@ -6104,14 +6111,13 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: "Back to Activity" }).click();
     await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["runs", "current"]);
     await spaceTab(gallery, "Home").click();
-    await gallery.getByRole("button", { name: /^Clean rooms Pick rooms and clean them now\./ }).click();
+    await gallery.getByRole("button", { name: "Choose rooms", exact: true }).click();
     await expect(gallery.getByRole("heading", { name: "Choose rooms" })).toBeVisible();
     // Disabled actions stay focusable and explain themselves: aria-disabled
     // plus an aria-describedby reason, which is stronger than `disabled`.
     const cleanRooms = gallery.getByRole("button", { name: "Clean rooms", exact: true });
     await expect(cleanRooms).toHaveCount(1);
-    // A leaked launcher ("Clean rooms Pick rooms and clean them now.") would not match the exact name.
-    await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(1);
+    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(cleanRooms).toHaveAttribute("aria-disabled", "true");
     await expect(cleanRooms).toHaveAccessibleDescription(/room/i);
     await expect(cleanRooms).not.toHaveAttribute("disabled");
@@ -6123,8 +6129,10 @@ test.describe("Map Studio v0.4 foundation", () => {
       const module = window.__galleryModule;
       const element = document.querySelector(tag);
       const state = module.createGalleryState("ready");
+      const mounted = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({
         ...state,
+        optionalUiReady: mounted.optionalUiReady,
         resources: {
           ...state.resources,
           plans: { status: "loading", value: null, problem: null },
@@ -6132,16 +6140,19 @@ test.describe("Map Studio v0.4 foundation", () => {
       });
     }, GALLERY_TAG);
 
-    // Publish cleaning choices together after their pinned metadata settles.
+    // Shortcuts publish together after their pinned metadata settles; the
+    // Clean bar above them doesn't wait.
     await expect(gallery.getByRole("button", { name: /^Run Daily clean/ })).toHaveCount(0);
     await expect(gallery.getByText("Loading your saved home choices…", { exact: true })).toBeVisible();
-    await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
     await expect(gallery.getByRole("button", { name: /Create a plan/ })).toHaveCount(0);
     await page.evaluate((tag) => {
-      document.querySelector(tag).replaceWorkspaceState(window.__galleryModule.createGalleryState("ready"));
+      const element = document.querySelector(tag);
+      const mounted = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({ ...window.__galleryModule.createGalleryState("ready"), optionalUiReady: mounted.optionalUiReady });
     }, GALLERY_TAG);
     await expect(gallery.getByText("Loading your saved home choices…", { exact: true })).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
     await expect(gallery.getByRole("button", { name: /^Run Daily clean/ })).toBeVisible();
   });
 
@@ -6393,7 +6404,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // the reason once, under the heading, and the held cards point at it.
     await expect(gallery.getByRole("button", { name: "Finding the map" })).toHaveCount(0);
     await expect(gallery.locator("#home-reason")).toHaveText("Waiting for the robot to confirm which floor it is on.");
-    await expect(gallery.getByRole("button", { name: /^Clean rooms/ }))
+    await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true }))
       .toHaveAccessibleDescription("Waiting for the robot to confirm which floor it is on.");
     await expect(mapLive).toContainText("not available");
   });
@@ -6683,7 +6694,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         v4_full_map: "Mapa completo",
         v4_trackpad: "Panel táctil",
         v4_trackpad_help: "Desplázate para mover · pellizca para ampliar · gira para rotar",
-        v4_clean_rooms: "Limpiar habitaciones",
+        v4_choose_rooms: "Elegir habitaciones",
         v4_action_clean_rooms: "Limpiar las habitaciones elegidas",
         v4_reason_clean_rooms_empty: "Elige al menos una habitación.",
         v4_map_workspace: "Espacio de trabajo del mapa",
@@ -6704,7 +6715,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("dialog", { name: "Cómo mover el mapa" }).getByRole("button").press("Escape");
     // Action labels and their disabled reasons resolve through the same
     // localize hook, so a translated shell never mixes in English actions.
-    await gallery.getByRole("button", { name: /^Limpiar habitaciones/ }).click();
+    await gallery.getByRole("button", { name: /^Elegir habitaciones/ }).click();
     const clean = gallery.getByRole("button", { name: "Limpiar las habitaciones elegidas" });
     await expect(clean).toHaveAttribute("aria-disabled", "true");
     await expect(clean).toHaveAccessibleDescription("Elige al menos una habitación.");
@@ -6712,7 +6723,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   for (const translated of [false, true]) {
     for (const [scenario, selector, dialog] of [
-      ["home-shortcuts", '[data-launcher^="run:plan:"] small'],
+      ["home-shortcuts", '[data-launcher^="open:plan:"] small'],
       ["plans", "[data-plan-row] .ms-row__detail"],
       ["plan-saved-intelligent", ".summary"],
       ["plan-edit-ordered", ".list-header small"],
@@ -8084,7 +8095,9 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
     await expect(sheet).toHaveAttribute("data-detent", "full");
     const scrim = gallery.locator("matic-map-canvas-v4").getByRole("button", { name: "Collapse panel", exact: true });
     await expect(scrim).toBeVisible();
-    await scrim.click();
+    // The center is occupied by the floor and view controls. Tap an exposed
+    // map corner so the scrim, not a control, receives the pointer.
+    await scrim.click({ position: { x: 4, y: 90 } });
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     await expect(scrim).toHaveCount(0);
     await page.waitForTimeout(150);
@@ -8285,7 +8298,7 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
 });
 
 for (const width of [1024, 1100]) {
-  test(`selected-room chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
+  test(`Choosing rooms chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const gallery = await loadGallery(page, { scenario: "rooms" });
     await gallery.evaluate(element => {
@@ -8293,7 +8306,7 @@ for (const width of [1024, 1100]) {
       element.replaceWorkspaceState({ ...state,
         selection: { ...state.selection, roomIds: ["room-a", "room-b"] } });
     });
-    const chip = gallery.locator("matic-map-canvas-v4 .map-dock");
+    const chip = gallery.getByRole("group", { name: "Choosing rooms" });
     await expect(chip).toBeVisible();
     await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
     const chipBox = await chip.boundingBox();
@@ -8309,7 +8322,7 @@ for (const width of [1024, 1100]) {
     await expect.poll(async () => (await snapshot(page)).homePresentation.view).toBe("three");
     await fitMap(gallery);
     await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom).toBe(1);
-    await chip.getByRole("button", { name: "Clear", exact: true }).click();
+    await chip.getByRole("button", { name: "Done", exact: true }).click();
     await expect(chip).toHaveCount(0);
     await gallery.evaluate((element) => element.setScenario("draw"));
     await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
@@ -10014,67 +10027,6 @@ test("area save clears an obsolete discard prompt opened while the write was pen
   expect(result).toEqual({ pendingDialog: "discardDraft", savedDialog: null, workflow: "areas", notice: "v4_notice_area_saved" });
 });
 
-test("map taps select run and plan rooms in both views and clear old deletion notices", async ({ page }) => {
-  const bundle = await build({ stdin: { contents: `
-    export { RendererController } from "./frontend/map-studio-v4/renderer-controller";
-    export { GestureController } from "./frontend/map-studio-v4/gesture-controller";
-    export { WorkspaceStore } from "./frontend/map-studio-v4/state";
-    export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";
-  `, resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });
-  await page.route("**/room-taps.js", route => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
-  await page.goto("/");
-  const results = await page.evaluate(async () => {
-    const { RendererController, GestureController, WorkspaceStore, createGalleryState } = await import("/room-taps.js");
-    const results = [];
-    for (const workflow of ["rooms", "plan"]) for (const view of ["top", "three"]) {
-      const canvas = document.createElement("canvas"), overlay = document.createElement("canvas");
-      for (const element of [canvas, overlay]) {
-        Object.assign(element.style, { position: "absolute", left: "31px", top: "47px", width: "720px", height: "540px" });
-        document.body.append(element);
-      }
-      const initial = createGalleryState("rooms");
-      // Taps change the plan only in Edit.
-      const store = new WorkspaceStore({ ...initial, workflow, view, planView: "edit", selection: { ...initial.selection, roomIds: [], roomSettings: [] }, planDraft: { ...initial.planDraft, rooms: [] } });
-      const renderer = new RendererController(canvas, overlay);
-      renderer.setState(store.value);
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, onRoom: roomId => store.dispatch({ type: "toggle-room", roomId }), onCircles: () => {}, onCirclePreview: () => {} });
-      const bounds = canvas.getBoundingClientRect();
-      let hit;
-      for (let y = 20; y < 520 && !hit; y += 10) for (let x = 20; x < 700 && !hit; x += 10) {
-        const room = renderer.roomAt(bounds.left + x, bounds.top + y);
-        if (room) hit = { x: bounds.left + x, y: bounds.top + y, room };
-      }
-      if (!hit) throw new Error(`No selectable room in ${view}`);
-      const mapPoint = renderer.screenToMap(hit.x, hit.y);
-      const projected = renderer.mapToScreen(mapPoint);
-      if (Math.hypot(projected.x + bounds.left - hit.x, projected.y + bounds.top - hit.y) > .01) throw new Error("Room projection mismatch");
-      const tap = (end = "pointerup") => {
-        for (const type of ["pointerdown", end]) canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, pointerType: "mouse", clientX: hit.x, clientY: hit.y, bubbles: true }));
-      };
-      // Synthetic pointers have no browser capture owner.
-      canvas.setPointerCapture = () => {}; canvas.releasePointerCapture = () => {};
-      tap();
-      const selected = workflow === "plan" ? store.value.planDraft.rooms.map(room => room.roomId) : store.value.selection.roomIds;
-      tap("pointercancel");
-      const afterCancel = workflow === "plan" ? store.value.planDraft.rooms.map(room => room.roomId) : store.value.selection.roomIds;
-      tap();
-      const remaining = workflow === "plan" ? store.value.planDraft.rooms.length : store.value.selection.roomIds.length;
-      store.replace({ ...store.value, notice: { tone: "success", key: "v4_notice_plan_deleted", fallback: "Plan deleted" } });
-      store.dispatch({ type: "select-plan", planId: "daily" });
-      results.push({ selected, afterCancel, remaining, room: hit.room, notice: store.value.notice });
-      gestures.dispose(); renderer.dispose(); canvas.remove(); overlay.remove();
-    }
-    return results;
-  });
-  for (const result of results) {
-    expect(result.selected).toEqual([result.room]);
-    expect(result.afterCancel).toEqual(result.selected);
-    expect(result.remaining).toBe(0);
-    expect(result.notice).toBeNull();
-  }
-});
-
 // The shell's heading, bar, dialogs, focus and detents for Run and Edit.
 test.describe("plan shell", () => {
   const intent = (page, detail) => page.evaluate(({ tag, detail }) => {
@@ -10418,20 +10370,37 @@ test.describe("Map Studio accessibility baselines", () => {
     }
   }
 
-  // Settings and due work: the open disclosures.
-  test("Rooms with the settings row and a room's settings open has no serious axe finding", async ({ page }) => {
+  // The Layers sheet on a phone.
+  test("Layers open at 390 has no serious axe finding @mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+    await settleWorkspace(gallery);
+    await gallery.getByRole("button", { name: "Layers", exact: true }).click();
+    await expect(gallery.getByRole("group", { name: "Layers" })).toBeVisible();
+    const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
+    expect(axeFindings(violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
+    expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
+  });
+
+  // Whole-clean settings live in a modal; Set per room hands off to a room row.
+  test("Rooms settings modal and per-room controls have no serious axe finding", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "rooms-ready" });
     await settleWorkspace(gallery);
     await gallery.getByRole("button", { name: /^Cleaning settings/ }).click();
-    await expect(gallery.getByRole("switch", { name: "Use room schedules" })).toBeVisible();
-    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
-    await kitchen.click();
-    await expect(kitchen).toHaveAttribute("aria-expanded", "true");
-    await expect(gallery.getByLabel("Cleaning mode for Kitchen")).toBeVisible();
+    const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
+    await expect(dialog.getByRole("switch", { name: "Use room schedules" })).toBeVisible();
+    await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
     const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
     expect(axeFindings(violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
     expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
+    await dialog.getByRole("button", { name: "Set per room" }).click();
+    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
+    await expect(kitchen).toHaveAttribute("aria-expanded", "true");
+    await expect(gallery.getByLabel("Cleaning mode for Kitchen")).toBeVisible();
+    const result = await new AxeBuilder({ page }).analyze();
+    expect(axeFindings(result.violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
+    expect(axeFindings(result.incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
   });
 
   // Forced colors, RTL and the dark tints (MS-HOME-11).
@@ -10530,12 +10499,13 @@ test.describe("Map Studio accessibility baselines", () => {
   // space root has Back, so a pinned top overflows with nothing to Tab to only
   // on a root whose title outgrows half a small phone's sheet.
   const LONG_TITLE = "Plans for every room, custom area and floor of this home, ".repeat(3).trim();
-  const openScroller = async (page, scenario, width, height, longTitle = null) => {
+  const openScroller = async (page, scenario, width, height, longTitle = null, longEmptyDescription = null) => {
     await page.setViewportSize({ width, height });
     const gallery = await loadGallery(page, { scenario, narrow: width < 1024 });
-    if (longTitle) await gallery.evaluate((element, long) => {
-      element.localize = (key) => (key.endsWith(".v4_space_plans") ? long : key);
-    }, longTitle);
+    if (longTitle || longEmptyDescription) await gallery.evaluate((element, values) => {
+      element.localize = (key) => key.endsWith(".v4_space_plans") ? values.title
+        : key.endsWith(".v4_no_rooms_plans") ? values.emptyDescription : key;
+    }, { title: longTitle, emptyDescription: longEmptyDescription });
     await settleWorkspace(gallery);
     await gallery.locator(".stage").evaluate((stage) => {
       Object.assign(stage.style, { blockSize: "100dvh", minBlockSize: "0", maxInlineSize: "none" });
@@ -10566,9 +10536,12 @@ test.describe("Map Studio accessibility baselines", () => {
       const { heading, body } = await openScroller(page, scenario, width, height);
       return scrollerState(which === "body" ? body : heading, which === "top");
     };
-    // A held home has an empty body under its heading, so the
-    // text-only body is the Rooms view's empty description.
-    expect(await scroller("rooms-empty", 360, 480, "body"), "rooms-empty body on a small phone").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "region", named: true });
+    // A long localized empty description makes the text-only body overflow
+    // without adding controls that would already make it keyboard reachable.
+    const longEmptyDescription = "This floor has no rooms yet. Name rooms in the Matic app to see them here. "
+      .repeat(8);
+    const empty = await openScroller(page, "rooms-empty", 360, 480, null, longEmptyDescription);
+    expect(await scrollerState(empty.body, false), "rooms-empty body with long localized copy").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "region", named: true });
     expect(await scroller("plans", 360, 480, "body"), "plans body on a small phone").toEqual({ overflows: true, focusableChild: true, tabindex: null, role: "region", named: true });
     expect(await scroller("access", 1440, 900, "body"), "access body on a desktop").toEqual({ overflows: false, focusableChild: false, tabindex: null, role: "region", named: true });
     const { heading } = await openScroller(page, "plans", 360, 480, LONG_TITLE);
@@ -10577,7 +10550,9 @@ test.describe("Map Studio accessibility baselines", () => {
   });
 
   test("a focused tab-stop scroller shows a 2 px ring inset 2 px and stays a tab stop until it loses focus @mobile", async ({ page }) => {
-    const { gallery, body } = await openScroller(page, "rooms-empty", 360, 480);
+    const longEmptyDescription = "This floor has no rooms yet. Name rooms in the Matic app to see them here. "
+      .repeat(8);
+    const { gallery, body } = await openScroller(page, "rooms-empty", 360, 480, null, longEmptyDescription);
     await expect(body).toHaveAttribute("tabindex", "0");
     await body.focus();
     expect(await body.evaluate((element) => {
