@@ -5,12 +5,24 @@ import type { Channel } from "./theme-probe";
 // toned with the light room fill, any two of the first five stay at least
 // 25 CIELAB units apart with normal vision and under simulated protanopia,
 // deuteranopia and tritanopia, and any two of all nine at least 12
-// (tests/node/room_palette.test.mjs). Fills stay light enough to show the
-// dark outlines.
+// (tests/node/room_palette.test.mjs). Additional base colours extend the
+// palette for larger floors.
 export const ROOM_PALETTE: readonly Channel[] = [
   [204, 102, 119], [187, 204, 51], [153, 221, 255], [0, 114, 178], [204, 51, 17],
   [255, 170, 187], [213, 94, 0], [86, 180, 233], [204, 121, 167],
+  [117, 0, 234], [72, 0, 36], [9, 9, 108], [117, 0, 0], [0, 252, 135], [135, 108, 252],
 ];
+
+/** Theme-toned base colours, then light and dark shades for larger floors. */
+export const roomFill = (slot: number, background: Channel): Channel => {
+  const base = ROOM_PALETTE[slot % ROOM_PALETTE.length]!;
+  const repeat = Math.floor(slot / ROOM_PALETTE.length);
+  const blend = repeat === 0 ? 0 : .06 + .032 * Math.ceil(repeat / 2);
+  const shade = repeat % 2 ? 255 : 0;
+  const channel = (index: 0 | 1 | 2): number =>
+    Math.round(.8 * (base[index] * (1 - blend) + shade * blend) + .2 * background[index]);
+  return [channel(0), channel(1), channel(2)];
+};
 
 // Rooms closer than this share a wall or a doorway.
 const NEIGHBOUR_METERS = 0.3;
@@ -65,12 +77,44 @@ export const roomNeighbours = (rooms: readonly SceneRoom[], metersPerCell: numbe
 
 const assigned = new WeakMap<readonly SceneRoom[], ReadonlyMap<string, number>>();
 
+const ROOM_BACKGROUNDS: readonly Channel[] = [[231, 238, 242], [40, 40, 40]];
+const ADJACENT_DISTANCE = .115;
+const displayedColours = new Map<number, Channel[]>();
+
+// OKLab separates changes in hue and lightness on a perceptual scale.
+const oklab = (colour: Channel): Channel => {
+  const linear = (value: number) => value > 10 ? ((value / 255 + .055) / 1.055) ** 2.4 : value / 3294.6;
+  const [r, g, b] = colour.map(linear) as unknown as Channel;
+  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b);
+  const m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b);
+  const s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  return [
+    .2104542553 * l + .793617785 * m - .0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + .4505937099 * s,
+    .0259040371 * l + .7827717662 * m - .808675766 * s,
+  ];
+};
+
+const roomColourDistance = (first: number, second: number): number => {
+  const tones = (slot: number) => {
+    let value = displayedColours.get(slot);
+    if (!value) {
+      value = ROOM_BACKGROUNDS.map((background) => oklab(roomFill(slot, background)));
+      displayedColours.set(slot, value);
+    }
+    return value;
+  };
+  const other = tones(second);
+  return Math.min(...tones(first).map(([l, a, b], index) => {
+    const [otherL, otherA, otherB] = other[index]!;
+    return Math.hypot(l - otherL, a - otherA, b - otherB);
+  }));
+};
+
 /**
- * Each room's palette slot. Rooms take the lowest slot no neighbour holds,
- * most-connected first and then by id, so the colours do not depend on the
- * order the scene lists rooms in. A room takes a slot no higher than its
- * count of neighbours, so neighbours differ while no room has more than
- * eight; past that, the last colour can repeat.
+ * Each room gets a distinct palette slot. Prefer an unused base colour and
+ * keep neighbours in different base colours whenever possible. Processing
+ * rooms by neighbour count and ID makes the result independent of scene order.
  */
 export const roomSlots = (rooms: readonly SceneRoom[], metersPerCell: number): ReadonlyMap<string, number> => {
   const cached = assigned.get(rooms);
@@ -79,11 +123,22 @@ export const roomSlots = (rooms: readonly SceneRoom[], metersPerCell: number): R
   const order = rooms.map((_, index) => index).sort((a, b) => neighbours[b]!.size - neighbours[a]!.size
     || (rooms[a]!.id < rooms[b]!.id ? -1 : rooms[a]!.id > rooms[b]!.id ? 1 : 0));
   const slots: number[] = [];
+  const counts = ROOM_PALETTE.map(() => 0);
+  const familyLimit = Math.ceil(rooms.length / ROOM_PALETTE.length) + 2;
   for (const index of order) {
-    const taken = new Set([...neighbours[index]!].map((other) => slots[other]));
-    let slot = 0;
-    while (taken.has(slot) && slot < ROOM_PALETTE.length - 1) slot += 1;
-    slots[index] = slot;
+    const adjacent = [...neighbours[index]!].map((other) => slots[other]).filter((slot) => slot !== undefined);
+    const choices = counts.flatMap((count, base) => {
+      if (count >= familyLimit) return [];
+      const slot = base + count * ROOM_PALETTE.length;
+      const distance = Math.min(...adjacent.map((other) => roomColourDistance(slot, other)));
+      const distinct = adjacent.every((other) => other % ROOM_PALETTE.length !== base);
+      return [{ base, slot, distance, distinct, count }];
+    });
+    const best = choices.filter(({ distance, distinct }) => distinct && distance >= ADJACENT_DISTANCE)
+      .sort((a, b) => a.count - b.count || b.distance - a.distance)[0]
+      ?? choices.sort((a, b) => b.distance - a.distance || a.count - b.count)[0]!;
+    slots[index] = best.slot;
+    counts[best.base]! += 1;
   }
   const result = new Map(rooms.map((room, index) => [room.id, slots[index]!]));
   assigned.set(rooms, result);

@@ -115,7 +115,7 @@ const luminance = ([red, green, blue]: Channel): number =>
   0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 
 // The WCAG 2 contrast ratio.
-const contrast = (a: Channel, b: Channel): number => {
+export const contrast = (a: Channel, b: Channel): number => {
   const [x, y] = [luminance(a), luminance(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
