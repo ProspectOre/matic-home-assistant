@@ -28,11 +28,20 @@ const holdRoomSelectionChunk = async (page) => {
   const requested = new Promise((resolve) => { requestedResolve = resolve; });
   const blocked = new Promise((resolve) => { releaseResolve = resolve; });
   await page.route("**/map_studio_v4/chunks/room-selection-*.js", async (route) => {
-    requestedResolve();
+    requestedResolve(route.request().url());
     await blocked;
     await route.continue();
   });
-  return { requested, release: () => releaseResolve() };
+  return { requested, async releaseAndWait() {
+    const url = await requested;
+    releaseResolve();
+    await page.evaluate(async (heldModule) => {
+      // Join the same module evaluation, then let the original intent's
+      // promise continuations drain before reading the workflow.
+      await import(heldModule);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }, url);
+  } };
 };
 
 const roomCatalog = { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [], selected_plan: null };
@@ -137,7 +146,7 @@ test("a pending Rooms open is retired after leaving and returning Home", async (
   await intent(panel, { type: "open-workflow", workflow: "none" });
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
 
-  chunk.release();
+  await chunk.releaseAndWait();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().selection.roomIds)).toEqual([]);
   await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
@@ -154,7 +163,7 @@ test("a pending Select all is retired after its context changes", async ({ page 
   await intent(panel, { type: "open-workflow", workflow: "none" });
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
 
-  chunk.release();
+  await chunk.releaseAndWait();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().selection.roomIds)).toEqual([]);
   await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
@@ -172,7 +181,7 @@ test("a pending Rooms open is retired after disconnect and reconnect", async ({ 
     document.body.append(element);
   });
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
-  chunk.release();
+  await chunk.releaseAndWait();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
   await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("rooms");
@@ -213,7 +222,7 @@ test("a pending Rooms open is retired after a robot switchback", async ({ page }
   await intent(panel, { type: "open-workflow", workflow: "none" });
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
 
-  chunk.release();
+  await chunk.releaseAndWait();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
 });
 
