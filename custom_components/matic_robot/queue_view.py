@@ -16,8 +16,8 @@ from .client import (
     MaticError,
     QueueRoom,
     Room,
-    room_name_key,
 )
+from .client.floor_plan import resolve_current_queue_room
 from .http import PRIVATE_NO_STORE_HEADERS, QUEUE_API_URL, runtime_for_entry
 from .map_schema import QueueRoom as QueueRoomProjection
 from .map_schema import QueueSnapshot as QueueProjection
@@ -62,13 +62,9 @@ class MaticQueueView(HomeAssistantView):
             snapshot = None
         current_run = runtime.cleaning_plans.history.running_run(serial)
         latest_operational = runtime.session.state.value.operational
-        area_key = room_name_key(latest_operational.current_area)
-        matches = [
-            room
-            for room in floor.rooms
-            if area_key is not None and room_name_key(room.name) == area_key
-        ]
-        current = matches[0] if len(matches) == 1 else None
+        current = resolve_current_queue_room(
+            floor.rooms, latest_operational.current_area
+        )
         if (
             not runtime.slam_map.floor_plan_is_current(floor)
             or not latest_operational.cleaning

@@ -446,3 +446,18 @@ def room_name_key(value: str | None) -> str | None:
         return None
     normalized = " ".join(value.strip().casefold().split()).removeprefix("the ")
     return normalized or None
+
+
+def resolve_current_queue_room(
+    rooms: Sequence[Room], current_area: str | None
+) -> Room | None:
+    """Resolve a stable room ID or a unique room label from live status."""
+    area_key = room_name_key(current_area)
+    if area_key is None:
+        return None
+    matches = [
+        room
+        for room in rooms
+        if room.id == area_key or room_name_key(room.name) == area_key
+    ]
+    return matches[0] if len(matches) == 1 else None
