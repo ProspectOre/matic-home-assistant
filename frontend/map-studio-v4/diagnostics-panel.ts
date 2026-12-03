@@ -9,7 +9,7 @@ import { initialWorkspaceState } from "./state";
 
 const DIAGNOSTICS_TAG = "matic-map-diagnostics-v4";
 
-/** Support details are loaded only when the user opens Map diagnostics. */
+/** Support details are loaded only when the user opens Map details. */
 export class MaticMapDiagnosticsV4 extends LitElement {
   static override properties = {
     state: { attribute: false },

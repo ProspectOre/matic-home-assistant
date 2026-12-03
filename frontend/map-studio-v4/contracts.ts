@@ -37,6 +37,8 @@ export interface LayerChoice {
   readonly trail: boolean;
   readonly wifi: boolean;
   readonly floorTypes: boolean;
+  readonly zones: boolean;
+  readonly labels: boolean;
 }
 
 export interface CameraPreference {
@@ -264,8 +266,6 @@ export interface PlanDraft {
   readonly runBehavior: "intelligent" | "ordered";
   readonly rooms: readonly import("./backend-contracts").PlanRoom[];
   readonly returnToBase: boolean;
-  readonly finishCurrentRoom: boolean | undefined;
-  readonly finishCurrentRoomThreshold: number;
   readonly occupancyAware: boolean;
   /** Per-room sensor overrides set by action; Matic Map keeps them as saved. */
   readonly occupancySensors: Readonly<Record<string, string>>;
@@ -288,6 +288,7 @@ export interface PlanDraftArea {
   readonly name: string;
   readonly cleaningMode: CleaningMode;
   readonly coverageSetting: CoverageSetting;
+  readonly smartStop: boolean;
   /** How many of the draft's rooms run before it; an area keeps this place as rooms rotate. */
   readonly slot: number;
 }
@@ -507,6 +508,8 @@ export interface ViewState {
   readonly view: MapView;
   readonly appearance: MapAppearance;
   readonly labelsVisible: boolean;
+  /** The live robot's configured zones are shown unless the user hides this layer. */
+  readonly zonesVisible: boolean;
   readonly followMode: FollowMode;
   readonly homePresentation: { readonly view: MapView; readonly appearance: MapAppearance } | null;
   readonly roomCandidates: readonly string[];
@@ -553,6 +556,7 @@ export type WorkspaceIntent =
       readonly camera: CameraPreference;
     }
   | { readonly type: "toggle-labels" }
+  | { readonly type: "toggle-zones" }
   | { readonly type: "toggle-wifi-signal" }
   | { readonly type: "toggle-floor-types" }
   | { readonly type: "set-follow-mode"; readonly mode: FollowMode }
@@ -633,6 +637,8 @@ export type WorkspaceIntent =
   | { readonly type: "reload-home-pins" }
   /** Draws a trail on the map, `live` for the run in progress; null hides it. */
   | { readonly type: "show-trail"; readonly trail: string | null }
+  /** Selects a point in the currently shown run trail from Activity's scrubber. */
+  | { readonly type: "inspect-trail-point"; readonly position: number }
   /** Photos' saved viewpoints for the map, or null while a read is under way. */
   | { readonly type: "show-photo-marks"; readonly marks: PhotoMarks | null }
   /** Starts, turns or ends placing a viewpoint on the map Photos shows. */
@@ -831,6 +837,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "set-quality": true,
   "set-camera": true,
   "toggle-labels": true,
+  "toggle-zones": true,
   "toggle-wifi-signal": true,
   "toggle-floor-types": true,
   "set-follow-mode": true,
@@ -884,6 +891,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "move-home-pin": true,
   "reload-home-pins": true,
   "show-trail": true,
+  "inspect-trail-point": true,
   "show-photo-marks": true,
   "edit-viewpoint": true,
   "place-viewpoint": true,

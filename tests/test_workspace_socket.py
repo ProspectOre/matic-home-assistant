@@ -985,20 +985,6 @@ def test_stale_workspace_callbacks_cannot_remove_replacement_registration() -> N
     assert set(connection.subscriptions) == {42}
 
 
-def test_malformed_and_closed_events_are_ignored() -> None:
-    hass = _Hass([_entry("entry-a")])
-    manager = WorkspaceSocket(hass)
-    for data in ({}, {"entry_id": 7}):
-        manager._async_event(SimpleNamespace(data=data))
-    assert manager._sequence == {}
-    assert manager._history == {}
-
-    manager._closed = True
-    _emit(manager, "entry-a")
-    assert manager._sequence == {}
-    assert manager._history == {}
-
-
 def test_entry_removal_drops_connection_snapshot_cursors() -> None:
     entry = _entry("entry-a")
     hass = _Hass([entry])

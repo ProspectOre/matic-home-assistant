@@ -1,3 +1,11 @@
+import { html, unsafeStatic } from "lit/static-html.js";
+import type { MaticBackend } from "./backend";
+import type { DateFormat, Localize, NoButtonAction, PrimaryAction, Workflow, WorkspaceState } from "./contracts";
+import type { ChunkStatus, ChunkStatusCopy } from "./lazy-chunk";
+import { SPACE_TAGS } from "./element-tags";
+import { spaceOf } from "./spaces";
+import { heldReasonKey } from "./state";
+
 // What every space's chunk hands the shell (shell.ts #views): the open
 // workflow's heading copy, primary action and reason line, the dialogs its
 // controls open, and the workflow, form and list rules the shell adopts with
@@ -7,3 +15,62 @@ export { confirmDialog, dialogCopy, dialogLauncher, dialogReturnTarget } from ".
 export { shellWorkflowStyles } from "./workflow-styles";
 export { formControls } from "./form-controls";
 export { listStyles } from "./list-styles";
+
+interface WorkflowHost {
+  readonly backend: MaticBackend | null;
+  readonly localize: Localize | undefined;
+  readonly dates: DateFormat | undefined;
+  readonly retry: (event: Event) => void;
+  readonly mapCanvas: Element | null;
+  readonly captureDialogLauncher: (event: Event) => void;
+  readonly runPlan: (event: CustomEvent<{ readonly planId: string }>) => void;
+}
+
+export const renderWorkflow = (state: WorkspaceState, narrow: boolean, host: WorkflowHost) => {
+  const tag = unsafeStatic(SPACE_TAGS[state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state)]);
+  return html`<${tag}
+    .state=${state}
+    .backend=${host.backend}
+    .localize=${host.localize}
+    .dates=${host.dates}
+    .retry=${host.retry}
+    .narrow=${narrow}
+    .mapCanvas=${host.mapCanvas}
+    @matic-workspace-intent=${host.captureDialogLauncher}
+    @matic-plan-run=${host.runPlan}
+  ></${tag}>`;
+};
+
+export const areaActions = (
+  state: WorkspaceState,
+  selectedPrimary: PrimaryAction | NoButtonAction,
+  drawOverlayReady: boolean,
+): { primary: PrimaryAction | NoButtonAction; redraw: PrimaryAction | null } => {
+  const primary = !drawOverlayReady && (selectedPrimary.id === "review-area" || selectedPrimary.id === "save-area")
+    ? { ...selectedPrimary, enabled: false,
+      reason: "Wait for map drawing to load before reviewing or saving this area.",
+      reasonKey: "v4_draw_overlay_action_unavailable" } as PrimaryAction
+    : selectedPrimary;
+  const held = heldReasonKey(state);
+  const redraw: PrimaryAction | null = state.workflow === "areaReview"
+    ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
+    : null;
+  return { primary, redraw };
+};
+
+const DRAW_OVERLAY_STATUS_COPY: ChunkStatusCopy = {
+  loading: { key: "v4_draw_overlay_loading", fallback: "Loading map drawing…" },
+  failed: { key: "v4_draw_overlay_failed", fallback: "Map drawing isn't available, so edits are paused. Reload the page to try again." },
+};
+const AREA_PREVIEW_STATUS_COPY: ChunkStatusCopy = {
+  loading: { key: "v4_area_preview_loading", fallback: "Loading the area preview…" },
+  failed: { key: "v4_area_preview_failed", fallback: "The map preview isn't available, so you can't review or save this area. Reload the page to try again." },
+};
+
+export const workflowStatusCopy = (workflow: Workflow, status: ChunkStatus): ChunkStatusCopy | undefined => {
+  const copy = workflow === "draw" ? DRAW_OVERLAY_STATUS_COPY
+    : workflow === "areaReview" ? AREA_PREVIEW_STATUS_COPY : undefined;
+  if (status === "failed") return copy?.failed ? { failed: copy.failed } : undefined;
+  if (status !== "ready") return copy?.loading ? { loading: copy.loading } : undefined;
+  return undefined;
+};

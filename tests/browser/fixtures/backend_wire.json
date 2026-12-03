@@ -202,6 +202,10 @@
   },
   "plans": {
     "entry_id": "synthetic-entry",
+    "cleaning_defaults": {
+      "cleaning_mode": "vacuum_and_mop",
+      "coverage_setting": "standard"
+    },
     "floor_token": "c040a540bdf31a2e145b9407a7ce9040b524b96b09e4d3cb3e0fec6eacf155e5",
     "cleaning_defaults": {
       "cleaning_mode": "vacuum_and_mop",

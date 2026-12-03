@@ -28,11 +28,11 @@ const activeAreaQueue = (heading: string, label: string) => html`<section class=
   <p class="ms-meta" role="status">${label}</p>
 </section>`;
 
-export const queueControls = ({ state, roomId, queueMode, queueSetting, localize, dates, setRoom, setQueueSettings, currentState, dispatch, retry }: {
+interface QueueControlsOptions {
   state: WorkspaceState;
   roomId: string;
-  localize?: Localize;
-  dates?: DateFormat;
+  localize?: Localize | undefined;
+  dates?: DateFormat | undefined;
   setRoom: (roomId: string) => void;
   setQueueSettings: (mode: CleaningMode, setting: CoverageSetting) => void;
   queueMode: CleaningMode | null;
@@ -40,7 +40,39 @@ export const queueControls = ({ state, roomId, queueMode, queueSetting, localize
   currentState: () => WorkspaceState;
   dispatch: (action: QueueChangeAction | AcknowledgeQueueUncertainAction) => void;
   retry: (event: Event) => void;
-}) => {
+}
+
+export class LiveQueuePanel {
+  #roomId = "";
+  #mode: CleaningMode | null = null;
+  #setting: CoverageSetting | null = null;
+
+  constructor(private readonly update: () => void) {}
+
+  render(options: Omit<QueueControlsOptions, "roomId" | "queueMode" | "queueSetting" | "setRoom" | "setQueueSettings">) {
+    return queueControls({
+      ...options,
+      roomId: this.#roomId,
+      queueMode: this.#mode,
+      queueSetting: this.#setting,
+      setRoom: (roomId) => {
+        this.#roomId = roomId;
+        this.#mode = null;
+        this.#setting = null;
+        this.update();
+      },
+      setQueueSettings: (mode, setting) => {
+        this.#mode = mode;
+        this.#setting = setting;
+        this.update();
+      },
+    });
+  }
+}
+
+export const queueControls = ({
+  state, roomId, queueMode, queueSetting, localize, dates, setRoom, setQueueSettings, currentState, dispatch, retry,
+}: QueueControlsOptions) => {
   const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value : null;
   const rooms = catalog?.rooms ?? [];
   if (state.activity !== "cleaning") return nothing;

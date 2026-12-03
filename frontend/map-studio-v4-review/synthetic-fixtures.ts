@@ -86,10 +86,13 @@ export const syntheticScene = (): SceneModel => {
       sampleStep: 1,
       rooms: metadata.rooms.map((room, index) => ({
         id: rooms[index]?.roomId || `room-${index}`,
+        identityVerified: Boolean(rooms[index]?.roomId),
         name: room.name,
         boundary: room.boundary,
         center: room.center,
       })),
+      roomIdentityAvailable: true,
+      roomInventoryComplete: true,
     },
   };
 };
@@ -139,7 +142,10 @@ const dailyPreviewRooms = () => rooms.slice(0, 3).map((room) => ({
 }));
 
 export const syntheticPlans = (): PlansCatalog => ({
-  cleaningDefaults: { cleaningMode: "vacuum", coverageSetting: "standard" },
+  cleaningDefaults: {
+    cleaningMode: "vacuum",
+    coverageSetting: "standard",
+  },
   rooms: rooms.map(({ roomId, name }) => ({ roomId, name })),
   selectedPlan: "daily",
   plans: [{
@@ -246,19 +252,19 @@ export const syntheticRuns = (): RunHistory => ({
   runs: [
     {
       id: "run-3", source: "home_assistant", startedAt: "2026-10-29T16:05:00+00:00", endedAt: "2026-10-29T16:41:00+00:00",
-      planName: "Daily clean", outcome: "not_finished", ending: "low_battery",
+      planName: "Daily clean", outcome: "not_finished", ending: "low_battery", smartStopTarget: null,
       rooms: [{ name: "Kitchen", result: "completed" }, { name: "Living room", result: "interrupted" }, { name: "Office", result: "not_started" }],
       areas: [], trail: "trail-3", thumbnail: null,
     },
     {
       id: "run-2", source: "home_assistant", startedAt: "2026-10-28T16:00:00+00:00", endedAt: "2026-10-28T16:52:00+00:00",
-      planName: "Daily clean", outcome: "finished", ending: "finished",
+      planName: "Daily clean", outcome: "finished", ending: "finished", smartStopTarget: null,
       rooms: [{ name: "Kitchen", result: "completed" }, { name: "Living room", result: "completed" }, { name: "Office", result: "skipped" }],
       areas: [], trail: null, thumbnail: null,
     },
     {
       id: "robot-1", source: "robot", startedAt: "2026-10-27T09:12:00+00:00", endedAt: "2026-10-27T09:30:00+00:00",
-      planName: null, outcome: "unknown", ending: "unknown",
+      planName: null, outcome: "unknown", ending: "unknown", smartStopTarget: null,
       rooms: [{ name: "Bedroom", result: "partial" }], areas: [], trail: null, thumbnail: "robot-1",
     },
   ],

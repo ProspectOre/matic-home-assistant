@@ -83,6 +83,18 @@ async function clearRoomSelection(page) {
   if (await clear.isVisible()) await clear.click();
 }
 
+async function fitCurrentMap(page) {
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await page.getByRole("group", { name: "Map view", exact: true })
+    .getByRole("button", { name: "Fit map", exact: true }).click();
+}
+
+async function mapLayers(page) {
+  const panel = page.getByRole("group", { name: "Layers", exact: true });
+  if (!await panel.isVisible()) await page.getByRole("button", { name: "Layers", exact: true }).click();
+  return panel;
+}
+
 async function returnToTasksHome(page) {
   const home = spaceTab(page, "Home");
   if (await home.getAttribute("aria-selected") !== "true") await home.click();
@@ -295,22 +307,30 @@ async function expectWorkspaceStream(page, robot) {
 }
 
 test.beforeEach(async ({ sharedPage: page, robot }) => {
-  if (page.url() !== "about:blank") return expectWorkspaceStream(page, robot);
-  await page.addInitScript(() => {
-    const counts = { snapshot: 0, subscribe: 0 };
-    window.__maticWorkspaceRpcCounts = counts;
-    const send = WebSocket.prototype.send;
-    WebSocket.prototype.send = function (data) {
-      if (typeof data === "string") {
-        try {
-          const message = JSON.parse(data);
-          if (message.type === "matic_robot/workspace_snapshot") counts.snapshot += 1;
-          if (message.type === "matic_robot/workspace_subscribe") counts.subscribe += 1;
-        } catch { /* non-JSON websocket payload */ }
-      }
-      return send.call(this, data);
-    };
-  });
+  if (page.url() === "about:blank") {
+    await page.addInitScript(() => {
+      const counts = { snapshot: 0, subscribe: 0 };
+      window.__maticWorkspaceRpcCounts = counts;
+      const send = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (data) {
+        if (typeof data === "string") {
+          try {
+            const message = JSON.parse(data);
+            if (message.type === "matic_robot/workspace_snapshot") counts.snapshot += 1;
+            if (message.type === "matic_robot/workspace_subscribe") counts.subscribe += 1;
+          } catch { /* non-JSON websocket payload */ }
+        }
+        return send.call(this, data);
+      };
+    });
+  }
+  // Each live case gets a fresh Matic Map element through Home Assistant's
+  // sidebar. The suite shares a page to keep the trusted-network session alive,
+  // so leaving Draw via an in-app tab alone would preserve its draft state.
+  await page.goto("/");
+  await page.getByRole("link", { name: "Matic Map", exact: true }).click();
+  await expectWorkspaceStream(page, robot);
+  await returnToTasksHome(page);
 });
 
 async function callWifiSurveyService(page, service) {
@@ -372,7 +392,6 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   // while that update is held and verify it does not report success early.
   await spaceTab(page, "Activity").click();
   const history = page.locator("matic-run-history-v4");
-  const latest = history.locator("section.run:not(.next)").first();
   const entryId = (await robotState(robot)).entry_id;
   expect(entryId).toBeTruthy();
   const before = await runHistory(page, entryId);
@@ -383,6 +402,7 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   );
   await captureNativeOwnership(page, robot, testInfo, "held-history-run-observation");
   expect(runBefore?.outcome).toBe("running");
+  const latest = history.locator(`[data-run="${runBefore.id}"]`);
   await expect(latest).toContainText("In progress");
   const pageMarker = await page.evaluate(() => {
     const value = `${Date.now()}-${Math.random()}`;
@@ -403,7 +423,9 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   await expect(latest).toContainText("Finished", { timeout: 30_000 });
   await expect(latest).toContainText("Kitchen");
   await expect(latest).toContainText("Study");
-  await expect(latest.locator("dd[data-done]")).toHaveCount(2);
+  await latest.click();
+  await expect(latest).toHaveAttribute("aria-expanded", "true");
+  await expect(history.locator("dd[data-done]")).toHaveCount(2);
   expect(await page.evaluate(() => window.__maticRunHistoryMarker)).toBe(pageMarker);
 });
 
@@ -477,7 +499,7 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   await panel.getByRole("button", { name: "New area", exact: true }).click();
   await expect(panel.getByRole("heading", { name: "Draw an area" })).toBeVisible();
   await page.getByRole("button", { name: "Paint", exact: true }).click();
-  await page.getByRole("button", { name: "Fit the whole map on screen" }).click();
+  await fitCurrentMap(page);
   // The simulator sends photo and structure collections over separate live
   // streams. Wait for the integration's normal completeness admission before
   // drawing; coordinate edits remain production-gated until both settle.
@@ -552,18 +574,15 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await returnToTasksHome(page);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
   await expectReadyToClean(page, robot);
-  await page.getByRole("button", { name: "Map options" }).click();
-  const menu = page.getByRole("menu", { name: "Map options" });
-  const wifi = menu.getByRole("menuitemcheckbox", { name: /Wi-Fi signal/ });
+  const wifi = (await mapLayers(page)).getByRole("button", { name: /Wi-Fi signal/ });
   await expect(wifi).toBeVisible();
   await wifi.click();
-  await expect(wifi).toHaveAttribute("aria-checked", "true");
-  await expect(wifi).toContainText("Turn on Wi-Fi survey in the robot's settings");
+  await expect(wifi).toHaveAttribute("aria-pressed", "true");
+  await expect(wifi).toContainText("Wi-Fi surveying is off.");
 
   const enabled = await callWifiSurveyService(page, "turn_on");
   expect(enabled.status).toBe(200);
   expect(enabled.entityId).toBeTruthy();
-  await page.getByRole("button", { name: "Map options" }).click();
   await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await clearRoomSelection(page);
   await panel.getByRole("checkbox", { name: "Kitchen" }).check();
@@ -583,13 +602,12 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
     return payload.cells.length;
   }, { timeout: 15_000 }).toBeGreaterThan(0);
 
-  await page.getByRole("button", { name: "Map options" }).click();
-  const updatedWifi = page.getByRole("menu", { name: "Map options" }).getByRole("menuitemcheckbox", { name: /Wi-Fi signal/ });
+  const updatedWifi = (await mapLayers(page)).getByRole("button", { name: /Wi-Fi signal/ });
   await updatedWifi.click();
   await updatedWifi.click();
-  await expect(updatedWifi).toHaveAttribute("aria-checked", "true");
+  await expect(updatedWifi).toHaveAttribute("aria-pressed", "true");
   await expect(updatedWifi).toContainText("Color shows surveyed cells.");
-  expect((await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
+  await expect.poll(async () => (await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
 
   await step(robot, "finish_room");
   await step(robot, "finish_session");
@@ -600,14 +618,13 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   expect(disabled.status).toBe(200);
   // Display and collection are independent; toggling either while docked keeps the survey.
   await expect.poll(async () => (await robotState(robot)).phase).toBe("docked");
-  await page.getByRole("button", { name: "Map options" }).click();
-  const dockedWifi = page.getByRole("menu", { name: "Map options" }).getByRole("menuitemcheckbox", { name: /Wi-Fi signal/ });
-  await expect(dockedWifi).toHaveAttribute("aria-checked", "true");
+  const dockedWifi = (await mapLayers(page)).getByRole("button", { name: /Wi-Fi signal/ });
+  await expect(dockedWifi).toHaveAttribute("aria-pressed", "true");
   await dockedWifi.click();
-  await expect(dockedWifi).toHaveAttribute("aria-checked", "false");
+  await expect(dockedWifi).toHaveAttribute("aria-pressed", "false");
   await expect.poll(async () => (await workspaceState(page)).wifiSignal).toBeNull();
   await dockedWifi.click();
-  await expect(dockedWifi).toHaveAttribute("aria-checked", "true");
+  await expect(dockedWifi).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => {
     const state = await workspaceState(page);
     return { activity: state.activity, mode: state.dataMode, readOnly: state.floor.readOnly,
@@ -704,7 +721,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
     await openCustomAreas(page);
     await page.getByRole("button", { name: "New area", exact: true }).click();
     await page.getByRole("button", { name: "Paint", exact: true }).click();
-    await page.getByRole("button", { name: "Fit the whole map on screen" }).click();
+    await fitCurrentMap(page);
     await expect.poll(async () => (await workspaceState(page))?.map.complete, {
       timeout: 30_000,
     }).toBe(true);

@@ -18,6 +18,15 @@ export const photoLink = (): PhotoLink | null => {
   return entryId && photoId ? { entryId, photoId } : null;
 };
 
+/** Opens one known gallery item through the same private deep link used by notifications. */
+export const setPhotoLink = (entryId: string, photoId: string): void => {
+  if (!entryId || !photoId) return;
+  const url = new URL(location.href);
+  url.searchParams.set("entry", entryId);
+  url.searchParams.set("photo", photoId);
+  history.replaceState(history.state, "", url);
+};
+
 /** Drops the link from the address, so Back or a reload doesn't open the photo again. */
 export const forgetPhotoLink = (): void => {
   const url = new URL(location.href);

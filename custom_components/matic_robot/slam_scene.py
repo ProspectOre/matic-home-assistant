@@ -37,8 +37,7 @@ from .scene_encoding import (
     scene_point_count,
     scene_sample_step,
 )
-from .slam_decoded_map import page_digest
-from .slam_map_store import SlamMapIdentity
+from .slam_decoded_map import SlamMapIdentity, page_digest
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

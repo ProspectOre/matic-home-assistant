@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+from custom_components.matic_robot.client.commands import CleaningMode, CoverageSetting
 from custom_components.matic_robot.slam_decoded_map import DecodedMap
 from custom_components.matic_robot.slam_history_format import SlamHistorySnapshot
 from custom_components.matic_robot.stores import LiveState, Store
@@ -147,6 +148,8 @@ def runtime(robot_session: Any = None) -> SimpleNamespace:
     """Return runtime data with every collaborator present."""
     return SimpleNamespace(
         session=robot_session if robot_session is not None else session(),
+        cleaning_mode=CleaningMode.BOTH,
+        coverage_setting=CoverageSetting.OPTIMAL,
         cleaning_plans=PlanPublisher(),
         slam_map=ScenePublisher(),
         slam_history=HistoryPublisher(),

@@ -3,6 +3,7 @@ import type * as wire from "./backend-schema";
 import type { AreaCircle, CleaningMode, CoverageSetting } from "./backend-schema";
 
 export type { AreaCircle, CleaningMode, CoverageSetting };
+export const CLEANING_MODES = ["vacuum", "mop", "vacuum_and_mop"] as const satisfies readonly CleaningMode[];
 export const CATALOG_URL = "/api/matic_robot/slam_entries";
 export const SCENE_HEADER_BYTES = 24;
 export const SCENE_POINT_STRIDE = 8;
@@ -124,6 +125,8 @@ export const entryIdentity = (entry: MapEntry): string => [
 
 export interface SceneRoom {
   readonly id: string;
+  /** False when the wire scene did not carry a unique stable room ID. */
+  readonly identityVerified: boolean;
   readonly name: string;
   readonly boundary: readonly (readonly [number, number])[];
   readonly center: readonly [number, number];
@@ -148,6 +151,10 @@ export interface SceneMetadata {
   readonly span: readonly [number, number];
   readonly sampleStep: number;
   readonly rooms: readonly SceneRoom[];
+  /** Every emitted room outline passed the parser. */
+  readonly roomIdentityAvailable: boolean;
+  /** The coverage plan and photograph account for every room on this floor. */
+  readonly roomInventoryComplete: boolean;
   readonly coverage?: SceneComparisonCoverage;
 }
 
@@ -289,11 +296,29 @@ export interface PlanRoom {
   readonly roomId: string;
   readonly cleaningMode: CleaningMode;
   readonly coverageSetting: CoverageSetting;
+  readonly smartStop?: boolean;
+  readonly smartStopThreshold?: number;
   readonly cadence?: RoomCadencePolicy;
   readonly cadenceProgress?: RoomCadenceProgress;
   readonly cadenceReasons?: readonly CadenceReason[];
   readonly dailyLimit?: DailyRoomLimit;
 }
+
+export interface PlanRoomEntry {
+  readonly kind: "room";
+  readonly roomId: string;
+}
+
+export interface PlanAreaEntry {
+  readonly kind: "area";
+  readonly areaId: string;
+  readonly name: string;
+  readonly cleaningMode: CleaningMode;
+  readonly coverageSetting: CoverageSetting;
+  readonly smartStop: boolean;
+}
+
+export type SavedPlanEntry = PlanRoomEntry | PlanAreaEntry;
 
 export interface DailyRoomLimit {
   readonly limit: number | null;
@@ -410,7 +435,7 @@ export interface SavedPlan {
    * The backend's ordered entries exactly as sent. The editor shows rooms
    * only, so a full-plan save reads its custom areas from here to keep them.
    */
-  readonly entries?: unknown;
+  readonly entries?: readonly SavedPlanEntry[];
 }
 
 export interface PlansCatalog {

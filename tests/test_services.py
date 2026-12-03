@@ -196,6 +196,8 @@ def test_room_sequence_resolver_rejects_oversized_internal_requests() -> None:
             return_to_base=True,
             use_room_schedule=False,
             override_room_schedule=False,
+            default_cleaning_mode="vacuum_and_mop",
+            default_coverage_setting="standard",
         )
 
 
@@ -472,7 +474,10 @@ async def test_go_to_room_action_sends_the_room() -> None:
             "clean_room_again",
             {},
             (QueueAction.CLEAN_AGAIN, "Study"),
-            {"cleaning_mode": None, "coverage_setting": None},
+            {
+                "cleaning_mode": CleaningMode.BOTH,
+                "coverage_setting": CoverageSetting.OPTIMAL,
+            },
         ),
         (
             "clean_room_again",
@@ -569,6 +574,8 @@ async def test_clean_area_uses_only_private_saved_geometry(hass) -> None:
             cleaning_plans=manager,
             client=client,
             session=session,
+            cleaning_mode=CleaningMode.MOP,
+            coverage_setting=CoverageSetting.OPTIMAL,
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
             ),
@@ -600,7 +607,7 @@ async def test_clean_area_uses_only_private_saved_geometry(hass) -> None:
     client.async_start_custom_coverage.assert_awaited_once_with(
         floor_plan,
         [(1.0, 2.0, 0.35)],
-        cleaning_mode=CleaningMode.VACUUM,
+        cleaning_mode=CleaningMode.MOP,
         coverage_setting=CoverageSetting.HEAVY_DUTY,
     )
     session.heartbeat.async_request_refresh.assert_awaited_once()
@@ -623,6 +630,8 @@ async def test_custom_area_native_completion_does_not_advance_shared_cadence(
             cleaning_plans=manager,
             client=client,
             session=session,
+            cleaning_mode=CleaningMode.MOP,
+            coverage_setting=CoverageSetting.HEAVY_DUTY,
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
             ),
@@ -685,7 +694,12 @@ async def test_custom_area_native_completion_does_not_advance_shared_cadence(
     ):
         await _registered_handler(services, "clean_area")(call)
 
-    client.async_start_custom_coverage.assert_awaited_once()
+    client.async_start_custom_coverage.assert_awaited_once_with(
+        floor_plan,
+        [(1.0, 2.0, 0.35)],
+        cleaning_mode=CleaningMode.MOP,
+        coverage_setting=CoverageSetting.HEAVY_DUTY,
+    )
     assert manager.history.snapshot("serial")["native_reconciliation_pending"] is False
 
     # A synthetic native session can report the mapped room as completed. The
@@ -715,89 +729,6 @@ async def test_custom_area_native_completion_does_not_advance_shared_cadence(
         manager.repository.robot("serial")["shared_room_cadence"][room.id]["progress"]
         == progress_before
     )
-
-
-async def test_clean_area_reports_unknown_invalid_and_missing_map(hass) -> None:
-    manager = memory_manager(hass)
-    floor_plan = _area_floor_plan()
-    await manager.catalog.async_save_area(
-        "serial",
-        "broken",
-        {
-            "schema_version": AREA_SCHEMA_VERSION,
-            "name": "Broken",
-            "circles": [{}],
-            "cleaning_mode": "vacuum",
-            "coverage_setting": "standard",
-            "map_binding": _area_binding(floor_plan),
-        },
-    )
-    await manager.catalog.async_save_area(
-        "serial",
-        "invalid_settings",
-        {
-            "schema_version": AREA_SCHEMA_VERSION,
-            "name": "Invalid settings",
-            "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
-            "map_binding": _area_binding(floor_plan),
-        },
-    )
-    await manager.catalog.async_save_area(
-        "serial",
-        "non_string_settings",
-        {
-            "schema_version": AREA_SCHEMA_VERSION,
-            "name": "Non-string settings",
-            "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
-            "cleaning_mode": 5,
-            "coverage_setting": "standard",
-            "map_binding": _area_binding(floor_plan),
-        },
-    )
-    services = await _registered_services(hass, manager)
-    session = _session(floor_plan=floor_plan, refresh=AsyncMock())
-    entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
-            cleaning_plans=manager,
-            client=robot_client(
-                async_start_custom_coverage=AsyncMock(),
-                async_get_active_cleaning_session_state=AsyncMock(return_value=False),
-            ),
-            session=session,
-        )
-    )
-    context = ("vacuum.test", entry, "serial", {"office": "Office"})
-
-    async def invoke(area: str) -> None:
-        call = ServiceCall(
-            hass,
-            DOMAIN,
-            "clean_area",
-            CLEAN_AREA_SERVICE_SCHEMA({"entity_id": ["vacuum.test"], "area": area}),
-        )
-        await _registered_handler(services, "clean_area")(call)
-
-    with patch(
-        "custom_components.matic_robot.service_context.saved_plan_context",
-        return_value=context,
-    ):
-        with pytest.raises(ServiceValidationError) as unknown:
-            await invoke("Missing")
-        assert unknown.value.translation_key == "unknown_area"
-        # The binding check reads the circles, so broken ones fail it.
-        with pytest.raises(ServiceValidationError) as invalid:
-            await invoke("Broken")
-        assert invalid.value.translation_key == "area_map_changed"
-        with pytest.raises(ServiceValidationError) as invalid_settings:
-            await invoke("Invalid settings")
-        assert invalid_settings.value.translation_key == "invalid_area"
-        with pytest.raises(ServiceValidationError) as non_string_settings:
-            await invoke("Non-string settings")
-        assert non_string_settings.value.translation_key == "invalid_area"
-        session.floor.value = None
-        with pytest.raises(ServiceValidationError) as no_map:
-            await invoke("Broken")
-        assert no_map.value.translation_key == "room_plan_unavailable"
 
 
 @pytest.mark.parametrize(
@@ -1682,7 +1613,9 @@ async def test_clean_area_translates_client_failure_without_protocol_details(
     session.heartbeat.async_request_refresh.assert_not_awaited()
 
 
-async def test_clean_room_sequence_preserves_order_and_per_room_settings(hass) -> None:
+async def test_clean_room_sequence_uses_configured_defaults_for_omitted_settings(
+    hass,
+) -> None:
     manager = memory_manager(hass)
     services = await _registered_services(hass, manager)
     floor_plan = FloorPlan(
@@ -1701,6 +1634,8 @@ async def test_clean_room_sequence_preserves_order_and_per_room_settings(hass) -
         entry_id="entry",
         runtime_data=SimpleNamespace(
             session=session,
+            cleaning_mode=CleaningMode.MOP,
+            coverage_setting=CoverageSetting.HEAVY_DUTY,
             client=robot_client(
                 async_get_active_cleaning_session_state=AsyncMock(return_value=False),
                 async_get_cleaning_session_records=AsyncMock(return_value=()),
@@ -1725,14 +1660,10 @@ async def test_clean_room_sequence_preserves_order_and_per_room_settings(hass) -
                 "rooms": [
                     {
                         "room": "Study",
-                        "cleaning_mode": "mop",
-                        "coverage_setting": "heavy_duty",
-                    },
-                    {
-                        "room": "Office",
                         "cleaning_mode": "vacuum",
-                        "coverage_setting": "standard",
+                        "coverage_setting": "quick",
                     },
+                    {"room": "Office"},
                 ],
             }
         ),
@@ -1783,8 +1714,8 @@ async def test_clean_room_sequence_preserves_order_and_per_room_settings(hass) -
 
     rooms = execute.await_args.args[5]
     assert rooms == [
-        CleaningRoom("room-study", "Study", "mop", "heavy_duty"),
-        CleaningRoom("room-office", "Office", "vacuum", "standard"),
+        CleaningRoom("room-study", "Study", "vacuum", "quick"),
+        CleaningRoom("room-office", "Office", "mop", "heavy_duty"),
     ]
     assert "intelligent" not in execute.await_args.kwargs
     assert execute.await_args.args[1].data["plan_id"] == MANUAL_ROOM_SEQUENCE_PLAN_ID

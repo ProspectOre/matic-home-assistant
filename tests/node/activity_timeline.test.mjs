@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: 'export { activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays } from "./activity-timeline-data"; export { parseRunHistory, runPhotoInterval } from "./run-history-data";',
+    resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
+    loader: "ts",
+  },
+  bundle: true,
+  write: false,
+  platform: "node",
+  format: "esm",
+  target: "es2022",
+});
+const { activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays, parseRunHistory, runPhotoInterval } = await import(
+  `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
+);
+
+const run = (id, startedAt, rooms = []) => ({
+  id, source: "home_assistant", startedAt, endedAt: null, planName: null,
+  outcome: "finished", ending: "finished", smartStopTarget: null, rooms, areas: [], trail: null, thumbnail: null,
+});
+const photo = (id, capturedAt, area) => ({
+  id, capturedAt, fromMaticApp: false, starred: false, area, pose: null,
+  url: `/photo/${id}`, previewUrl: `/preview/${id}`,
+});
+const history = {
+  entryId: "entry", liveAvailable: true,
+  floors: [{
+    id: "floor", active: false, readOnly: true, liveAvailable: false,
+    label: "Upstairs", ordinal: 2,
+    snapshots: [
+      { id: "map-old", createdAt: "2026-11-30T23:30:00Z", revision: 1, pointCount: 1, sceneUrl: "/map" },
+    ],
+  }],
+};
+const gallery = {
+  map: null, viewpoints: [],
+  albums: [{ id: "tour", photos: [photo("p2", "2026-11-30T23:45:00Z", "Kitchen"), photo("p1", "2026-11-30T23:40:00Z", "Hall")] }],
+};
+const dates = { language: "en-US", timeZone: "America/Los_Angeles" };
+const now = new Date("2026-12-01T17:00:00Z");
+
+test("photo association requires a known end unless the run is explicitly running", () => {
+  const start = Date.parse("2026-12-01T16:00:00Z");
+  assert.equal(runPhotoInterval(run("finished", "2026-12-01T16:00:00Z"), start + 60_000), null);
+  assert.deepEqual(runPhotoInterval({ ...run("running", "2026-12-01T16:00:00Z"), outcome: "running" }, start + 60_000), [start, start + 60_000]);
+  assert.deepEqual(runPhotoInterval({ ...run("ended", "2026-12-01T16:00:00Z"), endedAt: "2026-12-01T16:10:00Z" }), [start, start + 10 * 60_000]);
+});
+
+test("timeline merges real records newest first and groups by local day", () => {
+  const entries = activityTimeline([
+    run("today", "2026-12-01T16:00:00Z", [{ name: "Study", result: "completed" }]),
+    run("yesterday", "2026-11-30T22:00:00Z", [{ name: "Kitchen", result: "completed" }]),
+  ], gallery, history, dates, now);
+  assert.deepEqual(entries.map(({ id }) => id), ["run:today", "album:tour", "map:floor:map-old", "run:yesterday"]);
+  assert.deepEqual(groupActivityDays(entries).map(({ heading, items }) => [heading, items.map(({ id }) => id)]), [
+    ["Today", ["run:today"]],
+    ["Yesterday", ["album:tour", "map:floor:map-old", "run:yesterday"]],
+  ]);
+});
+
+test("kind and room filters use record evidence and expose stable room choices", () => {
+  const entries = activityTimeline([
+    run("kitchen", "2026-12-01T16:00:00Z", [{ name: "Kitchen", result: "completed" }]),
+  ], gallery, history, dates, now);
+  assert.deepEqual(activityRooms(entries, "en"), ["Hall", "Kitchen"]);
+  assert.deepEqual(filterActivityTimeline(entries, "photos", null).map(({ id }) => id), ["album:tour"]);
+  assert.deepEqual(filterActivityTimeline(entries, "all", "kitchen").map(({ id }) => id), ["run:kitchen", "album:tour"]);
+  assert.deepEqual(filterActivityTimeline(entries, "maps", "Kitchen"), []);
+});
+
+test("records without valid times remain visible without an invented date", () => {
+  const entries = activityTimeline([run("unknown", null)], null, null, dates, now);
+  assert.equal(entries[0].dayHeading, "Date not reported");
+  assert.equal(groupActivityDays(entries)[0].id, "unknown");
+});
+
+test("Smart Stop history keeps a confirmed target and reads older records without one", () => {
+  const base = {
+    id: "run", source: "home_assistant", started_at: "2026-12-01T16:00:00Z", ended_at: "2026-12-01T16:10:00Z",
+    plan_name: null, outcome: "not_finished", ending: "smart_stop", rooms: [], areas: [], trail: null, thumbnail: null,
+  };
+  const parsed = parseRunHistory({ entry_id: "entry", map_session_key: null, robot_history: false, runs: [
+    { ...base, smart_stop_target: { kind: "area", id: "area-id", name: null } },
+    { ...base, id: "legacy" },
+    { ...base, id: "malformed", smart_stop_target: { kind: "floor", id: "bad", name: "Unknown" } },
+  ] });
+  assert.deepEqual(parsed.runs.map(({ smartStopTarget }) => smartStopTarget), [
+    { kind: "area", id: "area-id", name: null }, null, null,
+  ]);
+});

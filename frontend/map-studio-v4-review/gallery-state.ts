@@ -1,10 +1,8 @@
+import { parseWifiSignal } from "../map-studio-v4/wifi-signal";
 import { liveCameraKey } from "../map-studio-v4/camera-preferences";
 import type {
   AreasCatalog,
-  CadenceReason,
-  ManualRoomSequencePreview,
   NextRunPreview,
-  NextRunPreviewBlocker,
   NextRunPreviewRoom,
   NextRunPreviewStep,
   PlanRoom,
@@ -15,8 +13,7 @@ import type {
   SavedPlan,
 } from "../map-studio-v4/backend-contracts";
 import { notice, type PlanView, type WorkspaceState } from "../map-studio-v4/contracts";
-import { entryFloorKey, entryMissionKey } from "../map-studio-v4/backend-contracts";
-import { draftForPlan, initialWorkspaceState, manualRoomPreviewKey } from "../map-studio-v4/state";
+import { draftForPlan, initialWorkspaceState } from "../map-studio-v4/state";
 import {
   syntheticAreas,
   syntheticEntry,
@@ -27,6 +24,9 @@ import {
   syntheticScene,
   syntheticTrail,
 } from "./synthetic-fixtures";
+import { galleryActivityState } from "./gallery-activity-state";
+import { withGalleryRoomPreview } from "./gallery-room-preview";
+export { withGalleryRoomPreview } from "./gallery-room-preview";
 import type { GalleryScenario } from "./gallery-scenarios";
 
 const verified = (): WorkspaceState => ({
@@ -173,9 +173,10 @@ const planWithRooms = (
 
 // Custom areas in plans: the plans list sends each plan's run order as
 // entries, a room or a custom area with its own settings and name.
-const roomEntry = (roomId: string) => ({ kind: "room", room_id: roomId });
+const roomEntry = (roomId: string) => ({ kind: "room" as const, roomId });
 const areaEntry = (area: SavedArea) => ({
-  kind: "area", area_id: area.id, name: area.name, cleaning_mode: area.cleaningMode, coverage_setting: area.coverageSetting,
+  kind: "area" as const, areaId: area.id, name: area.name, cleaningMode: area.cleaningMode,
+  coverageSetting: area.coverageSetting, smartStop: false,
 });
 const areaStep = (area: SavedArea) => ({
   areaId: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, cadenceReasons: [],
@@ -249,12 +250,29 @@ const patchFirstRoom = (plan: SavedPlan, patch: Partial<PlanRoom>): SavedPlan =>
   return planWithRooms(plan, [{ ...requireFixture(first, "plan room"), ...patch }, ...rest]);
 };
 
+export const galleryWifiSurvey = () => parseWifiSignal({
+  enabled: true,
+  cell_size: 0.5,
+  cells: [
+    { x: 1.25, y: 1.25, size: 0.5, dbm: -49, samples: 3, updated_at: 1_800_000_000 },
+    { x: 2.25, y: 1.25, size: 0.5, dbm: -77, samples: 2, updated_at: 1_800_000_000 },
+  ],
+  rooms: [{ name: "Kitchen", dbm: -60, weakest: -77, samples: 5 }],
+});
+
 export const createGalleryState = (scenario: GalleryScenario): WorkspaceState => {
   const base = verified();
   const state = { ...base, cameraKey: liveCameraKey(base) };
+  const activityState = galleryActivityState(scenario, state, createGalleryState);
+  if (activityState) return activityState;
   switch (scenario) {
     case "ready":
       return state;
+    case "wifi-survey": {
+      const entry = { ...syntheticEntry(), wifiHeatmapUrl: "/api/matic_robot/wifi_heatmap/synthetic" };
+      return { ...state, wifiSignal: galleryWifiSurvey(), resources: { ...state.resources, entry,
+        catalog: { ...state.resources.catalog, value: [entry] } } };
+    }
     case "cleaning":
       return { ...state, activity: "cleaning", currentArea: "Kitchen" };
     case "cleaning-live-queue":
@@ -319,42 +337,6 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       const redraw = createGalleryState("draw-saved");
       return { ...redraw, draw: { ...redraw.draw, dirty: false, strokeCount: 0 } };
     }
-    case "history":
-      return {
-        ...state,
-        dataMode: "history",
-        workflow: "history",
-        floor: { ...state.floor, displayName: "Shed", readOnly: true },
-        map: { ...state.map, exactPose: false },
-        selection: {
-          ...state.selection,
-          floorId: "saved-1",
-          historyId: "saved-one",
-        },
-      };
-    case "history-floors":
-      // Two unlabelled floors; four saved maps on the saved one, the second
-      // on show (the scrubber needs three or more).
-      return {
-        ...createGalleryState("history"),
-        floor: { ...state.floor, displayName: "Saved floor 1", readOnly: true },
-        resources: {
-          ...state.resources,
-          history: { status: "ready", problem: null, value: {
-            ...syntheticHistory(),
-            floors: [
-              { ...requireFixture(syntheticHistory().floors[0], "floor"), label: null },
-              { ...requireFixture(syntheticHistory().floors[1], "floor"), label: null, ordinal: 1, snapshots: [
-                { id: "saved-one", createdAt: "2026-08-25T09:00:00Z", revision: 3, pointCount: 3_100, sceneUrl: "/synthetic-history-saved" },
-                { id: "saved-two", createdAt: "2026-08-26T10:15:00Z", revision: 4, pointCount: 3_100, sceneUrl: "/synthetic-history-saved" },
-                { id: "saved-three", createdAt: "2026-08-27T18:40:00Z", revision: 5, pointCount: 3_100, sceneUrl: "/synthetic-history-saved" },
-                { id: "saved-four", createdAt: "2026-08-28T11:30:00Z", revision: 6, pointCount: 3_100, sceneUrl: "/synthetic-history-saved" },
-              ] },
-            ],
-          } },
-        },
-        selection: { ...state.selection, floorId: "saved-1", historyId: "saved-two" },
-      };
     case "transition":
       return {
         ...state,
@@ -871,12 +853,24 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return openPlan(withAreas(state), areasPlan("ordered"), "edit");
     case "plan-edit-areas-rotation":
       return openPlan(withAreas(state), areasPlan("intelligent"), "edit");
+    case "plan-edit-smart-stop":
+    case "plan-run-smart-stop": {
+      const plan = areasPlan("ordered");
+      const smartStopPlan: SavedPlan = {
+        ...plan,
+        rooms: plan.rooms.map((room) => room.roomId === "room-a"
+          ? { ...room, smartStop: true, smartStopThreshold: 80 } : room),
+        entries: (plan.entries ?? []).map((entry) => entry.kind === "area" && entry.areaId === "entryway"
+          ? { ...entry, smartStop: true } : entry),
+      };
+      return openPlan(withAreas(state), smartStopPlan, scenario === "plan-edit-smart-stop" ? "edit" : "run");
+    }
     case "plan-edit-area-stale": {
       // Porch mat was drawn on another map and Old rug was deleted: both
       // need attention, and the changed plan can't save until they go.
       const plan = areasPlan("ordered");
-      const entries = [...plan.entries as unknown[], areaEntry(galleryArea("porch")),
-        { kind: "area", area_id: "old-rug", name: "Old rug", cleaning_mode: "vacuum", coverage_setting: "quick" }];
+      const entries = [...(plan.entries ?? []), areaEntry(galleryArea("porch")),
+        { kind: "area" as const, areaId: "old-rug", name: "Old rug", cleaningMode: "vacuum" as const, coverageSetting: "quick" as const, smartStop: false }];
       const edited = openPlan(withAreas(state), { ...plan, entries }, "edit");
       return { ...edited, planDraft: { ...edited.planDraft, dirty: true } };
     }
@@ -902,90 +896,5 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return { ...plans, homePins: { status: "ready", pins: [{ kind: "plan", id: "daily" }, { kind: "plan", id: "spots" }] } };
     }
   }
-};
-
-interface GalleryPreviewOverrides {
-  readonly reasons?: Readonly<Record<string, readonly CadenceReason[]>>;
-  readonly effective?: Readonly<Record<string, Pick<PlanRoom, "cleaningMode" | "coverageSetting">>>;
-  readonly blocker?: NextRunPreviewBlocker | null;
-}
-
-// The overrides a preview was built with, keyed by its token, so the preview
-// keeps the backend's exact shape (effects compares previews by value) and
-// survives the gallery's structuredClone. A preview without overrides keeps the
-// plain gallery token.
-const GALLERY_PREVIEW_TOKEN = "e".repeat(64);
-const overridesByToken = new Map<string, GalleryPreviewOverrides>();
-const hasOverrides = (overrides: GalleryPreviewOverrides): boolean => Object.values(overrides).some((value) => value !== undefined);
-const tokenFor = (overrides: GalleryPreviewOverrides): string => {
-  if (!hasOverrides(overrides)) return GALLERY_PREVIEW_TOKEN;
-  const token = "e".repeat(56) + overridesByToken.size.toString(16).padStart(8, "0");
-  overridesByToken.set(token, overrides);
-  return token;
-};
-
-/**
- * The gallery's stand-in for the backend's room preview. The overrides (due
- * reasons, effective settings and a blocker) are remembered by the
- * preview's token, so the gallery's re-application after every intent keeps
- * them, and later overrides merge over them; a loading or failed preview a
- * scenario or test set deliberately is left alone.
- */
-export const withGalleryRoomPreview = (state: WorkspaceState, overrides?: GalleryPreviewOverrides): WorkspaceState => {
-  if (state.workflow !== "rooms") {
-    return { ...state, manualRoomPreview: { status: "idle", value: null, problem: null } };
-  }
-  if (!overrides && (state.manualRoomPreview.status === "loading" || state.manualRoomPreview.status === "error")) return state;
-  const key = manualRoomPreviewKey(state);
-  const entry = state.resources.entry;
-  if (!entry || !key || !state.selection.entryId) return { ...state, manualRoomPreview: { status: "idle", value: null, problem: null } };
-  const rooms = state.resources.plans.value?.rooms ?? [];
-  // New overrides merge over the ones the preview carries, so a test can add
-  // a blocker to a scenario's due work.
-  const carriedToken = state.manualRoomPreview.value?.preview.previewToken ?? GALLERY_PREVIEW_TOKEN;
-  const carried = overridesByToken.get(carriedToken) ?? {};
-  const applied: GalleryPreviewOverrides = overrides ? { ...carried, ...overrides } : carried;
-  const dailyLimitHeldRooms = state.selection.roomIds.flatMap((roomId) => {
-    const room = rooms.find((candidate) => candidate.roomId === roomId);
-    const limit = room?.dailyLimit;
-    return room && limit?.reached && limit.limit !== null
-      ? [{ roomId, name: room.name, limit: limit.limit, completedToday: limit.completedToday, reached: true }]
-      : [];
-  });
-  const heldRoomIds = new Set(dailyLimitHeldRooms.map((room) => room.roomId));
-  const preview: ManualRoomSequencePreview = {
-    entryId: state.selection.entryId,
-    floorToken: "f".repeat(64),
-    // A re-application without new overrides keeps its token.
-    previewToken: overrides ? tokenFor(applied) : carriedToken,
-    rooms: state.selection.roomIds.flatMap((roomId) => {
-      if (heldRoomIds.has(roomId)) return [];
-      const settings = state.selection.roomSettings.find((room) => room.roomId === roomId);
-      if (!settings) return [];
-      const effective = state.selection.useRoomSchedule ? applied.effective?.[roomId] : undefined;
-      return [{
-        roomId,
-        name: rooms.find((room) => room.roomId === roomId)?.name ?? roomId,
-        cleaningMode: effective?.cleaningMode ?? settings.cleaningMode,
-        coverageSetting: effective?.coverageSetting ?? settings.coverageSetting,
-        cadenceReasons: applied.reasons?.[roomId] ?? [],
-      }];
-    }),
-    blocker: applied.blocker ?? null,
-    ...(dailyLimitHeldRooms.length ? { dailyLimitHeldRooms } : {}),
-  };
-  return {
-    ...state,
-    manualRoomPreview: {
-      status: "ready",
-      problem: null,
-      value: {
-        key,
-        generation: state.generation,
-        floorKey: entryFloorKey(entry),
-        missionKey: entryMissionKey(entry),
-        preview,
-      },
-    },
-  };
+  return state;
 };

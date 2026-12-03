@@ -11,6 +11,7 @@ const FRAME = "/map-studio-v4-stage-frame";
 const GALLERY = "matic-map-studio-gallery-v0-4-0";
 
 async function openFrame(page, hash) {
+  await page.goto("about:blank");
   await page.goto(`${FRAME}#${hash}`);
   await page.locator("html[data-stage-ready]").waitFor({ state: "attached" });
 }
@@ -54,11 +55,13 @@ for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
   test(`plan item names wrap and hidden reasons stay inside the page at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openFrame(page, "steps=plan-edit-area-stale");
+    await page.locator('[data-plan-edit-group="rooms"] > summary').click();
     const last = page.getByRole("button", { name: "Move Old rug later", exact: true });
     await expect(last).toHaveAccessibleDescription("Old rug is already last");
     expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual({ width, height });
     await page.goto("about:blank");
     await openFrame(page, "steps=plan-edit-areas");
+    await page.locator('[data-plan-edit-group="rooms"] > summary').click();
     const name = page.getByRole("button", { name: /^Settings for Under the dining table/ }).getByText("Under the dining table", { exact: true });
     await expect(name).toBeVisible();
     const bounds = await name.evaluate((element) => {
@@ -75,6 +78,25 @@ for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
     }
   });
 }
+
+test("the Wi-Fi walkthrough can hide and restore its surveyed readings", async ({ page }) => {
+  await openFrame(page, "steps=wifi-survey");
+  expect((await snapshot(page)).wifiSignal.rooms.map(({ name }) => name)).toEqual(["Kitchen"]);
+  const legend = page.locator(".wifi-legend");
+  await expect(legend).toBeVisible();
+  const summaries = legend.locator("details").first();
+  await summaries.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(summaries).toHaveJSProperty("open", true);
+  await expect(summaries.getByText("Kitchen", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
+  const wifi = page.locator("[data-layer-control=wifi]");
+  await wifi.click();
+  await expect(legend).toHaveCount(0);
+  await wifi.click();
+  await expect(legend).toBeVisible();
+  expect((await snapshot(page)).wifiSignal.cells).toHaveLength(2);
+});
 
 test("a staged frame lands in its step's scenario and dialog", async ({ page }) => {
   await openFrame(page, "steps=plans,plan-saved-intelligent:confirmDeletePlan&step=2");
@@ -124,6 +146,33 @@ test("the stage page sizes the frame, names the cell and switches steps", async 
   expect((await snapshot(await stageFrame(page))).workflow).toBe("plan");
 });
 
+test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
+  await openFrame(page, "steps=history-comparison");
+  const state = await snapshot(page);
+  expect(state.workflow).toBe("history");
+  const comparison = page.locator("matic-map-comparison-v4");
+  await expect(comparison.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
+  const selected = await comparison.locator("select").evaluateAll((items) => items.map((item) => item.value));
+  expect(selected).toEqual(["2".padStart(32, "0"), "1".padStart(32, "0")]);
+  await expect(comparison.getByRole("status")).toContainText("don't line up");
+});
+
+test("Photos walkthrough covers populated, empty and forbidden libraries", async ({ page }) => {
+  await openFrame(page, "steps=photos");
+  let gallery = page.locator("matic-photo-gallery-v4");
+  await expect(gallery.getByRole("heading", { name: "Photos" })).toBeVisible();
+  await expect(gallery.getByRole("group", { name: "Filter photos" })).toBeVisible();
+
+  await openFrame(page, "steps=photos,photos-empty&step=2");
+  gallery = page.locator("matic-photo-gallery-v4");
+  await expect(gallery).toContainText("No photos yet.");
+
+  await openFrame(page, "steps=photos,photos-access&step=2");
+  gallery = page.locator("matic-photo-gallery-v4");
+  await expect(gallery.getByRole("alert")).toContainText("Couldn't load the photos.");
+  await expect(gallery.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
 test("theme and direction stage Home Assistant's dark palette and RTL", async ({ page }) => {
   await openFrame(page, "steps=ready&theme=dark&dir=rtl");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
@@ -157,10 +206,12 @@ test("the pseudo-language translates every common key and keeps placeholders", a
 test("a misspelled step is reported, not staged as another state", async ({ page }) => {
   await page.goto(`${STAGE}#cell=R99-C01&steps=plan-savd&w=390&h=844`);
   await expect(page.getByRole("alert")).toContainText('Unknown step "plan-savd"');
-  await openFrame(page, "steps=plan-savd");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.goto(`${FRAME}#steps=plan-savd`);
   await expect(page.locator("html")).toHaveAttribute("data-stage-error", /plan-savd/u);
+  await expect(page.locator(GALLERY)).toHaveCount(0);
   await page.goto("about:blank");
-  await openFrame(page, "steps=ready&widht=390");
+  await page.goto(`${FRAME}#steps=ready&widht=390`);
   await expect(page.locator("html")).toHaveAttribute("data-stage-error", /Unknown setting "widht"/u);
 });
 
@@ -179,7 +230,7 @@ test("forced colours are flagged unless the browser has them on", async ({ page,
 test("every walkthrough cell's hash parses without an error", async ({ page }) => {
   await page.goto("/");
   const ids = cellIds();
-  expect(ids).toHaveLength(126);
+  expect(ids).toHaveLength(135);
   const errors = await page.evaluate(async (hashes) => {
     const { parseStageHash } = await import("/map_studio_v4-review/stage.js");
     return hashes.flatMap((hash) => parseStageHash(hash).errors.map((error) => `${hash}: ${error}`));
@@ -193,10 +244,8 @@ test("a cell ID staged with another cell's settings is refused, not labelled as 
   await expect(page.getByRole("alert")).toContainText("do not match cell R01-C01");
   await expect(page.getByRole("note")).not.toContainText(/^Cell R01-C01/u);
   await expect(page.getByRole("note").locator("strong")).toHaveText("Not cell R01-C01");
-  // Leaving while the iframe still mounts the gallery can stall WebKit's next navigation.
-  await stageFrame(page);
-  await page.goto("about:blank");
-  await openFrame(page, "cell=R01-C01&steps=plans&w=1024&h=768");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.goto(`${FRAME}#cell=R01-C01&steps=plans&w=1024&h=768`);
   await expect(page.locator("html")).toHaveAttribute("data-stage-error", /do not match cell R01-C01/u);
   const errors = await page.evaluate(async (hashes) => {
     const { parseStageHash } = await import("/map_studio_v4-review/stage.js");

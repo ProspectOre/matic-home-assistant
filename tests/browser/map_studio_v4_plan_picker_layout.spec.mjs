@@ -28,9 +28,14 @@ for (const width of [320, 390, 820, 1280]) {
       await openPlanPicker(gallery);
       await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
       await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(0);
-      await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
+      await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(2);
+      await expect(gallery.getByRole("button", { name: "Run plan Evening routine", exact: true }))
+        .toHaveAttribute("aria-disabled", "true");
+      await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true }))
+        .not.toHaveAttribute("aria-disabled", "true");
       const create = gallery.getByRole("button", { name: "Create a plan", exact: true });
       const choice = gallery.getByRole("button", { name: /^Evening routine.*Paused/ });
+      const run = gallery.getByRole("button", { name: "Run plan Evening routine", exact: true });
       const appearance = await choice.evaluate((element) => {
         const context = document.createElement("canvas").getContext("2d");
         const luminance = color => {
@@ -52,7 +57,7 @@ for (const width of [320, 390, 820, 1280]) {
       else expect(appearance.background).toBeGreaterThan(.7);
       expect(appearance.contrast.length).toBeGreaterThanOrEqual(2);
       for (const contrast of appearance.contrast) expect(contrast).toBeGreaterThanOrEqual(4.5);
-      for (const control of [menu, create, choice]) {
+      for (const control of [menu, create, choice, run]) {
         const box = await control.boundingBox();
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -72,3 +77,17 @@ for (const width of [320, 390, 820, 1280]) {
     });
   }
 }
+
+test("Run from Plans dispatches the selected plan through the shared run action", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/map-studio-v4-audit");
+  const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
+  await openPlanPicker(gallery);
+  await gallery.evaluate((element) => {
+    element.__planActions = [];
+    element.addEventListener("matic-workspace-action", (event) => element.__planActions.push(event.detail.id));
+  });
+  await gallery.getByRole("button", { name: "Run plan Daily clean", exact: true }).click();
+  await expect.poll(() => gallery.evaluate((element) => element.__planActions)).toEqual(["run-plan"]);
+  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().selection.planId)).toBe("daily");
+});

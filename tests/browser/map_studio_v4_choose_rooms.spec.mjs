@@ -111,16 +111,22 @@ for (const width of [1024, 1100]) {
     });
     const chip = gallery.getByRole("group", { name: "Choosing rooms" });
     await expect(chip).toBeVisible();
-    await expect(gallery.getByRole("radio", { name: "2D", exact: true })).toHaveAttribute("aria-checked", "true");
-    await expect(gallery.getByRole("radio", { name: "3D", exact: true })).toBeDisabled();
+    await expect(canvas(gallery).getByRole("img", { name: /^Live map for House/ })).toBeVisible();
     await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
     const chipBox = await chip.boundingBox();
-    for (const selector of [".map-context", ".map-tools", ".appearance-switch", ".map-extras"]) {
-      const box = await gallery.locator(selector).boundingBox();
+    for (const control of [
+      gallery.getByRole("combobox", { name: "Choose floor" }),
+      gallery.getByRole("button", { name: "View", exact: true }),
+      gallery.getByRole("button", { name: "Layers", exact: true }),
+    ]) {
+      const box = await control.boundingBox();
       expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
-        && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y, selector).toBe(false);
+        && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y).toBe(false);
     }
-    await gallery.getByRole("button", { name: "Fit the whole map on screen", exact: true }).click();
+    await gallery.getByRole("button", { name: "View", exact: true }).click();
+    const view = gallery.getByRole("group", { name: "Map view" });
+    await expect(view.getByRole("button", { name: "3D view · choose rooms in 2D" })).toBeVisible();
+    await view.getByRole("button", { name: "Fit map", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom).toBe(1);
     await chip.getByRole("button", { name: "Done", exact: true }).click();
     await expect(chip).toHaveCount(0);

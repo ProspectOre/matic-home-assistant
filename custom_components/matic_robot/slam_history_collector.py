@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from functools import partial
+from hashlib import sha256
 
 from google.protobuf.message import DecodeError
 from homeassistant.core import HomeAssistant
@@ -17,8 +18,10 @@ from .client import (
 from .scene_encoding import (
     encode_slam_scene,
 )
+from .slam_decoded_map import SlamMapIdentity
 from .slam_history import SlamHistoryStore
-from .slam_map_store import MAP_SETTLE_SECONDS, SlamMapIdentity, SlamMapStore
+from .slam_history_format import SlamHistorySnapshot
+from .slam_map_store import MAP_SETTLE_SECONDS, SlamMapStore
 
 
 async def async_collect_slam_history(
@@ -116,3 +119,51 @@ def _mission_matches_floor_plan(
     identity: SlamMapIdentity | None, floor_plan: FloorPlan | None
 ) -> bool:
     return identity is not None and identity.matches_floor_plan(floor_plan)
+
+
+async def async_capture_current_slam_history(
+    hass: HomeAssistant,
+    slam_map: SlamMapStore,
+    history: SlamHistoryStore,
+    floor_plan: FloorPlan | None,
+) -> tuple[SlamHistorySnapshot, bool] | None:
+    """Persist one stable, complete live map for an explicit user request.
+
+    Equivalent content reuses the retained record and its original timestamp.
+    The scene bytes never leave the existing authenticated scene route.
+    """
+    if not slam_map.map_complete or not slam_map.floor_plan_is_current(floor_plan):
+        return None
+    revision = slam_map.revision
+    identity = slam_map.mission_identity
+    if identity is None or not _mission_matches_floor_plan(identity, floor_plan):
+        return None
+
+    def still_current() -> bool:
+        return (
+            revision == slam_map.revision
+            and identity == slam_map.mission_identity
+            and slam_map.map_complete
+            and slam_map.floor_plan_is_current(floor_plan)
+        )
+
+    try:
+        scene = await _async_history_scene(hass, slam_map, floor_plan)
+        if not still_current():
+            return None
+        digest = await hass.async_add_executor_job(sha256, scene)
+        snapshot_id = digest.hexdigest()[:24]
+        snapshot = await history.async_retained_snapshot(
+            snapshot_id, identity.mission_token
+        )
+        created = False
+        if snapshot is None and still_current():
+            created = await history.async_add(
+                scene, revision, mission_token=identity.mission_token, explicit=True
+            )
+            snapshot = await history.async_retained_snapshot(
+                snapshot_id, identity.mission_token
+            )
+    except DecodeError:
+        return None
+    return (snapshot, created) if snapshot is not None and still_current() else None

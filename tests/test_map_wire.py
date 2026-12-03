@@ -13,6 +13,7 @@ from hashlib import sha256
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from homeassistant.helpers.json import json_bytes
 
 from custom_components.matic_robot.area_binding import binding_for_area
@@ -34,8 +35,13 @@ from custom_components.matic_robot.scene_encoding import (
     encode_slam_scene,
 )
 from custom_components.matic_robot.slam_catalog_view import MaticSlamCatalogView
+from custom_components.matic_robot.slam_history import SlamHistoryStore
 from custom_components.matic_robot.slam_history_format import SlamHistorySnapshot
-from custom_components.matic_robot.slam_history_view import MaticSlamHistoryView
+from custom_components.matic_robot.slam_history_view import (
+    MaticSlamHistoryCurrentView,
+    MaticSlamHistoryManageView,
+    MaticSlamHistoryView,
+)
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
 from custom_components.matic_robot.slam_view_data import (
     catalog_entry_projection,
@@ -44,8 +50,9 @@ from custom_components.matic_robot.slam_view_data import (
 from tests.test_floor_types import _request as _floor_request
 from tests.test_floor_types import _runtime as _floor_runtime
 from tests.test_run_history_view import _query
+from tests.test_slam_history import _scene
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
-from tests.test_slam_scene import _entry, _hass, _request, _runtime
+from tests.test_slam_scene import _entry, _hass, _json_request, _request, _runtime
 
 
 async def test_catalog_bytes() -> None:
@@ -144,6 +151,122 @@ async def test_history_bytes() -> None:
     response = await MaticSlamHistoryView().get(_request(_hass(_entry(runtime))), "e")
 
     assert response.body == json_bytes(HISTORY)
+
+
+async def test_current_capture_returns_committed_metadata(
+    monkeypatch,
+) -> None:
+    runtime = _runtime()
+    runtime.slam_map.map_complete = True
+    runtime.slam_map.floor_plan_is_current = MagicMock(return_value=True)
+    snapshot = SlamHistorySnapshot(
+        compressed=b"private-scene-bytes",
+        record_id="f" * 32,
+        snapshot_id="0123456789abcdef01234567",
+        created_at=datetime(2026, 7, 26, 12, 0, tzinfo=UTC),
+        revision=5,
+        point_count=1025,
+        mission_token=runtime.slam_map.mission_identity.mission_token,
+        comparison_group="b" * 64,
+        frame=None,
+    )
+    capture = AsyncMock(return_value=(snapshot, True))
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_view.async_capture_current_slam_history",
+        capture,
+    )
+    response = await MaticSlamHistoryCurrentView().post(
+        _json_request(_hass(_entry(runtime)), "POST", {}), "entry"
+    )
+    payload = json.loads(response.body)
+    assert response.status == 200
+    assert payload["created"] is True
+    assert payload["snapshot"]["id"] == snapshot.record_id
+    assert payload["snapshot"]["created_at"] == snapshot.created_at.isoformat()
+    assert payload["snapshot"]["scene_url"].endswith(snapshot.record_id)
+    assert "private-scene-bytes" not in response.text
+    capture.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("case", "status"),
+    [
+        ("unknown-entry", 404),
+        ("bad-body", 400),
+        ("incomplete", 409),
+        ("changed-floor", 409),
+        ("stale", 409),
+        ("full", 507),
+        ("disk-error", 503),
+    ],
+)
+async def test_capture_failure_never_returns_a_comparison_record(
+    monkeypatch, case, status
+):
+    runtime = _runtime()
+    runtime.slam_map.map_complete = case != "incomplete"
+    runtime.slam_map.floor_plan_is_current = MagicMock(
+        return_value=case != "changed-floor"
+    )
+    runtime.slam_history.capacity_blocked = case == "full"
+    capture = AsyncMock(
+        return_value=None,
+        side_effect=OSError("private path") if case == "disk-error" else None,
+    )
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_view.async_capture_current_slam_history",
+        capture,
+    )
+    hass = _hass(None if case == "unknown-entry" else _entry(runtime))
+    body = {"unknown": True} if case == "bad-body" else {}
+    response = await MaticSlamHistoryCurrentView().post(
+        _json_request(hass, "POST", body), "entry"
+    )
+    assert response.status == status
+    assert "no-store" in response.headers["Cache-Control"]
+    assert "snapshot" not in (response.text or "")
+    assert "private path" not in (response.text or "")
+
+
+async def test_compare_with_now_returns_the_protected_pair_and_its_catalog(
+    hass, monkeypatch
+):
+    runtime = _runtime()
+    history = runtime.slam_history = SlamHistoryStore(hass, "compare-readback")
+    await history.async_load()
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_format.MAX_HISTORY_ITEMS", 2
+    )
+
+    async def capture(source):
+        return await MaticSlamHistoryCurrentView().post(
+            _json_request(hass, "POST", {"compare_record_id": source}), "entry"
+        )
+
+    for page in (1, 2):
+        assert await history.async_add(_scene(page_x=page), page, explicit=True)
+    selected, oldest_alternative = history.catalog()
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_history_collector._async_history_scene",
+        AsyncMock(return_value=_scene(page_x=3)),
+    )
+    response = await capture(selected.record_id)
+    assert response.status == 200
+    result = json.loads(response.body)
+    assert result["created"] is True
+    ids = [row["id"] for row in result["catalog"]["records"]]
+    assert ids == [selected.record_id, result["snapshot"]["id"]]
+    canonical = await MaticSlamHistoryManageView().get(_request(hass), "entry")
+    assert result["catalog"] == json.loads(canonical.body)
+    assert (await capture(oldest_alternative.record_id)).status == 404
+    for invalid in (None, 123, "?", "z" * 32):
+        assert (await capture(invalid)).status == 400
+    assert [row.record_id for row in history.catalog()] == ids
+    await history.async_shutdown()
 
 
 def _robot() -> dict[str, object]:
@@ -637,6 +760,7 @@ SCENE_METADATA = {
             "center": [10.5, 10.5],
         }
     ],
+    "room_inventory_complete": True,
     "coverage": {
         "version": 1,
         "status": "verified",

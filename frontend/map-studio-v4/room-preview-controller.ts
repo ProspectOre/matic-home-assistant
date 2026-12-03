@@ -1,7 +1,7 @@
 // Loaded only when Rooms needs a preview. Runtime helpers keep shared startup
 // modules in their existing chunks instead of creating another import graph.
 import type { HassProjection, WorkspaceState, WorkspaceNotice } from "./contracts";
-import type { ManualRoomSequencePreview, PlanRoom, PlansCatalog } from "./backend-contracts";
+import type { ManualRoomSequencePreview, PlanRoom } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
 import type { WorkspaceStore } from "./state";
 import type { ResourceRequests } from "./resource-requests";
@@ -16,29 +16,6 @@ export interface RoomPreviewHelpers {
   readonly resource: typeof import("./resource-state").resource;
   readonly isAbort: typeof import("./resource-state").isAbort;
   readonly problemCode: typeof import("./resource-state").problemCode;
-}
-
-/** Keep Home's clean preflight retired after it leaves the Home context. */
-export async function cleanEverything(
-  store: WorkspaceStore,
-  loadPlans: () => Promise<PlansCatalog | null>,
-  loadPreview: () => Promise<RoomPreviewController | null> | null,
-): Promise<void> {
-  const initial = store.value;
-  if (initial.workflow !== "none") return;
-  let active = true;
-  const unsubscribe = store.subscribe((state) => {
-    if (state.workflow !== "none" || state.generation !== initial.generation
-      || state.selection.entryId !== initial.selection.entryId) active = false;
-  });
-  try {
-    const catalog = await loadPlans();
-    if (!active || !catalog?.rooms.length) return;
-    const preview = await loadPreview();
-    if (active) await preview?.clean(catalog.rooms.map(({ roomId }) => roomId));
-  } finally {
-    unsubscribe();
-  }
 }
 
 interface RoomPreviewCallbacks {

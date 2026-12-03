@@ -7,6 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openSavedMaps } from "./map_studio_v4_space_nav.mjs";
 
 const GALLERY = "matic-map-studio-gallery-v0-4-0";
 
@@ -289,7 +290,8 @@ test("each space opens to its root", async ({ page }) => {
   await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
   await tab(panel, "Activity").click();
   await expect(heading(panel, "Activity")).toBeVisible();
-  await expect(panel.getByRole("button", { name: /^Saved maps/ })).toBeVisible();
+  const activity = panel.getByRole("region", { name: "Activity timeline" });
+  await expect(activity.getByRole("button", { name: "Maps", exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
 });
 
@@ -297,7 +299,7 @@ test("robot settings open from the robot name and Back returns to the space", as
   const panel = await mountPanel(page);
   const name = await page.evaluate(() => window.__spacesPanel.getWorkspaceSnapshot().robots[0].label);
   await tab(panel, "Plans").click();
-  const robot = panel.getByRole("banner").getByRole("button", { name, exact: true });
+  const robot = panel.getByRole("banner").getByRole("button", { name: `Settings ${name}`, exact: true });
   await expect(robot).toHaveAttribute("title", "Robot settings");
   await robot.click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
@@ -309,10 +311,79 @@ test("robot settings open from the robot name and Back returns to the space", as
   await expect(robot).toBeFocused();
 });
 
+test("the settings action and long robot name fit at 320px @mobile", async ({ page }) => {
+  const gallery = await stage(page, "steps=ready", { width: 320, height: 720 });
+  const robotName = "Main house west wing vacuum unit 4A; living room";
+  await gallery.evaluate((element, label) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({
+      ...state,
+      robots: state.robots.map((robot) => ({ ...robot, label })),
+    });
+  }, robotName);
+  const button = gallery.getByRole("banner").getByRole("button", { name: /^Settings .+/ });
+  const caption = button.getByText("Settings", { exact: true });
+  await expect(caption).toBeVisible();
+  await expect(button).toHaveAccessibleName(`Settings ${robotName}`);
+  const metrics = await caption.evaluate((node) => {
+    const label = node.getBoundingClientRect();
+    const control = node.parentElement.getBoundingClientRect();
+    const controlStyle = getComputedStyle(node.parentElement);
+    const robot = node.parentElement.querySelector("bdi");
+    const robotBounds = robot.getBoundingClientRect();
+    const bar = node.getRootNode().querySelector(".app-bar");
+    const adjacent = [...bar.children]
+      .filter((candidate) => candidate !== node.parentElement)
+      .map((candidate) => {
+        const bounds = candidate.getBoundingClientRect();
+        return {
+          name: candidate.className?.baseVal ?? candidate.className ?? candidate.tagName,
+          left: bounds.left,
+          right: bounds.right,
+          fits: bounds.left >= 0 && bounds.right <= innerWidth,
+        };
+      });
+    return {
+      labelWithinControl: label.left >= control.left && label.right <= control.right,
+      controlWithinViewport: control.right <= innerWidth,
+      robotNameWithinControl: robotBounds.left >= control.left && robotBounds.right <= control.right,
+      robotNameEllipsized: robot.scrollWidth > robot.clientWidth,
+      adjacentControlsWithinViewport: adjacent.every((control) => control.fits),
+      documentDoesNotScrollHorizontally: document.documentElement.scrollWidth <= innerWidth,
+      widths: {
+        document: [document.documentElement.scrollWidth, innerWidth],
+        bar: [bar.scrollWidth, bar.clientWidth],
+      },
+      label: { left: label.left, right: label.right },
+      control: { left: control.left, right: control.right },
+      controlStyle: {
+        paddingInline: controlStyle.paddingInline,
+        minInlineSize: controlStyle.minInlineSize,
+        maxInlineSize: controlStyle.maxInlineSize,
+        flex: controlStyle.flex,
+        display: controlStyle.display,
+      },
+      robot: { left: robotBounds.left, right: robotBounds.right, scrollWidth: robot.scrollWidth, clientWidth: robot.clientWidth },
+      adjacent,
+      viewportWidth: innerWidth,
+    };
+  });
+  expect(metrics, JSON.stringify(metrics)).toMatchObject({
+    labelWithinControl: true,
+    controlWithinViewport: true,
+    robotNameWithinControl: true,
+    robotNameEllipsized: true,
+    adjacentControlsWithinViewport: true,
+    documentDoesNotScrollHorizontally: true,
+  });
+  await button.click();
+  await expect(gallery.getByRole("button", { name: "Back to Home", exact: true })).toBeVisible();
+});
+
 test("the robot switcher is a row of robot settings when there are two robots", async ({ page }) => {
   const gallery = await stage(page, "steps=multi-robot", { width: 1280, height: 800 });
   await expect(gallery.getByRole("combobox", { name: "Choose robot" })).toHaveCount(0);
-  await gallery.getByRole("banner").getByRole("button", { name: "Robot", exact: true }).click();
+  await gallery.getByRole("banner").getByRole("button", { name: "Settings Robot", exact: true }).click();
   await expect(heading(gallery, "Robot")).toBeVisible();
   const choose = gallery.getByRole("combobox", { name: "Robot", exact: true });
   await expect(choose.locator("option")).toHaveText(["Robot", "Second robot"]);
@@ -321,14 +392,17 @@ test("the robot switcher is a row of robot settings when there are two robots", 
 });
 
 test("map diagnostics has one entry", async ({ page }) => {
-  const gallery = await stage(page, "steps=problem", { width: 1280, height: 800 });
-  const diagnostics = gallery.getByRole("button", { name: /Map diagnostics/ }).or(gallery.getByRole("menuitem", { name: /Map diagnostics/ }));
+  const gallery = await stage(page, "steps=ready", { width: 1280, height: 800 });
+  const diagnostics = gallery.getByRole("button", { name: /Map details/ }).or(gallery.getByRole("menuitem", { name: /Map details/ }));
   await expect(diagnostics).toHaveCount(0);
-  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
-  await expect(gallery.getByRole("menu")).toBeVisible();
-  await expect(diagnostics).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await gallery.getByRole("banner").getByRole("button", { name: "Robot", exact: true }).click();
+  for (const name of ["View", "Layers"]) {
+    const control = gallery.getByRole("button", { name, exact: true });
+    await control.click();
+    await expect(control).toHaveAttribute("aria-expanded", "true");
+    await expect(diagnostics).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  }
+  await gallery.getByRole("banner").getByRole("button", { name: "Settings Robot", exact: true }).click();
   await expect(diagnostics).toHaveCount(1);
   await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
   await diagnostics.click();
@@ -336,20 +410,37 @@ test("map diagnostics has one entry", async ({ page }) => {
   await expect(gallery.getByRole("button", { name: "Copy summary", exact: true })).toBeVisible();
 });
 
-test("the Activity root reaches photos and saved maps", async ({ page }) => {
+test("Maps & storage opens from administrator robot settings", async ({ page }) => {
+  const panel = await mountPanel(page);
+  const name = await page.evaluate(() => window.__spacesPanel.getWorkspaceSnapshot().robots[0].label);
+  await panel.getByRole("banner").getByRole("button", { name: `Settings ${name}`, exact: true }).click();
+  await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
+  const row = panel.getByRole("button", { name: /^Maps & storage/ });
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(panel.getByRole("heading", { name: "Maps & storage", exact: true })).toBeVisible();
+});
+
+test("the Activity timeline reaches Photos after its photo-load error and saved maps", async ({ page }) => {
   const panel = await mountPanel(page);
   await tab(panel, "Activity").click();
   await expect(heading(panel, "Activity")).toBeVisible();
-  await panel.getByRole("button", { name: /^Photos/ }).click();
+  const timeline = panel.getByRole("region", { name: "Activity timeline" });
+  const photos = timeline.getByRole("button", { name: "Photos", exact: true });
+  await photos.click();
+  await expect(photos).toHaveAttribute("aria-pressed", "true");
+  await expect(timeline).toContainText("Home Assistant can't load photos right now. Try again.");
+  await expect(timeline.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+  await timeline.getByRole("button", { name: "Open Photos", exact: true }).click();
   await expect(heading(panel, "Photos")).toBeVisible();
   await panel.getByRole("button", { name: "Back to Activity", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
-  // Each row takes focus back when its place closes (MS-KEY-01).
-  await expect(panel.getByRole("button", { name: /^Photos/ })).toBeFocused();
-  await panel.getByRole("button", { name: /^Saved maps/ }).click();
+  // The selected filter is the stable focus return after the workflow replaces the timeline.
+  await expect(timeline.getByRole("button", { name: "Photos", exact: true })).toBeFocused();
+  await openSavedMaps(panel);
   await expect(heading(panel, "Map history")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
   await expect(heading(panel, "Activity")).toBeVisible();
-  await expect(panel.getByRole("button", { name: /^Saved maps/ })).toBeFocused();
+  await expect(panel.getByRole("region", { name: "Activity timeline" }).getByRole("button", { name: "Maps", exact: true })).toBeFocused();
 });

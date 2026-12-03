@@ -74,6 +74,7 @@ there lists any other exception with its reason.
 - Never guess a command, enum or payload. A new command needs a payload
   fixture recorded from a robot and one check on a robot. If you cannot run
   that check, say so in the pull request.
+- For household-facing changes, [compare the task with the Matic app](docs/testing.md#compare-a-task-with-the-matic-app).
 - Before calling a field or capability unavailable, establish whether the
   robot never sends it or the parser drops it.
 - Code that reads robot state or sends a command follows

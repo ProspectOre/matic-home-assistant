@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
-import type { PropertyValues } from "lit";
+import type { PropertyValues, TemplateResult } from "lit";
 import { controls } from "./controls";
 import { dialogStyles } from "./dialog-styles";
 import { formControls } from "./form-controls";
@@ -47,14 +47,16 @@ const catalogNames = (state: WorkspaceState, roomIds: readonly string[]): string
  * admitted, else selection order, as one list of up to three entries, then
  * the dock the request always returns to.
  */
-export const roomsSummary = (t: Translate, state: WorkspaceState): string => {
+export const roomsSummary = (t: Translate, state: WorkspaceState): TemplateResult | "" => {
   const admitted = admittedManualRoomPreview(state)?.preview;
   const names = catalogNames(state, admitted ? admitted.rooms.map((room) => room.roomId) : state.selection.roomIds);
   if (names.length === 0) return "";
   const rooms = names.length <= 3
     ? formatList(state.locale, names)
     : formatList(state.locale, [...names.slice(0, 2), t("v4_rooms_more", "{count} more", { count: formatNumber(state.locale, names.length - 2) })]);
-  return t("v4_clean_rooms_summary", "{rooms}, then back to the dock", { rooms });
+  const summary = t("v4_clean_rooms_summary", "{rooms}, then back to the dock", { rooms: "\u0000" });
+  const [before, after] = summary.split("\u0000");
+  return html`${before}<bdi dir="auto">${rooms}</bdi>${after}`;
 };
 
 /**
@@ -192,6 +194,7 @@ export class MaticRoomsViewV4 extends LitElement {
       && (node.getAttribute("role") === "menu" || node.getAttribute("role") === "dialog" || node.getAttribute("aria-expanded") === "true");
     if (path.some(topLayer)) return;
     event.preventDefault();
+    event.stopImmediatePropagation();
     this.#close();
   };
 
@@ -542,7 +545,9 @@ export class MaticRoomsViewV4 extends LitElement {
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
-            <h3 class="ms-section-heading">${count ? roomsAndAreas(t, state.locale, count, 0) : t("v4_rooms_to_clean", "Rooms to clean")}</h3>
+            <h3 class="ms-section-heading">${count
+              ? html`<bdi dir="auto">${roomsAndAreas(t, state.locale, count, 0)}</bdi>`
+              : t("v4_rooms_to_clean", "Rooms to clean")}</h3>
             ${canAddAll || count ? this.#selectionAction(canAddAll ? "select-all-rooms" : "clear-selection", locked, held) : nothing}
             ${canAddAll && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
             ${count ? this.#more() : nothing}

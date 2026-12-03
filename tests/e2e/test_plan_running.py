@@ -11,6 +11,7 @@ from itertools import groupby
 from typing import Any
 
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 
 from custom_components.matic_robot.slam_view_data import catalog_entry_projection
@@ -25,6 +26,13 @@ ROOM_TIMING = "sensor.simulated_matic_current_room_active_time"
 async def test_a_two_room_run_stays_running_between_rooms(
     plan: PlanRun, robot: SimulatedRobot, hass: HomeAssistant
 ) -> None:
+    registry_entry = er.async_get(hass).async_get(ACTIVE)
+    assert registry_entry is not None
+    if registry_entry.disabled_by is not None:
+        er.async_get(hass).async_update_entity(ACTIVE, disabled_by=None)
+        await hass.config_entries.async_reload(plan.entry.entry_id)
+        plan = PlanRun(hass, plan.entry, robot)
+
     history: list[tuple[dict[str, Any], bool, bool]] = []
     active: list[tuple[str, str | None]] = []
 

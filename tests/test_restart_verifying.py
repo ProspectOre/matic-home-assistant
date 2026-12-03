@@ -591,21 +591,23 @@ async def test_recovery_closes_an_unproven_room_as_the_leg_runner_does(
 @pytest.mark.parametrize("during_write", [False, True])
 @pytest.mark.parametrize("stop", [None, "after_room"])
 async def test_recovery_leaves_an_unproven_room_after_losing_the_robot(
-    hass, recovery_state, stop, during_write
+    hass, recovery_state, stop, during_write, monkeypatch
 ):
     """A takeover after a credit stops recovery cancelling or closing the rest."""
     manager, entry, checkpoint, _ = recovery_state
     checkpoint["rooms"].append(
         asdict(CleaningRoom("hall", "Hall", "vacuum", "standard"))
     )
-    checkpoint["verification_deadline"] = (
-        dt_util.utcnow() + timedelta(seconds=0.05)
-    ).isoformat()
     checkpoint["stop_intent"] = stop
     manager.repository.robot("serial")["last_run"]["room_count"] = 2
     await manager.recovery.async_set_recovery_checkpoint("serial", "run", checkpoint)
-    entry.runtime_data.client.async_get_cleaning_session_records.return_value = (
-        completed_record(),
+
+    async def verified_room(*_args, **_kwargs):
+        return {"kitchen": (dt_util.utcnow().isoformat(), 30)}
+
+    monkeypatch.setattr(
+        "custom_components.matic_robot.restart.async_verify_leg_completion",
+        verified_room,
     )
     events = []
     for result in ("ended_unverified", "cancelled"):

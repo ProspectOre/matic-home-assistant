@@ -106,9 +106,33 @@ def _encoded(tiles, floor_plan=None, previous=None):
     return encoded, pages
 
 
+def _without_room_inventory_marker(scene: bytes) -> bytes:
+    magic, version, stride, metadata_size, floor_count, surface_count = (
+        struct.unpack_from("<8sHHIII", scene)
+    )
+    metadata_end = 24 + metadata_size
+    metadata = json.loads(scene[24:metadata_end])
+    assert metadata.pop("room_inventory_complete", None) is True
+    historical_metadata = json.dumps(
+        metadata, ensure_ascii=False, separators=(",", ":")
+    ).encode()
+    header = struct.pack(
+        "<8sHHIII",
+        magic,
+        version,
+        stride,
+        len(historical_metadata),
+        floor_count,
+        surface_count,
+    )
+    return header + historical_metadata + scene[metadata_end:]
+
+
 @pytest.mark.parametrize(("side", "seed"), sorted(SCENES_BEFORE_PAGES))
-def test_pages_assemble_the_scene_encoded_before_pages(side: int, seed: int) -> None:
-    """Under the point budget, the assembled scene is byte for byte the old one."""
+def test_pages_preserve_historical_scene_bytes_except_inventory_evidence(
+    side: int, seed: int
+) -> None:
+    """The additive inventory marker leaves the historical scene payload intact."""
     photos, structures = textured_map(side, seed=seed)
     tiles = tuple(map(decode_slam_tile, photos))
     structure_tiles = tuple(map(decode_slam_structure_tile, structures))
@@ -117,12 +141,18 @@ def test_pages_assemble_the_scene_encoded_before_pages(side: int, seed: int) -> 
     encoded, pages = _encoded(tiles, _plan())
     scene = assemble(encoded.manifest, pages)
 
-    assert hashlib.sha256(scene).hexdigest() == live
+    assert (
+        json.loads(scene[24 : 24 + struct.unpack_from("<I", scene, 12)[0]])[
+            "room_inventory_complete"
+        ]
+        is True
+    )
+    assert hashlib.sha256(_without_room_inventory_marker(scene)).hexdigest() == live
     assert scene == encode_slam_scene(tiles, floor_plan=_plan())
     saved = encode_slam_scene(
         tiles, floor_plan=_plan(), structure_tiles=structure_tiles
     )
-    assert hashlib.sha256(saved).hexdigest() == history
+    assert hashlib.sha256(_without_room_inventory_marker(saved)).hexdigest() == history
 
 
 def test_each_page_is_sampled_on_its_own_within_the_budget() -> None:

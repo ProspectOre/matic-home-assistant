@@ -3,7 +3,7 @@ import { build } from "esbuild";
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 
-async function loadNarrowGallery(page, scenario = "ready", { compact = false, delayResize = false, initiallyHidden = false } = {}) {
+async function loadNarrowGallery(page, scenario = "ready", { compact = false, delayResize = false, initiallyHidden = false, portraitHeight = 844, fillStage = false } = {}) {
   const bundle = await build({
     stdin: {
       contents: 'export * from "./frontend/map-studio-v4-review/review";',
@@ -17,7 +17,7 @@ async function loadNarrowGallery(page, scenario = "ready", { compact = false, de
     contentType: "text/javascript",
     body: bundle.outputFiles[0].text,
   }));
-  await page.setViewportSize(compact ? { width: 844, height: 390 } : { width: 390, height: 844 });
+  await page.setViewportSize(compact ? { width: 844, height: 390 } : { width: 390, height: portraitHeight });
   await page.addInitScript(({ delayResize }) => {
     if (delayResize) {
       const NativeResizeObserver = window.ResizeObserver;
@@ -44,7 +44,7 @@ async function loadNarrowGallery(page, scenario = "ready", { compact = false, de
   await page.evaluate(async () => {
     await import("/sheet-gesture-review.js");
   });
-  await page.evaluate(async ({ tag, scenario, compact, initiallyHidden }) => {
+  await page.evaluate(async ({ tag, scenario, compact, initiallyHidden, fillStage }) => {
     await customElements.whenDefined(tag);
     const gallery = document.createElement(tag);
     gallery.controls = false;
@@ -53,12 +53,12 @@ async function loadNarrowGallery(page, scenario = "ready", { compact = false, de
     document.body.style.margin = "0";
     if (initiallyHidden) gallery.style.display = "none";
     document.body.append(gallery);
-    if (compact) {
+    if (compact || fillStage) {
       const fill = new CSSStyleSheet();
       fill.replaceSync(".stage{block-size:100dvh!important;min-block-size:0!important;max-inline-size:none!important}");
       gallery.shadowRoot.adoptedStyleSheets = [...gallery.shadowRoot.adoptedStyleSheets, fill];
     }
-  }, { tag: GALLERY_TAG, scenario, compact, initiallyHidden });
+  }, { tag: GALLERY_TAG, scenario, compact, initiallyHidden, fillStage });
   return page.locator(`${GALLERY_TAG} .mobile-sheet`);
 }
 
@@ -191,7 +191,7 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
   });
 
   test("a swipe on the heading scrolls a scrolled pinned top back before it steps the sheet down @mobile", async ({ page }) => {
-    const sheet = await loadNarrowGallery(page);
+    const sheet = await loadNarrowGallery(page, "ready", { portraitHeight: 480, fillStage: true });
     await page.evaluate((tag) => {
       const shell = document.querySelector(tag).shadowRoot.querySelector(".stage").firstElementChild;
       shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
@@ -202,11 +202,9 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
     }, GALLERY_TAG);
     await expect(page.locator(`${GALLERY_TAG} [data-notice-slot]`)).toBeVisible();
     const top = page.locator(`${GALLERY_TAG} .panel-top`);
-    // How far the pinned top overflows depends on the half sheet's height,
-    // which caps the top at half the panel, and on how many lines the notice
-    // wraps to, which the platform's fonts decide (56 px on macOS, 38 px on
-    // Linux CI). So scroll it to its measured end rather than by a fixed
-    // amount; the sheet controller treats any scrolled offset as scrolled.
+    // The gallery's usual phone stage has a fixed height. Fill this shorter
+    // portrait viewport so the tall notice overflows the pinned top naturally.
+    // Scroll to its measured end rather than by a fixed amount.
     const scrolled = await top.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
       return { scrollTop: element.scrollTop, overflow: element.scrollHeight - element.clientHeight };

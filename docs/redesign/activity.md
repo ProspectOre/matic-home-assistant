@@ -9,7 +9,7 @@ settings.
 ## The timeline
 
 Grouped by day, newest first. Filters: All, Cleans, Photos, Maps, plus a room
-filter that the room card opens directly.
+and day filter. The room card opens the matching room directly.
 
 ```
 Today
@@ -25,7 +25,7 @@ Yesterday
 | --- | --- | --- | --- | --- |
 | Clean | Plan name, or the rooms | Rooms done of total, duration; the ending only when it wasn't a normal finish | Run detail | panel (run history) |
 | Photo tour or photo | Album name, count | Up to three thumbnails | The album | panel (photo gallery) |
-| Map change | "Map updated" | Rooms whose cells changed, when comparison can tell | Saved map | panel for the item; **backend** for the room-level change summary |
+| Map change | "Map updated" | Rooms whose cells changed, when both maps contain verified coverage and stable room identity; otherwise the difference stays unknown | Saved map | panel |
 
 Clean items started in the Matic app or by a Matic app schedule are shown the
 same way, with "Started in the Matic app" in the detail.
@@ -44,6 +44,12 @@ Photos from this clean  [▢][▢]
 - **Clean again** repeats this clean (`redo_last_clean` when it is the last
   one; otherwise the same rooms and settings with `matic_robot.clean`).
   "Clean the missed rooms" appears when rooms weren't reached. **panel**.
+- A Smart Stop ending names the room or custom area that finished, as in
+  "Smart Stop finished Kitchen, then docked." Older run records without a
+  target keep the existing room-only wording. On 2026-12-01, the owner decided
+  Smart Stop is set per room or custom area in each plan; the plan-level switch
+  goes away. This supersedes both earlier drafts recorded in
+  [PRO-229](https://linear.app/prospectore/issue/PRO-229/smart-stop-per-room-and-custom-area-in-each-plan).
 - The trail uses the run's stored trail and the existing Earlier and Later
   stepping, as a scrubber. **panel**.
 - "Photos from this clean" are photos taken between its start and end,
@@ -55,13 +61,15 @@ Photos from this clean  [▢][▢]
 
 A saved map opens dated and read-only, with no robot. Its actions:
 
-- **Compare with now**, or **Compare with…** another date. Comparison shows
-  both maps with one camera, a slider to reveal one over the other, and
-  changed and unknown regions marked. Today comparison needs two ticked rows
-  in an administrator storage list; here it's one tap from any saved map.
-  "Now" means the newest saved map, with its date shown (**panel**). Saving
-  the current map on demand first, so "now" is truly current, is
-  **backend**: today Home Assistant saves maps only on its own.
+- **Compare with now** asks Home Assistant to save the current floor before opening the comparison. The selected saved map stays available
+  during capture and catalog readback. If it is the only map that could make room,
+  the capture stops and the original stays saved.
+  Administrators can do this with automatic saving paused. An identical map keeps its original
+  date. If the selected map already matches, Activity says so. If saving fails, the existing comparison stays open.
+- **Compare with…** opens another saved date. Both dates appear above the maps, which share a camera and a reveal slider.
+  Room changes use the robot’s stable room IDs and the cells observed in both maps.
+  A room is added or removed only when the opposite map accounts for every planning room. Earlier maps and maps with missing room outlines leave that change unknown.
+  An incomplete outline, an unverified floor match or missing survey coverage leaves the result **Unknown**.
 - **Keep** (protects it from automatic removal) and **Delete** (to Recently
   deleted, restorable for 24 hours).
 

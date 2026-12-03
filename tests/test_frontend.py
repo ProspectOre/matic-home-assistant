@@ -329,7 +329,7 @@ def test_one_modal_primitive() -> None:
     assert "aria-modal" not in modules["shell.ts"]
     assert "#dialogKeyboard" not in modules["shell.ts"]
     assert "data-dialog-initial-focus" not in modules["shell.ts"]
-    assert ".ms-modal {" in modules["controls.ts"]
+    assert ".ms-modal {" in modules["dialog-styles.ts"]
     for name, source in modules.items():
         assert ".dialog-backdrop" not in source, name
 
@@ -357,8 +357,9 @@ def test_the_chip_ships_once_as_a_shared_control() -> None:
             assert retired not in source, (name, retired)
     assert 'class="badge"' not in modules["photo-gallery.ts"]
     assert ".ms-chip--selected" in modules["controls.ts"]
-    # Only the lazy plan view renders the attention chip, so its rules live there.
-    assert ".ms-chip--attention" in modules["plan-views.ts"]
+    # The chip renders with lazy plan views; keep its rules in that view's stylesheet.
+    assert 'from "./plan-view-styles"' in modules["plan-views.ts"]
+    assert ".ms-chip--attention" in modules["plan-view-styles.ts"]
     assert ".ms-chip--attention" not in modules["controls.ts"]
 
 
@@ -569,7 +570,8 @@ def test_the_shell_root_renders_one_dialog() -> None:
         for name, text in sources.items()
         if "<dialog" in text
     }
-    assert sites == dict.fromkeys({"shell.ts", *isolated}, 1)
+    assert sites == dict.fromkeys({"dialog-view.ts", *isolated}, 1)
+    assert "renderDialog(" in sources["shell.ts"]
     for name in isolated:
         assert "extends LitElement" in sources[name]
         assert "createRenderRoot(" not in sources[name]

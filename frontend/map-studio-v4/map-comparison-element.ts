@@ -11,6 +11,7 @@ import { base, tokens } from "./tokens";
 import { MAP_CANVAS_TAG, MAP_COMPARISON_TAG } from "./element-tags";
 import { classifyStructuralGrid, comparisonDecision, decodeCoverageMask, enrichComparisonScene, framesRegistered, synchronizedCamera, type ComparisonCamera, type ComparisonGrid } from "./map-comparison";
 import { formatDateTime, translate } from "./localize";
+import { compareRooms, type RoomChangeStatus, type RoomComparison } from "./room-comparison";
 
 const mapCanvasTag = unsafeStatic(MAP_CANVAS_TAG);
 
@@ -39,6 +40,7 @@ export class MaticMapComparisonV4 extends LitElement {
     .result, .status { padding: 8px 10px; border-radius: 8px; background: var(--card-background-color, #f6f6f6); }
     .counts { display: flex; flex-wrap: wrap; gap: 12px; }
     .counts span { white-space: nowrap; }
+    .rooms { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.25rem; }
     .changed::before, .unchanged::before, .unknown::before { content: ""; display: inline-block; inline-size: .75em; block-size: .75em; margin-inline-end: .35em; border: 1px solid currentColor; }
     .changed::before { background: #c9514e; }
     .unchanged::before { background: #739b76; }
@@ -66,6 +68,7 @@ export class MaticMapComparisonV4 extends LitElement {
     key: "v4_comparison_choose_maps", fallback: "Choose two saved maps to compare.",
   };
   #grid: ComparisonGrid | null = null;
+  #rooms: RoomComparison | null = null;
   #registered = false;
   #view: "top" | "three" = "top";
   #controller: AbortController | null = null;
@@ -185,6 +188,7 @@ export class MaticMapComparisonV4 extends LitElement {
     this.#pairRecords = null;
     this.#loadingPair = null;
     this.#grid = null;
+    this.#rooms = null;
     this.#registered = false;
     this.#status = "unavailable";
     this.#setStatus(copy);
@@ -225,6 +229,7 @@ export class MaticMapComparisonV4 extends LitElement {
     this.#pairScenes = null;
     this.#pairRecords = null;
     this.#grid = null;
+    this.#rooms = null;
     this.#registered = framesRegistered(records[0], records[1]);
     this.#status = "loading";
     this.#setStatus({ key: "v4_comparison_loading", fallback: "Loading the two selected saved maps…" });
@@ -242,19 +247,29 @@ export class MaticMapComparisonV4 extends LitElement {
       this.#pairScenes = [first, second];
       this.#pairRecords = records;
       const decision = comparisonDecision(records[0], records[1]);
-      if (decision.eligible && this.#recordFrameMatches(records[0], first) && this.#recordFrameMatches(records[1], second)) {
+      const recordFramesMatch = this.#recordFrameMatches(records[0], first) && this.#recordFrameMatches(records[1], second);
+      this.#rooms = compareRooms(first, second, null, null, false);
+      if (decision.eligible && recordFramesMatch) {
         const coverageA = first.metadata.coverage, coverageB = second.metadata.coverage;
         if (coverageA && coverageB) {
-          const [maskA, maskB] = await Promise.all([decodeCoverageMask(coverageA), decodeCoverageMask(coverageB)]);
-          if (controller.signal.aborted || serial !== this.#requestSerial) return;
-          this.#grid = classifyStructuralGrid(first, second, maskA, maskB);
+          try {
+            const [maskA, maskB] = await Promise.all([decodeCoverageMask(coverageA), decodeCoverageMask(coverageB)]);
+            if (controller.signal.aborted || serial !== this.#requestSerial) return;
+            this.#grid = classifyStructuralGrid(first, second, maskA, maskB);
+            this.#rooms = compareRooms(first, second, maskA, maskB, this.#registered);
+          } catch {
+            // A damaged optional mask must not hide otherwise readable maps.
+            this.#rooms = compareRooms(first, second, null, null, false);
+          }
         }
       }
       if (controller.signal.aborted || serial !== this.#requestSerial) return;
       this.#status = "ready";
       this.#setStatus(this.#grid
         ? { key: "v4_comparison_ready", fallback: "The maps line up and show the same parts of the floor." }
-        : this.#registered
+        : (decision.eligible || decision.reason === "coverage-unverified" || (this.#registered && !recordFramesMatch))
+          ? { key: "v4_comparison_unknown_coverage", fallback: "Map coverage details are unavailable or incomplete, so differences are unknown." }
+          : this.#registered
           ? { key: "v4_comparison_aligned_no_shared", fallback: "The maps line up, but don't show enough of the same floor to count differences." }
           : { key: "v4_comparison_unaligned", fallback: "These maps can be viewed side by side. They don't line up, so differences can't be counted." });
       this.requestUpdate();
@@ -265,6 +280,7 @@ export class MaticMapComparisonV4 extends LitElement {
       this.#pairScenes = null;
       this.#pairRecords = null;
       this.#grid = null;
+      this.#rooms = null;
       this.#status = "unavailable";
       this.#setStatus({ key: "v4_comparison_load_error", fallback: "These saved maps could not be loaded. Refresh saved maps, then choose both maps again." });
       this.requestUpdate();
@@ -411,10 +427,26 @@ export class MaticMapComparisonV4 extends LitElement {
         </div>
         <p>${this.#t("v4_comparison_unknown_explainer", "Only map cells observed in both saved maps are counted. Unknown cells may have changed.")}</p>
       </section>` : nothing}
+      ${this.#rooms ? html`<section class="result" aria-label=${this.#t("v4_comparison_rooms_aria", "Room changes")}>
+        <strong>${this.#t("v4_comparison_rooms_title", "Room changes")}</strong>
+        ${this.#rooms.rooms.length ? html`<ul class="rooms">${this.#rooms.rooms.map((room) => html`<li>
+          <bdi>${room.name}</bdi>: ${this.#roomStatusText(room.status)}
+        </li>`)}</ul>` : html`<p>${this.#t("v4_comparison_rooms_unavailable", "Room changes are unknown because stable room details are not available for both maps.")}</p>`}
+      </section>` : nothing}
       ${this.#pairRecords ? html`<p class="ms-sr-only">${this.#t("v4_comparison_compared_with", "{first} compared with {second}", {
         first: labels[0]!, second: labels[1]!,
       })}</p>` : nothing}
     </section>`;
+  }
+
+  #roomStatusText(status: RoomChangeStatus): string {
+    switch (status) {
+      case "added": return this.#t("v4_comparison_room_added", "Added");
+      case "removed": return this.#t("v4_comparison_room_removed", "Removed");
+      case "changed": return this.#t("v4_comparison_room_changed", "Changed");
+      case "unchanged": return this.#t("v4_comparison_room_unchanged", "Unchanged");
+      case "unknown": return this.#t("v4_comparison_room_unknown", "Unknown");
+    }
   }
 }
 

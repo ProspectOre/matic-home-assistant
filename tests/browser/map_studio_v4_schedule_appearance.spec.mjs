@@ -24,7 +24,7 @@ test.describe("Schedule block appearance", () => {
       // The emulated media is in force before anything is read (as the
       // acceptance spec waits for it); the forced-colors CSS is checked too.
       await expect.poll(() => page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(forced);
-      const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+      const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
       await schedule.getByText("Advanced", { exact: true }).click();
       await expect(schedule.getByRole("radio", { name: "Across all plans (recommended)" })).toBeChecked();
       // The open chevron points down in either direction, and the room's name is isolated.

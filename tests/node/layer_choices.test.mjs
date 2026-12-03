@@ -23,35 +23,38 @@ test("a stored record keeps only well-formed choices, for at most sixteen robots
   const stored = Object.fromEntries(Array.from({ length: 18 }, (_, index) => [`robot-${index}`, { wifi: true }]));
   const parsed = parseLayerChoices({ ...stored, broken: "yes", ["x".repeat(129)]: { wifi: true } });
   assert.deepEqual(Object.keys(parsed), Object.keys(stored).slice(2));
-  assert.deepEqual(parsed["robot-17"], { trail: false, wifi: true, floorTypes: false });
+  assert.deepEqual(parsed["robot-17"], { trail: false, wifi: true, floorTypes: false, zones: true, labels: true });
   assert.deepEqual(parseLayerChoices(null), {});
   assert.deepEqual(parseLayerChoices({ "robot-a": { trail: "yes", floorTypes: true } }),
-    { "robot-a": { trail: false, wifi: false, floorTypes: true } });
+    { "robot-a": { trail: false, wifi: false, floorTypes: true, zones: true, labels: true } });
 });
 
 test("map preferences saved before layer choices existed read as none saved", () => {
   assert.deepEqual(parsePreferences({ version: 4, view: "top" }).layers, {});
   assert.deepEqual(parsePreferences({ layers: { "robot-a": { trail: true } } }).layers,
-    { "robot-a": { trail: true, wifi: false, floorTypes: false } });
+    { "robot-a": { trail: true, wifi: false, floorTypes: false, zones: true, labels: true } });
 });
 
 test("turning a layer on or off records it for the open robot only", () => {
   const others = { "robot-b": { trail: true, wifi: false, floorTypes: false } };
   assert.deepEqual(rememberLayer(state({ layerChoices: others }), { type: "toggle-wifi-signal" }), {
-    ...others, "robot-a": { trail: false, wifi: true, floorTypes: false },
+    ...others, "robot-a": { trail: false, wifi: true, floorTypes: false, zones: true, labels: true },
   });
   assert.deepEqual(rememberLayer(state({ floorTypes: { status: "ready" } }), { type: "toggle-floor-types" }),
-    { "robot-a": { trail: false, wifi: false, floorTypes: false } });
+    { "robot-a": { trail: false, wifi: false, floorTypes: false, zones: true, labels: true } });
   assert.deepEqual(rememberLayer(state(), { type: "show-trail", trail: "live" }),
-    { "robot-a": { trail: true, wifi: false, floorTypes: false } });
+    { "robot-a": { trail: true, wifi: false, floorTypes: false, zones: true, labels: true } });
   assert.deepEqual(rememberLayer(state({ trail: { id: "live" } }), { type: "show-trail", trail: null }),
-    { "robot-a": { trail: false, wifi: false, floorTypes: false } });
+    { "robot-a": { trail: false, wifi: false, floorTypes: false, zones: true, labels: true } });
   assert.equal(rememberLayer(state({ selection: { entryId: null } }), { type: "toggle-wifi-signal" }), null);
-  assert.equal(rememberLayer(state(), { type: "toggle-labels" }), null);
+  assert.deepEqual(rememberLayer(state(), { type: "toggle-labels" }),
+    { "robot-a": { trail: false, wifi: false, floorTypes: false, zones: true, labels: false } });
+  assert.deepEqual(rememberLayer(state(), { type: "toggle-zones" }),
+    { "robot-a": { trail: false, wifi: false, floorTypes: false, zones: false, labels: true } });
 });
 
 test("a past run's trail from Cleaning history leaves the live trail's choice alone", () => {
-  const saved = { "robot-a": { trail: true, wifi: false, floorTypes: false } };
+  const saved = { "robot-a": { trail: true, wifi: false, floorTypes: false, zones: true, labels: true } };
   assert.equal(rememberLayer(state({ layerChoices: saved }), { type: "show-trail", trail: "run-7" }), null);
   assert.equal(rememberLayer(state({ layerChoices: saved, trail: { id: "run-7" } }), { type: "show-trail", trail: null }), null);
 });
@@ -69,7 +72,7 @@ test("switching back to a robot restores its layers even when the other robot's 
   const robot = (entryId, ready) => state({
     owner: { userKey: "user" }, optionalUiReady: true, map: { available: ready }, dataMode: "live",
     selection: { entryId }, resources: { entry: { entryId, wifiHeatmapUrl: "/wifi" } },
-    layerChoices: { "robot-a": { trail: false, wifi: true, floorTypes: false } },
+    layerChoices: { "robot-a": { trail: false, wifi: true, floorTypes: false, zones: true, labels: true } },
   });
   listener(robot("robot-a", true));
   listener(robot("robot-b", false));

@@ -9,7 +9,7 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from .client import FloorPlan
+from .client import CleaningMode, CoverageSetting, FloorPlan
 from .const import MAX_ROOM_SEQUENCE_SIZE
 from .plan_model import (
     CleaningRoom,
@@ -33,6 +33,8 @@ def resolve_room_sequence(
     return_to_base: bool,
     use_room_schedule: bool,
     override_room_schedule: bool,
+    default_cleaning_mode: CleaningMode,
+    default_coverage_setting: CoverageSetting,
     room_resolver: Callable[[str, Mapping[str, str]], str] | None = None,
 ) -> dict[str, Any]:
     """Resolve one ordered sequence and return its stable preview contract."""
@@ -51,8 +53,22 @@ def resolve_room_sequence(
         seen_room_ids.add(room_id)
         requested_item = {
             "room_id": room_id,
-            "cleaning_mode": str(item["cleaning_mode"]),
-            "coverage_setting": str(item["coverage_setting"]),
+            "cleaning_mode": str(
+                item.get(
+                    "cleaning_mode",
+                    getattr(default_cleaning_mode, "value", default_cleaning_mode),
+                )
+            ),
+            "coverage_setting": str(
+                item.get(
+                    "coverage_setting",
+                    getattr(
+                        default_coverage_setting,
+                        "value",
+                        default_coverage_setting,
+                    ),
+                )
+            ),
         }
         requested.append(requested_item)
         rooms.append(

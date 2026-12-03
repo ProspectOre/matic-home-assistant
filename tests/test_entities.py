@@ -1055,10 +1055,17 @@ def test_sensor_and_binary_sensor_values() -> None:
         for description in sensor.STATE_DESCRIPTIONS
         if description.entity_registry_enabled_default is False
     } == {
+        "cues_voice_status",
+        "cues_gesture_status",
+        "cleaning_phase",
+        "run_progress",
+        "time_remaining",
         "wifi_state",
         "local_cleaning_sessions",
         "coverage_time",
+        "last_run_duration",
         "wifi_signal",
+        "bag_pass_expires",
     }
     assert vacuum.MaticVacuum(entry).suggested_object_id is None
 
@@ -2386,18 +2393,24 @@ def test_rarely_useful_entities_are_off_by_default() -> None:
         for description in binary_sensor.DESCRIPTIONS
         if description.entity_registry_enabled_default is False
     } == {
+        "cleaning",
+        "low_charge",
+        "bag_full",
+        "bag_missing",
         "matter_pairing_mode",
         "ssh_tunnel_permission",
         "diagnostic_upload",
+        "following_person",
+        "maintenance_suggested",
     }
     assert (
         number.WATER_FLOW_DESCRIPTION.native_unit_of_measurement
         == "\N{MULTIPLICATION SIGN}"
     )
     entry = _entry()
-    assert button.MaticPlanButton(entry).entity_registry_enabled_default is False
+    assert button.MaticPlanButton(entry).entity_registry_enabled_default is True
     assert button.MaticAreaButton(entry).entity_registry_enabled_default is False
-    assert select.MaticSavedPlanSelect(entry).entity_registry_enabled_default is False
+    assert select.MaticSavedPlanSelect(entry).entity_registry_enabled_default is True
     assert select.MaticCustomAreaSelect(entry).entity_registry_enabled_default is False
     for entity in (
         select.MaticCleaningModeSelect(entry),

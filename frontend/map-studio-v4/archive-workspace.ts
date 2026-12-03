@@ -12,6 +12,10 @@ import "./archive-panel";
 
 const archiveTag = unsafeStatic(ARCHIVE_PANEL_TAG);
 const comparisonTag = unsafeStatic(MAP_COMPARISON_TAG);
+type ArchiveOperationResult = void | {
+  readonly catalog: ArchiveCatalog;
+  readonly apply?: (catalog: ArchiveCatalog) => void;
+};
 
 const destructiveMutation = (action: ArchiveMutation["action"]): boolean =>
   action === "delete" || action === "permanent_delete";
@@ -25,7 +29,7 @@ const ambiguousMutationFailure = (error: unknown): boolean => {
 class MaticArchiveWorkspaceV4 extends LitElement {
   static override properties = {
     state: { attribute: false }, backend: { attribute: false }, localize: { attribute: false },
-    dates: { attribute: false }, emit: { attribute: false },
+    dates: { attribute: false }, emit: { attribute: false }, detailId: { attribute: false },
     _catalog: { state: true }, _busy: { state: true }, _message: { state: true },
     _error: { state: true }, _pair: { state: true },
   };
@@ -34,6 +38,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   localize?: Localize;
   dates?: DateFormat;
   emit: (intent: WorkspaceIntent) => void = () => {};
+  detailId = "";
   _catalog: ArchiveCatalog | null = null;
   _busy = false;
   _message = "";
@@ -52,7 +57,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   #contextKey(): string {
     const { host, owner, pageActive, selection, workflow } = this.state;
     const key = this.isConnected && this.backend && host.administrator && host.connected && pageActive
-      && workflow === "history" && owner && selection.entryId
+      && (workflow === "history" || workflow === "robot") && owner && selection.entryId
       ? JSON.stringify([owner.userKey, selection.entryId]) : "";
     return key === this.#deniedKey ? "" : key;
   }
@@ -149,7 +154,10 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     }
   }
 
-  async #run(operation: (client: ArchiveClient, entryId: string, signal: AbortSignal) => Promise<void>): Promise<void> {
+  async #run(
+    operation: (client: ArchiveClient, entryId: string, signal: AbortSignal) => Promise<ArchiveOperationResult>,
+    captureId?: string,
+  ): Promise<void> {
     const key = this.#contextKey();
     if (!key || !this.backend || this._busy) return;
     this.#controller?.abort();
@@ -160,14 +168,24 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     try {
       const client = new ArchiveClient(this.backend);
       const entryId = this.state.selection.entryId!;
-      await operation(client, entryId, controller.signal);
-      const catalog = await client.catalog(entryId, controller.signal);
+      const result = await operation(client, entryId, controller.signal);
+      const catalog = result?.catalog ?? await client.catalog(entryId, controller.signal);
       if (controller.signal.aborted || this.#contextKey() !== key) return;
       this._catalog = catalog;
-      this._message = translate(this.localize, "v4_archive_refreshed", "Saved maps refreshed");
-      this.#refreshHistoryView();
+      if (result?.apply) {
+        if (this.state.workflow === "history" && this.detailId === captureId) result.apply(catalog);
+      } else {
+        this._message = translate(this.localize, "v4_archive_refreshed", "Saved maps refreshed");
+        this.#refreshHistoryView();
+      }
     } catch (error) {
-      if (!controller.signal.aborted && this.#contextKey() === key) this.#failure(error, key);
+      if (controller.signal.aborted || this.#contextKey() !== key) return;
+      const status = error && typeof error === "object" && "status" in error ? error.status : null;
+      if (!captureId || status === 401 || status === 403) this.#failure(error, key);
+      else if (this.state.workflow === "history" && this.detailId === captureId) {
+        this._error = translate(this.localize, "v4_archive_current_save_failed",
+          "Couldn’t confirm the current map was saved. Try again when the map is ready.");
+      }
     } finally {
       if (this.#controller === controller) {
         this.#controller = null; this._busy = false; this.#afterRequest();
@@ -238,15 +256,37 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     });
   };
 
+  readonly #compareNow = (recordId: string): void => {
+    if (this.state.workflow !== "history" || this.detailId !== recordId) return;
+    void this.#run(async (client, entryId, signal) => {
+      const { snapshot, catalog } = await client.captureCurrent(entryId, signal, recordId);
+      return { catalog, apply: (catalog) => {
+        const available = (id: string) => catalog.records.some((row) => row.id === id && row.retention !== "trash" && row.sceneUrl);
+        if (!available(recordId) || !available(snapshot.id)) throw new Error("current-map-save-unconfirmed");
+        if (snapshot.id === recordId) {
+          this._message = translate(this.localize, "v4_archive_current_unchanged",
+            "This saved map already matches the current map. Saved {date}.", { date: { date: snapshot.createdAt } }, this.dates);
+        } else {
+          this.#setPair([recordId, snapshot.id]);
+        }
+        this.#refreshHistoryView();
+      } };
+    }, recordId);
+  };
+
   protected override render() {
     const authorized = Boolean(this.#contextKey());
     if (this._pair) this.#comparison.request();
     return html`
       ${!this._pair ? html`<${archiveTag} .catalog=${this._catalog} .entryId=${this.state.selection.entryId ?? ""}
         .busy=${this._busy} .authorized=${authorized} .message=${this._message} .error=${this._error}
-        .localize=${this.localize} .dates=${this.dates} .onAction=${this.#mutate} .onImport=${this.#import}
-        .onExport=${this.#export} .onView=${(id: string) => this.#refreshHistoryView(id)}
+        .localize=${this.localize} .dates=${this.dates} .detailId=${this.detailId}
+        .showView=${this.state.workflow === "history"}
+        .onAction=${this.#mutate} .onImport=${this.#import}
+        .onExport=${this.#export} .onView=${(id: string) => this.state.workflow === "history"
+          ? this.#refreshHistoryView(id) : this.emit({ type: "set-history", historyId: id })}
         .onCompare=${(ids: readonly [string, string]) => { this.#setPair(ids); }}
+        .onCompareNow=${this.#compareNow}
         .onRefresh=${() => { this.#deniedKey = ""; this.#key = this.#contextKey(); void this.#refresh(); }}
       ></${archiveTag}>` : nothing}
       ${this._pair && authorized ? this.#comparison.status === "ready"
