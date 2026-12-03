@@ -7,11 +7,11 @@ import { build } from "esbuild";
 const frontend = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { WorkspaceStore, reduceWorkspace, canSelectRooms } from "./state"; export { isWorkspaceIntent } from "./contracts"; export { layerDepth } from "./layer-history"; export { createGalleryState } from "../map-studio-v4-review/gallery-state"; export { roomBlocker } from "./workflow-actions"; export { SPACE_ROOT, spaceOf, parentOf } from "./spaces"; export { GALLERY_SCENARIOS } from "../map-studio-v4-review/gallery-scenarios";',
+    contents: 'export { WorkspaceStore, reduceWorkspace, canSelectRooms, topView } from "./state"; export { isWorkspaceIntent } from "./contracts"; export { layerDepth } from "./layer-history"; export { createGalleryState } from "../map-studio-v4-review/gallery-state"; export { roomBlocker } from "./workflow-actions"; export { SPACE_ROOT, spaceOf, parentOf } from "./spaces"; export { GALLERY_SCENARIOS } from "../map-studio-v4-review/gallery-scenarios";',
     resolveDir: frontend, loader: "ts",
   }, bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { WorkspaceStore, reduceWorkspace, canSelectRooms, isWorkspaceIntent, layerDepth, createGalleryState, roomBlocker,
+const { WorkspaceStore, reduceWorkspace, canSelectRooms, topView, isWorkspaceIntent, layerDepth, createGalleryState, roomBlocker,
   SPACE_ROOT, spaceOf, parentOf, GALLERY_SCENARIOS } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 // Dispatches `intents` to a store holding the gallery scenario (with `patch`
@@ -50,6 +50,18 @@ test("a result replaces the fields it names and merges the nested objects", () =
   assert.equal(after.floor, before.floor);
   assert.equal(after.selection, before.selection);
   assert.equal(after.planDraft, before.planDraft);
+});
+
+test("a room task forces 2D without discarding the household's selected view", () => {
+  const store = new WorkspaceStore(createGalleryState("ready"));
+  store.dispatch({ type: "open-workflow", workflow: "rooms" });
+  assert.equal(topView(store.value), "top");
+  store.dispatch({ type: "set-view", view: "three" });
+  assert.equal(store.value.workflow, "rooms");
+  assert.equal(topView(store.value), "top");
+  store.dispatch({ type: "open-workflow", workflow: "none" });
+  assert.equal(store.value.view, "three");
+  assert.equal(topView(store.value), "three");
 });
 
 test("a transition also changes what the user has open", () => {

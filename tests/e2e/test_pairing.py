@@ -61,8 +61,8 @@ def window(robot: SimulatedRobot, monkeypatch: pytest.MonkeyPatch) -> PairingWin
     return window
 
 
-async def _discover(hass: HomeAssistant, simulator: RunningSimulator) -> str:
-    """Hand Home Assistant the robot's mDNS record; return the Pair dialog."""
+async def _discover(hass: HomeAssistant, simulator: RunningSimulator) -> dict[str, Any]:
+    """Hand Home Assistant the robot's mDNS record and return its first step."""
     robot = simulator.robot
     advertised = BotInformation(
         serial_number=robot.serial_number,
@@ -85,8 +85,9 @@ async def _discover(hass: HomeAssistant, simulator: RunningSimulator) -> str:
             },
         ),
     )
-    assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "pair")
-    return result["flow_id"]
+    assert result["step_id"] == "pair"
+    assert result["type"] in (FlowResultType.FORM, FlowResultType.MENU)
+    return result
 
 
 async def _answer(
@@ -113,7 +114,9 @@ async def _code_form(
     hass: HomeAssistant, simulator: RunningSimulator, window: PairingWindow
 ) -> str:
     """Confirm Pairing mode and wait for the robot to ask for its code."""
-    flow_id = await _discover(hass, simulator)
+    first = await _discover(hass, simulator)
+    assert first["type"] is FlowResultType.FORM
+    flow_id = first["flow_id"]
     form = await _answer(hass, flow_id, {})
     assert (form["type"], form["step_id"]) == (FlowResultType.FORM, "pairing_code")
     assert window.asked
@@ -218,11 +221,14 @@ async def test_without_an_adapter_a_pairing_from_elsewhere_is_checked_live(
     monkeypatch.setattr(
         config_flow, "async_has_local_bluetooth_adapter", lambda _: False
     )
-    flow_id = await _discover(hass, simulator)
-    refused = await _answer(hass, flow_id, {})
-    assert refused["errors"] == {"base": "bluetooth_unavailable"}
-    paste = await _answer(hass, flow_id, {config_flow.CONF_IMPORT_CREDENTIAL: True})
+    menu = await _discover(hass, simulator)
+    assert (menu["type"], menu["menu_options"]) == (
+        FlowResultType.MENU,
+        ["advanced_options"],
+    )
+    paste = await _answer(hass, menu["flow_id"], {"next_step_id": "advanced_options"})
     assert paste["step_id"] == "import_credential"
+    flow_id = paste["flow_id"]
 
     malformed = await _answer(hass, flow_id, {CONF_HERMES_CREDENTIAL: "not base64!"})
     assert malformed["errors"] == {CONF_HERMES_CREDENTIAL: "malformed_credential"}
@@ -290,12 +296,16 @@ async def test_a_pasted_reply_from_newer_firmware_is_checked_live(
     requested = str(uuid4())
     # The token characteristic's reply, pasted as the community tool reads it.
     reply = issue_token(robot, requested, suffix=SUFFIX, name=NAME)
-    flow_id = await _discover(hass, simulator)
-    await _answer(hass, flow_id, {})
-    await _answer(hass, flow_id, {config_flow.CONF_IMPORT_CREDENTIAL: True})
+    menu = await _discover(hass, simulator)
+    assert (menu["type"], menu["menu_options"]) == (
+        FlowResultType.MENU,
+        ["advanced_options"],
+    )
+    form = await _answer(hass, menu["flow_id"], {"next_step_id": "advanced_options"})
+    assert form["step_id"] == "import_credential"
 
     created = await _answer(
-        hass, flow_id, {CONF_HERMES_CREDENTIAL: b64encode(reply).decode()}
+        hass, form["flow_id"], {CONF_HERMES_CREDENTIAL: b64encode(reply).decode()}
     )
 
     assert created["type"] is FlowResultType.CREATE_ENTRY
@@ -309,7 +319,9 @@ async def test_a_pasted_reply_from_newer_firmware_is_checked_live(
     await _unload(hass)
 
 
-async def _reconfigure(hass: HomeAssistant, entry: MockConfigEntry, choice: str) -> str:
+async def _reconfigure(
+    hass: HomeAssistant, entry: MockConfigEntry, choice: str
+) -> dict[str, Any]:
     """Open the entry's Reconfigure menu and choose ``choice``."""
     menu = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
@@ -317,8 +329,8 @@ async def _reconfigure(hass: HomeAssistant, entry: MockConfigEntry, choice: str)
     form = await hass.config_entries.flow.async_configure(
         menu["flow_id"], {"next_step_id": choice}
     )
-    assert form["type"] is FlowResultType.FORM
-    return form["flow_id"]
+    assert form["type"] in (FlowResultType.FORM, FlowResultType.MENU)
+    return form
 
 
 async def test_reconfigure_pairs_again_and_keeps_the_pin(
@@ -330,7 +342,12 @@ async def test_reconfigure_pairs_again_and_keeps_the_pin(
 ) -> None:
     config_entry.add_to_hass(hass)
     saved = dict(config_entry.data)
-    flow_id = await _reconfigure(hass, config_entry, "replace_local_access")
+    pairing = await _reconfigure(hass, config_entry, "replace_local_access")
+    assert (pairing["type"], pairing["step_id"]) == (
+        FlowResultType.FORM,
+        "reauth_confirm",
+    )
+    flow_id = pairing["flow_id"]
 
     code = await _answer(hass, flow_id, {})
     assert code["step_id"] == "pairing_code"
@@ -367,9 +384,17 @@ async def test_reconfigure_without_an_adapter_checks_a_pasted_pairing(
     )
     config_entry.add_to_hass(hass)
     saved = dict(config_entry.data)
-    flow_id = await _reconfigure(hass, config_entry, "replace_local_access")
-    paste = await _answer(hass, flow_id, {config_flow.CONF_IMPORT_CREDENTIAL: True})
+    pairing = await _reconfigure(hass, config_entry, "replace_local_access")
+    assert (pairing["type"], pairing["step_id"], pairing["menu_options"]) == (
+        FlowResultType.MENU,
+        "reauth_confirm",
+        ["advanced_options"],
+    )
+    paste = await _answer(
+        hass, pairing["flow_id"], {"next_step_id": "advanced_options"}
+    )
     assert paste["step_id"] == "import_credential"
+    flow_id = paste["flow_id"]
 
     stranger = SimulatedRobot().add_credential(str(uuid4())).to_storage()
     rejected = await _answer(hass, flow_id, {CONF_HERMES_CREDENTIAL: stranger})
@@ -410,7 +435,12 @@ async def test_reconfigure_re_pins_a_reset_robot(
     )
     robot.credentials.clear()
     saved = dict(config_entry.data)
-    flow_id = await _reconfigure(hass, config_entry, "recover_identity")
+    recovery = await _reconfigure(hass, config_entry, "recover_identity")
+    assert (recovery["type"], recovery["step_id"]) == (
+        FlowResultType.FORM,
+        "recover_identity",
+    )
+    flow_id = recovery["flow_id"]
     address = {
         config_flow.CONF_ROBOT_ADDRESS: {
             "host": simulator.host,

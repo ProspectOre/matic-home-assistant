@@ -20,8 +20,14 @@
 `occupancy_aware`
 (**Hold occupied rooms**, default `false`), `occupancy_sensors` (room ID to
 `binary_sensor` overrides; see [occupied rooms](cleaning.md#occupied-rooms))
-and `select` (make it the default plan, default `true`). Room items default to
-`vacuum_and_mop` and `standard`.
+and `select` (make it the default plan, default `true`). Room items use the
+robot's configured cleaning mode and coverage when omitted. Each saved room or
+area entry may set
+`smart_stop` (default `false`). Room entries may also set
+`smart_stop_threshold` (integer 0 to 100, default 50); areas always finish when
+their `smart_stop` is on. The legacy plan inputs `finish_current_room` and
+`finish_current_room_threshold` remain accepted but are deprecated. They seed
+entry settings only where those settings were not explicitly supplied.
 
 Set `smart_stop` on each room or custom area where the robot should finish
 before docking. Rooms also take `smart_stop_threshold`, a whole percent from

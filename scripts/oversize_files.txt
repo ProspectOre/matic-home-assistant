@@ -18,7 +18,6 @@ tests/test_area_binding.py 3029
 tests/test_bluetooth_pairing.py 2334
 tests/test_cadence_manager.py 2972
 tests/test_config_flow.py 1637
-tests/test_config_flow_import.py 1012
 tests/test_config_flow_paths.py 1153
 tests/test_daily_room_limit.py 1395
 tests/test_entities.py 2469

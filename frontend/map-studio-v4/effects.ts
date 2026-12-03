@@ -1043,8 +1043,14 @@ export class EffectController {
         return;
       }
       case "run-area": {
-        const area = this.#store.value.selection.areaId;
-        if (area) await this.#motion.dispatch("matic_robot", "clean_area", { area });
+        const state = this.#store.value;
+        const areaId = state.selection.areaId;
+        const area = state.resources.areas.value?.areas.find((saved) => saved.id === areaId);
+        if (area) await this.#motion.dispatch("matic_robot", "clean_area", {
+          area: area.id,
+          cleaning_mode: area.cleaningMode,
+          coverage_setting: area.coverageSetting,
+        });
         return;
       }
       case "review-area":

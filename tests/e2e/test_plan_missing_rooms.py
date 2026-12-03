@@ -11,9 +11,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.matic_robot.const import DOMAIN, EVENT_PLAN_STARTED
+from custom_components.matic_robot.http import plans_api_url
 from custom_components.matic_robot.plan_room_repairs import plan_room_issue_id
+from custom_components.matic_robot.plan_views import MaticPlansView
 from custom_components.matic_robot.repairs import async_create_fix_flow
 
 from .hermes_sim import SimulatedRobot
@@ -54,7 +57,12 @@ async def _clean(plan: PlanRun, robot: SimulatedRobot, start: Any) -> None:
 
 
 async def test_a_plan_runs_the_rooms_left_and_relinks_a_recreated_room(
-    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot, floor: SimFloor
+    hass: HomeAssistant,
+    plan: PlanRun,
+    robot: SimulatedRobot,
+    floor: SimFloor,
+    hass_client: ClientSessionGenerator,
+    frontend: None,
 ) -> None:
     runtime = plan.entry.runtime_data
     session = runtime.session
@@ -107,8 +115,23 @@ async def test_a_plan_runs_the_rooms_left_and_relinks_a_recreated_room(
     issue = issues.async_get_issue(DOMAIN, issue_id)
     assert issue is not None
     assert issue.is_fixable
+    assert not issue.is_persistent
     assert issue.translation_key == "plan_room_relink"
-    assert issue.translation_placeholders["plans"] == "Weekly"
+    assert issue.translation_placeholders["plans"] == (
+        f"- [Open plan 1](/matic-map#plans/{PLAN})"
+    )
+    assert "Weekly" not in str(issue.to_json())
+    assert await async_setup_component(hass, "repairs", {})
+    # The test frontend fixture runs after the config entry setup, so register
+    # the same authenticated plan view that Map Studio gets during HA startup.
+    hass.http.register_view(MaticPlansView)
+    response = await (await hass_client()).get(plans_api_url(plan.entry.entry_id))
+    assert response.status == 200
+    plan_view = await response.json()
+    assert (
+        next(saved for saved in plan_view["plans"] if saved["id"] == PLAN)["name"]
+        == "Weekly"
+    )
 
     # The plan cleans the kitchen and names the two rooms it skipped.
     started: list[dict[str, Any]] = []
@@ -125,14 +148,17 @@ async def test_a_plan_runs_the_rooms_left_and_relinks_a_recreated_room(
     assert plan.finished[-1]["missing_rooms"] == started[-1]["missing_rooms"]
 
     # The Repair moves the study, settings and all, once the user confirms.
-    assert await async_setup_component(hass, "repairs", {})
     repairs = hass.data["repairs"]["flow_manager"]
     form = await repairs.async_init(DOMAIN, context={"issue_id": issue_id})
-    assert form["description_placeholders"]["rooms"] == "- Weekly: Study"
+    assert form["description_placeholders"]["rooms"] == (
+        f"- [Open plan 1](/matic-map#plans/{PLAN}): "
+        f"[open replacement room 1](/matic-map#room/{new_study})"
+    )
     done = await repairs.async_configure(form["flow_id"], {})
     assert done["reason"] == "rooms_left"
     await hass.async_block_till_done()
     rooms = catalog.plan(serial, PLAN)["rooms"]
+    assert catalog.plan(serial, PLAN)["name"] == "Weekly"
     assert [room["room_id"] for room in rooms] == [kitchen, new_study, old_hall]
     assert rooms[1]["cadence"]["coverage_every_n"] == 3
 

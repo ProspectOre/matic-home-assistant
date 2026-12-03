@@ -1,3 +1,4 @@
+import { selectMapView } from "./map_studio_v4_gallery.mjs";
 import { expect, test } from "@playwright/test";
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
@@ -14,7 +15,7 @@ async function loadGallery(page) {
     document.body.append(gallery);
   }, GALLERY_TAG);
   const gallery = page.locator(GALLERY_TAG);
-  await gallery.getByRole("radio", { name: "3D", exact: true }).click();
+  await selectMapView(gallery, "3D");
   return gallery;
 }
 

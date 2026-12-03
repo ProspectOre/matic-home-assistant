@@ -88,8 +88,9 @@ def test_area_issue_sync_deduplicates_updates_and_exposes_only_stale_count() -> 
         assert "private_area_name" not in serialized
         assert "circles" not in serialized
     placeholders = create.call_args.kwargs["translation_placeholders"]
-    assert set(placeholders) == {"name", "device_url", "count"}
+    assert set(placeholders) == {"name", "device_url", "count", "map_url"}
     assert placeholders["count"] == "2"
+    assert placeholders["map_url"] == "/matic-map#plans"
     delete.assert_not_called()
 
 

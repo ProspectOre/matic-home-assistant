@@ -63,8 +63,6 @@ white-space: nowrap;
 .ms-btn--danger:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-danger) 10%, var(--ms-local)); }
 .ms-btn--primary:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-local) 86%, rgb(from currentColor calc(255 - r) calc(255 - g) calc(255 - b))); }
 }
-.ms-btn:active:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 14%, var(--ms-local)); }
-.ms-btn--primary:active:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-local) 74%, rgb(from currentColor calc(255 - r) calc(255 - g) calc(255 - b))); box-shadow: none; }
 .ms-btn[aria-pressed="true"] {
 color: var(--ms-text);
 background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
@@ -73,6 +71,8 @@ border-color: var(--ms-resolved-indicator, var(--ms-accent));
 @media (hover: hover) {
 .ms-btn[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--ms-accent) 20%, var(--ms-local)); }
 }
+.ms-btn:active:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 14%, var(--ms-local)); }
+.ms-btn--primary:active:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-local) 74%, rgb(from currentColor calc(255 - r) calc(255 - g) calc(255 - b))); box-shadow: none; }
 .ms-cluster { display: flex; gap: var(--ms-space-1); padding: var(--ms-space-1); }
 .ms-segmented { --ms-local: var(--ms-surface-sunken); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-local); }
 .ms-segmented > .ms-btn { flex: 1 1 0; color: var(--ms-text-quiet); }
@@ -109,10 +109,10 @@ background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
 .ms-row__body strong { display: block; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .ms-row__body small { display: block; margin-block-start: 0.125rem; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font: var(--ms-t-meta); }
 .ms-row__trail { flex: none; color: var(--ms-text-quiet); }
-.ms-row:active:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 14%, var(--ms-local)); }
 @media (hover: hover) {
 .ms-row:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 7%, var(--ms-local)); }
 }
+.ms-row:active:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 14%, var(--ms-local)); }
 .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
 /* Not colour alone (WCAG 1.4.1): a 3px inset bar at the start edge takes no space, so the text does not move. data-selected rows carry a checkbox or check icon instead. */
 .ms-row:is([aria-pressed="true"], [aria-current="true"]) { box-shadow: inset 3px 0 0 var(--ms-resolved-indicator, var(--ms-accent)); }

@@ -12,10 +12,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MaticConfigEntry
 from .client import CleaningMode, CoverageSetting
-from .const import CONF_CLEANING_MODE, CONF_COVERAGE_SETTING
+from .const import CONF_CLEANING_MODE, CONF_COVERAGE_SETTING, DOMAIN
 from .entity import MaticEntity, MaticPlanDataEntity
 from .plan_model import plan_setting
 from .stores import Store
+from .workspace_socket import DATA_WORKSPACE_SOCKET
 
 PARALLEL_UPDATES = 0
 
@@ -31,10 +32,18 @@ COVERAGE_DESCRIPTION = SelectEntityDescription(
     entity_category=EntityCategory.CONFIG,
 )
 
+
+def _notify_cleaning_defaults_changed(hass: HomeAssistant, entry_id: str) -> None:
+    """Refresh the panel's plans resource when robot defaults change."""
+    manager = hass.data.get(DOMAIN, {}).get(DATA_WORKSPACE_SOCKET)
+    if manager is not None:
+        manager.cleaning_defaults_changed(entry_id)
+
+
 SAVED_PLAN_DESCRIPTION = SelectEntityDescription(
     key="saved_cleaning_plan",
     translation_key="saved_cleaning_plan",
-    entity_registry_enabled_default=False,
+    entity_registry_enabled_default=True,
 )
 
 CUSTOM_AREA_DESCRIPTION = SelectEntityDescription(
@@ -84,6 +93,7 @@ class MaticCleaningModeSelect(MaticEntity, SelectEntity):
         options = dict(self._config_entry.options)
         options[CONF_CLEANING_MODE] = option
         self.hass.config_entries.async_update_entry(self._config_entry, options=options)
+        _notify_cleaning_defaults_changed(self.hass, self._config_entry.entry_id)
         self.async_write_ha_state()
 
 
@@ -111,6 +121,7 @@ class MaticCoverageSettingSelect(MaticEntity, SelectEntity):
         options = dict(self._config_entry.options)
         options[CONF_COVERAGE_SETTING] = option
         self.hass.config_entries.async_update_entry(self._config_entry, options=options)
+        _notify_cleaning_defaults_changed(self.hass, self._config_entry.entry_id)
         self.async_write_ha_state()
 
 
