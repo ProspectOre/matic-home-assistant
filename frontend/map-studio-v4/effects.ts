@@ -50,7 +50,7 @@ import { PageLifecycle } from "./page-lifecycle";
 import { WorkspaceSynchronizer } from "./workspace-synchronizer";
 import { RobotMotionController } from "./robot-motion-controller";
 import { ResourceRequests } from "./resource-requests";
-import { cleanAdmittedSelection } from "./room-clean-admission";
+import { cleanAdmittedSelection, cleanFromHome } from "./room-clean-admission";
 import { SpatialResources, needsFloorList } from "./spatial-resources";
 import type { PoseMotion } from "./pose-motion";
 
@@ -968,14 +968,6 @@ export class EffectController {
     }
   }
 
-  // Leaving Home permanently retires a click, even if its lazy preflight
-  // resolves after the user returns to the original room or robot.
-  async #withHomeClean(run: (current: () => boolean) => Promise<void>): Promise<void> {
-    if (this.#store.value.workflow !== "none" || this.#disposed) return;
-    const revision = this.#store.navigationRevision;
-    await run(() => !this.#disposed && this.#store.navigationRevision === revision);
-  }
-
   async actOnInspectedRoom(intent: Extract<WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void> {
     const state = this.#store.value;
     if (this.#accessDenied || state.workflow !== "none" || !canStartMotion(state)
@@ -984,10 +976,9 @@ export class EffectController {
       await this.#motion.dispatch("matic_robot", "go_to_room", { room: intent.roomId });
       return;
     }
-    await this.#withHomeClean(async (current) => {
-      const preview = await this.#loadRoomPreview();
-      if (current()) await preview?.cleanInspectedRoom(intent.roomId);
-    });
+    return cleanFromHome(this.#store, {
+      disposed: () => this.#disposed, loadPreview: () => this.#loadRoomPreview(),
+    }, intent.roomId);
   }
 
   executeAction(id: string, settled?: SaveSettled): Promise<void>;
@@ -1060,16 +1051,10 @@ export class EffectController {
         await (this.#plansLoaded ?? await this.#plansEffects())?.runPlan(() => this.#catalogWritesModule(),
           (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
         return;
-      // Clean every floor room through Rooms' preflight if Home remains open.
-      case "clean-everything": {
-        await this.#withHomeClean(async (current) => {
-          const catalog = await this.loadPlans({ force: true, inPlace: true });
-          if (!current() || !catalog?.rooms.length) return;
-          const preview = await this.#loadRoomPreview();
-          if (current()) await preview?.clean(catalog.rooms.map(({ roomId }) => roomId));
-        });
-        return;
-      }
+      case "clean-everything":
+        return cleanFromHome(this.#store, {
+          disposed: () => this.#disposed, loadPreview: () => this.#loadRoomPreview(),
+        }, () => this.loadPlans({ force: true, inPlace: true }));
       case "go-to-room": {
         const roomIds = this.#store.value.selection.roomIds;
         if (roomIds.length === 1) await this.#motion.dispatch("matic_robot", "go_to_room", { room: roomIds[0] });

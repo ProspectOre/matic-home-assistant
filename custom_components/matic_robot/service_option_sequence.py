@@ -10,9 +10,11 @@ from typing import TYPE_CHECKING, Any
 
 from .area_binding_formats import AREA_SCHEMA_VERSION
 from .client import CleaningMode, CoverageSetting, FloorPlan
+from .const import MAX_ROOM_SEQUENCE_SIZE
 from .managed_run import validation_error
 from .plan_model import (
     PLAN_SETTING_DEFAULTS,
+    RoomSequenceLimitError,
     leg_boundaries,
     normalize_plan_smart_stop,
     plan_floor_token,
@@ -191,6 +193,10 @@ def resolve_option_sequence(
     allow_consumed_refs: bool = False,
 ) -> dict[str, Any]:
     """Resolve transient entries through the same planner as saved plans."""
+    if len(data["entries"]) > MAX_ROOM_SEQUENCE_SIZE:
+        raise RoomSequenceLimitError(
+            f"A clean can include at most {MAX_ROOM_SEQUENCE_SIZE} entries"
+        )
     rooms: list[dict[str, Any]] = []
     entries: list[dict[str, Any]] = []
     transient_areas: dict[str, dict[str, Any]] = {}

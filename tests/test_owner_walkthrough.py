@@ -20,7 +20,7 @@ def _quoted_list(name: str) -> set[str]:
 
 
 def test_matrix_is_sixteen_journeys_by_nine_setups() -> None:
-    # UX9 appended R12 and R13; the redesign added R14 spaces and R15 queue and R16 Photos.
+    # The redesign added journeys for spaces, queue changes, and photos.
     assert [row["id"] for row in CELLS["rows"]] == [f"R{n:02}" for n in range(1, 17)]
     assert [col["id"] for col in CELLS["columns"]] == [f"C{n:02}" for n in range(1, 10)]
 
