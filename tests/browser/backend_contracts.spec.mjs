@@ -65,6 +65,23 @@ test("queue parser preserves settings and validates the source", async ({ page }
   expect(result.invalid).toBe("invalid-queue-source");
 });
 
+test("queue room names use the native UTF-8 byte limit", async ({ page }) => {
+  await load(page);
+  const result = await page.evaluate(async () => {
+    const { parseQueueSnapshot } = await import("/backend-contracts.js");
+    return ["a".repeat(129), "é".repeat(128), "é".repeat(129)].map((name) => {
+      try {
+        return parseQueueSnapshot({
+          entry_id: "entry-a", run_id: "run-a", source: "robot", observed_at: 100,
+          current_room_id: "room-a", rooms: [{ room_id: "room-a", name, position: "current",
+            cleaning_mode: null, coverage_setting: null }],
+        }).rooms[0].name;
+      } catch (error) { return error.code; }
+    });
+  });
+  expect(result).toEqual(["a".repeat(129), "é".repeat(128), "invalid-queue-room-name"]);
+});
+
 test("pose heading is kept only beside a position and inside one turn", async ({ page }) => {
   await load(page);
   const result = await page.evaluate(async () => {
