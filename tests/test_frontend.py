@@ -579,10 +579,8 @@ def test_the_shell_root_renders_one_dialog() -> None:
     }
     assert sites == dict.fromkeys({"dialog-view.ts", *isolated}, 1)
     assert "export const renderDialog =" in sources["dialog-view.ts"]
-    assert (
-        "host.dialogView.value.renderDialog(host, dialog, live, busy, discard, save)"
-        in sources["shell-template.ts"]
-    )
+    assert "dialogView.prepareDialog(host, state, primary)" in sources["shell-template.ts"]
+    assert "dialogView.renderDialog(host, dialog, live)" in sources["shell-template.ts"]
     for name in isolated:
         assert "extends LitElement" in sources[name]
         assert "createRenderRoot(" not in sources[name]

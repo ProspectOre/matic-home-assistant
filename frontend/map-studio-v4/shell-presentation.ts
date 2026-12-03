@@ -1,4 +1,5 @@
-import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
+import type { ChunkStatus, ChunkStatusCopy } from "./lazy-chunk";
+import type { DateFormat, Localize, NoticePlaceholders, Workflow, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
 import { canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
@@ -250,4 +251,22 @@ export const robotName = (state: WorkspaceState): string | null =>
 export const spacesClosed = (state: WorkspaceState): boolean => {
   const kind = homeState(state);
   return kind === "administrator" || kind === "setup" || kind === "robot-unavailable";
+};
+
+const DRAW_OVERLAY_STATUS_COPY = {
+  loading: { key: "v4_draw_overlay_loading", fallback: "Loading map drawing…" },
+  failed: { key: "v4_draw_overlay_failed", fallback: "Map drawing isn't available, so edits are paused. Reload the page to try again." },
+};
+const AREA_PREVIEW_STATUS_COPY = {
+  loading: { key: "v4_area_preview_loading", fallback: "Loading the area preview…" },
+  failed: { key: "v4_area_preview_failed", fallback: "The map preview isn't available, so you can't review or save this area. Reload the page to try again." },
+};
+
+export const workflowStatusCopy = (workflow: Workflow, drawOverlayStatus: ChunkStatus): ChunkStatusCopy | undefined => {
+  const copy = workflow === "draw" ? DRAW_OVERLAY_STATUS_COPY
+    : workflow === "areaReview" ? AREA_PREVIEW_STATUS_COPY : undefined;
+  if (!copy) return undefined;
+  if (drawOverlayStatus === "failed") return { failed: copy.failed };
+  if (drawOverlayStatus !== "ready") return { loading: copy.loading };
+  return undefined;
 };

@@ -27,7 +27,7 @@ import {
   SPACE_TAGS,
 } from "./element-tags";
 
-import { LazyChunk, reloadInto, takeResume, type ChunkStatus, type ChunkStatusCopy } from "./lazy-chunk";
+import { LazyChunk, reloadInto, takeResume, type ChunkStatus } from "./lazy-chunk";
 import type { MaticBackend } from "./backend";
 import { isNativeSelectControl } from "./gesture-controller";
 import { RovingFocusController } from "./roving-focus";
@@ -39,30 +39,18 @@ import { translate } from "./localize";
 import type { RendererModuleStatus } from "./renderer-modules";
 
 import { needsDraftConfirmation } from "./draft-navigation";
-import { parentOf, spaceOf, spaceTarget, type Space } from "./spaces";
+import { parentOf, spaceTarget, workflowChunk, type Space } from "./spaces";
 import {
   hasStoppableWork,
   initialWorkspaceState,
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
-import { spacesClosed, statusCopy } from "./shell-presentation";
+import { spacesClosed, statusCopy, workflowStatusCopy } from "./shell-presentation";
 import { renderShell } from "./shell-template";
 import { ShellWorkspaceView } from "./shell-workspace-view";
 import { ShellHomeSurface } from "./shell-home-surface";
 
 type SpaceModule = typeof import("./space-shell");
-
-const DRAW_OVERLAY_STATUS_COPY: ChunkStatusCopy = {
-  loading: { key: "v4_draw_overlay_loading", fallback: "Loading map drawing…" },
-  failed: { key: "v4_draw_overlay_failed", fallback: "Map drawing isn't available, so edits are paused. Reload the page to try again." },
-};
-const AREA_PREVIEW_STATUS_COPY: ChunkStatusCopy = {
-  loading: { key: "v4_area_preview_loading", fallback: "Loading the area preview…" },
-  failed: { key: "v4_area_preview_failed", fallback: "The map preview isn't available, so you can't review or save this area. Reload the page to try again." },
-};
-
-// The open workflow's chunk and element: its space's, or robot settings' from any space.
-const chunkOf = (state: WorkspaceState): Space | "robot" => state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state);
 
 const TOAST_MS: Readonly<Record<NoticeTone, number>> = { info: 6000, success: 4000, warning: 6000, error: 10000 };
 
@@ -213,7 +201,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   readonly #views = (state = this.state): LazyChunk<SpaceModule> =>
-    ({ home: this.#home, plans: this.#plans, activity: this.#activity, robot: this.#robot })[chunkOf(state)];
+    ({ home: this.#home, plans: this.#plans, activity: this.#activity, robot: this.#robot })[workflowChunk(state)];
   // Shared space code (space-shell.ts): the open space's, or any loaded one's, so Home keeps a visited space's lines.
   readonly #shared = (state = this.state): SpaceModule | undefined => this.#views(state).value ?? [this.#home, this.#plans, this.#activity, this.#robot].find((chunk) => chunk.value)?.value;
 
@@ -723,15 +711,6 @@ export class MaticMapShellV4 extends LitElement {
     return statuses.includes("failed") ? "failed" : statuses.every((status) => status === "ready") ? "ready" : "loading";
   }
 
-  #workflowStatusCopy(workflow: Workflow): ChunkStatusCopy | undefined {
-    const copy = workflow === "draw" ? DRAW_OVERLAY_STATUS_COPY
-      : workflow === "areaReview" ? AREA_PREVIEW_STATUS_COPY : undefined;
-    if (!copy) return undefined;
-    if (this.#drawOverlayStatus === "failed") return copy.failed ? { failed: copy.failed } : undefined;
-    if (this.#drawOverlayStatus !== "ready") return copy.loading ? { loading: copy.loading } : undefined;
-    return undefined;
-  }
-
   #discardAndContinue(): void {
     const pending = this.#pendingNavigation;
     this.#pendingNavigation = null;
@@ -928,7 +907,7 @@ export class MaticMapShellV4 extends LitElement {
       const launcher = tools?.shadowRoot?.querySelector<HTMLElement>(`[data-dialog-launcher="${dialog}"]`);
       if (launcher) return launcher;
     }
-    const workflow = this.renderRoot.querySelector<HTMLElement>(SPACE_TAGS[chunkOf(this.state)]);
+    const workflow = this.renderRoot.querySelector<HTMLElement>(SPACE_TAGS[workflowChunk(this.state)]);
     return workflow?.shadowRoot?.querySelector<HTMLElement>(
       `[data-dialog-launcher="${dialog}"]`,
     ) ?? null;
@@ -984,7 +963,7 @@ export class MaticMapShellV4 extends LitElement {
       home: this.#home, plans: this.#plans, shared: (state) => this.#shared(state),
       intent: this.#intent, action: (action) => this.#action(action), leave: (intent, launcher) => this.#leave(intent, launcher),
       entry: (state) => this.#homeSurface.entry(state), tools: (workflow) => this.#tools(workflow),
-      workflowStatusCopy: (workflow) => this.#workflowStatusCopy(workflow), retry: this.#retry,
+      workflowStatusCopy: (workflow) => workflowStatusCopy(workflow, this.#drawOverlayStatus), retry: this.#retry,
       dispatchAction: this.#dispatchAction, closeNotice: this.#closeNotice,
       spaceIntent: (event) => this.#spaceIntent(event), backend: this.backend, renderRoot: this.renderRoot as ShadowRoot,
     });
@@ -1003,7 +982,7 @@ export class MaticMapShellV4 extends LitElement {
       closeToast: this.#closeToast, holdToast: this.#holdToast, releaseToast: this.#releaseToast, cancelTopLayer: this.#cancelTopLayer,
       dialogClosed: this.#dialogClosed, keepDraft: this.#keepDraft, dismissDialog: this.#dismissDialog, confirmDialog: (presentation) => this.#confirmDialog(presentation),
       dialogSaveSettled: this.#dialogSaveSettled, onDialogSave: (token) => { this.#dialogSave = token; },
-      tools: (workflow) => this.#tools(workflow), workflowStatusCopy: (workflow) => this.#workflowStatusCopy(workflow),
+      tools: (workflow) => this.#tools(workflow), workflowStatusCopy: (workflow) => workflowStatusCopy(workflow, this.#drawOverlayStatus),
       requestUpdate: () => this.requestUpdate(),
     });
   }

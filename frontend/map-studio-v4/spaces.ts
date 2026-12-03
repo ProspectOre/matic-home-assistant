@@ -84,3 +84,7 @@ export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): Work
     workflow === "robot" || held[SPACE[workflow]] === workflow ? held : { ...held, [SPACE[workflow]]: workflow }, state.places);
   return places === state.places ? state : { ...state, places };
 };
+
+// Robot settings has its own chunk regardless of the space that opens it.
+export const workflowChunk = (state: WorkspaceState): Space | "robot" =>
+  state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state);

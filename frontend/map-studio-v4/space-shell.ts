@@ -2,7 +2,7 @@ import { html, unsafeStatic } from "lit/static-html.js";
 import type { NoButtonAction, PrimaryAction, WorkspaceState } from "./contracts";
 import { SPACE_TAGS } from "./element-tags";
 import type { ShellWorkspaceViewHost } from "./shell-workspace-view";
-import { spaceOf } from "./spaces";
+import { workflowChunk } from "./spaces";
 import { canEditCoordinates, canStartMotion, heldReasonKey } from "./state";
 
 // What every space's chunk hands the shell (shell.ts #views): the open
@@ -16,7 +16,7 @@ export { formControls } from "./form-controls";
 export { listStyles } from "./list-styles";
 
 export const renderWorkflow = (host: ShellWorkspaceViewHost, state: WorkspaceState, narrow: boolean) => {
-  const tag = unsafeStatic(SPACE_TAGS[state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state)]);
+  const tag = unsafeStatic(SPACE_TAGS[workflowChunk(state)]);
   return html`<${tag}
     .state=${state}
     .backend=${host.backend}
