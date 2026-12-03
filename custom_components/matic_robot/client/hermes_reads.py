@@ -20,6 +20,7 @@ from .cleaning_session import (
     decode_cleaning_session_records,
     native_history_collection_revision,
 )
+from .commands import QueueChangeError
 from .coverage_receipts import native_session_hash
 from .endpoints import HERMES_ENDPOINT_MAP, HermesEndpointKind
 from .exceptions import (
@@ -277,7 +278,7 @@ class HermesReads(HermesCollections):
             snapshot = decode_queue_snapshot(
                 payload, current_region_id=current_rooms[0]
             )
-        except DecodeError:
+        except DecodeError, QueueChangeError:
             return None
         if await self.async_get_cleaning_session_identity() != identity:
             return None
