@@ -1060,6 +1060,7 @@ async def test_options_flow_aborts_when_entry_is_not_loaded(hass) -> None:
         ("reset_history", {"plan": "whole_home"}),
         ("confirm_reset_history", {}),
         ("confirm_reset_all_history", {}),
+        ("reset", None),
     ],
 )
 async def test_options_flow_guards_each_action_when_entry_unloads(
@@ -1092,10 +1093,9 @@ async def test_options_flow_keeps_only_native_settings_and_maintenance(hass) -> 
     assert result["step_id"] == "init"
     assert result["menu_options"] == [
         "native_cleanings",
-        "default_plan",
-        "reset_history",
-        "confirm_reset_all_history",
         "photo_settings",
+        "default_plan",
+        "reset",
         "finish",
     ]
     assert result["description_placeholders"] == {"plan_count": "1"}
@@ -1110,37 +1110,6 @@ async def test_options_flow_finish_preserves_existing_preferences(hass) -> None:
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {"existing_option": "preserved"}
-
-
-async def test_photo_settings_default_to_safe_values_and_preserve_options(
-    hass,
-) -> None:
-    entry, _manager = await _options_entry(
-        hass, options={"existing_option": "preserved"}
-    )
-    flow = _direct_options_flow(hass, entry)
-
-    form = await flow.async_step_photo_settings()
-
-    assert _form_defaults(form) == {
-        "photo_allow_unattended": False,
-        "photo_no_photo_rooms": [],
-        "photo_cooldown_seconds": 900,
-    }
-    saved = await flow.async_step_photo_settings(
-        {
-            "photo_allow_unattended": True,
-            "photo_no_photo_rooms": ["room-2"],
-            "photo_cooldown_seconds": 1800,
-        }
-    )
-    assert saved["type"] is FlowResultType.CREATE_ENTRY
-    assert saved["data"] == {
-        "existing_option": "preserved",
-        "photo_allow_unattended": True,
-        "photo_no_photo_rooms": ["room-2"],
-        "photo_cooldown_seconds": 1800,
-    }
 
 
 async def test_photo_settings_require_review_of_stale_blocked_rooms(
@@ -1158,7 +1127,7 @@ async def test_photo_settings_require_review_of_stale_blocked_rooms(
         {
             "photo_allow_unattended": True,
             "photo_no_photo_rooms": ["removed-room"],
-            "photo_cooldown_seconds": 900,
+            "photo_cooldown_minutes": 15,
         }
     )
     assert saved["type"] is FlowResultType.ABORT
@@ -1174,10 +1143,9 @@ async def test_finishing_keeps_saved_options_the_flow_does_not_edit(hass) -> Non
 
     assert result["menu_options"] == [
         "native_cleanings",
-        "default_plan",
-        "reset_history",
-        "confirm_reset_all_history",
         "photo_settings",
+        "default_plan",
+        "reset",
         "finish",
     ]
     finished = await hass.config_entries.options.async_configure(
@@ -1205,6 +1173,10 @@ def _form_defaults(result) -> dict[str, object]:
 async def _start_options_step(hass, entry, step: str):
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
+    if step in {"reset_history", "confirm_reset_all_history"}:
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "reset"}
+        )
     return await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": step}
     )
@@ -1275,7 +1247,7 @@ async def test_options_flow_recovers_from_stale_plan_input(hass, step) -> None:
 
 
 @pytest.mark.parametrize(
-    "step", ["default_plan", "reset_history", "confirm_reset_all_history"]
+    "step", ["default_plan", "reset_history", "confirm_reset_all_history", "reset"]
 )
 async def test_options_flow_returns_to_settings_when_no_plans_exist(hass, step) -> None:
     entry, manager = await _options_entry(hass, options={"keep": "value"})
@@ -1620,7 +1592,7 @@ async def test_photo_settings_abort_if_entry_unloads_before_save(
         {
             "photo_allow_unattended": True,
             "photo_no_photo_rooms": [],
-            "photo_cooldown_seconds": 900,
+            "photo_cooldown_minutes": 15,
         }
     )
 

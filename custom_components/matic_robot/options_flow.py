@@ -59,17 +59,28 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
         """Direct plan and Area editing to the sole map workspace."""
         if not self._is_loaded():
             return self._entry_unavailable()
-        options: list[str] = ["native_cleanings"]
+        options: list[str] = ["native_cleanings", "photo_settings"]
         plans = self._manager.catalog.plans(self._serial_number)
         if plans:
-            options.extend(
-                ("default_plan", "reset_history", "confirm_reset_all_history")
-            )
-        options.extend(("photo_settings", "finish"))
+            options.extend(("default_plan", "reset"))
+        options.append("finish")
         return self.async_show_menu(
             step_id="init",
             menu_options=options,
             description_placeholders={"plan_count": str(len(plans))},
+        )
+
+    async def async_step_reset(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Group destructive history actions behind their own menu."""
+        if not self._is_loaded():
+            return self._entry_unavailable()
+        if not self._manager.catalog.plans(self._serial_number):
+            return await self.async_step_init()
+        return self.async_show_menu(
+            step_id="reset",
+            menu_options=("reset_history", "confirm_reset_all_history"),
         )
 
     async def async_step_native_cleanings(
@@ -131,8 +142,8 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
                 user_input.get(CONF_PHOTO_ALLOW_UNATTENDED, False)
             )
             options[CONF_PHOTO_NO_PHOTO_ROOMS] = blocked
-            options[CONF_PHOTO_COOLDOWN_SECONDS] = int(
-                user_input.get(CONF_PHOTO_COOLDOWN_SECONDS, 900)
+            options[CONF_PHOTO_COOLDOWN_SECONDS] = round(
+                float(user_input.get("photo_cooldown_minutes", 15)) * 60
             )
             if not self._is_loaded():
                 return self._entry_unavailable()
@@ -167,15 +178,17 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
                         )
                     ),
                     probatio.Required(
-                        CONF_PHOTO_COOLDOWN_SECONDS,
-                        default=int(options.get(CONF_PHOTO_COOLDOWN_SECONDS, 900)),
+                        "photo_cooldown_minutes",
+                        default=(
+                            int(options.get(CONF_PHOTO_COOLDOWN_SECONDS, 900)) / 60
+                        ),
                     ): selector.NumberSelector(
                         selector.NumberSelectorConfig(
                             min=0,
-                            max=86400,
-                            step=60,
+                            max=1440,
+                            step=1 / 60,
                             mode=selector.NumberSelectorMode.SLIDER,
-                            unit_of_measurement="s",
+                            unit_of_measurement="min",
                         )
                     ),
                 }

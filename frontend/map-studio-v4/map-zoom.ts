@@ -8,7 +8,7 @@ import { canShowLiveMap } from "./state";
 type Host = ReactiveControllerHost & HTMLElement & { readonly renderRoot: ParentNode };
 type Translate = (key: string, fallback: string) => string;
 
-/** Loaded with Map options; camera-only controls never dispatch robot commands. */
+/** Loaded with Robot settings; camera-only controls never dispatch robot commands. */
 export class MapZoom implements ReactiveController {
   open = false;
   #value = "100";
@@ -24,7 +24,11 @@ export class MapZoom implements ReactiveController {
     });
   });
 
-  constructor(private readonly host: Host, private readonly menu: MenuController) {
+  constructor(
+    private readonly host: Host,
+    private readonly menu: MenuController,
+    private readonly getCanvas?: () => MaticMapCanvasV4 | null,
+  ) {
     host.addController(this);
   }
 
@@ -49,7 +53,7 @@ export class MapZoom implements ReactiveController {
   }
 
   #canvas(): MaticMapCanvasV4 | null {
-    return this.host.renderRoot.querySelector<MaticMapCanvasV4>(".map-canvas");
+    return this.getCanvas?.() ?? this.host.renderRoot.querySelector<MaticMapCanvasV4>(".map-canvas");
   }
 
   available(): boolean {
@@ -93,7 +97,7 @@ export class MapZoom implements ReactiveController {
         .map-zoom input { box-sizing: border-box; min-block-size: 44px; }
         .map-zoom button { min-block-size: 44px; }
       </style>
-      <form id="map-options" class="map-zoom ms-field overflow-menu ms-surface ms-surface--overlay" role="dialog" aria-label=${t("v4_map_zoom", "Map zoom")}
+      <form id="map-details" class="map-zoom ms-field overflow-menu ms-surface ms-surface--overlay" role="dialog" aria-label=${t("v4_map_zoom", "Map zoom")}
         @submit=${(event: SubmitEvent) => { event.preventDefault(); this.#apply(Number(this.#value)); }}>
         <p>${t("v4_map_zoom_current", "Current zoom")}: <output aria-label=${t("v4_map_zoom_current", "Current zoom")}>${percent}%</output></p>
         <label for="map-zoom-value">${t("v4_map_zoom_percent", "Map zoom percent")}</label>

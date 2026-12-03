@@ -17,7 +17,7 @@ from homeassistant.core import (
 )
 
 from . import service_context as context
-from .client import FloorPlan
+from .client import CleaningMode, CoverageSetting, FloorPlan
 from .const import (
     DOMAIN,
 )
@@ -311,6 +311,12 @@ def _resolve_sequence(
             return_to_base=bool(data["return_to_base"]),
             use_room_schedule=bool(data.get("use_room_schedule", False)),
             override_room_schedule=bool(data.get("override_room_schedule", False)),
+            default_cleaning_mode=CleaningMode(
+                getattr(entry.runtime_data, "cleaning_mode", CleaningMode.BOTH)
+            ),
+            default_coverage_setting=CoverageSetting(
+                getattr(entry.runtime_data, "coverage_setting", CoverageSetting.OPTIMAL)
+            ),
             room_resolver=resolve_room_id,
         )
     except ValueError as err:

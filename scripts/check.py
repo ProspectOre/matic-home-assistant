@@ -83,6 +83,7 @@ HOOKS = frozenset(
         "async_get_tools",
         "async_get_triggers",
         "async_remove_entry",
+        "async_step_advanced_options",
         "async_setup",
         "async_setup_entry",
         "async_unload_entry",

@@ -633,7 +633,7 @@ def test_entry_schemas_keep_room_and_area_exclusive() -> None:
         }
     )
     assert parsed["rooms"][1] == {"area": "Rug"}
-    assert parsed["rooms"][0]["cleaning_mode"] == "vacuum_and_mop"
+    assert parsed["rooms"][0] == {"room": "Kitchen"}
     for invalid in (
         {"room": "Kitchen", "area": "Rug"},
         {"area": "Rug", "cadence": {"mop_every_n": 2}},

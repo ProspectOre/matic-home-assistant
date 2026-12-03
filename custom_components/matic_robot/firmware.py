@@ -259,6 +259,8 @@ class FirmwareTracker:
                     "previous": str(report.get("previous_version") or "unknown"),
                     "current": str(report.get("firmware_version")),
                     "count": str(report["failed_endpoints"]),
+                    "reachable": str(report.get("reachable_endpoints", 0)),
+                    "total": str(report.get("endpoint_count", 0)),
                 },
             )
         else:

@@ -106,7 +106,7 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
   }
 
   const rooms = panel.getByRole("list", { name: "Rooms", exact: true });
-  const schedule = rooms.getByRole("group", { name: "Smart cleaning for Kitchen" });
+  const schedule = rooms.getByRole("group", { name: "Room schedule for Kitchen" });
   // A saved plan opens in Run, and Save returns there; its
   // schedules change in Edit, inside the room's settings.
   const openSchedule = async () => {
@@ -187,7 +187,7 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
   await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   await rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-  const reopenedSchedule = rooms.getByRole("group", { name: "Smart cleaning for Kitchen" });
+  const reopenedSchedule = rooms.getByRole("group", { name: "Room schedule for Kitchen" });
   await expect(reopenedSchedule.getByRole("radio", { name: shared, exact: true, includeHidden: true })).toBeChecked();
   await expect(reopenedSchedule.getByRole("spinbutton", { name: "Mop every 7 cleans" })).toHaveValue("7");
   await expect(reopenedSchedule.getByRole("spinbutton", { name: "Heavy duty vacuum every 5 cleans" })).toHaveValue("5");
@@ -276,7 +276,7 @@ test("mop-only legacy vacuum rules stay visible and can leave shared participati
   await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   const rooms = panel.getByRole("list", { name: "Rooms", exact: true });
   await rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-  const schedule = rooms.getByRole("group", { name: "Smart cleaning for Kitchen" });
+  const schedule = rooms.getByRole("group", { name: "Room schedule for Kitchen" });
   const rotation = schedule.getByRole("spinbutton", { name: /vacuum/ });
   await expect(rotation).toHaveValue("3");
   await expect(rotation).toHaveAttribute("aria-disabled", "true");
@@ -324,7 +324,7 @@ const openSharedDeleteDialog = async (page, panel) => {
   const rooms = panel.getByRole("list", { name: "Rooms", exact: true });
   const settings = rooms.getByRole("button", { name: "Settings for Kitchen", exact: true });
   if ((await settings.getAttribute("aria-expanded")) !== "true") await settings.click();
-  const schedule = rooms.getByRole("group", { name: "Smart cleaning for Kitchen" });
+  const schedule = rooms.getByRole("group", { name: "Room schedule for Kitchen" });
   const more = schedule.getByRole("button", { name: "More for Kitchen", exact: true });
   await more.click();
   await panel.getByRole("menuitem", { name: "Delete shared schedule", exact: true }).click();
@@ -468,7 +468,7 @@ test("a private-only room has no shared schedule delete action @safety", async (
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
   await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-  const schedule = panel.getByRole("group", { name: "Smart cleaning for Kitchen" });
+  const schedule = panel.getByRole("group", { name: "Room schedule for Kitchen" });
   await schedule.getByRole("button", { name: "More for Kitchen", exact: true }).click();
   await expect(panel.getByRole("menuitem", { name: "Delete shared schedule", exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);

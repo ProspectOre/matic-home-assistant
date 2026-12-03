@@ -92,6 +92,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   view: "three",
   appearance: "photo",
   labelsVisible: true,
+  zonesVisible: true,
   wifiSignal: null,
   floorTypes: null,
   followMode: "off",
@@ -407,9 +408,13 @@ const reduceIntent = (
     case "set-narrow-hint":
       return { ...state, narrowHint: intent.value };
     case "set-view":
-      return forcesTop(state) ? state : { ...state, view: intent.view };
+      return state.homePresentation
+        ? { ...state, view: intent.view, homePresentation: { ...state.homePresentation, view: intent.view } }
+        : { ...state, view: intent.view };
     case "set-appearance":
-      return { ...state, appearance: intent.appearance };
+      return state.homePresentation
+        ? { ...state, homePresentation: { ...state.homePresentation, appearance: intent.appearance } }
+        : { ...state, appearance: intent.appearance };
     case "set-quality":
       return { ...state, quality: intent.quality };
     case "set-camera": {
@@ -433,6 +438,8 @@ const reduceIntent = (
     }
     case "toggle-labels":
       return { ...state, labelsVisible: !state.labelsVisible };
+    case "toggle-zones":
+      return { ...state, zonesVisible: !state.zonesVisible };
     case "toggle-wifi-signal":
       return { ...state, wifiSignal: state.wifiSignal ? null : { status: "loading", surveying: false, cells: [], rooms: [] } };
     case "set-follow-mode":

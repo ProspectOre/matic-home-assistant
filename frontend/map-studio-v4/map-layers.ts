@@ -1,11 +1,9 @@
-import { mdiMapMarkerPath, mdiRug, mdiWifi } from "@mdi/js";
 import { html, nothing, type TemplateResult } from "lit";
 import type { SceneModel } from "./backend-contracts";
-import type { NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { icon } from "./icons";
+import type { NoticePlaceholders, WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
 import { CARPET, VENT } from "./overlay-shapes";
-import { trailVisible } from "./renderer-overlays";
+import { trailVisible, visibleZones } from "./renderer-overlays";
 import { TRAIL_COLOURS } from "./trail-colours";
 import { backingLinks } from "./trail-path";
 import { wifiLegend } from "./wifi-legend";
@@ -22,25 +20,6 @@ interface MapKeyContext extends MapLayersContext {
   readonly marked: boolean;
 }
 
-/**
- * The live map's switchable layers as one-tap toggles beside Fit map. Each
- * sends the intent its Map options row sends, so both stay in step and the
- * choice is saved for the robot (layer-choices.ts).
- */
-export const layerToggles = ({ state, t, intent }: MapLayersContext & { readonly intent: (intent: WorkspaceIntent) => void }) => {
-  if (state.dataMode !== "live" || state.selection.floorId !== "current") return nothing;
-  const entry = state.resources.entry;
-  const trail = state.trail?.id === "live";
-  const toggle = (layer: string, path: string, label: string, on: boolean, next: WorkspaceIntent) => html`
-    <button class="ms-btn ms-btn--icon" type="button" data-quick-layer=${layer} aria-pressed=${String(on)}
-      aria-label=${label} title=${label} @click=${() => intent(next)}>${icon(path)}</button>`;
-  return html`
-    ${toggle("trail", mdiMapMarkerPath, t("v4_robot_trail", "Robot trail"), trail, { type: "show-trail", trail: trail ? null : "live" })}
-    ${entry?.wifiHeatmapUrl ? toggle("wifi", mdiWifi, t("v4_wifi_signal", "Wi-Fi signal"), Boolean(state.wifiSignal), { type: "toggle-wifi-signal" }) : nothing}
-    ${entry?.floorTypesUrl ? toggle("floor-types", mdiRug, t("v4_floor_types", "Carpet and vents"), Boolean(state.floorTypes), { type: "toggle-floor-types" }) : nothing}
-  `;
-};
-
 const rgb = (colour: readonly number[], alpha = 1): string => `rgb(${colour.join(" ")} / ${alpha})`;
 const trailSwatch = `--trail-colours:${TRAIL_COLOURS.map((colour) => rgb(colour)).join(",")}`;
 
@@ -48,13 +27,14 @@ const trailSwatch = `--trail-colours:${TRAIL_COLOURS.map((colour) => rgb(colour)
 const mapKey = ({ state, t, marked }: MapKeyContext) => {
   if (state.dataMode !== "live" || state.selection.floorId !== "current") return nothing;
   const floorTypes = !state.floor.readOnly && state.floorTypes?.status === "ready" ? state.floorTypes : null;
-  const zones = state.resources.areas.value?.zones ?? [];
+  const zones = visibleZones(state);
   const trail = trailVisible(state) ? state.trail : null;
   const rows = [
     floorTypes?.carpet.length ? ["carpet", `background:${rgb(CARPET, .35)};border:1.25px solid ${rgb(CARPET)}`, t("v4_key_carpet", "Carpet")] : null,
     floorTypes?.vent.length ? ["vent", `background:${rgb(VENT, .35)};border:1.25px solid ${rgb(VENT)}`, t("v4_key_vent", "Floor vent")] : null,
-    zones.some(({ kind }) => kind === "no_go") ? ["no-go", "", t("v4_key_no_go", "No-go zone")] : null,
-    zones.some(({ kind }) => kind !== "no_go") ? ["zone", "", t("v4_key_robot_zone", "Robot zone, purpose unknown")] : null,
+    zones?.some(({ kind }) => kind === "no_go") ? ["no-go", "", t("v4_key_no_go", "No-go zone")] : null,
+    zones?.some(({ kind }) => kind !== "no_go") ? ["zone", "", t("v4_key_robot_zone", "Zone set in the Matic app")] : null,
+    state.labelsVisible ? ["labels", "", t("v4_room_names", "Room names")] : null,
     trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Robot trail, earlier to later")] : null,
     trail ? ["direction", "", t("v4_key_direction", "Direction of travel")] : null,
     trail && backingLinks(trail) ? ["backing", "", t("v4_key_backing", "Backing up")] : null,

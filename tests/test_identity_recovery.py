@@ -445,7 +445,8 @@ async def test_recovery_needs_a_local_adapter_before_pairing(
 
     result = await flow.async_step_recover_identity(NEW_ADDRESS)
 
-    assert result["errors"] == {"base": "bluetooth_unavailable"}
+    assert result["type"] is FlowResultType.MENU
+    assert result["menu_options"] == ["advanced_options"]
     assert "help_url" in result["description_placeholders"]
     assert flow._pairing_task is None
     _assert_nothing_written(hass, robot)
@@ -614,7 +615,7 @@ async def test_final_check_reports_an_unreachable_robot(hass, robot) -> None:
         {"passkey_answered": False},
     ],
 )
-async def test_unconfirmed_bluetooth_pairing_aborts_without_writing(
+async def test_unconfirmed_bluetooth_pairing_offers_retry_without_writing(
     hass, robot, missing
 ) -> None:
     robot.grant_facts.update(missing)
@@ -622,8 +623,9 @@ async def test_unconfirmed_bluetooth_pairing_aborts_without_writing(
 
     result = await _recover(flow)
 
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "pairing_not_confirmed"
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "recover_identity_retry"
+    assert result["errors"] == {"base": "pairing_not_confirmed"}
     # The new credential never reaches the robot's endpoint.
     assert robot.clients == []
     _assert_nothing_written(hass, robot)
@@ -710,10 +712,12 @@ def _no_local_adapter(monkeypatch) -> None:
 
 async def _choose_import(flow: MaticRobotConfigFlow, address=NEW_ADDRESS):
     form = await flow.async_step_recover_identity()
-    assert flow_module.CONF_IMPORT_CREDENTIAL in form["data_schema"].schema
-    return await flow.async_step_recover_identity(
-        {**address, flow_module.CONF_IMPORT_CREDENTIAL: True}
-    )
+    assert flow_module.CONF_IMPORT_CREDENTIAL not in form["data_schema"].schema
+    menu = await flow.async_step_recover_identity(address)
+    if menu["type"] is FlowResultType.FORM:
+        return menu
+    assert menu["type"] is FlowResultType.MENU
+    return await flow.async_step_advanced_options()
 
 
 async def test_recovery_without_an_adapter_re_pins_with_an_imported_pairing(
@@ -817,8 +821,7 @@ async def test_recovery_import_refused_by_the_robot_keeps_the_paste_field(
 async def test_recovery_import_robot_failures_return_to_the_address(
     hass, robot, monkeypatch, second_fetch, client, expected
 ) -> None:
-    """Failures about the robot at this address reopen the recovery form,
-    which still offers the import; nothing is written."""
+    """Robot failures return to address review before Advanced options."""
     _no_local_adapter(monkeypatch)
     if isinstance(second_fetch, Exception):
         robot.fetch.side_effect = [robot.certificate, second_fetch]
@@ -835,7 +838,7 @@ async def test_recovery_import_robot_failures_return_to_the_address(
 
     assert result["step_id"] == "recover_identity"
     assert result["errors"] == {"base": expected}
-    assert flow_module.CONF_IMPORT_CREDENTIAL in result["data_schema"].schema
+    assert flow_module.CONF_IMPORT_CREDENTIAL not in result["data_schema"].schema
     assert flow._import_mode is None
     _assert_nothing_written(hass, robot)
 
@@ -867,4 +870,5 @@ def test_identity_repair_mentions_the_import_for_hosts_without_an_adapter() -> N
     )
     init = strings["issues"]["robot_identity_changed"]["fix_flow"]["step"]["init"]
     assert "over Bluetooth" not in init["title"]
-    assert "paste a pairing made on another device" in init["description"]
+    assert "choose Advanced options" in init["description"]
+    assert "import a pairing made on another device" in init["description"]

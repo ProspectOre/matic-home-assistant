@@ -192,6 +192,7 @@ export class MaticRoomsViewV4 extends LitElement {
       && (node.getAttribute("role") === "menu" || node.getAttribute("role") === "dialog" || node.getAttribute("aria-expanded") === "true");
     if (path.some(topLayer)) return;
     event.preventDefault();
+    event.stopImmediatePropagation();
     this.#close();
   };
 

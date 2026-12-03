@@ -441,6 +441,10 @@ def _sizes(body: bytes) -> bytes:
 PLANS: dict[str, Any] = {
     "entry_id": "entry",
     "floor_token": "0257454c143d32c280e26b81ca19b74a3be172ac2d3c0e5e50f8d43060349e46",
+    "cleaning_defaults": {
+        "cleaning_mode": "mop",
+        "coverage_setting": "heavy_duty",
+    },
     "rooms": [
         {
             "room_id": "room-1",

@@ -11,7 +11,7 @@
 | **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
 | **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
 
-Robot settings sit behind the robot's name in the top bar: robot-wide
+The top bar shows **Settings** above the selected robot’s name. That button opens robot-wide
 cleaning settings, map storage, photo privacy, Wi-Fi survey, map details and
 setup links. They are settings, not places to visit.
 
