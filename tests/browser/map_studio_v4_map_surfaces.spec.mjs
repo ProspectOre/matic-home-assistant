@@ -208,21 +208,31 @@ test.describe("help", () => {
     expect(workflowRequests).toHaveLength(0);
   });
 
-  test("the rail shows ? whenever a map shows and nothing is locating", async ({ page }) => {
-    for (const scenario of ["ready", "rooms", "draw", "history"]) {
-      const gallery = await loadGallery(page, { scenario });
-      await expect(viewButton(gallery), scenario).toBeVisible();
-    }
-    for (const scenario of ["transition", "empty", "access"]) {
-      const gallery = await loadGallery(page, { scenario });
-      await expect(viewButton(gallery), scenario).toHaveCount(0);
-    }
-    const review = await loadGallery(page, { scenario: "area-review-new" });
+  const loadPreloadedRail = async (page, scenario) => {
+    await page.goto(`/map-studio-v4-stage-frame#steps=${scenario}`);
+    await expect(page.locator("html[data-stage-ready]")).toBeAttached();
+    return page.locator(GALLERY_TAG);
+  };
+  for (const [scenario, visible] of [
+    ["ready", true], ["rooms", true], ["draw", true], ["history", true],
+    ["transition", false], ["empty", false], ["access", false],
+  ]) {
+    test(`map rail View is ${visible ? "visible" : "absent"} in ${scenario}`, async ({ page }) => {
+      const gallery = await loadPreloadedRail(page, scenario);
+      if (visible) await expect(viewButton(gallery)).toBeVisible();
+      else await expect(viewButton(gallery)).toHaveCount(0);
+    });
+  }
+
+  test("area review keeps the map rail help control", async ({ page }) => {
+    const review = await loadPreloadedRail(page, "area-review-new");
     await expect(viewButton(review), "area review").toHaveCount(0);
     await expect(canvasOf(review).getByRole("button", { name: "Layers", exact: true })).toHaveCount(0);
     await expect(canvasOf(review).getByRole("button", { name: "Map controls", exact: true })).toBeVisible();
+  });
 
-    const retained = await loadGallery(page, { scenario: "ready" });
+  test("the retained map rail stays usable while locating", async ({ page }) => {
+    const retained = await loadPreloadedRail(page, "ready");
     const state = await snapshot(page);
     await patchState(retained, {
       coherence: "verifying",
