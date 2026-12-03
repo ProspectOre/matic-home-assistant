@@ -33,6 +33,11 @@ $result = [ordered]@{
     highContrastRestoredSchemePresent = $false
     highContrastOriginalSchemeSha256 = $null
     highContrastRestoredSchemeSha256 = $null
+    highContrastApiSchemeMatches = $false
+    highContrastProfileRestored = $false
+    highContrastProfileSchemePresent = $false
+    highContrastProfileSchemeKind = $null
+    highContrastProfileSchemeSha256 = $null
     browserDiagnostics = @()
     browserPhaseObservations = @()
     nvdaProbeCounts = $null
@@ -116,7 +121,64 @@ function Set-HighContrastState([uint32]$Flags, [AllowNull()]$Scheme) {
     }
 }
 
+function Get-HighContrastProfileValue {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Control Panel\Accessibility\HighContrast', $false)
+    if (-not $key) { return [pscustomobject]@{ KeyPresent = $false; Present = $false; Kind = $null; Value = $null } }
+    try {
+        $names = @($key.GetValueNames())
+        if ($names -cnotcontains 'High Contrast Scheme') {
+            return [pscustomobject]@{ KeyPresent = $true; Present = $false; Kind = $null; Value = $null }
+        }
+        return [pscustomobject]@{
+            KeyPresent = $true
+            Present = $true
+            Kind = [string]$key.GetValueKind('High Contrast Scheme')
+            Value = $key.GetValue('High Contrast Scheme', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        }
+    } finally { $key.Dispose() }
+}
+
+function Restore-HighContrastProfileValue($Snapshot) {
+    $path = 'Control Panel\Accessibility\HighContrast'
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path, $true)
+    if (-not $key -and $Snapshot.KeyPresent) { $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($path, $true) }
+    if ($key) {
+        try {
+            if ($Snapshot.Present) {
+                $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$Snapshot.Kind)
+                $key.SetValue('High Contrast Scheme', $Snapshot.Value, $kind)
+            } else {
+                $key.DeleteValue('High Contrast Scheme', $false)
+            }
+        } finally { $key.Dispose() }
+    }
+    if (-not $Snapshot.KeyPresent) {
+        $createdKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path, $false)
+        if ($createdKey) {
+            try {
+                if ($createdKey.ValueCount -ne 0 -or $createdKey.SubKeyCount -ne 0) {
+                    throw 'High Contrast profile key gained unexpected values and cannot be removed safely.'
+                }
+            } finally { $createdKey.Dispose() }
+            [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey($path, $false)
+        }
+    }
+    $restored = Get-HighContrastProfileValue
+    $same = ($restored.KeyPresent -eq $Snapshot.KeyPresent) -and ($restored.Present -eq $Snapshot.Present)
+    if ($same -and $Snapshot.Present) {
+        $same = ($restored.Kind -eq $Snapshot.Kind) -and [string]::Equals([string]$restored.Value, [string]$Snapshot.Value, [System.StringComparison]::Ordinal)
+    }
+    return [pscustomobject]@{ Restored = $same; State = $restored }
+}
+
+function Get-PrivateValueHash($Value) {
+    if ($null -eq $Value) { return $null }
+    $bytes = [Text.Encoding]::Unicode.GetBytes([string]$Value)
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+}
+
 $originalHighContrastState = Get-HighContrastState
+$originalHighContrastProfileScheme = Get-HighContrastProfileValue
 $originalHighContrast = (($originalHighContrastState.Flags -band 0x00000001) -ne 0)
 try {
     $result.candidateSha = (& git rev-parse HEAD).Trim()
@@ -276,13 +338,19 @@ finally {
     }
     try {
         Set-HighContrastState $originalHighContrastState.Flags $null
+        $profileRestore = Restore-HighContrastProfileValue $originalHighContrastProfileScheme
         $restoredHighContrastState = Get-HighContrastState
         $result.highContrastFlagsRestored = ($restoredHighContrastState.Flags -eq $originalHighContrastState.Flags)
-        $result.highContrastSchemeRestored = [string]::Equals(
+        $result.highContrastApiSchemeMatches = [string]::Equals(
             $restoredHighContrastState.Scheme,
             $originalHighContrastState.Scheme,
             [System.StringComparison]::Ordinal
         )
+        $result.highContrastProfileRestored = [bool]$profileRestore.Restored
+        $result.highContrastSchemeRestored = $result.highContrastProfileRestored
+        $result.highContrastProfileSchemePresent = [bool]$profileRestore.State.Present
+        $result.highContrastProfileSchemeKind = $profileRestore.State.Kind
+        $result.highContrastProfileSchemeSha256 = Get-PrivateValueHash $profileRestore.State.Value
         $result.highContrastOriginalSchemePresent = ($null -ne $originalHighContrastState.Scheme)
         $result.highContrastRestoredSchemePresent = ($null -ne $restoredHighContrastState.Scheme)
         if ($null -ne $originalHighContrastState.Scheme) {
@@ -297,7 +365,7 @@ finally {
         }
         $result.highContrastRestored = $result.highContrastFlagsRestored -and $result.highContrastSchemeRestored
         if (-not $result.highContrastRestored) {
-            Add-CleanupFailure "High Contrast restoration mismatch (flagsRestored=$($result.highContrastFlagsRestored), schemeRestored=$($result.highContrastSchemeRestored))."
+            Add-CleanupFailure "High Contrast restoration mismatch (flagsRestored=$($result.highContrastFlagsRestored), profileSchemeRestored=$($result.highContrastProfileRestored), apiSchemeMatches=$($result.highContrastApiSchemeMatches))."
         }
     } catch {
         $result.highContrastRestored = $false
