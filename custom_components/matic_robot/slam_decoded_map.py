@@ -7,11 +7,11 @@ import hashlib
 import weakref
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
 
 from .client import (
+    FloorPlan,
     HermesCollectionEntry,
     SlamStructureTile,
     SlamTile,
@@ -19,8 +19,21 @@ from .client import (
     decode_slam_tile,
 )
 
-if TYPE_CHECKING:
-    from .slam_map_store import SlamMapIdentity
+
+@dataclass(frozen=True, slots=True)
+class SlamMapIdentity:
+    """Private identity of the map mission currently safe to render."""
+
+    mission_token: str
+    mission_id: int | None
+
+    def matches_floor_plan(self, floor_plan: FloorPlan | None) -> bool:
+        """Return whether a floor plan is proven to describe this map."""
+        return (
+            self.mission_id is not None
+            and floor_plan is not None
+            and floor_plan.mission_id == self.mission_id
+        )
 
 
 def page_digest(tile: SlamTile | SlamStructureTile) -> bytes:
@@ -55,9 +68,7 @@ def decode_structure_page(
 class PageDigests:
     """Content digests of one map's pages, by layer and tile key.
 
-    Keyed by tile key rather than by page, so a replaced or evicted page is
-    freed with its layer entry. Each page write also writes its digest, and a
-    digest is read only while its key holds a page, so a stale one is never read.
+    Each retained entry has a digest at the same key. Eviction removes both.
     """
 
     __slots__ = ("_layers",)

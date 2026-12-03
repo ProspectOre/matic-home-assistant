@@ -21,8 +21,8 @@ from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.migrations import UPGRADE_ISSUE_ID
 from custom_components.matic_robot.plan_storage import STORAGE_KEY
 
-from .conftest import entry_data
 from .hermes_sim import RunningSimulator
+from .sim_config_entry import entry_data
 
 ENTRY_ID = "matic-minimum-upgrade"
 

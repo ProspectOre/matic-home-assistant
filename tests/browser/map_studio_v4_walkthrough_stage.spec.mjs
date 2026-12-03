@@ -76,6 +76,25 @@ for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
   });
 }
 
+test("the Wi-Fi walkthrough can hide and restore its surveyed readings", async ({ page }) => {
+  await openFrame(page, "steps=wifi-survey");
+  expect((await snapshot(page)).wifiSignal.rooms.map(({ name }) => name)).toEqual(["Kitchen"]);
+  const legend = page.locator(".wifi-legend");
+  await expect(legend).toBeVisible();
+  const summaries = legend.locator("details").first();
+  await summaries.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(summaries).toHaveJSProperty("open", true);
+  await expect(summaries.getByText("Kitchen", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
+  const wifi = page.locator("[data-layer-control=wifi]");
+  await wifi.click();
+  await expect(legend).toHaveCount(0);
+  await wifi.click();
+  await expect(legend).toBeVisible();
+  expect((await snapshot(page)).wifiSignal.cells).toHaveLength(2);
+});
+
 test("a staged frame lands in its step's scenario and dialog", async ({ page }) => {
   await openFrame(page, "steps=plans,plan-saved-intelligent:confirmDeletePlan&step=2");
   const state = await snapshot(page);
@@ -157,10 +176,12 @@ test("the pseudo-language translates every common key and keeps placeholders", a
 test("a misspelled step is reported, not staged as another state", async ({ page }) => {
   await page.goto(`${STAGE}#cell=R99-C01&steps=plan-savd&w=390&h=844`);
   await expect(page.getByRole("alert")).toContainText('Unknown step "plan-savd"');
-  await openFrame(page, "steps=plan-savd");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.goto(`${FRAME}#steps=plan-savd`);
   await expect(page.locator("html")).toHaveAttribute("data-stage-error", /plan-savd/u);
+  await expect(page.locator(GALLERY)).toHaveCount(0);
   await page.goto("about:blank");
-  await openFrame(page, "steps=ready&widht=390");
+  await page.goto(`${FRAME}#steps=ready&widht=390`);
   await expect(page.locator("html")).toHaveAttribute("data-stage-error", /Unknown setting "widht"/u);
 });
 
@@ -193,10 +214,8 @@ test("a cell ID staged with another cell's settings is refused, not labelled as 
   await expect(page.getByRole("alert")).toContainText("do not match cell R01-C01");
   await expect(page.getByRole("note")).not.toContainText(/^Cell R01-C01/u);
   await expect(page.getByRole("note").locator("strong")).toHaveText("Not cell R01-C01");
-  // Leaving while the iframe still mounts the gallery can stall WebKit's next navigation.
-  await stageFrame(page);
-  await page.goto("about:blank");
-  await openFrame(page, "cell=R01-C01&steps=plans&w=1024&h=768");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.goto(`${FRAME}#cell=R01-C01&steps=plans&w=1024&h=768`);
   await expect(page.locator("html")).toHaveAttribute("data-stage-error", /do not match cell R01-C01/u);
   const errors = await page.evaluate(async (hashes) => {
     const { parseStageHash } = await import("/map_studio_v4-review/stage.js");
