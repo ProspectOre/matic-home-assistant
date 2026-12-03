@@ -30,6 +30,8 @@ const CLEANING_ROBOT = {
 };
 
 async function dispatchQueueAction(panel, change = "skip_room") {
+  // Map readiness and the held write-module request don't imply a ready catalog.
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.status)).toBe("ready");
   await panel.evaluate((element, actionChange) => {
     const state = element.getWorkspaceSnapshot();
     const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value : null;
