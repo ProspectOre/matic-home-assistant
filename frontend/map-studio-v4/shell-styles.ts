@@ -274,7 +274,8 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow select[slot] { max-inline-size: 7rem; }
     .narrow .robot-name { flex: 0 1 auto; min-inline-size: max(var(--ms-control), 7ch); max-inline-size: 8rem; padding-inline: 0; }
     .narrow .robot-name > bdi { display: block; min-inline-size: 0; max-inline-size: 3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
+    .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; flex-wrap: wrap; }
+    .narrow .now-pill .now-copy { flex: 1 1 100%; }
     .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
     .narrow .workspace.full-map .mobile-sheet { display: none; }
     .narrow .sheet-scrim {
