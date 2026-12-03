@@ -163,7 +163,7 @@ test("precomputes room selection once for the supported 100-room bound", async (
       expect(result.roomFillStyles[row * 10 + column]).not.toBe(result.roomFillStyles[index]);
     }
   }
-  expect(new Set(result.roomFillStyles).size).toBeLessThanOrEqual(9);
+  expect(new Set(result.roomFillStyles).size).toBe(100);
 });
 
 test("neighbours among 256 rooms never share a color, colors follow room IDs, retain selection and labels, and yield to forced colors", async ({ page }) => {
@@ -329,11 +329,15 @@ test("neighbours among 256 rooms never share a color, colors follow room IDs, re
   expect(result.parsedCapCount).toBe(256);
   expect(result.legacyIds[0]).toBe("scene-room-1");
   expect(new Set(result.duplicateIds).size).toBe(3);
-  const selectedIndex = result.first.strokes.findIndex((style) => style === "#0c78c8");
-  expect(result.first.strokes[selectedIndex]).toBe("#0c78c8");
-  expect(result.first.widths[selectedIndex]).toBe(3);
-  expect(result.first.widths.slice(0, 256).filter((_, index) => index !== selectedIndex).every((width) => width === 2)).toBe(true);
-  expect(result.first.strokes.slice(0, 256).filter((_, index) => index !== selectedIndex).every((style) => style === "#141e28")).toBe(true);
+  for (const frame of [result.first, result.dark]) {
+    const regularStrokes = 255 * 2;
+    expect(frame.strokes[regularStrokes + 2]).toBe("#0c78c8");
+    expect(frame.widths.slice(regularStrokes, regularStrokes + 3)).toEqual([6, 4.5, 3]);
+    expect(frame.widths.slice(0, regularStrokes)).toEqual(Array.from({ length: regularStrokes }, (_, index) => index % 2 ? 2 : 4));
+    for (let i = 0; i < regularStrokes + 2; i += 2) {
+      expect([frame.strokes[i], frame.strokes[i + 1]].sort()).toEqual(["#12161c", "#ffffff"]);
+    }
+  }
   // Perceptual separation between neighbours, beyond byte inequality.
   const oklab = (style) => {
     const [r, g, b] = style.match(/rgba\((\d+), (\d+), (\d+),/).slice(1, 4).map(Number)
@@ -349,25 +353,24 @@ test("neighbours among 256 rooms never share a color, colors follow room IDs, re
   expect(roomCount).toBe(256);
   // The rooms stand in a row two cells apart, so each touches the next.
   for (const fills of [result.first.fills, result.dark.fills]) {
+    expect(new Set(fills.slice(0, roomCount)).size).toBe(roomCount);
     const colors = fills.slice(0, roomCount).map(oklab);
     const distances = colors.slice(1).map((color, index) => Math.hypot(...color.map((value, channel) => value - colors[index][channel])));
     expect(Math.min(...distances)).toBeGreaterThan(.10);
   }
+  expect(new Set(result.previewLight.fills.slice(0, 12)).size).toBe(12);
+  expect(new Set(result.previewDark.fills.slice(0, 12)).size).toBe(12);
   const roomFills = result.first.fills.slice(0, roomCount);
   expect(result.firstById).toEqual(result.reorderedById);
   expect(result.labeled.textCount).toBeGreaterThan(0);
   expect(result.first.textCount).toBe(0);
   expect(result.labeled.fills).toEqual(result.first.fills);
-  const darkSelectedIndex = result.dark.strokes.findIndex((style) => style === "#0c78c8");
-  expect(darkSelectedIndex).toBe(selectedIndex);
-  expect(result.dark.strokes[darkSelectedIndex]).toBe("#0c78c8");
-  const darkUnselected = result.dark.fills.slice(0, roomCount).filter((_, index) => index !== darkSelectedIndex);
+  const darkFills = result.dark.fills.slice(0, roomCount);
   const channelMean = (style) => style.match(/rgba\((\d+), (\d+), (\d+),/).slice(1, 4)
     .reduce((sum, channel) => sum + Number(channel), 0) / 3;
-  const lightUnselected = roomFills.filter((_, index) => index !== selectedIndex);
-  expect(darkUnselected.every((style, index) => channelMean(style) < channelMean(lightUnselected[index]))).toBe(true);
+  expect(darkFills.every((style, index) => channelMean(style) < channelMean(roomFills[index]))).toBe(true);
   const forcedSelectedIndex = result.forced.strokes.findIndex((style) => style === "#0c78c8");
-  expect(forcedSelectedIndex).toBe(selectedIndex);
+  expect(forcedSelectedIndex).toBe(roomCount - 1);
   expect(result.forced.strokes[forcedSelectedIndex]).toBe("#0c78c8");
   expect(result.forced.fills.slice(0, roomCount))
     .toEqual(Array(roomCount).fill("rgba(235, 235, 235, 0.94)"));

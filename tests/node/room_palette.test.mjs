@@ -5,13 +5,13 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { ROOM_PALETTE, roomNeighbours, roomSlots } from "./room-palette";',
+    contents: 'export { ROOM_PALETTE, roomFill, roomNeighbours, roomSlots } from "./room-palette";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { ROOM_PALETTE, roomNeighbours, roomSlots } = await import(
+const { ROOM_PALETTE, roomFill, roomNeighbours, roomSlots } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
@@ -52,9 +52,16 @@ test("colours follow the rooms, not the order the scene lists them in", () => {
   const forward = roomSlots(rooms, CELL);
   const reversed = roomSlots([...rooms].reverse(), CELL);
   assert.deepEqual([...reversed].sort(), [...forward].sort());
-  // Rooms that do not touch may share a colour; the hall touches both.
-  assert.equal(forward.get("kitchen"), forward.get("office"));
-  assert.notEqual(forward.get("hall"), forward.get("kitchen"));
+  assert.equal(new Set(forward.values()).size, rooms.length);
+});
+
+test("the whole palette and its shades keep 256 rooms distinct in either theme", () => {
+  const rooms = Array.from({ length: 256 }, (_, i) => square(String(i), i % 16 * 60, Math.floor(i / 16) * 60));
+  const slots = roomSlots(rooms, CELL);
+  assert.equal(new Set(slots.values()).size, rooms.length);
+  for (const background of [[231, 238, 242], [40, 40, 40]]) {
+    assert.equal(new Set([...slots.values()].map((slot) => roomFill(slot, background).join(","))).size, rooms.length);
+  }
 });
 
 // Machado, Oliveira and Fernandes (2009) at full severity, in linear RGB.
@@ -82,7 +89,5 @@ const closest = (colours) => Math.min(...Object.values(VISION).flatMap((matrix) 
 
 test("the palette stays apart with normal vision and each simulated colour-vision deficiency", () => {
   assert.ok(closest(ROOM_PALETTE.slice(0, 5)) >= 25, `first five: ${closest(ROOM_PALETTE.slice(0, 5))}`);
-  assert.ok(closest(ROOM_PALETTE) >= 12, `all nine: ${closest(ROOM_PALETTE)}`);
-  // Every fill is light enough for the dark room outline.
-  for (const colour of ROOM_PALETTE) assert.ok(seen(colour, VISION.normal)[0] >= 50, `${colour}`);
+  assert.ok(closest(ROOM_PALETTE) >= 12, `all base colours: ${closest(ROOM_PALETTE)}`);
 });

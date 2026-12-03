@@ -5,13 +5,13 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { chevrons, overlayShapes } from "./overlay-shapes"; export { TRAIL_COLOURS, trailColourRuns } from "./trail-colours";',
+    contents: 'export { chevrons, overlayShapes } from "./overlay-shapes"; export { contrast } from "./theme-probe"; export { TRAIL_COLOURS, trailColourRuns } from "./trail-colours";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { chevrons, overlayShapes, TRAIL_COLOURS, trailColourRuns } = await import(
+const { chevrons, contrast, overlayShapes, TRAIL_COLOURS, trailColourRuns } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
@@ -67,15 +67,41 @@ test("with names off only the selected rooms are drawn, and Home selects none", 
 
 test("Room colors gives each room a hue by its id, whatever order the scene lists them in", () => {
   const rooms = state({ appearance: "rooms" });
-  const [kitchen, kitchenOutline, office] = overlayShapes(scene(), rooms, PALETTE);
+  const [kitchen, office, kitchenHalo, kitchenOutline] = overlayShapes(scene(), rooms, PALETTE);
   const reordered = overlayShapes(scene([room("room-a", "Office", 6), room("room-b", "Kitchen", 0)]), rooms, PALETTE);
   assert.deepEqual(reordered[0].colour, office.colour);
-  assert.deepEqual(reordered[2].colour, kitchen.colour);
+  assert.deepEqual(reordered[1].colour, kitchen.colour);
   assert.notDeepEqual(kitchen.colour, office.colour);
   assert.equal(kitchen.alpha, 0.94);
-  assert.deepEqual([kitchenOutline.colour, kitchenOutline.alpha, kitchenOutline.width], [PALETTE.text, 1, 2]);
+  assert.equal(kitchenOutline.width, 2);
+  assert.equal(kitchenHalo.width, 4);
+  assert.ok(contrast(kitchenOutline.colour, kitchen.colour) >= 3);
+  assert.ok(contrast(kitchenOutline.colour, kitchenHalo.colour) >= 3);
   // The 3D view keeps the photo, so the colours do not apply there.
   assert.deepEqual(overlayShapes(scene(), state({ appearance: "rooms", view: "three" }), PALETTE), []);
+});
+
+test("room colours paint all fills first, with contrasting edges and the selected room on top", () => {
+  const rooms = Array.from({ length: 12 }, (_, index) => room(`room-${index}`, `Room ${index}`, index * 6));
+  const settings = state({ appearance: "rooms", workflow: "rooms", selection: { floorId: "current", roomIds: ["room-0"] } });
+  settings.resources.plans.value = { rooms: rooms.map(({ roomId, name }) => ({ roomId, name })) };
+  for (const background of [[231, 238, 242], [40, 40, 40]]) {
+    const palette = { ...PALETTE, plate: background, roomFill: background };
+    const shapes = overlayShapes(scene(rooms), settings, palette);
+    const fills = shapes.slice(0, rooms.length);
+    assert.ok(fills.every((shape) => shape.kind === "fill"));
+    const edges = shapes.slice(rooms.length);
+    const roomOrder = [...fills.slice(1), fills[0]];
+    roomOrder.forEach((fill, index) => {
+      const [halo, edge] = edges.slice(index * 2, index * 2 + 2);
+      const rendered = fill.colour.map((value, channel) => value * fill.alpha + background[channel] * (1 - fill.alpha));
+      assert.equal(edge.rings, fill.rings);
+      assert.ok(contrast(rendered, edge.colour) >= 3);
+      assert.ok(contrast(halo.colour, edge.colour) >= 3);
+    });
+    assert.deepEqual(shapes.at(-1).colour, palette.accent);
+    assert.equal(shapes.at(-1).rings, fills[0].rings);
+  }
 });
 
 test("forced colours fill every room with the system canvas colour and outline it in text", () => {

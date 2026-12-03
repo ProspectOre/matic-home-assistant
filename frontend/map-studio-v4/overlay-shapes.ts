@@ -1,9 +1,9 @@
 import type { SceneModel } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
-import type { CanvasPalette, Channel } from "./theme-probe";
+import { contrast, type CanvasPalette, type Channel } from "./theme-probe";
 import { selectedRoomNames } from "./renderer-hit-test";
 import { roomColours, trailVisible, visibleZones } from "./renderer-overlays";
-import { ROOM_PALETTE, roomSlots } from "./room-palette";
+import { roomFill, roomSlots } from "./room-palette";
 import type { TrailPoint } from "./run-history-data";
 import { TRAIL_ARROW_SPACING, TRAIL_COLOURS, TRAIL_EDGE, TRAIL_WIDTH, trailColourRuns, trailDistance } from "./trail-colours";
 import { backingLinks } from "./trail-path";
@@ -53,12 +53,8 @@ interface SurfaceShape {
 
 export type OverlayShape = FillShape | StrokeShape | SurfaceShape;
 
-// Neighbouring rooms never share a colour (room-palette.ts); names and
-// outlines tell apart rooms that do. A fifth of the theme's room fill tones
-// the palette down on a dark map.
-const roomColor = (slot: number, palette: CanvasPalette): Channel => palette.forced ? palette.roomFill
-  : ROOM_PALETTE[slot]!.map((value, channel) => Math.round(value * .8
-    + (palette.roomFill[channel] ?? 0) * .2)) as unknown as Channel;
+const ROOM_EDGE_DARK: Channel = [18, 22, 28];
+const ROOM_EDGE_LIGHT: Channel = [255, 255, 255];
 
 const hsl = (hue: number, saturation: number, lightness: number): Channel => {
   const amplitude = saturation * Math.min(lightness, 1 - lightness);
@@ -139,17 +135,39 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
   if (allRooms || selectedNames.size) {
     const slots = colours ? roomSlots(scene.metadata.rooms, meters) : null;
     const height = 0.2 * meters;
+    const boundaries: { rings: Ring[]; colour: Channel; selected: boolean }[] = [];
     for (const room of scene.metadata.rooms) {
       const selected = selectedNames.has(room.name.toLocaleLowerCase());
       if (!allRooms && !selected) continue;
       const rings = [fromCells(room.boundary, Math.max(1, Math.ceil(room.boundary.length / 512)))];
-      shapes.push(colours
-        ? { kind: "fill", rings, colour: roomColor(slots?.get(room.id) ?? 0, palette), alpha: .94, height }
-        : selected ? { kind: "fill", rings, colour: palette.accent, alpha: .26, height }
-          : { kind: "fill", rings, colour: palette.plate, alpha: .04, height });
+      if (slots) {
+        const colour = palette.forced ? palette.roomFill : roomFill(slots.get(room.id)!, palette.roomFill);
+        shapes.push({ kind: "fill", rings, colour, alpha: .94, height });
+        boundaries.push({ rings, colour, selected });
+        continue;
+      }
+      shapes.push(selected
+        ? { kind: "fill", rings, colour: palette.accent, alpha: .26, height }
+        : { kind: "fill", rings, colour: palette.plate, alpha: .04, height });
       if (selected) outline(rings, palette.accent, 1, 3, height);
-      else if (colours || palette.forced) outline(rings, palette.text, 1, colours ? 2 : 1.5, height);
+      else if (palette.forced) outline(rings, palette.text, 1, 1.5, height);
       else outline(rings, palette.quiet, .7, 1.5, height);
+    }
+    // Paint shared edges above all the fills, with the selection on top.
+    for (const selected of [false, true]) {
+      for (const edge of boundaries) {
+        if (edge.selected !== selected) continue;
+        if (palette.forced) {
+          outline(edge.rings, selected ? palette.accent : palette.text, 1, selected ? 3 : 2, height);
+          continue;
+        }
+        const dark = contrast(edge.colour, ROOM_EDGE_DARK) >= contrast(edge.colour, ROOM_EDGE_LIGHT);
+        const strong = dark ? ROOM_EDGE_DARK : ROOM_EDGE_LIGHT;
+        const opposite = dark ? ROOM_EDGE_LIGHT : ROOM_EDGE_DARK;
+        outline(edge.rings, opposite, 1, selected ? 6 : 4, height);
+        outline(edge.rings, strong, 1, selected ? 4.5 : 2, height);
+        if (selected) outline(edge.rings, palette.accent, 1, 3, height);
+      }
     }
   }
 
