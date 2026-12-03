@@ -140,12 +140,14 @@ def _request():
     return request
 
 
-async def test_queue_route_returns_private_robot_readback(monkeypatch):
+@pytest.mark.parametrize("current_area", ["The Room A", "room_1"])
+async def test_queue_route_returns_private_robot_readback(monkeypatch, current_area):
     snapshot = QueueSnapshot(
         current_region_id=CURRENT,
         rooms=(QueueRoom(CURRENT, CleaningMode.VACUUM, CoverageSetting.STANDARD),),
     )
     runtime, _history = _active_runtime(run_id="run-1", queue=snapshot)
+    runtime.session.state.value.operational.current_area = current_area
     monkeypatch.setattr(
         "custom_components.matic_robot.queue_view.runtime_for_entry", lambda *_: runtime
     )
@@ -243,6 +245,7 @@ async def test_queue_route_withholds_non_native_or_inactive_cleaning(
 async def test_queue_fallback_uses_the_checkpoint_after_the_robot_read(monkeypatch):
     runtime, history = _active_runtime(run_id="run-1")
     current = runtime.session.floor.value.rooms[0]
+    runtime.session.state.value.operational.current_area = current.id
     runtime.session.floor.value.rooms = [current, _room(NEXT, "Room B", "room_2")]
     run = SimpleNamespace(
         run_id="run-1",

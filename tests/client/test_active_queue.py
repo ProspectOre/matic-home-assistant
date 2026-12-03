@@ -13,7 +13,7 @@ from custom_components.matic_robot.client.commands import QueueChangeError
 from custom_components.matic_robot.client.models import FloorPlan, Room
 from custom_components.matic_robot.client.queue_snapshot import QueueRoom, QueueSnapshot
 
-KITCHEN = Room("kitchen", "Kitchen", "synthetic-kitchen", b"", ())
+KITCHEN = Room("stable-kitchen-id", "Kitchen", "synthetic-kitchen", b"", ())
 FLOOR = FloorPlan(42, "synthetic-floor", b"synthetic-partition", (KITCHEN,))
 SNAPSHOT = QueueSnapshot(
     "synthetic-kitchen",
@@ -135,8 +135,11 @@ async def test_active_queue_rejects_a_session_replaced_during_the_read(monkeypat
     client.async_get_cleaning_session_identity.assert_awaited()
 
 
-async def test_active_queue_returns_only_the_stable_matching_snapshot(monkeypatch):
-    client = _client()
+@pytest.mark.parametrize("area", ["The Kitchen", KITCHEN.id])
+async def test_active_queue_returns_only_the_stable_matching_snapshot(
+    monkeypatch, area
+):
+    client = _client(area=area)
     _decoders(monkeypatch)
 
     assert await client.async_get_active_queue(FLOOR) == SNAPSHOT
