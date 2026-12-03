@@ -187,8 +187,16 @@ def test_option_sequence_rejects_missing_stale_and_duplicate_area_reviews(
     assert duplicate.value.translation_key == "duplicate_area"
 
 
+@pytest.mark.parametrize(
+    ("overrides", "mode", "coverage"),
+    [
+        ({}, "vacuum", "heavy_duty"),
+        ({"cleaning_mode": "mop"}, "mop", "heavy_duty"),
+        ({"coverage_setting": "quick"}, "vacuum", "quick"),
+    ],
+)
 async def test_option_sequence_resolves_saved_area_through_the_shared_planner(
-    hass: HomeAssistant,
+    hass: HomeAssistant, overrides: dict[str, str], mode: str, coverage: str
 ) -> None:
     manager = memory_manager(hass)
     floor_plan = area_floor_plan()
@@ -200,30 +208,28 @@ async def test_option_sequence_resolves_saved_area_through_the_shared_planner(
             "name": "Desk",
             "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
             "cleaning_mode": "vacuum",
-            "coverage_setting": "standard",
+            "coverage_setting": "heavy_duty",
             "map_binding": area_binding(floor_plan),
         },
+    )
+    entry = _entry(floor_plan)
+    request = option_sequence_request(
+        {"entries": [{"area": "desk", **overrides}]}, entry
     )
     result = resolve_option_sequence(
         manager,
         "serial",
-        _entry(floor_plan),
+        entry,
         floor_plan,
         {},
-        {
-            "entries": [
-                {
-                    "area": "desk",
-                    "cleaning_mode": "vacuum",
-                    "coverage_setting": "standard",
-                }
-            ]
-        },
+        request,
         plan_id="saved-area",
         user_id="alice",
     )
     assert result["preview"]["entries"][0]["kind"] == "area"
     assert result["preview"]["entries"][0]["name"] == "Desk"
+    assert result["preview"]["entries"][0]["cleaning_mode"] == mode
+    assert result["preview"]["entries"][0]["coverage_setting"] == coverage
 
 
 def test_option_sequence_maps_stale_planner_input_to_validation_error(
@@ -377,19 +383,12 @@ def test_option_sequence_rejects_oversized_and_duplicate_room_requests(
     assert raised.value.translation_key == "duplicate_room"
 
 
-def test_option_sequence_request_keeps_area_settings_without_room_only_fields() -> None:
+def test_option_sequence_request_leaves_saved_area_overrides_optional() -> None:
     entry = _entry(area_floor_plan())
 
     request = option_sequence_request({"entries": [{"area": "saved-area"}]}, entry)
 
-    assert request["entries"] == [
-        {
-            "area": "saved-area",
-            "cleaning_mode": "vacuum_and_mop",
-            "coverage_setting": "standard",
-            "smart_stop": False,
-        }
-    ]
+    assert request["entries"] == [{"area": "saved-area", "smart_stop": False}]
 
 
 def test_option_sequence_reports_missing_saved_area(hass: HomeAssistant) -> None:

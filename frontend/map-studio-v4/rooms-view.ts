@@ -220,7 +220,13 @@ export class MaticRoomsViewV4 extends LitElement {
     const { roomIds, roomSettings, cleaningMode, coverageSetting } = this.state.selection;
     const rooms = roomIds.map((roomId): PlanRoom => {
       const own = roomSettings.find((room) => room.roomId === roomId);
-      return { roomId, cleaningMode: own?.cleaningMode ?? cleaningMode, coverageSetting: own?.coverageSetting ?? coverageSetting };
+      return {
+        roomId,
+        cleaningMode: own?.cleaningMode ?? cleaningMode,
+        coverageSetting: own?.coverageSetting ?? coverageSetting,
+        ...(own?.smartStop === undefined ? {} : { smartStop: own.smartStop }),
+        ...(own?.smartStopThreshold === undefined ? {} : { smartStopThreshold: own.smartStopThreshold }),
+      };
     });
     this.#menu.close(false);
     this.#intent({ type: "select-plan", planId: null });

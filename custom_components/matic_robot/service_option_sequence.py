@@ -41,8 +41,11 @@ def option_sequence_request(
     entries: list[dict[str, Any]] = []
     for raw in source:
         item = dict(raw)
-        item["cleaning_mode"] = str(item.get("cleaning_mode", default_mode))
-        item["coverage_setting"] = str(item.get("coverage_setting", default_coverage))
+        if "area" not in item:
+            item["cleaning_mode"] = str(item.get("cleaning_mode", default_mode))
+            item["coverage_setting"] = str(
+                item.get("coverage_setting", default_coverage)
+            )
         item["smart_stop"] = bool(item.get("smart_stop", False))
         if "room" in item:
             item["smart_stop_threshold"] = int(item.get("smart_stop_threshold", 50))
@@ -265,10 +268,10 @@ def _append_option_sequence_entry(
     area_ids: set[str],
 ) -> None:
     """Resolve one entry and append its shared-planner representation."""
-    mode = str(item["cleaning_mode"])
-    coverage = str(item["coverage_setting"])
     smart_stop = bool(item.get("smart_stop", False))
     if "room" in item:
+        mode = str(item["cleaning_mode"])
+        coverage = str(item["coverage_setting"])
         room_id = resolve_room_id(str(item["room"]), room_map)
         if room_id in room_ids:
             raise validation_error("A room appears more than once", "duplicate_room")
@@ -298,6 +301,8 @@ def _append_option_sequence_entry(
 
     area_ref = str(item["area_ref"]) if "area_ref" in item else None
     if area_ref is not None:
+        mode = str(item["cleaning_mode"])
+        coverage = str(item["coverage_setting"])
         area_id, area_name = _resolve_transient_area(
             manager,
             serial_number,
@@ -324,7 +329,7 @@ def _append_option_sequence_entry(
         refs.append(area_ref)
     else:
         area_id, mode, coverage = _resolve_saved_area(
-            manager, serial_number, floor_plan, item, mode, coverage
+            manager, serial_number, floor_plan, item
         )
     if area_id in area_ids:
         raise validation_error("A custom area appears more than once", "duplicate_area")
@@ -401,8 +406,6 @@ def _resolve_saved_area(
     serial_number: str,
     floor_plan: FloorPlan,
     item: Mapping[str, Any],
-    mode: str,
-    coverage: str,
 ) -> tuple[str, str, str]:
     """Validate a saved area reference against the current map."""
     try:
@@ -413,6 +416,6 @@ def _resolve_saved_area(
             "plan_area_missing",
         ) from err
     _floor, _circles, resolved_mode, resolved_coverage = validated_area_command(
-        area, floor_plan, mode, coverage
+        area, floor_plan, item.get("cleaning_mode"), item.get("coverage_setting")
     )
     return area["id"], resolved_mode.value, resolved_coverage.value
