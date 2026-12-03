@@ -9,6 +9,7 @@ import pytest
 from google.protobuf.message import DecodeError
 
 from custom_components.matic_robot.client import MaticHermesClient, hermes_reads
+from custom_components.matic_robot.client.commands import QueueChangeError
 from custom_components.matic_robot.client.models import FloorPlan, Room
 from custom_components.matic_robot.client.queue_snapshot import QueueRoom, QueueSnapshot
 
@@ -97,7 +98,7 @@ async def test_active_queue_requires_one_matching_mission_and_partition(
     client.async_get_property.assert_awaited_once_with("coverage_plan")
 
 
-@pytest.mark.parametrize("decoder", ["floor", "snapshot"])
+@pytest.mark.parametrize("decoder", ["floor", "snapshot", "advanced_room"])
 async def test_active_queue_fails_closed_on_malformed_plan(monkeypatch, decoder):
     client = _client()
     _decoders(monkeypatch)
@@ -108,10 +109,15 @@ async def test_active_queue_fails_closed_on_malformed_plan(monkeypatch, decoder)
             lambda _payload: (_ for _ in ()).throw(DecodeError("bad floor")),
         )
     else:
+        error = (
+            QueueChangeError("active room is absent")
+            if decoder == "advanced_room"
+            else DecodeError("bad queue")
+        )
         monkeypatch.setattr(
             hermes_reads,
             "decode_queue_snapshot",
-            lambda *_args, **_kwargs: (_ for _ in ()).throw(DecodeError("bad queue")),
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(error),
         )
 
     assert await client.async_get_active_queue(FLOOR) is None

@@ -13,6 +13,7 @@ import { HOME_SPACE_TAG, ROOMS_VIEW_TAG } from "./element-tags";
 import { canReadFloorResources } from "./state";
 import { canChangeQueue } from "./queue-policy";
 import { formatDateTime, translate } from "./localize";
+import { roomKey } from "./shell-presentation";
 import { SpaceView } from "./space-view";
 // The Rooms view; Home's other pieces render in the shell.
 import "./rooms-view";
@@ -80,13 +81,15 @@ export const queueControls = ({
     translate(localize, key, fallback, placeholders, dates);
   const heading = t("v4_queue_heading", "Change this clean");
   const currentRun = state.lastRun?.outcome === "running" ? state.lastRun : null;
+  const target = currentRun?.target;
   const currentArea = state.currentArea?.trim();
-  const currentAreaIsMappedRoom = currentArea && catalog?.rooms.some(
-    (room) => room.name.toLocaleLowerCase() === currentArea.toLocaleLowerCase(),
+  const areaKey = roomKey(state.currentArea);
+  const mappedRoom = areaKey && rooms.find(
+    (room) => roomKey(room.name) === areaKey || roomKey(room.roomId) === areaKey,
   );
-  if (currentRun?.target?.kind === "area" || (currentArea && catalog && !currentAreaIsMappedRoom)) {
-    const area = currentRun?.target?.kind === "area"
-      ? currentRun.target.name?.trim() || currentArea
+  if (target?.kind === "area" || (target?.kind !== "room" && currentArea && catalog && !mappedRoom)) {
+    const area = target?.kind === "area"
+      ? target.name?.trim() || currentArea
       : currentArea;
     return activeAreaQueue(heading, area
       ? t("v4_queue_active_area", "Cleaning custom area: {area}", { area })
@@ -113,10 +116,10 @@ export const queueControls = ({
     return html`<section class="queue" aria-labelledby="queue-heading"><h3 class="ms-section-heading" id="queue-heading">${heading}</h3>${content}</section>`;
   }
   if (rooms.length === 0) return nothing;
-  const current = state.currentArea?.trim().toLocaleLowerCase();
   const room = rooms.find((candidate) => candidate.roomId === roomId)
-    ?? rooms.find((candidate) => candidate.roomId === state.lastRun?.estimate?.roomId
-      || candidate.name.toLocaleLowerCase() === current)
+    ?? rooms.find((candidate) => candidate.roomId === target?.id)
+    ?? rooms.find((candidate) => candidate.roomId === currentRun?.estimate?.roomId)
+    ?? (mappedRoom || undefined)
     ?? rooms[0]!;
   const selectedQueued = queue?.rooms.find((queued) => queued.roomId === room.roomId);
   const cleaningMode = queueMode ?? selectedQueued?.cleaningMode ?? state.selection.cleaningMode;

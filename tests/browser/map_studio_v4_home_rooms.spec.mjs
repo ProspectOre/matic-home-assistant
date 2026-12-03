@@ -1579,6 +1579,24 @@ test.describe("cleaning history", () => {
 // ---- Changing a running clean (PRO-77, docs/queue-changes.md) -------------
 
 test.describe("change this clean", () => {
+  test("keeps queue actions for normalized room phrases, IDs, and explicit room targets", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "cleaning" });
+    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    for (const [currentArea, target] of [
+      ["the   Living   room", null],
+      ["room-b", null],
+      ["Navigation alias", { kind: "room", id: "room-b", name: "Living room" }],
+    ]) {
+      await gallery.evaluate((element, [reportedArea, activeTarget]) => {
+        const state = element.getWorkspaceSnapshot();
+        element.replaceWorkspaceState({ ...state, currentArea: reportedArea, lastRun: {
+          ...state.lastRun, runId: "run-room", outcome: "running", target: activeTarget,
+        } });
+      }, [currentArea, target]);
+      await expect(queue.getByRole("group", { name: "Change Living room" }).getByRole("button", { name: "Skip" })).toBeVisible();
+    }
+  });
+
   for (const smartStopEnabled of [false, true]) {
     test(`shows an active custom area without room edits (Smart Stop ${smartStopEnabled ? "on" : "off"})`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "cleaning" });
