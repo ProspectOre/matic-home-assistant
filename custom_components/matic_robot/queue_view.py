@@ -10,11 +10,19 @@ from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
-from .client import MaticError, QueueRoom, Room, room_name_key
+from .client import (
+    CleaningMode,
+    CoverageSetting,
+    MaticError,
+    QueueRoom,
+    Room,
+    room_name_key,
+)
 from .http import PRIVATE_NO_STORE_HEADERS, QUEUE_API_URL, runtime_for_entry
 from .map_schema import QueueRoom as QueueRoomProjection
 from .map_schema import QueueSnapshot as QueueProjection
 from .map_schema import QueueSource
+from .plan_records import LastRun
 
 QUEUE_READ_SECONDS = 12
 
@@ -38,7 +46,6 @@ class MaticQueueView(HomeAssistantView):
             return web.Response(
                 status=HTTPStatus.CONFLICT, headers=PRIVATE_NO_STORE_HEADERS
             )
-        rooms = {room.protocol_id: room for room in floor.rooms}
         serial = str(runtime.session.info.serial_number)
         run = runtime.cleaning_plans.history.running_run(serial)
         run_id = run.run_id if run is not None else None
@@ -48,14 +55,6 @@ class MaticQueueView(HomeAssistantView):
             or operational.native_session_activity() is not True
         ):
             return _response(entry_id, run_id, "unavailable", None, [])
-        current_name = operational.current_area
-        current_matches = [
-            room
-            for room in floor.rooms
-            if room_name_key(current_name) is not None
-            and room_name_key(room.name) == room_name_key(current_name)
-        ]
-        current = current_matches[0] if len(current_matches) == 1 else None
         try:
             async with asyncio.timeout(QUEUE_READ_SECONDS):
                 snapshot = await runtime.client.async_get_active_queue(floor)
@@ -63,44 +62,42 @@ class MaticQueueView(HomeAssistantView):
             snapshot = None
         current_run = runtime.cleaning_plans.history.running_run(serial)
         latest_operational = runtime.session.state.value.operational
-        latest_current_key = room_name_key(latest_operational.current_area)
-        latest_current = [
+        area_key = room_name_key(latest_operational.current_area)
+        matches = [
             room
             for room in floor.rooms
-            if latest_current_key is not None
-            and room_name_key(room.name) == latest_current_key
+            if area_key is not None and room_name_key(room.name) == area_key
         ]
+        current = matches[0] if len(matches) == 1 else None
         if (
             not runtime.slam_map.floor_plan_is_current(floor)
             or not latest_operational.cleaning
             or latest_operational.native_session_activity() is not True
-            or len(latest_current) != 1
+            or current is None
             or (current_run is not None and current_run.run_id != run_id)
             or (current_run is None and run_id is not None)
         ):
             return _response(entry_id, run_id, "unavailable", None, [])
-        current = latest_current[0]
-        if snapshot is not None and current is not None:
+        if snapshot is not None:
             if snapshot.current_region_id != current.protocol_id:
                 return _response(entry_id, run_id, "unavailable", None, [])
+            rooms = {room.protocol_id: room for room in floor.rooms}
             rows = _robot_rows(snapshot.rooms, rooms, current.id)
             if rows and rows[0]["room_id"] == current.id:
                 return _response(entry_id, run_id, "robot", current.id, rows)
         fallback = _managed_rows(
-            run, rooms, current.id if current is not None else None
+            current_run, {room.id: room for room in floor.rooms}, current.id
         )
-        if fallback and current is not None:
+        if fallback:
             return _response(entry_id, run_id, "executor", current.id, fallback)
-        if current is not None:
-            row: QueueRoomProjection = {
-                "room_id": current.id,
-                "name": current.name,
-                "position": "current",
-                "cleaning_mode": None,
-                "coverage_setting": None,
-            }
-            return _response(entry_id, run_id, "current_room", current.id, [row])
-        return _response(entry_id, run_id, "unavailable", None, [])
+        row: QueueRoomProjection = {
+            "room_id": current.id,
+            "name": current.name,
+            "position": "current",
+            "cleaning_mode": None,
+            "coverage_setting": None,
+        }
+        return _response(entry_id, run_id, "current_room", current.id, [row])
 
 
 def _robot_rows(
@@ -136,9 +133,9 @@ def _robot_rows(
 
 
 def _managed_rows(
-    run: object, rooms: dict[str, Room], current_room_id: str | None
+    run: LastRun | None, rooms: dict[str, Room], current_room_id: str
 ) -> list[QueueRoomProjection]:
-    checkpoint = getattr(run, "live_checkpoint", None)
+    checkpoint = run.live_checkpoint if run is not None else None
     if checkpoint is None:
         return []
     try:
@@ -156,19 +153,23 @@ def _managed_rows(
     )
     rows: list[QueueRoomProjection] = []
     for item in cleaning_rooms[current_index:]:
-        room = next(
-            (candidate for candidate in rooms.values() if candidate.id == item.room_id),
-            None,
-        )
+        if item.room_id in completed:
+            continue
+        room = rooms.get(item.room_id)
         if room is None:
+            return []
+        try:
+            mode = CleaningMode(item.cleaning_mode)
+            coverage = CoverageSetting(item.coverage_setting)
+        except ValueError:
             return []
         rows.append(
             {
                 "room_id": room.id,
                 "name": room.name,
                 "position": "current" if not rows else "waiting",
-                "cleaning_mode": item.cleaning_mode,
-                "coverage_setting": item.coverage_setting,
+                "cleaning_mode": mode.value,
+                "coverage_setting": coverage.value,
             }
         )
     return rows
