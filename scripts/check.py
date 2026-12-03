@@ -96,8 +96,9 @@ GENERATED = "custom_components/matic_robot/client/proto/"
 SOURCE = PACKAGE.replace(".", "/")
 REPORT = Path("coverage.json")
 FULL_SUITE = [f"--cov={SOURCE}", f"--cov-report=json:{REPORT}"]
-# One worker per CPU; a worker that runs out of tests takes another's.
-PARALLEL = ["-n", "auto", "--dist", "worksteal"]
+# One worker per logical CPU: "auto" counts physical cores, which left half
+# of a hosted runner idle. A worker that runs out of tests takes another's.
+PARALLEL = ["-n", "logical", "--dist", "worksteal"]
 WITHOUT_HOME_ASSISTANT = [
     *("-p", "tests.client.without_homeassistant", "-p", "no:homeassistant"),
     *("--confcutdir=tests/client", "tests/client", "tests/plan_core"),

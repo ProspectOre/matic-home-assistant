@@ -42,9 +42,9 @@ def test_browser_shards_keep_the_traces_of_retried_tests() -> None:
     """Trace a retry, upload it per shard and print each browser's output."""
     browser = _workflow("test.yml")["jobs"]["browser"]
     steps = browser["steps"]
-    shard = "--shard=${{ matrix.shard }}/${{ strategy.job-total }}"
+    shard = "${{ matrix.shard }}/${{ strategy.job-total }}"
     commands = [step.get("run") for step in steps]
-    run = commands.index(f"npm run test:browser -- {shard}")
+    run = commands.index(f"node scripts/browser_shard.mjs {shard}")
     upload = steps[run + 1]
 
     assert browser["strategy"]["matrix"] == {"shard": [1, 2, 3, 4, 5, 6, 7, 8]}
@@ -58,7 +58,6 @@ def test_browser_shards_keep_the_traces_of_retried_tests() -> None:
     assert 'trace: "on-first-retry"' in config
     # The trace is the retry's; a crashed first attempt leaves only this.
     assert steps[run]["env"]["DEBUG"] == "pw:browser"
-    assert steps[run]["env"]["WEBKIT_DISABLE_DMABUF_RENDERER"] == "1"
 
 
 def test_the_household_browser_tests_run_alone_and_in_every_sharded_run() -> None:
@@ -272,7 +271,7 @@ def test_one_job_builds_matic_map_and_shares_it() -> None:
     [
         ("test", 'python scripts/check.py --all --built ${BASE:+--base "$BASE"}'),
         ("live", "npx playwright test --config playwright.live.config.mjs"),
-        ("browser", "npm run test:browser -- --shard="),
+        ("browser", "node scripts/browser_shard.mjs "),
     ],
 )
 def test_every_lane_downloads_the_build_before_reading_it(

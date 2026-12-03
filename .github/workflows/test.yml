@@ -183,9 +183,8 @@ jobs:
     needs: build
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
     runs-on: ubuntu-latest
-    # Unsharded, the suite took 24.5 minutes for 2334 tests on hosted runners in
-    # October 2026. A shard is an eighth of the tests, not of the time: some
-    # are all WebKit, so 30 leaves headroom.
+    # Each shard runs an eighth of every project, about 4.5 minutes of tests
+    # in December 2026; 30 leaves headroom.
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -208,7 +207,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: matic-map
-      - run: npm run test:browser -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - run: node scripts/browser_shard.mjs ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           # Firefox requires a Home directory owned by the container user.
           HOME: /root
@@ -216,9 +215,6 @@ jobs:
           # under a few firefox-safety tests and the error names no reason;
           # its last lines do. Remove once that crash is explained.
           DEBUG: pw:browser
-          # WebKit's GPU buffer path aborts some WebGL tests on hosted runners
-          # (libepoxy "No provider of eglDestroySync"). Render without it.
-          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
       # A retried test records a trace, and a retry fails the run.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

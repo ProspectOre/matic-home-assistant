@@ -312,9 +312,15 @@ async def test_unrecorded_unverified_room_ends_the_leg(room_count: int) -> None:
 
 @pytest.mark.parametrize("room_count", [1, 2], ids=["one_room", "two_rooms"])
 async def test_failed_dispatch_preserves_its_transmitted_stop(
-    hass, room_count: int
+    hass, monkeypatch: pytest.MonkeyPatch, room_count: int
 ) -> None:
     """The run's own STOP owns settlement; no leg sends a cleanup STOP over it."""
+    # The failed start rereads the session until this deadline.
+    monkeypatch.setattr(
+        "custom_components.matic_robot.managed_dispatch."
+        "DISPATCH_IDENTITY_RECOVERY_TIMEOUT_SECONDS",
+        0.01,
+    )
     robot = FakeRobot()
     manager = memory_manager(hass)
     sender = AsyncMock()
