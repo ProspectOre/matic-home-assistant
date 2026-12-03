@@ -3,35 +3,14 @@
     {
       "id": "R01",
       "journey": "Home and the plan shortcut",
-      "steps": [
-        "home-plan-due",
-        "home-plan-paused",
-        "home-plan-blocked",
-        "ready"
-      ],
-      "check": "The pinned plan's due lines in full, then Clean rooms; Plans and Activity are tabs"
+      "steps": ["home-plan-due", "home-plan-paused", "home-plan-blocked", "home-daily-summary", "ready"],
+      "check": "Read how the last clean ended without leaving Home. Repeat names the earlier clean with a robot record. The schedule row names Weekday clean."
     },
     {
       "id": "R02",
       "journey": "Plan pick, run, edit, save and delete",
-      "steps": [
-        "plans",
-        "plan-saved-intelligent",
-        "plan-saved-ordered",
-        "plan-run-paused",
-        "plan-run-blocked",
-        "plan-run-areas",
-        "plan-run-areas-only",
-        "plan-edit-ordered",
-        "plan-edit-areas",
-        "plan-edit-areas-rotation",
-        "plan-edit-area-stale",
-        "plan-dirty",
-        "plan-dirty:discardDraft",
-        "plan-new",
-        "plan-saved-intelligent:confirmDeletePlan"
-      ],
-      "check": "Picker to Run to Edit; numbers only in Saved order; rooms and custom areas rotate together in Intelligent rotation, follow the exact sequence in Saved order and say what they need; Save, Cancel and Delete ask only when data would be lost"
+      "steps": ["plans", "plan-saved-intelligent", "plan-saved-ordered", "plan-run-paused", "plan-run-blocked", "plan-run-areas", "plan-run-areas-only", "plan-run-smart-stop", "plan-edit-ordered", "plan-edit-areas", "plan-edit-areas-rotation", "plan-edit-smart-stop", "plan-edit-area-stale", "plan-dirty", "plan-dirty:discardDraft", "plan-new", "plan-saved-intelligent:confirmDeletePlan"],
+      "check": "Picker to Run to Edit; Run starts from Plans; numbers only in Saved order; entries rotate together in Smart Order and follow the saved sequence; each entry shows its own Smart Stop; Save, Cancel and Delete ask only when data would be lost"
     },
     {
       "id": "R03",
@@ -49,15 +28,8 @@
     {
       "id": "R04",
       "journey": "Rooms view",
-      "steps": [
-        "rooms",
-        "rooms-ready",
-        "rooms-busy",
-        "rooms-failed",
-        "rooms-empty",
-        "room-limit"
-      ],
-      "check": "Map and list stay in step; each disabled Clean says why"
+      "steps": ["home-room-card", "rooms", "rooms-ready", "rooms-busy", "rooms-failed", "rooms-empty", "room-limit"],
+      "check": "Open Kitchen’s card and check Clean and Go to room. Choosing rooms and Done stay on the map. Select rooms in either view, open their settings, then leave through Done."
     },
     {
       "id": "R05",
@@ -98,13 +70,9 @@
     },
     {
       "id": "R08",
-      "journey": "Help popover",
-      "steps": [
-        "ready",
-        "plan-saved-intelligent",
-        "draw"
-      ],
-      "check": "Press ? on the map in each step; rows match the input you use, Draw adds its rows"
+      "journey": "Map controls, help and Wi-Fi signal",
+      "steps": ["ready", "plan-saved-intelligent", "draw", "wifi-survey"],
+      "check": "Press ? on the map and check the controls for the current input and drawing mode. In the Wi-Fi survey, toggle Wi-Fi signal under Layers, inspect a spot and read the Kitchen summary."
     },
     {
       "id": "R09",
@@ -166,17 +134,8 @@
     {
       "id": "R13",
       "journey": "Home shortcuts",
-      "steps": [
-        "home-shortcuts",
-        "home-shortcut-areas",
-        "home-plan-due-full",
-        "home-unpinned",
-        "home-shortcut-blocked",
-        "home-shortcut-running",
-        "home-pins-error",
-        "plan-saved-intelligent"
-      ],
-      "check": "One tap runs a pinned plan or area; a plan with custom areas counts them; a held one says why; no separate Open button; Show on home pins and unpins"
+      "steps": ["home-shortcuts", "home-shortcut-areas", "home-plan-due-full", "home-unpinned", "home-shortcut-blocked", "home-shortcut-running", "home-pins-error", "plan-saved-intelligent"],
+      "check": "Run starts the named shortcut in one tap. Its name opens the plan or area. A held shortcut says why. Show on home pins and unpins."
     },
     {
       "id": "R14",

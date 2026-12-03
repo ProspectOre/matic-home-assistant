@@ -9,7 +9,7 @@ import type {
   WorkspaceConnection,
   WorkspaceInvalidation,
 } from "./workspace-transport";
-import { liveMapFailed } from "./home-retry";
+import { liveMapFailed } from "./home-map-status";
 import { scheduleAfterMapAdmission } from "./map-admission-gate";
 
 interface WorkspaceSynchronizationCallbacks {

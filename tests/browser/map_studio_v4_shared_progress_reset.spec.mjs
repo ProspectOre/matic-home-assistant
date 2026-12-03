@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
-import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
 
 // A shared schedule whose counting Home Assistant can't confirm reports one
 // room reason, cadence_progress_unverified, and recovers only through a reset
@@ -35,8 +35,9 @@ test("a shared schedule's unverified progress loads and resets both modes", asyn
   await expect(panel.getByRole("button", { name: "Run plan Daily clean" })).toBeDisabled();
   await expect(panel.getByRole("paragraph").filter({ hasText: reason })).toBeVisible();
   await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+  await openPlanRooms(panel);
   await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-  const schedule = panel.getByRole("group", { name: "Smart cleaning for Kitchen" });
+  const schedule = panel.getByRole("group", { name: "Room schedule for Kitchen" });
   await expect(schedule.getByText(reason, { exact: true })).toBeVisible();
   const reset = schedule.getByRole("button", { name: "Reset schedule progress for Kitchen" });
   await expect(reset).toHaveText("Reset schedule progress");

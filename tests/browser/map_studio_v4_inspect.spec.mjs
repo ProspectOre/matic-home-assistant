@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { selectMapView } from "./map_studio_v4_gallery.mjs";
 
 // A tap on the live map opens a details card for the robot, a trail point, a
 // robot zone or a room, with the actions the panel already offers. Enter on
@@ -12,7 +13,7 @@ const ROOMS = [
   { id: "room-a", name: "Kitchen", center: [30, 40], boundary: [[0, 0], [60, 0], [60, 80], [0, 80]] },
   { id: "room-b", name: "Office", center: [80, 40], boundary: [[60, 0], [100, 0], [100, 80], [60, 80]] },
 ];
-const PLANS = { rooms: ROOMS.map(({ id, name }) => ({ room_id: id, name })), plans: [], selected_plan: null };
+const PLANS = { cleaning_defaults: { cleaning_mode: "mop", coverage_setting: "quick" }, rooms: ROOMS.map(({ id, name }) => ({ room_id: id, name })), plans: [], selected_plan: null };
 const AREAS = {
   scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [], selected_area: null,
   zones: [{ kind: "no_go", outline: [[1.2, 0.3], [1.5, 0.3], [1.5, 0.6], [1.2, 0.6]], holes: [], room_ids: ["room-b"], area_ids: [] }],
@@ -25,13 +26,16 @@ const mount = async (page, options = {}) => {
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
-  // The card is drawn by the layers chunk, which loads once the map is in.
-  await expect(panel.locator("[data-quick-layer=trail]")).toBeVisible();
-  // The fixture's scene has one point, so Fit map frames a few centimetres;
-  // frame the whole floor from above instead.
+  // Open the current View and Layers controls; Trail is no longer permanently shown.
+  await expect(panel.getByRole("button", { name: "View", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Layers", exact: true })).toBeVisible();
+  const mapKey = panel.locator(".map-key");
+  const narrow = (page.viewportSize()?.width ?? 0) <= 600;
+  if (narrow && await mapKey.evaluate((element) => element.open)) await mapKey.locator("summary").click();
+  await selectMapView(panel, "2D photo");
+  if (narrow && !(await mapKey.evaluate((element) => element.open))) await mapKey.locator("summary").click();
+  // The fixture's scene has one point, so set a stable frame for the whole floor.
   const canvas = panel.locator("matic-map-canvas-v4");
-  await canvas.evaluate((element) => element.dispatchEvent(new CustomEvent("matic-workspace-intent",
-    { detail: { type: "set-view", view: "top" }, bubbles: true, composed: true })));
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().view)).toBe("top");
   await canvas.evaluate((element) => element.rendererController.setCamera({ ...element.rendererController.camera,
     targetX: 0, targetZ: 0, distance: 1.2 }));
@@ -54,7 +58,7 @@ const tap = async (page, panel, x, y) => {
 const card = (panel) => panel.locator(".inspect");
 const rows = (panel) => card(panel).locator("dt, dd").allInnerTexts();
 
-test("a room, a zone and the robot each open a card with what fits, and Choose for a clean picks the room", async ({ page }) => {
+test("a room card cleans or visits that room, while zones and the robot show what fits", async ({ page }) => {
   const panel = await mount(page);
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
@@ -72,13 +76,52 @@ test("a room, a zone and the robot each open a card with what fits, and Choose f
   await expect.poll(async () => (await snapshot(panel)).followMode).toBe("follow");
 
   await tap(page, panel, 0.5, 0.9);
-  await card(panel).getByRole("button", { name: "Choose for a clean" }).click();
-  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "rooms", roomIds: ["room-a"] });
-  await expect(card(panel)).toHaveCount(0);
-  // In Choose rooms a tap picks rooms and opens no card.
-  await tap(page, panel, 1.35, 0.9);
-  await expect.poll(async () => (await snapshot(panel)).roomIds).toEqual(["room-a", "room-b"]);
-  await expect(card(panel)).toHaveCount(0);
+  await expect(card(panel).getByRole("button", { name: "Clean" })).toBeVisible();
+  await expect(card(panel).getByRole("button", { name: "Go to room" })).toBeVisible();
+  await card(panel).getByRole("button", { name: "Close details" }).click();
+});
+
+for (const [name, service] of [["Clean", "clean_room_sequence"], ["Go to room", "go_to_room"]]) {
+  test(`the room card's ${name} sends the catalog ID for the tapped room`, async ({ page }) => {
+    const panel = await mount(page);
+    await tap(page, panel, 0.5, 0.9);
+    await card(panel).getByRole("button", { name, exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map((call) => call.service))).toEqual([service]);
+    const { data, previews } = await page.evaluate(() => ({
+      data: window.__panelFixture.serviceCalls[0].data, previews: window.__panelFixture.roomPreviews,
+    }));
+    if (service === "clean_room_sequence") {
+      const rooms = [{ room: "room-a", cleaning_mode: "mop", coverage_setting: "quick" }];
+      expect(previews).toHaveLength(1);
+      expect(previews[0].rooms).toEqual(rooms);
+      expect(data).toMatchObject({ rooms, use_room_schedule: true });
+    } else {
+      expect(data.room).toBe("room-a");
+      expect(previews).toHaveLength(0);
+    }
+  });
+}
+
+test("a room card shows its verified completion day and its own mop schedule", async ({ page }) => {
+  const attributes = { matic_entry_id: "synthetic-entry", run: null,
+    last_completed_by_room: { "room-a": { at: "2026-12-01T12:00:00Z" }, "room-b": { at: "invalid" } } };
+  await page.clock.setFixedTime(new Date("2026-12-02T12:00:00Z"));
+  const panel = await mount(page, {
+    initialRobotStates: {
+      "vacuum.synthetic": { state: "idle", attributes: { matic_entry_id: "synthetic-entry" } },
+      "sensor.room_history": { state: "ready", attributes },
+      "sensor.other_robot_history": { state: "ready", attributes: { ...attributes, matic_entry_id: "other",
+        last_completed_by_room: { "room-a": { at: "2026-12-02T12:00:00Z" } } } },
+    },
+    initialPlanCatalog: { ...PLANS, rooms: PLANS.rooms.map((room) => ({ ...room,
+      shared_cadence_progress: { mop_due: room.room_id === "room-a" } })) },
+  });
+  await tap(page, panel, 0.5, 0.9);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().roomsLastCleaned)).toEqual({ "room-a": "2026-12-01T12:00:00Z" });
+  await expect(card(panel)).toContainText("Cleaned yesterday · Mop due");
+  await tap(page, panel, 1.35, 0.75);
+  await expect(card(panel).getByRole("heading", { name: "Office" })).toBeVisible();
+  await expect(card(panel)).not.toContainText(/Cleaned|Mop due/u);
 });
 
 test("Enter on the focused map inspects its middle, Escape closes the card, and Close returns focus to the map", async ({ page }) => {
@@ -108,14 +151,17 @@ test("Enter on the focused map inspects its middle, Escape closes the card, and 
 
 test("a trail point shows the robot's time, steps along the path, and the key names the arrows and the ring", async ({ page }) => {
   const panel = await mount(page, { initialRobotStates: CLEANING, posePosition: null });
-  await panel.locator("[data-quick-layer=trail]").click();
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await expect(panel.locator("[data-layer-control=trail]")).toBeVisible();
+  await panel.locator("[data-layer-control=trail]").click();
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([]);
   const start = 1_800_000_000;
   for (const [index, x] of [0.3, 0.5, 0.7].entries()) {
     await page.evaluate(({ x, at }) => window.__panelFixture.pushPose([x, 0.9], { observed_at: at, heading: null }), { x, at: start + index * 30 });
   }
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([[0.3, 0.9, start], [0.5, 0.9, start + 30], [0.7, 0.9, start + 60]]);
-  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Robot trail, earlier to later", "Direction of travel"]);
+  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Room names", "Robot trail, earlier to later", "Direction of travel"]);
 
   await tap(page, panel, 0.51, 0.91);
   await expect(card(panel).getByRole("heading", { name: "Trail point" })).toBeVisible();
@@ -126,7 +172,7 @@ test("a trail point shows the robot's time, steps along the path, and the key na
     .format(at * 1000), start + 30));
   await expect(card(panel)).toContainText("Times come from the robot.");
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts())
-    .toEqual(["No-go zone", "Robot trail, earlier to later", "Direction of travel", "Point you're inspecting"]);
+    .toEqual(["No-go zone", "Room names", "Robot trail, earlier to later", "Direction of travel", "Point you're inspecting"]);
 
   await card(panel).getByRole("button", { name: "Later point" }).click();
   await expect(card(panel).locator("dd").last()).toHaveText("3 of 3");
@@ -144,15 +190,22 @@ test("while the robot cleans, Stop stays in the Now bar, not on its card", async
   await expect(card(panel).getByRole("heading", { name: "Robot" })).toBeVisible();
   await expect(card(panel).getByRole("button", { name: /Stop/ })).toHaveCount(0);
   await expect(panel.getByRole("region", { name: "Robot status and action" }).getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
-  // A Choose for a clean would have nothing to start while the robot works.
+  // Room actions stay visible with a shared explanation during a clean.
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
-  await expect(card(panel).getByRole("button")).toHaveCount(1);
+  for (const name of ["Clean", "Go to room"]) {
+    const action = card(panel).getByRole("button", { name, exact: true });
+    await expect(action).toBeDisabled();
+    await expect(action).toHaveAccessibleDescription(/stop.*clean/i);
+  }
 });
 
 test("the map key and selected trail point identify a recorded backing maneuver", async ({ page }) => {
   const panel = await mount(page, { initialRobotStates: CLEANING, posePosition: null });
-  await panel.locator("[data-quick-layer=trail]").click();
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await expect(panel.locator("[data-layer-control=trail]")).toBeVisible();
+  await panel.locator("[data-layer-control=trail]").click();
+  await panel.getByRole("button", { name: "Layers", exact: true }).click();
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([]);
   const seen = Math.floor(Date.now() / 1000) - 3;
   for (const [index, x] of [0.74, 0.51, 0.28].entries()) {

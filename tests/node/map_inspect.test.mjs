@@ -43,6 +43,15 @@ test("a tap picks the robot, then the nearest trail point, then a zone, then a r
   assert.equal(at(4.2, 0.2), null, "no room, zone or trail");
 });
 
+test("hiding Zones closes its card and lets a tap choose the room underneath", () => {
+  const hit = at(1.2, 1.2);
+  assert.equal(hit.kind, "zone");
+  assert.equal(stillInspectable(state(), hit), true);
+  const hidden = state({ zonesVisible: false });
+  assert.equal(stillInspectable(hidden, hit), false);
+  assert.deepEqual(at(1.2, 1.2, hidden), { kind: "room", roomId: "room-a", at: { x: 1.2, y: 1.2 } });
+});
+
 test("the reach follows the map's scale", () => {
   assert.deepEqual(inspectAt(state(), scene, { x: 3.5, y: 1 }, ({ x, y }) => ({ x: x * 10, y: y * 10 })),
     { kind: "trail", point: trail.segments[1][0] });

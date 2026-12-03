@@ -37,7 +37,9 @@ async function loadGallery(page, { scenario = "ready", narrow = false } = {}) {
     document.body.style.margin = "0";
     document.body.append(gallery);
   }, { tag: GALLERY_TAG, selectedScenario: scenario, selectedNarrow: narrow });
-  return page.locator(GALLERY_TAG);
+  const gallery = page.locator(GALLERY_TAG);
+  await gallery.evaluate((element) => element.updateComplete);
+  return gallery;
 }
 
 const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
@@ -159,7 +161,7 @@ test.describe("room schedule model", () => {
       const left = m.scheduleModel(t, "en", input({ ...shared, scope: "plan" }, room(shared), g({ nextMopIn: 2 }), catalogRoom));
       return [model.sharedHint, model.joinPending, model.participating, model.explanation,
         m.withInterval(input(shared, room(shared), undefined, catalogRoom), "mop", 4)?.mopEveryN, left.explanation, left.mop.status];`);
-    expect(result).toEqual([false, false, true, "Changes apply to every plan using Kitchen's smart cleaning settings.", 4,
+    expect(result).toEqual([false, false, true, "Changes apply to every plan using Kitchen's room schedule.", 4,
       "Saving starts new progress for this plan only, and other plans keep the shared schedule.", null]);
   });
 
@@ -493,8 +495,8 @@ test.describe("Schedule block", () => {
   test("rows step, snap, turn Off and keep the rotation level", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
-    await expect(schedule.getByRole("heading", { level: 3, name: "Smart cleaning" })).toBeVisible();
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
+    await expect(schedule.getByRole("heading", { level: 3, name: "Room schedule" })).toBeVisible();
     const mop = schedule.getByRole("spinbutton", { name: /^Mop/ });
     const rotation = schedule.getByRole("spinbutton", { name: /vacuum/ });
     await expect(schedule.getByRole("spinbutton", { name: /^Mop every 3 cleans$/ })).toHaveValue("3");
@@ -556,7 +558,7 @@ test.describe("Schedule block", () => {
 
   test("occasional mopping steps Off to two, clamps typed one, and releases normal mode when off", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const mop = schedule.getByRole("spinbutton", { name: /^(Mop|Occasional mopping)/ });
     await mop.fill("");
     await mop.press("Tab");
@@ -580,7 +582,7 @@ test.describe("Schedule block", () => {
   test("legacy every-clean mopping stays untouched until edited", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     await patchState(page, `({ ...s, planDraft: { ...s.planDraft, rooms: s.planDraft.rooms.map((r,i) => i ? r : { ...r, cadence: { ...r.cadence, mopEveryN: 1 } }) } })`);
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const mop = schedule.getByRole("spinbutton", { name: "Mop every clean", exact: true });
     await expect(mop).toHaveValue("1");
     await expect(mop).toHaveAccessibleDescription(/This saved setting mops every clean/);
@@ -598,7 +600,7 @@ test.describe("Schedule block", () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Living room" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Living room" });
     await schedule.getByRole("button", { name: "Increase Heavy duty vacuum", exact: true }).click();
     const state = await snapshot(page);
     expect(state.planDraft.rooms[1].coverageSetting).toBe("standard");
@@ -612,7 +614,7 @@ test.describe("Schedule block", () => {
   test("the latest level wins after the rotation is turned off again", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const rotation = schedule.getByRole("spinbutton", { name: /vacuum/ });
     const level = schedule.getByRole("combobox", { name: "Vacuum level for Kitchen" });
     const cadence = async () => (await snapshot(page)).planDraft.rooms[0].cadence;
@@ -634,7 +636,7 @@ test.describe("Schedule block", () => {
   test("mode conflicts hold their control with one reason", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "plan-schedule-conflict" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const mop = schedule.getByRole("spinbutton", { name: "Occasional mopping", exact: true });
     await expect(mop).toHaveAttribute("aria-disabled", "true");
     await expect(mop).toHaveAccessibleDescription("This mode already mops every clean. Choose Vacuum above for occasional mopping.");
@@ -668,7 +670,7 @@ test.describe("Schedule block", () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     await patchState(page, `{ ...s, command: "pending", pendingAction: "save-plan" }`);
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const controls = scheduleControls(schedule);
     await expect(controls).toHaveCount(7);
     for (const control of await controls.all()) await expect(control).toHaveAttribute("aria-disabled", "true");
@@ -707,7 +709,7 @@ test.describe("Schedule block", () => {
     const saving = "Waiting for Home Assistant to save the plan.";
     const gallery = await loadGallery(page, { scenario: "plan-schedule-conflict" });
     await patchState(page, `{ ...s, command: "pending", pendingAction: "save-plan" }`);
-    let schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    let schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const turnOff = schedule.getByRole("button", { name: "Turn off the vacuum rotation in Kitchen", exact: true });
     await expect(turnOff).toHaveAttribute("aria-disabled", "true");
     await expect(turnOff).toHaveAccessibleDescription(saving);
@@ -719,7 +721,7 @@ test.describe("Schedule block", () => {
 
     await loadGallery(page, { scenario: "plan-cadence-blocked" });
     await patchState(page, `{ ...s, command: "pending", pendingAction: "save-plan" }`);
-    schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const reset = schedule.getByRole("button", { name: "Reset mopping progress for Kitchen" });
     await expect(reset).toHaveAttribute("aria-disabled", "true");
     await expect(reset).toHaveAccessibleDescription(saving);
@@ -731,7 +733,7 @@ test.describe("Schedule block", () => {
     test(`the level select and stepper ${shared ? "share" : "stack"} their line at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow });
-      const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+      const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
       // The sheet settles at its detent first, so both boxes are read in one frame.
       await schedule.evaluate(async (element) => {
         const root = element.getRootNode();
@@ -761,7 +763,7 @@ test.describe("next clean, Advanced and joining", () => {
 
   test("turning a row on joins Office's shared schedule, read-only until Save", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-schedule-available" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Office" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Office" });
     await expect(schedule.getByText("Office has a shared schedule, and turning on a row uses it.", { exact: true })).toBeVisible();
     await schedule.getByRole("button", { name: "Increase Occasional mopping", exact: true }).click();
     const mop = schedule.getByRole("spinbutton", { name: "Mop every 3 cleans" });
@@ -796,8 +798,8 @@ test.describe("next clean, Advanced and joining", () => {
   test("shared every-clean mopping needs an explicit Advanced join", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-schedule-available" });
     await patchState(page, `({ ...s, resources: { ...s.resources, plans: { ...s.resources.plans, value: { ...s.resources.plans.value, rooms: s.resources.plans.value.rooms.map(r => r.roomId !== "room-c" ? r : { ...r, sharedCadence: { ...r.sharedCadence, mopEveryN: 1 } }) } } } })`);
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Office" });
-    await expect(schedule.getByText(/New smart cleaning stays in this plan/)).toBeVisible();
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Office" });
+    await expect(schedule.getByText("Office's shared setting mops every clean. New room schedules stay in this plan; use Advanced to join the existing setting.", { exact: true })).toBeVisible();
     await schedule.getByText("Advanced", { exact: true }).click();
     await expect(schedule.getByRole("radio", { name: "In this plan only" })).toBeChecked();
     await expect(schedule.getByRole("radio", { name: "Across all plans (recommended)" })).not.toBeChecked();
@@ -821,8 +823,8 @@ test.describe("next clean, Advanced and joining", () => {
 
   test("the next-clean switch brings work forward and its label names it", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
-    await expect(schedule.getByText("Changes apply to every plan using Kitchen's smart cleaning settings.", { exact: true })).toBeVisible();
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
+    await expect(schedule.getByText("Changes apply to every plan using Kitchen's room schedule.", { exact: true })).toBeVisible();
     const next = schedule.getByRole("switch", { name: "Mop on the next clean" });
     await expect(next).toHaveAccessibleDescription("Do it once on the next clean, then resume the usual pattern.");
     await expect(next).toHaveAttribute("aria-checked", "false");
@@ -851,7 +853,7 @@ test.describe("next clean, Advanced and joining", () => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     // The mop is due in 2 and the rotation is due next clean, so only the mop can come forward.
     await patchState(page, `{ ...s, planDraft: { ...s.planDraft, rooms: s.planDraft.rooms.map((room, index) => index ? room : { ...room, cadenceProgress: { ...room.cadenceProgress, nextMopIn: 2, nextCoverageIn: 1 } }) } }`);
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const next = schedule.getByRole("switch");
     await expect(next).toHaveAccessibleName("Mop on the next clean");
     await next.click();
@@ -873,7 +875,7 @@ test.describe("next clean, Advanced and joining", () => {
       const plans = s.resources.plans.value.plans.map((plan) => ({ ...plan, rooms: plan.rooms.map(flag) }));
       return { ...s, resources: { ...s.resources, plans: { ...s.resources.plans, value: { ...s.resources.plans.value, plans } } }, planDraft: { ...s.planDraft, rooms: s.planDraft.rooms.map(flag) } };
     })()`);
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const next = schedule.getByRole("switch", { name: "Mop on the next clean" });
     const mop = schedule.getByRole("spinbutton", { name: "Mop every 3 cleans" });
     await expect(next).toHaveAttribute("aria-checked", "true");
@@ -892,7 +894,7 @@ test.describe("next clean, Advanced and joining", () => {
     const gallery = await loadGallery(page, { scenario: "plan-schedule-available" });
     await patchState(page, `{ ...s, resources: { ...s.resources, plans: { ...s.resources.plans, value: { ...s.resources.plans.value,
       rooms: s.resources.plans.value.rooms.map(({ sharedCadence, sharedCadenceProgress, ...room }) => room.roomId === "room-c" ? { ...room, sharedCadenceReasons: ["shared_schedule_unavailable"] } : room) } } } }`);
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Office" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Office" });
     await expect(schedule.getByText(/has a shared schedule/)).toHaveCount(0);
     await schedule.getByRole("button", { name: "Increase Occasional mopping", exact: true }).click();
     expect(await officeCadence(page)).toEqual({ scope: "plan", mopEveryN: 2, coverageEveryN: null, periodicCoverageSetting: null, doMopNext: false, doCoverageNext: false });
@@ -908,7 +910,7 @@ test.describe("next clean, Advanced and joining", () => {
   test("a shared schedule this room's mode can't use keeps the room to this plan, with a reason", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-schedule-available" });
     await patchState(page, `{ ...s, planDraft: { ...s.planDraft, rooms: s.planDraft.rooms.map((room) => room.roomId === "room-c" ? { ...room, cleaningMode: "vacuum_and_mop" } : room) } }`);
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Office" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Office" });
     await expect(schedule.getByText(/has a shared schedule/)).toHaveCount(0);
     await schedule.getByRole("button", { name: "Increase Heavy duty vacuum", exact: true }).click();
     expect(await officeCadence(page)).toEqual({ scope: "plan", mopEveryN: null, coverageEveryN: 1, periodicCoverageSetting: "heavy_duty", doMopNext: false, doCoverageNext: false });
@@ -924,7 +926,7 @@ test.describe("next clean, Advanced and joining", () => {
   test("a new schedule counts across all plans, and Advanced holds the choice", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Living room" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Living room" });
     const summary = schedule.locator("details.advanced > summary");
     await expect(summary).toHaveText("Advanced");
     expect(await schedule.locator("details.advanced").evaluate((details) => details.open)).toBe(false);
@@ -941,7 +943,7 @@ test.describe("next clean, Advanced and joining", () => {
   test("a level chosen while Off is forgotten with the draft", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Living room" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Living room" });
     const level = schedule.getByRole("combobox", { name: "Vacuum level for Living room" });
     await level.selectOption("quick");
     await expect(schedule.getByRole("spinbutton", { name: "Quick vacuum", exact: true })).toBeVisible();
@@ -949,6 +951,7 @@ test.describe("next clean, Advanced and joining", () => {
     await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(gallery.getByRole("button", { name: "Edit Daily clean", exact: true })).toBeVisible();
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
     await expect(level).toHaveValue("heavy_duty");
     await schedule.getByRole("button", { name: "Increase Heavy duty vacuum", exact: true }).click();
@@ -957,7 +960,7 @@ test.describe("next clean, Advanced and joining", () => {
 
   test("leaving a shared schedule says other plans keep it", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     // The rotation is due on the shared count; the plan's fresh count can bring it forward.
     await expect(schedule.getByRole("switch")).toHaveAccessibleName("Mop on the next clean");
     await schedule.getByText("Advanced", { exact: true }).click();
@@ -990,8 +993,9 @@ test.describe("saving next to a shared schedule", () => {
     await openPlanPicker(panel);
     await panel.getByRole("button", { name: /^Daily clean/ }).click();
     await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+    await panel.locator('[data-plan-edit-group="rooms"] > summary').click();
     await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-    return { panel, schedule: panel.getByRole("group", { name: "Smart cleaning for Kitchen" }) };
+    return { panel, schedule: panel.getByRole("group", { name: "Room schedule for Kitchen" }) };
   };
   const saved = async (page, panel) => {
     await panel.getByRole("button", { name: "Save", exact: true }).click();
@@ -1037,7 +1041,7 @@ test.describe("room menu and Reset", () => {
 
   test("More for Kitchen resets a schedule and returns focus to the room", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const more = schedule.getByRole("button", { name: "More for Kitchen" });
     await expect(more).toHaveAttribute("aria-haspopup", "menu");
     await more.click();
@@ -1078,7 +1082,7 @@ test.describe("room menu and Reset", () => {
 
   test("arrow keys move through the room menu and Tab leaves it", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     await schedule.getByRole("button", { name: "More for Kitchen" }).click();
     const menu = schedule.getByRole("menu", { name: "More for Kitchen" });
     const mop = menu.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" });
@@ -1095,7 +1099,7 @@ test.describe("room menu and Reset", () => {
 
   test("a save closes the room menu and its button says so", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     const more = schedule.getByRole("button", { name: "More for Kitchen" });
     await more.click();
     await expect(more).toHaveAttribute("aria-expanded", "true");
@@ -1110,7 +1114,7 @@ test.describe("room menu and Reset", () => {
     await patchState(page, `{ ...s, resources: { ...s.resources, plans: { ...s.resources.plans, value: { ...s.resources.plans.value,
       plans: s.resources.plans.value.plans.map((plan) => ({ ...plan, rooms: plan.rooms.map((room) => room.cadenceProgress
         ? { ...room, cadenceProgress: { ...room.cadenceProgress, mopProgress: 0, coverageProgress: 0 } } : room) })) } } } }`);
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     await expect(schedule.getByRole("spinbutton", { name: "Mop every 3 cleans" })).toBeVisible();
     await expect(schedule.getByRole("button", { name: "More for Kitchen" })).toHaveCount(0);
   });
@@ -1121,7 +1125,7 @@ test.describe("room menu and Reset", () => {
   ]) {
     test(`Reset waits for ${why}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-      const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+      const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
       if (setup === "dirty") await schedule.getByRole("button", { name: "Increase Mop every 3 cleans" }).click();
       else await patchState(page, setup);
       await schedule.getByRole("button", { name: "More for Kitchen" }).click();
@@ -1136,7 +1140,7 @@ test.describe("room menu and Reset", () => {
 
   test("progress Home Assistant can't confirm shows Reset in its row", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-blocked" });
-    const schedule = gallery.getByRole("group", { name: "Smart cleaning for Kitchen" });
+    const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     await expect(schedule.getByText("Can't run this plan until you fix Kitchen's schedule.", { exact: true })).toBeVisible();
     const mop = schedule.getByRole("spinbutton", { name: /^Mop/ });
     await expect(mop).toHaveAccessibleDescription("Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.");
@@ -1175,9 +1179,10 @@ test.describe("Reset through Home Assistant", () => {
       await openPlanPicker(panel);
       await panel.getByRole("button", { name: /^Daily clean/ }).click();
       await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+      await panel.locator('[data-plan-edit-group="rooms"] > summary').click();
       await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
       if (failing) await page.evaluate(() => window.__panelFixture.failNextService("reset_room_cadence"));
-      const schedule = panel.getByRole("group", { name: "Smart cleaning for Kitchen" });
+      const schedule = panel.getByRole("group", { name: "Room schedule for Kitchen" });
       await schedule.getByRole("button", { name: "More for Kitchen" }).click();
       await schedule.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" }).click();
       await panel.getByRole("dialog", { name: "Reset mopping progress?" }).getByRole("button", { name: "Reset", exact: true }).click();

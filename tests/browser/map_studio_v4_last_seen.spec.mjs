@@ -280,7 +280,10 @@ test(`visible initial map loads the historical marker without a visibility trans
     return result;
   }, pose);
   expect(result.visible).toBe(true);
-  expect(result.reads).toEqual(["history", "trail-1"]);
+  // The initial Home can also read the runs list after its deferred UI admission.
+  // The last-seen path still reads one history and one trail, with no duplicate trail.
+  expect(result.reads.filter((read) => read === "trail-1")).toEqual(["trail-1"]);
+  expect(result.reads.filter((read) => read === "history")).toHaveLength(2);
   expect(result.seen).toEqual({ entryId: "entry", mapSessionKey: "d".repeat(64), position: [1.25, 2.5] });
 });
 }

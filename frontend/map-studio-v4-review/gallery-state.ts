@@ -1,3 +1,4 @@
+import { parseWifiSignal } from "../map-studio-v4/wifi-signal";
 import { liveCameraKey } from "../map-studio-v4/camera-preferences";
 import type {
   AreasCatalog,
@@ -171,9 +172,10 @@ const planWithRooms = (
 
 // Custom areas in plans: the plans list sends each plan's run order as
 // entries, a room or a custom area with its own settings and name.
-const roomEntry = (roomId: string) => ({ kind: "room", room_id: roomId });
+const roomEntry = (roomId: string) => ({ kind: "room" as const, roomId });
 const areaEntry = (area: SavedArea) => ({
-  kind: "area", area_id: area.id, name: area.name, cleaning_mode: area.cleaningMode, coverage_setting: area.coverageSetting,
+  kind: "area" as const, areaId: area.id, name: area.name, cleaningMode: area.cleaningMode,
+  coverageSetting: area.coverageSetting, smartStop: false,
 });
 const areaStep = (area: SavedArea) => ({
   areaId: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, cadenceReasons: [],
@@ -247,6 +249,16 @@ const patchFirstRoom = (plan: SavedPlan, patch: Partial<PlanRoom>): SavedPlan =>
   return planWithRooms(plan, [{ ...requireFixture(first, "plan room"), ...patch }, ...rest]);
 };
 
+export const galleryWifiSurvey = () => parseWifiSignal({
+  enabled: true,
+  cell_size: 0.5,
+  cells: [
+    { x: 1.25, y: 1.25, size: 0.5, dbm: -49, samples: 3, updated_at: 1_800_000_000 },
+    { x: 2.25, y: 1.25, size: 0.5, dbm: -77, samples: 2, updated_at: 1_800_000_000 },
+  ],
+  rooms: [{ name: "Kitchen", dbm: -60, weakest: -77, samples: 5 }],
+});
+
 export const createGalleryState = (scenario: GalleryScenario): WorkspaceState => {
   const base = verified();
   const state = { ...base, cameraKey: liveCameraKey(base) };
@@ -255,6 +267,11 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
   switch (scenario) {
     case "ready":
       return state;
+    case "wifi-survey": {
+      const entry = { ...syntheticEntry(), wifiHeatmapUrl: "/api/matic_robot/wifi_heatmap/synthetic" };
+      return { ...state, wifiSignal: galleryWifiSurvey(), resources: { ...state.resources, entry,
+        catalog: { ...state.resources.catalog, value: [entry] } } };
+    }
     case "cleaning":
       return { ...state, activity: "cleaning", currentArea: "Kitchen" };
     case "cleaning-between-rooms":
@@ -678,6 +695,14 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return { ...state, coherence: "degraded" };
     // The home plan card's third line kinds: due
     // work in two rooms, a paused plan, a blocked run.
+    // The last managed clean stopped early. An older robot record can be
+    // repeated, and the next scheduled clean has a name but no room count.
+    case "home-room-card":
+    case "home-daily-summary":
+      return {
+        ...state,
+        nextSchedule: { name: "Weekday clean", startsAt: "2026-11-03T09:00:00-08:00", detail: null },
+      };
     case "home-plan-due": {
       const saved = savedDailyPlan();
       const rooms = saved.rooms.map((room, index): PlanRoom => index === 0
@@ -812,12 +837,24 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return openPlan(withAreas(state), areasPlan("ordered"), "edit");
     case "plan-edit-areas-rotation":
       return openPlan(withAreas(state), areasPlan("intelligent"), "edit");
+    case "plan-edit-smart-stop":
+    case "plan-run-smart-stop": {
+      const plan = areasPlan("ordered");
+      const smartStopPlan: SavedPlan = {
+        ...plan,
+        rooms: plan.rooms.map((room) => room.roomId === "room-a"
+          ? { ...room, smartStop: true, smartStopThreshold: 80 } : room),
+        entries: (plan.entries ?? []).map((entry) => entry.kind === "area" && entry.areaId === "entryway"
+          ? { ...entry, smartStop: true } : entry),
+      };
+      return openPlan(withAreas(state), smartStopPlan, scenario === "plan-edit-smart-stop" ? "edit" : "run");
+    }
     case "plan-edit-area-stale": {
       // Porch mat was drawn on another map and Old rug was deleted: both
       // need attention, and the changed plan can't save until they go.
       const plan = areasPlan("ordered");
-      const entries = [...plan.entries as unknown[], areaEntry(galleryArea("porch")),
-        { kind: "area", area_id: "old-rug", name: "Old rug", cleaning_mode: "vacuum", coverage_setting: "quick" }];
+      const entries = [...(plan.entries ?? []), areaEntry(galleryArea("porch")),
+        { kind: "area" as const, areaId: "old-rug", name: "Old rug", cleaningMode: "vacuum" as const, coverageSetting: "quick" as const, smartStop: false }];
       const edited = openPlan(withAreas(state), { ...plan, entries }, "edit");
       return { ...edited, planDraft: { ...edited.planDraft, dirty: true } };
     }

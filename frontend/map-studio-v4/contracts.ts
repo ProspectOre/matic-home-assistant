@@ -37,6 +37,8 @@ export interface LayerChoice {
   readonly trail: boolean;
   readonly wifi: boolean;
   readonly floorTypes: boolean;
+  readonly zones: boolean;
+  readonly labels: boolean;
 }
 
 export interface CameraPreference {
@@ -261,8 +263,6 @@ export interface PlanDraft {
   readonly runBehavior: "intelligent" | "ordered";
   readonly rooms: readonly import("./backend-contracts").PlanRoom[];
   readonly returnToBase: boolean;
-  readonly finishCurrentRoom: boolean | undefined;
-  readonly finishCurrentRoomThreshold: number;
   readonly occupancyAware: boolean;
   /** Per-room sensor overrides set by action; Matic Map keeps them as saved. */
   readonly occupancySensors: Readonly<Record<string, string>>;
@@ -285,6 +285,7 @@ export interface PlanDraftArea {
   readonly name: string;
   readonly cleaningMode: CleaningMode;
   readonly coverageSetting: CoverageSetting;
+  readonly smartStop: boolean;
   /** How many of the draft's rooms run before it; an area keeps this place as rooms rotate. */
   readonly slot: number;
 }
@@ -418,6 +419,7 @@ export interface PhotoMarks {
 
 export interface ReportedState {
   readonly deepMop: RobotSetting | null;
+  readonly roomsLastCleaned: Readonly<Record<string, string>>;
   readonly lastRun: ManagedRunSummary | null;
   /** The plan run the robot paused in, kept while it stays paused so an ending run shows (`pausedRunEnded`). */
   readonly heldRunId: string | null;
@@ -503,6 +505,8 @@ export interface ViewState {
   readonly view: MapView;
   readonly appearance: MapAppearance;
   readonly labelsVisible: boolean;
+  /** The live robot's configured zones are shown unless the user hides this layer. */
+  readonly zonesVisible: boolean;
   readonly followMode: FollowMode;
   readonly homePresentation: { readonly view: MapView; readonly appearance: MapAppearance } | null;
   readonly roomCandidates: readonly string[];
@@ -530,6 +534,8 @@ export interface ViewState {
 export interface WorkspaceState extends ReportedState, ViewState {}
 
 export type WorkspaceIntent =
+  | { readonly type: "clean-inspected-room"; readonly roomId: string }
+  | { readonly type: "go-to-inspected-room"; readonly roomId: string }
   | { readonly type: "set-host"; readonly host: HostState }
   | {
       readonly type: "set-operational-state";
@@ -547,6 +553,7 @@ export type WorkspaceIntent =
       readonly camera: CameraPreference;
     }
   | { readonly type: "toggle-labels" }
+  | { readonly type: "toggle-zones" }
   | { readonly type: "toggle-wifi-signal" }
   | { readonly type: "toggle-floor-types" }
   | { readonly type: "set-follow-mode"; readonly mode: FollowMode }
@@ -583,6 +590,7 @@ export type WorkspaceIntent =
   | { readonly type: "toggle-room"; readonly roomId: string }
   /** Moves a plan room a map edit removed to the room now on the map with its name. */
   | { readonly type: "relink-room"; readonly roomId: string; readonly toRoomId: string }
+  | { readonly type: "select-all-rooms" }
   | { readonly type: "clear-selection" }
   | {
       readonly type: "patch-room-settings";
@@ -768,6 +776,7 @@ export interface HassProjection {
   readonly entryKey: string | null;
   readonly robotLabel: string;
   readonly robots: readonly RobotChoice[];
+  readonly roomsLastCleaned: Readonly<Record<string, string>>;
   readonly lastRun: ManagedRunSummary | null;
   readonly smartStop?: SmartStopStatus | null;
   readonly nextSchedule?: ScheduledRun | null;
@@ -813,6 +822,8 @@ export interface RouteLike {
 }
 
 const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
+  "clean-inspected-room": true,
+  "go-to-inspected-room": true,
   "set-host": true,
   "set-operational-state": true,
   "set-narrow-hint": true,
@@ -821,6 +832,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "set-quality": true,
   "set-camera": true,
   "toggle-labels": true,
+  "toggle-zones": true,
   "toggle-wifi-signal": true,
   "toggle-floor-types": true,
   "set-follow-mode": true,
@@ -846,6 +858,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "redo-draft": true,
   "toggle-room": true,
   "relink-room": true,
+  "select-all-rooms": true,
   "clear-selection": true,
   "patch-room-settings": true,
   "set-use-room-schedule": true,

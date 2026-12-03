@@ -67,12 +67,26 @@ def validated_area_command(
             (float(item["x"]), float(item["y"]), float(item["radius"]))
             for item in area["circles"]
         ]
-        mode_value = cleaning_mode or area["cleaning_mode"]
-        coverage_value = coverage_setting or area["coverage_setting"]
-        if not isinstance(mode_value, str) or not isinstance(coverage_value, str):
+        stored_mode = area["cleaning_mode"]
+        stored_coverage = area["coverage_setting"]
+        if not isinstance(stored_mode, str) or not isinstance(stored_coverage, str):
             raise TypeError("cleaning settings must be strings")
-        mode = CleaningMode(mode_value)
-        coverage = CoverageSetting(coverage_value)
+        if cleaning_mode is not None and not isinstance(
+            cleaning_mode, str | CleaningMode
+        ):
+            raise TypeError("cleaning mode must be a string or CleaningMode")
+        if coverage_setting is not None and not isinstance(
+            coverage_setting, str | CoverageSetting
+        ):
+            raise TypeError("coverage must be a string or CoverageSetting")
+        saved_mode = CleaningMode(stored_mode)
+        saved_coverage = CoverageSetting(stored_coverage)
+        mode = saved_mode if cleaning_mode is None else CleaningMode(cleaning_mode)
+        coverage = (
+            saved_coverage
+            if coverage_setting is None
+            else CoverageSetting(coverage_setting)
+        )
     except (KeyError, TypeError, ValueError) as err:
         raise validation_error(
             "The saved custom area is invalid", "invalid_area"
@@ -269,6 +283,9 @@ def normalize_saved_room(
     room: dict[str, Any],
     room_map: dict[str, str],
     kept: Mapping[str, Mapping[str, Any]] | None = None,
+    *,
+    default_cleaning_mode: str = CleaningMode.BOTH.value,
+    default_coverage_setting: str = CoverageSetting.OPTIMAL.value,
 ) -> dict[str, Any]:
     """Resolve one mapped room and preserve its individual preferences.
 
@@ -280,6 +297,18 @@ def normalize_saved_room(
     stored = (kept or {}).get(identifier := str(raw["room"]))
     if stored is not None:
         room_map = {**room_map, identifier: identifier}
+    raw.setdefault(
+        "cleaning_mode",
+        stored.get("cleaning_mode", default_cleaning_mode)
+        if stored is not None
+        else default_cleaning_mode,
+    )
+    raw.setdefault(
+        "coverage_setting",
+        stored.get("coverage_setting", default_coverage_setting)
+        if stored is not None
+        else default_coverage_setting,
+    )
     raw["room_id"] = resolve_room_id(identifier, room_map)
     resolved = resolve_rooms([raw], room_map)[0]
     normalized = {

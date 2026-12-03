@@ -24,7 +24,7 @@ from .plan_model import (
     plan_setting,
     room_cadence_identity,
 )
-from .repair_placeholders import repair_placeholders
+from .repair_placeholders import map_deep_link, repair_placeholders
 from .room_coherence import current_floor_plan
 
 if TYPE_CHECKING:
@@ -65,12 +65,7 @@ def async_sync_plan_room_issue(
         translation_key="plan_room_relink" if fixable else "plan_room_missing",
         translation_placeholders={
             **repair_placeholders(hass, entry_id),
-            "plans": ", ".join(
-                sorted(
-                    (str(plans[plan_id].get("name") or plan_id) for plan_id in stale),
-                    key=str.casefold,
-                )
-            ),
+            "plans": _plan_links(stale),
         },
     )
 
@@ -99,6 +94,14 @@ def _plan_room_ids(plan: Mapping[str, Any]) -> set[str]:
     }
 
 
+def _plan_links(plan_ids: list[str]) -> str:
+    """List stale plans as links without exposing user-controlled labels."""
+    return "\n".join(
+        f"- [Open plan {index}]({map_deep_link('plans', plan_id)})"
+        for index, plan_id in enumerate(plan_ids, start=1)
+    )
+
+
 def plan_room_links(
     plans: Mapping[str, Any],
     floor_plan: FloorPlan,
@@ -116,6 +119,20 @@ def plan_room_links(
         if matched:
             links[plan_id] = matched
     return links
+
+
+def _repair_room_links(links: Mapping[str, Mapping[str, str]]) -> str:
+    """Show each saved plan and replacement room as a deep link."""
+    rows: list[str] = []
+    room_index = 0
+    for plan_index, (plan_id, moves) in enumerate(links.items(), start=1):
+        for target in moves.values():
+            room_index += 1
+            rows.append(
+                f"- [Open plan {plan_index}]({map_deep_link('plans', plan_id)}): "
+                f"[open replacement room {room_index}]({map_deep_link('room', target)})"
+            )
+    return "\n".join(rows)
 
 
 def _stale_plans(plans: Mapping[str, Any], floor_plan: FloorPlan) -> list[str]:
@@ -164,16 +181,11 @@ class PlanRoomRepairFlow(RepairsFlow):
         shown = (links, plan_floor_token(floor_plan))
         if user_input is None or shown != self._shown:
             self._shown = shown
-            names = {room.id: room.name for room in floor_plan.rooms}
             return self.async_show_form(
                 step_id="init",
                 description_placeholders={
                     **repair_placeholders(self.hass, self._entry_id),
-                    "rooms": "\n".join(
-                        f"- {plans[plan_id].get('name') or plan_id}: "
-                        + ", ".join(names[target] for target in moves.values())
-                        for plan_id, moves in links.items()
-                    ),
+                    "rooms": _repair_room_links(links),
                 },
             )
         try:

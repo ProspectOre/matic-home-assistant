@@ -41,7 +41,8 @@ const mount = async (page, floors, { beforeMount = () => undefined } = {}) => {
 const snapshot = (panel, read) => panel.evaluate((element, source) =>
   new Function("state", `return ${source}`)(element.getWorkspaceSnapshot()), read);
 const historyReads = (page) => page.evaluate(() => window.__panelFixture.historyReads);
-const floorOptions = (panel) => panel.getByRole("combobox", { name: "Choose floor" }).locator("option");
+const floorPicker = (panel) => panel.getByRole("combobox", { name: "Choose floor" });
+const floorOptions = (panel) => floorPicker(panel).locator("option");
 const listed = async (panel) => {
   await expect(floorOptions(panel)).toHaveText(["Home", "Loft"]);
   await expect.poll(() => snapshot(panel, "state.resources.history.status")).toBe("ready");
@@ -75,8 +76,7 @@ test("a home with one floor never reads the floor list for the live map", async 
   await expect.poll(() => page.evaluate(() => window.__panelFixture.catalogReads), { timeout: 8_000 }).toBeGreaterThan(catalogReads);
   expect(await historyReads(page)).toBe(0);
   expect(await snapshot(panel, "state.resources.history.status")).toBe("idle");
-  await expect(floorOptions(panel)).toHaveCount(1);
-  await expect(panel.getByRole("combobox", { name: "Choose floor" })).toBeDisabled();
+  await expect(floorPicker(panel)).toHaveCount(0);
 });
 
 test("a pushed saved-map change refreshes the floor list in place", async ({ page }) => {
@@ -144,8 +144,7 @@ test("a floor mapped or removed since the last read updates the list on the next
     window.__panelFixture.setHistory(history);
     window.__panelFixture.setCatalogEntries([shrunk]);
   }, entry(1));
-  await expect(floorOptions(panel)).toHaveCount(1, { timeout: 8_000 });
-  await expect(panel.getByRole("combobox", { name: "Choose floor" })).toBeDisabled();
+  await expect(floorPicker(panel)).toHaveCount(0, { timeout: 8_000 });
   expect(await snapshot(panel, "state.generation")).toBe(generation);
 });
 
@@ -190,6 +189,8 @@ test("Activity opens Map history after the floor list has exhausted its retries"
   const catalogReads = await page.evaluate(() => window.__panelFixture.catalogReads);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.catalogReads), { timeout: 15_000 }).toBeGreaterThan(catalogReads + 1);
   expect(await historyReads(page)).toBe(0);
+  await expect(floorPicker(panel)).toHaveCount(0);
+
   await openSavedMaps(panel);
   await expect.poll(() => snapshot(panel, "state.workflow")).toBe("history");
   const mappedFloors = panel.getByRole("group", { name: "Mapped floors" });

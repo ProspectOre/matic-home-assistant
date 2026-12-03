@@ -398,10 +398,13 @@ async function measureScroll(page) {
 
 // Returns a reason string when the launcher is not reachable in this state.
 async function openHelp(page) {
-  const launcher = page.getByRole("button", { name: "How to move the map", exact: true });
-  if (await launcher.count() === 0) return "The How to move the map launcher is not rendered in this state.";
-  const target = launcher.first();
-  if (!(await target.isVisible())) return "The How to move the map launcher is not visible in this state.";
+  const view = page.getByRole("button", { name: "View", exact: true });
+  if (await view.count() === 0) return "The View control is not rendered in this state.";
+  const targetView = view.first();
+  if (!(await targetView.isVisible())) return "The View control is not visible in this state.";
+  await targetView.click({ timeout: 5000 });
+  const target = page.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true });
+  if (await target.count() === 0) return "The Map controls help entry is not rendered in this state.";
   await target.click({ timeout: 5000 });
   await settle(page);
   if (await target.getAttribute("aria-expanded") !== "true") {

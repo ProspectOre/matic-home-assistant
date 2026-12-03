@@ -544,8 +544,8 @@ export class MaticBackend {
     entityId: string,
     rooms: readonly {
       readonly room: string;
-      readonly cleaning_mode: CleaningMode;
-      readonly coverage_setting: CoverageSetting;
+      readonly cleaning_mode?: CleaningMode;
+      readonly coverage_setting?: CoverageSetting;
     }[],
     overrideRoomSchedule: boolean,
     signal?: AbortSignal,

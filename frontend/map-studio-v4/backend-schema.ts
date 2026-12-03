@@ -548,9 +548,16 @@ export interface PlanCatalogRoom {
   readonly shared_cadence_reasons?: readonly CadenceReason[];
 }
 
+/** The current robot defaults used to seed new cleaning entries. */
+export interface CleaningDefaults {
+  readonly cleaning_mode: CleaningMode;
+  readonly coverage_setting: CoverageSetting;
+}
+
 export interface PlansCatalog {
   readonly entry_id: string;
   readonly floor_token: string;
+  readonly cleaning_defaults: CleaningDefaults;
   readonly rooms: readonly PlanCatalogRoom[];
   readonly plans: readonly SavedPlan[];
   readonly selected_plan: string | null;

@@ -106,7 +106,9 @@ test.describe("deep links open the right place and fall back to the root", () =>
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none", scene: "ready" });
     await expect.poll(() => address(page)).toBe("");
     // The layers chunk draws the card; once it is in, the link has had its turn.
-    await expect(panel.locator("[data-quick-layer=trail]")).toBeVisible();
+    const canvas = panel.locator("matic-map-canvas-v4");
+    await canvas.getByRole("button", { name: "Layers", exact: true }).click();
+    await expect(canvas.locator("[data-layer-control=trail]")).toBeVisible();
     await expect(card(panel)).toHaveCount(0);
     expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
   });
@@ -114,7 +116,7 @@ test.describe("deep links open the right place and fall back to the root", () =>
   test("the review stage's hash is left alone, and a later link still opens", async ({ page }) => {
     const panel = await mount(page, "#w=390&h=844&step=3");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none", scene: "ready" });
-    await expect(panel.getByRole("button", { name: /^Clean rooms/ })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
     expect(await address(page)).toBe("#w=390&h=844&step=3");
     expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
 
@@ -139,7 +141,9 @@ test.describe("after a link", () => {
   test("a room link from Choose rooms opens the room's card on Home", async ({ page }) => {
     const panel = await mount(page, null);
     await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
-    await expect(panel.locator("[data-quick-layer=trail]")).toBeVisible();
+    const canvas = panel.locator("matic-map-canvas-v4");
+    await canvas.getByRole("button", { name: "Layers", exact: true }).click();
+    await expect(canvas.locator("[data-layer-control=trail]")).toBeVisible();
     await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
       { detail: { type: "open-workflow", workflow: "rooms" }, bubbles: true, composed: true })));
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "rooms" });

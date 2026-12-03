@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -123,18 +124,71 @@ def test_a_local_browser_run_reuses_only_its_own_checkouts_server(
     assert "reuseExistingServer: !process.env.CI," in config
 
 
+def test_live_browser_accepts_an_isolated_server_and_control_port() -> None:
+    """Parallel Home Assistant compatibility runs need independent ports."""
+    config = (ROOT / "playwright.live.config.mjs").read_text(encoding="utf-8")
+    live_spec = (ROOT / "tests" / "live" / "matic_map.spec.mjs").read_text(
+        encoding="utf-8"
+    )
+    assert "process.env.MATIC_LIVE_PORT ?? 8123" in config
+    assert "process.env.MATIC_LIVE_CONTROL_PORT ?? port + 1" in config
+    assert "port === controlPort" in config
+    assert "--port ${port} --control-port ${controlPort}" in config
+    assert "baseURL: origin," in config
+    assert "liveSimulatorControlURL: `http://127.0.0.1:${controlPort}`" in config
+    assert "testInfo.project.metadata.liveSimulatorControlURL" in live_spec
+    assert "new URL(baseURL).port) + 1" not in live_spec
+
+
+def test_live_server_imports_without_pytest() -> None:
+    """The live lane starts without pytest or its Home Assistant plugin."""
+    script = "\n".join(
+        (
+            "import importlib",
+            "import sys",
+            "sys.modules['pytest'] = None",
+            "sys.modules['pytest_homeassistant_custom_component'] = None",
+            "importlib.import_module('tests.live.server')",
+        )
+    )
+    subprocess.run(
+        [sys.executable, "-c", script],
+        check=True,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
 def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> None:
-    """A lane without its own install would rerun the pinned version."""
+    """Use the custom-component helper only for the pytest suite."""
     job = _workflow("nightly.yml")["jobs"]["nightly"]
     matrix = job["strategy"]["matrix"]
-    install = next(step["run"] for step in job["steps"] if "HA" in step.get("env", {}))
+    installs = [step for step in job["steps"] if "HA" in step.get("env", {})]
+    pytest_install = next(
+        step["run"] for step in installs if step["if"] == "matrix.suite == 'pytest'"
+    )
+    live_install = next(
+        step["run"] for step in installs if step["if"] == "matrix.suite == 'live'"
+    )
     conditions = [step.get("if") for step in job["steps"]]
 
     assert matrix == {"ha": ["minimum", "current", "beta"], "suite": ["pytest", "live"]}
     assert job["strategy"]["fail-fast"] is False
-    assert "$(jq -r .homeassistant hacs.json)" in install
+    assert "$(jq -r .homeassistant hacs.json)" in pytest_install
+    assert "pytest-homeassistant-custom-component" in pytest_install
+    assert "homeassistant" in live_install
+    assert "pytest-homeassistant-custom-component" not in live_install
+    assert "python -m pip install -e ." in live_install
+    assert "current) python -m pip install --upgrade homeassistant" in live_install
+    assert (
+        "beta) python -m pip install --upgrade 'homeassistant>=0.0.0b0'" in live_install
+    )
+    assert "install --upgrade --pre" not in live_install
     for lane in matrix["ha"]:
-        assert f"\n  {lane}) uv pip install " in install
+        assert f"\n  {lane}) uv pip install " in pytest_install
+    assert "\n  minimum) python -m pip install " in live_install
     for suite in matrix["suite"]:
         assert f"matrix.suite == '{suite}'" in conditions
     # A shallow scheduled checkout changes no file, so without --all check.py
@@ -149,7 +203,7 @@ def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> Non
     pin = next(i for i, run in enumerate(runs) if 'tomllib.load(open("uv.lock"' in run)
     assert '("ruff", "mypy")' in runs[pin]
     check = runs.index("python scripts/check.py --all --built")
-    assert runs.index(install) < pin < check
+    assert runs.index(pytest_install) < pin < check
 
 
 def _commands(job: dict[str, Any]) -> list[str]:

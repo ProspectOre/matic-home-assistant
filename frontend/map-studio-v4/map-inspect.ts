@@ -2,15 +2,15 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { MapZoneOverlay, SceneModel } from "./backend-contracts";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { icon, iconClose } from "./icons";
-import { formatDuration, formatList } from "./localize";
+import { formatDuration, formatList, formatRelativeDate } from "./localize";
 import type { MapPoint } from "./renderer-camera";
-import { roomAt } from "./renderer-hit-test";
 import { pointInPolygon } from "./renderer-math";
-import { trailVisible } from "./renderer-overlays";
+import { trailVisible, visibleZones } from "./renderer-overlays";
 import type { TrailPoint } from "./run-history-data";
 import { backingLinks } from "./trail-path";
+import { resolveSceneRoom } from "./spatial-identity";
 import { statusCopy } from "./shell-presentation";
-import { canFollowRobot, canSelectRooms, canShowExactPose } from "./state";
+import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -63,7 +63,7 @@ export const inspectAt = (
     }
     if (nearest) return { kind: "trail", point: nearest };
   }
-  const zone = state.resources.areas.value?.zones.find((candidate) => insideZone(candidate, at));
+  const zone = visibleZones(state)?.find((candidate) => insideZone(candidate, at));
   if (zone) return { kind: "zone", zone, at };
   const { metersPerCell, origin } = scene.metadata;
   const cellX = at.x / metersPerCell - origin[0];
@@ -105,7 +105,7 @@ export const stillInspectable = (state: WorkspaceState, inspected: Inspected): b
   switch (inspected.kind) {
     case "robot": return canShowExactPose(state) && !!state.resources.pose.value?.position;
     case "room": return !!state.resources.scene.value?.metadata.rooms.some((room) => room.id === inspected.roomId);
-    case "zone": return !!state.resources.areas.value?.zones.includes(inspected.zone);
+    case "zone": return !!visibleZones(state)?.includes(inspected.zone);
     case "trail": return trailPlace(state, inspected) !== null;
   }
 };
@@ -152,11 +152,12 @@ interface Details {
   readonly title: string;
   readonly rows: readonly (readonly [string, string])[];
   readonly note?: string;
+  readonly actionReason?: string;
   readonly actions: readonly TemplateResult[];
 }
 
-const button = (label: string, onClick: () => void, disabled = false) =>
-  html`<button class="ms-btn ms-btn--sm" type="button" ?disabled=${disabled} @click=${onClick}>${label}</button>`;
+const button = (label: string, onClick: () => void, disabled = false, describedBy?: string) =>
+  html`<button class="ms-btn ms-btn--sm" type="button" ?disabled=${disabled} aria-describedby=${describedBy ?? nothing} @click=${onClick}>${label}</button>`;
 
 const roomKey = (name: string | null | undefined): string => name?.toLocaleLowerCase().trim() ?? "";
 
@@ -170,6 +171,15 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   const room = scene.metadata.rooms.find(({ id }) => id === inspected.roomId);
   if (!room) return null;
   const rows: (readonly [string, string])[] = [size(context, ringArea(room.boundary) * scene.metadata.metersPerCell ** 2)];
+  const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value?.rooms ?? [] : [];
+  const identity = resolveSceneRoom(room, catalog);
+  const roomId = identity.status === "resolved" ? identity.roomId : null;
+  const completed = roomId === null ? null : state.roomsLastCleaned[roomId];
+  const roomSettings = catalog.find((item) => item.roomId === roomId);
+  const note = [
+    typeof completed === "string" ? t("v4_room_cleaned_when", "Cleaned {when}", { when: formatRelativeDate(completed, context.dates) }) : null,
+    roomSettings?.sharedCadenceProgress?.mopDue ? t("v4_room_mop_due", "Mop due") : null,
+  ].filter(Boolean).join(" · ");
   const floorTypes = state.floorTypes?.status === "ready" ? state.floorTypes : null;
   const on = (outlines: readonly Polygon[] | undefined) => outlines?.some((ring) => pointInPolygon(inspected.at.x, inspected.at.y, ring));
   const floor = on(floorTypes?.vent) ? t("v4_key_vent", "Floor vent") : on(floorTypes?.carpet) ? t("v4_key_carpet", "Carpet") : null;
@@ -177,14 +187,23 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   if (state.currentArea && roomKey(state.currentArea) === roomKey(room.name)) {
     rows.push([t("v4_inspect_robot", "Robot"), t("v4_inspect_robot_here", "In this room")]);
   }
-  const roomId = state.workflow === "none" && canSelectRooms(state) ? roomAt(scene, state, inspected.at) : null;
+  const canAct = state.workflow === "none" && state.dataMode === "live" && !state.floor.readOnly
+    && state.host.connected && state.host.administrator && state.host.robotConnected
+    && state.map.available && state.coherence === "current" && state.activity !== "problem";
+  const enabled = canStartMotion(state) && canSelectRooms(state);
+  const held = heldReasonKey(state);
+  const actionReason = canAct && roomId && !enabled
+    ? held ? t(held.reasonKey, held.reason) : t("v4_reason_stop_clean_first", "Stop the current clean first.") : undefined;
+  const reasonId = actionReason ? "inspect-action-reason" : undefined;
   return {
     title: room.name,
     rows,
-    actions: roomId ? [button(t("v4_inspect_choose_room", "Choose for a clean"), () => {
-      intent({ type: "open-workflow", workflow: "rooms" });
-      if (!state.selection.roomIds.includes(roomId)) intent({ type: "toggle-room", roomId });
-    })] : [],
+    note,
+    ...(actionReason ? { actionReason } : {}),
+    actions: canAct && roomId ? [
+      button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId }), !enabled, reasonId),
+      button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId),
+    ] : [],
   };
 };
 
@@ -195,7 +214,7 @@ const zoneDetails = (context: InspectContext, { zone }: Extract<Inspected, { kin
   const rooms = [...new Set(zone.roomIds.flatMap((id) => names.get(id) ?? []))];
   const area = ringArea(zone.outline) - zone.holes.reduce((sum, hole) => sum + ringArea(hole), 0);
   return {
-    title: zone.kind === "no_go" ? t("v4_key_no_go", "No-go zone") : t("v4_key_robot_zone", "Robot zone, purpose unknown"),
+    title: zone.kind === "no_go" ? t("v4_key_no_go", "No-go zone") : t("v4_key_robot_zone", "Zone set in the Matic app"),
     rows: [size(context, area), ...rooms.length
       ? [[t("v4_inspect_rooms", "Rooms"), formatList(state.locale, rooms)] as const] : []],
     actions: [],
@@ -282,6 +301,7 @@ export const inspectPanel = (context: InspectContext) => {
       <dl aria-live="polite">${details.rows.map(([term, detail]) => html`<dt>${term}</dt><dd>${detail}</dd>`)}</dl>
       ${details.note ? html`<p>${details.note}</p>` : nothing}
       <div class="inspect-actions">${details.actions}</div>
+      ${details.actionReason ? html`<p id="inspect-action-reason">${details.actionReason}</p>` : nothing}
     </section>
   `;
 };

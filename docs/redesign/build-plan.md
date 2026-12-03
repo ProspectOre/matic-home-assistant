@@ -45,6 +45,10 @@ Treat the counts as design targets. Record taps, scrolling and the visible
 result in each journey. For plan edits, count selecting the rooms and saving
 the change as well as reaching the editor.
 
+Slice 3 uses the managed room sequence for Clean everything. Repeat uses the
+latest ended clean with a robot record. The schedule row shows its name.
+Room Photos and Activity actions arrive with the room filters in slice 6.
+
 ## Bytes
 
 The baseline at `abd42dee` used 98,122 of 98,304 gzip bytes (`node

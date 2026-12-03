@@ -2,6 +2,13 @@ import { css, html, nothing, type CSSResult, type TemplateResult } from "lit";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 
 export const roomCandidateStyles: CSSResult = css`
+  .room-candidates-overlay {
+    position: absolute;
+    inset-block-start: 4rem;
+    inset-inline-start: .75rem;
+    max-inline-size: calc(100% - 1.5rem);
+    z-index: 6;
+  }
   .room-candidates {
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
@@ -70,36 +77,43 @@ export const renderRoomCandidates = (
   const hasDuplicateNames = [...counts.values()].some((count) => count > 1);
   const seen = new Map<string, number>();
   const close = () => intent({ type: "show-room-candidates", roomIds: [] });
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    close();
+  };
   return html`
-    <section class="room-candidates ms-surface" data-map-control data-room-candidate-picker role="dialog" aria-modal="false" aria-labelledby="room-candidates-title"
-      aria-describedby=${hasDuplicateNames ? "room-candidates-identity-help" : nothing} tabindex="-1">
-      <h2 class="room-candidates__heading" id="room-candidates-title">
-        <span>${t("v4_room_candidates_title", "Choose a room")}</span>
-        <button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_room_candidates_close", "Close room choices")} @click=${close}>×</button>
-      </h2>
-      ${hasDuplicateNames ? html`<p class="ms-meta" id="room-candidates-identity-help">
-        ${t("v4_room_candidates_identity_unresolved", "Matic can't tell these rooms apart. Rename them in the robot app and wait for the updated room names to appear.")}
-      </p>` : nothing}
-      ${candidates.length ? html`<ul class="room-candidates__list" role="list">
-        ${candidates.map((candidate) => {
-          const occurrence = (seen.get(candidate.name) ?? 0) + 1;
-          seen.set(candidate.name, occurrence);
-          const duplicate = (counts.get(candidate.name) ?? 0) > 1;
-          const label = duplicate
-            ? t("v4_room_candidate_select_numbered", "Select {room}, candidate {number}", { room: candidate.name, number: occurrence })
-            : t("v4_room_candidate_select", "Select {room}", { room: candidate.name });
-          return html`<li><button class="ms-btn ms-btn--secondary" type="button" data-map-control data-room-candidate=${candidate.roomId}
-            ?disabled=${duplicate}
-            aria-label=${label}
-            aria-describedby=${duplicate ? "room-candidates-identity-help" : nothing}
-            @click=${() => {
-              if (duplicate) return;
-              intent({ type: "toggle-room", roomId: candidate.roomId });
-              close();
-            }}>${candidate.name}${duplicate ? html`<small>${t("v4_room_candidate_number", "Candidate {number}", { number: occurrence })}</small>` : nothing}</button></li>`;
-        })}
-      </ul>` : html`<p class="ms-meta">${t("v4_room_candidates_unavailable", "Room details are no longer available. Close this list and try again.")}</p>`}
-      <button class="ms-btn ms-btn--secondary" type="button" @click=${close}>${t("v4_room_candidates_dismiss", "Cancel room choice")}</button>
-    </section>
+    <div class="room-candidates-overlay" @keydown=${onKeyDown}>
+      <section class="room-candidates ms-surface" data-map-control data-room-candidate-picker role="dialog" aria-modal="false" aria-labelledby="room-candidates-title"
+        aria-describedby=${hasDuplicateNames ? "room-candidates-identity-help" : nothing} tabindex="-1">
+        <h2 class="room-candidates__heading" id="room-candidates-title">
+          <span>${t("v4_room_candidates_title", "Choose a room")}</span>
+          <button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_room_candidates_close", "Close room choices")} @click=${close}>×</button>
+        </h2>
+        ${hasDuplicateNames ? html`<p class="ms-meta" id="room-candidates-identity-help">
+          ${t("v4_room_candidates_identity_unresolved", "Matic can't tell these rooms apart. Rename them in the robot app and wait for the updated room names to appear.")}
+        </p>` : nothing}
+        ${candidates.length ? html`<ul class="room-candidates__list" role="list">
+          ${candidates.map((candidate) => {
+            const occurrence = (seen.get(candidate.name) ?? 0) + 1;
+            seen.set(candidate.name, occurrence);
+            const duplicate = (counts.get(candidate.name) ?? 0) > 1;
+            const label = duplicate
+              ? t("v4_room_candidate_select_numbered", "Select {room}, candidate {number}", { room: candidate.name, number: occurrence })
+              : t("v4_room_candidate_select", "Select {room}", { room: candidate.name });
+            return html`<li><button class="ms-btn ms-btn--secondary" type="button" data-map-control data-room-candidate=${candidate.roomId}
+              ?disabled=${duplicate}
+              aria-label=${label}
+              aria-describedby=${duplicate ? "room-candidates-identity-help" : nothing}
+              @click=${() => {
+                if (duplicate) return;
+                intent({ type: "toggle-room", roomId: candidate.roomId });
+                close();
+              }}>${candidate.name}${duplicate ? html`<small>${t("v4_room_candidate_number", "Candidate {number}", { number: occurrence })}</small>` : nothing}</button></li>`;
+          })}
+        </ul>` : html`<p class="ms-meta">${t("v4_room_candidates_unavailable", "Room details are no longer available. Close this list and try again.")}</p>`}
+        <button class="ms-btn ms-btn--secondary" type="button" @click=${close}>${t("v4_room_candidates_dismiss", "Cancel room choice")}</button>
+      </section>
+    </div>
   `;
 };

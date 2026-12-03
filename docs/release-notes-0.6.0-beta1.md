@@ -65,12 +65,17 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   Order it is first in line for the next run. The Run view names the sensor
   holding each room, and each held room fires **Room held**.
 - **Rooms removed from the map.** If a map edit in the Matic app removes a room
-  a plan uses, a Repair names the plans to update.
+  a plan uses, a Repair links to the affected plans; plan names appear after
+  you open a plan in Matic Map.
 - **One-time room clean.** Unsaved room runs started from Matic Map are called
   **One-time room clean**.
 
 ## Robot commands
 
+- **Cleaning defaults.** Actions that omit cleaning mode or vacuum coverage now
+  use the robot's configured defaults. Existing automations that relied on
+  omitted fields now follow those settings instead of the former vacuum-and-mop
+  and standard-coverage defaults. Explicit action settings are unchanged.
 - **Send to sink.** `vacuum.send_command` with `command: sink_summon` sends the
   robot to the sink location saved in the Matic app and waits up to 15 minutes
   for a refill. Sent during a clean, the robot keeps its task and carries on
@@ -113,12 +118,12 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Automations
 
-- **Smart Stop for each room or custom area.** In one plan, the robot can dock
-  immediately in Entry and finish Kitchen first when Kitchen is at least 80%
-  done. Existing plans carry their previous settings into each room and custom
-  area. Automations using the old plan-wide fields still work in 0.6. New
-  automations can set Smart Stop for each entry. Thanks to @parkerbxyz for
-  describing the arrival-home case in [#615](https://github.com/ProspectOre/matic-home-assistant/issues/615).
+- **Smart Stop for each room or custom area.** Turn it off to dock immediately
+  without checking progress. For a room, turn it on to finish the room when it
+  reaches its progress threshold (50% by default); for a custom area, turn it
+  on to finish that area before docking. Existing plans carry their previous
+  settings into each room and custom area. Automations using the old plan-wide
+  fields still work in 0.6. New automations can set Smart Stop for each entry.
 
 - **Cleaning run.** The event entity `event.matic_cleaning_run` records each
   run event, from a plan starting to the robot's own Cleaning finished, with
@@ -234,3 +239,18 @@ and the first use of each logs a warning. Matic 0.7 removes them.
 - **What carries over.** Your plans, room schedules and saved maps carry over.
 - **Install.** HACS installs `matic_robot.zip` from the release. For a manual
   install, unpack that zip into `custom_components/matic_robot`.
+
+## Thanks
+
+Thanks to @parkerbxyz for reporting what happens to a saved plan after a room
+is removed or re-created, and for explaining when one room should stop
+immediately. [Missing-room report #517](https://github.com/ProspectOre/matic-home-assistant/issues/517),
+[map-edit request #519](https://github.com/ProspectOre/matic-home-assistant/issues/519),
+[Smart Stop request #615](https://github.com/ProspectOre/matic-home-assistant/issues/615).
+
+Thanks to @simplytoast1 for reporting the newer pairing IDs and proposing the
+fix in #608. Version 0.5.7-beta1 shipped a fix based on that proposal, and
+0.6 includes it. [Pairing report #607](https://github.com/ProspectOre/matic-home-assistant/issues/607),
+[proposed change #608](https://github.com/ProspectOre/matic-home-assistant/pull/608),
+[beta fix #609](https://github.com/ProspectOre/matic-home-assistant/pull/609),
+[0.6 port #610](https://github.com/ProspectOre/matic-home-assistant/pull/610).

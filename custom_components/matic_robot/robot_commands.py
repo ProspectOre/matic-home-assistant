@@ -648,10 +648,18 @@ class RobotCommands:
         runtime = self._runtime
         try:
             mode = enum_option(
-                CleaningMode, params.get("cleaning_mode", runtime.cleaning_mode)
+                CleaningMode,
+                params.get(
+                    "cleaning_mode",
+                    getattr(runtime, "cleaning_mode", CleaningMode.BOTH),
+                ),
             )
             coverage = enum_option(
-                CoverageSetting, params.get("coverage", runtime.coverage_setting)
+                CoverageSetting,
+                params.get(
+                    "coverage",
+                    getattr(runtime, "coverage_setting", CoverageSetting.OPTIMAL),
+                ),
             )
         except ValueError as err:
             raise validation_error(

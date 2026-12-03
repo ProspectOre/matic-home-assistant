@@ -26,6 +26,7 @@ interface ShortcutHost {
   readonly toggleEditing: () => void;
   readonly move: (pin: HomePin, direction: -1 | 1) => Promise<void>;
   readonly run: (pin: HomePin) => void;
+  readonly open: (pin: HomePin) => void;
   readonly emit: (intent: WorkspaceIntent) => void;
 }
 
@@ -49,18 +50,15 @@ const areaShortcutAction = (state: WorkspaceState, area: SavedArea) => selectPri
 // the shortcut says what to do instead.
 const CHECK_AREA = { label: "", kind: "primary", enabled: false, id: "check-area", reason: "Can't clean this area until you check it.", reasonKey: "v4_reason_check_area" } as const;
 
-// A shortcut is one button that runs (owner, 2026-10-14): it leads with the
-// play glyph, so it reads as "starts now", unlike the cards that open a
-// screen. Changing a plan or area is the Plans space's job.
-const shortcut = (host: ShortcutHost, pin: HomePin, name: string, title: string, lines: unknown, action: PrimaryAction | null, run: string, chip: unknown, position: number, total: number) => {
+const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown, action: PrimaryAction | null, run: string, chip: unknown, position: number, total: number) => {
   const { t, held } = host;
   const enabled = !held && action?.id === run && action.enabled;
   const reasonAction = held || enabled ? null : action;
-  const [before = "", after = ""] = host.editing ? ["", ""] : title.split("\u0000");
+  const reasonId = `shortcut-reason-${position}`;
   const body = html`${host.editing ? nothing : html`<span class="ms-row__lead">${icon(iconCleaning)}</span>`}<span class="ms-row__body">
-    <strong class="card-title"><span class="card-name">${before}<bdi>${name}</bdi>${after}</span>${chip}</strong>
+    <strong class="card-title"><span class="card-name"><bdi>${name}</bdi></span>${chip}</strong>
     ${lines}
-    ${reasonAction?.reason ? html`<span class="card-lines"><span class="line" data-tone="warning">${icon(iconNoticeWarning)}${actionReason(t, reasonAction, false, host.emit)}</span></span>` : nothing}
+    ${reasonAction?.reason ? html`<span class="card-lines"><span class="line" id=${reasonId} data-tone="warning">${icon(iconNoticeWarning)}${actionReason(t, reasonAction, false, host.emit)}</span></span>` : nothing}
   </span>`;
   if (host.editing) {
     const move = (event: Event, direction: -1 | 1) => {
@@ -88,15 +86,19 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, title: string,
       <button class="ms-btn ms-btn--icon" type="button" data-shortcut-kind=${pin.kind} data-shortcut-id=${pin.id} data-move-direction="down" aria-label=${t("v4_move_shortcut_down", "Move {shortcut} down", { shortcut: name })} aria-disabled=${String(atEnd)} @click=${(event: Event) => { if (!atEnd) move(event, 1); }}>${icon(iconMoveDown)}</button>
     </span>` : nothing}</div>`;
   }
-  return html`<button class="ms-row ms-row--card shortcut" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`} aria-disabled=${enabled ? nothing : "true"}
-    aria-describedby=${held ? "home-reason" : nothing} @click=${() => { if (enabled) host.run(pin); }}>${body}</button>`;
+  return html`<article class="ms-row ms-row--card shortcut">
+    <button class="ms-row shortcut-open" aria-label=${name} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${() => host.open(pin)}>${body}</button>
+    <button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
+      aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}
+      aria-describedby=${held ? "home-reason" : reasonAction?.reason ? reasonId : nothing} @click=${() => { if (enabled) host.run(pin); }}>${t("v4_run", "Run")}</button>
+  </article>`;
 };
 
 const planShortcut = (host: ShortcutHost, pin: HomePin, plan: SavedPlan, position: number, total: number) => {
   const { t, state } = host;
   const action = planShortcutAction(state, plan);
   const due = plan.enabled ? dueLines(t, state.locale, plan.nextRunPreview?.steps ?? []) : [];
-  return shortcut(host, pin, plan.name, t("v4_run_named_plan", "Run {plan}", { plan: "\u0000" }),
+  return shortcut(host, pin, plan.name,
     html`<small><bdi dir="auto">${planRowLine2(t, state.locale, plan)}</bdi></small>${due.length ? html`<span class="card-lines">${due.map((line) => html`<span class="line">${icon(iconDue)}${line}</span>`)}</span>` : nothing}`,
     "label" in action ? action : null, "run-plan", plan.enabled ? nothing : html`<span class="ms-chip">${t("v4_paused", "Paused")}</span>`, position, total);
 };
@@ -104,7 +106,7 @@ const planShortcut = (host: ShortcutHost, pin: HomePin, plan: SavedPlan, positio
 const areaShortcut = (host: ShortcutHost, pin: HomePin, area: SavedArea, position: number, total: number) => {
   const { t, state } = host;
   const action = areaShortcutAction(state, area);
-  return shortcut(host, pin, area.name, t("v4_clean_named_area", "Clean {area}", { area: "\u0000" }), html`<small>${settingLabel(t, area)}</small>`,
+  return shortcut(host, pin, area.name, html`<small>${settingLabel(t, area)}</small>`,
     !("label" in action) ? null : action.id === "save-area" ? CHECK_AREA : action, "run-area", nothing, position, total);
 };
 

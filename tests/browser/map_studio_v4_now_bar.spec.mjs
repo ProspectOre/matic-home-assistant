@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
-import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 const ACTIVE_HISTORY = JSON.parse(readFileSync(new URL("./fixtures/matic_active_cleaning_history.json", import.meta.url), "utf8"));
@@ -239,6 +239,7 @@ test("a save while the robot cleans leaves Stop one tap away", async ({ page }) 
   await panel.locator("matic-map-shell-v4").first().evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
     detail: { type: "set-plan-view", view: "edit" }, bubbles: true, composed: true,
   })));
+  await openPlanRooms(panel);
   await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().uncheck();
   await page.evaluate(() => window.__panelFixture.deferNextService());
   await panel.getByRole("button", { name: "Save", exact: true }).click();

@@ -2,6 +2,7 @@ import type { DialogKind, WorkspaceNotice } from "../map-studio-v4/contracts";
 
 export type GalleryScenario =
   | "ready"
+  | "wifi-survey"
   | "cleaning"
   | "cleaning-between-rooms"
   | "paused"
@@ -67,6 +68,8 @@ export type GalleryScenario =
   | "rooms-busy"
   | "rooms-failed"
   | "rooms-empty"
+  | "home-room-card"
+  | "home-daily-summary"
   | "home-plan-due"
   | "home-plan-paused"
   | "home-plan-blocked"
@@ -84,6 +87,8 @@ export type GalleryScenario =
   | "plan-edit-areas"
   | "plan-edit-areas-rotation"
   | "plan-edit-area-stale"
+  | "plan-edit-smart-stop"
+  | "plan-run-smart-stop"
   | "areas-in-plans"
   | "area-delete-refused"
   | "home-shortcut-areas"
@@ -95,6 +100,7 @@ export type GalleryScenario =
 
 export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "ready",
+  "wifi-survey",
   "cleaning",
   "cleaning-between-rooms",
   "paused",
@@ -160,6 +166,8 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "rooms-busy",
   "rooms-failed",
   "rooms-empty",
+  "home-room-card",
+  "home-daily-summary",
   "home-plan-due",
   "home-plan-paused",
   "home-plan-blocked",
@@ -177,6 +185,8 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "plan-edit-areas",
   "plan-edit-areas-rotation",
   "plan-edit-area-stale",
+  "plan-edit-smart-stop",
+  "plan-run-smart-stop",
   "areas-in-plans",
   "area-delete-refused",
   "home-shortcut-areas",

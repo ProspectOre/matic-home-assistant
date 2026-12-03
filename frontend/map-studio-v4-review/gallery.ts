@@ -7,7 +7,8 @@ import type { DateFormat, Localize, WorkspaceAction, WorkspaceIntent, WorkspaceS
 import { isWorkspaceIntent } from "../map-studio-v4/contracts";
 import { SHELL_TAG } from "../map-studio-v4/element-tags";
 import { GALLERY_SCENARIOS, type GalleryScenario } from "./gallery-scenarios";
-import { createGalleryState, withGalleryRoomPreview } from "./gallery-state";
+import { createGalleryState, galleryWifiSurvey, withGalleryRoomPreview } from "./gallery-state";
+import { selectAllRooms, toggleRoom } from "../map-studio-v4/room-selection";
 import { activityFixtureBackend, setActivityFixtureScenario } from "./activity-fixtures";
 import "../map-studio-v4/shell";
 import { WorkspaceStore, areaSelection } from "../map-studio-v4/state";
@@ -138,10 +139,23 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     // anywhere but an area's own screen starts with no area selected.
     const previous = this.#store.value;
     const before = previous.workflow;
+    if (event.detail.type === "toggle-room" && before === "rooms") {
+      toggleRoom(this.#store, event.detail.roomId);
+      this.#refreshRoomPreview();
+      return;
+    }
+    if (event.detail.type === "select-all-rooms") {
+      selectAllRooms(this.#store);
+      this.#refreshRoomPreview();
+      return;
+    }
     if (event.detail.type === "open-workflow" && event.detail.workflow === "draw" && before !== "draw" && before !== "areaReview") {
       this.#store.replace({ ...this.#store.value, ...areaSelection(this.#store.value, null) });
     }
     this.#store.dispatch(event.detail);
+    if (this.scenario === "wifi-survey" && event.detail.type === "toggle-wifi-signal" && !previous.wifiSignal) {
+      this.#store.replace({ ...this.#store.value, wifiSignal: galleryWifiSurvey() });
+    }
     // The effects' share of an area selection, played on the synthetic catalog.
     if (event.detail.type === "select-area") {
       this.#store.replace({ ...this.#store.value, ...areaSelection(this.#store.value, event.detail.areaId) });
@@ -170,6 +184,12 @@ export class MaticMapStudioGalleryV4 extends LitElement {
         });
       }
     }
+    if (this.#store.value.workflow === "rooms") {
+      this.#store.replace(withGalleryRoomPreview(this.#store.value));
+    }
+  }
+
+  #refreshRoomPreview(): void {
     if (this.#store.value.workflow === "rooms") {
       this.#store.replace(withGalleryRoomPreview(this.#store.value));
     }
