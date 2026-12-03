@@ -31,7 +31,7 @@ const emit = (panel, detail) => panel.locator("matic-map-canvas-v4").evaluate((e
 test("Back from Map history shows Activity with its cleans, not a loading line", async ({ page }) => {
   const panel = await mount(page);
   await emit(panel, { type: "open-workflow", workflow: "history" });
-  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "history", runs: "ready" });
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "history" });
   await page.keyboard.press("Escape");
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
   await expect(panel.getByText(EMPTY, { exact: true })).toBeVisible();

@@ -116,7 +116,7 @@ async function loadEffectHarness(page) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
 }
 
-const runCleanEverything = (page, { blocker = null, plansReady = false, defaults } = {}) => page.evaluate(async ({ blocker, plansReady, defaults }) => {
+const runCleanEverything = (page, { blocker = null, plansReady = false, defaults, leaveBeforeLoad = false, inspect = false } = {}) => page.evaluate(async ({ blocker, plansReady, defaults, leaveBeforeLoad, inspect }) => {
   const { EffectController, WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
   const ready = createGalleryState("ready");
   const catalog = { ...ready.resources.plans.value, cleaningDefaults: defaults ?? ready.resources.plans.value.cleaningDefaults };
@@ -147,10 +147,17 @@ const runCleanEverything = (page, { blocker = null, plansReady = false, defaults
   try {
     // The room list is read fresh, which needs a current map.
     await effects.refreshCatalog(true);
-    await effects.executeAction("clean-everything");
+    const done = inspect
+      ? effects.actOnInspectedRoom({ type: "clean-inspected-room", roomId: catalog.rooms[0].roomId })
+      : effects.executeAction("clean-everything");
+    if (leaveBeforeLoad) {
+      store.dispatch({ type: "open-workflow", workflow: "rooms" });
+      store.dispatch({ type: "open-workflow", workflow: "none" });
+    }
+    await done;
     return { roomIds: catalog.rooms.map((room) => room.roomId), previews, calls, notice: store.value.notice?.key ?? null };
   } finally { effects.dispose(); }
-}, { blocker, plansReady, defaults });
+}, { blocker, plansReady, defaults, leaveBeforeLoad, inspect });
 
 const startPendingCleanEverything = (page, stage = "preview") => page.evaluate(async (stage) => {
   const { EffectController, WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
@@ -237,6 +244,15 @@ test("Clean everything previews then cleans every room on the floor once", async
   }
 });
 
+for (const [label, inspect] of [["Clean everything", false], ["the inspected room's Clean action", true]]) {
+  test(`leaving and returning Home before preflight retires ${label}`, async ({ page }) => {
+    await loadEffectHarness(page);
+    const { previews, calls } = await runCleanEverything(page, { plansReady: true, leaveBeforeLoad: true, inspect });
+    expect(previews).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+}
+
 test("a pending Home clean stays retired after leaving and returning Home", async ({ page }) => {
   await loadEffectHarness(page);
   await startPendingCleanEverything(page);
@@ -271,10 +287,10 @@ test("leaving Home during the room catalog read retires its pending clean", asyn
   expect(await page.evaluate(() => window.__pendingCleanEverything.signal())).toBeUndefined();
 });
 
-test("a fresh composer takes the robot defaults and a reopened selection keeps its edits", async ({ page }) => {
+test("a fresh composer uses robot defaults and tab switches keep the selected-room draft", async ({ page }) => {
   await loadEffectHarness(page);
   const settings = await page.evaluate(async () => {
-    const { WorkspaceStore, createGalleryState, toggleRoom } = await import("/clean-bar-test.js");
+    const { WorkspaceStore, createGalleryState } = await import("/clean-bar-test.js");
     const ready = createGalleryState("ready");
     const plans = ready.resources.plans;
     const defaults = { cleaningMode: "mop", coverageSetting: "heavy_duty" };
@@ -283,13 +299,26 @@ test("a fresh composer takes the robot defaults and a reopened selection keeps i
     const read = () => [store.value.selection.cleaningMode, store.value.selection.coverageSetting];
     store.dispatch({ type: "open-workflow", workflow: "rooms" });
     const initial = read();
-    toggleRoom(store, plans.value.rooms[0].roomId);
+    const roomId = plans.value.rooms[0].roomId;
+    store.dispatch({ type: "transition", selection: { ...store.value.selection,
+      roomIds: [roomId], roomSettings: [{ roomId, cleaningMode: "mop", coverageSetting: "heavy_duty" }] } });
     store.dispatch({ type: "set-clean-settings", cleaningMode: "vacuum", coverageSetting: "quick" });
+    const edited = { settings: read(), rooms: [...store.value.selection.roomIds],
+      roomSettings: store.value.selection.roomSettings.map(({ roomId, cleaningMode, coverageSetting }) => ({ roomId, cleaningMode, coverageSetting })) };
+    store.dispatch({ type: "open-space", space: "plans" });
+    store.dispatch({ type: "open-space", space: "home" });
+    const returned = { settings: read(), rooms: [...store.value.selection.roomIds] };
     store.dispatch({ type: "open-workflow", workflow: "none" });
     store.dispatch({ type: "open-workflow", workflow: "rooms" });
-    return { initial, reopened: read(), rooms: store.value.selection.roomIds.length };
+    return { initial, edited, returned, reopened: read(), rooms: store.value.selection.roomIds.length };
   });
-  expect(settings).toEqual({ initial: ["mop", "heavy_duty"], reopened: ["vacuum", "quick"], rooms: 1 });
+  expect(settings).toEqual({
+    initial: ["mop", "heavy_duty"],
+    edited: { settings: ["vacuum", "quick"], rooms: ["room-a"],
+      roomSettings: [{ roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "quick" }] },
+    returned: { settings: ["vacuum", "quick"], rooms: ["room-a"] },
+    reopened: ["mop", "heavy_duty"], rooms: 0,
+  });
 });
 
 test("Clean everything sends this robot's configured defaults to preview and execution", async ({ page }) => {

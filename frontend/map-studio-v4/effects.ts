@@ -956,6 +956,24 @@ export class EffectController {
     }
   }
 
+  // Leaving Home permanently retires a click, even if its lazy preflight
+  // resolves after the user returns to the original room or robot.
+  async #withHomeClean(run: (current: () => boolean) => Promise<void>): Promise<void> {
+    const initial = this.#store.value;
+    if (initial.workflow !== "none" || this.#disposed) return;
+    let active = true;
+    const unsubscribe = this.#store.subscribe((state) => {
+      active &&= state.workflow === "none" && state.generation === initial.generation
+        && state.selection.entryId === initial.selection.entryId && state.selection.floorId === initial.selection.floorId
+        && state.owner?.userKey === initial.owner?.userKey && state.owner?.entryKey === initial.owner?.entryKey;
+    });
+    try {
+      await run(() => active && !this.#disposed);
+    } finally {
+      unsubscribe();
+    }
+  }
+
   async actOnInspectedRoom(intent: Extract<WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void> {
     const state = this.#store.value;
     if (this.#accessDenied || state.workflow !== "none" || !canStartMotion(state)
@@ -964,8 +982,10 @@ export class EffectController {
       await this.#motion.dispatch("matic_robot", "go_to_room", { room: intent.roomId });
       return;
     }
-    const preview = await this.#loadRoomPreview();
-    if (this.#store.value.generation === state.generation) await preview?.cleanInspectedRoom(intent.roomId);
+    await this.#withHomeClean(async (current) => {
+      const preview = await this.#loadRoomPreview();
+      if (current()) await preview?.cleanInspectedRoom(intent.roomId);
+    });
   }
 
   executeAction(id: string, settled?: SaveSettled): Promise<void>;
@@ -1043,8 +1063,12 @@ export class EffectController {
       }
       // Clean every floor room through Rooms' preflight if Home remains open.
       case "clean-everything": {
-        const { cleanEverything } = await import("./room-preview-controller");
-        await cleanEverything(this.#store, () => this.loadPlans({ force: true, inPlace: true }), () => this.#loadRoomPreview());
+        await this.#withHomeClean(async (current) => {
+          const catalog = await this.loadPlans({ force: true, inPlace: true });
+          if (!current() || !catalog?.rooms.length) return;
+          const preview = await this.#loadRoomPreview();
+          if (current()) await preview?.clean(catalog.rooms.map(({ roomId }) => roomId));
+        });
         return;
       }
       case "go-to-room": {

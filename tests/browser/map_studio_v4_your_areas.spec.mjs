@@ -110,6 +110,8 @@ test.describe("the plan shortcut shows every due line in full", () => {
 // ---- Home shortcuts ------------------------------------------------------
 
 test.describe("home shortcuts", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
   test("home lists the shortcuts in pin order under Shortcuts, below the Clean bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     const shortcutTiles = choices(gallery).locator(".shortcut");
