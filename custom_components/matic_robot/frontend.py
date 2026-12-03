@@ -6,6 +6,7 @@ import json
 import logging
 from hashlib import sha256
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from homeassistant.components import frontend
 from homeassistant.components.http import (  # type: ignore[attr-defined,unused-ignore]
@@ -38,6 +39,9 @@ from .slam_scene import MaticSlamScenePagesView, MaticSlamSceneView
 from .viewpoint_view import MaticViewpointsView, MaticViewpointView
 from .wifi_survey import MaticWifiHeatmapView
 from .workspace_socket import async_register as async_register_workspace_socket
+
+if TYPE_CHECKING:
+    from . import MaticConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 RELEASES_URL = "https://github.com/ProspectOre/matic-home-assistant/releases"
@@ -89,6 +93,12 @@ MATIC_MAP_PANEL_ELEMENT = f"matic-map-panel-v0-4-0-{MATIC_MAP_STUDIO_V4_VERSION}
 DATA_SLAM_SCENE_VIEW = f"{__package__}_slam_scene_view"
 DATA_FLOOR_LAYERS_VIEW = f"{__package__}_floor_layers_view"
 DATA_RUN_THUMBNAIL_VIEW = f"{__package__}_run_thumbnail_view"
+
+
+def track_floor_layers(hass: HomeAssistant, entry: MaticConfigEntry) -> None:
+    """Start bounded floor-layer warming for one loaded config entry."""
+    if floor_layers_view := hass.data.get(DATA_FLOOR_LAYERS_VIEW):
+        floor_layers_view.async_track_entry(hass, entry)
 
 
 def clear_slam_scene_cache(hass: HomeAssistant, entry_id: str) -> None:

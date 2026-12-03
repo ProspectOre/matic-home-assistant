@@ -37,7 +37,11 @@ from .const import (
 )
 from .firmware import FirmwareTracker
 from .floor_sync import AreaBindingSync, async_follow_slam_mission
-from .frontend import async_register_frontend, clear_slam_scene_cache
+from .frontend import (
+    async_register_frontend,
+    clear_slam_scene_cache,
+    track_floor_layers,
+)
 from .llm import async_register_matic_llm_api
 from .media_source import existing_photo_attachment_source
 from .migrations import async_create_upgrade_issue, async_migrate_entry
@@ -306,6 +310,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
     # is no entry state to restore.
     if (photo_source := existing_photo_attachment_source(hass)) is not None:
         photo_source.activate_entry(entry.entry_id)
+    track_floor_layers(hass, entry)
     return True
 
 

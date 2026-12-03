@@ -191,22 +191,60 @@ def _runtime(
     pages = (_semantic_entry(cells), HermesCollectionEntry(b"bad", b"bad"))
     identity = None if mission_id is None else SlamMapIdentity(MISSION, mission_id)
     floor = SimpleNamespace(mission_id=mission_id, partition_id_wire=b"partition")
-    return SimpleNamespace(
-        slam_map=SimpleNamespace(mission_identity=identity),
-        session=SimpleNamespace(floor=SimpleNamespace(value=floor)),
-        client=SimpleNamespace(
-            async_get_tracked_collection_entries=read
-            or AsyncMock(
-                side_effect=lambda name, limit: pages if name == "map_semantics" else ()
-            )
+    runtime = SimpleNamespace()
+    listeners = set()
+
+    def add_listener(listener):
+        listeners.add(listener)
+        return lambda: listeners.discard(listener)
+
+    def current_floor_plan(floor_plan):
+        current = runtime.slam_map.mission_identity
+        return current is not None and floor_plan.mission_id == current.mission_id
+
+    runtime.slam_map = SimpleNamespace(
+        mission_identity=identity,
+        async_add_listener=add_listener,
+        floor_plan_is_current=current_floor_plan,
+    )
+    runtime.session = SimpleNamespace(
+        floor=SimpleNamespace(value=floor, subscribe=add_listener),
+        state=SimpleNamespace(
+            value=SimpleNamespace(operational=SimpleNamespace(cleaning=False)),
+            subscribe=add_listener,
         ),
     )
+    runtime._listeners = listeners
+    runtime._floor = floor
+    runtime.client = SimpleNamespace(
+        async_get_tracked_collection_entries=read
+        or AsyncMock(
+            side_effect=lambda name, limit: pages if name == "map_semantics" else ()
+        )
+    )
+    return runtime
 
 
 def _request(runtime, *, state=ConfigEntryState.LOADED):
-    entry = SimpleNamespace(domain=DOMAIN, state=state, runtime_data=runtime)
+    entry = SimpleNamespace(
+        entry_id="entry", domain=DOMAIN, state=state, runtime_data=runtime
+    )
+    entry.async_on_unload = lambda remove: None
+    entry._state_listeners = []
+
+    def on_state_change(listener):
+        entry._state_listeners.append(listener)
+        return lambda: entry._state_listeners.remove(listener)
+
+    entry.async_on_state_change = on_state_change
+    entry.async_create_background_task = lambda hass, coro, name, eager_start=False: (
+        asyncio.create_task(coro, name=name)
+    )
     hass = SimpleNamespace(
         config_entries=SimpleNamespace(async_get_entry=MagicMock(return_value=entry)),
+        async_create_background_task=lambda coro, name, eager_start=True: (
+            asyncio.create_task(coro, name=name)
+        ),
         async_add_executor_job=AsyncMock(
             side_effect=lambda target, *args: target(*args)
         ),
@@ -243,10 +281,13 @@ async def test_view_serves_outlines_and_caches_them_per_floor() -> None:
         "custom_components.matic_robot.floor_layers.monotonic", return_value=1e12
     ):
         await view.get(_request(runtime), "entry")
+        await view._refreshes["entry"].task
     assert runtime.client.async_get_tracked_collection_entries.await_count == 6
 
     view.clear_entry("entry")
     await view.get(_request(runtime), "entry")
+    if view._refreshes["entry"].task is not None:
+        await view._refreshes["entry"].task
     assert runtime.client.async_get_tracked_collection_entries.await_count == 8
 
 
@@ -257,6 +298,18 @@ async def test_view_needs_a_loaded_entry_with_a_known_floor(known_floor) -> None
     assert response.status == 404
 
 
+async def test_view_rejects_an_entry_runtime_swap_during_lookup() -> None:
+    runtime = _runtime()
+    request = _request(runtime)
+    hass = request.app[KEY_HASS]
+    first = hass.config_entries.async_get_entry.return_value
+    replacement = (
+        _request(_runtime()).app[KEY_HASS].config_entries.async_get_entry.return_value
+    )
+    hass.config_entries.async_get_entry.side_effect = (first, replacement)
+    assert (await MaticFloorLayersView().get(request, "entry")).status == 409
+
+
 async def test_view_reports_unavailable_when_the_read_fails() -> None:
     for error in (CannotConnectError("down"), TimeoutError()):
         runtime = _runtime(read=AsyncMock(side_effect=error))
@@ -264,11 +317,36 @@ async def test_view_reports_unavailable_when_the_read_fails() -> None:
         assert response.status == 503
 
 
+async def test_failed_read_has_a_short_retry_cooldown() -> None:
+    runtime = _runtime(
+        read=AsyncMock(
+            side_effect=[
+                CannotConnectError("down"),
+                (),
+                (_semantic_entry(_carpet()),),
+                (),
+            ]
+        )
+    )
+    view = MaticFloorLayersView()
+    request = _request(runtime)
+    with patch("custom_components.matic_robot.floor_layers.monotonic", return_value=0):
+        assert (await view.get(request, "entry")).status == 503
+        assert (await view.get(request, "entry")).status == 503
+        assert runtime.client.async_get_tracked_collection_entries.await_count == 1
+    with patch("custom_components.matic_robot.floor_layers.monotonic", return_value=30):
+        assert (await view.get(request, "entry")).status == 200
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 3
+    entry = request.app[KEY_HASS].config_entries.async_get_entry.return_value
+    assert (
+        view._start_refresh(request.app[KEY_HASS], entry, runtime, "stale-key") is None
+    )
+
+
 async def test_view_discards_a_layer_read_across_a_floor_change() -> None:
     runtime = _runtime()
     view = MaticFloorLayersView()
     request = _request(runtime)
-    hass = request.app[KEY_HASS]
     reads = runtime.client.async_get_tracked_collection_entries.side_effect
 
     async def change_floor(name, limit):
@@ -278,32 +356,28 @@ async def test_view_discards_a_layer_read_across_a_floor_change() -> None:
     runtime.client.async_get_tracked_collection_entries.side_effect = change_floor
     assert (await view.get(request, "entry")).status == 409
 
-    replaced = _runtime()
-    runtime.client.async_get_tracked_collection_entries.side_effect = reads
-
-    async def replace_runtime(name, limit):
-        hass.config_entries.async_get_entry.return_value = SimpleNamespace(
-            domain=DOMAIN, state=ConfigEntryState.LOADED, runtime_data=replaced
-        )
-        return reads(name, limit)
-
     runtime.slam_map.mission_identity = SlamMapIdentity(MISSION, 0x1234ABCD)
-    runtime.client.async_get_tracked_collection_entries.side_effect = replace_runtime
-    assert (await view.get(request, "entry")).status == 409
     assert view._cache == {}
 
 
-async def test_view_rechecks_the_floor_after_waiting_for_the_lock() -> None:
+async def test_view_rechecks_the_floor_after_waiting_for_the_read() -> None:
+    entered = asyncio.Event()
+    release = asyncio.Event()
     runtime = _runtime()
+
+    async def read(name, limit):
+        entered.set()
+        await release.wait()
+        return ()
+
+    runtime.client.async_get_tracked_collection_entries = AsyncMock(side_effect=read)
     view = MaticFloorLayersView()
-    lock = view._locks.setdefault("entry", asyncio.Lock())
-    await lock.acquire()
     waiter = asyncio.create_task(view.get(_request(runtime), "entry"))
-    await asyncio.sleep(0)
+    await entered.wait()
     runtime.slam_map.mission_identity = SlamMapIdentity("other", 7)
-    lock.release()
+    release.set()
     assert (await waiter).status == 409
-    runtime.client.async_get_tracked_collection_entries.assert_not_awaited()
+    assert view._cache == {}
 
 
 async def test_view_keeps_pages_a_later_read_did_not_replay() -> None:
@@ -325,12 +399,15 @@ async def test_view_keeps_pages_a_later_read_did_not_replay() -> None:
         "custom_components.matic_robot.floor_layers.monotonic", return_value=1e12
     ):
         body = json.loads((await view.get(_request(runtime), "entry")).body)
+        await view._refreshes["entry"].task
     # The second read replayed nothing; the first page is kept.
     assert body["page_count"] == 1
     assert len(body["layers"]["carpet"]) == 1
     with patch(
-        "custom_components.matic_robot.floor_layers.monotonic", return_value=2e12
+        "custom_components.matic_robot.floor_layers.monotonic", return_value=1e12 + 601
     ):
+        body = json.loads((await view.get(_request(runtime), "entry")).body)
+        await view._refreshes["entry"].task
         body = json.loads((await view.get(_request(runtime), "entry")).body)
     assert body["page_count"] == 2
     assert len(body["layers"]["vent"]) == 1
@@ -360,6 +437,219 @@ async def test_concurrent_requests_share_one_read() -> None:
         view.get(_request(runtime), "entry"), view.get(_request(runtime), "entry")
     )
     assert runtime.client.async_get_tracked_collection_entries.await_count == 2
+
+
+async def test_warming_waits_for_entry_loaded_and_only_runs_once() -> None:
+    runtime = _runtime()
+    request = _request(runtime, state=ConfigEntryState.SETUP_IN_PROGRESS)
+    hass = request.app[KEY_HASS]
+    entry = hass.config_entries.async_get_entry.return_value
+    view = MaticFloorLayersView()
+
+    view.async_track_entry(hass, entry)
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 0
+    entry.state = ConfigEntryState.LOADED
+    for listener in entry._state_listeners:
+        listener()
+    await view._refreshes["entry"].task
+    for listener in tuple(runtime._listeners):
+        listener()
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 2
+    assert "entry" in view._cache
+
+
+async def test_stale_requests_share_refresh_and_return_cached_layers() -> None:
+    runtime = _runtime()
+    view = MaticFloorLayersView()
+    request = _request(runtime)
+    with patch("custom_components.matic_robot.floor_layers.monotonic", return_value=0):
+        await view.get(request, "entry")
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    original_read = runtime.client.async_get_tracked_collection_entries.side_effect
+
+    async def slow_read(name, limit):
+        entered.set()
+        await release.wait()
+        return original_read(name, limit)
+
+    runtime.client.async_get_tracked_collection_entries.side_effect = slow_read
+    with patch(
+        "custom_components.matic_robot.floor_layers.monotonic", return_value=601
+    ):
+        first = await view.get(request, "entry")
+        await entered.wait()
+        second = await view.get(request, "entry")
+    assert first.status == second.status == 200
+    assert json.loads(first.body)["page_count"] == 1
+    assert json.loads(second.body)["page_count"] == 1
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 3
+    refresh = view._refreshes["entry"].task
+    release.set()
+    await refresh
+    assert view._cache["entry"].layer.page_count == 1
+
+
+async def test_map_change_cancels_the_http_refresh_as_a_conflict() -> None:
+    entered = asyncio.Event()
+    runtime = _runtime()
+
+    async def read(name, limit):
+        entered.set()
+        await asyncio.Event().wait()
+
+    runtime.client.async_get_tracked_collection_entries = AsyncMock(side_effect=read)
+    view = MaticFloorLayersView()
+    request = _request(runtime)
+    hass = request.app[KEY_HASS]
+    entry = hass.config_entries.async_get_entry.return_value
+    view.async_track_entry(hass, entry)
+    waiter = asyncio.create_task(view.get(request, "entry"))
+    await asyncio.wait_for(entered.wait(), timeout=1)
+    runtime.session.floor.value.partition_id_wire = b"remapped"
+    for listener in tuple(runtime._listeners):
+        listener()
+    assert (await waiter).status == 409
+    assert view._cache == {}
+    view.clear_entry("entry")
+
+
+async def test_caller_cancellation_does_not_cancel_shared_refresh() -> None:
+    entered = asyncio.Event()
+    runtime = _runtime()
+
+    async def read(name, limit):
+        entered.set()
+        await asyncio.Event().wait()
+
+    runtime.client.async_get_tracked_collection_entries = AsyncMock(side_effect=read)
+    view = MaticFloorLayersView()
+    request = _request(runtime)
+    waiter = asyncio.create_task(view.get(request, "entry"))
+    await asyncio.wait_for(entered.wait(), timeout=1)
+    refresh = view._refreshes["entry"].task
+    waiter.cancel()
+    result = (await asyncio.gather(waiter, return_exceptions=True))[0]
+    assert isinstance(result, asyncio.CancelledError)
+    assert refresh is not None and not refresh.cancelled()
+    view.clear_entry("entry")
+    await asyncio.gather(refresh, return_exceptions=True)
+
+
+async def test_refresh_cancellation_on_unload_and_invalid_identity_are_safe() -> None:
+    runtime = _runtime()
+    request = _request(runtime)
+    hass = request.app[KEY_HASS]
+    entry = hass.config_entries.async_get_entry.return_value
+    view = MaticFloorLayersView()
+    view._async_selected_map_changed(hass, entry)
+    task = view._refreshes["entry"].task
+    runtime.slam_map.mission_identity = None
+    await task
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 0
+
+    runtime.slam_map.mission_identity = SlamMapIdentity(MISSION, 0x1234ABCD)
+    entered = asyncio.Event()
+
+    async def blocked_read(name, limit):
+        entered.set()
+        await asyncio.Event().wait()
+
+    runtime.client.async_get_tracked_collection_entries = AsyncMock(
+        side_effect=blocked_read
+    )
+    view = MaticFloorLayersView()
+    view._async_selected_map_changed(hass, entry)
+    task = view._refreshes["entry"].task
+    await asyncio.wait_for(entered.wait(), timeout=1)
+    view.clear_entry("entry")
+    result = (await asyncio.gather(task, return_exceptions=True))[0]
+    assert isinstance(result, asyncio.CancelledError)
+
+
+async def test_unready_same_floor_keeps_the_warmed_cache() -> None:
+    runtime = _runtime()
+    view = MaticFloorLayersView()
+    request = _request(runtime)
+    await view.get(request, "entry")
+    cache = view._cache["entry"]
+    runtime.slam_map.floor_plan_is_current = lambda floor_plan: False
+    view._async_selected_map_changed(
+        request.app[KEY_HASS],
+        request.app[KEY_HASS].config_entries.async_get_entry.return_value,
+    )
+    assert view._cache["entry"] is cache
+    assert view._refreshes["entry"].warm_attempted
+
+
+async def test_unverified_partition_change_rejects_but_retains_old_cache() -> None:
+    runtime = _runtime()
+    view = MaticFloorLayersView()
+    request = _request(runtime)
+    response = await view.get(request, "entry")
+    assert response.status == 200
+    cache = view._cache["entry"]
+    floor_plan_is_current = runtime.slam_map.floor_plan_is_current
+
+    runtime.slam_map.floor_plan_is_current = lambda floor_plan: False
+    runtime.session.floor.value.partition_id_wire = b"unverified-partition"
+    response = await view.get(request, "entry")
+    assert response.status == 409
+    assert view._cache["entry"] is cache
+
+    runtime.session.floor.value.partition_id_wire = b"partition"
+    runtime.slam_map.floor_plan_is_current = floor_plan_is_current
+    view._async_selected_map_changed(
+        request.app[KEY_HASS],
+        request.app[KEY_HASS].config_entries.async_get_entry.return_value,
+    )
+    response = await view.get(request, "entry")
+    assert response.status == 200
+    assert view._cache["entry"] is cache
+
+
+async def test_remap_away_and_back_cannot_publish_cancelled_refresh() -> None:
+    runtime = _runtime()
+    request = _request(runtime)
+    hass = request.app[KEY_HASS]
+    entry = hass.config_entries.async_get_entry.return_value
+    view = MaticFloorLayersView()
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    original_read = runtime.client.async_get_tracked_collection_entries.side_effect
+    first_call = True
+
+    async def slow_cancel_safe_read(name, limit):
+        nonlocal first_call
+        if first_call:
+            first_call = False
+            entered.set()
+            try:
+                await release.wait()
+            except asyncio.CancelledError:
+                await release.wait()
+            return ()
+        return original_read(name, limit)
+
+    runtime.client.async_get_tracked_collection_entries.side_effect = (
+        slow_cancel_safe_read
+    )
+    view._async_selected_map_changed(hass, entry)
+    old_task = view._refreshes["entry"].task
+    await entered.wait()
+    runtime.session.state.value.operational.cleaning = True
+    runtime.session.floor.value.partition_id_wire = b"remap-b"
+    view._async_selected_map_changed(hass, entry)
+    runtime.session.floor.value.partition_id_wire = b"remap-a"
+    view._async_selected_map_changed(hass, entry)
+    runtime.session.state.value.operational.cleaning = False
+    view._async_selected_map_changed(hass, entry)
+    new_task = view._refreshes["entry"].task
+    await new_task
+    assert view._cache["entry"].layer.page_count == 1
+    release.set()
+    await asyncio.gather(old_task, return_exceptions=True)
+    assert view._cache["entry"].layer.page_count == 1
 
 
 async def test_a_remap_of_the_same_mission_drops_its_old_outlines() -> None:
