@@ -27,7 +27,8 @@ color: var(--ms-text);
 background: transparent;
 cursor: pointer;
 -webkit-tap-highlight-color: transparent;
-transition: background-color var(--ms-d1) var(--ms-ease-out), border-color var(--ms-d1) var(--ms-ease-out), color var(--ms-d1) var(--ms-ease-out);
+transition: var(--ms-d1) var(--ms-ease-out);
+transition-property: background-color, border-color, color;
 }
 .ms-btn:focus-visible, .ms-row:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
 .ms-btn:disabled, .ms-row:disabled, .ms-btn[aria-disabled="true"], .ms-row[aria-disabled="true"] {
@@ -54,7 +55,8 @@ white-space: nowrap;
 .ms-btn--block { inline-size: 100%; white-space: normal; }
 
 .ms-btn--icon { padding-inline: 0; inline-size: var(--ms-control); }
-.ms-btn--primary { --ms-local: var(--ms-resolved-accent-fill, var(--ms-accent)); color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent)); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
+/* Keep the text and fill paired when a primary action becomes available. */
+.ms-btn--primary { transition-property: border-color; --ms-local: var(--ms-resolved-accent-fill, var(--ms-accent)); color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent)); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
 .ms-btn--secondary { --ms-local: var(--ms-surface-card); border-color: var(--ms-line-strong); background: var(--ms-local); }
 .ms-btn--danger { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); border-color: currentColor; }
 .ms-btn--primary.ms-btn--danger { --ms-local: var(--ms-resolved-danger-fill, var(--ms-danger)); color: var(--ms-resolved-on-danger-fill, var(--ms-on-accent)); border-color: transparent; }

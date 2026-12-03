@@ -50,6 +50,7 @@ test.describe("Accessibility", () => {
     const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
     await patchState(gallery, { precisionOpen: true });
     await expect(precisionOf(panelOf(gallery))).toBeVisible();
+    await expect(gallery.locator(".action-bar .ms-btn--primary")).toHaveCSS("transition-property", "border-color");
     await expectNoSeriousFinding(page);
   });
 
