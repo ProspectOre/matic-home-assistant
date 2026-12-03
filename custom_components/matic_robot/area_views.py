@@ -461,11 +461,7 @@ class MaticAreaReviewView(HomeAssistantView):
             return web.Response(
                 status=HTTPStatus.CONFLICT, headers=PRIVATE_NO_STORE_HEADERS
             )
-        user = request.get("hass_user")
-        if user is None:
-            return web.Response(
-                status=HTTPStatus.UNAUTHORIZED, headers=PRIVATE_NO_STORE_HEADERS
-            )
+        user = request["hass_user"]
         reviews = runtime.cleaning_plans.transient_area_reviews
         now = time.monotonic()
         for key, review in tuple(reviews.items()):

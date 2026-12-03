@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from uuid import UUID
 
 import pytest
@@ -13,19 +13,25 @@ from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.matic_robot.area_binding import binding_for_area
 from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSION
+from custom_components.matic_robot.const import MAX_ROOM_SEQUENCE_SIZE
 from custom_components.matic_robot.plan_model import (
+    RoomSequenceLimitError,
     plan_area_fingerprint,
     plan_floor_token,
 )
+from custom_components.matic_robot.plan_transient import TransientDefinitions
 from custom_components.matic_robot.robot_commands import CleanPlanArea, RobotCommands
 from custom_components.matic_robot.run_stop_policy import ManagedStopPolicy
 from custom_components.matic_robot.service_option_sequence import (
     option_sequence_request,
     resolve_option_sequence,
+    sequence_preview_entries,
+    sequence_preview_rooms,
 )
 from tests.plans.fakes import memory_manager
 from tests.test_entities import _entry as entity_entry
-from tests.test_services import _area_binding, _area_floor_plan
+from tests.test_services import _area_binding as area_binding
+from tests.test_services import _area_floor_plan as area_floor_plan
 
 
 def _entry(floor_plan) -> SimpleNamespace:
@@ -37,11 +43,374 @@ def _entry(floor_plan) -> SimpleNamespace:
     )
 
 
+def _review_transient_area(manager, entry, floor_plan, area_ref: str) -> None:
+    manager.transient_area_reviews[area_ref] = {
+        "entry_id": entry.entry_id,
+        "serial_number": "serial",
+        "user_id": "alice",
+        "floor_token": plan_floor_token(floor_plan),
+        "map_identity": "mission-current",
+        "map_binding": area_binding(floor_plan),
+        "schema_version": AREA_SCHEMA_VERSION,
+        "name": "Desk",
+        "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
+        "outline": None,
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+        "expires_at": time.monotonic() + 300,
+        "consumed": False,
+    }
+
+
+def test_transient_definitions_are_copied_and_released() -> None:
+    definitions = TransientDefinitions()
+    definitions.register(
+        "serial", "one-time", {"name": "Once"}, {"area": {"id": "area"}}
+    )
+
+    area = definitions.area("serial", "area")
+    assert area == {"id": "area"}
+    assert definitions.area("serial", "missing") is None
+    area["id"] = "changed"
+    assert definitions.area("serial", "area") == {"id": "area"}
+    assert definitions.plan("serial", "one-time") == {"name": "Once"}
+    definitions.release("serial", "one-time")
+    assert definitions.area("serial", "area") is None
+    assert definitions.plan("serial", "one-time") is None
+
+
+def test_transient_definitions_release_is_scoped_to_one_plan() -> None:
+    definitions = TransientDefinitions()
+    definitions.release("missing-serial", "one-time")
+    definitions.register("serial", "first", {"name": "First"}, {})
+    definitions.register(
+        "serial", "second", {"name": "Second"}, {"area": {"id": "area"}}
+    )
+
+    definitions.release("serial", "first")
+
+    assert definitions.plan("serial", "first") is None
+    assert definitions.plan("serial", "second") == {"name": "Second"}
+    assert definitions.area("serial", "area") == {"id": "area"}
+    definitions.release("serial", "second")
+    assert definitions.area("serial", "area") is None
+
+
+def test_option_preview_projections_handle_missing_and_mixed_data() -> None:
+    assert sequence_preview_entries({}) == []
+    assert sequence_preview_rooms({}) == []
+    assert sequence_preview_entries(
+        {
+            "entries": [
+                {"kind": "room", "cadence": {"mop_due": True}},
+                {"kind": "room"},
+                {"kind": "area"},
+                "invalid",
+            ]
+        }
+    ) == [
+        {"kind": "room", "cadence": {"mop_due": True}, "cadence_reasons": ["mop_due"]},
+        {"kind": "room", "cadence_reasons": []},
+        {"kind": "area"},
+    ]
+    assert sequence_preview_rooms({"rooms": None}) == []
+    assert sequence_preview_rooms(
+        {
+            "rooms": [
+                {"cadence": {"coverage_due": True}},
+                "invalid",
+            ]
+        }
+    ) == [
+        {
+            "cadence": {"coverage_due": True},
+            "cadence_progress": {"coverage_due": True},
+            "cadence_reasons": ["coverage_due"],
+        }
+    ]
+
+
+def test_option_sequence_rejects_missing_stale_and_duplicate_area_reviews(
+    hass: HomeAssistant,
+) -> None:
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
+    entry = _entry(floor_plan)
+    area_ref = "v" * 43
+    item = {
+        "area_ref": area_ref,
+        "name": "Desk",
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+        "smart_stop": False,
+    }
+
+    with pytest.raises(ServiceValidationError) as missing:
+        resolve_option_sequence(
+            manager,
+            "serial",
+            entry,
+            floor_plan,
+            {},
+            {"entries": [item]},
+            plan_id="missing-review",
+            user_id="alice",
+        )
+    assert missing.value.translation_key == "area_review_expired"
+
+    _review_transient_area(manager, entry, floor_plan, area_ref)
+    changed = {**item, "cleaning_mode": "mop"}
+    with pytest.raises(ServiceValidationError) as changed_settings:
+        resolve_option_sequence(
+            manager,
+            "serial",
+            entry,
+            floor_plan,
+            {},
+            {"entries": [changed]},
+            plan_id="changed-settings",
+            user_id="alice",
+        )
+    assert changed_settings.value.translation_key == "area_review_stale"
+
+    with pytest.raises(ServiceValidationError, match="more than once") as duplicate:
+        resolve_option_sequence(
+            manager,
+            "serial",
+            entry,
+            floor_plan,
+            {},
+            {"entries": [item, item]},
+            plan_id="duplicate-area",
+            user_id="alice",
+        )
+    assert duplicate.value.translation_key == "duplicate_area"
+
+
+async def test_option_sequence_resolves_saved_area_through_the_shared_planner(
+    hass: HomeAssistant,
+) -> None:
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
+    await manager.catalog.async_save_area(
+        "serial",
+        "desk",
+        {
+            "schema_version": AREA_SCHEMA_VERSION,
+            "name": "Desk",
+            "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
+            "cleaning_mode": "vacuum",
+            "coverage_setting": "standard",
+            "map_binding": area_binding(floor_plan),
+        },
+    )
+    result = resolve_option_sequence(
+        manager,
+        "serial",
+        _entry(floor_plan),
+        floor_plan,
+        {},
+        {
+            "entries": [
+                {
+                    "area": "desk",
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "standard",
+                }
+            ]
+        },
+        plan_id="saved-area",
+        user_id="alice",
+    )
+    assert result["preview"]["entries"][0]["kind"] == "area"
+    assert result["preview"]["entries"][0]["name"] == "Desk"
+
+
+def test_option_sequence_maps_stale_planner_input_to_validation_error(
+    hass: HomeAssistant,
+) -> None:
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
+    room = floor_plan.rooms[0]
+    entry = _entry(floor_plan)
+    with (
+        patch.object(manager.planning, "preview", side_effect=KeyError("stale")),
+        pytest.raises(ServiceValidationError) as raised,
+    ):
+        resolve_option_sequence(
+            manager,
+            "serial",
+            entry,
+            floor_plan,
+            {room.id: room.name},
+            {
+                "entries": [
+                    {
+                        "room": room.id,
+                        "cleaning_mode": "vacuum",
+                        "coverage_setting": "standard",
+                    }
+                ]
+            },
+            plan_id="stale-plan",
+            user_id=None,
+        )
+    assert raised.value.translation_key == "invalid_plan"
+
+
+def test_option_sequence_maps_planner_value_error_to_validation_error(
+    hass: HomeAssistant,
+) -> None:
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
+    room = floor_plan.rooms[0]
+    with (
+        patch.object(manager.planning, "preview", side_effect=ValueError("invalid")),
+        pytest.raises(ServiceValidationError) as raised,
+    ):
+        resolve_option_sequence(
+            manager,
+            "serial",
+            _entry(floor_plan),
+            floor_plan,
+            {room.id: room.name},
+            {
+                "entries": [
+                    {
+                        "room": room.id,
+                        "cleaning_mode": "vacuum",
+                        "coverage_setting": "standard",
+                    }
+                ]
+            },
+            plan_id="invalid-plan",
+            user_id=None,
+        )
+    assert raised.value.translation_key == "invalid_plan"
+
+
+def test_option_sequence_marks_only_fully_held_previews_as_blocked(
+    hass: HomeAssistant,
+) -> None:
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
+    held = {"entries": [], "rooms": [], "daily_limit_held_rooms": ["room"]}
+    with patch.object(manager.planning, "preview", return_value=held):
+        result = resolve_option_sequence(
+            manager,
+            "serial",
+            _entry(floor_plan),
+            floor_plan,
+            {},
+            {"entries": []},
+            plan_id="held-plan",
+            user_id=None,
+        )
+    assert result["preview"]["blocker"] == "daily_limit_reached"
+
+    partial = {
+        "entries": [],
+        "rooms": [{"room_id": "room"}],
+        "daily_limit_held_rooms": ["other-room"],
+    }
+    with patch.object(manager.planning, "preview", return_value=partial):
+        result = resolve_option_sequence(
+            manager,
+            "serial",
+            _entry(floor_plan),
+            floor_plan,
+            {},
+            {"entries": []},
+            plan_id="partially-held-plan",
+            user_id=None,
+        )
+    assert "blocker" not in result["preview"]
+
+
+def test_option_sequence_rejects_oversized_and_duplicate_room_requests(
+    hass: HomeAssistant,
+) -> None:
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
+    room = floor_plan.rooms[0]
+    entry = _entry(floor_plan)
+    with pytest.raises(RoomSequenceLimitError):
+        resolve_option_sequence(
+            manager,
+            "serial",
+            entry,
+            floor_plan,
+            {room.id: room.name},
+            {"entries": [{}] * (MAX_ROOM_SEQUENCE_SIZE + 1)},
+            plan_id="oversized-plan",
+            user_id=None,
+        )
+
+    item = {
+        "room": room.id,
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+    }
+    with pytest.raises(ServiceValidationError) as raised:
+        resolve_option_sequence(
+            manager,
+            "serial",
+            entry,
+            floor_plan,
+            {room.id: room.name},
+            {"entries": [item, item]},
+            plan_id="duplicate-room-plan",
+            user_id=None,
+        )
+    assert raised.value.translation_key == "duplicate_room"
+
+
+def test_option_sequence_request_keeps_area_settings_without_room_only_fields() -> None:
+    entry = _entry(area_floor_plan())
+
+    request = option_sequence_request({"entries": [{"area": "saved-area"}]}, entry)
+
+    assert request["entries"] == [
+        {
+            "area": "saved-area",
+            "cleaning_mode": "vacuum_and_mop",
+            "coverage_setting": "standard",
+            "smart_stop": False,
+        }
+    ]
+
+
+def test_option_sequence_reports_missing_saved_area(hass: HomeAssistant) -> None:
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
+
+    with pytest.raises(ServiceValidationError) as raised:
+        resolve_option_sequence(
+            manager,
+            "serial",
+            _entry(floor_plan),
+            floor_plan,
+            {},
+            {
+                "entries": [
+                    {
+                        "area": "missing-area",
+                        "cleaning_mode": "vacuum",
+                        "coverage_setting": "standard",
+                    }
+                ]
+            },
+            plan_id="missing-area-plan",
+            user_id=None,
+        )
+    assert raised.value.translation_key == "plan_area_missing"
+
+
 def test_transient_room_uses_managed_preview_and_keeps_smart_stop(
     hass: HomeAssistant,
 ) -> None:
     manager = memory_manager(hass)
-    floor_plan = _area_floor_plan()
+    floor_plan = area_floor_plan()
     entry = _entry(floor_plan)
     room = floor_plan.rooms[0]
     result = resolve_option_sequence(
@@ -79,7 +448,7 @@ def test_transient_area_review_is_not_catalog_data_and_disappears_after_restart(
     hass: HomeAssistant,
 ) -> None:
     manager = memory_manager(hass)
-    floor_plan = _area_floor_plan()
+    floor_plan = area_floor_plan()
     entry = _entry(floor_plan)
     area_ref = "r" * 43
     manager.transient_area_reviews[area_ref] = {
@@ -88,7 +457,7 @@ def test_transient_area_review_is_not_catalog_data_and_disappears_after_restart(
         "user_id": "alice",
         "floor_token": plan_floor_token(floor_plan),
         "map_identity": "mission-current",
-        "map_binding": _area_binding(floor_plan),
+        "map_binding": area_binding(floor_plan),
         "name": "Desk",
         "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
         "outline": None,
@@ -147,7 +516,7 @@ def test_one_time_sequence_previews_a_room_and_transient_area_together(
     hass: HomeAssistant,
 ) -> None:
     manager = memory_manager(hass)
-    floor_plan = _area_floor_plan()
+    floor_plan = area_floor_plan()
     entry = _entry(floor_plan)
     room = floor_plan.rooms[0]
     area_ref = "m" * 43
@@ -157,7 +526,7 @@ def test_one_time_sequence_previews_a_room_and_transient_area_together(
         "user_id": "alice",
         "floor_token": plan_floor_token(floor_plan),
         "map_identity": "mission-current",
-        "map_binding": _area_binding(floor_plan),
+        "map_binding": area_binding(floor_plan),
         "schema_version": AREA_SCHEMA_VERSION,
         "name": "Desk",
         "circles": [{"x": 1.0, "y": 2.0, "radius": 0.35}],
@@ -208,7 +577,7 @@ def test_legacy_rooms_and_option_entries_share_one_preview_fingerprint(
     hass: HomeAssistant,
 ) -> None:
     manager = memory_manager(hass)
-    floor_plan = _area_floor_plan()
+    floor_plan = area_floor_plan()
     entry = _entry(floor_plan)
     entry.runtime_data.cleaning_mode = "mop"
     entry.runtime_data.coverage_setting = "heavy_duty"
