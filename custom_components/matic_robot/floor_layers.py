@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from functools import partial
 from http import HTTPStatus
 from time import monotonic
 from typing import TYPE_CHECKING
@@ -18,7 +19,7 @@ from typing import TYPE_CHECKING
 from aiohttp import web
 from google.protobuf.message import DecodeError
 from homeassistant.components.http.decorators import require_admin
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .client import (
@@ -29,6 +30,7 @@ from .client import (
     decode_slam_semantic_tile,
     mission_token,
 )
+from .const import DOMAIN
 from .floor_types import (
     FloorTypeLayer,
     floor_type_layer,
@@ -42,12 +44,13 @@ from .map_schema import FloorLayers
 from .slam_view_data import map_session_key
 
 if TYPE_CHECKING:
-    from . import MaticRuntimeData
+    from . import MaticConfigEntry, MaticRuntimeData
 
 FLOOR_LAYERS_CACHE_SECONDS = 600.0
 # A read that found no page for this floor is retried sooner.
 FLOOR_LAYERS_EMPTY_RETRY_SECONDS = 30.0
 FLOOR_LAYERS_READ_SECONDS = 45.0
+FLOOR_LAYERS_RETRY_SECONDS = 30.0
 
 
 type _Pages = dict[tuple[int, int], SlamSemanticTile]
@@ -62,6 +65,14 @@ class _CachedLayers:
     overrides: _Pages
 
 
+@dataclass(slots=True)
+class _RefreshState:
+    map_key: str | None = None
+    task: asyncio.Task[_CachedLayers | None] | None = None
+    retry_after: float = 0.0
+    warm_attempted: bool = False
+
+
 class MaticFloorLayersView(HomeAssistantView):
     """Return the current floor's carpet and vent outlines in map metres."""
 
@@ -70,17 +81,143 @@ class MaticFloorLayersView(HomeAssistantView):
 
     def __init__(self) -> None:
         self._cache: dict[str, _CachedLayers] = {}
-        self._locks: dict[str, asyncio.Lock] = {}
+        self._refreshes: dict[str, _RefreshState] = {}
 
     def clear_entry(self, entry_id: str) -> None:
         """Forget map material retained for one robot."""
         self._cache.pop(entry_id, None)
-        self._locks.pop(entry_id, None)
+        refresh = self._refreshes.pop(entry_id, None)
+        if refresh is not None and refresh.task is not None:
+            refresh.task.cancel()
+
+    def async_track_entry(self, hass: HomeAssistant, entry: MaticConfigEntry) -> None:
+        """Warm the selected floor once when its live map is coherent and idle."""
+        entry_id = entry.entry_id
+
+        def changed() -> None:
+            self._async_selected_map_changed(hass, entry)
+
+        runtime = entry.runtime_data
+        entry.async_on_unload(runtime.slam_map.async_add_listener(changed))
+        entry.async_on_unload(runtime.session.floor.subscribe(changed))
+        entry.async_on_unload(runtime.session.state.subscribe(changed))
+        entry.async_on_unload(entry.async_on_state_change(changed))
+        entry.async_on_unload(partial(self.clear_entry, entry_id))
+        changed()
+
+    def _async_selected_map_changed(
+        self, hass: HomeAssistant, entry: MaticConfigEntry
+    ) -> None:
+        entry_id = entry.entry_id
+        runtime = entry.runtime_data
+        floor_plan = runtime.session.floor.value
+        usable = floor_plan is not None and runtime.slam_map.floor_plan_is_current(
+            floor_plan
+        )
+        refresh = self._refreshes.setdefault(entry_id, _RefreshState())
+        map_key = map_session_key(runtime) if usable else None
+        if map_key is not None and refresh.map_key != map_key:
+            task = refresh.task
+            refresh.map_key = map_key
+            refresh.task = None
+            refresh.retry_after = 0.0
+            refresh.warm_attempted = False
+            if task is not None:
+                task.cancel()
+            cached = self._cache.get(entry_id)
+            if cached is not None and cached.map_key != map_key:
+                self._cache.pop(entry_id, None)
+        operational = runtime.session.state.value.operational
+        if (
+            not usable
+            or map_key is None
+            or runtime_for_entry(hass, entry_id) is not runtime
+            or operational.cleaning
+            or refresh.warm_attempted
+            or refresh.task is not None
+            or monotonic() < refresh.retry_after
+        ):
+            return
+        refresh.warm_attempted = True
+        self._start_refresh(hass, entry, runtime, map_key)
+
+    @callback
+    def _start_refresh(
+        self,
+        hass: HomeAssistant,
+        entry: MaticConfigEntry,
+        runtime: MaticRuntimeData,
+        map_key: str,
+    ) -> asyncio.Task[_CachedLayers | None] | None:
+        refresh = self._refreshes.setdefault(entry.entry_id, _RefreshState())
+        if refresh.map_key != map_key:
+            return None
+        if refresh.task is not None:
+            return refresh.task
+        if monotonic() < refresh.retry_after:
+            return None
+        task = entry.async_create_background_task(
+            hass,
+            self._refresh(hass, entry.entry_id, runtime, map_key),
+            f"{DOMAIN} floor layer refresh",
+            eager_start=False,
+        )
+        refresh.task = task
+        return task
+
+    async def _refresh(
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        runtime: MaticRuntimeData,
+        map_key: str,
+    ) -> _CachedLayers | None:
+        """Read and merge tracked pages once for the current map frame."""
+        refresh = self._refreshes[entry_id]
+        owner = asyncio.current_task()
+        result = None
+        try:
+            identity = runtime.slam_map.mission_identity
+            if identity is None or identity.mission_id is None:
+                return None
+            previous = self._cache.get(entry_id)
+            read = runtime.client.async_get_tracked_collection_entries
+            async with asyncio.timeout(FLOOR_LAYERS_READ_SECONDS):
+                pages = await read("map_semantics", limit=MAX_SLAM_TILES)
+                overrides = await read("map_semantics_override", limit=MAX_SLAM_TILES)
+            merged = await hass.async_add_executor_job(
+                _merge,
+                previous,
+                pages,
+                overrides,
+                identity.mission_id,
+                map_key,
+            )
+            if (
+                refresh.task is not owner
+                or refresh.map_key != map_key
+                or not _still_current(hass, entry_id, runtime, map_key)
+            ):
+                return None
+            self._cache[entry_id] = merged
+            result = merged
+            return result
+        except MaticError, TimeoutError, DecodeError:
+            return None
+        finally:
+            if refresh is not None and refresh.task is asyncio.current_task():
+                refresh.task = None
+                refresh.retry_after = (
+                    0.0
+                    if result is not None
+                    else monotonic() + FLOOR_LAYERS_RETRY_SECONDS
+                )
 
     @require_admin
     async def get(self, request: web.Request, entry_id: str) -> web.Response:
         """Return outlines for the floor the map shows, or 404 without one."""
         hass = request.app[KEY_HASS]
+        entry = hass.config_entries.async_get_entry(entry_id)
         runtime = runtime_for_entry(hass, entry_id)
         identity = runtime.slam_map.mission_identity if runtime else None
         mission_id = identity.mission_id if identity else None
@@ -90,34 +227,40 @@ class MaticFloorLayersView(HomeAssistantView):
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
-        async with self._locks.setdefault(entry_id, asyncio.Lock()):
+        if entry is None or entry.runtime_data is not runtime:
+            return _conflict()
+        self._async_selected_map_changed(hass, entry)
+        cached = self._cache.get(entry_id)
+        if cached is not None and cached.map_key != map_key:
+            return _conflict()
+        if cached is not None and monotonic() < cached.expires_at:
+            return self._response(cached, entry_id)
+        task = self._start_refresh(hass, entry, runtime, map_key)
+        if cached is not None:
+            return self._response(cached, entry_id)
+        if task is None:
+            return web.Response(
+                status=HTTPStatus.SERVICE_UNAVAILABLE,
+                headers=PRIVATE_NO_STORE_HEADERS,
+            )
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
             if not _still_current(hass, entry_id, runtime, map_key):
                 return _conflict()
-            cached = self._cache.get(entry_id)
-            if cached is not None and cached.map_key != map_key:
-                cached = None
-            if cached is None or monotonic() >= cached.expires_at:
-                try:
-                    read = runtime.client.async_get_tracked_collection_entries
-                    async with asyncio.timeout(FLOOR_LAYERS_READ_SECONDS):
-                        pages = await read("map_semantics", limit=MAX_SLAM_TILES)
-                        overrides = await read(
-                            "map_semantics_override", limit=MAX_SLAM_TILES
-                        )
-                    merged = await hass.async_add_executor_job(
-                        _merge, cached, pages, overrides, mission_id, map_key
-                    )
-                except MaticError, TimeoutError, DecodeError:
-                    return web.Response(
-                        status=HTTPStatus.SERVICE_UNAVAILABLE,
-                        headers=PRIVATE_NO_STORE_HEADERS,
-                    )
-                # The robot can change floors during the reads; a layer built
-                # for the old floor must not be served or cached for the new.
-                if not _still_current(hass, entry_id, runtime, map_key):
-                    return _conflict()
-                cached = merged
-                self._cache[entry_id] = cached
+            raise
+        if not _still_current(hass, entry_id, runtime, map_key):
+            return _conflict()
+        cached = self._cache.get(entry_id)
+        if cached is None or cached.map_key != map_key:
+            return web.Response(
+                status=HTTPStatus.SERVICE_UNAVAILABLE,
+                headers=PRIVATE_NO_STORE_HEADERS,
+            )
+        return self._response(cached, entry_id)
+
+    def _response(self, cached: _CachedLayers, entry_id: str) -> web.Response:
+        """Build the response body from one cached map frame."""
         outlines = {
             name: [[list(point) for point in outline] for outline in layer]
             for name, layer in cached.layer.layers.items()
