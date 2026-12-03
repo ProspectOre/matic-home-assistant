@@ -30,9 +30,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.matic_robot.const import DOMAIN
 
-from .conftest import entry_data
 from .hermes_sim import RunningSimulator, SimulatedRobot
 from .plan_run import PlanRun, expect_finished
+from .sim_config_entry import entry_data
 from .sim_mission import two_room_floor
 
 ENTRY_ID = "matic-upgrade-drill"

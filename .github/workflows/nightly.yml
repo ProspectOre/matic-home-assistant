@@ -33,18 +33,17 @@ jobs:
       - run: |
           npm ci
           npm run build:map-studio-v4
-      # Unlocked on purpose: each lane replaces the pinned Home Assistant.
       - run: |
           python -m venv .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-          .venv/bin/python -m pip install -e '.[test]'
-      # Each pytest-homeassistant-custom-component release pins one Home
-      # Assistant version, and the tests load on no other. current is the
-      # newest stable version that package supports and beta the newest of any
-      # kind, the same one when no beta is out. uv comes with Home Assistant.
+      # pytest-homeassistant-custom-component pins one Home Assistant version
+      # and provides the fixtures used by pytest. The live server and simulator
+      # do not depend on that helper, so exercise them on current Core directly.
       - env:
           HA: ${{ matrix.ha }}
+        if: matrix.suite == 'pytest'
         run: |
+          python -m pip install -e '.[test]'
           helper=pytest-homeassistant-custom-component
           case "$HA" in
             minimum) uv pip install "homeassistant==$(jq -r .homeassistant hacs.json)" "$helper" ;;
@@ -57,9 +56,26 @@ jobs:
             newest=$(echo homeassistant | uv pip compile -q --no-deps --no-header --no-annotate --prerelease allow -)
             [ "$tested" = "$newest" ] || echo "::warning::$newest is out, but $helper supports up to $tested."
           fi
+      - env:
+          HA: ${{ matrix.ha }}
+        if: matrix.suite == 'live'
+        run: |
+          python -m pip install -e .
+          case "$HA" in
+            minimum) python -m pip install "homeassistant==$(jq -r .homeassistant hacs.json)" ;;
+            current) python -m pip install --upgrade homeassistant ;;
+            beta) python -m pip install --upgrade 'homeassistant>=0.0.0b0' ;;
+          esac
+          tested=$(python -m pip freeze | grep '^homeassistant==')
+          echo "$HA live: $tested" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$HA" = beta ]; then
+            newest=$(echo homeassistant | uv pip compile -q --no-deps --no-header --no-annotate --prerelease allow -)
+            [ "$tested" = "$newest" ] || echo "::warning::$newest is out, but this lane installed $tested."
+          fi
       # The lint and type tools stay at the lockfile's versions, so a red lane
       # means a Home Assistant change, not a new ruff or mypy rule.
-      - run: |
+      - if: matrix.suite == 'pytest'
+        run: |
           tools=$(python -c 'import tomllib; print(" ".join(f"{p["name"]}=={p["version"]}" for p in tomllib.load(open("uv.lock", "rb"))["package"] if p["name"] in ("ruff", "mypy")))')
           uv pip install $tools
       # The same checks Test runs, so a Home Assistant release that breaks

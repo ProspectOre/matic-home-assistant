@@ -46,13 +46,13 @@ from custom_components.matic_robot.client import tls  # noqa: E402
 from custom_components.matic_robot.client.cleaning_session import (  # noqa: E402
     decode_cleaning_session,
 )
-from tests.e2e.conftest import entry_data  # noqa: E402
 from tests.e2e.hermes_sim import (  # noqa: E402
     IDLE_SESSION_KEY,
     RunningSimulator,
     SimulatedRobot,
     start_simulator,
 )
+from tests.e2e.sim_config_entry import entry_data  # noqa: E402
 from tests.e2e.sim_mission import schedule_event, two_room_floor, wifi_status  # noqa: E402
 
 OWNER_ID = "0" * 31 + "1"
