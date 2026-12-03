@@ -16,8 +16,8 @@ from .client import (
     MaticError,
     QueueRoom,
     Room,
+    resolve_current_queue_room,
 )
-from .client.floor_plan import resolve_current_queue_room
 from .http import PRIVATE_NO_STORE_HEADERS, QUEUE_API_URL, runtime_for_entry
 from .map_schema import QueueRoom as QueueRoomProjection
 from .map_schema import QueueSnapshot as QueueProjection
