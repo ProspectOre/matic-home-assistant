@@ -78,7 +78,11 @@ export function drawRoomNames(
     // Search nearby slots in both axes, keeping each complete plate on screen.
     // Never paint a colliding fallback when the viewport is full.
     const width = badgeSpace + context.measureText(room.name).width + 12;
-    if (width > bounds.width || bounds.height < 20) continue;
+    // Keep plates clear of the canvas edge, even if the anchor just left it.
+    const inset = 4;
+    const right = bounds.width - width - inset;
+    const bottom = bounds.height - 20 - inset;
+    if (right < inset || bottom < inset) continue;
     // A shallow landscape map cannot usefully show distant callouts for every
     // room. Keep names near their rooms and favor the active choice.
     const maxDisplacement = bounds.height < 160 ? (priority(room) ? 56 : 32) : Infinity;
@@ -87,8 +91,8 @@ export function drawRoomNames(
       && x + width + gapX > left && y < top + 20 + gapY && y + 20 + gapY > top);
     let previous = previousOffsets.get(room.id);
     if (previous) {
-      const x = clamp(center.x + previous[0] - width / 2, 0, bounds.width - width);
-      const y = clamp(center.y + previous[1] - 10, 0, bounds.height - 20);
+      const x = clamp(center.x + previous[0] - width / 2, inset, right);
+      const y = clamp(center.y + previous[1] - 10, inset, bottom);
       // Cached plates may use their physical gap as hysteresis to avoid row swaps.
       const cachedFits = bounds.height >= 160 ? fits(x, y, 0, 0) : fits(x, y);
       if (Math.hypot(x + width / 2 - center.x, y + 10 - center.y) <= maxDisplacement + 24
@@ -98,7 +102,7 @@ export function drawRoomNames(
         if (bounds.height < 160) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
           const nextX = x + dx;
           const nextY = y + dy;
-          if (nextX < 0 || nextY < 0 || nextX + width > bounds.width || nextY + 20 > bounds.height) continue;
+          if (nextX < inset || nextY < inset || nextX > right || nextY > bottom) continue;
           if (Math.hypot(nextX + width / 2 - center.x, nextY + 10 - center.y) > maxDisplacement + 24 || !fits(nextX, nextY)) continue;
           placement = [nextX, nextY];
           break;
@@ -108,8 +112,8 @@ export function drawRoomNames(
     }
     let nearest = Infinity;
     if (!placement) for (let row = -4; row <= 4; row++) for (let column = -2; column <= 2; column++) {
-      const x = clamp(center.x - width / 2 + column * (width + 8), 0, bounds.width - width);
-      const y = clamp((Math.round((center.y - 10) / 24) + row) * 24, 0, Math.floor((bounds.height - 20) / 24) * 24);
+      const x = clamp(center.x - width / 2 + column * (width + 8), inset, right);
+      const y = clamp((Math.round((center.y - 10) / 24) + row) * 24, inset, bottom);
       const distance = Math.hypot(x + width / 2 - center.x, y + 10 - center.y);
       if (distance > maxDisplacement || distance >= nearest || !fits(x, y)) continue;
       placement = [x, y];
