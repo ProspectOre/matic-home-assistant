@@ -16,6 +16,7 @@ export const requestRoomPreview = async (
   rooms: readonly Room[],
   overrideRoomSchedule: boolean,
   signal: AbortSignal | undefined,
+  useRoomSchedule: boolean,
   { BackendError, requestFailed, ContractError, objectValue, boundedString, parseNextRunPreview, parseCadenceProgress }: typeof import("./plan-catalog").roomPreviewHelpers & {
     BackendError: typeof import("./backend").BackendError;
     requestFailed: (error: unknown) => void;
@@ -121,7 +122,7 @@ export const requestRoomPreview = async (
               smart_stop_threshold: entry.smart_stop_threshold ?? 50,
             } : { smart_stop: entry.smart_stop ?? false }),
           })),
-          use_room_schedule: true,
+          use_room_schedule: useRoomSchedule,
           override_room_schedule: overrideRoomSchedule,
         },
         return_response: true,

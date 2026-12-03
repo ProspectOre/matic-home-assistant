@@ -308,23 +308,35 @@ def test_option_sequence_marks_only_fully_held_previews_as_blocked(
         )
     assert result["preview"]["blocker"] == "daily_limit_reached"
 
-    partial = {
-        "entries": [],
-        "rooms": [{"room_id": "room"}],
-        "daily_limit_held_rooms": ["other-room"],
-    }
-    with patch.object(manager.planning, "preview", return_value=partial):
-        result = resolve_option_sequence(
-            manager,
-            "serial",
-            _entry(floor_plan),
-            floor_plan,
-            {},
-            {"entries": []},
-            plan_id="partially-held-plan",
-            user_id=None,
-        )
-    assert "blocker" not in result["preview"]
+    for remaining in (
+        {"rooms": [{"room_id": "room"}], "entries": []},
+        {
+            "rooms": [],
+            "entries": [
+                {
+                    "kind": "area",
+                    "area_id": "rug",
+                    "name": "Rug",
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "standard",
+                    "binding_fingerprint": "a" * 64,
+                }
+            ],
+        },
+    ):
+        partial = {**remaining, "daily_limit_held_rooms": ["other-room"]}
+        with patch.object(manager.planning, "preview", return_value=partial):
+            result = resolve_option_sequence(
+                manager,
+                "serial",
+                _entry(floor_plan),
+                floor_plan,
+                {},
+                {"entries": []},
+                plan_id="partially-held-plan",
+                user_id=None,
+            )
+        assert "blocker" not in result["preview"]
 
 
 def test_option_sequence_rejects_oversized_and_duplicate_room_requests(

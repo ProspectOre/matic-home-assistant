@@ -246,7 +246,9 @@ export class MaticPlansSpaceV4 extends SpaceView {
             aria-disabled=${disabled}
             .checked=${draft.smartStop}
             @change=${(event: Event) => {
-              if (!disabled) this.emit({ type: "patch-area-draft", patch: { smartStop: (event.currentTarget as HTMLInputElement).checked } });
+              const control = event.currentTarget as HTMLInputElement;
+              if (held) { control.checked = draft.smartStop; return; }
+              this.emit({ type: "patch-area-draft", patch: { smartStop: control.checked } });
             }}
           >
           <span>${this.t("v4_smart_stop_area_hint", "Finish the area first")}</span>

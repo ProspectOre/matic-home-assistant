@@ -80,6 +80,36 @@ const roomPreviewOwner = (f, reviewTransientArea) => new RoomPreviewController(f
   dispatchMotion: async () => { assert.fail("retired review must not clean"); },
 }, previewHelpers);
 
+test("the area start uses the preview's scheduling settings and Smart Stop", async () => {
+  const f = fixture();
+  areaReviewState(f);
+  f.store.replace({ ...f.store.value, areaDraft: { ...f.store.value.areaDraft, smartStop: true } });
+  const observed = {};
+  const areaRef = "synthetic-area-reference";
+  const previewToken = "a".repeat(64);
+  const owner = new RoomPreviewController(f.store, {
+    reviewTransientArea: async () => ({ areaRef, name: "Desk" }),
+    previewRoomSequence: async (_entityId, entries, overrideRoomSchedule, _signal, options) => {
+      observed.preview = { entries, useRoomSchedule: options?.useRoomSchedule, overrideRoomSchedule };
+      return { entries, previewToken, blocker: null };
+    },
+  }, f.requests, {
+    ...f.callbacks,
+    projection: () => ({ ...f.callbacks.projection(), vacuumEntityId: "vacuum.robot" }),
+    dispatchMotion: async (domain, service, data) => { observed.start = { domain, service, data }; },
+  }, previewHelpers);
+
+  await owner.cleanAreaOnce();
+
+  assert.equal(observed.preview.useRoomSchedule, false);
+  assert.equal(observed.preview.overrideRoomSchedule, false);
+  assert.equal(observed.preview.entries[0].smart_stop, true);
+  assert.deepEqual(observed.start, { domain: "matic_robot", service: "clean_room_sequence", data: {
+    entries: observed.preview.entries, use_room_schedule: false, override_room_schedule: false,
+    return_to_base: true, preview_token: previewToken,
+  } });
+});
+
 test("leaving area review cancels only its transient clean lease", async () => {
   const f = fixture();
   areaReviewState(f);

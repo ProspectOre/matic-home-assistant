@@ -247,6 +247,10 @@ clean_room_sequence:
       default: false
       selector:
         boolean:
+    preview_token:
+      required: false
+      selector:
+        text:
     wait:
       default: false
       selector:

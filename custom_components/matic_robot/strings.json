@@ -2494,6 +2494,10 @@
           "name": "Room and area entries",
           "description": "Up to 100 rooms or saved custom areas, in cleaning order. Set Smart Stop per entry; rooms can also set the progress threshold."
         },
+        "preview_token": {
+          "name": "Preview token",
+          "description": "Required with entries. Run Preview room sequence with the same robot, entries and settings, then use the returned preview token."
+        },
         "return_to_base": {
           "name": "Return to dock",
           "description": "Return to the dock after the final room."

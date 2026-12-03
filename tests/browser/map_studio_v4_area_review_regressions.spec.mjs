@@ -36,3 +36,12 @@ test("area review keeps gesture help reachable without view or layer controls", 
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(launcher).toBeFocused();
 });
+
+test("the one-time area Smart Stop checkbox updates the draft", async ({ page }) => {
+  const gallery = await loadGallery(page, "area-review-new");
+  const smartStop = gallery.getByRole("checkbox", { name: /^Smart Stop for/u });
+  await smartStop.check();
+  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().areaDraft.smartStop)).toBe(true);
+  await smartStop.uncheck();
+  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().areaDraft.smartStop)).toBe(false);
+});

@@ -555,6 +555,7 @@ export class MaticBackend {
     rooms: readonly OneTimeSequenceEntry[],
     overrideRoomSchedule: boolean,
     signal?: AbortSignal,
+    { useRoomSchedule = true }: { readonly useRoomSchedule?: boolean } = {},
   ): Promise<ManualRoomSequencePreview> {
     if (!entityId || entityId.length > 255 || rooms.length < 1 || rooms.length > MAX_ROOM_SEQUENCE_SIZE) {
       throw new ContractError("invalid-room-sequence-preview-request");
@@ -570,7 +571,7 @@ export class MaticBackend {
     ]);
     if (this.#disposed || signal?.aborted) throw new DOMException("Aborted", "AbortError");
     return requestRoomPreview(connection, this.#roomPreviewWireInFlight, entityId, rooms, overrideRoomSchedule, signal,
-      { BackendError, requestFailed, ...roomPreviewHelpers });
+      useRoomSchedule, { BackendError, requestFailed, ...roomPreviewHelpers });
   }
 
   async saveArea(

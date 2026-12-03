@@ -175,7 +175,9 @@ def _preview_option_sequence(
     preview["floor_token"] = plan_floor_token(floor_plan)
     preview["entry_id"] = entry.entry_id
     preview["transient_refs"] = refs
-    if preview.get("daily_limit_held_rooms") and not preview.get("rooms"):
+    if preview.get("daily_limit_held_rooms") and not (
+        preview.get("rooms") or preview.get("entries")
+    ):
         preview["blocker"] = "daily_limit_reached"
     return {"plan": plan, "preview": preview, "areas": transient_areas, "refs": refs}
 

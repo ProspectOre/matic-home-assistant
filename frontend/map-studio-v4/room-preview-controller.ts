@@ -322,11 +322,13 @@ export class RoomPreviewController {
         coverage_setting: draft.coverageSetting,
         smart_stop: draft.smartStop,
       }] as const;
+      const useRoomSchedule = false;
       const preview = await this.#backend.previewRoomSequence(
         entityId,
         entries,
         false,
         controller.signal,
+        { useRoomSchedule },
       );
       if (controller.signal.aborted || !current()) return;
       if (preview.blocker || preview.entries.length !== 1) {
@@ -335,7 +337,7 @@ export class RoomPreviewController {
       }
       await this.#callbacks.dispatchMotion("matic_robot", "clean_room_sequence", {
         entries,
-        use_room_schedule: false,
+        use_room_schedule: useRoomSchedule,
         override_room_schedule: false,
         return_to_base: true,
         preview_token: preview.previewToken,
