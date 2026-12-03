@@ -126,3 +126,29 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
     assert plans_api_url("entry") == PLANS_API_URL.format(entry_id="entry")
     with pytest.raises(Unauthorized):
         await view.get(_request(hass, admin=False), "entry")
+
+
+async def test_preview_token_covers_area_smart_stop(hass) -> None:
+    from custom_components.matic_robot.room_sequence import saved_plan_preview_token
+    from tests.test_plan_entries import ROOM_MAP, SERIAL, _floor, _mixed_manager
+
+    floor = _floor()
+    manager = await _mixed_manager(hass, floor)
+    token_inputs = {
+        "entry_id": "entry",
+        "floor_token": plan_floor_token(floor),
+        "room_identities": {},
+    }
+    before = manager.planning.preview(SERIAL, ROOM_MAP, "mixed", floor_plan=floor)
+    plan = manager.catalog.plan(SERIAL, "mixed")
+    plan.pop("id")
+    plan["entries"] = [
+        {**entry, "smart_stop": True} if entry.get("area_id") == "rug" else entry
+        for entry in plan["entries"]
+    ]
+    await manager.catalog.async_save_plan(SERIAL, "mixed", plan)
+    changed = manager.planning.preview(SERIAL, ROOM_MAP, "mixed", floor_plan=floor)
+    assert changed["smart_stop_entries"]["areas"] == ["rug"]
+    assert saved_plan_preview_token(
+        changed, **token_inputs
+    ) != saved_plan_preview_token(before, **token_inputs)
