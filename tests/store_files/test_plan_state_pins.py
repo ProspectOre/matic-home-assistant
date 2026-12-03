@@ -232,6 +232,8 @@ def _expected_smart_stop_upgrade(value: object) -> object:
 
     def visit(node: object, parent_key: str | None = None) -> None:
         if isinstance(node, dict):
+            if parent_key == "preview":
+                node["smart_stop_entries"] = {"rooms": {}, "areas": []}
             plans = node.get("plans")
             if isinstance(plans, dict):
                 for plan in plans.values():

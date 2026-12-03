@@ -117,6 +117,8 @@ def _expected_entry_smart_stop(
 
     def add_run_policy(node: object, key: str | None = None) -> None:
         if isinstance(node, dict):
+            if key == "preview":
+                node["smart_stop_entries"] = {"rooms": {}, "areas": []}
             if key == "run_history" and node.get("run_id") in {
                 "run-1",
                 "run-2",
@@ -150,6 +152,7 @@ def _expected_entry_smart_stop(
                 if isinstance(robot, dict):
                     add_plan_defaults(robot.get("plans"))
         add_run_policy(expected)
+
     return expected
 
 

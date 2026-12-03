@@ -33,8 +33,8 @@ from custom_components.matic_robot.http import (
     HISTORY_IMPORT_API_URL,
     HISTORY_MANAGE_API_URL,
 )
-from custom_components.matic_robot.plan_model import PlanDisabledError, plan_floor_token
-from custom_components.matic_robot.plan_views import MaticPlansView
+from custom_components.matic_robot.plan_model import PlanDisabledError
+from custom_components.matic_robot.plan_views import MaticPlansView, plan_floor_token
 from custom_components.matic_robot.slam_history import SlamHistoryStore
 from custom_components.matic_robot.slam_history_view import (
     MaticSlamHistoryExportView,
@@ -273,6 +273,12 @@ def _plans_with_smart_stop_entry_contract() -> dict[str, Any]:
                 add_entry_fields(entry, area=entry.get("kind") == "area")
                 for entry in preview["entries"]
             ]
+            preview_tokens = {
+                "weekday": "9084bb04644404296210d18f2d8c6a5440d69a0e2679e84da636f2eac761425c",
+                "rooms_only": "e941ee26a56245af58bee73de20ee7232777a75ed816d0cd972c2908acaa89af",
+            }
+            if plan["id"] in preview_tokens:
+                preview["preview_token"] = preview_tokens[plan["id"]]
     return plans
 
 
