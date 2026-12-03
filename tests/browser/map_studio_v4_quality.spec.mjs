@@ -96,16 +96,16 @@ for (const action of ["save-plan", "clean-rooms"]) {
       });
       const calls = [];
       const effects = new EffectController(store, {
-        previewRoomSequence: async (_entityId, rooms) => ({
-          entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
-          rooms: rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
-            cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] })),
-          blocker: null,
-        }),
+        previewRoomSequence: async (_entityId, rooms) => {
+          const entries = rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
+            cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] }));
+          return { entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
+            rooms: entries, entries, blocker: null };
+        },
         service: async (...args) => calls.push(args), dispose() {},
       });
       effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "one", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
-      try { await effects.executeAction(action); return { targets: targets.map((room) => room.roomId), sent: calls[0]?.[2]?.rooms.map((room) => room.room) }; }
+      try { await effects.executeAction(action); return { targets: targets.map((room) => room.roomId), sent: calls[0]?.[2]?.[action === "clean-rooms" ? "entries" : "rooms"].map((room) => room.room) }; }
       finally { effects.dispose(); }
     }, action);
     expect(result.sent).toEqual(result.targets);

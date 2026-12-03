@@ -190,6 +190,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     name: "",
     cleaningMode: "vacuum",
     coverageSetting: "standard",
+    smartStop: false,
     status: "new",
     canRebind: false,
     dirty: false,
@@ -240,7 +241,7 @@ export const manualRoomPreviewKey = (state: WorkspaceState): string | null => {
   const rooms = state.selection.roomIds.map((roomId) => {
     const settings = state.selection.roomSettings.find((room) => room.roomId === roomId);
     if (!settings) return null;
-    return [roomId, settings.cleaningMode, settings.coverageSetting];
+    return [roomId, settings.cleaningMode, settings.coverageSetting, settings.smartStop === true, settings.smartStopThreshold ?? 50];
   });
   if (rooms.some((room) => room === null)) return null;
   return JSON.stringify([
@@ -639,6 +640,8 @@ const reduceIntent = (
                 ...room,
                 ...(intent.cleaningMode ? { cleaningMode: intent.cleaningMode } : {}),
                 ...(intent.coverageSetting ? { coverageSetting: intent.coverageSetting } : {}),
+                ...(intent.smartStop === undefined ? {} : { smartStop: intent.smartStop }),
+                ...(intent.smartStopThreshold === undefined ? {} : { smartStopThreshold: intent.smartStopThreshold }),
               }
               : room),
         },
@@ -845,7 +848,7 @@ export const areaSelection = (state: WorkspaceState, areaId: string | null): Pic
   return {
     selection: { ...state.selection, areaId },
     areaDraft: area
-      ? { id: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, status: area.status, canRebind: area.canRebind, dirty: false }
+      ? { id: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, smartStop: false, status: area.status, canRebind: area.canRebind, dirty: false }
       : initialWorkspaceState().areaDraft,
     draw: {
       ...state.draw,
@@ -864,6 +867,7 @@ export const areaSelection = (state: WorkspaceState, areaId: string | null): Pic
 export class WorkspaceStore {
   readonly #listeners = new Set<(state: WorkspaceState) => void>();
   #state: WorkspaceState;
+  #navigationRevision = 0;
 
   constructor(initialState: WorkspaceState = initialWorkspaceState()) {
     this.#state = initialState;
@@ -871,6 +875,10 @@ export class WorkspaceStore {
 
   get value(): WorkspaceState {
     return this.#state;
+  }
+
+  get navigationRevision(): number {
+    return this.#navigationRevision;
   }
 
   dispatch(intent: WorkspaceIntent | WorkspaceResult): WorkspaceState {
@@ -905,6 +913,13 @@ export class WorkspaceStore {
     const presented = taskPresentation(this.#state, missingSubject ? { ...noticed, dialog: null, scheduleDeleteRequest: null } : noticed);
     const committed = presented.followMode !== "off" && !canFollowRobot(presented, presented.followMode)
       && !followWaitsForPose(this.#state, presented) ? { ...presented, followMode: "off" as const } : presented;
+    const before = this.#state;
+    if (before.workflow !== committed.workflow || before.generation !== committed.generation
+      || before.selection.entryId !== committed.selection.entryId || before.selection.floorId !== committed.selection.floorId
+      || before.owner?.userKey !== committed.owner?.userKey || before.owner?.entryKey !== committed.owner?.entryKey
+      || (committed.workflow === "areaReview" && before.selection.areaId !== committed.selection.areaId)) {
+      this.#navigationRevision++;
+    }
     this.#state = committed;
     this.#publish();
     return committed;

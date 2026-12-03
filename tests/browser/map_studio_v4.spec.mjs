@@ -2218,12 +2218,12 @@ test.describe("Map Studio v0.4 foundation", () => {
         scene: async () => { throw new DOMException("Aborted", "AbortError"); },
         pose: async () => { throw new DOMException("Aborted", "AbortError"); },
         plans: async () => initial.resources.plans.value,
-        previewRoomSequence: async (_entityId, rooms) => ({
-          entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
-          rooms: rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
-            cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] })),
-          blocker: null,
-        }),
+        previewRoomSequence: async (_entityId, rooms) => {
+          const entries = rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
+            cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] }));
+          return { entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
+            rooms: entries, entries, blocker: null };
+        },
         service: async (...args) => { calls.push(args); },
         dispose() {},
       });
@@ -2241,7 +2241,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     for (const [domain, service, data] of result) {
       expect(domain).toBe("matic_robot");
       expect(service).toBe("clean_room_sequence");
-      expect(data.rooms).toEqual([{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick" }]);
+      expect(data.entries).toEqual([{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick", smart_stop: false, smart_stop_threshold: 50 }]);
       expect(data.use_room_schedule).toBe(true);
     }
     expect(result[0][2].override_room_schedule).toBe(false);

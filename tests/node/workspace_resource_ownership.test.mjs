@@ -3,24 +3,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
-// Effects use browser frame scheduling to admit optional UI after the map has
-// rendered. Model each frame as a cancellable macrotask for Node tests.
-let nextAnimationFrame = 0;
-const animationFrames = new Map();
-globalThis.requestAnimationFrame = (callback) => {
-  const id = ++nextAnimationFrame;
-  const handle = setImmediate(() => {
-    animationFrames.delete(id);
-    callback(Date.now());
-  });
-  animationFrames.set(id, handle);
-  return id;
-};
-globalThis.cancelAnimationFrame = (id) => {
-  const handle = animationFrames.get(id);
-  if (handle !== undefined) clearImmediate(handle);
-  animationFrames.delete(id);
-};
+import { entryFor, flush, sceneResponse } from "./workspace-test-environment.mjs";
 
 // Compile only these resource owners in memory. This does not build or load the
 // production bundle; the tests exercise real stores and coherence admission.
@@ -63,21 +46,12 @@ const {
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 globalThis.window = globalThis;
-const flush = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
 const deferred = () => {
   let resolve;
   let reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 };
-const entryFor = (overrides = {}) => ({
-  entryId: "robot-a", sceneUrl: "/scene", historyUrl: "/history",
-  areasUrl: "/areas", plansUrl: "/plans", wifiHeatmapUrl: null, floorTypesUrl: null,
-  mapRevision: 10, mapSceneEpoch: "epoch-a", mapFloorCoherent: true,
-  mapSessionVerified: true, mapSessionKey: "session-a", selectedFloorOrdinal: 1,
-  mapFloorOrdinal: 1, mapComplete: true, mapTruncated: false, historyFloorCount: 1,
-  health: "ready", ...overrides,
-});
 const fixture = () => {
   const store = new WorkspaceStore();
   const coherence = new CoherenceMachine();
@@ -121,7 +95,6 @@ const sceneOwner = (f, read, overrides = {}) => new SpatialScene(
     admitPose() {}, loadPlans() {}, resumeAreaCatalog() {}, ...overrides,
   },
 );
-const sceneResponse = (label) => ({ floorCoherent: true, revision: 10, scene: { revision: 10, label } });
 const livePose = (overrides = {}) => ({
   floorCoherent: true, mapSessionKey: "session-a", position: [1, 2], heading: null, ageSeconds: 0, ...overrides,
 });
@@ -606,6 +579,41 @@ test("room preflight cannot dispatch after leaving Rooms or disposing its owner"
   }
 });
 
+test("a retired Home clean cannot release its successor's pending room preview", async () => {
+  const f = fixture();
+  const reads = [];
+  const commands = [];
+  const owner = new RoomPreviewController(f.store, {
+    previewRoomSequence: () => {
+      const read = deferred();
+      reads.push(read);
+      return read.promise;
+    },
+  }, f.requests, {
+    ...f.callbacks,
+    projection: () => ({ ...f.callbacks.projection(), vacuumEntityId: "vacuum.robot" }),
+    dispatchMotion: async (_domain, _name, data) => { commands.push(data.preview_token); },
+  }, previewHelpers);
+  f.store.replace({ ...f.store.value, activity: "idle", resources: { ...f.store.value.resources,
+    plans: { status: "ready", value: { cleaningDefaults: { cleaningMode: "vacuum", coverageSetting: "standard" } } },
+  } });
+
+  const retired = owner.clean(["kitchen"]);
+  f.store.replace({ ...f.store.value, workflow: "plan" });
+  f.store.replace({ ...f.store.value, workflow: "none" });
+  const current = owner.clean(["kitchen"]);
+  assert.equal(reads.length, 2);
+
+  const preview = { entryId: f.entry.entryId, rooms: [{}], blocker: null };
+  reads[0].resolve({ ...preview, previewToken: "retired" });
+  await retired;
+  const duplicate = owner.clean(["kitchen"]);
+  assert.equal(reads.length, 2);
+  reads[1].resolve({ ...preview, previewToken: "current" });
+  await Promise.all([current, duplicate]);
+  assert.deepEqual(commands, ["current"]);
+});
+
 test("a room-module failure after leaving Rooms is reported on return and explicit retry", async (t) => {
   const result = await build({
     stdin: {
@@ -851,6 +859,8 @@ const heldRoomController = async (t, failModule = false) => {
         entryId: initial.selection.entryId, floorToken: "f".repeat(64), previewToken: "b".repeat(64),
         rooms: rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
           cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] })),
+        entries: rooms.map((room) => ({ roomId: room.room, name: room.room === "room-a" ? "Kitchen" : room.room,
+          cleaningMode: room.cleaning_mode, coverageSetting: room.coverage_setting, cadenceReasons: [] })),
         blocker: null,
       };
     },
@@ -881,7 +891,7 @@ test("an admitted room click waits for its module and duplicate clicks start onl
   assert.equal(f.previews(), 1, "the click must still perform a fresh server preflight");
   assert.equal(f.calls.length, 1);
   assert.deepEqual(f.calls[0], { name: "clean_room_sequence", entityId: "vacuum.robot", data: {
-    rooms: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick" }],
+    entries: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "quick", smart_stop: false, smart_stop_threshold: 50 }],
     use_room_schedule: true, override_room_schedule: false, return_to_base: true, preview_token: "b".repeat(64),
   } });
   f.service.resolve();

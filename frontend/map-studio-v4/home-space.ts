@@ -22,7 +22,7 @@ import "./rooms-view";
 // with a shortcut, a clean's queue or Rooms.
 export * from "./space-shell";
 export { roomTapAnnouncement, roomsSummary } from "./rooms-view";
-export { homeShortcuts } from "./home-shortcuts";
+export { HomeShortcutList } from "./home-shortcuts";
 
 const activeAreaQueue = (heading: string, label: string) => html`<section class="queue" aria-labelledby="queue-heading">
   <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>

@@ -288,6 +288,11 @@ export async function installPanelFixture(page, {
     };
     const fetchWithAuth = async (path, options = {}) => {
       const entryB = path.endsWith("-b");
+      if (/areas\/synthetic(?:-b)?\/review$/.test(path) && options.method === "POST") {
+        const body = JSON.parse(options.body);
+        areaRequests.push({ method: "REVIEW", body });
+        return json({ area_ref: "r".repeat(43), name: body.name ?? "One-time area", expires_in: 300 });
+      }
       if (/areas\/synthetic(?:-b)?$/.test(path) && options.method === "POST") {
         const body = JSON.parse(options.body);
         areaRequests.push({ method: "POST", body });
@@ -487,8 +492,13 @@ export async function installPanelFixture(page, {
           const names = new Map(planCatalog.rooms.map((room) => [room.room_id, room.name]));
           return { response: {
             entry_id: backend.catalogEntry.entry_id, floor_token: "f".repeat(64), preview_token: "b".repeat(64),
-            rooms: message.service_data.rooms.map((room) => ({ kind: "room", room_id: room.room, name: names.get(room.room) ?? room.room,
+            rooms: (message.service_data.entries ?? message.service_data.rooms).filter((item) => item.room).map((room) => ({ kind: "room", room_id: room.room, name: names.get(room.room) ?? room.room,
               cleaning_mode: room.cleaning_mode ?? "vacuum_and_mop", coverage_setting: room.coverage_setting ?? "standard", cadence_reasons: [] })),
+            entries: (message.service_data.entries ?? message.service_data.rooms).map((item) => item.room
+              ? ({ kind: "room", room_id: item.room, name: names.get(item.room) ?? item.room,
+                cleaning_mode: item.cleaning_mode ?? "vacuum_and_mop", coverage_setting: item.coverage_setting ?? "standard", cadence_reasons: [] })
+              : ({ kind: "area", area_id: item.area ?? item.area_ref, name: item.name,
+                cleaning_mode: item.cleaning_mode ?? "vacuum_and_mop", coverage_setting: item.coverage_setting ?? "standard" })),
             mission_boundaries: [], blocker: null,
           } };
         }

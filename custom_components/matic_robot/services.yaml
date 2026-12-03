@@ -163,7 +163,7 @@ clean_room_sequence:
   target: *vacuum_target
   fields:
     rooms:
-      required: true
+      required: false
       example:
         - room: Kitchen
           cleaning_mode: vacuum_and_mop
@@ -191,6 +191,50 @@ clean_room_sequence:
                 select:
                   translation_key: coverage_setting
                   options: [quick, standard, heavy_duty]
+    entries:
+      required: false
+      example:
+        - room: Kitchen
+          cleaning_mode: vacuum
+          coverage_setting: standard
+          smart_stop: true
+          smart_stop_threshold: 65
+        - area: Rug
+          cleaning_mode: vacuum
+          coverage_setting: quick
+          smart_stop: true
+      selector:
+        object:
+          translation_key: plan_entry
+          multiple: true
+          fields:
+            room:
+              selector:
+                text:
+            area:
+              selector:
+                text:
+            cleaning_mode:
+              selector:
+                select:
+                  translation_key: cleaning_mode
+                  options: [vacuum, mop, vacuum_and_mop]
+            coverage_setting:
+              selector:
+                select:
+                  translation_key: coverage_setting
+                  options: [quick, standard, heavy_duty]
+            smart_stop:
+              selector:
+                boolean:
+            smart_stop_threshold:
+              selector:
+                number:
+                  min: 0
+                  max: 100
+                  step: 1
+                  unit_of_measurement: "%"
+                  mode: box
     return_to_base:
       default: true
       selector:
@@ -203,6 +247,10 @@ clean_room_sequence:
       default: false
       selector:
         boolean:
+    preview_token:
+      required: false
+      selector:
+        text:
     wait:
       default: false
       selector:
@@ -212,13 +260,53 @@ preview_room_sequence:
   target: *vacuum_target
   fields:
     rooms:
-      required: true
+      required: false
       example:
         - room: Kitchen
           cleaning_mode: vacuum_and_mop
           coverage_setting: standard
       selector:
         object: *room_list
+    entries:
+      required: false
+      example:
+        - room: Kitchen
+          cleaning_mode: vacuum
+          coverage_setting: standard
+          smart_stop: true
+          smart_stop_threshold: 65
+      selector:
+        object:
+          translation_key: plan_entry
+          multiple: true
+          fields:
+            room:
+              selector:
+                text:
+            area:
+              selector:
+                text:
+            cleaning_mode:
+              selector:
+                select:
+                  translation_key: cleaning_mode
+                  options: [vacuum, mop, vacuum_and_mop]
+            coverage_setting:
+              selector:
+                select:
+                  translation_key: coverage_setting
+                  options: [quick, standard, heavy_duty]
+            smart_stop:
+              selector:
+                boolean:
+            smart_stop_threshold:
+              selector:
+                number:
+                  min: 0
+                  max: 100
+                  step: 1
+                  unit_of_measurement: "%"
+                  mode: box
     return_to_base:
       default: true
       selector:

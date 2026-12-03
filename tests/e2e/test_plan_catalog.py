@@ -16,7 +16,7 @@ from pytest_homeassistant_custom_component.typing import (
 )
 
 from custom_components.matic_robot.const import DOMAIN
-from custom_components.matic_robot.http import plans_api_url
+from custom_components.matic_robot.http import AREA_REVIEW_API_URL, plans_api_url
 from custom_components.matic_robot.plan_storage import STORAGE_KEY
 
 from .hermes_sim import Phase, SimulatedRobot
@@ -49,6 +49,20 @@ class MaticMap:
         catalog = await response.json()
         self.rooms = {room["name"]: room["room_id"] for room in catalog["rooms"]}
         return catalog
+
+    async def review_one_time_area(self, name: str) -> dict[str, Any]:
+        """Review a synthetic unsaved area through the same route as Map Studio."""
+        response = await self.http.post(
+            AREA_REVIEW_API_URL.format(entry_id=self.plan.entry.entry_id),
+            json={
+                "name": name,
+                "cleaning_mode": "vacuum",
+                "coverage_setting": "standard",
+                "circles": [{"x": 1.0, "y": 0.75, "radius": 0.25}],
+            },
+        )
+        assert response.status == 200
+        return await response.json()
 
     async def send(
         self, service: str, *, response: bool = False, **data: Any
@@ -266,6 +280,93 @@ async def test_a_room_preview_is_what_the_robot_is_sent(
     )
     assert _sent(robot) == _previewed(current["rooms"])
     assert _sent(robot) == [("Kitchen", {0, 1}), ("Study", {0})]
+
+
+async def test_one_time_mixed_sequence_runs_a_reviewed_area_between_rooms(
+    matic_map: MaticMap, plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    """A transient area crosses the same simulator handoffs as a room entry."""
+    await matic_map.plans()
+    reviewed = await matic_map.review_one_time_area("One-time rug")
+    entries = [
+        {
+            "room": matic_map.rooms["Kitchen"],
+            "cleaning_mode": "vacuum",
+            "coverage_setting": "standard",
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
+        },
+        {
+            "area_ref": reviewed["area_ref"],
+            "name": reviewed["name"],
+            "cleaning_mode": "vacuum",
+            "coverage_setting": "standard",
+            "smart_stop": False,
+        },
+        {
+            "room": matic_map.rooms["Study"],
+            "cleaning_mode": "mop",
+            "coverage_setting": "quick",
+            "smart_stop": False,
+            "smart_stop_threshold": 50,
+        },
+    ]
+    request = {"entries": entries, "return_to_base": True}
+    preview = await matic_map.call("preview_room_sequence", response=True, **request)
+    assert [entry["kind"] for entry in preview["entries"]] == [
+        "room",
+        "area",
+        "room",
+    ]
+    assert [entry["name"] for entry in preview["entries"]] == [
+        "Kitchen",
+        "One-time rug",
+        "Study",
+    ]
+
+    await matic_map.ws.send_json_auto_id(
+        {
+            "type": "call_service",
+            "domain": DOMAIN,
+            "service": "clean_room_sequence",
+            "target": {"entity_id": VACUUM},
+            "service_data": {
+                **request,
+                "wait": True,
+                "preview_token": preview["preview_token"],
+            },
+            "return_response": True,
+        }
+    )
+    reply = asyncio.create_task(matic_map.ws.receive_json())
+    expected = [("Kitchen", False), ("One-time rug", True), ("Study", False)]
+    for index, (name, custom_area) in enumerate(expected):
+        async with asyncio.timeout(20):
+            while (
+                robot.session is None
+                or robot.session.current_visit is None
+                or len(plan.coverage_commands()) <= index
+            ):
+                await plan.poll()
+        visit = robot.session.current_visit
+        assert visit is not None
+        assert visit.custom_area is custom_area
+        if custom_area:
+            assert visit.room is None
+            assert visit.circles == ((1.0, 0.75, 0.25),)
+        else:
+            assert robot.floor is not None and visit.room is not None
+            assert robot.floor.room(visit.room).name == name
+        robot.finish_room()
+        await plan.poll()
+        robot.finish_session()
+        await plan.poll()
+        robot.arrive_at_dock()
+        await plan.poll()
+
+    async with asyncio.timeout(10):
+        assert (await reply)["success"] is True
+    assert len(plan.coverage_commands()) == 3
 
 
 async def test_deleting_a_plan_removes_it_unless_it_is_running(

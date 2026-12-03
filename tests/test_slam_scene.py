@@ -25,6 +25,7 @@ from custom_components.matic_robot.area_binding import (
 )
 from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSION
 from custom_components.matic_robot.area_views import (
+    MaticAreaReviewView,
     MaticAreasView,
 )
 from custom_components.matic_robot.client.commands import CleaningMode, CoverageSetting
@@ -1757,6 +1758,59 @@ async def test_area_workspace_saves_updates_and_deletes_validated_areas() -> Non
     runtime.cleaning_plans.catalog.async_delete_area.assert_awaited_once_with(
         "synthetic-serial", "under_table"
     )
+
+
+async def test_transient_area_review_issues_user_bound_ref_without_saving() -> None:
+    runtime = _runtime()
+    runtime.cleaning_plans.transient_area_reviews = {}
+    hass = _hass(_entry(runtime))
+    request = _json_request(
+        hass,
+        "POST",
+        {
+            "name": "Desk",
+            "circles": [{"x": 0.1, "y": 0.1, "radius": 0.2}],
+            "cleaning_mode": "vacuum",
+            "coverage_setting": "standard",
+        },
+    )
+    request["hass_user"].id = "alice"
+
+    response = await MaticAreaReviewView().post(request, "entry")
+
+    result = json.loads(response.body)
+    review = runtime.cleaning_plans.transient_area_reviews[result["area_ref"]]
+    assert response.status == HTTPStatus.OK
+    assert result == {"area_ref": result["area_ref"], "name": "Desk", "expires_in": 300}
+    assert review["user_id"] == "alice"
+    assert review["entry_id"] == "entry"
+    assert review["floor_token"] == plan_floor_token(runtime.session.floor.value)
+    assert review["consumed"] is False
+    runtime.cleaning_plans.catalog.async_save_area.assert_not_awaited()
+
+
+async def test_transient_area_review_defaults_a_name_for_clean_once() -> None:
+    runtime = _runtime()
+    runtime.cleaning_plans.transient_area_reviews = {}
+    request = _json_request(
+        _hass(_entry(runtime)),
+        "POST",
+        {
+            "circles": [{"x": 0.1, "y": 0.1, "radius": 0.2}],
+            "cleaning_mode": "vacuum",
+            "coverage_setting": "standard",
+        },
+    )
+    request["hass_user"].id = "alice"
+
+    response = await MaticAreaReviewView().post(request, "entry")
+
+    result = json.loads(response.body)
+    review = runtime.cleaning_plans.transient_area_reviews[result["area_ref"]]
+    assert response.status == HTTPStatus.OK
+    assert result["name"] == "One-time area"
+    assert review["name"] == "One-time area"
+    runtime.cleaning_plans.catalog.async_save_area.assert_not_awaited()
 
 
 @pytest.mark.parametrize("operation", ("save", "delete"))

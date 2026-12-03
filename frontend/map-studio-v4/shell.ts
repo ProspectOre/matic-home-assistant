@@ -8,7 +8,6 @@ import type {
   DateFormat,
   AcknowledgeQueueUncertainAction,
   DeleteSharedCadenceAction,
-  HomePin,
   Localize,
   NoticePlaceholders,
   NoticeTone,
@@ -67,6 +66,8 @@ import { spaceTabs } from "./space-tabs";
 import {
   hasStoppableWork,
   initialWorkspaceState,
+  canStartMotion,
+  canEditCoordinates,
   isSelectedRobotUnavailable,
   selectGoToRoomAction,
   selectGlobalPrimaryAction,
@@ -240,8 +241,7 @@ export class MaticMapShellV4 extends LitElement {
   // Home stays on screen meanwhile (owner, 2026-10-14): Run plan needs the
   // plan's Run view in the store (effects.ts run-plan), never on screen.
   #pinRun: string | null = null;
-  #editingHomeShortcuts = false;
-  #shortcutsOwner: string | null = null;
+  #shortcutList: InstanceType<typeof import("./home-space").HomeShortcutList> | null = null;
   #workflowStyled = false;
   #candidateFocusPending = false;
   // The tab pressed. It keeps focus, as tabs do, and the sheet's height unless its place starts at peek.
@@ -1033,7 +1033,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
 
-  #actionBar(state: WorkspaceState, primary: PrimaryAction | NoButtonAction | null, secondary: PrimaryAction | null) {
+  #actionBar(state: WorkspaceState, primary: PrimaryAction | NoButtonAction | null, secondary: PrimaryAction | null, tertiary: PrimaryAction | null) {
     // The rooms in run order, then the dock.
     const summary = primary?.enabled && state.workflow === "rooms" && primary.id === "clean-rooms"
       ? this.#home.value?.roomsSummary(this.#t, state) ?? ""
@@ -1044,7 +1044,7 @@ export class MaticMapShellV4 extends LitElement {
     // The area review pairs Redraw, first, with its primary.
     const reviewing = secondary?.id === "redraw";
     // No bar when it would be empty: idle home has none.
-    if (!summary && !editing && !drawing && !(primary && "label" in primary) && !secondary) return nothing;
+    if (!summary && !editing && !drawing && !(primary && "label" in primary) && !secondary && !tertiary) return nothing;
     const leave = (intent: WorkspaceIntent, launcher: EventTarget | null) => this.#leave(intent, launcher);
     const second = secondary ? this.#actionButton(secondary, "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary", "secondary-reason") : nothing;
     return html`
@@ -1054,6 +1054,7 @@ export class MaticMapShellV4 extends LitElement {
         ${reviewing ? second : nothing}
         ${primary ? this.#actionButton(primary, "ms-btn ms-btn--block ms-btn--lg ms-btn--primary", "primary-reason") : nothing}
         ${reviewing ? nothing : second}
+        ${tertiary ? this.#actionButton(tertiary, "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary", "tertiary-reason") : nothing}
       </div>
     `;
   }
@@ -1162,40 +1163,26 @@ export class MaticMapShellV4 extends LitElement {
   // read to show.
   #shortcuts(state: WorkspaceState, held: boolean) {
     const { status, pins } = state.homePins;
-    const owner = state.owner && state.selection.entryId ? JSON.stringify([state.owner.userKey, state.selection.entryId]) : null;
-    if (owner !== this.#shortcutsOwner || !pins.length) this.#editingHomeShortcuts = false;
-    this.#shortcutsOwner = owner;
-    if (status !== "error" && !pins.length) return nothing;
-    this.#home.request();
-    return this.#home.value?.homeShortcuts({
+    if (status === "error" || pins.length) this.#home.request();
+    if (!this.#home.value) return nothing;
+    this.#shortcutList ??= new this.#home.value.HomeShortcutList();
+    return this.#shortcutList.render({
       state,
       t: this.#t,
       held,
-      editing: this.#editingHomeShortcuts,
-      canReorder: pins.every((pin) => (pin.kind === "plan"
-        ? state.resources.plans : state.resources.areas).status === "ready"),
-      toggleEditing: () => { this.#editingHomeShortcuts = !this.#editingHomeShortcuts; this.requestUpdate(); },
       move: (pin, direction) => {
         this.#intent({ type: "move-home-pin", pin, direction });
         return this.updateComplete.then(() => undefined);
       },
       emit: this.#intent,
-      run: (pin: HomePin) => {
-        // Run plan needs its Run view (effects.ts run-plan), which home
-        // stands in for until the run starts. Clean this area runs from here.
-        if (pin.kind === "plan") {
-          this.#pinRun = pin.id;
-          this.#intent({ type: "select-plan", planId: pin.id, origin: "home" });
-        } else this.#intent({ type: "select-area", areaId: pin.id });
-        this.#homeLauncher = `run:${pin.kind}:${pin.id}`;
-        this.#dispatchAction(pin.kind === "plan" ? "run-plan" : "run-area");
+      launch: ({ key, intent, planRun, action }) => {
+        // Home stands in for the plan's Run view while its shortcut starts.
+        if (planRun) this.#pinRun = planRun;
+        this.#homeLauncher = key;
+        this.#intent(intent);
+        if (action) this.#dispatchAction(action);
       },
-      open: (pin: HomePin) => {
-        this.#homeLauncher = `open:${pin.kind}:${pin.id}`;
-        this.#intent(pin.kind === "plan" ? { type: "select-plan", planId: pin.id, origin: "home" }
-          : { type: "select-area", areaId: pin.id, workflow: "areaReview" });
-      },
-    }) ?? nothing;
+    }, () => this.requestUpdate());
   }
 
   #workflowBody(state: WorkspaceState, narrow: boolean) {
@@ -1314,6 +1301,18 @@ export class MaticMapShellV4 extends LitElement {
     const { primary, redraw } = shared?.areaActions(state, selectedPrimary, drawOverlayReady)
       ?? { primary: selectedPrimary, redraw: null };
     const secondary = redraw ?? selectGoToRoomAction(state);
+    const tertiary: PrimaryAction | null = state.workflow === "areaReview" && state.areaDraft.id === null
+      ? {
+        id: "clean-area-once",
+        label: "Clean once",
+        labelKey: "v4_clean_area_once",
+        kind: "neutral",
+        enabled: state.draw.circles.length > 0 && canStartMotion(state) && canEditCoordinates(state),
+        ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
+          : canStartMotion(state) && canEditCoordinates(state) ? {}
+              : { reason: "Can't clean this area until the map and robot are ready.", reasonKey: "v4_reason_run_area_unavailable" }),
+      }
+      : null;
     // The one Draw hint, above the sheet's tool rows so it reads at peek. The
     // sheet grows upwards, so its arrival with the views chunk moves no tool.
     const sheetHint = narrow && state.workflow === "draw" && this.#plans.value?.drawHint(this.#t, state);
@@ -1446,7 +1445,7 @@ export class MaticMapShellV4 extends LitElement {
                 >
                   <span class="sheet-handle" role="presentation"></span>
                   ${state.fullMap ? nothing : now}
-                  ${compact ? this.#actionBar(state, primary, secondary) : nothing}
+                  ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
                     class="ms-btn ms-btn--icon ms-btn--sm"
                     type="button"
@@ -1475,14 +1474,14 @@ export class MaticMapShellV4 extends LitElement {
                   ${this.#panelTop(state)}
                   <div class="sheet-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
                 </div>
-                ${compact ? nothing : this.#actionBar(state, primary, secondary)}
+                ${compact ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
                 ${this.#sheet.detent === "peek" ? nothing : tabs}
               ` : html`
                 ${state.fullMap ? nothing : html`${now}${tabs}`}
                 <section class="workflow">
                   ${this.#panelTop(state)}
                   <div class="workflow-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                  ${this.#actionBar(state, primary, secondary)}
+                  ${this.#actionBar(state, primary, secondary, tertiary)}
                 </section>
               `}
             </aside>

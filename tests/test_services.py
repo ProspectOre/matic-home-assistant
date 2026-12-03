@@ -76,17 +76,12 @@ from custom_components.matic_robot.plan_model import (
     PlanDisabledError,
     RoomSequenceLimitError,
     plan_floor_token,
+    resolve_room_reference,
     room_cadence_identity,
 )
 from custom_components.matic_robot.plan_repository import MetadataAdmissionClosedError
 from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.robot_controls import RobotControls
-from custom_components.matic_robot.room_sequence import (
-    _resolve_room_id as _resolve_sequence_room_id,
-)
-from custom_components.matic_robot.room_sequence import (
-    resolve_room_sequence,
-)
 from custom_components.matic_robot.service_context import (
     entry_for_entity,
     require_matic_control,
@@ -128,9 +123,12 @@ from tests.session_fakes import FakeRobot, robot_client, robot_port, verifying_w
 def test_room_sequence_default_resolver_uses_canonical_reference_rules() -> None:
     room_map = {"room-office": "Office"}
 
-    assert _resolve_sequence_room_id(" ROOM-OFFICE ", room_map) == "room-office"
+    assert resolve_room_reference(" ROOM-OFFICE ", room_map) == (
+        "room-office",
+        "Office",
+    )
     with pytest.raises(ValueError, match="missing"):
-        _resolve_sequence_room_id("missing", room_map)
+        resolve_room_reference("missing", room_map)
 
 
 def test_room_service_schemas_share_the_bounded_sequence_size() -> None:
@@ -184,20 +182,15 @@ def test_room_service_schemas_share_the_bounded_sequence_size() -> None:
         CLEAN_SERVICE_SCHEMA(clean_payload)
 
 
-def test_room_sequence_resolver_rejects_oversized_internal_requests() -> None:
-    with pytest.raises(RoomSequenceLimitError, match="at most 100 rooms"):
-        resolve_room_sequence(
-            None,
-            "serial",
-            None,
-            {},
-            [{"room": str(index)} for index in range(MAX_ROOM_SEQUENCE_SIZE + 1)],
-            entry_id="entry",
-            return_to_base=True,
-            use_room_schedule=False,
-            override_room_schedule=False,
-            default_cleaning_mode="vacuum_and_mop",
-            default_coverage_setting="standard",
+def test_room_sequence_schema_rejects_oversized_requests() -> None:
+    with pytest.raises(probatio.Invalid):
+        CLEAN_ROOM_SEQUENCE_SCHEMA(
+            {
+                "entity_id": ["vacuum.test"],
+                "rooms": [
+                    {"room": str(index)} for index in range(MAX_ROOM_SEQUENCE_SIZE + 1)
+                ],
+            }
         )
 
 

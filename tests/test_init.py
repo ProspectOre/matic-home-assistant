@@ -144,14 +144,7 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         assert await async_setup(hass, {}) is True
 
     hass.http.async_register_static_paths.assert_awaited_once()
-    from custom_components.matic_robot.queue_view import MaticQueueView
-    from custom_components.matic_robot.slam_history_view import (
-        MaticSlamHistoryCurrentView,
-    )
-
-    registered = [call.args[0] for call in hass.http.register_view.call_args_list]
-    assert {MaticSlamHistoryCurrentView, MaticQueueView}.issubset(registered)
-    assert len({view.url for view in registered}) == len(registered) == 23
+    from custom_components.matic_robot.area_views import MaticAreaReviewView
     from custom_components.matic_robot.frontend import (
         DATA_FLOOR_LAYERS_VIEW,
         DATA_RUN_THUMBNAIL_VIEW,
@@ -161,21 +154,22 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         MATIC_MAP_STUDIO_V4_PATH,
         MATIC_MAP_STUDIO_V4_ROOT_PATH,
     )
-
-    assert hass.data[DATA_SLAM_SCENE_VIEW] in {
-        call.args[0] for call in hass.http.register_view.call_args_list
-    }
     from custom_components.matic_robot.queue_view import MaticQueueView
+    from custom_components.matic_robot.slam_history_view import (
+        MaticSlamHistoryCurrentView,
+    )
 
-    assert MaticQueueView in {
-        call.args[0] for call in hass.http.register_view.call_args_list
-    }
-    assert hass.data[DATA_FLOOR_LAYERS_VIEW] in {
-        call.args[0] for call in hass.http.register_view.call_args_list
-    }
-    assert hass.data[DATA_RUN_THUMBNAIL_VIEW] in {
-        call.args[0] for call in hass.http.register_view.call_args_list
-    }
+    registered = [call.args[0] for call in hass.http.register_view.call_args_list]
+    assert len({view.url for view in registered}) == len(registered) == 24
+    assert {
+        MaticQueueView,
+        MaticAreaReviewView,
+        MaticSlamHistoryCurrentView,
+        hass.data[DATA_SLAM_SCENE_VIEW],
+        hass.data[DATA_FLOOR_LAYERS_VIEW],
+        hass.data[DATA_RUN_THUMBNAIL_VIEW],
+    }.issubset(registered)
+    assert MaticAreaReviewView.url == "/api/matic_robot/areas/{entry_id}/review"
     registered_paths = {
         config.url_path
         for config in hass.http.async_register_static_paths.await_args.args[0]

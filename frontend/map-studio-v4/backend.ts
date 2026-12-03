@@ -16,6 +16,7 @@ import {
   type HistoryCatalog,
   type MapEntry,
   type ManualRoomSequencePreview,
+  type OneTimeSequenceEntry,
   type PlansCatalog,
   type QueueSnapshot,
   type SceneModel,
@@ -551,13 +552,10 @@ export class MaticBackend {
 
   async previewRoomSequence(
     entityId: string,
-    rooms: readonly {
-      readonly room: string;
-      readonly cleaning_mode?: CleaningMode;
-      readonly coverage_setting?: CoverageSetting;
-    }[],
+    rooms: readonly OneTimeSequenceEntry[],
     overrideRoomSchedule: boolean,
     signal?: AbortSignal,
+    { useRoomSchedule = true }: { readonly useRoomSchedule?: boolean } = {},
   ): Promise<ManualRoomSequencePreview> {
     if (!entityId || entityId.length > 255 || rooms.length < 1 || rooms.length > MAX_ROOM_SEQUENCE_SIZE) {
       throw new ContractError("invalid-room-sequence-preview-request");
@@ -573,7 +571,7 @@ export class MaticBackend {
     ]);
     if (this.#disposed || signal?.aborted) throw new DOMException("Aborted", "AbortError");
     return requestRoomPreview(connection, this.#roomPreviewWireInFlight, entityId, rooms, overrideRoomSchedule, signal,
-      { BackendError, requestFailed, ...roomPreviewHelpers });
+      useRoomSchedule, { BackendError, requestFailed, ...roomPreviewHelpers });
   }
 
   async saveArea(
@@ -603,6 +601,22 @@ export class MaticBackend {
     const id = payload && typeof payload === "object" ? (payload as Unchecked<wire.AreaSaved>).id : undefined;
     if (typeof id !== "string") throw new ContractError("invalid-area-save-response");
     return id;
+  }
+
+  async reviewTransientArea(
+    path: string,
+    value: {
+      readonly name: string;
+      readonly circles: readonly AreaCircle[];
+      readonly outline?: AreaOutline | null;
+      readonly cleaningMode: CleaningMode;
+      readonly coverageSetting: CoverageSetting;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ readonly areaRef: string; readonly name: string }> {
+    const { reviewTransientArea } = await import("./transient-area-review");
+    return reviewTransientArea((requestPath, init) =>
+      this.#json("areaReview", requestPath, REQUEST_TIMEOUTS.mutation, signal, init), path, value);
   }
 
   /**

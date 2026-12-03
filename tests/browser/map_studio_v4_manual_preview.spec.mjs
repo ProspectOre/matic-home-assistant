@@ -61,17 +61,21 @@ test("@safety uses the HA websocket response envelope and sends a read-only sche
     // Rooms alone run as one mission, so a room sequence has no part break.
     boundaries = [1];
     const partBreak = await backend.previewRoomSequence("vacuum.synthetic", request, true).catch((error) => error.code);
+    const scheduled = message;
+    boundaries = [];
+    await backend.previewRoomSequence("vacuum.synthetic", request, false, undefined, { useRoomSchedule: false });
     backend.dispose();
-    return { message, parsed, partBreak };
+    return { message: scheduled, unscheduled: message.service_data, parsed, partBreak };
   });
   expect(result.message).toEqual({
     type: "call_service", domain: "matic_robot", service: "preview_room_sequence",
     target: { entity_id: "vacuum.synthetic" },
-    service_data: { rooms: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard" }],
+    service_data: { entries: [{ room: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard", smart_stop: false, smart_stop_threshold: 50 }],
       use_room_schedule: true, override_room_schedule: true },
     return_response: true,
   });
   expect(result.parsed.floorToken).toBe("f".repeat(64));
+  expect(result.unscheduled).toMatchObject({ use_room_schedule: false, override_room_schedule: false });
   expect(result.parsed.rooms[0]).toMatchObject({ roomId: "room-a", cleaningMode: "mop", coverageSetting: "heavy_duty", cadenceReasons: ["mop_due"] });
   expect({ boundaries: "missionBoundaries" in result.parsed, partBreak: result.partBreak }).toEqual({ boundaries: false, partBreak: "invalid-room-sequence-preview" });
 });

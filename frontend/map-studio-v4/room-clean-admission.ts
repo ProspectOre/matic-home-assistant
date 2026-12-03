@@ -1,5 +1,5 @@
+import { entryCoherenceIdentity, type PlansCatalog } from "./backend-contracts";
 import type { RoomPreviewController } from "./room-preview-controller";
-import type { PlansCatalog } from "./backend-contracts";
 import type { WorkspaceStore } from "./state";
 import { admittedManualRoomPreview, canStartMotion } from "./state";
 
@@ -8,40 +8,37 @@ interface RoomCleanAdmissionCallbacks {
   readonly vacuumEntityId: () => string | null | undefined;
   readonly loadPreview: () => Promise<RoomPreviewController | null> | null;
 }
-
-/** Keep a selected-room clean tied to the admission that authorized its click. */
-export const cleanAdmittedRooms = async (
-  store: WorkspaceStore,
-  callbacks: RoomCleanAdmissionCallbacks,
-): Promise<void> => {
+/** Preserve the accepted room preview or drawn outline while its controller loads. */
+export async function cleanAdmittedSelection(
+  action: "clean-rooms" | "clean-area-once", store: WorkspaceStore, callbacks: RoomCleanAdmissionCallbacks,
+): Promise<void> {
   const initial = store.value;
-  const admitted = admittedManualRoomPreview(initial);
+  const revision = store.navigationRevision;
   const entityId = callbacks.vacuumEntityId();
-  const current = (state: typeof initial): boolean => !callbacks.disposed()
-    && state.workflow === "rooms" && canStartMotion(state)
-    && admittedManualRoomPreview(state) === admitted
-    && state.manualRoomPreviewRetry === initial.manualRoomPreviewRetry
-    && state.owner?.userKey === initial.owner?.userKey
-    && state.owner?.entryKey === initial.owner?.entryKey
-    && callbacks.vacuumEntityId() === entityId;
-  if (!admitted || !current(initial)) return;
-
-  // Subscribe before the first await so A → B → A cannot revive this click.
+  const area = action === "clean-area-once";
+  const preview = admittedManualRoomPreview(initial);
+  const entry = initial.resources.entry;
+  if (!entityId || (area ? !entry || initial.workflow !== "areaReview" || initial.areaDraft.id !== null
+    || !initial.draw.circles.length : !preview || initial.workflow !== "rooms")) return;
+  const map = entry && entryCoherenceIdentity(entry);
+  const valid = (state: typeof initial): boolean => !callbacks.disposed() && store.navigationRevision === revision
+    && callbacks.vacuumEntityId() === entityId && canStartMotion(state)
+    && (area ? state.host.administrator && state.areaDraft === initial.areaDraft && state.draw === initial.draw
+      && !!state.resources.entry && entryCoherenceIdentity(state.resources.entry) === map
+      : admittedManualRoomPreview(state) === preview && state.manualRoomPreviewRetry === initial.manualRoomPreviewRetry);
+  if (!valid(initial)) return;
   let active = true;
-  let unsubscribe = (): void => {};
-  unsubscribe = store.subscribe((state) => {
-    if (!current(state)) {
-      active = false;
-      unsubscribe();
-    }
-  });
+  const unsubscribe = store.subscribe((state) => { active &&= valid(state); });
+  const current = () => active && valid(store.value);
   try {
-    const preview = await callbacks.loadPreview();
-    if (active && current(store.value)) await preview?.clean();
+    const controller = await callbacks.loadPreview();
+    if (!current() || !controller) return;
+    if (area) await controller.cleanAreaOnce(current);
+    else await controller.clean();
   } finally {
     unsubscribe();
   }
-};
+}
 
 /** Leaving Home retires a clean even when its lazy preflight is still pending. */
 export async function cleanFromHome(
@@ -49,22 +46,12 @@ export async function cleanFromHome(
   callbacks: Pick<RoomCleanAdmissionCallbacks, "disposed" | "loadPreview">,
   target: string | (() => Promise<PlansCatalog | null>),
 ): Promise<void> {
-  const initial = store.value;
-  if (initial.workflow !== "none" || callbacks.disposed()) return;
-  let active = true;
-  const unsubscribe = store.subscribe((state) => {
-    active &&= state.workflow === "none" && state.generation === initial.generation
-      && state.selection.entryId === initial.selection.entryId && state.selection.floorId === initial.selection.floorId
-      && state.owner?.userKey === initial.owner?.userKey && state.owner?.entryKey === initial.owner?.entryKey;
-  });
-  try {
-    const roomIds = typeof target === "string" ? null : (await target())?.rooms.map(({ roomId }) => roomId);
-    if (!active || callbacks.disposed() || (typeof target !== "string" && !roomIds?.length)) return;
-    const preview = await callbacks.loadPreview();
-    if (!active || callbacks.disposed() || !preview) return;
-    if (typeof target === "string") await preview.cleanInspectedRoom(target);
-    else if (roomIds) await preview.clean(roomIds);
-  } finally {
-    unsubscribe();
-  }
+  if (store.value.workflow !== "none" || callbacks.disposed()) return;
+  const revision = store.navigationRevision;
+  const roomIds = typeof target === "string" ? null : (await target())?.rooms.map(({ roomId }) => roomId);
+  if (store.navigationRevision !== revision || callbacks.disposed() || (typeof target !== "string" && !roomIds?.length)) return;
+  const preview = await callbacks.loadPreview();
+  if (store.navigationRevision !== revision || callbacks.disposed() || !preview) return;
+  if (typeof target === "string") await preview.cleanInspectedRoom(target);
+  else if (roomIds) await preview.clean(roomIds);
 }

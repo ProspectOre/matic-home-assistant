@@ -220,7 +220,13 @@ export class MaticRoomsViewV4 extends LitElement {
     const { roomIds, roomSettings, cleaningMode, coverageSetting } = this.state.selection;
     const rooms = roomIds.map((roomId): PlanRoom => {
       const own = roomSettings.find((room) => room.roomId === roomId);
-      return { roomId, cleaningMode: own?.cleaningMode ?? cleaningMode, coverageSetting: own?.coverageSetting ?? coverageSetting };
+      return {
+        roomId,
+        cleaningMode: own?.cleaningMode ?? cleaningMode,
+        coverageSetting: own?.coverageSetting ?? coverageSetting,
+        ...(own?.smartStop === undefined ? {} : { smartStop: own.smartStop }),
+        ...(own?.smartStopThreshold === undefined ? {} : { smartStopThreshold: own.smartStopThreshold }),
+      };
     });
     this.#menu.close(false);
     this.#intent({ type: "select-plan", planId: null });
@@ -477,6 +483,38 @@ export class MaticRoomsViewV4 extends LitElement {
                 >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === settings.coverageSetting}>${coverageLabel(t, option)}</option>`)}</select>
               </label>`}
             </div>
+            <label class="ms-check">
+              <input
+                type="checkbox"
+                aria-label=${t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: room.name })}
+                aria-disabled=${locked ? "true" : nothing}
+                .checked=${settings.smartStop === true}
+                @change=${(event: Event) => this.#intent({
+                  type: "patch-room-settings",
+                  roomId: room.roomId,
+                  smartStop: (event.currentTarget as HTMLInputElement).checked,
+                })}
+              >
+              <span>${t("v4_smart_stop", "Smart Stop")}</span>
+            </label>
+            ${settings.smartStop === true ? html`<label class="ms-field">
+              ${t("v4_smart_stop_room_threshold", "Finish the room if it's at least {percent}% done", { percent: formatNumber(state.locale, settings.smartStopThreshold ?? 50) })}
+              <input
+                class="ms-range"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                aria-label=${t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: room.name })}
+                aria-valuetext=${t("v4_smart_stop_room_threshold", "Finish the room if it's at least {percent}% done", { percent: formatNumber(state.locale, settings.smartStopThreshold ?? 50) })}
+                .value=${String(settings.smartStopThreshold ?? 50)}
+                @input=${(event: Event) => this.#intent({
+                  type: "patch-room-settings",
+                  roomId: room.roomId,
+                  smartStopThreshold: Number((event.currentTarget as HTMLInputElement).value),
+                })}
+              >
+            </label>` : nothing}
             ${mopControl(t, state, settings.cleaningMode === "vacuum" ? previewRoom?.cleaningMode ?? "vacuum" : settings.cleaningMode, `room-${index}`)}
             <label class="ms-field">${t("v4_daily_limit_title", "Daily clean limit")}
               <select

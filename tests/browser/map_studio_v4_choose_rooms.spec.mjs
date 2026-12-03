@@ -311,11 +311,11 @@ test("room selection refreshes the gallery preview", async ({ page }) => {
   await expect.poll(previewRooms).toEqual(available.slice(1));
 });
 
-test("Save as plan opens a new plan with these rooms", async ({ page }) => {
+test("Save as plan carries room settings including Smart Stop into a new plan", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "rooms", viewport: { width: 1024, height: 768 } });
   await withSelection(page, gallery, {
     roomIds: ["room-c", "room-a"],
-    roomSettings: [{ roomId: "room-c", cleaningMode: "mop", coverageSetting: "standard" }, vacuum("room-a")],
+    roomSettings: [{ roomId: "room-c", cleaningMode: "mop", coverageSetting: "standard", smartStop: true, smartStopThreshold: 72 }, vacuum("room-a")],
   });
   await page.evaluate(() => {
     window.__intents = [];
@@ -327,7 +327,7 @@ test("Save as plan opens a new plan with these rooms", async ({ page }) => {
   await expect(menu.getByRole("menuitem")).toHaveText(["Save as plan"]);
   await menu.getByRole("menuitem", { name: "Save as plan" }).click();
   const rooms = [
-    { roomId: "room-c", cleaningMode: "mop", coverageSetting: "standard" },
+    { roomId: "room-c", cleaningMode: "mop", coverageSetting: "standard", smartStop: true, smartStopThreshold: 72 },
     { roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "standard" },
   ];
   // The map's own camera reports aside.
