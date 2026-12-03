@@ -16,7 +16,17 @@ export const roomsSummary = (run: RunRecord, t: Translate): string => {
   return run.planName ?? t("v4_run_clean", "Clean");
 };
 
-export const runOutcomeLabel = (run: RunRecord, t: Translate): string => {
+export const smartStopTargetName = (target: NonNullable<RunRecord["smartStopTarget"]>, t: Translate): string =>
+  target.name || (target.kind === "room"
+    ? t("v4_smart_stop_room", "the room")
+    : t("v4_smart_stop_custom_area", "the custom area"));
+
+export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: string): string => {
+  if (run.ending === "smart_stop" && run.smartStopTarget) {
+    return t("v4_run_smart_stop_target", "Smart Stop finished {target}, then docked.", {
+      target: targetDisplay ?? smartStopTargetName(run.smartStopTarget, t),
+    });
+  }
   if (run.ending === "unknown") return run.outcome === "not_finished"
     ? t("v4_run_not_finished", "Didn't finish; the reason wasn't reported")
     : t("v4_run_unknown", "Result not reported");
@@ -24,7 +34,7 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate): string => {
     running: ["v4_run_running", "In progress"],
     finished: ["v4_run_finished", "Finished"],
     stopped: ["v4_run_stopped", "Stopped before it finished"],
-    smart_stop: ["v4_run_smart_stop", "Smart Stop ended it after the current room"],
+    smart_stop: ["v4_run_smart_stop", "Smart Stop finished the room, then docked."],
     replaced: ["v4_run_replaced", "Another clean took over"],
     low_battery: ["v4_run_low_battery", "Stopped because the battery was low"],
     robot_problem: ["v4_run_robot_problem", "The robot reported a problem"],
