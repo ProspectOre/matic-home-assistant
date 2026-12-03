@@ -55,6 +55,17 @@ export const spaceTarget = (
 ): Workflow => intent.type === "open-space" ? spacePlace(state, intent.space)
   : intent.type === "open-run" ? "runs" : "robot";
 
+/** A room selection is a temporary draft; leaving it for Home discards it. */
+export const clearRoomSelectionOnHomeExit = (before: WorkspaceState, next: WorkspaceState): WorkspaceState => {
+  if (before.workflow !== "rooms" || next.workflow !== "none"
+    || (!next.selection.roomIds.length && !next.selection.roomSettings.length)) return next;
+  return {
+    ...next,
+    selection: { ...next.selection, roomIds: [], roomSettings: [] },
+    manualRoomPreview: { status: "idle", value: null, problem: null },
+  };
+};
+
 /**
  * The rules every reduction ends with. A saved map is a detail of History,
  * so leaving History by any path returns to the live floor; the map shown
@@ -75,9 +86,10 @@ export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): Work
     ? { ...shown, dataMode: "live", comparisonActive: false, coherence: "verifying",
       selection: { ...shown.selection, floorId: "current", historyId: null } }
     : shown;
-  const state = live.workflow === "robot" && before.workflow !== "robot" && live.robotReturn !== SPACE[before.workflow]
+  const entered = live.workflow === "robot" && before.workflow !== "robot" && live.robotReturn !== SPACE[before.workflow]
     ? { ...live, robotReturn: SPACE[before.workflow] }
     : live;
+  const state = clearRoomSelectionOnHomeExit(before, entered);
   if (next.generation !== before.generation) return state;
   // The space left keeps the workflow it was left at; the space entered, the one opened.
   const places = [before.workflow, state.workflow].reduce((held, workflow) =>

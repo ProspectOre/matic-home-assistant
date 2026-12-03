@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       import { entryFloorKey, entryMissionKey } from "./backend-contracts";
       import { admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion } from "./state";
       import { resource, isAbort, problemCode } from "./resource-state";
-      export { cleanAdmittedSelection } from "./one-time-clean-action";
+      export { cleanAdmittedSelection } from "./room-clean-admission";
       export const previewHelpers = { notice, entryFloorKey, entryMissionKey, admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion, resource, isAbort, problemCode };
       export { RoomPreviewController } from "./room-preview-controller";
       export { WorkspaceStore } from "./state";

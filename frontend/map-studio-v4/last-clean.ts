@@ -17,6 +17,9 @@ export const roomsSummary = (run: RunRecord, t: Translate): string => {
 };
 
 export const runOutcomeLabel = (run: RunRecord, t: Translate): string => {
+  if (run.ending === "unknown") return run.outcome === "not_finished"
+    ? t("v4_run_not_finished", "Didn't finish; the reason wasn't reported")
+    : t("v4_run_unknown", "Result not reported");
   const copy: Record<string, [string, string]> = {
     running: ["v4_run_running", "In progress"],
     finished: ["v4_run_finished", "Finished"],

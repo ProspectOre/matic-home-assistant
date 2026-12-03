@@ -329,7 +329,7 @@ def test_one_modal_primitive() -> None:
     assert "aria-modal" not in modules["shell.ts"]
     assert "#dialogKeyboard" not in modules["shell.ts"]
     assert "data-dialog-initial-focus" not in modules["shell.ts"]
-    assert ".ms-modal {" in modules["controls.ts"]
+    assert ".ms-modal {" in modules["dialog-styles.ts"]
     for name, source in modules.items():
         assert ".dialog-backdrop" not in source, name
 
@@ -570,7 +570,8 @@ def test_the_shell_root_renders_one_dialog() -> None:
         for name, text in sources.items()
         if "<dialog" in text
     }
-    assert sites == dict.fromkeys({"shell.ts", *isolated}, 1)
+    assert sites == dict.fromkeys({"dialog-view.ts", *isolated}, 1)
+    assert "renderDialog(" in sources["shell.ts"]
     for name in isolated:
         assert "extends LitElement" in sources[name]
         assert "createRenderRoot(" not in sources[name]

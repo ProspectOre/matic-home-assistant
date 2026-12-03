@@ -21,8 +21,8 @@ from custom_components.matic_robot.workspace_socket import (
     PROTOCOL_VERSION,
 )
 
-from .conftest import entry_data
 from .hermes_sim import SimulatedRobot, start_simulator
+from .sim_config_entry import entry_data
 from .sim_mission import SimRoom, two_room_floor
 
 

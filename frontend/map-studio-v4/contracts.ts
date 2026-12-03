@@ -1,5 +1,5 @@
 import type { AreaOutline } from "./area-outline";
-import type { ManualRoomSequencePreview } from "./backend-contracts";
+import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
 import type { RunHistory, RunTrail } from "./run-history-data";
 import type { Space } from "./spaces";
 export const MAP_ZOOM_MIN = 100;
@@ -37,6 +37,8 @@ export interface LayerChoice {
   readonly trail: boolean;
   readonly wifi: boolean;
   readonly floorTypes: boolean;
+  readonly zones: boolean;
+  readonly labels: boolean;
 }
 
 export interface CameraPreference {
@@ -116,6 +118,8 @@ export interface QueueChangeAction {
   readonly roomId: string;
   /** The room's name, for the result notice. */
   readonly room: string;
+  readonly cleaningMode?: CleaningMode;
+  readonly coverageSetting?: CoverageSetting;
   /** In-memory owner/catalog fence captured by the rendered queue control. */
   readonly scope: {
     readonly ownerUserKey: string | null;
@@ -198,6 +202,7 @@ export interface WorkspaceResources {
   readonly pose: ResourceState<PoseModel>;
   readonly history: ResourceState<HistoryCatalog>;
   readonly plans: ResourceState<PlansCatalog>;
+  readonly queue: ResourceState<QueueSnapshot>;
   readonly areas: ResourceState<AreasCatalog>;
   readonly runs: ResourceState<RunHistory>;
 }
@@ -504,6 +509,8 @@ export interface ViewState {
   readonly view: MapView;
   readonly appearance: MapAppearance;
   readonly labelsVisible: boolean;
+  /** The live robot's configured zones are shown unless the user hides this layer. */
+  readonly zonesVisible: boolean;
   readonly followMode: FollowMode;
   readonly homePresentation: { readonly view: MapView; readonly appearance: MapAppearance } | null;
   readonly roomCandidates: readonly string[];
@@ -550,6 +557,7 @@ export type WorkspaceIntent =
       readonly camera: CameraPreference;
     }
   | { readonly type: "toggle-labels" }
+  | { readonly type: "toggle-zones" }
   | { readonly type: "toggle-wifi-signal" }
   | { readonly type: "toggle-floor-types" }
   | { readonly type: "set-follow-mode"; readonly mode: FollowMode }
@@ -586,6 +594,7 @@ export type WorkspaceIntent =
   | { readonly type: "toggle-room"; readonly roomId: string }
   /** Moves a plan room a map edit removed to the room now on the map with its name. */
   | { readonly type: "relink-room"; readonly roomId: string; readonly toRoomId: string }
+  | { readonly type: "select-all-rooms" }
   | { readonly type: "clear-selection" }
   | {
       readonly type: "patch-room-settings";
@@ -631,6 +640,8 @@ export type WorkspaceIntent =
   | { readonly type: "reload-home-pins" }
   /** Draws a trail on the map, `live` for the run in progress; null hides it. */
   | { readonly type: "show-trail"; readonly trail: string | null }
+  /** Selects a point in the currently shown run trail from Activity's scrubber. */
+  | { readonly type: "inspect-trail-point"; readonly position: number }
   /** Photos' saved viewpoints for the map, or null while a read is under way. */
   | { readonly type: "show-photo-marks"; readonly marks: PhotoMarks | null }
   /** Starts, turns or ends placing a viewpoint on the map Photos shows. */
@@ -799,6 +810,8 @@ interface ManagedRunSummary {
   readonly outcome: "running" | "partial" | "unverified";
   readonly completedRoomCount: number;
   readonly roomCount: number;
+  readonly target?: { readonly kind: "room" | "area"; readonly id: string; readonly name: string | null };
+  readonly smartStopEnabled?: boolean;
   readonly estimate?: { readonly roomId: string; readonly room: string; readonly percent: number };
 }
 
@@ -827,6 +840,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "set-quality": true,
   "set-camera": true,
   "toggle-labels": true,
+  "toggle-zones": true,
   "toggle-wifi-signal": true,
   "toggle-floor-types": true,
   "set-follow-mode": true,
@@ -852,6 +866,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "redo-draft": true,
   "toggle-room": true,
   "relink-room": true,
+  "select-all-rooms": true,
   "clear-selection": true,
   "patch-room-settings": true,
   "set-use-room-schedule": true,
@@ -879,6 +894,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "move-home-pin": true,
   "reload-home-pins": true,
   "show-trail": true,
+  "inspect-trail-point": true,
   "show-photo-marks": true,
   "edit-viewpoint": true,
   "place-viewpoint": true,

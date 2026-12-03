@@ -176,6 +176,7 @@ def _decode_floor_plan_entry(
             ),
             partition_id_wire=partition_id_wire,
             rooms=tuple(rooms),
+            room_inventory_complete=len(rooms) == len(region_wires),
         ),
         total_boundary_points,
     )

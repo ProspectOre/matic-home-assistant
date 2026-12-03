@@ -111,7 +111,7 @@ const areaShortcut = (host: ShortcutHost, pin: HomePin, area: SavedArea, positio
 };
 
 /** The ordered home shortcuts and their accessible edit/reorder controls. */
-export const homeShortcuts = (host: ShortcutHost) => {
+const homeShortcuts = (host: ShortcutHost) => {
   const { state, t } = host;
   const plans = state.resources.plans.value?.plans ?? [];
   const areas = state.resources.areas.value?.areas ?? [];
@@ -139,6 +139,26 @@ export const homeShortcuts = (host: ShortcutHost) => {
       ${areaError ? html`<p class="pins-error">${t("v4_shortcuts_areas_unavailable", "Saved area shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "areas" })}>${t("v4_shortcuts_open_areas", "Open Areas")}</button></p>` : nothing}
     </div>`;
 };
+
+export class HomeShortcutList {
+  #editing = false;
+  #owner: string | null = null;
+
+  render(host: Omit<ShortcutHost, "editing" | "canReorder" | "toggleEditing">, update: () => void) {
+    const { state } = host;
+    const { pins } = state.homePins;
+    const owner = state.owner && state.selection.entryId ? JSON.stringify([state.owner.userKey, state.selection.entryId]) : null;
+    if (owner !== this.#owner || !pins.length) this.#editing = false;
+    this.#owner = owner;
+    if (state.homePins.status !== "error" && !pins.length) return nothing;
+    return homeShortcuts({
+      ...host,
+      editing: this.#editing,
+      canReorder: pins.every((pin) => (pin.kind === "plan" ? state.resources.plans : state.resources.areas).status === "ready"),
+      toggleEditing: () => { this.#editing = !this.#editing; update(); },
+    });
+  }
+}
 
 /**
  * "Show on home" on a saved plan's Run view and a saved area's screen. It

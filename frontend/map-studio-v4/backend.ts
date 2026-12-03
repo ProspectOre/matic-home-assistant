@@ -18,6 +18,7 @@ import {
   type ManualRoomSequencePreview,
   type OneTimeSequenceEntry,
   type PlansCatalog,
+  type QueueSnapshot,
   type SceneModel,
   type Unchecked,
 } from "./backend-contracts";
@@ -406,7 +407,7 @@ export class MaticBackend {
     return parseHistoryCatalog(value);
   }
 
-  async archiveRequest(entryId: string, operation: "manage" | "export" | "import", body?: unknown, signal?: AbortSignal): Promise<unknown> {
+  async archiveRequest(entryId: string, operation: "manage" | "export" | "import" | "current", body?: unknown, signal?: AbortSignal): Promise<unknown> {
     const { decodeArchiveResponse } = await import("./archive-request");
     const path = `/api/matic_robot/slam_history/${encodeURIComponent(entryId)}/${operation}`;
     return this.#request("history", path, {
@@ -417,6 +418,7 @@ export class MaticBackend {
       response, operationSignal,
       (target, activeSignal, maxBytes, invalidCode) => this.#readBody(target, activeSignal, maxBytes, invalidCode),
       (code, status) => new BackendError(code, status),
+      operation === "current" ? 64 * 1024 : undefined,
     ));
   }
 
@@ -512,6 +514,14 @@ export class MaticBackend {
       this.#json("plans", path, REQUEST_TIMEOUTS.workflow, signal),
     ]);
     return parsePlansCatalog(value);
+  }
+
+  async queue(path: string, signal?: AbortSignal): Promise<QueueSnapshot> {
+    const [{ parseQueueSnapshot }, value] = await Promise.all([
+      import("./queue-contracts"),
+      this.#json("queue", path, REQUEST_TIMEOUTS.workflow, signal),
+    ]);
+    return parseQueueSnapshot(value);
   }
 
   async areas(path: string, signal?: AbortSignal): Promise<AreasCatalog> {

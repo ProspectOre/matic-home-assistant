@@ -122,6 +122,29 @@ const encodedScene = (extra = {}) => {
 };
 const parsedScene = (extra = {}) => ({ ...parseSceneBuffer(encodedScene(extra)), revision: 1, etag: null, source: "history" });
 
+test("room comparisons require a complete closed outline with valid coordinates", () => {
+  const room = { room_id: "room_0000000000000001", name: "Room", center: [0.5, 0.5],
+    boundary: [[0, 0], [1, 0], [1, 1], [0, 1]], boundary_closed: true };
+  assert.equal(parsedScene({ rooms: [room] }).metadata.roomIdentityAvailable, true);
+  assert.equal(parsedScene({ rooms: [room] }).metadata.roomInventoryComplete, false);
+  assert.equal(parsedScene({ rooms: [room], room_inventory_complete: true }).metadata.roomInventoryComplete, true);
+  assert.equal(parsedScene({ rooms: [room], room_inventory_complete: "true" }).metadata.roomInventoryComplete, false);
+  for (const invalid of [{ ...room, boundary_closed: false },
+    { ...room, boundary: [...room.boundary, ["malformed", 0]] }]) {
+    const metadata = parsedScene({ rooms: [invalid] }).metadata;
+    assert.equal(metadata.rooms.length, 1);
+    assert.equal(metadata.roomIdentityAvailable, false);
+  }
+});
+
+test("historical version-one scene bytes without inventory metadata remain readable", () => {
+  const room = { room_id: "room_0000000000000001", name: "Room", center: [0.5, 0.5],
+    boundary: [[0, 0], [1, 0], [1, 1], [0, 1]], boundary_closed: true };
+  const legacy = parseSceneBuffer(encodedScene({ rooms: [room] }));
+  assert.equal(legacy.metadata.roomIdentityAvailable, true);
+  assert.equal(legacy.metadata.roomInventoryComplete, false);
+});
+
 test("only lazy comparison enrichment retains bounded coverage without copying or mutating spatial data", async () => {
   const parsed = parsedScene({ coverage: wireCoverage });
   assert.equal(parsed.metadata.coverage, undefined);

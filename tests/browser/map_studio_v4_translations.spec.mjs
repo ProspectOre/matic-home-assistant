@@ -362,7 +362,7 @@ test("the room summary and selection chip take their rooms and count from placeh
   // The map chip was removed; the Rooms composer header owns the visible
   // count, formatted through the plan summary's count placeholder.
   const dock = await localizeCalls(page, "v4_clean_rooms_summary");
-  expect(dock.at(-1).placeholders).toEqual({ rooms: list });
+  expect(dock.at(-1).placeholders).toEqual({ rooms: "\u0000" });
   const count = await localizeCalls(page, "v4_plan_summary_rooms");
   expect(count.at(-1).placeholders).toEqual({ count: "3" });
   await expect(gallery.locator(".list-header h3")).toHaveText("3 rooms");

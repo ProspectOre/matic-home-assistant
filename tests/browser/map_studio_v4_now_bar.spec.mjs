@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
-import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 const ACTIVE_HISTORY = JSON.parse(readFileSync(new URL("./fixtures/matic_active_cleaning_history.json", import.meta.url), "utf8"));
@@ -34,7 +34,7 @@ const patchState = (gallery, patch) => gallery.evaluate((element, applied) => {
 }, patch);
 
 const nowBar = (root) => root.getByRole("region", { name: "Robot status and action" });
-const stopButton = (root) => nowBar(root).getByRole("button", { name: "Stop cleaning", exact: true });
+const stopButton = (root) => nowBar(root).locator("button.ms-btn--danger").first();
 
 for (const narrow of [false, true]) {
   test(`Stop is in the Now bar at peek, half, full and in full map${narrow ? " @mobile" : ""}`, async ({ page }) => {
@@ -239,6 +239,7 @@ test("a save while the robot cleans leaves Stop one tap away", async ({ page }) 
   await panel.locator("matic-map-shell-v4").first().evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
     detail: { type: "set-plan-view", view: "edit" }, bubbles: true, composed: true,
   })));
+  await openPlanRooms(panel);
   await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().uncheck();
   await page.evaluate(() => window.__panelFixture.deferNextService());
   await panel.getByRole("button", { name: "Save", exact: true }).click();
@@ -284,4 +285,59 @@ test("a robot switch forgets the run a pause held", async ({ page }) => {
     } finally { effects.dispose(); }
   });
   expect(held).toEqual(["run-a", null]);
+});
+
+test("Finish after this room appears only for the named active Smart Stop target", async ({ page }) => {
+  const gallery = await loadGallery(page, "cleaning", false);
+  const run = { runId: "run-123", outcome: "running", roomCount: 3, completedRoomCount: 0,
+    smartStopEnabled: true, target: { kind: "room", id: "room-kitchen", name: "Kitchen" } };
+  await patchState(gallery, { currentArea: "Kitchen", lastRun: run });
+  const finish = nowBar(gallery).getByRole("button", { name: "Finish after this room", exact: true });
+  await expect(finish).toBeVisible();
+  await finish.click();
+  expect(await page.evaluate(() => window.__actions)).toContain("stop");
+
+  await patchState(gallery, { lastRun: { ...run, smartStopEnabled: false } });
+  await expect(stopButton(gallery)).toBeVisible();
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this room", exact: true })).toHaveCount(0);
+
+  await patchState(gallery, { lastRun: run, currentArea: "Hallway" });
+  await expect(stopButton(gallery)).toBeVisible();
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this room", exact: true })).toHaveCount(0);
+
+  await patchState(gallery, { lastRun: run, currentArea: "Kitchenette" });
+  await expect(stopButton(gallery)).toBeVisible();
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this room", exact: true })).toHaveCount(0);
+});
+
+test("Stop label follows the server's threshold decision for the current room", async ({ page }) => {
+  const gallery = await loadGallery(page, "cleaning", false);
+  const run = { runId: "run-threshold", outcome: "running", roomCount: 2, completedRoomCount: 0,
+    target: { kind: "room", id: "room-kitchen", name: "Kitchen" } };
+  const cases = [
+    { label: "below threshold", enabled: false, percent: 35, button: "Stop cleaning" },
+    { label: "at threshold", enabled: true, percent: 50, button: "Finish after this room" },
+    { label: "unknown estimate", enabled: true, percent: null, button: "Finish after this room" },
+    { label: "disabled policy", enabled: false, percent: 100, button: "Stop cleaning" },
+  ];
+  for (const scenario of cases) {
+    await patchState(gallery, { currentArea: "Kitchen", lastRun: { ...run,
+      smartStopEnabled: scenario.enabled,
+      ...(scenario.percent === null ? {} : { estimate: { roomId: "room-kitchen", room: "Kitchen", percent: scenario.percent } }),
+    } });
+    await expect(nowBar(gallery).getByRole("button", { name: scenario.button, exact: true }), scenario.label).toBeVisible();
+    const alternate = scenario.button === "Stop cleaning" ? "Finish after this room" : "Stop cleaning";
+    await expect(nowBar(gallery).getByRole("button", { name: alternate, exact: true }), scenario.label).toHaveCount(0);
+  }
+});
+
+test("Finish after this area uses the named active area and immediate Stop stays separate", async ({ page }) => {
+  const gallery = await loadGallery(page, "cleaning", false);
+  await patchState(gallery, { currentArea: "Kitchen", lastRun: { runId: "run-area", outcome: "running",
+    roomCount: 3, completedRoomCount: 0, smartStopEnabled: true,
+    target: { kind: "area", id: "area-kitchen", name: "Kitchen" } } });
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this area", exact: true })).toBeVisible();
+  await patchState(gallery, { smartStop: { runId: "run-area", target: "Kitchen", kind: "area", phase: "finishing_area" } });
+  await expect(nowBar(gallery).getByRole("button", { name: "Stop now & dock", exact: true })).toBeVisible();
+  await expect(nowBar(gallery).getByRole("button", { name: "Finish after this area", exact: true })).toHaveCount(0);
 });

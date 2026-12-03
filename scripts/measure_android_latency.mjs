@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
+import { selectMapView } from "../tests/browser/map_studio_v4_gallery.mjs";
 import { loadDenseScene } from "./dense_gallery_scene.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -56,7 +57,7 @@ try {
   if (values.scale) await cdp.send("Emulation.setDeviceMetricsOverride",
     { width: 0, height: 0, deviceScaleFactor: Number(values.scale), mobile: false });
   const gallery = tab.locator(tag);
-  await gallery.getByRole("button", { name: "3D", exact: true }).click();
+  await selectMapView(gallery, "3D");
   await gallery.evaluate(loadDenseScene, Number(values.points));
   const canvas = gallery.locator(".scene-canvas");
   await canvas.evaluate((element, total) => new Promise((resolve) => {

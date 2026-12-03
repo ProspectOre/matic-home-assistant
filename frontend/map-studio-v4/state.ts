@@ -2,7 +2,7 @@ import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
 import { needsDraftConfirmation } from "./draft-navigation";
-import { SPACE_ROOT, parentOf, settleSpaces, spaceTarget } from "./spaces";
+import { SPACE_ROOT, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget } from "./spaces";
 import { PLAN_SETTING_DEFAULTS as planDefaults } from "./backend-schema";
 import {
   DRAW_BRUSH_MAX_METERS,
@@ -25,7 +25,7 @@ import {
 } from "./contracts";
 import type { AreaCircle, SavedPlan } from "./backend-contracts";
 import { entryCoherenceIdentity, entryFloorKey, entryMissionKey } from "./backend-contracts";
-import { notice, readWorkspaceNotice } from "./contracts";
+import { readWorkspaceNotice } from "./contracts";
 import { applyResult, type WorkspaceResult } from "./workspace-result";
 import { relinkPlanRoom, togglePlanRoom } from "./plan-draft-rooms";
 
@@ -92,6 +92,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   view: "three",
   appearance: "photo",
   labelsVisible: true,
+  zonesVisible: true,
   wifiSignal: null,
   floorTypes: null,
   followMode: "off",
@@ -147,6 +148,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     pose: emptyResource(),
     history: emptyResource(),
     plans: emptyResource(),
+    queue: emptyResource(),
     areas: emptyResource(),
     runs: emptyResource(),
   },
@@ -315,8 +317,8 @@ export const draftForPlan = (plan: SavedPlan): WorkspaceState["planDraft"] => {
     occupancySensors: plan.occupancySensors,
     dirty: false,
     parkedRooms: [],
-    // The entries as sent: each custom area after the rooms before it. One
-    // Matic Map can't read is left out, as the plan views leave it out.
+    // The entries as sent: each custom area after the rooms before it. The
+    // catalog parser rejects entries this view can't read.
     areas: (plan.entries ?? []).flatMap((entry) => {
       if (entry.kind !== "area") {
         slot += 1;
@@ -408,9 +410,13 @@ const reduceIntent = (
     case "set-narrow-hint":
       return { ...state, narrowHint: intent.value };
     case "set-view":
-      return forcesTop(state) ? state : { ...state, view: intent.view };
+      return state.homePresentation
+        ? { ...state, view: intent.view, homePresentation: { ...state.homePresentation, view: intent.view } }
+        : { ...state, view: intent.view };
     case "set-appearance":
-      return { ...state, appearance: intent.appearance };
+      return state.homePresentation
+        ? { ...state, homePresentation: { ...state.homePresentation, appearance: intent.appearance } }
+        : { ...state, appearance: intent.appearance };
     case "set-quality":
       return { ...state, quality: intent.quality };
     case "set-camera": {
@@ -434,6 +440,8 @@ const reduceIntent = (
     }
     case "toggle-labels":
       return { ...state, labelsVisible: !state.labelsVisible };
+    case "toggle-zones":
+      return { ...state, zonesVisible: !state.zonesVisible };
     case "toggle-wifi-signal":
       return { ...state, wifiSignal: state.wifiSignal ? null : { status: "loading", surveying: false, cells: [], rooms: [] } };
     case "set-follow-mode":
@@ -601,40 +609,7 @@ const reduceIntent = (
       return relinkPlanRoom(state, intent.roomId, intent.toRoomId);
     case "toggle-room": {
       if (state.workflow === "plan") return togglePlanRoom(state, intent.roomId);
-      if (state.workflow === "rooms" && !canSelectRooms(state)) return state;
-      const selected = state.selection.roomIds.includes(intent.roomId);
-      // A refused add says why in the slot; the list's rows are described by
-      // the same line.
-      if (!selected && state.selection.roomIds.length >= MAX_ROOM_SEQUENCE_SIZE) {
-        return state.workflow === "rooms"
-          ? {
-            ...state,
-            notice: notice("info", "v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE }),
-          }
-          : state;
-      }
-      // A new room takes the whole-clean setting.
-      return {
-        ...state,
-        selection: {
-          ...state.selection,
-          roomIds: selected
-            ? state.selection.roomIds.filter((roomId) => roomId !== intent.roomId)
-            : [...state.selection.roomIds, intent.roomId],
-          roomSettings: selected
-            ? state.selection.roomSettings.filter((room) => room.roomId !== intent.roomId)
-            : [
-              ...state.selection.roomSettings,
-              {
-                roomId: intent.roomId,
-                cleaningMode: state.selection.cleaningMode,
-                coverageSetting: state.selection.coverageSetting,
-                smartStop: false,
-                smartStopThreshold: 50,
-              },
-            ],
-        },
-      };
+      return state;
     }
     // The rooms selection is locked while a clean runs or the map is not
     // ready: every change to it is refused, and Clear keeps the whole-clean
@@ -892,6 +867,7 @@ export const areaSelection = (state: WorkspaceState, areaId: string | null): Pic
 export class WorkspaceStore {
   readonly #listeners = new Set<(state: WorkspaceState) => void>();
   #state: WorkspaceState;
+  #navigationRevision = 0;
 
   constructor(initialState: WorkspaceState = initialWorkspaceState()) {
     this.#state = initialState;
@@ -899,6 +875,10 @@ export class WorkspaceStore {
 
   get value(): WorkspaceState {
     return this.#state;
+  }
+
+  get navigationRevision(): number {
+    return this.#navigationRevision;
   }
 
   dispatch(intent: WorkspaceIntent | WorkspaceResult): WorkspaceState {
@@ -918,7 +898,8 @@ export class WorkspaceStore {
   // pending command, so every way a command settles or is cancelled clears it.
   replace(next: WorkspaceState): WorkspaceState {
     if (next === this.#state) return next;
-    const settled = next.pendingAction && next.command !== "pending" ? { ...next, pendingAction: null } : next;
+    const exitedRooms = clearRoomSelectionOnHomeExit(this.#state, next);
+    const settled = exitedRooms.pendingAction && exitedRooms.command !== "pending" ? { ...exitedRooms, pendingAction: null } : exitedRooms;
     const left = settled.workflow !== "plan"
       && (settled.planView !== "run" || settled.expandedRoom !== null || settled.planOrigin !== "plans")
       ? { ...settled, planView: "run" as const, planOrigin: "plans" as const, expandedRoom: null }
@@ -932,6 +913,13 @@ export class WorkspaceStore {
     const presented = taskPresentation(this.#state, missingSubject ? { ...noticed, dialog: null, scheduleDeleteRequest: null } : noticed);
     const committed = presented.followMode !== "off" && !canFollowRobot(presented, presented.followMode)
       && !followWaitsForPose(this.#state, presented) ? { ...presented, followMode: "off" as const } : presented;
+    const before = this.#state;
+    if (before.workflow !== committed.workflow || before.generation !== committed.generation
+      || before.selection.entryId !== committed.selection.entryId || before.selection.floorId !== committed.selection.floorId
+      || before.owner?.userKey !== committed.owner?.userKey || before.owner?.entryKey !== committed.owner?.entryKey
+      || (committed.workflow === "areaReview" && before.selection.areaId !== committed.selection.areaId)) {
+      this.#navigationRevision++;
+    }
     this.#state = committed;
     this.#publish();
     return committed;

@@ -505,6 +505,7 @@ OTHER_MAP = "b" * 64
 
 async def test_trail_records_verified_points_per_run(hass: HomeAssistant) -> None:
     trails = RunTrails(hass, "entry")
+    assert trails._store._atomic_writes
     await trails.async_load()
     trails.observe(run_id=None, native_active=None, map_key=MAP, point=(1.0, 1.0))
     assert trails.live(MAP) is None

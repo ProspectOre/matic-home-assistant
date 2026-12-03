@@ -961,7 +961,19 @@ async def test_history_payload_matches_the_panel_contract(hass, active) -> None:
     manager.repository.store.async_save = AsyncMock()
     robot = manager.repository.robot("synthetic-serial")
     robot["plans"] = {
-        "daily": {"name": "Daily", "enabled": True, "rooms": [{}, {}, {}]}
+        "daily": {
+            "name": "Daily",
+            "enabled": True,
+            "rooms": [
+                {
+                    "room_id": "room-kitchen",
+                    "smart_stop": True,
+                    "smart_stop_threshold": 50,
+                },
+                {},
+                {},
+            ],
+        }
     }
     await manager.ledger.async_begin_run(
         "synthetic-serial",
@@ -993,7 +1005,10 @@ async def test_history_payload_matches_the_panel_contract(hass, active) -> None:
     assert attributes["matic_entry_id"] == payload["matic_entry_id"]
     if not active:
         assert attributes["plans"] == payload["plans"]
-    assert attributes["run"] == payload["run"]
+    expected_run = payload["run"]
+    if active:
+        expected_run = {**expected_run, "smart_stop_enabled": True}
+    assert attributes["run"] == expected_run
     assert isinstance(attributes["plans"], dict)
     assert {"matic_entry_id", "run"} <= history._unrecorded_attributes
 

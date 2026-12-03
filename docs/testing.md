@@ -38,11 +38,29 @@ A new robot command also needs a successful try on a real robot
 [compatibility table](firmware-compatibility.md#robot-firmware) records what
 was tried on each firmware.
 
+## Compare a task with the Matic app
+
+For each changed household task, try the same task in the installed Matic app
+on the Samsung tablet and in Matic Map. Start from equivalent screens and robot
+states. Record the app version, panel commit, steps, and what tells the user
+the action succeeded or failed. Compare the result, taps, readability and
+recovery. A faster path must still identify the correct robot and target.
+
+Mark a shared task as passing when Matic Map reaches the same outcome and
+matches or improves on the app for the checks above. Record what matched,
+what improved, and any regression that still needs a fix.
+For an integration-only feature such as per-room Smart Stop, compare the
+ordinary Stop path and check the added behavior against its plan settings.
+Keep observations private and omit home identifiers. When a screen requires
+a cleaning run or a device is unavailable, record what remains unverified.
+Matic's published documentation can establish intended behavior; a device
+comparison requires observations from both apps.
+
 ## Interface stage
 
 The stage shows the shipped Matic Map code on synthetic data, one journey at
-one screen size per cell. `scripts/walkthrough_cells.json` lists 14 journeys
-and 9 setups, 126 cells, each with what to check.
+one screen size per cell. `scripts/walkthrough_cells.json` lists 16 journeys
+and 9 setups, 144 cells, each with what to check.
 
 ```sh
 npm run build:map-studio-v4

@@ -17,7 +17,7 @@ export const circleUnionArea = (circles: readonly AreaCircle[]): number => {
       const distance = Math.hypot(dx, dy);
       if (distance >= circle.radius + other.radius) continue;
       if (distance <= Math.abs(circle.radius - other.radius)) {
-        if (other.radius >= circle.radius) fullyCovered = true;
+        if (other.radius > circle.radius || (other.radius === circle.radius && j < i)) fullyCovered = true;
         continue;
       }
       const center = Math.atan2(dy, dx);

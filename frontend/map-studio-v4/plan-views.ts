@@ -83,7 +83,7 @@ export class MaticPlanViewsV4 extends LitElement {
 
   #editGroup(id: string, title: string, summary: string, body: unknown) {
     return html`<details class="edit-group" data-plan-edit-group=${id}>
-      <summary><span>${title}</span><small>${summary}</small></summary>
+      <summary><span>${title}</span><small><bdi dir="auto">${summary}</bdi></small></summary>
       <div class="edit-group__body">${body}</div>
     </details>`;
   }
@@ -209,7 +209,7 @@ export class MaticPlanViewsV4 extends LitElement {
         </span>
         <span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>
       </button>
-      <button
+      ${runAction ? html`<button
         class="ms-btn ms-btn--secondary plan-run"
         type="button"
         data-plan-run=${plan.id}
@@ -221,7 +221,7 @@ export class MaticPlanViewsV4 extends LitElement {
             detail: { planId: plan.id }, bubbles: true, composed: true,
           }));
         }}
-      >${this.#t("v4_action_run_plan", "Run plan")}</button>
+      >${this.#t("v4_action_run_plan", "Run plan")}</button>` : nothing}
       </div>
       ${reason ? html`<small class="plan-run-reason" id=${reasonId}>${reason}</small>` : nothing}
       ${isDefault ? html`<span class="ms-sr-only" id="default-hint">${hint}</span>` : nothing}
@@ -415,10 +415,18 @@ export class MaticPlanViewsV4 extends LitElement {
   // A custom area ticked or unticked moves between the lists: its checkbox
   // there takes focus, else the first checkbox of Edit.
   protected override updated(changed: PropertyValues<this>): void {
-    if (!this.#refocus || !changed.has("state")) return;
-    (this.renderRoot.querySelector<HTMLElement>(this.#refocus)
-      ?? this.renderRoot.querySelector<HTMLElement>(".edit input[type=checkbox]"))?.focus();
-    this.#refocus = null;
+    if (!changed.has("state")) return;
+    const previous = changed.get("state") as WorkspaceState | undefined;
+    if (this.state.planView === "edit" && this.state.expandedRoom !== null
+      && (previous?.planView !== "edit" || previous.expandedRoom !== this.state.expandedRoom)) {
+      const rooms = this.renderRoot.querySelector<HTMLDetailsElement>('[data-plan-edit-group="rooms"]');
+      if (rooms) rooms.open = true;
+    }
+    if (this.#refocus) {
+      (this.renderRoot.querySelector<HTMLElement>(this.#refocus)
+        ?? this.renderRoot.querySelector<HTMLElement>(".edit input[type=checkbox]"))?.focus();
+      this.#refocus = null;
+    }
   }
 
   /** The id of the shared reason while a save holds every Edit control, else null. */
@@ -890,6 +898,11 @@ export class MaticPlanViewsV4 extends LitElement {
     const roomSummary = draft.rooms.length || areas
       ? roomsAndAreas(this.#t, state.locale, draft.rooms.length, areas)
       : this.#t("v4_plan_rooms_empty_summary", "No rooms or custom areas selected");
+    const needsAttention = draft.areas.some((area) => state.resources.areas.value?.areas
+      .some((candidate) => candidate.id === area.areaId && candidate.status !== "current"));
+    const roomsSummary = needsAttention
+      ? formatList(state.locale, [roomSummary, this.#t("v4_needs_attention", "Needs attention")])
+      : roomSummary;
     const orderSummary = ordered
       ? this.#t("plan_ordered", "Saved order")
       : this.#t("plan_intelligent", "Smart Order");
@@ -906,7 +919,7 @@ export class MaticPlanViewsV4 extends LitElement {
       aria-describedby=${gate.described}
       @click=${() => this.#patch({ runBehavior: value })}
     >${label}</button>`;
-    const roomsGroup = this.#editGroup("rooms", this.#t("v4_rooms_heading", "Rooms"), roomSummary, html`
+    const roomsGroup = this.#editGroup("rooms", this.#t("v4_rooms_heading", "Rooms"), roomsSummary, html`
       <h3 class="ms-sr-only" id="edit-rooms">${roomsLabel}</h3>
       ${atLimit ? html`<p class="ms-meta" id="room-limit">${this.#t("v4_plan_room_limit", "Can't add more rooms until you remove one; a plan holds up to {limit}.", {
         limit: this.#count(MAX_ROOM_SEQUENCE_SIZE),

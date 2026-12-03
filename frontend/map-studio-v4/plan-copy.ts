@@ -14,7 +14,8 @@ export const formatNumber = (locale: string, value: number): string => new Intl.
 /**
  * A saved plan's entries in run order: a custom area, or null for the plan's
  * next room. Map Studio edits rooms only, so its areas come from the entries
- * as sent; one it can't read is left out.
+ * as sent; the catalog parser rejects entries it can't read before they reach
+ * these views.
  */
 const planEntrySlots = (entries: SavedPlan["entries"]): (PlanAreaEntry | null)[] =>
   (entries ?? []).map((entry) => entry.kind === "area" ? entry : null);

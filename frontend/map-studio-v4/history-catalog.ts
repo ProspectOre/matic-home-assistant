@@ -56,7 +56,7 @@ export const parseHistoryComparisonFrame = (value: unknown): HistoryComparisonFr
   };
 };
 
-const parseSnapshot = (value: unknown): HistorySnapshot => {
+export const parseHistorySnapshot = (value: unknown): HistorySnapshot => {
   const snapshot: Unchecked<wire.HistorySnapshot> = objectValue(value, "invalid-history-snapshot");
   const createdAt = boundedString(snapshot.created_at, 64, "invalid-history-time");
   if (!Number.isFinite(Date.parse(createdAt))) throw new ContractError("invalid-history-time");
@@ -74,6 +74,15 @@ const parseSnapshot = (value: unknown): HistorySnapshot => {
       && /^[a-f0-9]{64}$/u.test(snapshot.comparison_group) ? snapshot.comparison_group : null,
     frame: parseHistoryComparisonFrame(snapshot.frame),
   };
+};
+
+export const parseHistoryCaptureResponse = (value: unknown): {
+  readonly snapshot: HistorySnapshot;
+  readonly created: boolean;
+} => {
+  const payload: Unchecked<wire.HistoryCaptureResponse> = objectValue(value, "invalid-history-capture");
+  if (typeof payload.created !== "boolean") throw new ContractError("invalid-history-capture");
+  return { snapshot: parseHistorySnapshot(payload.snapshot), created: payload.created };
 };
 
 export const parseHistoryCatalog = (value: unknown): HistoryCatalog => {
@@ -98,7 +107,7 @@ export const parseHistoryCatalog = (value: unknown): HistoryCatalog => {
           : booleanValue(floor.live_available, "invalid-history-floor-live"),
         label: optionalLabel(floor.label),
         ordinal: floor.ordinal === undefined ? null : nullableInteger(floor.ordinal, 128),
-        snapshots: floor.snapshots.map(parseSnapshot),
+        snapshots: floor.snapshots.map(parseHistorySnapshot),
       } satisfies HistoryFloor;
     }),
   };

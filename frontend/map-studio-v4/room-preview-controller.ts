@@ -1,9 +1,9 @@
-// Loaded only when Rooms needs a preview. Runtime helpers keep shared startup
-// modules in their existing chunks instead of creating another import graph.
-import type { HassProjection, WorkspaceState, WorkspaceNotice } from "./contracts";
-import type { ManualRoomSequencePreview, PlanRoom } from "./backend-contracts";
+// Loaded when a room or area clean needs a preview.
+import { notice, type HassProjection, type WorkspaceState, type WorkspaceNotice } from "./contracts";
+import { entryFloorKey, entryMissionKey, type ManualRoomSequencePreview, type PlanRoom } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
-import type { WorkspaceStore } from "./state";
+import { admittedManualRoomPreview, canStartMotion, manualRoomPreviewKey, type WorkspaceStore } from "./state";
+import { isAbort, problemCode, resource } from "./resource-state";
 import type { ResourceRequests } from "./resource-requests";
 
 export interface RoomPreviewHelpers {
@@ -17,6 +17,11 @@ export interface RoomPreviewHelpers {
   readonly isAbort: typeof import("./resource-state").isAbort;
   readonly problemCode: typeof import("./resource-state").problemCode;
 }
+
+const previewHelpers: RoomPreviewHelpers = {
+  notice, entryFloorKey, entryMissionKey, admittedManualRoomPreview, manualRoomPreviewKey,
+  canStartMotion, resource, isAbort, problemCode,
+};
 
 interface RoomPreviewCallbacks {
   readonly projection: () => HassProjection | null;
@@ -57,7 +62,7 @@ export class RoomPreviewController {
   #observedWorkflow: WorkspaceState["workflow"] | null = null;
   #workflowRevision = 0;
 
-  constructor(store: WorkspaceStore, backend: Pick<MaticBackend, "previewRoomSequence" | "reviewTransientArea">, requests: ResourceRequests, callbacks: RoomPreviewCallbacks, helpers: RoomPreviewHelpers) {
+  constructor(store: WorkspaceStore, backend: Pick<MaticBackend, "previewRoomSequence" | "reviewTransientArea">, requests: ResourceRequests, callbacks: RoomPreviewCallbacks, helpers = previewHelpers) {
     this.#store = store;
     this.#backend = backend;
     this.#requests = requests;
@@ -358,7 +363,6 @@ export class RoomPreviewController {
   // the selection's preview, which belongs to Rooms.
   async #cleanRooms(roomIds: readonly string[]): Promise<void> {
     const helpers = this.#helpers;
-    const workflowRevision = this.#workflowRevision;
     const capture = (state: WorkspaceState): string | null => {
       const entry = state.resources.entry;
       const entityId = this.#callbacks.projection()?.vacuumEntityId;
@@ -370,21 +374,20 @@ export class RoomPreviewController {
     const entityId = this.#callbacks.projection()?.vacuumEntityId;
     const catalog = this.#store.value.resources.plans.value;
     if (!identity || !entityId || !catalog || roomIds.length === 0) return;
-    const current = (): boolean => !this.#callbacks.disposed()
-      && this.#workflowRevision === workflowRevision
-      && capture(this.#store.value) === identity;
+    const current = (state: WorkspaceState): boolean => !this.#callbacks.disposed() && capture(state) === identity;
+    const controller = this.#requests.begin("clean-everything");
+    this.#pendingClean = controller;
+    const unsubscribe = this.#store.subscribe((state) => {
+      if (!controller.signal.aborted && !current(state)) controller.abort();
+    });
     // Home starts a fresh clean with this robot's defaults. The composer
     // owns its own overrides, which can be retained while it is closed.
     const { cleaningMode, coverageSetting } = catalog.cleaningDefaults;
     const rooms = roomIds.map((room) => ({ room, cleaning_mode: cleaningMode, coverage_setting: coverageSetting }));
-    const controller = this.#requests.begin("clean-everything");
-    this.#pendingClean = controller;
-    const unsubscribe = this.#store.subscribe(() => {
-      if (!controller.signal.aborted && !current()) controller.abort();
-    });
     try {
       const preview = await this.#backend.previewRoomSequence(entityId, rooms, false, controller.signal);
-      if (controller.signal.aborted || !current() || preview.entryId !== this.#store.value.selection.entryId) return;
+      if (controller.signal.aborted || !current(this.#store.value)
+        || preview.entryId !== this.#store.value.selection.entryId) return;
       if (preview.blocker || preview.rooms.length === 0) {
         this.#store.dispatch({ type: "result", notice: this.#notices.cleanEverythingBlocked });
         return;
@@ -397,7 +400,7 @@ export class RoomPreviewController {
         preview_token: preview.previewToken,
       });
     } catch (error) {
-      if (!helpers.isAbort(error) && !controller.signal.aborted && current()) {
+      if (!helpers.isAbort(error) && !controller.signal.aborted && current(this.#store.value)) {
         this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewFailed });
       }
     } finally {

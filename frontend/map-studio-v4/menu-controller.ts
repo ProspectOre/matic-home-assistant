@@ -21,10 +21,12 @@ export class MenuController implements ReactiveController {
 
   hostConnected(): void {
     window.addEventListener("pointerdown", this.#outsidePointer, true);
+    window.addEventListener("keydown", this.#outsideEscape, true);
   }
 
   hostDisconnected(): void {
     window.removeEventListener("pointerdown", this.#outsidePointer, true);
+    window.removeEventListener("keydown", this.#outsideEscape, true);
   }
 
   hostUpdated(): void {
@@ -80,11 +82,25 @@ export class MenuController implements ReactiveController {
   // a press inside the menu keeps focus where it is (the menu's mousedown).
   readonly focusout = (event: FocusEvent): void => {
     const next = event.relatedTarget as Node | null;
-    if (next && !(event.currentTarget as Node).contains(next)) this.#set(false);
+    const root = event.currentTarget as Node;
+    // A null destination is ambiguous during viewport resizing and when the
+    // browser window loses focus. Pointer dismissal and a later focus move
+    // outside still close the menu, so preserve it until either is observed.
+    if (next && !root.contains(next)) this.#set(false);
   };
 
   readonly #outsidePointer = (event: PointerEvent): void => {
     const wrapper = this.host.renderRoot.querySelector(this.root);
     if (this.open && wrapper && !event.composedPath().includes(wrapper)) this.#set(false);
+  };
+
+  readonly #outsideEscape = (event: KeyboardEvent): void => {
+    if (!this.open || event.key !== "Escape") return;
+    const root = this.host.renderRoot.querySelector(this.root);
+    const target = event.composedPath()[0];
+    if (target instanceof Node && root?.contains(target)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    this.close(true);
   };
 }

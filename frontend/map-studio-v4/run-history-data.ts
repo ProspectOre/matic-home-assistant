@@ -5,8 +5,8 @@
 import type { MaticBackend } from "./backend";
 import type { MapEntry, PoseModel, Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
-import type { RobotActivity, WorkspaceNotice } from "./contracts";
-import type { WorkspaceStore } from "./state";
+import type { RobotActivity, WorkspaceNotice, WorkspaceState } from "./contracts";
+import { canReadFloorResources, type WorkspaceStore } from "./state";
 import type { LastSeenDuringRun } from "./contracts";
 import { keepTrailPoint, startsSegment, thinSegments, wentUnseen } from "./trail-path";
 
@@ -32,6 +32,7 @@ export interface RunRecord {
   readonly planName: string | null;
   readonly outcome: wire.RunOutcome;
   readonly ending: RunEnding;
+  readonly smartStopTarget: wire.SmartStopTarget | null;
   readonly rooms: readonly RunItem[];
   readonly areas: readonly RunItem[];
   /** A trail recorded on the map shown now; null when none matches it. */
@@ -47,6 +48,14 @@ export interface RunHistory {
   readonly robotHistory: boolean;
   readonly runs: readonly RunRecord[];
 }
+
+/** Bounds photos to a known run interval; only an explicitly running run may end now. */
+export const runPhotoInterval = (run: RunRecord, now = Date.now()): readonly [number, number] | null => {
+  if (!run.startedAt) return null;
+  const start = Date.parse(run.startedAt);
+  const end = run.endedAt ? Date.parse(run.endedAt) : run.outcome === "running" ? now : NaN;
+  return Number.isFinite(start) && Number.isFinite(end) && end >= start ? [start, end] : null;
+};
 
 /**
  * Map metres, then the robot's own time of that pose in epoch seconds
@@ -101,6 +110,22 @@ const items = (value: unknown): RunItem[] => {
   });
 };
 
+const smartStopTarget = (
+  value: unknown,
+): RunRecord["smartStopTarget"] => {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return null;
+  const target = value as Record<string, unknown>;
+  if ((target.kind !== "room" && target.kind !== "area")
+    || typeof target.id !== "string" || !target.id || target.id.length > 128
+    || (target.name !== null && (typeof target.name !== "string" || target.name.length > 128))) return null;
+  return {
+    kind: target.kind,
+    id: target.id,
+    name: target.name,
+  };
+};
+
 export const parseRunHistory = (value: unknown): RunHistory => {
   const payload: Unchecked<wire.RunHistory> = record(value, "invalid-runs");
   if (!Array.isArray(payload.runs) || payload.runs.length > MAX_RUNS) return fail("invalid-runs");
@@ -118,6 +143,7 @@ export const parseRunHistory = (value: unknown): RunHistory => {
         planName: optionalText(run.plan_name, 128, "invalid-run"),
         outcome: member(run.outcome, OUTCOMES, "unknown"),
         ending: member(run.ending, ENDINGS, "unknown"),
+        smartStopTarget: smartStopTarget(run.smart_stop_target),
         rooms: items(run.rooms),
         areas: items(run.areas),
         trail: optionalText(run.trail, 64, "invalid-run"),
@@ -276,8 +302,8 @@ export const extendLiveTrail = (store: WorkspaceStore, pose: PoseModel): void =>
 };
 
 /**
- * Rereads an open Cleaning history when its state changes. A still-running
- * record is also polled every two seconds because late native history credit
+ * Rereads the last clean on Home and an open Cleaning history when a run
+ * changes. A still-running record is polled every two seconds because late native history credit
  * can finish it without changing the Home Assistant robot state. Outside a
  * managed run, robot-started tasks are reread when they start or end because
  * those come from the robot's own history. Returns the unsubscribe for the
@@ -290,8 +316,12 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
   let refreshQueued = false;
   let disposed = false;
   const pollInterval = 2_000;
+  const visible = (state: WorkspaceState): boolean => state.workflow === "runs"
+    || (state.workflow === "none" && state.optionalUiReady && canReadFloorResources(state));
+  const hasRunningRecord = (state: WorkspaceState): boolean => visible(state)
+    && (state.resources.runs.value?.runs.some((run) => run.outcome === "running") ?? false);
   const refresh = (): void => {
-    if (disposed) return;
+    if (disposed || !visible(store.value)) return;
     if (polling) {
       refreshQueued = true;
       return;
@@ -300,7 +330,7 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
     void Promise.resolve(reload()).catch(() => undefined).finally(() => {
       polling = false;
       if (disposed) return;
-      if (refreshQueued && store.value.workflow === "runs") {
+      if (refreshQueued && visible(store.value)) {
         refreshQueued = false;
         refresh();
       } else {
@@ -310,9 +340,7 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
     });
   };
   const schedule = (): void => {
-    const state = store.value;
-    const pendingRun = !disposed && !polling && state.workflow === "runs"
-      && state.resources.runs.value?.runs.some((run) => run.outcome === "running");
+    const pendingRun = !disposed && !polling && hasRunningRecord(store.value);
     if (!pendingRun) {
       if (timer !== null) window.clearTimeout(timer);
       timer = null;
@@ -321,17 +349,17 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
     if (timer !== null) return;
     timer = window.setTimeout(() => {
       timer = null;
-      if (store.value.workflow !== "runs"
-        || !store.value.resources.runs.value?.runs.some((run) => run.outcome === "running")) return;
-      refresh();
+      if (hasRunningRecord(store.value)) refresh();
     }, pollInterval);
   };
   const unsubscribe = store.subscribe((state) => {
     const run = state.lastRun;
     const managed = run ? `${run.runId}:${run.outcome}:${run.completedRoomCount}` : "";
-    const runState = run?.outcome === "running" ? managed : `${managed}:${WORKING.includes(state.activity)}`;
-    const key = `${state.workflow}:${runState}`;
-    const changed = shown !== undefined && key !== shown && state.workflow === "runs";
+    const runState = run?.outcome === "running" && state.workflow === "runs"
+      ? managed : `${managed}:${WORKING.includes(state.activity)}`;
+    const key = visible(state) ? `${state.workflow}:${runState}` : "";
+    const changed = shown !== undefined && key !== shown && Boolean(key)
+      && (state.workflow === "runs" || state.resources.runs.status !== "idle");
     shown = key;
     if (changed) refresh();
     schedule();

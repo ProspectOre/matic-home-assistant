@@ -60,6 +60,18 @@ const cellSettings = (id: string): string[] | null => {
 
 const KNOWN_KEYS = ["cell", "steps", "step", "w", "h", "theme", "dir", "lang", "contrast", "motion", "input", "readout"];
 
+const queryDeep = <T extends Element>(root: ParentNode, selector: string): T | null => {
+  const match = root.querySelector<T>(selector);
+  if (match) return match;
+  for (const element of root.querySelectorAll("*")) {
+    if (element.shadowRoot) {
+      const nested = queryDeep<T>(element.shadowRoot, selector);
+      if (nested) return nested;
+    }
+  }
+  return null;
+};
+
 /** Reads a stage hash; anything it can't use is reported in `errors`, never guessed. */
 export const parseStageHash = (hash: string): StageParams => {
   const params = new URLSearchParams(hash.replace(/^#/u, ""));
@@ -85,7 +97,6 @@ export const parseStageHash = (hash: string): StageParams => {
   // changes any of its settings is refused, so the owner never approves a
   // cell from a screen staged as something else.
   const cell = params.get("cell") ?? "";
-  const cellErrors = errors.length;
   if (cell) {
     const expected = cellSettings(cell);
     const actual = [...params].filter(([key]) => key !== "step").map(([key, value]) => `${key}=${value}`);
@@ -95,7 +106,6 @@ export const parseStageHash = (hash: string): StageParams => {
       errors.push(`These settings do not match cell ${cell}; stage it with #${expected.join("&")}`);
     }
   }
-  const cellErrorsAfter = errors.length;
   const steps: StageStep[] = [];
   for (const label of (params.get("steps") ?? "ready").split(",").map((part) => part.trim()).filter(Boolean)) {
     const [name, dialogName, ...rest] = label.split(":");
@@ -107,14 +117,13 @@ export const parseStageHash = (hash: string): StageParams => {
     }
     steps.push({ scenario, dialog, label });
   }
-  if (steps.length === 0) steps.push({ scenario: "ready", dialog: null, label: "ready" });
+  if (!steps.length && !errors.length) errors.push("Choose at least one step");
   const raw = params.get("step");
   const index = raw === null ? 1 : Number(raw);
   const inRange = Number.isInteger(index) && index >= 1 && index <= steps.length;
-  if (!inRange) errors.push(`step=${raw} is not from 1 to ${steps.length}`);
+  if (steps.length && !inRange) errors.push(`step=${raw} is not from 1 to ${steps.length}`);
   return {
     cell,
-    cellMatches: cell !== "" && cellErrorsAfter === cellErrors,
     steps,
     step: inRange ? index - 1 : 0,
     width: size("w"),
@@ -126,6 +135,7 @@ export const parseStageHash = (hash: string): StageParams => {
     motion: choice("motion", ["normal", "reduce"] as const),
     input: choice("input", ["pointer", "touch"] as const),
     readout: choice("readout", ["none", "tree"] as const),
+    cellMatches: cell !== "" && !errors.length,
     errors,
   };
 };
@@ -181,6 +191,7 @@ export async function mountStageFrame(doc: Document): Promise<void> {
     alert.style.cssText = "margin:0;padding:6px 12px;background:#fde7e9;color:#5c0011;font:13px system-ui";
     alert.textContent = params.errors.join(". ");
     doc.body.append(alert);
+    return;
   }
   const current = params.steps[params.step]!;
   const gallery = doc.createElement(GALLERY_TAG) as MaticMapStudioGalleryV4;
@@ -201,7 +212,20 @@ export async function mountStageFrame(doc: Document): Promise<void> {
   const shadow = gallery.shadowRoot;
   if (shadow) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, fill];
   await gallery.updateComplete;
-  if (current.scenario === "home-room-card") {
+  if (current.scenario === "history-comparison") {
+    let compareButton: HTMLButtonElement | null = null;
+    for (let attempt = 0; attempt < 100 && !compareButton; attempt += 1) {
+      compareButton = queryDeep<HTMLButtonElement>(doc, 'button[data-map-action="compare-date"]');
+      if (!compareButton) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    if (compareButton) {
+      compareButton.click();
+      for (let attempt = 0; attempt < 100 && !queryDeep(doc, "matic-map-comparison-v4"); attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      if (!queryDeep(doc, "matic-map-comparison-v4")) root.dataset["stageError"] = "The saved-map comparison did not open.";
+    } else root.dataset["stageError"] = "The saved-map detail did not offer date comparison.";
+  } else if (current.scenario === "home-room-card") {
     const shell = gallery.shadowRoot?.querySelector<MaticMapShellV4>(SHELL_TAG);
     if (shell) {
       await shell.updateComplete;
@@ -265,7 +289,12 @@ export function mountStagePage(doc: Document): void {
     if (params.motion === "reduce" && !view.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       children.push(line("Reduced motion is off in this browser. Turn on Reduce motion in the system's accessibility settings, or stage with npm run stage:walkthrough."));
     }
-    if (params.errors.length > 0) children.push(line(params.errors.join(". "), "alert"));
+    frame?.remove();
+    frame = null;
+    if (params.errors.length > 0) {
+      banner.replaceChildren(...children, line(params.errors.join(". "), "alert"));
+      return;
+    }
     const steps = doc.createElement("div");
     steps.setAttribute("role", "group");
     steps.setAttribute("aria-label", "Steps");
@@ -283,7 +312,6 @@ export function mountStagePage(doc: Document): void {
     banner.replaceChildren(...children);
 
     // A new frame per render: a fresh mount at its final size, as the audit does.
-    frame?.remove();
     frame = doc.createElement("iframe");
     frame.title = "Staged Matic Map";
     frame.src = `${FRAME_PATH}${view.location.hash}`;

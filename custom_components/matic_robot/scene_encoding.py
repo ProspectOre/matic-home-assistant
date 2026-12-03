@@ -316,38 +316,43 @@ def scene_metadata(
         "sample_step": sample_step,
         "rooms": rooms,
     }
+    # A missing outline can mean an unphotographed room or an incomplete
+    # planning region. Only the complete list can prove a room was removed.
+    if (
+        floor_plan is not None
+        and floor_plan.room_inventory_complete
+        and len(rooms) == len(floor_plan.rooms)
+    ):
+        metadata_value["room_inventory_complete"] = True
     if structure_tiles is not None:
         coverage = _coverage_metadata(
             structure_tiles, frame.origin_x, frame.origin_y, frame.span_x, frame.span_y
         )
         if coverage is not None:
             metadata_value["coverage"] = coverage
-    metadata = json.dumps(
-        metadata_value,
-        ensure_ascii=False,
-        separators=(",", ":"),
-    ).encode()
-    # Keep the encoder and both scene consumers on the same protocol limit.
-    # Geometry and stable room identities are required for correct selection;
-    # reject an unrepresentable scene rather than silently omitting rooms or
-    # identities and producing a payload that the renderer will discard.
+
+    def encode() -> bytes:
+        return json.dumps(
+            metadata_value, ensure_ascii=False, separators=(",", ":")
+        ).encode()
+
+    metadata = encode()
+    if len(metadata) > MAX_SCENE_METADATA_BYTES and metadata_value.pop(
+        "room_inventory_complete", False
+    ):
+        metadata = encode()
+    # Preserve display geometry and stable room identities when an optional
+    # coverage mask cannot fit in the scene header.
     if len(metadata) > MAX_SCENE_METADATA_BYTES:
-        # Coverage is optional for display but required for validated compare.
-        # Keep the scene usable and make omitted support explicitly unknown.
-        metadata_value.pop("coverage", None)
         metadata_value["coverage"] = {
             "version": 1,
             "status": "too_large",
             "diff_eligible": False,
         }
-        metadata = json.dumps(
-            metadata_value, ensure_ascii=False, separators=(",", ":")
-        ).encode()
+        metadata = encode()
         if len(metadata) > MAX_SCENE_METADATA_BYTES:
-            metadata_value.pop("coverage", None)
-            metadata = json.dumps(
-                metadata_value, ensure_ascii=False, separators=(",", ":")
-            ).encode()
+            del metadata_value["coverage"]
+            metadata = encode()
         if len(metadata) > MAX_SCENE_METADATA_BYTES:
             raise DecodeError(
                 "photorealistic SLAM scene metadata exceeds its byte limit"

@@ -2,7 +2,9 @@ import type { DialogKind, WorkspaceNotice } from "../map-studio-v4/contracts";
 
 export type GalleryScenario =
   | "ready"
+  | "wifi-survey"
   | "cleaning"
+  | "cleaning-live-queue"
   | "cleaning-between-rooms"
   | "paused"
   | "returning"
@@ -14,6 +16,15 @@ export type GalleryScenario =
   | "draw-redraw"
   | "history"
   | "history-floors"
+  | "history-detail"
+  | "history-comparison"
+  | "activity-empty"
+  | "activity-access"
+  | "photos"
+  | "photos-empty"
+  | "photos-access"
+  | "robot-storage"
+  | "robot-map-details"
   | "transition"
   | "problem"
   | "ha-offline"
@@ -90,7 +101,9 @@ export type GalleryScenario =
 
 export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "ready",
+  "wifi-survey",
   "cleaning",
+  "cleaning-live-queue",
   "cleaning-between-rooms",
   "paused",
   "returning",
@@ -99,6 +112,15 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "draw",
   "history",
   "history-floors",
+  "history-detail",
+  "history-comparison",
+  "activity-empty",
+  "activity-access",
+  "photos",
+  "photos-empty",
+  "photos-access",
+  "robot-storage",
+  "robot-map-details",
   "transition",
   "problem",
   "ha-offline",

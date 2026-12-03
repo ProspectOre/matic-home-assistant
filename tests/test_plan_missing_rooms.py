@@ -15,6 +15,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.translation import async_get_translations
 
 from custom_components.matic_robot.client import FloorPlan, MappedFloor
 from custom_components.matic_robot.const import DOMAIN
@@ -360,6 +361,11 @@ async def test_repair_names_plans_with_rooms_off_the_map(hass) -> None:
     assert issue.translation_placeholders["plans"] == (
         "- [Open plan 1](/matic-map#plans/home)"
     )
+    translations = await async_get_translations(hass, "en", "issues", [DOMAIN])
+    rendered_description = translations[
+        f"component.{DOMAIN}.issues.plan_room_missing.description"
+    ].format(**issue.translation_placeholders)
+    assert "[Open plan 1](/matic-map#plans/home)" in rendered_description
 
     # Without a live map the issue stays as it was.
     async_sync_plan_room_issue(hass, "entry", {}, None, {})

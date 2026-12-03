@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+
+import { loadGallery } from "./map_studio_v4_gallery_fixture.mjs";
+
+test("an Activity link reveals and focuses a filtered run beyond the first page", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs" });
+  const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+  await timeline.getByRole("button", { name: "Photos", exact: true }).click();
+  await expect(timeline.locator("[data-run]")).toHaveCount(0);
+
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const resource = state.resources.runs;
+    const history = resource.value;
+    const base = history.runs[0];
+    const recent = Array.from({ length: 70 }, (_, index) => ({
+      ...base,
+      id: `linked-recent-${index}`,
+      startedAt: new Date(Date.UTC(2026, 10, 30, 0, index)).toISOString(),
+      endedAt: new Date(Date.UTC(2026, 10, 30, 0, index + 5)).toISOString(),
+    }));
+    const older = {
+      ...base,
+      id: "linked-old-run",
+      startedAt: "2025-01-01T00:00:00Z",
+      endedAt: "2025-01-01T00:05:00Z",
+    };
+    element.replaceWorkspaceState({
+      ...state,
+      selection: { ...state.selection, runId: older.id },
+      resources: {
+        ...state.resources,
+        runs: { ...resource, value: { ...history, runs: [...recent, older] } },
+      },
+    });
+  });
+
+  const row = timeline.locator('[data-run="linked-old-run"]');
+  await expect(row).toBeVisible();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(row).toBeFocused();
+  await expect(timeline.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a run detail scrubs its stored trail on the map", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs" });
+  const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+  const robot = timeline.locator('[data-run="robot-1"]');
+  const detail = robot.locator("xpath=ancestor::article");
+  await robot.click();
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const entry = state.resources.entry;
+    const mapSessionKey = entry?.mapSessionKey || "synthetic-session";
+    const runs = state.resources.runs.value;
+    element.replaceWorkspaceState({ ...state,
+      trail: { id: "robot-trail", mapSessionKey, segments: [[[1, 2], [2, 3], [3, 4]]] },
+      resources: { ...state.resources,
+        entry: entry ? { ...entry, mapSessionKey } : entry,
+        runs: { ...state.resources.runs, value: { ...runs, runs: runs.runs.map((run) => run.id === "robot-1" ? { ...run, trail: "robot-trail" } : run) } },
+      },
+    });
+  });
+  const scrubber = detail.getByRole("slider", { name: "Clean trail" });
+  await expect(scrubber).toHaveAttribute("max", "2");
+  await scrubber.fill("0");
+  await expect(scrubber).toHaveAttribute("aria-valuetext", "1 of 3");
+  const map = gallery.locator("matic-map-canvas-v4");
+  await expect(map.getByRole("heading", { name: "Trail point", exact: true })).toBeVisible();
+  await expect(map.locator(".inspect")).toContainText("1 of 3");
+});
+
+test("Activity groups days with Arabic digits and a non-Gregorian calendar", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs" });
+  const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+  await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
+  for (const language of ["ar-EG", "th-TH"]) {
+    await gallery.evaluate((element, selectedLanguage) => {
+      element.dates = { language: selectedLanguage, timeZone: "UTC" };
+    }, language);
+    await expect(timeline.locator(".entry")).toHaveCount(3);
+    await expect(timeline.locator(".day")).toHaveCount(3);
+  }
+  const expectedDay = await page.evaluate(() => new Intl.DateTimeFormat("th-TH", {
+    timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric",
+  }).format(Date.parse("2026-10-29T16:05:00Z")));
+  await expect(timeline.locator(".day").filter({ hasText: expectedDay })).toHaveCount(1);
+});

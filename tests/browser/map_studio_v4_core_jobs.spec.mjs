@@ -47,7 +47,12 @@ test("a tap on Kitchen and a tap on Clean start the one-room clean", async ({ pa
     const box = element.renderRoot.querySelector(".scene-canvas")?.getBoundingClientRect();
     return at && box ? { x: box.left + at.x, y: box.top + at.y } : null;
   });
-  await expect.poll(point).not.toBeNull();
+  await expect.poll(async () => {
+    const first = await point();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+    const second = await point();
+    return first && second && Math.hypot(first.x - second.x, first.y - second.y) < 0.5;
+  }).toBe(true);
   const at = await point();
   await page.mouse.click(at.x, at.y);
   const card = panel.locator(".inspect");

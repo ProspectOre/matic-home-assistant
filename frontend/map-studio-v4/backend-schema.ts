@@ -10,6 +10,7 @@ export interface CatalogEntry {
   readonly history_url: string;
   readonly areas_url: string;
   readonly plans_url: string;
+  readonly queue_url?: string;
   readonly wifi_heatmap_url: string;
   readonly floor_layers_url: string;
   readonly history_count: number;
@@ -141,7 +142,7 @@ export interface RunEntry {
   readonly rooms: readonly RunItem[];
   readonly areas: readonly RunItem[];
   readonly thumbnail: string | null;
-  readonly smart_stop_target?: SmartStopTarget;
+  readonly smart_stop_target?: SmartStopTarget | null;
 }
 
 export type RunOutcome = "running" | "finished" | "not_finished" | "unknown";
@@ -156,6 +157,27 @@ export interface RunHistory {
   readonly robot_history: boolean;
   readonly runs: readonly RunRecord[];
 }
+
+/** One current or waiting room, without native goal identifiers. */
+export interface QueueRoom {
+  readonly room_id: string;
+  readonly name: string;
+  readonly position: "current" | "waiting";
+  readonly cleaning_mode: "vacuum" | "mop" | "vacuum_and_mop" | null;
+  readonly coverage_setting: "quick" | "standard" | "heavy_duty" | null;
+}
+
+/** Private, current-run queue projection for Home. */
+export interface QueueSnapshot {
+  readonly entry_id: string;
+  readonly run_id: string | null;
+  readonly source: QueueSource;
+  readonly observed_at: number | null;
+  readonly current_room_id: string | null;
+  readonly rooms: readonly QueueRoom[];
+}
+
+export type QueueSource = "robot" | "executor" | "current_room" | "unavailable";
 
 export interface RunTrail {
   readonly trail: string;
@@ -277,6 +299,13 @@ export interface HistoryManagement {
   readonly records: readonly HistoryRecord[];
 }
 
+/** The exact retained map returned after an explicit capture commits. */
+export interface HistoryCaptureResponse {
+  readonly snapshot: HistorySnapshot;
+  readonly created: boolean;
+  readonly catalog?: HistoryManagement;
+}
+
 /** A change to saved maps; the view also takes `trash` and `delete_all`. */
 export interface HistoryMutation {
   readonly action: HistoryAction;
@@ -383,6 +412,7 @@ export interface SceneMetadata {
   readonly span_cells: readonly number[];
   readonly sample_step: number;
   readonly rooms: readonly SceneRoom[];
+  readonly room_inventory_complete?: boolean;
   readonly coverage?: SceneCoverage;
 }
 
@@ -562,7 +592,7 @@ export interface RunTarget {
   readonly name: string | null;
 }
 
-/** The latest managed run, the Cleaning history sensor's `run` attribute. `outcome` is the run record's, `running` while it runs. Only the running run has a `target` and a `smart_stop_phase`. */
+/** The latest managed run, the Cleaning history sensor's `run` attribute. `outcome` is the run record's, `running` while it runs. Only the running run has a `target` and a `smart_stop_phase`. `smart_stop_enabled` reports whether Stop will finish that active target under its admitted policy and current estimate; it is not the saved preference by itself. */
 export interface RunSummary {
   readonly run_id: string;
   readonly outcome: string | null;

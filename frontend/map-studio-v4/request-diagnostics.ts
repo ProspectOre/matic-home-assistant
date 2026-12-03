@@ -6,6 +6,7 @@ const BACKEND_REQUEST_OPERATIONS = [
   "scenePages",
   "history",
   "plans",
+  "queue",
   "areas",
   "areaSave",
   "areaReview",

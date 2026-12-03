@@ -18,7 +18,7 @@ from custom_components.matic_robot.floor_sync import (
     floor_plan_supports_area_binding,
 )
 from custom_components.matic_robot.plan_model import AreaBindingUpgradeResult
-from custom_components.matic_robot.slam_map_store import SlamMapIdentity
+from custom_components.matic_robot.slam_decoded_map import SlamMapIdentity
 from custom_components.matic_robot.stores import Store
 
 

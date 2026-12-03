@@ -3,6 +3,7 @@ import type * as wire from "./backend-schema";
 import type { AreaCircle, CleaningMode, CoverageSetting } from "./backend-schema";
 
 export type { AreaCircle, CleaningMode, CoverageSetting };
+export const CLEANING_MODES = ["vacuum", "mop", "vacuum_and_mop"] as const satisfies readonly CleaningMode[];
 export const CATALOG_URL = "/api/matic_robot/slam_entries";
 export const SCENE_HEADER_BYTES = 24;
 export const SCENE_POINT_STRIDE = 8;
@@ -36,6 +37,7 @@ export interface MapEntry {
   readonly historyUrl: string;
   readonly areasUrl: string;
   readonly plansUrl: string;
+  readonly queueUrl: string | null;
   /** Absent on integrations without the Wi-Fi survey. */
   readonly wifiHeatmapUrl: string | null;
   /** Absent on integrations without the carpet and vent layer. */
@@ -65,6 +67,21 @@ export interface MapEntry {
   readonly bootstrapPhotoSeen: boolean;
   readonly bootstrapStructureSeen: boolean;
   readonly bootstrapFailures: number;
+}
+
+export interface QueueSnapshot {
+  readonly entryId: string;
+  readonly runId: string | null;
+  readonly source: "robot" | "executor" | "current_room" | "unavailable";
+  readonly observedAt: number | null;
+  readonly currentRoomId: string | null;
+  readonly rooms: readonly {
+    readonly roomId: string;
+    readonly name: string;
+    readonly position: "current" | "waiting";
+    readonly cleaningMode: "vacuum" | "mop" | "vacuum_and_mop" | null;
+    readonly coverageSetting: "quick" | "standard" | "heavy_duty" | null;
+  }[];
 }
 
 // These private keys are shared by preview production and admission. Floor
@@ -108,6 +125,8 @@ export const entryIdentity = (entry: MapEntry): string => [
 
 export interface SceneRoom {
   readonly id: string;
+  /** False when the wire scene did not carry a unique stable room ID. */
+  readonly identityVerified: boolean;
   readonly name: string;
   readonly boundary: readonly (readonly [number, number])[];
   readonly center: readonly [number, number];
@@ -132,6 +151,10 @@ export interface SceneMetadata {
   readonly span: readonly [number, number];
   readonly sampleStep: number;
   readonly rooms: readonly SceneRoom[];
+  /** Every emitted room outline passed the parser. */
+  readonly roomIdentityAvailable: boolean;
+  /** The coverage plan and photograph account for every room on this floor. */
+  readonly roomInventoryComplete: boolean;
   readonly coverage?: SceneComparisonCoverage;
 }
 
@@ -601,6 +624,7 @@ export const parseCatalog = (value: unknown): readonly MapEntry[] => {
       historyUrl: privatePath(entry.history_url, "invalid-history-url"),
       areasUrl: privatePath(entry.areas_url, "invalid-areas-url"),
       plansUrl: privatePath(entry.plans_url, "invalid-plans-url"),
+      queueUrl: entry.queue_url === undefined ? null : privatePath(entry.queue_url, "invalid-queue-url"),
       wifiHeatmapUrl: entry.wifi_heatmap_url === undefined || entry.wifi_heatmap_url === null
         ? null
         : privatePath(entry.wifi_heatmap_url, "invalid-wifi-heatmap-url"),

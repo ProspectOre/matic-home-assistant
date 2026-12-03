@@ -72,7 +72,7 @@ from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.room_sequence import saved_plan_preview_token
 from custom_components.matic_robot.session import RobotSession, Store
 from custom_components.matic_robot.slam_catalog_view import MaticSlamCatalogView
-from custom_components.matic_robot.slam_decoded_map import DecodedMap
+from custom_components.matic_robot.slam_decoded_map import DecodedMap, SlamMapIdentity
 from custom_components.matic_robot.slam_history import HistoryReadCapacityError
 from custom_components.matic_robot.slam_history_format import HistoryRequestError
 from custom_components.matic_robot.slam_history_view import (
@@ -83,7 +83,6 @@ from custom_components.matic_robot.slam_history_view import (
     MaticSlamHistoryView,
     _history_record_metadata,
 )
-from custom_components.matic_robot.slam_map_store import SlamMapIdentity
 from custom_components.matic_robot.slam_scene import MaticSlamSceneView
 from custom_components.matic_robot.slam_view_data import (
     map_session_key,
@@ -918,6 +917,7 @@ async def test_scene_and_catalog_require_admin_and_loaded_catalog_entries() -> N
                 "history_url": f"/api/matic_robot/slam_history/{loaded.entry_id}",
                 "areas_url": f"/api/matic_robot/areas/{loaded.entry_id}",
                 "plans_url": f"/api/matic_robot/plans/{loaded.entry_id}",
+                "queue_url": f"/api/matic_robot/queue/{loaded.entry_id}",
                 "wifi_heatmap_url": f"/api/matic_robot/wifi_heatmap/{loaded.entry_id}",
                 "floor_layers_url": f"/api/matic_robot/floor_layers/{loaded.entry_id}",
                 "history_count": 0,

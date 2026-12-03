@@ -9,7 +9,9 @@ import hmac
 import json
 import logging
 import secrets
-from collections.abc import Callable, Mapping, Sequence
+from collections import Counter
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -74,6 +76,7 @@ class SlamHistoryStore:
             STORAGE_VERSION,
             f"{DOMAIN}.slam_history.{entry_id}",
             private=True,
+            atomic_writes=True,
             serialize_in_event_loop=False,
         )
         self._snapshots: list[_history_format.SlamHistorySnapshot] = []
@@ -91,6 +94,7 @@ class SlamHistoryStore:
         self._active_read_bytes = 0
         self._reserved_count = 0
         self._reserved_victims: set[str] = set()
+        self._comparison_sources: Counter[str] = Counter()
         self._listeners: set[Callable[[], None]] = set()
         self._expiry_changed = asyncio.Event()
         self._closed = False
@@ -147,17 +151,24 @@ class SlamHistoryStore:
         *,
         created_at: datetime | None = None,
         mission_token: str | None = None,
+        explicit: bool = False,
     ) -> bool:
-        """Add or refresh one time-spaced scene checkpoint."""
+        """Add or refresh a bounded scene checkpoint.
+
+        Explicit user captures bypass the automatic-capture pause, but share
+        the same byte, item, eviction, and persistence limits.
+        """
         if self._closed:
             return False
-        if self._closed or self._capture_paused or len(scene) > MAX_SCENE_BYTES:
+        if (self._capture_paused and not explicit) or len(scene) > MAX_SCENE_BYTES:
             return False
         async with self._mutation_lock:
-            if self._closed or self._capture_paused:
+            if self._closed or (self._capture_paused and not explicit):
                 return False
             reservation = _reservation_bytes(len(scene))
-            victims = self._reserve_capture(reservation, mission_token, created_at)
+            victims = self._reserve_capture(
+                reservation, mission_token, created_at, explicit
+            )
             if victims is None:
                 if reservation > _history_format.MAX_HISTORY_COMPRESSED_BYTES:
                     raise DecodeError("SLAM history snapshot exceeds storage bounds")
@@ -190,22 +201,7 @@ class SlamHistoryStore:
                     for current in self._snapshots
                 ):
                     return False
-                latest = next(
-                    (
-                        item
-                        for item in reversed(self._snapshots)
-                        if item.mission_token == snapshot.mission_token
-                        and item.retention == "automatic"
-                    ),
-                    None,
-                )
                 victim_ids = set(victims)
-                if (
-                    latest is not None
-                    and (snapshot.created_at - latest.created_at).total_seconds()
-                    < MIN_HISTORY_INTERVAL_SECONDS
-                ):
-                    victim_ids.add(latest.record_id)
                 survivors = [
                     item for item in self._snapshots if item.record_id not in victim_ids
                 ]
@@ -216,19 +212,12 @@ class SlamHistoryStore:
                     > _history_format.MAX_HISTORY_COMPRESSED_BYTES
                 ):
                     extra = _oldest_auto_victim(
-                        survivors, self._active_reads, self._reserved_victims
+                        survivors, self._active_reads, self._excluded_victims()
                     )
                     if extra is None:
                         self._set_capacity_blocked(True)
                         return False
-                    victim_ids.add(extra.record_id)
                     survivors.remove(extra)
-                if (
-                    latest is not None
-                    and (snapshot.created_at - latest.created_at).total_seconds()
-                    < MIN_HISTORY_INTERVAL_SECONDS
-                ):
-                    victim_ids.add(latest.record_id)
                 self._snapshots = survivors
                 snapshot = replace(
                     snapshot,
@@ -237,7 +226,6 @@ class SlamHistoryStore:
                 )
                 self._snapshots.append(snapshot)
                 self._capacity_blocked = False
-                _history_format.enforce_history_bounds(self._snapshots)
                 self._generation += 1
                 try:
                     await self._persist_locked()
@@ -263,6 +251,22 @@ class SlamHistoryStore:
     def catalog(self) -> tuple[_history_format.SlamHistorySnapshot, ...]:
         """Return immutable snapshot metadata and compressed payload references."""
         return tuple(self._snapshots)
+
+    async def async_retained_snapshot(
+        self, snapshot_id: str, mission_token: str
+    ) -> _history_format.SlamHistorySnapshot | None:
+        """Wait for any pending save or rollback before returning a capture receipt."""
+        async with self._mutation_lock:
+            return next(
+                (
+                    snapshot
+                    for snapshot in self._snapshots
+                    if snapshot.snapshot_id == snapshot_id
+                    and snapshot.mission_token == mission_token
+                    and snapshot.retention != "trash"
+                ),
+                None,
+            )
 
     @property
     def generation(self) -> int:
@@ -745,8 +749,34 @@ class SlamHistoryStore:
         self._notify()
         return response
 
+    @asynccontextmanager
+    async def protect_comparison_source(self, record_id: str) -> AsyncIterator[None]:
+        """Hold the selected saved map through capture and catalog readback."""
+        async with self._mutation_lock:
+            if record_id in self._reserved_victims:
+                raise HistoryRequestError("history-generation-conflict")
+            if not any(
+                item.record_id == record_id and item.retention != "trash"
+                for item in self._snapshots
+            ):
+                raise HistoryRequestError("history-record-not-found")
+            self._comparison_sources[record_id] += 1
+        try:
+            yield
+        finally:
+            self._comparison_sources[record_id] -= 1
+            if not self._comparison_sources[record_id]:
+                del self._comparison_sources[record_id]
+
+    def _excluded_victims(self) -> set[str]:
+        return self._reserved_victims | self._comparison_sources.keys()
+
     def _reserve_capture(
-        self, amount: int, mission_token: str | None, created_at: datetime | None
+        self,
+        amount: int,
+        mission_token: str | None,
+        created_at: datetime | None,
+        explicit: bool,
     ) -> list[str] | None:
         if amount > _history_format.MAX_HISTORY_COMPRESSED_BYTES:
             return None
@@ -759,16 +789,20 @@ class SlamHistoryStore:
             ),
             None,
         )
+        excluded = self._excluded_victims()
         replace_id = (
             latest.record_id
-            if latest is not None
+            if not explicit
+            and latest is not None
+            and latest.record_id not in excluded
+            and latest.record_id not in self._active_reads
             and (now - latest.created_at).total_seconds() < MIN_HISTORY_INTERVAL_SECONDS
             else None
         )
         projected = [item for item in self._snapshots if item.record_id != replace_id]
         reserved = self._reserved_bytes
         count_reserved = self._reserved_count
-        victims: list[str] = []
+        victims = [replace_id] if replace_id is not None else []
         while (
             len(projected) + count_reserved >= _history_format.MAX_HISTORY_ITEMS
             or sum(len(candidate.compressed) for candidate in projected)
@@ -776,9 +810,7 @@ class SlamHistoryStore:
             + amount
             > _history_format.MAX_HISTORY_COMPRESSED_BYTES
         ):
-            victim = _oldest_auto_victim(
-                projected, self._active_reads, self._reserved_victims
-            )
+            victim = _oldest_auto_victim(projected, self._active_reads, excluded)
             if victim is None:
                 return None
             projected.remove(victim)

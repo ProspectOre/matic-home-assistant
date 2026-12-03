@@ -17,6 +17,23 @@ export const shellWorkflowStyles = css`
 
     .panel-back { flex: none; }
 
+    .queue .ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); }
+
+    /* minmax(0, 1fr): a card's one-line name must not widen the column. */
+    .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
+    .quick-actions.home-shortcuts { grid-template-columns: minmax(0, 1fr); border: 0; gap: var(--ms-space-2); }
+    .home-shortcuts .shortcut { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-2); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); padding: var(--ms-space-2); }
+    .home-shortcuts .shortcut-open { min-inline-size: 44px; min-block-size: 44px; display: flex; align-items: center; gap: var(--ms-space-2); padding: 0; border: 0; background: transparent; color: inherit; text-align: start; font: inherit; }
+    .home-shortcuts .shortcut-open .ms-row__body { min-inline-size: 0; }
+    .home-shortcuts .shortcut > .ms-btn { min-block-size: 2.75rem; }
+    @media (min-width: 600px) { .quick-actions.home-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .quick-actions .ms-row__body small { color: var(--ms-text-quiet); }
+    /* A demoted card reads in the disabled colour; it stays in place and
+       focusable, described by the one home reason. */
+    .quick-actions .ms-row[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); }
+    .quick-actions .ms-row[aria-disabled="true"] .ms-row__lead { color: var(--ms-text-disabled); background: color-mix(in srgb, var(--ms-text) 6%, var(--ms-local)); }
+    .quick-actions .ms-row[aria-disabled="true"] :is(strong, small) { color: var(--ms-text-disabled); }
+
     /* One-tap shortcuts share a quiet surface; navigation keeps separate cards.
        Whole-row targets and full names/due lines keep actions easy to identify. */
     .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }

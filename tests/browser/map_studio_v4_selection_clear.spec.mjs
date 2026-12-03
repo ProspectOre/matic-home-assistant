@@ -73,7 +73,7 @@ test("clears 100 rooms atomically without starting intermediate previews", async
     metrics.commits = 0;
     metrics.nonemptyPreviewKeys = 0;
     metrics.previousKey = api.manualRoomPreviewKey(store.value);
-    composer.shadowRoot.querySelector(".list-header .clear").click();
+    composer.shadowRoot.querySelector(".list-header .selection-action").click();
     return {
       roomCount: store.value.selection.roomIds.length,
       settingsCount: store.value.selection.roomSettings.length,

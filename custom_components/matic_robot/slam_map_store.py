@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections import OrderedDict, deque
 from collections.abc import Callable
 from contextlib import suppress
-from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
 from time import monotonic
@@ -28,24 +26,32 @@ from .client import (
     decode_slam_tile,
 )
 from .const import DOMAIN
-from .map_schema import MapBootstrapState, MapHealthState, MapStreamState
+from .map_schema import MapBootstrapState, MapStreamState
 from .slam_decoded_map import (
     DecodedMap,
     PageDigests,
     SharedDecode,
+    SlamMapIdentity,
     decode_photo_page,
     decode_structure_page,
 )
+from .slam_map_candidates import MissionCandidate, MissionCandidates
+from .slam_map_health import (
+    SlamMapHealth,
+    combined_stream_state,
+    layer_overlap,
+    map_health_state,
+)
 from .slam_snapshot import (
-    RecoveryBaseline,
+    LegacyRecovery,
     SnapshotLimits,
     SnapshotMetadata,
     StoredSnapshot,
     decode_snapshot,
     encode_snapshot,
     enforce_collection_bounds,
-    parse_tile_key,
-    stored_bytes,
+    entry_bytes,
+    increment_count,
     tile_key,
 )
 
@@ -86,107 +92,6 @@ CANDIDATE_CLASSIFICATION_SECONDS = 15
 CANDIDATE_REFRESH_RETRY_SECONDS = 5
 
 
-@dataclass(frozen=True, slots=True)
-class SlamMapHealth:
-    """Bounded, content-free health details for the private map cache."""
-
-    state: MapHealthState
-    complete: bool
-    truncated: bool
-    photo_tiles: int
-    structure_tiles: int
-    overlapping_tiles: int
-    layer_overlap: float
-    dropped_photo_tiles: int
-    dropped_structure_tiles: int
-    invalid_tiles: int
-    stream_state: MapStreamState
-    stream_failures: int
-    bootstrap_state: MapBootstrapState
-    bootstrap_photo_seen: bool
-    bootstrap_structure_seen: bool
-    bootstrap_failures: int
-
-
-@dataclass(frozen=True, slots=True)
-class SlamMapIdentity:
-    """Private identity of the map mission currently safe to render."""
-
-    mission_token: str
-    mission_id: int | None
-
-    def matches_floor_plan(self, floor_plan: FloorPlan | None) -> bool:
-        """Return whether a floor plan is proven to describe this map."""
-        return (
-            self.mission_id is not None
-            and floor_plan is not None
-            and floor_plan.mission_id == self.mission_id
-        )
-
-
-@dataclass(slots=True)
-class _MissionCandidate:
-    """Bounded pages waiting for cross-layer mission confirmation."""
-
-    generation: int
-    first_seen_at: float
-    entries: dict[str, HermesCollectionEntry]
-    structure_entries: dict[str, HermesCollectionEntry]
-    mission_id: int | None
-    blocks_active: bool = True
-    truncated: bool = False
-    dropped_photo_tiles: int = 0
-    dropped_structure_tiles: int = 0
-    raw_bytes: int = 0
-    digests: PageDigests = field(default_factory=PageDigests)
-
-
-@dataclass(slots=True)
-class _LegacyRecovery:
-    """Evidence a live replay must produce before a restored latch clears.
-
-    Legacy spatial eviction removed interior pages only, retaining the
-    bounding-box edge. The missing pages are
-    therefore inside that box, and a replayed page inside the box that the
-    old cache lacked is one of them (or a later refinement of that gap).
-    """
-
-    pending: tuple[set[str], set[str]]
-    retained: tuple[frozenset[str], frozenset[str]]
-    boxes: tuple[tuple[int, int, int, int], tuple[int, int, int, int]]
-    gap_filled: list[bool]
-
-    @classmethod
-    def from_baseline(cls, layers: RecoveryBaseline) -> _LegacyRecovery:
-        """Start, or after a restart resume, recovery from the retained set.
-
-        The baseline is persisted while recovery is armed: a snapshot saved
-        after gap pages arrived but before the map settled must not promote
-        those pages into the retained set, or no later replay could ever
-        demonstrate that it reaches into the old gaps.
-        """
-        return cls(
-            pending=(set(layers[0]), set(layers[1])),
-            retained=layers,
-            boxes=(_bounding_box(layers[0]), _bounding_box(layers[1])),
-            gap_filled=[False, False],
-        )
-
-    def observe(self, key: str, *, structural: bool) -> None:
-        """Record one live page of the active mission."""
-        layer = int(structural)
-        self.pending[layer].discard(key)
-        if key not in self.retained[layer] and _inside(
-            parse_tile_key(key), self.boxes[layer]
-        ):
-            self.gap_filled[layer] = True
-
-    @property
-    def satisfied(self) -> bool:
-        """Return whether both layers replayed past the retained subset."""
-        return not (self.pending[0] or self.pending[1]) and all(self.gap_filled)
-
-
 class SlamMapStore:
     """Accumulate current robot SLAM tiles without exposing them to Recorder."""
 
@@ -197,6 +102,7 @@ class SlamMapStore:
             STORAGE_VERSION,
             f"{DOMAIN}.slam_map.{entry_id}",
             private=True,
+            atomic_writes=True,
             serialize_in_event_loop=False,
         )
         self._mission_token: str | None = None
@@ -225,7 +131,7 @@ class SlamMapStore:
         # Pages a restored truncated cache still holds that the live replay has
         # not re-delivered yet, per layer. ``None`` means the latch cannot be
         # recovered in this session; see ``_recover_legacy_truncation``.
-        self._legacy_recovery: _LegacyRecovery | None = None
+        self._legacy_recovery: LegacyRecovery | None = None
         self._truncation_bounds = _current_bounds()
         self._stream_states: dict[str, MapStreamState] = {
             "map_compressed_rgb": "idle",
@@ -237,9 +143,7 @@ class SlamMapStore:
         self._bootstrap_structure_seen = False
         self._bootstrap_failures = 0
         self._listeners: set[Callable[[], None]] = set()
-        self._candidates: OrderedDict[str, _MissionCandidate] = OrderedDict()
-        self._retired_missions: deque[str] = deque(maxlen=MAX_RETIRED_MISSIONS)
-        self._candidate_generation = 0
+        self._missions = MissionCandidates(MAX_RETIRED_MISSIONS)
         self._candidate_expiry_cancel: CALLBACK_TYPE | None = None
         self._candidate_refresh_retry_cancel: CALLBACK_TYPE | None = None
         self._candidate_refresh_task: asyncio.Task[None] | None = None
@@ -258,7 +162,7 @@ class SlamMapStore:
         self._mission_id = loaded.mission_id
         self._entries = loaded.entries
         self._structure_entries = loaded.structure_entries
-        self._active_raw_bytes = stored_bytes(self._entries, self._structure_entries)
+        self._active_raw_bytes = loaded.raw_bytes
         self._digests = loaded.digests
         self._decode = SharedDecode()
         self._truncated = loaded.truncated
@@ -274,7 +178,7 @@ class SlamMapStore:
         # are persisted until the latch clears, so a restart mid-replay keeps
         # the latch recoverable.
         self._legacy_recovery = (
-            _LegacyRecovery.from_baseline(
+            LegacyRecovery.from_baseline(
                 loaded.baseline
                 or (frozenset(self._entries), frozenset(self._structure_entries))
             )
@@ -283,9 +187,7 @@ class SlamMapStore:
             and self._structure_entries
             else None
         )
-        self._candidates.clear()
-        self._retired_missions.clear()
-        self._candidate_generation = 0
+        self._missions.clear()
         self._closed = False
         self._revision = len(self._entries) + len(self._structure_entries)
         self._last_change = 0.0
@@ -356,9 +258,9 @@ class SlamMapStore:
             # staged before that first live identity stale. Only candidates
             # observed after an active mission exists can represent the
             # map-before-selection transition race handled above.
-            for candidate_token in self._candidates:
-                self._retire_mission(candidate_token)
-            self._candidates.clear()
+            for candidate_token in self._missions.pending:
+                self._missions.retired.append(candidate_token)
+            self._missions.pending.clear()
             self._cancel_candidate_expiry()
             self._mission_token = mission_token
             self._mission_id = tile.mission_id
@@ -384,14 +286,14 @@ class SlamMapStore:
         previous = target.get(key)
         digests = self._digests.layer(structural)
         changed = previous is None or digests[key] != digest
-        self._active_raw_bytes += _entry_bytes(entry) - _entry_bytes(previous)
+        self._active_raw_bytes += entry_bytes(entry) - entry_bytes(previous)
         target[key] = entry
         digests[key] = digest
         # Once a different mission has been observed, delayed pages from the
         # active token are evidence only for the cached map.  They cannot
         # re-establish that it still represents the robot while a replacement
         # mission is awaiting its independent layer.
-        if self._has_blocking_candidate():
+        if self._missions.blocks_active:
             self._invalidate_live_session()
             live_session_confirmed = False
         else:
@@ -419,125 +321,50 @@ class SlamMapStore:
         blocks_active: bool = True,
     ) -> None:
         """Wait for both independent map layers before changing missions."""
-        mission_token = tile.mission_token
-        if mission_token in self._retired_missions and not allow_retired:
-            return
-        if (candidate := self._candidates.get(mission_token)) is None:
-            if len(self._candidates) >= MAX_CANDIDATE_MISSIONS:
-                evicted_token, _candidate = self._candidates.popitem(last=False)
-                self._retire_mission(evicted_token)
-            self._candidate_generation += 1
-            candidate = _MissionCandidate(
-                generation=self._candidate_generation,
-                first_seen_at=monotonic(),
-                entries={},
-                structure_entries={},
-                mission_id=tile.mission_id,
-                blocks_active=blocks_active,
-            )
-            self._candidates[mission_token] = candidate
-        else:
-            self._candidates.move_to_end(mission_token)
-            if (
-                candidate.mission_id is not None
-                and tile.mission_id is not None
-                and candidate.mission_id != tile.mission_id
-            ):
-                raise DecodeError("candidate SLAM mission identity is inconsistent")
-            if candidate.mission_id is None:
-                candidate.mission_id = tile.mission_id
-        target = candidate.structure_entries if structural else candidate.entries
-        key = tile_key(tile)
-        digests = candidate.digests.layer(structural)
-        previous = target.get(key)
-        fresh_page = (
-            previous is None
-            or digests[key] != digest
-            or (previous.sequence_start_ns, previous.sequence_no)
-            != (entry.sequence_start_ns, entry.sequence_no)
+        candidate = self._missions.add_page(
+            entry,
+            tile,
+            digest,
+            structural=structural,
+            allow_retired=allow_retired,
+            blocks_active=blocks_active,
+            now=monotonic(),
+            max_missions=MAX_CANDIDATE_MISSIONS,
         )
-        candidate.raw_bytes += _entry_bytes(entry) - _entry_bytes(previous)
-        target[key] = entry
-        digests[key] = digest
-        # Fresh candidate evidence starts a bounded classification window.
-        # Even an unchanged replay remains contrary live-stream evidence and
-        # must immediately fail closed; ``blocks_active`` only controls whether
-        # delayed active pages may subsequently re-establish two-layer proof.
-        if blocks_active and fresh_page:
-            if not candidate.blocks_active:
-                candidate.first_seen_at = monotonic()
-            candidate.blocks_active = True
+        if candidate is None:
+            return
         if candidate.blocks_active:
             self._cancel_candidate_refresh_retry()
         self._invalidate_live_session()
         if not candidate.blocks_active:
             self._schedule_candidate_refresh()
-        self._enforce_candidate_bounds(candidate)
+        self._missions.enforce_bounds(
+            candidate,
+            max_tiles=MAX_CANDIDATE_TILES_PER_LAYER,
+            max_bytes=MAX_CANDIDATE_BYTES,
+            max_counter=MAX_HEALTH_COUNTER,
+        )
         # A newer observed mission is authoritative until it is classified.
         # Do not promote an older candidate merely because its delayed layer
         # happened to arrive first.
-        if (
-            candidate.entries
-            and candidate.structure_entries
-            and self._candidate_can_promote(candidate)
-        ):
-            self._promote_candidate(mission_token, candidate)
+        if self._missions.can_promote(candidate, self._expected_mission_id):
+            self._promote_candidate(tile.mission_token, candidate)
         self._schedule_candidate_expiry()
 
-    def _expire_incomplete_candidates(self) -> bool:
-        """Relax one-sided candidates after bounded classification.
-
-        An alternative token invalidates the active map immediately, but a
-        failed or skewed subscription must not keep the active map unavailable
-        forever.  Retain its bounded early layer so a delayed independent
-        counterpart can still promote the candidate, but allow the active
-        mission to earn fresh two-layer proof in the meantime.
-        """
-        cutoff = monotonic() - CANDIDATE_CLASSIFICATION_SECONDS
-        relaxed = False
-        for candidate in self._candidates.values():
-            if candidate.blocks_active and candidate.first_seen_at <= cutoff:
-                candidate.blocks_active = False
-                relaxed = True
+    def _expire_incomplete_candidates(self) -> None:
+        """Relax silent missions, keeping their pages for a late second layer."""
+        relaxed = self._missions.relax_before(
+            monotonic() - CANDIDATE_CLASSIFICATION_SECONDS
+        )
         if relaxed:
             self._promote_latest_complete_candidate()
         self._schedule_candidate_expiry()
-        # This method also runs synchronously while processing a newly
-        # received page.  If that page crosses the classification deadline
-        # before the timer callback runs, schedule the same bounded
-        # revalidation the timer path would have requested.  Otherwise a
-        # quiet counterpart stream could leave live map state unavailable
-        # indefinitely after the candidate has been relaxed.
-        if relaxed and not self._has_blocking_candidate():
+        # A page arrival can cross the deadline before the timer runs.
+        if relaxed and not self._missions.blocks_active:
             self._schedule_candidate_refresh()
-        return relaxed
-
-    def _has_blocking_candidate(self) -> bool:
-        """Return whether an unclassified candidate still blocks active proof."""
-        return any(candidate.blocks_active for candidate in self._candidates.values())
-
-    def _candidate_can_promote(self, candidate: _MissionCandidate) -> bool:
-        """Return whether no newer unclassified candidate outranks ``candidate``."""
-        return (
-            self._expected_mission_id is None
-            or candidate.mission_id == self._expected_mission_id
-        ) and not any(
-            pending.blocks_active and pending.generation > candidate.generation
-            for pending in self._candidates.values()
-        )
 
     def _promote_latest_complete_candidate(self) -> None:
-        """Promote the best complete candidate after a newer one is classified."""
-        best: tuple[str, _MissionCandidate] | None = None
-        for mission_token, candidate in self._candidates.items():
-            if (
-                candidate.entries
-                and candidate.structure_entries
-                and self._candidate_can_promote(candidate)
-            ):
-                if best is None or candidate.generation > best[1].generation:
-                    best = mission_token, candidate
-        if best is not None:
+        if best := self._missions.latest_complete(self._expected_mission_id):
             self._promote_candidate(*best)
 
     def _schedule_candidate_expiry(self) -> None:
@@ -547,7 +374,7 @@ class SlamMapStore:
             return
         deadlines = [
             candidate.first_seen_at + CANDIDATE_CLASSIFICATION_SECONDS
-            for candidate in self._candidates.values()
+            for candidate in self._missions.pending.values()
             if candidate.blocks_active
         ]
         if not deadlines:
@@ -575,9 +402,7 @@ class SlamMapStore:
         self._candidate_expiry_cancel = None
         if self._closed:
             return
-        relaxed = self._expire_incomplete_candidates()
-        if relaxed and not self._has_blocking_candidate():
-            self._schedule_candidate_refresh()
+        self._expire_incomplete_candidates()
 
     def _schedule_candidate_refresh(self) -> None:
         """Request fresh independent proof after a candidate expires."""
@@ -594,8 +419,8 @@ class SlamMapStore:
         """Return whether expired candidates still need fresh active-map proof."""
         return bool(
             not self._closed
-            and self._candidates
-            and not self._has_blocking_candidate()
+            and self._missions.pending
+            and not self._missions.blocks_active
             and not self.live_session_verified
         )
 
@@ -675,16 +500,11 @@ class SlamMapStore:
             await task
 
     def _promote_candidate(
-        self, mission_token: str, candidate: _MissionCandidate
+        self, mission_token: str, candidate: MissionCandidate
     ) -> None:
         """Atomically replace the active mission after cross-layer evidence."""
         self._cancel_candidate_refresh_retry()
-        if self._mission_token is not None:
-            self._retire_mission(self._mission_token)
-        for token, pending in tuple(self._candidates.items()):
-            if pending.generation < candidate.generation:
-                self._candidates.pop(token)
-                self._retire_mission(token)
+        self._missions.promote(mission_token, candidate, self._mission_token)
         self._mission_token = mission_token
         self._mission_id = candidate.mission_id
         self._entries = candidate.entries
@@ -697,67 +517,10 @@ class SlamMapStore:
         self._invalid_tiles = 0
         self._legacy_recovery = None
         self._truncation_bounds = _current_bounds()
-        self._candidates.pop(mission_token, None)
         # Promotion itself requires live photographic and structural evidence.
         self._live_photo_seen = True
         self._live_structure_seen = True
         self._content_changed()
-
-    def _retire_mission(self, mission_token: str) -> None:
-        """Remember recently superseded tokens so delayed pages are ignored."""
-        self._retired_missions.append(mission_token)
-
-    def _enforce_candidate_bounds(self, candidate: _MissionCandidate) -> None:
-        """Bound one candidate, then the raw bytes shared by all candidates."""
-        self._bound_candidate(
-            candidate,
-            max_tiles=MAX_CANDIDATE_TILES_PER_LAYER,
-            max_bytes=MAX_CANDIDATE_BYTES,
-        )
-        # Older candidates yield first: the newest observed mission remains
-        # authoritative until classified. The newest candidate only shrinks
-        # once every other candidate is empty.
-        for pending in sorted(self._candidates.values(), key=_candidate_age):
-            excess = self._candidate_bytes() - MAX_CANDIDATE_BYTES
-            if excess <= 0:
-                return
-            self._bound_candidate(
-                pending,
-                max_tiles=MAX_CANDIDATE_TILES_PER_LAYER,
-                max_bytes=max(0, pending.raw_bytes - excess),
-            )
-
-    def _candidate_bytes(self) -> int:
-        """Return raw key/value bytes retained by every pending candidate."""
-        return sum(candidate.raw_bytes for candidate in self._candidates.values())
-
-    @staticmethod
-    def _bound_candidate(
-        candidate: _MissionCandidate, *, max_tiles: int, max_bytes: int
-    ) -> None:
-        if (
-            len(candidate.entries) <= max_tiles
-            and len(candidate.structure_entries) <= max_tiles
-            and candidate.raw_bytes <= max_bytes
-        ):
-            return
-        dropped_photo, dropped_structure = enforce_collection_bounds(
-            candidate.entries,
-            candidate.structure_entries,
-            max_tiles=max_tiles,
-            max_bytes=max_bytes,
-        )
-        if dropped_photo or dropped_structure:
-            candidate.raw_bytes = stored_bytes(
-                candidate.entries, candidate.structure_entries
-            )
-            candidate.truncated = True
-            candidate.dropped_photo_tiles = _increment_by(
-                candidate.dropped_photo_tiles, dropped_photo
-            )
-            candidate.dropped_structure_tiles = _increment_by(
-                candidate.dropped_structure_tiles, dropped_structure
-            )
 
     def _content_changed(self, *, topology_changed: bool = True) -> None:
         """Apply bounds and publish one content revision."""
@@ -959,15 +722,7 @@ class SlamMapStore:
         self._selection_generation += 1
         self._cancel_candidate_expiry()
         self._cancel_candidate_refresh_retry()
-        self._candidates = OrderedDict(
-            (token, candidate)
-            for token, candidate in self._candidates.items()
-            if mission_id is not None and candidate.mission_id == mission_id
-        )
-        # A mapped floor can become current again later in the same HA session.
-        # Explicit robot selection makes those pages authoritative, rather than
-        # delayed evidence from the previously selected floor.
-        self._retired_missions.clear()
+        self._missions.select(mission_id)
         self._invalidate_live_session()
         self._promote_latest_complete_candidate()
         self._schedule_candidate_expiry()
@@ -1036,21 +791,9 @@ class SlamMapStore:
         return monotonic() - self._last_topology_change >= MAP_SETTLE_SECONDS
 
     def _recover_legacy_truncation(self) -> bool:
-        """Clear a restored truncation latch once a live replay supersedes it.
-
-        Older caches record eviction counts, not the identity of evicted
-        pages, and the Hermes map collections carry no completion marker. A
-        latch is released only when, within one live session for the same
-        mission: both layers are verified live; every page the truncated
-        cache retained has been re-delivered in both layers, so the replay
-        provably reached at least the whole retained set; each layer also
-        delivered a page inside the retained area that the old cache lacked,
-        so the replay demonstrably filled evicted gaps rather than echoing
-        the surviving subset; nothing was evicted under the current bounds;
-        both layers agree spatially; and the map has settled. The cache then
-        holds everything the robot replayed. Legacy drop counters cannot
-        enumerate the missing pages, so this is the strongest evidence
-        available without an authoritative inventory.
+        """Clear the old truncation latch after both layers replay beyond their
+        retained bounds, agree on coverage, and settle in this live session.
+        The robot supplies no authoritative inventory of previously evicted pages.
         """
         recovery = self._legacy_recovery
         if (
@@ -1073,26 +816,24 @@ class SlamMapStore:
     def health(self) -> SlamMapHealth:
         """Return bounded operational health without exposing map content."""
         complete = self.map_complete
-        stream_state = self._combined_stream_state()
-        overlapping_tiles, layer_overlap = self._layer_overlap()
-        if self._truncated:
-            state: MapHealthState = "truncated"
-        elif stream_state == "retrying" or self._invalid_tiles:
-            state = "degraded"
-        elif complete:
-            state = "ready"
-        elif not self._entries and not self._structure_entries:
-            state = "collecting" if stream_state != "idle" else "empty"
-        else:
-            state = "incomplete"
+        stream_state = combined_stream_state(self._stream_states.values())
+        overlapping_tiles, coverage = layer_overlap(
+            self._entries.keys(), self._structure_entries.keys()
+        )
         return SlamMapHealth(
-            state=state,
+            state=map_health_state(
+                self._truncated,
+                stream_state,
+                self._invalid_tiles,
+                complete,
+                empty=not self._entries and not self._structure_entries,
+            ),
             complete=complete,
             truncated=self._truncated,
             photo_tiles=len(self._entries),
             structure_tiles=len(self._structure_entries),
             overlapping_tiles=overlapping_tiles,
-            layer_overlap=layer_overlap,
+            layer_overlap=coverage,
             dropped_photo_tiles=self._dropped_photo_tiles,
             dropped_structure_tiles=self._dropped_structure_tiles,
             invalid_tiles=self._invalid_tiles,
@@ -1104,32 +845,16 @@ class SlamMapStore:
             bootstrap_failures=self._bootstrap_failures,
         )
 
-    def _combined_stream_state(self) -> MapStreamState:
-        states = tuple(self._stream_states.values())
-        if "retrying" in states:
-            return "retrying"
-        if states and all(state == "connected" for state in states):
-            return "connected"
-        if any(state in ("connecting", "connected") for state in states):
-            return "connecting"
-        return "idle"
-
     def _has_balanced_layers(self) -> bool:
         """Return whether enough pages from both full-map layers are present."""
         photo_count = len(self._entries)
         structure_count = len(self._structure_entries)
         if min(photo_count, structure_count) < MIN_COMPLETE_TILES:
             return False
-        _overlap, coverage = self._layer_overlap()
+        _overlap, coverage = layer_overlap(
+            self._entries.keys(), self._structure_entries.keys()
+        )
         return coverage >= MIN_LAYER_OVERLAP
-
-    def _layer_overlap(self) -> tuple[int, float]:
-        """Return content-free cross-layer page-grid coverage."""
-        largest_layer = max(len(self._entries), len(self._structure_entries))
-        if largest_layer == 0:
-            return 0, 0.0
-        overlap = len(self._entries.keys() & self._structure_entries.keys())
-        return overlap, overlap / largest_layer
 
     async def async_remove(self) -> None:
         """Erase the private map cache when the robot entry is removed."""
@@ -1142,9 +867,7 @@ class SlamMapStore:
         self._structure_entries.clear()
         self._active_raw_bytes = 0
         self._digests = PageDigests()
-        self._candidates.clear()
-        self._retired_missions.clear()
-        self._candidate_generation = 0
+        self._missions.clear()
         self._live_photo_seen = False
         self._live_structure_seen = False
         self._mission_token = None
@@ -1182,43 +905,44 @@ class SlamMapStore:
         await self._store.async_save(data)
 
     def _enforce_bounds(self) -> bool:
-        if (
-            len(self._entries) <= MAX_TILES
-            and len(self._structure_entries) <= MAX_TILES
-            and self._active_raw_bytes <= MAX_STORED_BYTES
-        ):
-            return False
-        dropped_photo, dropped_structure = enforce_collection_bounds(
+        eviction = enforce_collection_bounds(
             self._entries,
             self._structure_entries,
+            self._digests,
+            raw_bytes=self._active_raw_bytes,
             max_tiles=MAX_TILES,
             max_bytes=MAX_STORED_BYTES,
         )
-        if dropped_photo or dropped_structure:
-            self._active_raw_bytes = stored_bytes(
-                self._entries, self._structure_entries
-            )
-            # Pages evicted under the current bounds are genuinely missing;
-            # no replay evidence can clear this latch within the session.
-            self._truncated = True
-            self._legacy_recovery = None
-            self._truncation_bounds = _current_bounds()
-            self._dropped_photo_tiles = _increment_by(
-                self._dropped_photo_tiles, dropped_photo
-            )
-            self._dropped_structure_tiles = _increment_by(
-                self._dropped_structure_tiles, dropped_structure
-            )
-        return bool(dropped_photo or dropped_structure)
+        if eviction is None:
+            return False
+        dropped_photo, dropped_structure, self._active_raw_bytes = eviction
+        # Pages evicted under the current bounds are genuinely missing;
+        # no replay evidence can clear this latch within the session.
+        self._truncated = True
+        self._legacy_recovery = None
+        self._truncation_bounds = _current_bounds()
+        self._dropped_photo_tiles = increment_count(
+            self._dropped_photo_tiles, dropped_photo, maximum=MAX_HEALTH_COUNTER
+        )
+        self._dropped_structure_tiles = increment_count(
+            self._dropped_structure_tiles,
+            dropped_structure,
+            maximum=MAX_HEALTH_COUNTER,
+        )
+        return True
 
     def _record_invalid(self) -> None:
-        self._invalid_tiles = _increment(self._invalid_tiles)
+        self._invalid_tiles = increment_count(
+            self._invalid_tiles, maximum=MAX_HEALTH_COUNTER
+        )
 
     def _set_stream_state(self, name: str, state: MapStreamState) -> None:
         if self._stream_states.get(name) == state:
             return
         if state == "retrying":
-            self._stream_failures = _increment(self._stream_failures)
+            self._stream_failures = increment_count(
+                self._stream_failures, maximum=MAX_HEALTH_COUNTER
+            )
         self._stream_states[name] = state
         self._notify_listeners()
 
@@ -1254,35 +978,6 @@ class SlamMapStore:
 def _current_bounds() -> tuple[int, int]:
     """Return the (tiles, bytes) bounds this build applies to the active map."""
     return MAX_TILES, MAX_STORED_BYTES
-
-
-def _entry_bytes(entry: HermesCollectionEntry | None) -> int:
-    return 0 if entry is None else len(entry.key) + len(entry.value)
-
-
-def _candidate_age(candidate: _MissionCandidate) -> int:
-    """Sort key placing the oldest observed candidate first."""
-    return candidate.generation
-
-
-def _increment(value: int) -> int:
-    return min(MAX_HEALTH_COUNTER, value + 1)
-
-
-def _increment_by(value: int, amount: int) -> int:
-    return min(MAX_HEALTH_COUNTER, value + max(0, amount))
-
-
-def _bounding_box(keys: frozenset[str]) -> tuple[int, int, int, int]:
-    """Return (min_x, max_x, min_y, max_y) of a non-empty page set."""
-    points = [parse_tile_key(key) for key in keys]
-    xs = [x for x, _ in points]
-    ys = [y for _, y in points]
-    return min(xs), max(xs), min(ys), max(ys)
-
-
-def _inside(point: tuple[int, int], box: tuple[int, int, int, int]) -> bool:
-    return box[0] <= point[0] <= box[1] and box[2] <= point[1] <= box[3]
 
 
 def _snapshot_limits() -> SnapshotLimits:

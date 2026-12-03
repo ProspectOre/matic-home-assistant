@@ -45,6 +45,39 @@ test("Repeat dispatches only once while its service call is pending", async ({ p
   await page.evaluate(() => window.__panelFixture.releaseService());
 });
 
+test("Home refreshes Repeat and Last clean as a new clean finishes", async ({ page }) => {
+  const panel = await mount(page);
+  const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
+  await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
+  await panel.evaluate((element) => {
+    const history = window.__runHistory;
+    const running = { ...history.runs[0], id: "new-run", started_at: "2026-12-02T08:00:00Z",
+      ended_at: null, outcome: "running", ending: "running", rooms: [{ name: "Office", result: "running" }] };
+    history.runs.unshift(running);
+    const states = structuredClone(element.hass.states);
+    states["vacuum.synthetic"].state = "cleaning";
+    element.hass = { ...element.hass, states };
+  });
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.runs.value.runs[0].outcome))
+    .toBe("running");
+  await panel.evaluate((element) => {
+    window.__holdRuns = true;
+    const states = structuredClone(element.hass.states);
+    states["vacuum.synthetic"].state = "docked";
+    element.hass = { ...element.hass, states };
+  });
+  await expect.poll(() => page.evaluate(() => window.__heldRuns?.length ?? 0)).toBe(1);
+  await page.evaluate(() => { window.__holdRuns = false; window.__heldRuns.shift()(); });
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.runs.status)).toBe("ready");
+  await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
+  // The robot reports the final history after it has already gone back to the dock.
+  await page.evaluate(() => Object.assign(window.__runHistory.runs[0], { ended_at: "2026-12-02T08:30:00Z",
+    outcome: "finished", ending: "finished", rooms: [{ name: "Office", result: "completed" }] }));
+  await expect(repeat).toHaveAccessibleDescription(/Office/);
+  await panel.getByRole("button", { name: /Last clean/ }).click();
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().selection.runId)).toBe("new-run");
+});
+
 test("a refused Repeat shows the verified daily-limit reason once and stays on Home", async ({ page }) => {
   const panel = await mount(page);
   await page.evaluate(() => window.__panelFixture.failNextService("send_command", {

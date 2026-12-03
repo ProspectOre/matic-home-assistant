@@ -7,6 +7,8 @@ import {
   boundedString,
   objectValue,
   privatePath,
+  CLEANING_MODES,
+  type CleaningMode,
   type CadenceReason,
   type DailyRoomLimit,
   type MapRoom,
@@ -50,8 +52,8 @@ const parseRooms = (value: unknown, includeBoundary: boolean): readonly MapRoom[
   });
 };
 
-const parseCleaningMode = (value: unknown): "vacuum" | "mop" | "vacuum_and_mop" => {
-  if (value === "vacuum" || value === "mop" || value === "vacuum_and_mop") return value;
+const parseCleaningMode = (value: unknown): CleaningMode => {
+  if ((CLEANING_MODES as readonly unknown[]).includes(value)) return value as CleaningMode;
   throw new ContractError("invalid-cleaning-mode");
 };
 
