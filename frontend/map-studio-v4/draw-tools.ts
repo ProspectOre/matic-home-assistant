@@ -1,7 +1,10 @@
 import { mdiCircleOutline as iconBrush, mdiDeleteSweepOutline as iconClear, mdiEraser as iconErase, mdiCursorMove as iconMoveMap, mdiBrush as iconPaint, mdiRedo as iconRedo, mdiUndo as iconUndo } from "@mdi/js";
 import { html, nothing, type TemplateResult } from "lit";
 
-import type { WorkspaceIntent, WorkspaceState } from "./contracts";
+import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
+
+import type { Localize, WorkspaceIntent, WorkspaceState } from "./contracts";
+import { PRECISION_CONTROLS_TAG } from "./element-tags";
 import { icon, iconNewArea } from "./icons";
 import { heldReasonKey } from "./state";
 
@@ -87,3 +90,15 @@ export const renderDrawTools = (
     </div>
   `;
 };
+
+const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
+
+export const renderSheetDrawTools = (
+  state: WorkspaceState,
+  intent: DrawToolsHandlers["intent"],
+  t: DrawToolsHandlers["t"],
+  localize: Localize | undefined,
+) => staticHtml`
+  ${state.precisionOpen ? staticHtml`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${localize}></${precisionControlsTag}>` : nothing}
+  ${renderDrawTools(state, { intent, openBrush: () => intent({ type: "set-precision-open", value: !state.precisionOpen }), t }, "grid")}
+`;

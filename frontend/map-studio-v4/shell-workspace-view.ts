@@ -1,13 +1,11 @@
-import { nothing } from "lit";
-import { html, unsafeStatic } from "lit/static-html.js";
-import { SPACE_TAGS } from "./element-tags";
+import { html, nothing } from "lit";
 import type {
   Localize, NoticePlaceholders, NoticeTone, NoButtonAction, PrimaryAction, WorkspaceIntent, WorkspaceNotice, WorkspaceState, Workflow,
   AcknowledgeQueueUncertainAction, DeleteSharedCadenceAction, QueueChangeAction, ResetCadenceAction, SaveSettled,
 } from "./contracts";
 import type { MaticBackend } from "./backend";
 import type { LazyChunk, ChunkStatus, ChunkStatusCopy } from "./lazy-chunk";
-import { parentOf, spaceOf, type Space as WorkflowSpace } from "./spaces";
+import { parentOf } from "./spaces";
 import { icon, iconBack, iconClose, iconDiagnostics, iconNoticeError, iconNoticeSuccess, iconNoticeWarning } from "./icons";
 import { chunkStatus } from "./lazy-chunk";
 import { homeState, homeWorkflowCopy, robotName } from "./shell-presentation";
@@ -33,8 +31,6 @@ export interface ShellWorkspaceViewHost {
 const NOTICE_ICONS: Readonly<Record<NoticeTone, typeof iconDiagnostics>> = {
   info: iconDiagnostics, success: iconNoticeSuccess, warning: iconNoticeWarning, error: iconNoticeError,
 };
-
-const chunkOf = (state: WorkspaceState): WorkflowSpace | "robot" => state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state);
 
 export class ShellWorkspaceView {
   constructor(private readonly host: ShellWorkspaceViewHost) {}
@@ -103,21 +99,19 @@ export class ShellWorkspaceView {
 
 
   floorSwitcher(state: WorkspaceState) {
-    const historyFloors = state.resources.history.value?.floors || [];
-    const floorChoices = historyFloors.length
-      ? historyFloors.map((floor, index) => ({
+    const floors = state.resources.history.value?.floors;
+    if (!floors || floors.length <= 1) return nothing;
+    const floorChoices = floors.map((floor, index) => {
+      const disabled = !floor.active && floor.snapshots.length === 0;
+      const label = floor.label || (floor.active
+        ? this.host.t("v4_current_floor", "Current floor")
+        : this.host.t("v4_saved_floor", "Saved floor {number}", { number: floor.ordinal ?? index + 1 }));
+      return {
         id: floor.active ? "current" : floor.id,
-        label: `${floor.label || (floor.active
-          ? this.host.t("v4_current_floor", "Current floor")
-          : this.host.t("v4_saved_floor", "Saved floor {number}", { number: floor.ordinal ?? index + 1 }))}${
-          !floor.active && floor.snapshots.length === 0
-            ? ` · ${this.host.t("v4_floor_not_captured", "No saved map for this floor yet")}`
-            : ""
-        }`,
-        disabled: !floor.active && floor.snapshots.length === 0,
-      }))
-      : [{ id: state.selection.floorId, label: state.floor.displayName, disabled: false }];
-    if (floorChoices.length <= 1) return nothing;
+        label: disabled ? `${label} · ${this.host.t("v4_floor_not_captured", "No saved map for this floor yet")}` : label,
+        disabled,
+      };
+    });
     return html`
       <select
         class="ms-select"
@@ -148,21 +142,7 @@ export class ShellWorkspaceView {
         ? nothing
         : chunkStatus(tools, this.host.localize, this.host.retry, this.host.workflowStatusCopy(state.workflow));
     }
-    const tag = unsafeStatic(SPACE_TAGS[chunkOf(state)]);
-    return html`<${tag}
-      .state=${state}
-      .backend=${this.host.backend}
-      .localize=${this.host.localize}
-      .dates=${this.host.dates}
-      .retry=${this.host.retry}
-      .narrow=${narrow}
-      .mapCanvas=${state.workflow === "robot" ? this.host.renderRoot.querySelector(".map-canvas") : null}
-      @matic-workspace-intent=${this.host.spaceIntent}
-      @matic-plan-run=${(event: CustomEvent<{ readonly planId: string }>) => {
-        this.host.intent({ type: "select-plan", planId: event.detail.planId });
-        this.host.dispatchAction("run-plan");
-      }}
-    ></${tag}>`;
+    return this.host.shared(state)?.renderWorkflow(this.host, state, narrow) ?? nothing;
   }
 
   // The heading and notice slot sit outside the scroller, so they stay put

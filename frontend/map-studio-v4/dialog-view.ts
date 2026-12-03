@@ -1,4 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import type { NoButtonAction, PrimaryAction, WorkspaceState } from "./contracts";
+import { deleteSubject } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
 import type { ShellTemplateHost } from "./shell-template";
 
@@ -12,13 +14,41 @@ export const dialogStyles = css`
 @media (forced-colors: active) { .ms-modal { border-color: ButtonBorder; } }
 `;
 
+// Discard must still work if a workflow's own chunk never loaded.
+const discardDialogCopy = (state: WorkspaceState, t: ShellTemplateHost["t"]): DialogPresentation => {
+  const plan = state.workflow === "plan";
+  const saved = deleteSubject(state, plan ? "confirmDeletePlan" : "confirmDeleteArea")?.name;
+  return {
+    title: t("v4_discard_title", "Discard changes?"),
+    detail: saved === undefined
+      ? plan
+        ? t("v4_discard_new_plan_detail", "This new plan hasn't been saved, and discarding it can't be undone.")
+        : t("v4_discard_new_area_detail", "This new area hasn't been saved, and discarding it can't be undone.")
+      : plan
+        ? t("v4_discard_plan_detail", `Your changes to "{name}" haven't been saved, and discarding them can't be undone.`, { name: saved })
+        : t("v4_discard_area_detail", `Your changes to "{name}" haven't been saved, and discarding them can't be undone.`, { name: saved }),
+    cancelLabel: t("v4_keep_area_editing", "Keep editing"),
+    confirmLabel: t("v4_discard", "Discard"),
+    action: "discard",
+  };
+};
+
+export const prepareDialog = (host: ShellTemplateHost, state: WorkspaceState, primary: PrimaryAction | NoButtonAction) => {
+  if (!state.dialog) return undefined;
+  const discard = state.dialog === "discardDraft";
+  const dialog = discard
+    ? discardDialogCopy(state, host.t)
+    : host.views(state).value?.dialogCopy(state.dialog, state, host.localize);
+  if (!dialog) return undefined;
+  const busy = discard && (state.command === "pending" || host.dialogSave !== null);
+  const save = discard && (primary.id === "save-plan" || primary.id === "save-area") && (primary.enabled || busy) ? primary.id : null;
+  return { dialog, busy, discard, save };
+};
+
 export const renderDialog = (
   host: ShellTemplateHost,
-  dialog: DialogPresentation,
+  { dialog, busy, discard, save }: NonNullable<ReturnType<typeof prepareDialog>>,
   live: TemplateResult,
-  busy: boolean,
-  discard: boolean,
-  save: string | null,
 ) => html`
   <dialog
     class="ms-modal"

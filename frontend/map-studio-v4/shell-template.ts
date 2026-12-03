@@ -11,18 +11,17 @@ import type { Space } from "./spaces";
 import type { DialogPresentation } from "./dialog-copy";
 import type { RendererModuleStatus } from "./renderer-modules";
 import type { OutlineEditor } from "./outline-editor";
-import { MAP_CANVAS_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
+import { MAP_CANVAS_TAG } from "./element-tags";
 import { icon, iconChevronDown, iconChevronUp, iconExitFullMap, iconFullMap, iconMenu } from "./icons";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 import { mapOffsets, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
 import { spaceTabs } from "./space-tabs";
 import { spaceOf } from "./spaces";
-import { selectGlobalPrimaryAction, selectGoToRoomAction, canStartMotion, canEditCoordinates, deleteSubject, heldReasonKey, isSelectedRobotUnavailable } from "./state";
+import { selectGlobalPrimaryAction, selectGoToRoomAction, isSelectedRobotUnavailable } from "./state";
 import { chunkStatus } from "./lazy-chunk";
 import type { ShellWorkspaceView } from "./shell-workspace-view";
 
 const mapCanvasTag = unsafeStatic(MAP_CANVAS_TAG);
-const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
 type SpaceModule = typeof import("./space-shell");
 
 export interface ShellTemplateHost {
@@ -72,63 +71,26 @@ export const renderShell = (host: ShellTemplateHost) => {
     const tabs = spacesClosed(state) ? nothing : spaceTabs(spaceOf(state.workflow, state), narrow, host.t, host.openSpace);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
     const robot = selectedRobotUnavailable ? host.t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
+    const shared = host.shared(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
-      ?? host.shared(state)?.selectPrimaryAction(state)
+      ?? shared?.selectPrimaryAction(state)
       ?? { id: "workflow-loading", enabled: false };
-    const drawOverlayReady = !state.map.available || host.drawOverlayStatus === "ready";
-    const primary: typeof selectedPrimary = !drawOverlayReady && (selectedPrimary.id === "review-area" || selectedPrimary.id === "save-area")
-      ? { ...selectedPrimary, enabled: false,
-        reason: "Wait for map drawing to load before reviewing or saving this area.",
-        reasonKey: "v4_draw_overlay_action_unavailable" } as typeof selectedPrimary
-      : selectedPrimary;
-    // The area review pairs Redraw with its primary, held with the command's reason.
-    const held = heldReasonKey(state);
-    const redraw: PrimaryAction | null = state.workflow === "areaReview"
-      ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
-      : null;
-    const secondary = redraw ?? selectGoToRoomAction(state);
-    const tertiary: PrimaryAction | null = state.workflow === "areaReview" && state.areaDraft.id === null
-      ? {
-        id: "clean-area-once",
-        label: "Clean once",
-        labelKey: "v4_clean_area_once",
-        kind: "neutral",
-        enabled: state.draw.circles.length > 0 && canStartMotion(state) && canEditCoordinates(state),
-        ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
-          : canStartMotion(state) && canEditCoordinates(state) ? {}
-              : { reason: "Can't clean this area until the map and robot are ready.", reasonKey: "v4_reason_run_area_unavailable" }),
-      }
-      : null;
+    const areaActions = state.workflow === "areaReview" || state.workflow === "draw"
+      ? shared?.areaActions(state, selectedPrimary, host.drawOverlayStatus === "ready")
+      : undefined;
+    const primary = areaActions?.primary ?? selectedPrimary;
+    const secondary = areaActions?.redraw ?? selectGoToRoomAction(state);
+    const tertiary = areaActions?.cleanOnce ?? null;
     // The one Draw hint, above the sheet's tool rows so it reads at peek. The
     // sheet grows upwards, so its arrival with the views chunk moves no tool.
     const sheetHint = narrow && state.workflow === "draw" && host.plans.value?.drawHint(host.t, state);
     const canToggleWorkspace = state.fullMap || (
       state.host.administrator && state.host.robotCount > 0 && state.map.available
     );
-    const plan = state.workflow === "plan";
-    // The shell asks before a draft is lost, so its copy is here: a draft can
-    // be dirty in Draw while the views chunk failed. Every other dialog opens
-    // from a control in the views chunk, which carries its copy.
-    const discard = state.dialog === "discardDraft";
-    // The saved plan or area by its saved name, else a new one.
-    const saved = discard ? deleteSubject(state, plan ? "confirmDeletePlan" : "confirmDeleteArea")?.name : undefined;
-    const dialog: DialogPresentation | undefined = discard ? {
-      title: host.t("v4_discard_title", "Discard changes?"),
-      detail: saved === undefined
-        ? plan
-          ? host.t("v4_discard_new_plan_detail", "This new plan hasn't been saved, and discarding it can't be undone.")
-          : host.t("v4_discard_new_area_detail", "This new area hasn't been saved, and discarding it can't be undone.")
-        : plan
-          ? host.t("v4_discard_plan_detail", "Your changes to \"{name}\" haven't been saved, and discarding them can't be undone.", { name: saved })
-          : host.t("v4_discard_area_detail", "Your changes to \"{name}\" haven't been saved, and discarding them can't be undone.", { name: saved }),
-      cancelLabel: host.t("v4_keep_area_editing", "Keep editing"),
-      confirmLabel: host.t("v4_discard", "Discard"),
-      action: "discard",
-    } : state.dialog === null ? undefined : host.views(state).value?.dialogCopy(state.dialog, state, host.localize);
-    // Discard changes? offers the save the primary would make, and holds every
-    // button while that save is in flight.
-    const busy = discard && (state.command === "pending" || host.dialogSave !== null);
-    const save = discard && (primary.id === "save-plan" || primary.id === "save-area") && (primary.enabled || busy) ? primary.id : null;
+    const dialogView = host.dialogView.value;
+    const dialog = state.dialog && dialogView
+      ? dialogView.prepareDialog(host, state, primary)
+      : undefined;
     const showDrawTools = narrow && state.workflow === "draw";
     const [sheetOffset, toastOffset] = mapOffsets(state.fullMap, narrow, state.workflow === "draw", host.sheet.offset);
     const help = !host.helpOpen ? null : host.mapHelpView.value
@@ -137,10 +99,9 @@ export const renderShell = (host: ShellTemplateHost) => {
     const drawReady = host.plans.status === "ready" && host.outline.status === "ready"
       && host.drawTools.status === "ready"
       && (!state.map.available || host.drawOverlayStatus === "ready");
-    const precisionOpen = drawReady && state.precisionOpen && state.workflow === "draw";
     // Keep announcements mounted while the dialog chunk loads. Once it is
     // ready the regions move inside the modal so the rest of the app is inert.
-    const modalReady = Boolean(dialog && host.dialogView.value);
+    const modalReady = Boolean(dialog);
     const moving = modalReady !== host.liveInDialog;
     const live = html`<div class="ms-sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : host.polite}</div>
         <div class="ms-sr-only" role="alert" aria-atomic="true">${moving ? "" : host.alert}</div>`;
@@ -259,8 +220,7 @@ export const renderShell = (host: ShellTemplateHost) => {
                   <div class="sheet-tools">
                     ${chunkStatus(host.tools("draw"), host.localize, host.retry, host.workflowStatusCopy("draw"))}
                     ${sheetHint ? html`<p class="draw-hint sheet-hint">${sheetHint}</p>` : nothing}
-                    ${precisionOpen ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${host.localize}></${precisionControlsTag}>` : nothing}
-                    ${drawReady ? host.drawTools.value?.renderDrawTools(state, { intent: host.intent, openBrush: () => host.intent({ type: "set-precision-open", value: !host.state.precisionOpen }), t: host.t }, "grid") : nothing}
+                    ${drawReady ? host.drawTools.value?.renderSheetDrawTools(state, host.intent, host.t, host.localize) : nothing}
                   </div>
                 ` : nothing}
                 <div
@@ -300,8 +260,8 @@ export const renderShell = (host: ShellTemplateHost) => {
 
         ${modalReady ? nothing : live}
 
-        ${dialog ? host.dialogView.value
-          ? host.dialogView.value.renderDialog(host, dialog, live, busy, discard, save)
+        ${state.dialog ? dialogView && dialog
+          ? dialogView.renderDialog(host, dialog, live)
           : chunkStatus(host.dialogView.status, host.localize, host.retry, {
             loading: { key: "v4_confirmation_loading", fallback: "Loading confirmation…" },
             failed: { key: "v4_confirmation_load_failed", fallback: "The confirmation dialog didn't load. Reload the page to try again." },
