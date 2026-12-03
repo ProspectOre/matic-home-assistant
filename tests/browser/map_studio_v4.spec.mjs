@@ -2392,7 +2392,9 @@ test.describe("Map Studio v0.4 foundation", () => {
         planDraft: { ...state.planDraft, dirty: true },
       });
     }, GALLERY_TAG);
-    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
+    const rooms = gallery.locator('[data-plan-edit-group="rooms"]');
+    await expect(rooms).toHaveAttribute("open", "");
+    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toBeVisible();
     await gallery.locator('[data-plan-edit-group="rules"] > summary').click();
     await gallery.locator('[data-plan-edit-group="when-finished"] > summary').click();
     const save = gallery.getByRole("button", { name: "Save", exact: true });
@@ -6734,7 +6736,6 @@ test.describe("Map Studio v0.4 foundation", () => {
             element.localize = (key) => {
               const name = key.split(".").at(-1);
               if (name === "v4_discard_title") return "تجاهل التغييرات؟";
-              if (name === "v4_plan_rooms_selected") return "٣ من ١٢ محددة";
               if (name.startsWith("v4_plan_row_") || name.startsWith("v4_plan_summary_rooms")) return "٣ غرف · حوالي ٢٠ دقيقة";
               return key;
             };
