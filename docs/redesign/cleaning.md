@@ -87,11 +87,9 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
   in this clean (with its setting).
 - The changes wait for the robot to confirm, then the list moves. A refused
   change shows its reason on the row, not as a page notice.
-- This needs the robot's own queue in the panel. The integration already
-  reads it to confirm queue changes (`queue-changes.md`); it's not in
-  `backend-contracts.ts` today (**backend**). Until it is, the list shows the
-  current room and the plan's remaining rooms for plan runs, and only the
-  current room for cleans started elsewhere, with the menus unchanged.
+- The panel shows the robot's own queue when available. Otherwise it shows
+  the current room and the planned rooms it can identify. See
+  [queue changes](../queue-changes.md) for the confirmation and recovery behavior.
 - In a mixed plan, when the robot is cleaning a custom area, the queue names
   that area as the current item and hides room selectors and queue actions.
 - When the current room or custom area has Smart Stop on, the Now bar button
