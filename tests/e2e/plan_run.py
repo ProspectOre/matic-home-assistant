@@ -211,6 +211,10 @@ class PlanRun:
     async def wait_for_room_start(self) -> None:
         """Wait for this run to confirm ownership and begin active room timing."""
         assert self.task is not None
+        plans = self.entry.runtime_data.cleaning_plans
+        # The upgrade drill also runs this helper on 0.5, where the plan
+        # manager owns the timing method directly.
+        history = getattr(plans, "history", plans)
         async with asyncio.timeout(10):
             while True:
                 if self.task.done():
@@ -218,11 +222,7 @@ class PlanRun:
                     raise AssertionError(
                         "Plan ended before its room start was confirmed"
                     )
-                timing = (
-                    self.entry.runtime_data.cleaning_plans.history.current_room_timing(
-                        self.robot.serial_number
-                    )
-                )
+                timing = history.current_room_timing(self.robot.serial_number)
                 if (
                     timing is not None
                     and self.run_id is not None
