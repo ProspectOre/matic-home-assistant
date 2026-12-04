@@ -507,7 +507,8 @@ async def _async_photograph(
         raise _error("photo_tour_robot_busy")
     taken = len(photos.album(album))
     if robot.reachable:
-        await robot.async_take_photo(album)
+        # State read here can be newer than the state watch used for manual snaps.
+        await robot.async_take_photo(album, verified_area=current.current_area)
     deadline = monotonic() + PHOTO_TIMEOUT_SECONDS
     while monotonic() < deadline:
         await asyncio.sleep(POLL_SECONDS)

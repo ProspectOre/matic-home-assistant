@@ -30,6 +30,7 @@ from tests.test_photo_tours import (
     DOCKED,
     _hass,
     _parked_in,
+    _photo,
     _Photos,
     clock,  # noqa: F401  # The tour tests' fake clock.
 )
@@ -149,6 +150,51 @@ async def test_tour_sends_no_snap_to_a_robot_lost_after_arrival() -> None:
     assert raised.value.translation_key == "photo_tour_no_photo"
     go_to_room.assert_awaited_once_with("Kitchen")
     take_photo.assert_not_awaited()
+
+
+async def test_tour_checks_privacy_with_the_room_read_before_the_snap() -> None:
+    store = _Photos(None, _photo(1))
+    entry = _tour_entry([DOCKED] + [_parked_in("Kitchen")] * 8, store)
+    entry.options["photo_no_photo_rooms"] = ["dining"]
+    # The robot's direct reads report arrival while the state watch still
+    # reports the starting location, which the map does not name.
+    entry.runtime_data.session.state.value.operational.current_area = "At dock"
+    with (
+        patch.object(RobotControls, "async_go_to_room"),
+        patch.object(RobotControls, "async_send_user_command") as send,
+        patch.object(photo_tours, "_async_check_schedule", AsyncMock()),
+    ):
+        photos = await photo_tours.async_run_photo_tour(
+            _hass(), entry, "vacuum.matic", [TourStop(room="Kitchen")]
+        )
+
+    send.assert_awaited_once_with(UserCommand.EMOTE_SNAP)
+    assert [photo["room"] for photo in photos] == ["Kitchen"]
+
+
+@pytest.mark.parametrize(
+    ("verified_area", "expected_error"),
+    [
+        ("Dining", "photo_tour_room_blocked"),
+        ("Unmapped room", "photo_tour_rooms_unavailable"),
+    ],
+)
+async def test_snap_refuses_a_fresh_blocked_or_unmapped_room(
+    verified_area: str, expected_error: str
+) -> None:
+    entry = _tour_entry([], _Photos())
+    entry.options["photo_no_photo_rooms"] = ["dining"]
+    entry.runtime_data.session.state.value.operational.current_area = "Kitchen"
+    with (
+        patch.object(RobotControls, "async_send_user_command") as send,
+        pytest.raises(HomeAssistantError) as refused,
+    ):
+        await RobotControls(None, entry, None).async_take_photo(
+            "tour", verified_area=verified_area
+        )
+
+    assert refused.value.translation_key == expected_error
+    send.assert_not_awaited()
 
 
 # Matic actions, which call the robot directly instead of the vacuum.

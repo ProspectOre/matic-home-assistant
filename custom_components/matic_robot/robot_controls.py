@@ -46,9 +46,11 @@ type _Navigation = Callable[[FloorPlan], Awaitable[None]]
 class RobotControls(RobotCommands):
     """User commands, navigation, queue changes and the photo snap."""
 
-    async def async_take_photo(self, album: str = MANUAL_ALBUM) -> None:
+    async def async_take_photo(
+        self, album: str = MANUAL_ALBUM, *, verified_area: str | None = None
+    ) -> None:
         """Snap a photo into ``album`` unless the robot's room is a no-photo room."""
-        ensure_current_room_allows_photo(self._entry)
+        ensure_current_room_allows_photo(self._entry, verified_area=verified_area)
         withdraw = self._entry.runtime_data.photos.async_expect_photo(album)
         try:
             await self.async_send_user_command(UserCommand.EMOTE_SNAP)
@@ -345,8 +347,10 @@ def queue_options(params: dict[str, Any]) -> dict[str, Any]:
         ) from err
 
 
-def ensure_current_room_allows_photo(entry: MaticConfigEntry) -> None:
-    """Refuse manual snaps when the reported room is blocked or unverifiable."""
+def ensure_current_room_allows_photo(
+    entry: MaticConfigEntry, *, verified_area: str | None = None
+) -> None:
+    """Refuse snaps when the reported room is blocked or unverifiable."""
     forbidden = set(entry.options.get(CONF_PHOTO_NO_PHOTO_ROOMS, ()))
     if not forbidden:
         return
@@ -358,7 +362,9 @@ def ensure_current_room_allows_photo(entry: MaticConfigEntry) -> None:
     room_names = {room.id: room.name for room in floor_plan.rooms}
     if not forbidden <= set(room_names):
         raise _photo_error("photo_tour_rooms_unavailable")
-    area = entry.runtime_data.session.state.value.operational.current_area
+    area = verified_area
+    if area is None:
+        area = entry.runtime_data.session.state.value.operational.current_area
     if not isinstance(area, str) or not area.strip():
         raise _photo_error("photo_tour_rooms_unavailable")
     try:
