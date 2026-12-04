@@ -44,7 +44,7 @@ def test_release_versions_and_links_are_consistent() -> None:
 
 def test_github_validation_runs_hacs_and_hassfest() -> None:
     """Keep both official repository validators wired into CI."""
-    workflow = (ROOT / ".github" / "workflows" / "validate.yml").read_text()
+    workflow = (ROOT / ".github" / "workflows" / "test.yml").read_text()
 
     # Match the validators by name and pinned-SHA shape rather than one exact
     # SHA, so routine Dependabot bumps of these actions keep the test green.
