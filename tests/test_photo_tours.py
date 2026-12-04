@@ -204,7 +204,7 @@ def robot_commands():
     _sent.attach_mock(AsyncMock(), "go_to_room")
     _sent.attach_mock(AsyncMock(), "take_photo")
 
-    async def take_photo(robot: RobotControls, album: str) -> None:
+    async def take_photo(robot: RobotControls, album: str, **_kwargs) -> None:
         robot._entry.runtime_data.photos.async_expect_photo(album)
         await _sent.take_photo()
 

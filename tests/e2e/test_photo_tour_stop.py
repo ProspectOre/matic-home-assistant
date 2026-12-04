@@ -34,8 +34,10 @@ async def _start_tour_and_wait_for_the_photo(
     snapped = asyncio.Event()
     take_photo = RobotControls.async_take_photo
 
-    async def take_and_tell(controls: RobotControls, album: str) -> None:
-        await take_photo(controls, album)
+    async def take_and_tell(
+        controls: RobotControls, album: str, *, verified_area: str | None = None
+    ) -> None:
+        await take_photo(controls, album, verified_area=verified_area)
         snapped.set()
 
     # No photo arrives, so the tour waits in the kitchen for one.

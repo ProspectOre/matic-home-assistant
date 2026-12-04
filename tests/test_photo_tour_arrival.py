@@ -61,7 +61,7 @@ async def _photograph(steps, clock):
     robot = _Robot(entry, *steps)
     go = AsyncMock()
 
-    async def take_photo(controls: RobotControls, album: str) -> None:
+    async def take_photo(controls: RobotControls, album: str, **_kwargs) -> None:
         robot.at_snap = (robot.read, robot._session.poses.value.get(7), clock[0])
         controls._entry.runtime_data.photos.async_expect_photo(album)
 

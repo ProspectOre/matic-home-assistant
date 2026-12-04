@@ -30,6 +30,7 @@ from tests.test_photo_tours import (
     DOCKED,
     _hass,
     _parked_in,
+    _photo,
     _Photos,
     clock,  # noqa: F401  # The tour tests' fake clock.
 )
@@ -149,6 +150,26 @@ async def test_tour_sends_no_snap_to_a_robot_lost_after_arrival() -> None:
     assert raised.value.translation_key == "photo_tour_no_photo"
     go_to_room.assert_awaited_once_with("Kitchen")
     take_photo.assert_not_awaited()
+
+
+async def test_tour_checks_privacy_with_the_room_read_before_the_snap() -> None:
+    store = _Photos(None, _photo(1))
+    entry = _tour_entry([DOCKED] + [_parked_in("Kitchen")] * 8, store)
+    entry.options["photo_no_photo_rooms"] = ["dining"]
+    # The robot's direct reads report arrival while the state watch still
+    # reports the starting location, which the map does not name.
+    entry.runtime_data.session.state.value.operational.current_area = "At dock"
+    with (
+        patch.object(RobotControls, "async_go_to_room"),
+        patch.object(RobotControls, "async_send_user_command") as send,
+        patch.object(photo_tours, "_async_check_schedule", AsyncMock()),
+    ):
+        photos = await photo_tours.async_run_photo_tour(
+            _hass(), entry, "vacuum.matic", [TourStop(room="Kitchen")]
+        )
+
+    send.assert_awaited_once_with(UserCommand.EMOTE_SNAP)
+    assert [photo["room"] for photo in photos] == ["Kitchen"]
 
 
 # Matic actions, which call the robot directly instead of the vacuum.
