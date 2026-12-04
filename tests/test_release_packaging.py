@@ -59,10 +59,14 @@ def test_github_validation_runs_hacs_and_hassfest() -> None:
 def test_required_ci_check_waits_for_every_lane() -> None:
     """Keep the single required `ci` check failing when any lane does not pass."""
     jobs = load_yaml(ROOT / ".github" / "workflows" / "test.yml")["jobs"]
-    lanes = {"test", "hacs", "hassfest"}
+    lanes = set(jobs) - {"ci"}
+    ci = jobs["ci"]
 
-    assert set(jobs["ci"]["needs"]) == lanes
-    assert jobs["ci"]["if"] == "always()"
+    assert lanes >= {"test", "hacs", "hassfest"}
+    assert set(ci["needs"]) == lanes
+    assert ci["if"] == "always()"
+    assert ci["steps"][-1]["env"]["RESULTS"] == "${{ toJSON(needs) }}"
+    assert "jq -e 'all(.[]; .result == \"success\")'" in ci["steps"][-1]["run"]
     # A conditional lane could be skipped, which ci reads as a failure.
     assert all("if" not in jobs[lane] for lane in lanes)
 
