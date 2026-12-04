@@ -154,7 +154,7 @@ async def test_tour_sends_no_snap_to_a_robot_lost_after_arrival() -> None:
 
 async def test_tour_checks_privacy_with_the_room_read_before_the_snap() -> None:
     store = _Photos(None, _photo(1))
-    entry = _tour_entry([DOCKED] + [_parked_in("Kitchen")] * 8, store)
+    entry = _tour_entry([DOCKED] + [_parked_in("The Kitchen")] * 8, store)
     entry.options["photo_no_photo_rooms"] = ["dining"]
     # The robot's direct reads report arrival while the state watch still
     # reports the starting location, which the map does not name.
@@ -175,7 +175,7 @@ async def test_tour_checks_privacy_with_the_room_read_before_the_snap() -> None:
 @pytest.mark.parametrize(
     ("verified_area", "expected_error"),
     [
-        ("Dining", "photo_tour_room_blocked"),
+        ("The Dining", "photo_tour_room_blocked"),
         ("Unmapped room", "photo_tour_rooms_unavailable"),
     ],
 )

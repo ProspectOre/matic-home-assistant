@@ -24,6 +24,7 @@ from .client import (
     SinkLocationUnavailableError,
     UserCommand,
     encode_posture,
+    resolve_current_queue_room,
 )
 from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
 from .managed_run import validation_error
@@ -359,19 +360,17 @@ def ensure_current_room_allows_photo(
         floor_plan
     ):
         raise _photo_error("photo_tour_rooms_unavailable")
-    room_names = {room.id: room.name for room in floor_plan.rooms}
-    if not forbidden <= set(room_names):
+    if not forbidden <= {room.id for room in floor_plan.rooms}:
         raise _photo_error("photo_tour_rooms_unavailable")
     area = verified_area
     if area is None:
         area = entry.runtime_data.session.state.value.operational.current_area
     if not isinstance(area, str) or not area.strip():
         raise _photo_error("photo_tour_rooms_unavailable")
-    try:
-        room_id, _name = resolve_room_reference(area, room_names)
-    except ValueError as err:
-        raise _photo_error("photo_tour_rooms_unavailable") from err
-    if room_id in forbidden:
+    room = resolve_current_queue_room(floor_plan.rooms, area)
+    if room is None:
+        raise _photo_error("photo_tour_rooms_unavailable")
+    if room.id in forbidden:
         raise _photo_error("photo_tour_room_blocked")
 
 
