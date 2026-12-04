@@ -56,6 +56,17 @@ def test_github_validation_runs_hacs_and_hassfest() -> None:
     )
 
 
+def test_required_ci_check_waits_for_every_lane() -> None:
+    """Keep the single required `ci` check failing when any lane does not pass."""
+    jobs = load_yaml(ROOT / ".github" / "workflows" / "test.yml")["jobs"]
+    lanes = {"test", "hacs", "hassfest"}
+
+    assert set(jobs["ci"]["needs"]) == lanes
+    assert jobs["ci"]["if"] == "always()"
+    # A conditional lane could be skipped, which ci reads as a failure.
+    assert all("if" not in jobs[lane] for lane in lanes)
+
+
 def test_github_actions_use_immutable_refs_with_semantic_comments() -> None:
     """Pin external actions while documenting the corresponding upstream ref."""
     for path in (ROOT / ".github" / "workflows").glob("*.yml"):
