@@ -39,8 +39,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 .github/scripts/delivery-contract.py .
       - run: python3 -B -m unittest discover -s .github/scripts -p test_delivery_contract.py
-      # The required check is this job, so an edit run reports the last code
-      # run of it rather than skipping, which would read as passing.
+      # An edit run reports the last code run of this job, so the required
+      # `ci` check sees a real result rather than a skip, which it fails.
       - if: ${{ fromJSON(env.RECHECK) }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,16 +76,36 @@ jobs:
       - run: python scripts/check_fresh_install.py dist
         if: ${{ !fromJSON(env.RECHECK) }}
 
+  # Home Assistant's two repository validators. They are quick, so a title or
+  # body edit reruns them rather than skipping, which `ci` would read as failing.
+  hacs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: HACS validation
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with:
+          category: integration
+
+  hassfest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
+
+  # The one required check. Every lane must succeed: none of them is
+  # conditional, so a skipped or cancelled lane fails it too.
   ci:
     name: ci
-    needs: [test]
+    needs: [test, hacs, hassfest]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every lane to succeed
         env:
-          RESULT: ${{ needs.test.result }}
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          echo "test: $RESULT"
-          [ "$RESULT" = "success" ]
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null

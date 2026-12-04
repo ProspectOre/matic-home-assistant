@@ -28,8 +28,8 @@ style. Keep runtime traffic local and use Home Assistant's asynchronous APIs.
 
 ## CI routing
 
-Matic is a public repository. Test, Browser, and Validate run on standard
-GitHub-hosted `ubuntu-latest` runners, which are
+Matic is a public repository. Test (including the HACS and hassfest validators)
+and Browser run on standard GitHub-hosted `ubuntu-latest` runners, which are
 [free for public repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 Use the existing hosted workflows; private-repository paid-minute limits and
 missing self-hosted runners do not block this route. A local Linux VM is not a

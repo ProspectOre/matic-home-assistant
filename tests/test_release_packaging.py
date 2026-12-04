@@ -44,7 +44,7 @@ def test_release_versions_and_links_are_consistent() -> None:
 
 def test_github_validation_runs_hacs_and_hassfest() -> None:
     """Keep both official repository validators wired into CI."""
-    workflow = (ROOT / ".github" / "workflows" / "validate.yml").read_text()
+    workflow = (ROOT / ".github" / "workflows" / "test.yml").read_text()
 
     # Match the validators by name and pinned-SHA shape rather than one exact
     # SHA, so routine Dependabot bumps of these actions keep the test green.
@@ -54,6 +54,21 @@ def test_github_validation_runs_hacs_and_hassfest() -> None:
         workflow,
         re.MULTILINE,
     )
+
+
+def test_required_ci_check_waits_for_every_lane() -> None:
+    """Keep the single required `ci` check failing when any lane does not pass."""
+    jobs = load_yaml(ROOT / ".github" / "workflows" / "test.yml")["jobs"]
+    lanes = set(jobs) - {"ci"}
+    ci = jobs["ci"]
+
+    assert lanes >= {"test", "hacs", "hassfest"}
+    assert set(ci["needs"]) == lanes
+    assert ci["if"] == "always()"
+    assert ci["steps"][-1]["env"]["RESULTS"] == "${{ toJSON(needs) }}"
+    assert "jq -e 'all(.[]; .result == \"success\")'" in ci["steps"][-1]["run"]
+    # A conditional lane could be skipped, which ci reads as a failure.
+    assert all("if" not in jobs[lane] for lane in lanes)
 
 
 def test_github_actions_use_immutable_refs_with_semantic_comments() -> None:
