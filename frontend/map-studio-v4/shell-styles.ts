@@ -170,11 +170,12 @@ export const shellStyles = [tokens, base, controls, css`
     .notice-toast[hidden] { display: none; }
 
     /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
-    .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
+    .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
     .clean-bar small { display: block; font: var(--ms-t-meta); }
     .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: space-between; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
+    @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
-    .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
+    .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
     .problem { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
     .problem p, .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .problem .ms-btn { justify-self: start; text-decoration: none; }
