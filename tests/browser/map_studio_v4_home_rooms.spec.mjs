@@ -651,7 +651,7 @@ test.describe("the plan card", () => {
   // plan is already gone.
   test("Escape from a Run whose plan is gone returns home with focus on the card or heading", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await planCard(gallery).click();
+    await planCard(gallery).getByRole("button", { name: "Daily clean", exact: true }).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Daily clean" })).toBeVisible();
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();

@@ -43,13 +43,15 @@ export const shellWorkflowStyles = css`
     .quick-actions .ms-row[aria-disabled="true"] .line[data-tone="warning"] { color: var(--ms-text-quiet); }
     @media (forced-colors: active) {
       .home-shortcuts .shortcut, .shortcut > .ms-btn { border-color: ButtonBorder; }
-
     }
     .quick-actions .line { display: block; padding-inline-start: 1.25rem; text-indent: -1.25rem; }
     .quick-actions .line .ms-icon { display: inline-block; inline-size: 1rem; block-size: 1rem; margin-inline-end: var(--ms-space-1); vertical-align: -0.1875rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
     .quick-actions .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
     .pins-error { margin: 0; padding: var(--ms-space-3); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
+    .paired { grid-template-columns: 1fr 1fr; align-items: center; }
+    .paired .action-reason { grid-column: 1 / -1; order: 1; }
+    .compact .action-summary { display: none; }
     .action-summary { margin: 0; overflow: hidden; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     /* A landscape phone keeps the bar to its button. */
     @media (max-height: 479px) { .action-summary { display: none; } }

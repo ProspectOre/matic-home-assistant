@@ -159,7 +159,7 @@ text-overflow: ellipsis;
 /* Forced colours drop the gradient chevron, so the select draws its own arrow
    (and none is left beside it where an engine keeps the gradient). */
 .ms-select { appearance: auto; background-image: none; }
-.ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > :is([aria-checked="true"], [aria-selected="true"]), .ms-tabbar > [aria-current="page"], .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
+.ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > :is([aria-checked="true"], [aria-selected="true"]), .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
 .ms-btn:disabled, .ms-row:disabled, .ms-btn[aria-disabled="true"], .ms-row[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
 }
 `;

@@ -269,7 +269,8 @@ test.describe("tabs pass axe in light, dark, forced colors and RTL", () => {
         // One visible indicator for the current space, in forced colours too.
         const current = tab(gallery, "Home");
         const other = tab(gallery, "Plans");
-        const paint = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+        const paint = (locator) => (narrow ? locator.locator(".ms-icon") : locator)
+          .evaluate((element) => getComputedStyle(element).backgroundColor);
         expect(await paint(current)).not.toBe(await paint(other));
       });
     }

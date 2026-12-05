@@ -92,7 +92,7 @@ export const shellStyles = [tokens, base, controls, css`
     .map-canvas { block-size: 100%; }
 
     .inspector {
-      --ms-local: var(--ms-surface-app);
+      --ms-local: color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text));
       display: flex;
       flex-direction: column;
       min-inline-size: 0;
@@ -181,8 +181,6 @@ export const shellStyles = [tokens, base, controls, css`
 
     .action-bar { display: grid; gap: var(--ms-space-2); margin-block-start: auto; padding-block-start: var(--ms-space-4); }
     .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }
-    .paired { grid-template-columns: 1fr 1fr; align-items: center; }
-    .paired .action-reason { grid-column: 1 / -1; order: 1; }
     .ms-btn--primary[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
 
     .now-pill {
@@ -290,6 +288,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .sheet-scrim:focus-visible { outline: 3px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -3px; }
 
     @media (forced-colors: active) {
+      .ms-tabbar > [aria-current="page"] .ms-icon { forced-color-adjust: none; color: HighlightText; background: Highlight; }
       .now-pill, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
       .sheet-handle { background: CanvasText; }
     }
@@ -315,7 +314,6 @@ export const shellStyles = [tokens, base, controls, css`
     /* The Now bar's status and detail share one line when they fit, so peek keeps the map. */
     .compact .now-copy { display: flex; flex-wrap: wrap; column-gap: var(--ms-space-2); align-items: baseline; }
     .compact .now-title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-    .compact .action-summary { display: none; }
     /* Draw at peek: the grip row and one 44 px tool row. */
     .compact .sheet-tools { padding-block: var(--ms-space-1) 0; }
   `];
