@@ -404,12 +404,10 @@ async function openHelp(page) {
   if (!(await targetView.isVisible())) return "The View control is not visible in this state.";
   await targetView.click({ timeout: 5000 });
   const target = page.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true });
-  if (await target.count() === 0) return "The Map controls help entry is not rendered in this state.";
   await target.click({ timeout: 5000 });
+  // Opening help closes the View menu. Check the dialog that replaces it.
+  await page.getByRole("dialog", { name: "How to move the map" }).waitFor({ timeout: 5000 });
   await settle(page);
-  if (await target.getAttribute("aria-expanded") !== "true") {
-    throw new Error("The help surface did not report itself as open after the launcher click.");
-  }
   return null;
 }
 
