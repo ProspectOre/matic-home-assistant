@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { DateFormat, NoticePlaceholders, Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
+import { icon, iconHome, iconRooms } from "./icons";
 import { homeState, readyPlans } from "./shell-presentation";
 import { canShowLiveMap, canStartMotion } from "./state";
 
@@ -66,9 +67,9 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   // Clean everything starts motion here, so it also waits for what Rooms' Clean does.
   const everything = rooms || !canStartMotion(state);
   const button = (label: string, disabled: boolean, onClick: () => void, launcher?: string) => html`<button
-    class="ms-btn ms-btn--secondary" type="button" data-launcher=${launcher ?? nothing}
+    class=${launcher ? "ms-btn ms-btn--secondary" : "ms-btn ms-btn--primary"} type="button" data-launcher=${launcher ?? nothing}
     aria-disabled=${disabled ? "true" : nothing} aria-describedby=${disabled ? "home-reason" : nothing}
-    @click=${onClick}>${label}</button>`;
+    @click=${onClick}>${icon(launcher ? iconRooms : iconHome)}<span>${label}</span></button>`;
   return html`
     ${kind === "busy" ? host.queue() : nothing}
     <div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>

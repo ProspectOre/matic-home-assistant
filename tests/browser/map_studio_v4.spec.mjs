@@ -6107,9 +6107,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     // plan has been chosen.
     const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
     await expect(quick).toHaveText([
-      "Clean everything", "Choose rooms", /^RepeatBedroom · Oct 27, 2026(?: at|,) 2:30 AM$/,
+      "Clean everything", "Choose rooms", /^RepeatBedroom · Oct 27, 2026$/,
     ]);
-    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026(?: at|,) 2:30 AM/);
+    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026/);
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);

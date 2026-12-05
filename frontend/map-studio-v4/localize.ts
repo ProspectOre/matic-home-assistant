@@ -57,10 +57,10 @@ const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: 
  * the browser's Intl rejects is dropped for the browser's own; a rejected
  * language falls back to the browser's whole format.
  */
-export const formatDateTime = (value: string, dates?: DateFormat): string => {
+export const formatDateTime = (value: string, dates?: DateFormat, options = DATE_TIME): string => {
   const date = new Date(value);
   const format = (locale?: string, zone?: string): string =>
-    new Intl.DateTimeFormat(locale, { ...DATE_TIME, timeZone: zone }).format(date);
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: zone }).format(date);
   try {
     return format(dates?.language, dates?.timeZone);
   } catch {
@@ -73,7 +73,7 @@ export const formatDateTime = (value: string, dates?: DateFormat): string => {
 };
 
 /** Compare calendar days in Home Assistant's display time zone, including DST changes. */
-export const formatRelativeDate = (value: string, dates?: DateFormat): string => {
+export const formatRelativeDate = (value: string, dates?: DateFormat, options = DATE_TIME): string => {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "";
   try {
@@ -91,5 +91,5 @@ export const formatRelativeDate = (value: string, dates?: DateFormat): string =>
   } catch {
     // Home Assistant may supply a locale or time zone this browser cannot format.
   }
-  return formatDateTime(value, dates);
+  return formatDateTime(value, dates, options);
 };

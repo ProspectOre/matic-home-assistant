@@ -19,6 +19,8 @@ import {
   mdiFormatText,
   mdiHelpCircleOutline,
   mdiHistory,
+  mdiHomeOutline,
+  mdiViewGridOutline,
   mdiImageMultipleOutline,
   mdiInformationOutline,
   mdiMenu,
@@ -60,6 +62,8 @@ export const iconMoveUp = mdiArrowUp;
 export const iconMoveDown = mdiArrowDown;
 export const iconNewArea = mdiShapePolygonPlus;
 export const iconHistory = mdiHistory;
+export const iconHome = mdiHomeOutline;
+export const iconRooms = mdiViewGridOutline;
 export const iconPhotos = mdiImageMultipleOutline;
 export const iconPlan = mdiPlaylistCheck;
 export const iconDiagnostics = mdiInformationOutline;

@@ -5,6 +5,7 @@ import { homeState } from "./shell-presentation";
 import { canStartMotion } from "./state";
 import { lastCleanLine, lastFinishedRun, repeatableRun, roomsSummary } from "./last-clean";
 import { homeRetry } from "./home-retry";
+import { icon, iconChevronRight, iconHistory } from "./icons";
 import { formatDateTime, formatRelativeDate } from "./localize";
 
 /** Render the optional Home actions after the map's first frame. */
@@ -16,14 +17,14 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     const repeat = repeatableRun(runs ?? []);
     const disabled = !canStartMotion(state);
     if (!repeat?.endedAt) return nothing;
-    const summary = [roomsSummary(repeat, t), formatRelativeDate(repeat.endedAt, dates)].filter(Boolean).join(" · ");
+    const summary = [roomsSummary(repeat, t), formatRelativeDate(repeat.endedAt, dates, { dateStyle: "medium" })].filter(Boolean).join(" · ");
     return html`<button class="ms-btn ms-btn--secondary" type="button"
       aria-label=${t("v4_repeat_clean", "Repeat")}
       aria-describedby=${disabled ? "home-repeat-description home-reason" : "home-repeat-description"}
       aria-disabled=${disabled ? "true" : nothing}
       @click=${() => {
         if (!disabled) host.dispatchAction("repeat-clean");
-      }}><span>${t("v4_repeat_clean", "Repeat")}<small id="home-repeat-description">${summary}</small></span></button>`;
+      }}>${icon(iconHistory)}<span>${t("v4_repeat_clean", "Repeat")}<small id="home-repeat-description">${summary}</small></span></button>`;
   }
   const last = lastFinishedRun(runs ?? []);
   const line = last ? lastCleanLine(last, t, dates) : "";
@@ -41,17 +42,21 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
       : host.shortcuts(held)}
-    ${schedule ? html`<button class="ms-row ms-row--card home-schedule" type="button" data-launcher="runs"
-      @click=${host.launch("runs", false)}>
-      <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Matic app schedule")}</strong>
-        <small>${formatDateTime(schedule.startsAt, dates)} · ${schedule.name}</small></span>
-    </button>` : nothing}
+    ${schedule || last ? html`<div class="home-history ms-surface">
+      ${schedule ? html`<button class="ms-row home-schedule" type="button" data-launcher="runs"
+        @click=${host.launch("runs", false)}>
+        <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Matic app schedule")}</strong>
+          <small>${formatDateTime(schedule.startsAt, dates)} · ${schedule.name}</small></span>
+        ${icon(iconChevronRight, { directional: true })}
+      </button>` : nothing}
+      ${last ? html`<button class="ms-row last-clean" type="button"
+        aria-label=${t("v4_last_clean_accessible", "Last clean, {summary}", { summary: line })}
+        @click=${() => host.dispatch({ type: "open-run", runId: last.id })}>
+        <span class="ms-row__body"><strong>${t("v4_last_clean", "Last clean")}</strong><small>${line}</small></span>
+        ${icon(iconChevronRight, { directional: true })}
+      </button>` : nothing}
+    </div>` : nothing}
     ${runs === null && state.resources.runs.status !== "loading" ? html`<button class="ms-btn ms-btn--secondary" type="button"
       @click=${() => host.dispatchAction("load-runs")}>${t("v4_load_last_clean", "Load cleaning history")}</button>` : nothing}
-    ${last ? html`<button class="ms-row ms-row--card last-clean" type="button"
-      aria-label=${t("v4_last_clean_accessible", "Last clean, {summary}", { summary: line })}
-      @click=${() => host.dispatch({ type: "open-run", runId: last.id })}>
-      <span class="ms-row__body"><strong>${t("v4_last_clean", "Last clean")}</strong><small>${line}</small></span>
-    </button>` : nothing}
   `;
 };

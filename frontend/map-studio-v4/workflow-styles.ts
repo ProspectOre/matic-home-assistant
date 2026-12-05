@@ -21,33 +21,19 @@ export const shellWorkflowStyles = css`
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
-    .home-shortcuts .shortcut { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-2); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); padding: var(--ms-space-2); }
-    .home-shortcuts .shortcut-open { min-inline-size: 44px; min-block-size: 44px; display: flex; align-items: center; gap: var(--ms-space-2); padding: 0; border: 0; background: transparent; color: inherit; text-align: start; font: inherit; }
-    .home-shortcuts .shortcut-open .ms-row__body { min-inline-size: 0; }
-    .home-shortcuts .shortcut > .ms-btn { min-block-size: 2.75rem; }
-    .quick-actions .ms-row__body small { color: var(--ms-text-quiet); }
-    /* A demoted card reads in the disabled colour; it stays in place and
-       focusable, described by the one home reason. */
-    .quick-actions .ms-row[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); }
-    .quick-actions .ms-row[aria-disabled="true"] .ms-row__lead { color: var(--ms-text-disabled); background: color-mix(in srgb, var(--ms-text) 6%, var(--ms-local)); }
-    .quick-actions .ms-row[aria-disabled="true"] :is(strong, small) { color: var(--ms-text-disabled); }
-
-    /* One-tap shortcuts share a quiet surface; navigation keeps separate cards.
-       Whole-row targets and full names/due lines keep actions easy to identify. */
-    .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
-    .home-shortcuts-heading .ms-btn--icon { flex: none; margin-inline-start: auto; }
-    .quick-actions.home-shortcuts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); }
-    /* Keep the first standard cleaning choice in reach at the phone peek. */
-    .narrow .home-shortcuts + .ms-section-heading { margin-block-start: var(--ms-space-4); }
-    .home-shortcuts .shortcut-edit { cursor: default; }
-    .home-shortcuts .shortcut-edit .ms-row__body { flex: 1; }
-    .shortcut-order { display: flex; flex: none; gap: var(--ms-space-1); }
-    .home-shortcuts .shortcut { --ms-local: light-dark(color-mix(in srgb, var(--ms-accent) 4%, var(--ms-surface-card)), color-mix(in srgb, var(--ms-accent) 8%, var(--ms-surface-card))); border-color: transparent; border-radius: 0; }
-    .home-shortcuts .shortcut:first-child { border-start-start-radius: var(--ms-radius-lg); border-start-end-radius: var(--ms-radius-lg); }
-    .home-shortcuts .shortcut:last-child { border-end-start-radius: var(--ms-radius-lg); border-end-end-radius: var(--ms-radius-lg); }
-    .home-shortcuts .shortcut + .shortcut { border-block-start-color: var(--ms-line); }
-    .home-shortcuts .shortcut .ms-row__lead { border-radius: 50%; }
-    .home-shortcuts .shortcut:not([aria-disabled="true"]) .ms-row__lead { color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent)); background: var(--ms-resolved-accent-fill, var(--ms-accent)); }
+    .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; margin-block: var(--ms-space-2) var(--ms-space-1); }
+    .quick-actions.home-shortcuts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+    .home-shortcuts .shortcut { --ms-local: var(--ms-surface-card); display: grid; grid-template-rows: 1fr auto; gap: var(--ms-space-2); align-items: stretch; min-inline-size: 0; padding: var(--ms-space-2); }
+    .home-shortcuts .shortcut-open { --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
+    .shortcut .ms-row__lead { inline-size: 1.25rem; block-size: 1.25rem; background: transparent; }
+    .shortcut .ms-row__lead .ms-icon { inline-size: 1rem; }
+    .shortcut > .ms-btn { border-color: transparent; border-radius: var(--ms-radius-pill); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
+    .shortcut-order { display: flex; justify-content: space-between; }
+    .pins-error { grid-column: 1 / -1; }
+    .home-history { margin-block-start: var(--ms-space-4); }
+    .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
+    .home-history > .ms-row + .ms-row { border-block-start-color: var(--ms-line); border-start-start-radius: 0; border-start-end-radius: 0; }
+    .home-history .ms-icon { color: var(--ms-text-quiet); }
     .quick-actions .card-title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; }
     .quick-actions .card-name { min-inline-size: 0; overflow-wrap: anywhere; }
     .quick-actions .card-title .ms-chip { flex: none; }
@@ -56,8 +42,8 @@ export const shellWorkflowStyles = css`
     /* A held shortcut's reason is the one thing that says why: readable text. */
     .quick-actions .ms-row[aria-disabled="true"] .line[data-tone="warning"] { color: var(--ms-text-quiet); }
     @media (forced-colors: active) {
-      .quick-actions.home-shortcuts, .home-shortcuts .shortcut + .shortcut { border-color: ButtonBorder; }
-      .home-shortcuts .shortcut:not([aria-disabled="true"]) .ms-row__lead { forced-color-adjust: none; color: HighlightText; background: Highlight; }
+      .home-shortcuts .shortcut, .shortcut > .ms-btn { border-color: ButtonBorder; }
+
     }
     .quick-actions .line { display: block; padding-inline-start: 1.25rem; text-indent: -1.25rem; }
     .quick-actions .line .ms-icon { display: inline-block; inline-size: 1rem; block-size: 1rem; margin-inline-end: var(--ms-space-1); vertical-align: -0.1875rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }

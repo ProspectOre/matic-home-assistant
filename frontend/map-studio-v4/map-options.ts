@@ -1,6 +1,6 @@
 import { html, nothing, type ReactiveControllerHost } from "lit";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
-import { icon, iconDone } from "./icons";
+import { icon, iconChevronDown, iconChevronUp, iconDone } from "./icons";
 import { MenuController } from "./menu-controller";
 import { MapZoom } from "./map-zoom";
 
@@ -56,6 +56,9 @@ export class MapOptions {
       overflow-y: auto;
       padding: var(--ms-space-1);
     }
+    @media (max-height: 479px) {
+      .map-details .overflow-menu { position: static; min-inline-size: 0; inline-size: 100%; max-block-size: 40dvh; }
+    }
     .map-details { position: relative; }
     .map-details .map-details-button { inline-size: 100%; }
     .overflow-menu .ms-row { justify-content: flex-start; }
@@ -65,7 +68,8 @@ export class MapOptions {
 
       </style>
       <button class="map-details-button ms-row" type="button" aria-haspopup=${this.popupRole} aria-expanded=${String(this.menu.open)} aria-controls="map-details" @click=${() => this.toggle()}>
-        <span>${t("v4_map_display", "Map display")}</span><span aria-hidden="true">⌄</span>
+        <span class="ms-row__body"><strong>${t("v4_map_display", "Map display")}</strong></span>
+        <span class="ms-row__trail">${icon(this.menu.open ? iconChevronUp : iconChevronDown)}</span>
       </button>
       ${this.menu.open ? this.#zoom.open ? this.#zoom.render(t) : html`<div id="map-details" class="overflow-menu ms-surface ms-surface--overlay" role="menu" tabindex="0" aria-label=${t("v4_map_display", "Map display")}>
         <p class="menu-heading" role="presentation">${t("v4_map_display", "Map display")}</p>
