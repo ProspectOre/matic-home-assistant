@@ -94,12 +94,18 @@ test("Activity keeps both filters within thumb reach and previews inside their r
   const day = timeline.getByRole("combobox", { name: "Day", exact: true });
   await expect(room).toBeVisible();
   await expect(day).toBeVisible();
-  const roomBox = await room.boundingBox();
-  const dayBox = await day.boundingBox();
-  expect(roomBox.height).toBeGreaterThanOrEqual(44);
-  expect(dayBox.height).toBeGreaterThanOrEqual(44);
-  expect(roomBox.y).toBe(dayBox.y);
-  expect(roomBox.x + roomBox.width).toBeLessThanOrEqual(dayBox.x);
+  for (const fontSize of [14, 16, 20]) {
+    await page.evaluate((size) => { document.documentElement.style.fontSize = size + "px"; }, fontSize);
+    const [roomBox, dayBox] = await timeline.getByRole("combobox").evaluateAll(
+      (controls) => controls.map((control) => control.getBoundingClientRect().toJSON()),
+    );
+    const minimum = Math.max(44, fontSize * 2.75);
+    expect(roomBox.height).toBeGreaterThanOrEqual(minimum);
+    expect(dayBox.height).toBeGreaterThanOrEqual(minimum);
+    expect(roomBox.y).toBe(dayBox.y);
+    expect(roomBox.x + roomBox.width).toBeLessThanOrEqual(dayBox.x);
+  }
+  await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
   const tour = timeline.getByRole("button", { name: /^Photo tour/ }).first();
   await expect(tour.locator("img").first()).toBeVisible();
   await tour.locator("img").first().click();

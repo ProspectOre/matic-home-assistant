@@ -228,14 +228,14 @@ export class SheetController {
     const available = this.#host.renderRoot.querySelector<HTMLElement>(".workspace")?.clientHeight
       ?? sheet.parentElement?.clientHeight
       ?? sheet.offsetHeight;
-    const rem = parseFloat(getComputedStyle(this.#host).fontSize) || 16;
+    const rem = parseFloat(getComputedStyle(sheet.ownerDocument.documentElement).fontSize) || 16;
     const chrome = [":scope>.sheet-grip", ":scope>.sheet-tools", ":scope>.action-bar"]
       .map((selector) => sheet.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0)
       .reduce((sum, height) => sum + height, 0) + rem * 0.75;
     const full = this.#compact ? available * 0.72 : Math.min(available * 0.92, available - rem * 9);
     // Mirrors the CSS detents in shell-styles.ts (.narrow .mobile-sheet[data-detent]).
-    // The tab bar adds a control (2.75rem) and its 1px rule.
-    const half = Math.min(Math.min(available * 0.56, rem * 30) + rem * 2.75 + 1, full);
+    // The tab bar adds a control (at least 44 px) and its 1px rule.
+    const half = Math.min(Math.min(available * 0.56, rem * 30) + Math.max(44, rem * 2.75) + 1, full);
     return { peek: Math.min(chrome, half), half, full };
   }
 
