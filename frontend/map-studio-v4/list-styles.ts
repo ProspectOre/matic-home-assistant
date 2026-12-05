@@ -1,9 +1,22 @@
 import { css } from "lit";
 
-// Inset groups and the one list row. Startup renders only the Home shortcut
-// tiles (.ms-row--card, controls.ts), so the group, the row's slots and the
-// empty state ship with the lazy views that adopt them.
+// Home shortcuts and workflow lists load with their row styles.
 export const listStyles = css`
+.ms-row--card { min-block-size: var(--ms-control-lg); padding: var(--ms-space-3); border-color: var(--ms-line); }
+.ms-row__lead {
+flex: none;
+display: grid;
+place-items: center;
+inline-size: var(--ms-control-sm);
+block-size: var(--ms-control-sm);
+border-radius: var(--ms-radius-sm);
+color: var(--ms-accent);
+background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
+}
+.ms-row__body { flex: 1; min-inline-size: 0; }
+.ms-row__body strong { display: block; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.ms-row__body small { display: block; margin-block-start: 0.125rem; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font: var(--ms-t-meta); }
+.ms-row__trail { flex: none; color: var(--ms-text-quiet); }
 .ms-group { --ms-local: var(--ms-surface-card); margin: 0; padding: 0; list-style: none; border-radius: var(--ms-radius-md); background: var(--ms-local); }
 /* The separator starts where the row's text starts: the border, the padding, and the lead or checkbox with its gap. */
 .ms-group > * { --ms-row-inset: calc(var(--ms-space-4) + 1px); position: relative; }
