@@ -15,6 +15,7 @@ import { canChangeQueue } from "./queue-policy";
 import { formatDateTime, translate } from "./localize";
 import { roomKey } from "./shell-presentation";
 import { SpaceView } from "./space-view";
+import { icon, iconChevronRight } from "./icons";
 // The Rooms view; Home's other pieces render in the shell.
 import "./rooms-view";
 
@@ -175,36 +176,6 @@ export const queueControls = ({
   return html`
     <section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
-      <label class="ms-field">${t("v4_queue_room", "Room")}
-        <select class="ms-select" name="queue-room" .value=${room.roomId}
-          @change=${(event: Event) => setRoom((event.currentTarget as HTMLSelectElement).value)}
-        >${rooms.map((candidate) => html`<option value=${candidate.roomId} ?selected=${candidate.roomId === room.roomId}>${candidate.name}</option>`)}</select>
-      </label>
-      <label class="ms-field">${t("v4_queue_cleaning_mode", "Cleaning mode")}
-        <select class="ms-select" name="queue-cleaning-mode" .value=${cleaningMode}
-          @change=${(event: Event) => {
-            const value = (event.currentTarget as HTMLSelectElement).value as CleaningMode | "";
-            setQueueSettings(room.roomId, value || null, queueSetting);
-          }}>
-          <option value="">${emptySetting}</option>
-          <option value="vacuum">${t("v4_mode_vacuum", "Vacuum")}</option>
-          <option value="mop">${t("v4_mode_mop", "Mop")}</option>
-          <option value="vacuum_and_mop">${t("v4_mode_vacuum_mop", "Vacuum and mop")}</option>
-        </select>
-      </label>
-      <label class="ms-field">${t("v4_queue_coverage", "Coverage")}
-        <select class="ms-select" name="queue-coverage-setting" .value=${coverageSetting}
-          @change=${(event: Event) => {
-            const value = (event.currentTarget as HTMLSelectElement).value as CoverageSetting | "";
-            setQueueSettings(room.roomId, queueMode, value || null);
-          }}>
-          <option value="">${emptySetting}</option>
-          <option value="quick">${t("v4_coverage_quick", "Quick")}</option>
-          <option value="standard">${t("v4_coverage_standard", "Standard")}</option>
-          <option value="heavy_duty">${t("v4_coverage_heavy_duty", "Heavy Duty")}</option>
-        </select>
-      </label>
-      <p class="ms-meta">${t("v4_queue_room_scope", "All mapped rooms are listed. Skip and Clean next work only for rooms in the robot's current queue.")}</p>
       ${queue && queue.rooms.length > 0 ? html`
         <p class="ms-meta">${queue.source === "robot"
           ? t("v4_queue_source_robot", "Robot queue")
@@ -213,19 +184,57 @@ export const queueControls = ({
             : t("v4_queue_source_current", "Current room only")}${queue.observedAt === null
           ? ""
           : ` · ${t("v4_queue_updated", "Updated {time}", { time: formatDateTime(new Date(queue.observedAt * 1000).toISOString(), dates) })}`}</p>
-        <ol class="ms-group" aria-label=${t("v4_queue_list", "Current room queue")}>
-          ${queue.rooms.map((queued) => html`<li class="ms-row" data-queue-source=${queue.source}>
-            <span class="ms-row__body">${queued.name}</span>
-            <span class="ms-meta">${queued.position === "current"
+        <ol class="ms-group ms-surface" role="list" aria-label=${t("v4_queue_list", "Current room queue")}>
+          ${queue.rooms.map((queued, index) => html`<li class="ms-row" data-queue-source=${queue.source}>
+            <span class="ms-row__lead ms-num" aria-hidden="true">${index + 1}</span>
+            <span class="ms-row__body"><strong><bdi>${queued.name}</bdi></strong><small>${queued.position === "current"
               ? t("v4_queue_current", "Cleaning now")
               : t("v4_queue_waiting", "Waiting")}${queued.cleaningMode
               ? ` · ${modeLabel(queued.cleaningMode)}` : ""}${queued.coverageSetting
-              ? ` · ${settingLabel(queued.coverageSetting)}` : ""}</span>
+              ? ` · ${settingLabel(queued.coverageSetting)}` : ""}</small></span>
+            ${rooms.some((candidate) => candidate.roomId === queued.roomId) ? html`<button class="ms-btn ms-btn--icon" type="button"
+              aria-label=${t("v4_queue_actions", "Change {room}", { room: queued.name })}
+              @click=${(event: Event) => {
+                if (room.roomId !== queued.roomId) setRoom(queued.roomId);
+                (event.currentTarget as HTMLElement).closest("section")?.querySelector<HTMLSelectElement>('select[name="queue-room"]')?.focus();
+              }}>${icon(iconChevronRight, { directional: true })}</button>` : nothing}
           </li>`)}
         </ol>
       ` : queue?.source === "unavailable"
         ? html`<p class="ms-meta" role="status">${t("v4_queue_unavailable", "The current room queue isn't available yet.")}</p>`
         : nothing}
+      <label class="ms-field">${t("v4_queue_room", "Room")}
+        <select class="ms-select" name="queue-room" .value=${room.roomId}
+          @change=${(event: Event) => setRoom((event.currentTarget as HTMLSelectElement).value)}
+        >${rooms.map((candidate) => html`<option value=${candidate.roomId} ?selected=${candidate.roomId === room.roomId}>${candidate.name}</option>`)}</select>
+      </label>
+      <div class="ms-split">
+        <label class="ms-field">${t("v4_queue_cleaning_mode", "Cleaning mode")}
+          <select class="ms-select" name="queue-cleaning-mode" .value=${cleaningMode}
+            @change=${(event: Event) => {
+              const value = (event.currentTarget as HTMLSelectElement).value as CleaningMode | "";
+              setQueueSettings(room.roomId, value || null, queueSetting);
+            }}>
+            <option value="">${emptySetting}</option>
+            <option value="vacuum">${t("v4_mode_vacuum", "Vacuum")}</option>
+            <option value="mop">${t("v4_mode_mop", "Mop")}</option>
+            <option value="vacuum_and_mop">${t("v4_mode_vacuum_mop", "Vacuum and mop")}</option>
+          </select>
+        </label>
+        <label class="ms-field">${t("v4_queue_coverage", "Coverage")}
+          <select class="ms-select" name="queue-coverage-setting" .value=${coverageSetting}
+            @change=${(event: Event) => {
+              const value = (event.currentTarget as HTMLSelectElement).value as CoverageSetting | "";
+              setQueueSettings(room.roomId, queueMode, value || null);
+            }}>
+            <option value="">${emptySetting}</option>
+            <option value="quick">${t("v4_coverage_quick", "Quick")}</option>
+            <option value="standard">${t("v4_coverage_standard", "Standard")}</option>
+            <option value="heavy_duty">${t("v4_coverage_heavy_duty", "Heavy Duty")}</option>
+          </select>
+        </label>
+      </div>
+      <p class="ms-meta">${t("v4_queue_room_scope", "All mapped rooms are listed. Skip and Clean next work only for rooms in the robot's current queue.")}</p>
       <div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: room.name })}>
         ${button("skip_room", t("v4_queue_skip", "Skip"))}
         ${button("clean_room_next", t("v4_queue_next", "Clean next"))}

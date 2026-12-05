@@ -44,15 +44,24 @@ class MaticRunHistoryV4 extends LitElement {
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .feed { display: grid; gap: var(--ms-space-4); }
-.filters { display: flex; flex-wrap: wrap; gap: var(--ms-space-1); }
-.filters .ms-btn { min-block-size: 2.75rem; }
-.room-filter { display: grid; gap: var(--ms-space-1); }
-.date-filter { display: grid; gap: var(--ms-space-1); }
+.filters { flex-wrap: wrap; }
+.filters > .ms-btn { flex: 1 1 auto; white-space: normal; }
+.scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--ms-space-2); }
+.filters > [aria-pressed="true"] { --ms-local: var(--ms-surface-card); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
+.scope-filters label { display: grid; gap: var(--ms-space-1); min-inline-size: 0; }
 .day { display: grid; gap: var(--ms-space-2); }
-.day h3 { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-.entry { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); min-inline-size: 0; }
-.entry > button { min-inline-size: 0; text-align: start; }
+.day h3 { margin: 0; }
+.entries { border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
+.entry { min-inline-size: 0; }
+.entry + .entry { border-block-start: 1px solid var(--ms-line); }
+.entry > .ms-row { --ms-local: var(--ms-surface-card); min-inline-size: 0; flex-wrap: wrap; overflow-wrap: anywhere; border-radius: 0; }
+.entry:first-child > .ms-row { border-start-start-radius: var(--ms-radius-md); border-start-end-radius: var(--ms-radius-md); }
+.entry:last-child > .ms-row { border-end-start-radius: var(--ms-radius-md); border-end-end-radius: var(--ms-radius-md); }
+.entry > .stack { padding: var(--ms-space-3); }
+@media (forced-colors: active) { .filters > [aria-pressed="true"] { color: HighlightText; background: Highlight; } }
+.entry .ms-row__body { flex: 1 1 8rem; }
 .thumbs { display: flex; gap: var(--ms-space-1); overflow: hidden; }
+.thumbs:empty { display: none; }
 .thumbs img { inline-size: 3rem; block-size: 2.25rem; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .more { min-block-size: 2.75rem; }
 .run-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: var(--ms-space-2); }
@@ -360,33 +369,35 @@ class MaticRunHistoryV4 extends LitElement {
     const grouped = groupActivityDays(filtered);
     return html`
       <section class="feed" aria-label=${this.#t("v4_activity_timeline", "Activity timeline")}>
-        <div class="filters" role="group" aria-label=${this.#t("v4_activity_filter_kind", "Filter by type")}>
+        <div class="filters ms-cluster ms-segmented" role="group" aria-label=${this.#t("v4_activity_filter_kind", "Filter by type")}>
           ${([
             ["all", this.#t("v4_activity_all", "All")],
             ["cleans", this.#t("v4_activity_cleans", "Cleans")],
             ["photos", this.#t("v4_activity_photos", "Photos")],
             ["maps", this.#t("v4_activity_maps", "Maps")],
           ] as const).map(([kind, label]) => {
-            return html`<button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(this._kind === kind)}
+            return html`<button class="ms-btn" type="button" aria-pressed=${String(this._kind === kind)}
               data-launcher=${kind}
               @click=${() => { this._kind = kind; this._shown = 50; }}>${label}</button>`;
           })}
         </div>
-        ${rooms.length ? html`<label class="room-filter">${this.#t("v4_activity_filter_room", "Room")}
-          <select class="ms-input" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
-            <option value="">${this.#t("v4_activity_all_rooms", "All rooms")}</option>
-            ${rooms.map((room) => html`<option dir="auto" value=${room} ?selected=${this._room?.toLocaleLowerCase() === room.toLocaleLowerCase()}>${room}</option>`)}
-          </select>
-        </label>` : nothing}
-        ${days.length ? html`<label class="date-filter">${this.#t("v4_activity_filter_day", "Day")}
-          <select class="ms-input" .value=${this._day ?? ""} @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
-            <option value="">${this.#t("v4_activity_all_days", "All days")}</option>
-            ${days.map(([key, heading]) => html`<option value=${key}>${heading}</option>`)}
-          </select>
-        </label>` : nothing}
+        ${rooms.length || days.length ? html`<div class="scope-filters">
+          ${rooms.length ? html`<label class="room-filter ms-meta">${this.#t("v4_activity_filter_room", "Room")}
+            <select class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
+              <option value="">${this.#t("v4_activity_all_rooms", "All rooms")}</option>
+              ${rooms.map((room) => html`<option dir="auto" value=${room} ?selected=${this._room?.toLocaleLowerCase() === room.toLocaleLowerCase()}>${room}</option>`)}
+            </select>
+          </label>` : nothing}
+          ${days.length ? html`<label class="date-filter ms-meta">${this.#t("v4_activity_filter_day", "Day")}
+            <select class="ms-select" .value=${this._day ?? ""} @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
+              <option value="">${this.#t("v4_activity_all_days", "All days")}</option>
+              ${days.map(([key, heading]) => html`<option value=${key}>${heading}</option>`)}
+            </select>
+          </label>` : nothing}
+        </div>` : nothing}
         ${grouped.length ? grouped.map((day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
-          <h3 id=${`activity-${day.id}`}>${day.heading}</h3>
-          ${repeat(day.items, (entry) => entry.id, (entry) => {
+          <h3 class="ms-meta" id=${`activity-${day.id}`}>${day.heading}</h3>
+          <div class="entries">${repeat(day.items, (entry) => entry.id, (entry) => {
             if (entry.kind === "cleans") {
               const run = entry.run;
               const open = this._open === run.id;
@@ -403,10 +414,10 @@ class MaticRunHistoryV4 extends LitElement {
                 <button class="ms-row" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>
                   <span class="ms-row__body"><strong>${this.#t("v4_activity_photo_tour", "Photo tour")}</strong>
                     <small>${entry.album.photos.length} · ${entry.occurredAt ? formatDateTime(entry.occurredAt, this.dates) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
+                  ${photos.length ? html`<span class="thumbs" aria-hidden="true">${photos.map((photo) => this._previews[photo.id]
+                    ? html`<img src=${this._previews[photo.id]} alt="" loading="lazy">`
+                    : nothing)}</span>` : nothing}
                 </button>
-                ${photos.length ? html`<div class="thumbs">${photos.map((photo) => this._previews[photo.id]
-                  ? html`<img src=${this._previews[photo.id]} alt=${photo.area ?? this.#t("v4_photo_alt", "Photo")} loading="lazy">`
-                  : nothing)}</div>` : nothing}
               </article>`;
             }
             return html`<article class="entry">
@@ -415,7 +426,7 @@ class MaticRunHistoryV4 extends LitElement {
                   <small><bdi>${entry.floor.label}</bdi> · ${formatDateTime(entry.snapshot.createdAt, this.dates)}</small></span>
               </button>
             </article>`;
-          })}
+          })}</div>
         </section>`) : this._kind === "photos" && this._galleryStatus === "ready" && !this._gallery?.albums.length
           ? html`<div><p>${this.#t("v4_activity_photos_empty", "No photos are saved yet.")}</p>
             <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button></div>`
