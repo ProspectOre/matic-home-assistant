@@ -55,9 +55,9 @@ export const tokens = css`
 --ms-radius-md: 0.75rem;
 --ms-radius-lg: 1rem;
 --ms-radius-pill: 999rem;
---ms-control: 2.75rem;
+--ms-control: max(44px, 2.75rem);
 --ms-control-sm: 2.25rem;
---ms-control-lg: 3.25rem;
+--ms-control-lg: max(var(--ms-control), 3.25rem);
 --ms-icon: 1.25rem;
 --ms-font: var(--ha-font-family-body, Roboto, system-ui, sans-serif);
 --ms-w-regular: 400;
