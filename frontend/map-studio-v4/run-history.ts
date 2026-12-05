@@ -48,9 +48,9 @@ class MaticRunHistoryV4 extends LitElement {
 .filters > .ms-btn { flex: 1 1 auto; white-space: normal; }
 .scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--ms-space-2); }
 .filters > [aria-pressed="true"] { --ms-local: var(--ms-surface-card); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
-.scope-filters label { display: grid; gap: var(--ms-space-1); min-inline-size: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.scope-filters label { display: grid; gap: var(--ms-space-1); min-inline-size: 0; }
 .day { display: grid; gap: var(--ms-space-2); }
-.day h3 { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.day h3 { margin: 0; }
 .entries { border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .entry { min-inline-size: 0; }
 .entry + .entry { border-block-start: 1px solid var(--ms-line); }
@@ -382,13 +382,13 @@ class MaticRunHistoryV4 extends LitElement {
           })}
         </div>
         ${rooms.length || days.length ? html`<div class="scope-filters">
-          ${rooms.length ? html`<label class="room-filter">${this.#t("v4_activity_filter_room", "Room")}
+          ${rooms.length ? html`<label class="room-filter ms-meta">${this.#t("v4_activity_filter_room", "Room")}
             <select class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="">${this.#t("v4_activity_all_rooms", "All rooms")}</option>
               ${rooms.map((room) => html`<option dir="auto" value=${room} ?selected=${this._room?.toLocaleLowerCase() === room.toLocaleLowerCase()}>${room}</option>`)}
             </select>
           </label>` : nothing}
-          ${days.length ? html`<label class="date-filter">${this.#t("v4_activity_filter_day", "Day")}
+          ${days.length ? html`<label class="date-filter ms-meta">${this.#t("v4_activity_filter_day", "Day")}
             <select class="ms-select" .value=${this._day ?? ""} @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="">${this.#t("v4_activity_all_days", "All days")}</option>
               ${days.map(([key, heading]) => html`<option value=${key}>${heading}</option>`)}
@@ -396,7 +396,7 @@ class MaticRunHistoryV4 extends LitElement {
           </label>` : nothing}
         </div>` : nothing}
         ${grouped.length ? grouped.map((day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
-          <h3 id=${`activity-${day.id}`}>${day.heading}</h3>
+          <h3 class="ms-meta" id=${`activity-${day.id}`}>${day.heading}</h3>
           <div class="entries">${repeat(day.items, (entry) => entry.id, (entry) => {
             if (entry.kind === "cleans") {
               const run = entry.run;
