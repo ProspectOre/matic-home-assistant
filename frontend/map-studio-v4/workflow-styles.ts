@@ -21,7 +21,6 @@ export const shellWorkflowStyles = css`
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
-    .clean-bar small { display: block; font: var(--ms-t-meta); }
     .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; margin-block: 0 var(--ms-space-1); }
     .quick-actions.home-shortcuts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     .home-shortcuts .shortcut { --ms-local: var(--ms-surface-card); display: grid; grid-template-rows: 1fr auto; gap: var(--ms-space-2); align-items: stretch; min-inline-size: 0; padding: var(--ms-space-2); }
@@ -33,10 +32,6 @@ export const shellWorkflowStyles = css`
     .shortcut > .ms-btn { border-color: transparent; border-radius: var(--ms-radius-pill); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
     .shortcut-order { display: flex; justify-content: space-between; }
     .pins-error { grid-column: 1 / -1; }
-    .home-history { margin-block-start: var(--ms-space-4); }
-    .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
-    .home-history > .ms-row + .ms-row { border-block-start-color: var(--ms-line); border-start-start-radius: 0; border-start-end-radius: 0; }
-    .home-history .ms-icon { color: var(--ms-text-quiet); }
     .quick-actions .card-title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; }
     .quick-actions .card-name { min-inline-size: 0; overflow-wrap: anywhere; }
     .quick-actions .card-title .ms-chip { flex: none; }

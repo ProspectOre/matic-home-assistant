@@ -4,6 +4,7 @@ import { liveMapFailed } from "./home-map-status";
 import { homeState } from "./shell-presentation";
 import { canStartMotion } from "./state";
 import { lastCleanLine, lastFinishedRun, repeatableRun, roomsSummary } from "./last-clean";
+import { rowContentStyles } from "./list-styles";
 import { homeRetry } from "./home-retry";
 import { icon, iconChevronRight, iconHistory } from "./icons";
 import { formatDateTime, formatRelativeDate } from "./localize";
@@ -38,6 +39,14 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       : waiting(state.resources.areas.status) && !state.resources.areas.value?.areas.some((area) => area.id === pin.id)));
   const schedule = state.nextSchedule;
   return html`
+    <style>
+      ${rowContentStyles.cssText}
+      .clean-bar small { display: block; font: var(--ms-t-meta); }
+      .home-history { margin-block-start: var(--ms-space-4); }
+      .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
+      .home-history > .ms-row + .ms-row { border-block-start-color: var(--ms-line); border-start-start-radius: 0; border-start-end-radius: 0; }
+      .home-history .ms-icon { color: var(--ms-text-quiet); }
+    </style>
     ${failed || kind === "map-unavailable" || kind === "map-limited"
       ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
