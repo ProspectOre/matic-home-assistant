@@ -41,6 +41,20 @@ test("Home spaces the last clean text and gives a single shortcut the whole row"
   expect(widths[0].width - widths[1].width).toBeLessThanOrEqual(2);
 });
 
+test("Home keeps three actions on one line and two shortcuts side by side on a phone @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "home-shortcuts", narrow: true });
+  const actions = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
+  await expect(actions).toHaveCount(3);
+  const row = await actions.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
+  expect(new Set(row).size).toBe(1);
+  const tiles = gallery.getByRole("group", { name: "Shortcuts" }).locator("article");
+  await expect(tiles.nth(1)).toBeVisible();
+  const first = await tiles.first().boundingBox();
+  const second = await tiles.nth(1).boundingBox();
+  expect(second.y).toBe(first.y);
+  expect(second.x).toBeGreaterThan(first.x + first.width);
+});
+
 for (const [scenario, width, height] of [["area-review-new", 1024, 768], ["area-review-saved", 1440, 900]]) {
   test(`${scenario} leaves space between a room label and the map edge`, async ({ page }) => {
     await page.addInitScript(() => {

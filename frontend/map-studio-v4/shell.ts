@@ -1360,6 +1360,7 @@ export class MaticMapShellV4 extends LitElement {
               @click=${this.#toggleNavigation}
             >${icon(iconMenu)}</button>
             <h1 class="title">${this.#t("map_studio_title", "Matic Map")}</h1>
+            <span class="spacer"></span>
             ${robot === null ? nothing : html`<button
               class="robot-name ms-btn"
               type="button"
@@ -1368,7 +1369,6 @@ export class MaticMapShellV4 extends LitElement {
               @click=${this.#openRobot}
             ><small>${this.#t("v4_settings", "Settings")}</small> <bdi>${robot}</bdi></button>`}
 
-            <span class="spacer"></span>
             ${canToggleWorkspace ? html`
               <button
                 class="workspace-toggle ms-btn ms-btn--icon"

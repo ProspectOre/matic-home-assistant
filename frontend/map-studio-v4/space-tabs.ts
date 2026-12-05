@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { icon, iconHistory, iconPlan, iconRobot } from "./icons";
+import { icon, iconHistory, iconPlan, iconHome } from "./icons";
 import type { Space } from "./spaces";
 
 type Translate = (key: string, fallback: string) => string;
@@ -14,7 +14,7 @@ type Translate = (key: string, fallback: string) => string;
  */
 export const spaceTabs = (current: Space, narrow: boolean, t: Translate, open: (space: Space, launcher: EventTarget | null) => void): TemplateResult => {
   const spaces: readonly (readonly [Space, string, string])[] = [
-    ["home", t("v4_space_home", "Home"), iconRobot],
+    ["home", t("v4_space_home", "Home"), iconHome],
     ["plans", t("v4_space_plans", "Plans"), iconPlan],
     ["activity", t("v4_space_activity", "Activity"), iconHistory],
   ];

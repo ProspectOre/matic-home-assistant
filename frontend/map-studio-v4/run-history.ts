@@ -2,6 +2,7 @@ import type { Translate } from "./plan-copy";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { controls } from "./controls";
+import { rowContentStyles } from "./list-styles";
 import { base, tokens } from "./tokens";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { formatDateTime, formatDuration, formatList, translate } from "./localize";
@@ -40,7 +41,7 @@ class MaticRunHistoryV4 extends LitElement {
     _previews: { state: true },
   };
 
-  static override styles = [tokens, base, controls, css`
+  static override styles = [tokens, base, controls, rowContentStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .feed { display: grid; gap: var(--ms-space-4); }

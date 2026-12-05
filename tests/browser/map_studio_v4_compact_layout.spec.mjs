@@ -273,7 +273,7 @@ test.describe("compact inspector (MS-RESP-04)", () => {
     test(`inspector widths keep their pixel contract at a ${rootFont}px root font`, async ({ page }) => {
       for (const [viewport, expectedWidth] of [
         [{ width: 768, height: 600 }, 320],
-        [{ width: 1024, height: 768 }, 360],
+        [{ width: 1024, height: 768 }, 380],
       ]) {
         const gallery = await stage(page, "rooms", viewport);
         await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}px`; }, rootFont);
@@ -294,7 +294,7 @@ test.describe("compact inspector (MS-RESP-04)", () => {
     const width = await gallery.locator("#map-workspace").evaluate((panel) => panel.getBoundingClientRect().width);
     expect(Math.round(width)).toBe(320);
     gallery = await stage(page, "rooms", { width: 1024, height: 768 });
-    expect(Math.round(await gallery.locator("#map-workspace").evaluate((panel) => panel.getBoundingClientRect().width))).toBe(360);
+    expect(Math.round(await gallery.locator("#map-workspace").evaluate((panel) => panel.getBoundingClientRect().width))).toBe(380);
     for (const viewport of [{ width: 768, height: 1024 }, { width: 600, height: 1024 }, { width: 390, height: 844 }]) {
       gallery = await stage(page, "rooms", viewport);
       await expect(gallery.locator(".mobile-sheet"), JSON.stringify(viewport)).toHaveCount(1);

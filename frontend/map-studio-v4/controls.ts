@@ -91,24 +91,9 @@ background: var(--ms-local);
 text-align: start;
 font: var(--ms-t-meta);
 }
-.ms-row--card { min-block-size: var(--ms-control-lg); padding: var(--ms-space-3); border-color: var(--ms-line); }
 .ms-section-heading { margin: var(--ms-space-5) 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .ms-section-heading:first-child { margin-block-start: 0; }
 .ms-row--menu { --ms-local: var(--ms-surface-card); border-color: transparent; border-radius: var(--ms-radius-sm); }
-.ms-row__lead {
-flex: none;
-display: grid;
-place-items: center;
-inline-size: var(--ms-control-sm);
-block-size: var(--ms-control-sm);
-border-radius: var(--ms-radius-sm);
-color: var(--ms-accent);
-background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
-}
-.ms-row__body { flex: 1; min-inline-size: 0; }
-.ms-row__body strong { display: block; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-.ms-row__body small { display: block; margin-block-start: 0.125rem; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font: var(--ms-t-meta); }
-.ms-row__trail { flex: none; color: var(--ms-text-quiet); }
 @media (hover: hover) {
 .ms-row:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 7%, var(--ms-local)); }
 }
@@ -159,7 +144,7 @@ text-overflow: ellipsis;
 /* Forced colours drop the gradient chevron, so the select draws its own arrow
    (and none is left beside it where an engine keeps the gradient). */
 .ms-select { appearance: auto; background-image: none; }
-.ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > :is([aria-checked="true"], [aria-selected="true"]), .ms-tabbar > [aria-current="page"], .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
+.ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > :is([aria-checked="true"], [aria-selected="true"]), .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
 .ms-btn:disabled, .ms-row:disabled, .ms-btn[aria-disabled="true"], .ms-row[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
 }
 `;

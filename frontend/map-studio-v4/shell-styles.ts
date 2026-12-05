@@ -16,7 +16,7 @@ export const shellStyles = [tokens, base, controls, css`
     }
 
     /* Fixed layout widths also hold when HA uses a different root font size. */
-    .root { --ms-inspector: 360px; position: relative; min-block-size: 0; block-size: 100%; }
+    .root { --ms-inspector: 380px; position: relative; min-block-size: 0; block-size: 100%; }
     /* The compact inspector, 768 to 1023 px landscape. */
     @container (max-width: 1023px) { .root { --ms-inspector: 320px; } }
 
@@ -92,7 +92,7 @@ export const shellStyles = [tokens, base, controls, css`
     .map-canvas { block-size: 100%; }
 
     .inspector {
-      --ms-local: var(--ms-surface-card);
+      --ms-local: color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text));
       display: flex;
       flex-direction: column;
       min-inline-size: 0;
@@ -107,12 +107,14 @@ export const shellStyles = [tokens, base, controls, css`
     .now-title, .now-detail { display: block; overflow-wrap: anywhere; }
     .now-title { font: var(--ms-t-head); }
     .now-bar > .ms-btn { flex: none; }
-    .inspector > .now-bar { flex: none; padding: var(--ms-space-3) var(--ms-space-4); border-block-end: 1px solid var(--ms-line); }
+    .inspector > .now-bar, .sheet-grip > .now-bar { --ms-local: var(--ms-surface-card); border-radius: var(--ms-radius-md); background: var(--ms-local); padding: var(--ms-space-2) var(--ms-space-3); }
+    .inspector > .now-bar { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
     /* The spaces: a tab list under the wide Now bar, a tab bar at the foot of the phone sheet. */
     .space-tabs { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
-    .ms-tabbar { display: flex; flex: none; border-block-start: 1px solid var(--ms-line); }
+    .ms-tabbar { --ms-local: var(--ms-surface-card); background: var(--ms-local); display: flex; flex: none; border-block-start: 1px solid var(--ms-line); }
     .ms-tabbar > .ms-btn { flex: 1 1 0; flex-direction: column; gap: 0; color: var(--ms-text-quiet); }
-    .ms-tabbar > [aria-current="page"] { --ms-local: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); color: var(--ms-text); background: var(--ms-local); }
+    .ms-tabbar .ms-icon { inline-size: 3rem; block-size: 1.5rem; padding: 2px 14px; border-radius: var(--ms-radius-pill); }
+    .ms-tabbar > [aria-current="page"] .ms-icon { color: var(--ms-text); background: color-mix(in srgb, var(--ms-accent) 16%, var(--ms-local)); }
 
     .workflow {
       display: flex;
@@ -168,11 +170,10 @@ export const shellStyles = [tokens, base, controls, css`
     .notice-toast[hidden] { display: none; }
 
     /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
-    .clean-bar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
-    .clean-bar small { display: block; font: var(--ms-t-meta); }
-    .clean-bar .ms-btn { flex: 1 1 auto; white-space: normal; }
+    .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
+    .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: space-between; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
+    @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
-    .home-schedule { inline-size: 100%; margin-block-start: var(--ms-space-3); text-align: start; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
     .problem { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
     .problem p, .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
@@ -180,8 +181,6 @@ export const shellStyles = [tokens, base, controls, css`
 
     .action-bar { display: grid; gap: var(--ms-space-2); margin-block-start: auto; padding-block-start: var(--ms-space-4); }
     .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }
-    .paired { grid-template-columns: 1fr 1fr; align-items: center; }
-    .paired .action-reason { grid-column: 1 / -1; order: 1; }
     .ms-btn--primary[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
 
     .now-pill {
@@ -269,10 +268,10 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .sheet-body { flex: 1; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
-    .narrow .title { font: var(--ms-t-body); }
+    .narrow .title { font: var(--ms-t-head); }
     .narrow .ms-select[slot="floor"] { max-inline-size: 7rem; }
-    .narrow .robot-name { flex: 0 1 auto; min-inline-size: max(var(--ms-control), 7ch); max-inline-size: 8rem; padding-inline: 0; }
-    .narrow .robot-name > bdi { min-inline-size: 0; max-inline-size: 3rem; }
+    .narrow .robot-name { flex: 0 1 auto; min-inline-size: var(--ms-control); max-inline-size: 8rem; }
+    .narrow .robot-name > bdi { min-inline-size: 0; max-inline-size: 100%; }
     .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
     .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
     .narrow .workspace.full-map .mobile-sheet { display: none; }
@@ -289,6 +288,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .sheet-scrim:focus-visible { outline: 3px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -3px; }
 
     @media (forced-colors: active) {
+      .ms-tabbar > [aria-current="page"] .ms-icon { forced-color-adjust: none; color: HighlightText; background: Highlight; }
       .now-pill, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
       .sheet-handle { background: CanvasText; }
     }
@@ -307,14 +307,13 @@ export const shellStyles = [tokens, base, controls, css`
     /* On a short, narrow phone the status takes its own row above the actions,
        which then fit on one row. */
     .compact .sheet-grip { container-type: inline-size; row-gap: 0; }
-    .compact .sheet-grip > .now-bar { flex: 1 1 10rem; }
+    .compact .sheet-grip > .now-bar { flex: 1 1 10rem; padding: 0; background: transparent; }
     @container (max-width: 30rem) {
       .compact .sheet-grip > .now-bar { flex-basis: 100%; }
     }
     /* The Now bar's status and detail share one line when they fit, so peek keeps the map. */
     .compact .now-copy { display: flex; flex-wrap: wrap; column-gap: var(--ms-space-2); align-items: baseline; }
     .compact .now-title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-    .compact .action-summary { display: none; }
     /* Draw at peek: the grip row and one 44 px tool row. */
     .compact .sheet-tools { padding-block: var(--ms-space-1) 0; }
   `];
