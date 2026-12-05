@@ -86,3 +86,22 @@ test("Activity groups days with Arabic digits and a non-Gregorian calendar", asy
   }).format(Date.parse("2026-10-29T16:05:00Z")));
   await expect(timeline.locator(".day").filter({ hasText: expectedDay })).toHaveCount(1);
 });
+
+test("Activity keeps both filters within thumb reach and previews inside their row @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
+  const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+  const room = timeline.getByRole("combobox", { name: "Room", exact: true });
+  const day = timeline.getByRole("combobox", { name: "Day", exact: true });
+  await expect(room).toBeVisible();
+  await expect(day).toBeVisible();
+  const roomBox = await room.boundingBox();
+  const dayBox = await day.boundingBox();
+  expect(roomBox.height).toBeGreaterThanOrEqual(44);
+  expect(dayBox.height).toBeGreaterThanOrEqual(44);
+  expect(roomBox.y).toBe(dayBox.y);
+  expect(roomBox.x + roomBox.width).toBeLessThanOrEqual(dayBox.x);
+  const tour = timeline.getByRole("button", { name: /^Photo tour/ }).first();
+  await expect(tour.locator("img").first()).toBeVisible();
+  await tour.locator("img").first().click();
+  await expect(gallery.getByRole("heading", { name: "Photos", exact: true })).toBeVisible();
+});
