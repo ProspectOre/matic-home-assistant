@@ -1227,15 +1227,16 @@ export class MaticMapShellV4 extends LitElement {
     >${icon(iconBack, { directional: true })}<span class="ms-btn__label"><bdi>${name}</bdi></span></button>`;
   }
 
-  #panelTop(state: WorkspaceState) {
+  #panelTop(state: WorkspaceState, drawHint?: string) {
     const plan = state.workflow === "plan";
     const title = this.#workflowCopy(state).title;
     return html`
       <div class="panel-top">
         <div class="panel-heading">
-          ${this.#back(state)}
+          ${drawHint !== undefined && this.#sheet.detent === "peek" ? nothing : this.#back(state)}
           <h2 id="workspace-title" class=${state.workflow === "none" ? "ms-sr-only" : nothing} tabindex="-1">${(plan && this.#plans.value?.planTitle(state, title, this.#t)) || (state.workflow === "areaReview" && state.areaDraft.id !== null ? html`<bdi>${title}</bdi>` : title)}</h2>
           ${plan ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
+          ${drawHint ? html`<p class="draw-hint sheet-hint">${drawHint}</p>` : nothing}
         </div>
         ${state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
@@ -1457,8 +1458,8 @@ export class MaticMapShellV4 extends LitElement {
                 </div>
                 ${showDrawTools ? html`
                   <div class="sheet-tools">
+                    ${this.#panelTop(state, sheetHint || "")}
                     ${chunkStatus(this.#tools("draw"), this.localize, this.#retry, this.#workflowStatusCopy("draw"))}
-                    ${sheetHint ? html`<p class="draw-hint sheet-hint">${sheetHint}</p>` : nothing}
                     ${precisionOpen ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
                     ${drawReady ? this.#drawTools.value?.renderDrawTools(state, { intent: this.#intent, openBrush: () => this.#intent({ type: "set-precision-open", value: !this.state.precisionOpen }), t: this.#t }, "grid") : nothing}
                   </div>
@@ -1471,7 +1472,7 @@ export class MaticMapShellV4 extends LitElement {
                   @pointerup=${this.#sheet.bodyUp}
                   @pointercancel=${this.#sheet.bodyUp}
                 >
-                  ${this.#panelTop(state)}
+                  ${showDrawTools ? nothing : this.#panelTop(state)}
                   <div class="sheet-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
                 </div>
                 ${compact ? nothing : this.#actionBar(state, primary, secondary, tertiary)}

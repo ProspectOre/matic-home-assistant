@@ -393,3 +393,29 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
       .every((duration) => duration === "0s"))).toBe(true);
   });
 });
+
+test("the draw sheet keeps its task and controls visible at tablet width @mobile", async ({ page }) => {
+  const sheet = await loadNarrowGallery(page, "draw", { portraitHeight: 1200, fillStage: true });
+  await page.setViewportSize({ width: 800, height: 1200 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = "14px"; });
+
+  const title = sheet.getByRole("heading", { name: "Draw an area", exact: true });
+  const tools = sheet.getByRole("toolbar", { name: "Draw area tools" });
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
+  await expect(title).toBeVisible();
+  await expect(tools).toBeVisible();
+  const hint = sheet.locator(".sheet-hint");
+  await expect(hint).toBeVisible();
+  const headingHeight = await title.boundingBox();
+  const hintHeight = await hint.boundingBox();
+  expect(Math.abs(headingHeight.y + headingHeight.height / 2 - hintHeight.y - hintHeight.height / 2)).toBeLessThan(2);
+  const buttons = await tools.getByRole("button").evaluateAll((controls) =>
+    controls.map((control) => control.getBoundingClientRect().toJSON()));
+  expect(buttons.length).toBeGreaterThan(0);
+  expect(buttons.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true);
+
+  await sheet.getByRole("button", { name: "Expand panel" }).tap();
+  await expect(title).toHaveCount(1);
+  await expect(title).toBeVisible();
+  await expect(tools).toBeVisible();
+});
