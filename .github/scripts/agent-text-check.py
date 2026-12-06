@@ -58,8 +58,9 @@ KNOWN_EXT = re.compile(r"\.(md|mdc|py|mjs|js|ts|tsx|sh|json|yml|yaml|toml|swift|
                        r"sql|html|css|xml)$")
 TOOLS = r"(?:claude|codex|chatgpt|copilot|gemini|cursor)"
 ATTRIBUTION = [
-    # A trailer naming a tool (optionally with a model name), not a person who shares a first name.
-    re.compile(r"^co-authored-by:[ \t]*(?:claude(?:[ \t]+(?:code|opus|sonnet|haiku|fable|ai)\b[^<\n]*)?|anthropic\w*|"
+    # A trailer naming a tool, not a person who shares a first name: a bare "Claude" is a person's
+    # name unless its address is a tool's (the next pattern), so Claude needs a product or model word.
+    re.compile(r"^co-authored-by:[ \t]*(?:claude[ \t]+(?:code|opus|sonnet|haiku|fable|ai)\b[^<\n]*|anthropic\w*|"
                r"openai\w*|codex\w*|copilot\w*|chatgpt|gpt-[\w.-]+|gemini[\w .-]*|cursor(?:[ \t]*agent)?)[ \t]*<",
                re.I | re.M),
     # A trailer whose address is a tool's, whatever name it carries.
