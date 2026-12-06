@@ -144,8 +144,8 @@ export class EffectController {
   selectHistory(snapshotId: string | null): Promise<void> { return this.#spatialResources.selectHistory(snapshotId); }
 
   async loadRunThumbnail(id: string): Promise<void> { await (await this.#runResources())?.loadRunThumbnail(id); }
-  async showTrail(trail: string | null, snapshotId?: string): Promise<void> {
-    await (await this.#runResources())?.showTrail(trail, snapshotId);
+  showTrail(trail: string | null, snapshotId?: string): Promise<void> {
+    return this.#runResources().then((runs) => runs?.showTrail(trail, snapshotId));
   }
   async loadHomePins(): Promise<void> {
     this.#pinImportFailureScope = null;
@@ -232,7 +232,7 @@ export class EffectController {
       movePose: (pose) => {
         if (!pose) return this.#poseMotion()?.clear();
         this.#poseMotion()?.push(pose);
-        if (this.#runs || this.#store.value.trail?.id === "live") {
+        if (this.#store.value.trail?.id === "live") {
           void this.#runResources().then((runs) => runs?.receivePose(pose));
         }
       },
@@ -461,7 +461,7 @@ export class EffectController {
       this.#runs ??= new RunHistoryResources(this.#store, this.#backend, this.#requests, {
         disposed: () => this.#disposed,
         pageActive: () => this.#pageLifecycle.active,
-        selectTrailMap: (id) => this.#spatialResources.selectHistory(id, "runs"),
+        selectTrailMap: (id) => this.#spatialResources.selectHistory(id, true),
       });
       return this.#runs;
     }).catch(() => null);

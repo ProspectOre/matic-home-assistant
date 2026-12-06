@@ -194,11 +194,11 @@ export class SpatialResources {
     await (await this.#spatialHistory())?.selectFloor(floorId, before);
   }
 
-  async selectHistory(snapshotId: string | null, workflow?: "runs"): Promise<void> {
+  async selectHistory(snapshotId: string | null, keepActivity?: boolean): Promise<void> {
     const before = this.#store.value;
     if (!historySelectionAllowed(before, snapshotId)) return;
     this.#callbacks.invalidateUnsentWrites();
-    await (await this.#spatialHistory())?.selectHistory(snapshotId, before, workflow);
+    await (await this.#spatialHistory())?.selectHistory(snapshotId, before, keepActivity);
   }
 
   async resumeHistory(suspended: WorkspaceState): Promise<void> {

@@ -83,7 +83,7 @@ export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): Work
   const shown: WorkspaceState = next.workflow !== "runs" && next.selection.runId
     ? { ...next, selection: { ...next.selection, runId: null } } : next;
   const viewingSaved = shown.workflow === "history"
-    || (shown.workflow === "runs" && before.workflow === "runs" && shown.dataMode === "history");
+    || (shown.workflow === "runs" && before.workflow === "runs");
   const live: WorkspaceState = !viewingSaved && (shown.dataMode === "history" || shown.comparisonActive)
     ? { ...shown, dataMode: "live", comparisonActive: false, coherence: "verifying",
       selection: { ...shown.selection, floorId: "current", historyId: null } }

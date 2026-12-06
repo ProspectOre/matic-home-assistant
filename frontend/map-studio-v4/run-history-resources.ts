@@ -253,6 +253,7 @@ export class RunHistoryResources {
     const now = this.#store.value;
     if (!current() || this.#callbacks.disposed() || liveTrailReadKey(now) !== key
       || now.trail?.id !== "live" || now.trail.mapSessionKey !== frame || !this.#runs) return;
+    this.#runs.seedLiveTrailRun(this.#store, pending.before);
     const first = pending.before.resources.pose.value;
     if (first?.mapSessionKey === frame) this.#runs.extendLiveTrail(this.#store, first, pending.before);
     for (const { pose, runContext } of pending.poses) {

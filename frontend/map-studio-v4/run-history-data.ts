@@ -286,6 +286,11 @@ const trailSeen = new WeakMap<RunTrail, number | null>();
 
 export type LiveTrailRunContext = Pick<WorkspaceState, "activity" | "lastRun">;
 
+/** A fresh server path already includes the run's history up to the read. */
+export const seedLiveTrailRun = (store: WorkspaceStore, state: LiveTrailRunContext): void => {
+  trailRuns.set(store, liveTrailRun(state));
+};
+
 /** The run boundary for a pose, including poses replayed after a trail read. */
 export const liveTrailRun = (state: LiveTrailRunContext): string | null =>
   state.lastRun?.outcome === "running" ? `run:${state.lastRun.runId}`

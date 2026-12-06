@@ -17,14 +17,11 @@ export const roomColours = (state: WorkspaceState | null): boolean =>
   !!state && topView(state) === "top" && state.appearance === "rooms";
 
 export const trailFrameKey = (state: WorkspaceState): string | null => {
-  const scene = state.resources.scene.value;
   if (state.dataMode === "history") {
+    const scene = state.resources.scene.value;
     return scene?.historyRecordId === state.selection.historyId ? scene?.trailMapSessionKey ?? null : null;
   }
-  const entry = state.resources.entry;
-  return state.dataMode === "live" && scene?.source !== "history"
-    && state.map.floorCoherent && state.map.sessionVerified && entry?.mapFloorCoherent && entry.mapSessionVerified
-    ? entry.mapSessionKey : null;
+  return state.floor.readOnly ? null : state.resources.entry?.mapSessionKey ?? null;
 };
 
 /**
