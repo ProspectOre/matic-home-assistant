@@ -53,6 +53,8 @@ from pathlib import Path
 MAX_LINES = 150
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 TICK = re.compile(r"`([^`\n]+)`")
+# A reference-style link definition, `[label]: target "title"`; a footnote (`[^1]: ...`) is not one.
+LINK_DEF = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*<?([^\s>]+)>?", re.M)
 PATHISH = re.compile(r"^[A-Za-z0-9_.@-][A-Za-z0-9_./@+-]*$")
 KNOWN_EXT = re.compile(r"\.(md|mdc|py|mjs|js|ts|tsx|sh|json|yml|yaml|toml|swift|kt|kts|gradle|plist|xcstrings|txt|rb|go|"
                        r"sql|html|css|xml)$")
@@ -175,7 +177,7 @@ def strip_code_blocks(text):
 
 def candidate_paths(text):
     body = strip_code_blocks(text)
-    for target in LINK.findall(body):
+    for target in LINK.findall(body) + LINK_DEF.findall(body):
         yield target, True
     for token in TICK.findall(body):
         yield token, False
