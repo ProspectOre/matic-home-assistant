@@ -4,10 +4,6 @@
 
 Requires Python 3.14 and Node.js for frontend work.
 
-The test extra pins `pytest-homeassistant-custom-component==0.13.372`, which
-requires stable Home Assistant `2026.10.1`. The integration supports Home
-Assistant 2026.10 and later (`hacs.json`).
-
 ```sh
 python -m venv .venv
 .venv/bin/pip install -e '.[test]'
@@ -45,7 +41,6 @@ checklist, see [Review and manual merge](docs/maintenance-reviews.md).
 
 - Explain the user-visible change briefly; update relevant docs and tests.
 - Write commits and PR text plainly and specifically; avoid filler and boilerplate.
-  Tool attribution lines are fine.
 - Use synthetic fixtures. Keep credentials, identifiers, room names, maps,
   captures, backups, raw timings, and Home Assistant storage out of public files and discussion.
 - Preserve TLS validation, certificate pinning, diagnostic privacy, entity availability, and unload cleanup.

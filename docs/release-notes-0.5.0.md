@@ -141,6 +141,4 @@ some duplicate status and technical entities by default.
 
 Every change since 0.4.8 is in the
 [full commit history](https://github.com/ProspectOre/matic-home-assistant/compare/v0.4.8...v0.5.0).
-The release candidate notes, from [RC7](release-notes-0.5.0-rc7.md) to
-[RC43](release-notes-0.5.0-rc43.md), describe what each test build changed.
 Testing scope and limits are in [0.5 qualification](verification-0.5-stable.md).
