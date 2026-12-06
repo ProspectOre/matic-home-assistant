@@ -73,10 +73,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
 .shot img { display: block; inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .caption { display: block; padding: var(--ms-space-1); font: var(--ms-t-meta); overflow-wrap: anywhere; }
-.viewer { inset: 0; inline-size: 100vw; max-inline-size: none; block-size: 100dvh; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; border-radius: 0; background: rgb(0 0 0 / 0.94); color: #fff; touch-action: pan-y; }
-.viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--ms-space-2); }
+/* The backdrop fills the screen, and the dialog scrolls within the safe area. */
+.viewer { inset: var(--ms-safe-top) var(--ms-safe-right) var(--ms-safe-bottom) var(--ms-safe-left); inline-size: auto; max-inline-size: none; block-size: auto; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; border-radius: 0; box-shadow: none; background: transparent; color: #fff; overflow: auto; touch-action: pan-y; transition-property: opacity; }
+.viewer[open] { display: grid; grid-template-rows: auto minmax(var(--ms-control), 1fr) auto auto; gap: var(--ms-space-2); }
 /* Light controls on the dark viewer; the shared ones are drawn for the panel's surface. */
-.viewer .ms-btn { --ms-local: rgb(255 255 255 / 0.1); color: #fff; border-color: rgb(255 255 255 / 0.45); background: var(--ms-local); text-decoration: none; }
+.viewer .ms-btn { --ms-local: rgb(255 255 255 / 0.1); max-inline-size: 100%; color: #fff; border-color: rgb(255 255 255 / 0.45); background: var(--ms-local); text-align: center; text-decoration: none; white-space: normal; overflow-wrap: anywhere; }
 .viewer .ms-btn:hover:not([aria-disabled="true"]) { background: rgb(255 255 255 / 0.2); }
 .viewer .ms-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .viewer .ms-btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
@@ -88,9 +89,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .pair figcaption { font: var(--ms-t-meta); text-align: center; }
 .shot .ms-chip { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); }
 @starting-style { .viewer { translate: 0; } }
-.viewer::backdrop { background: rgb(0 0 0 / 0.6); }
+.viewer::backdrop { background: rgb(0 0 0 / 0.97); }
 .viewer header, .viewer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
-.viewer p { margin: 0; font: var(--ms-t-meta); }
+.viewer header .ms-btn { flex-shrink: 0; }
+.viewer footer { flex-wrap: wrap; }
+.viewer p { min-inline-size: 0; margin: 0; font: var(--ms-t-meta); overflow-wrap: anywhere; }
 .viewer .failed { display: grid; place-content: center; justify-items: center; gap: var(--ms-space-2); }
 .viewer img { inline-size: 100%; block-size: 100%; object-fit: contain; user-select: none; }
 `];
