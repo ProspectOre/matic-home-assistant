@@ -204,7 +204,9 @@ def unresolved(root, doc, target, is_link, files, skip=()):
             return False
     clean = target.rstrip("/")
     base = Path(doc).parent
-    for cand in {os.path.normpath(base / clean), os.path.normpath(clean)}:
+    # A Markdown link resolves beside its document only; a backticked path may also be repo-root relative.
+    cands = {os.path.normpath(base / clean)} | (set() if is_link else {os.path.normpath(clean)})
+    for cand in cands:
         if cand.startswith(".."):
             continue
         if cand in files or any(f.startswith(cand + "/") for f in files) or (root / cand).exists():
@@ -216,7 +218,7 @@ def unresolved(root, doc, target, is_link, files, skip=()):
         if any(f == name or f.endswith("/" + name) or ("/" + name + "/") in ("/" + f) for f in files):
             return False
     tail = "/" if target.endswith("/") else ""
-    return not any(ignored(root, p + tail) for p in {os.path.normpath(base / clean), os.path.normpath(clean)})
+    return not any(ignored(root, p + tail) for p in cands)
 
 
 RUNNERS = {"bash", "sh", "zsh", "dash", "source", ".", "python", "python3", "node", "ruby", "perl"}
