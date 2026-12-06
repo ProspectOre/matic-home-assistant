@@ -45,6 +45,7 @@ import fnmatch
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -217,6 +218,47 @@ def unresolved(root, doc, target, is_link, files, skip=()):
     return not any(ignored(root, p + tail) for p in {os.path.normpath(base / clean), os.path.normpath(clean)})
 
 
+RUNNERS = {"bash", "sh", "zsh", "dash", "source", ".", "python", "python3", "node", "ruby", "perl"}
+PREFIX_WORDS = {"exec", "command", "env", "time", "nohup", "if", "then", "else", "elif", "do", "while", "until",
+                "!", "{", "&&", "||"}
+
+
+def runs_script(name, script):
+    """True when shell text runs the file called name: as a command word, or as the script an
+    interpreter or `source`/`.` reads. A mention in a comment, a string or an argument does not count."""
+    text = re.sub(r"\\\n", " ", script)
+    for line in text.splitlines():
+        try:
+            lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|()<>")
+            lexer.whitespace_split = True
+            tokens = list(lexer)
+        except ValueError:
+            continue
+        command = []
+        for token in tokens + [";"]:
+            if token and set(token) <= set(";&|()<>"):
+                if command_runs(name, command):
+                    return True
+                command = []
+            else:
+                command.append(token)
+    return False
+
+
+def command_runs(name, words):
+    words = [w for w in words if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w)]
+    while words and words[0] in PREFIX_WORDS:
+        words = words[1:]
+    if not words:
+        return False
+    if words[0].rsplit("/", 1)[-1] == name:
+        return True
+    if words[0].rsplit("/", 1)[-1] in RUNNERS:
+        script = next((w for w in words[1:] if not w.startswith("-")), "")
+        return script.rsplit("/", 1)[-1] == name
+    return False
+
+
 def registered_hook_commands(path, errors):
     """Return every hooks.<event>[].hooks[].command string in a Claude settings file."""
     if not path.is_file():
@@ -276,8 +318,8 @@ def check(root, event_path=None):
         bodies = {h: (root / h).read_text(errors="replace") for h in hooks if (root / h).is_file()}
         for hook in hooks:
             name = Path(hook).name
-            sourced = any(name in text for other, text in bodies.items() if other != hook)
-            invoked = any(re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w.-])", command) for command in commands)
+            sourced = any(runs_script(name, text) for other, text in bodies.items() if other != hook)
+            invoked = any(runs_script(name, command) for command in commands)
             if not invoked and not sourced:
                 errors.append(f"hook: {hook} is not registered in .claude/settings.json, so it never runs")
 
