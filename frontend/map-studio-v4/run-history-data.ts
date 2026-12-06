@@ -37,8 +37,15 @@ export interface RunRecord {
   readonly areas: readonly RunItem[];
   /** A trail recorded on the map shown now; null when none matches it. */
   readonly trail: string | null;
+  readonly trails: readonly RunTrailReference[];
   /** The robot history id of this clean's map picture; the robot may have none. */
   readonly thumbnail: string | null;
+}
+
+interface RunTrailReference {
+  readonly id: string;
+  readonly mapSessionKey: string;
+  readonly startedAt: string | null;
 }
 
 export interface RunHistory {
@@ -126,6 +133,19 @@ const smartStopTarget = (
   };
 };
 
+const trailReferences = (value: unknown): RunTrailReference[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_RUNS + 1) return fail("invalid-trail-list");
+  return value.map((candidate) => {
+    const trail = record(candidate, "invalid-trail-reference");
+    return {
+      id: text(trail.id, 64, "invalid-trail-reference"),
+      mapSessionKey: text(trail.map_session_key, 128, "invalid-trail-reference"),
+      startedAt: time(trail.started_at),
+    };
+  });
+};
+
 export const parseRunHistory = (value: unknown): RunHistory => {
   const payload: Unchecked<wire.RunHistory> = record(value, "invalid-runs");
   if (!Array.isArray(payload.runs) || payload.runs.length > MAX_RUNS) return fail("invalid-runs");
@@ -147,6 +167,7 @@ export const parseRunHistory = (value: unknown): RunHistory => {
         rooms: items(run.rooms),
         areas: items(run.areas),
         trail: optionalText(run.trail, 64, "invalid-run"),
+        trails: trailReferences(run.trails),
         thumbnail: optionalText(run.thumbnail, 64, "invalid-run"),
       } satisfies RunRecord;
     }),
@@ -238,16 +259,21 @@ export const readRuns = async (
     else show(resource("ready", parseRunHistory(value)));
   } catch (error) {
     if (signal.aborted) return;
-    const failure = error as { readonly code?: unknown; readonly status?: unknown };
+    const failure = error as { readonly code?: unknown };
     if (!trail) {
       show(resource("error", store.value.resources.runs.value,
         typeof failure.code === "string" ? failure.code : "runs-unavailable"));
       return;
     }
-    const key = store.value.resources.entry?.mapSessionKey;
-    store.dispatch({ type: "result", ...(trail === "live" && key && failure.status === 404
-      ? { trail: { id: trail, mapSessionKey: key, segments: [[]] } }
-      : { trail: null, notice: unavailable }) });
+    const state = store.value;
+    const key = state.resources.entry?.mapSessionKey;
+    if (trail === "live" && key) {
+      if (state.trail?.id !== "live" || state.trail.mapSessionKey !== key) {
+        store.dispatch({ type: "result", trail: { id: trail, mapSessionKey: key, segments: [[]] } });
+      }
+      return;
+    }
+    store.dispatch({ type: "result", trail: null, notice: unavailable });
   }
 };
 
@@ -258,6 +284,13 @@ const trailRuns = new WeakMap<WorkspaceStore, string | null>();
 // read from the server starts from its last point's time, as the server does.
 const trailSeen = new WeakMap<RunTrail, number | null>();
 
+export type LiveTrailRunContext = Pick<WorkspaceState, "activity" | "lastRun">;
+
+/** The run boundary for a pose, including poses replayed after a trail read. */
+export const liveTrailRun = (state: LiveTrailRunContext): string | null =>
+  state.lastRun?.outcome === "running" ? `run:${state.lastRun.runId}`
+    : WORKING.includes(state.activity) ? "robot" : null;
+
 /**
  * Adds a verified live pose to the run-in-progress trail, keeping points at
  * least 15 cm apart and starting a segment where trail-path.ts says the path
@@ -265,10 +298,13 @@ const trailSeen = new WeakMap<RunTrail, number | null>();
  * robot-started task lasts while the robot works; poses between runs are not
  * drawn, and a new run starts an empty trail.
  */
-export const extendLiveTrail = (store: WorkspaceStore, pose: PoseModel): void => {
+export const extendLiveTrail = (
+  store: WorkspaceStore,
+  pose: PoseModel,
+  runContext: LiveTrailRunContext = store.value,
+): void => {
   const state = store.value;
-  const managed = state.lastRun?.outcome === "running" ? `run:${state.lastRun.runId}` : null;
-  const run = managed ?? (WORKING.includes(state.activity) ? "robot" : null);
+  const run = liveTrailRun(runContext);
   const previous = trailRuns.get(store);
   trailRuns.set(store, run);
   let trail = state.trail;
@@ -280,6 +316,9 @@ export const extendLiveTrail = (store: WorkspaceStore, pose: PoseModel): void =>
   const last = trail.segments.at(-1)?.at(-1);
   const lastSeen = trailSeen.has(trail) ? trailSeen.get(trail)! : last?.[2] ?? null;
   const seen = pose.observedAt;
+  // Poses are unsequenced on the workspace socket. Ignore an older arrival
+  // before it can reverse the recorded path or move the gap clock backward.
+  if (lastSeen !== null && seen !== null && seen < lastSeen) return;
   const [x, y] = pose.position;
   const heading = pointHeading(pose.heading);
   const point = trailPoint(Math.round(x * 100) / 100, Math.round(y * 100) / 100,

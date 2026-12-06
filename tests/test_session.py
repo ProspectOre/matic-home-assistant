@@ -250,6 +250,16 @@ async def test_the_least_recently_updated_mission_gives_way_to_a_new_one(
     assert poses[0] == _pose(0, 2.0)
 
 
+async def test_a_replayed_pose_cannot_rewind_the_current_mission(hass) -> None:
+    robot = await _started(hass)
+    accepted = _pose(42, 8.0)
+    robot.pose(accepted)
+    robot.pose(replace(_pose(42, 1.0), observed_at=1_799_999_999.0))
+    robot.pose(accepted)
+    await robot.wait(POSE_PUBLISH_SECONDS)
+    assert robot.session.pose_on(_floor(42)) == accepted
+
+
 async def test_a_push_keeps_only_the_values_a_frame_may_omit(hass) -> None:
     client = _client()
     client.async_get_state.return_value = replace(

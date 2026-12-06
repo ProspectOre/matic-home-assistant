@@ -246,6 +246,14 @@ class RobotSession:
     async def _async_receive_pose(self, pose: RobotPose) -> None:
         """Keep each mission's newest pose and publish ten times a second at most."""
         poses = self._pending_poses
+        previous = poses.get(pose.mission_id)
+        if previous == pose or (
+            previous is not None
+            and previous.observed_at is not None
+            and pose.observed_at is not None
+            and pose.observed_at < previous.observed_at
+        ):
+            return
         # Reinserting keeps the least recently updated mission first to go.
         poses.pop(pose.mission_id, None)
         poses[pose.mission_id] = pose

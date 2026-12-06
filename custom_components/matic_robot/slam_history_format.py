@@ -29,6 +29,7 @@ MAX_HISTORY_ITEMS = 12
 MAX_HISTORY_COMPRESSED_BYTES = 48 * 1024 * 1024
 MAX_HISTORY_REQUESTS = 64
 MAX_ARCHIVE_BYTES = 68 * 1024 * 1024
+_MAP_SESSION_KEY_DOMAIN = b"matic-map-session-v1\0"
 
 type HistoryErrorCode = Literal[
     "history-archive-too-large",
@@ -83,6 +84,25 @@ class SlamHistorySnapshot:
     comparison_group: str | None = None
     frame: dict[str, Any] | None = None
     archive_group: str | None = None
+    map_session_key: str | None = None
+
+
+def map_session_key_for_frame(
+    mission_id: int | None, partition_id_wire: bytes | None
+) -> str | None:
+    """Return the stable key for one exact, verified robot map frame."""
+    if (
+        not isinstance(mission_id, int)
+        or isinstance(mission_id, bool)
+        or not isinstance(partition_id_wire, bytes)
+    ):
+        return None
+    return sha256(
+        _MAP_SESSION_KEY_DOMAIN
+        + str(mission_id).encode("ascii")
+        + b"\0"
+        + partition_id_wire
+    ).hexdigest()
 
 
 def build_snapshot(
@@ -91,6 +111,7 @@ def build_snapshot(
     created_at: datetime,
     mission_token: str | None,
     group_salt: bytes = b"",
+    map_session_key: str | None = None,
 ) -> SlamHistorySnapshot:
     header = parse_slam_scene_header(scene)
     if not 0 <= revision < 2**64:
@@ -99,6 +120,8 @@ def build_snapshot(
         raise DecodeError("SLAM history timestamp must include a time zone")
     if mission_token is not None and not valid_mission_token(mission_token):
         raise DecodeError("SLAM history mission token is invalid")
+    if map_session_key is not None and not _valid_map_session_key(map_session_key):
+        raise DecodeError("SLAM history map session key is invalid")
     timestamp = created_at.astimezone(UTC)
     compressed = zlib.compress(scene, level=6)
     if len(compressed) > MAX_HISTORY_COMPRESSED_BYTES:
@@ -118,6 +141,7 @@ def build_snapshot(
             else None
         ),
         frame=encoded_scene_frame(scene),
+        map_session_key=map_session_key,
     )
 
 
@@ -154,6 +178,11 @@ def serialize_history(
                 "source_id": snapshot.source_id,
                 "comparison_group": snapshot.comparison_group,
                 "frame": snapshot.frame,
+                **(
+                    {"map_session_key": snapshot.map_session_key}
+                    if snapshot.map_session_key is not None and not snapshot.imported
+                    else {}
+                ),
                 "archive_group": snapshot.archive_group,
                 "scene": base64.b64encode(snapshot.compressed).decode("ascii"),
             }
@@ -189,6 +218,7 @@ def decode_history(stored: object) -> tuple[list[SlamHistorySnapshot], bool]:
             comparison_group = item.get("comparison_group")
             frame = item.get("frame")
             archive_group = item.get("archive_group")
+            map_session_key = item.get("map_session_key")
             deleted_until = (
                 datetime.fromisoformat(deleted_until_value)
                 if isinstance(deleted_until_value, str)
@@ -245,6 +275,14 @@ def decode_history(stored: object) -> tuple[list[SlamHistorySnapshot], bool]:
             ):
                 raise ValueError
             created_at_utc = created_at.astimezone(UTC)
+            if map_session_key is not None and not _valid_map_session_key(
+                map_session_key
+            ):
+                map_session_key = None
+                dirty = True
+            if imported and map_session_key is not None:
+                map_session_key = None
+                dirty = True
             if record_id is None or comparison_group is None or frame is None:
                 dirty = True
             scene = decompress_scene(compressed)
@@ -279,6 +317,7 @@ def decode_history(stored: object) -> tuple[list[SlamHistorySnapshot], bool]:
                 comparison_group,
                 dict(frame) if isinstance(frame, Mapping) else None,
                 archive_group,
+                map_session_key if not imported else None,
             )
         )
         # Repair corrupt/oversized caches incrementally instead of retaining
@@ -475,6 +514,14 @@ def valid_mission_token(value: object) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _valid_map_session_key(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdef" for character in value)
+    )
 
 
 def decompress_scene(compressed: bytes) -> bytes:

@@ -65,7 +65,8 @@ export class WorkflowEntry {
     const seen = this.#seen;
     this.#seen = state;
     if (!seen) return;
-    if (seen.workflow === "history" && state.workflow !== "history" && seen.generation === state.generation
+    if ((seen.workflow === "history" || seen.workflow === "runs") && state.dataMode === "live"
+      && state.workflow !== seen.workflow && seen.generation === state.generation
       && (seen.dataMode === "history" || seen.comparisonActive)) {
       const returning: Promise<void> = this.#returnLive(seen.comparisonActive).catch(() => undefined)
         .finally(() => { if (this.#returning === returning) this.#returning = null; });

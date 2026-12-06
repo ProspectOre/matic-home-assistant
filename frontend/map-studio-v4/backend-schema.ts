@@ -94,6 +94,7 @@ export interface HistoryMetadata {
   readonly imported: boolean;
   readonly comparison_group: string | null;
   readonly frame: HistoryFrame | null;
+  readonly map_session_key?: string;
 }
 
 export interface HistorySnapshot extends HistoryMetadata {
@@ -147,8 +148,15 @@ export interface RunEntry {
 
 export type RunOutcome = "running" | "finished" | "not_finished" | "unknown";
 
+export interface RunTrailReference {
+  readonly id: string;
+  readonly map_session_key: string;
+  readonly started_at: string;
+}
+
 export interface RunRecord extends RunEntry {
   readonly trail: string | null;
+  readonly trails: readonly RunTrailReference[];
 }
 
 export interface RunHistory {

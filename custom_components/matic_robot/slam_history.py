@@ -152,6 +152,7 @@ class SlamHistoryStore:
         created_at: datetime | None = None,
         mission_token: str | None = None,
         explicit: bool = False,
+        map_session_key: str | None = None,
     ) -> bool:
         """Add or refresh a bounded scene checkpoint.
 
@@ -184,6 +185,7 @@ class SlamHistoryStore:
                 created_at or datetime.now(UTC),
                 mission_token,
                 self._group_salt,
+                map_session_key,
             )
             async with self._mutation_lock:
                 if (

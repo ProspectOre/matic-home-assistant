@@ -101,12 +101,14 @@ export const inspectMarker = (state: WorkspaceState, inspected: Inspected | null
 
 /** False once what was inspected left the map, so the panel closes. */
 export const stillInspectable = (state: WorkspaceState, inspected: Inspected): boolean => {
+  if (inspected.kind === "trail") {
+    return state.map.available && !state.comparisonActive && trailPlace(state, inspected) !== null;
+  }
   if (!canInspect(state)) return false;
   switch (inspected.kind) {
     case "robot": return canShowExactPose(state) && !!state.resources.pose.value?.position;
     case "room": return !!state.resources.scene.value?.metadata.rooms.some((room) => room.id === inspected.roomId);
     case "zone": return !!visibleZones(state)?.includes(inspected.zone);
-    case "trail": return trailPlace(state, inspected) !== null;
   }
 };
 

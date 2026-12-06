@@ -44,6 +44,10 @@ export class SpatialPose {
   }
 
   receive(entryId: string, pose: PoseModel): void {
+    const previous = this.#received;
+    if (previous?.entryId === entryId
+      && previous.pose.observedAt !== null && pose.observedAt !== null
+      && pose.observedAt < previous.pose.observedAt) return;
     this.#received = { entryId, pose, at: performance.now() };
     this.admit();
   }

@@ -16,14 +16,25 @@ export const visibleZones = (state: WorkspaceState) =>
 export const roomColours = (state: WorkspaceState | null): boolean =>
   !!state && topView(state) === "top" && state.appearance === "rooms";
 
+export const trailFrameKey = (state: WorkspaceState): string | null => {
+  const scene = state.resources.scene.value;
+  if (state.dataMode === "history") {
+    return scene?.historyRecordId === state.selection.historyId ? scene?.trailMapSessionKey ?? null : null;
+  }
+  const entry = state.resources.entry;
+  return state.dataMode === "live" && scene?.source !== "history"
+    && state.map.floorCoherent && state.map.sessionVerified && entry?.mapFloorCoherent && entry.mapSessionVerified
+    ? entry.mapSessionKey : null;
+};
+
 /**
  * A trail is drawn only over the map session it was recorded on
  * (run_history.py); a past run's trail only while Cleaning history is open.
  */
 export const trailVisible = (state: WorkspaceState): boolean => {
   const trail = state.trail;
-  return !!trail && state.dataMode === "live" && (trail.id === "live" || state.workflow === "runs")
-    && trail.mapSessionKey === state.resources.entry?.mapSessionKey;
+  return !!trail && (trail.id === "live" ? state.dataMode === "live" : state.workflow === "runs")
+    && trail.mapSessionKey === trailFrameKey(state);
 };
 
 /**

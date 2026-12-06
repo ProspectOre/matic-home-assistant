@@ -255,17 +255,18 @@ export const syntheticRuns = (): RunHistory => ({
       planName: "Daily clean", outcome: "not_finished", ending: "low_battery", smartStopTarget: null,
       rooms: [{ name: "Kitchen", result: "completed" }, { name: "Living room", result: "interrupted" }, { name: "Office", result: "not_started" }],
       areas: [], trail: "trail-3", thumbnail: null,
+      trails: [{ id: "trail-3", mapSessionKey: SYNTHETIC_MAP_SESSION_KEY, startedAt: "2026-10-29T16:05:00+00:00" }],
     },
     {
       id: "run-2", source: "home_assistant", startedAt: "2026-10-28T16:00:00+00:00", endedAt: "2026-10-28T16:52:00+00:00",
       planName: "Daily clean", outcome: "finished", ending: "finished", smartStopTarget: null,
       rooms: [{ name: "Kitchen", result: "completed" }, { name: "Living room", result: "completed" }, { name: "Office", result: "skipped" }],
-      areas: [], trail: null, thumbnail: null,
+      areas: [], trail: null, trails: [], thumbnail: null,
     },
     {
       id: "robot-1", source: "robot", startedAt: "2026-10-27T09:12:00+00:00", endedAt: "2026-10-27T09:30:00+00:00",
       planName: null, outcome: "unknown", ending: "unknown", smartStopTarget: null,
-      rooms: [{ name: "Bedroom", result: "partial" }], areas: [], trail: null, thumbnail: "robot-1",
+      rooms: [{ name: "Bedroom", result: "partial" }], areas: [], trail: null, trails: [], thumbnail: "robot-1",
     },
   ],
 });

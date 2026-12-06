@@ -207,7 +207,7 @@ export class SpatialHistory {
     if (snapshot) await this.#loadHistoryScene(snapshot, stamp);
   }
 
-  async selectHistory(snapshotId: string | null, before?: WorkspaceState): Promise<void> {
+  async selectHistory(snapshotId: string | null, before?: WorkspaceState, workflow: "history" | "runs" = "history"): Promise<void> {
     if ((before && !this.#unchanged(before, true)) || !historySelectionAllowed(this.#store.value, snapshotId)) return;
     const history = this.#store.value.resources.history.value;
     const entry = this.#store.value.resources.entry;
@@ -225,7 +225,7 @@ export class SpatialHistory {
     this.#callbacks.abortResources(["catalog", "setting-mutation"]);
     this.#store.dispatch({
       type: "transition",
-      workflow: "history",
+      workflow,
       generation: stamp.generation,
       dataMode: "history",
       ...(this.#store.value.selection.historyId !== snapshot.id ? { historyCameras: {} } : {}),
@@ -262,7 +262,11 @@ export class SpatialHistory {
       this.#store.dispatch({
         type: "result",
         resources: {
-          scene: resource("ready", { ...response.scene, historyRecordId: snapshot.id }),
+          scene: resource("ready", {
+            ...response.scene,
+            historyRecordId: snapshot.id,
+            trailMapSessionKey: snapshot.mapSessionKey ?? null,
+          }),
         },
         map: { available: true, exactPose: false },
       });

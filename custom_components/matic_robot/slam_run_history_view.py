@@ -11,8 +11,9 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .client import CleaningSessionRecord, MaticError
 from .http import PRIVATE_NO_STORE_HEADERS, RUNS_API_URL, runtime_for_entry
-from .map_schema import RunHistory, RunRecord, RunTrail
+from .map_schema import RunEntry, RunHistory, RunRecord, RunTrail
 from .run_history import RUN_HISTORY_LIMIT
+from .run_trails import LIVE_TRAIL_ID, RunTrails
 from .slam_view_data import map_session_key
 
 RUNS_NATIVE_READ_SECONDS = 15
@@ -36,6 +37,8 @@ class MaticRunHistoryView(HomeAssistantView):
         map_key = map_session_key(runtime)
         trail_id = request.query.get("trail")
         if trail_id is not None:
+            if trail_id != LIVE_TRAIL_ID:
+                map_key = trails.archived_map_key(trail_id)
             segments = trails.segments(trail_id, map_key)
             if segments is None:
                 return web.Response(
@@ -61,17 +64,9 @@ class MaticRunHistoryView(HomeAssistantView):
         except MaticError, TimeoutError:
             robot_history = False
         serial_number = str(runtime.session.info.serial_number)
-        runs: list[RunRecord] = [
-            {
-                **run,
-                "trail": trails.trail_id(map_key, run_id=run["id"])
-                if run["source"] == "home_assistant"
-                else trails.trail_id(
-                    map_key, window=(run["started_at"], run["ended_at"])
-                )
-                if run["started_at"] is not None
-                else None,
-            }
+        map_key = map_session_key(runtime)
+        runs = [
+            _run_with_trails(run, trails, map_key)
             for run in runtime.cleaning_plans.history.run_history(
                 serial_number, native
             )[: RUN_HISTORY_LIMIT * 2]
@@ -83,3 +78,28 @@ class MaticRunHistoryView(HomeAssistantView):
             "runs": runs,
         }
         return self.json(history, headers=PRIVATE_NO_STORE_HEADERS)
+
+
+def _run_with_trails(
+    run: RunEntry, trails: RunTrails, map_key: str | None
+) -> RunRecord:
+    start = run.get("started_at")
+    references = (
+        trails.references(map_key, run_id=run["id"])
+        if run["source"] == "home_assistant"
+        else trails.references(map_key, window=(start, run["ended_at"]))
+        if start is not None
+        else []
+    )
+    return {
+        **run,
+        "trail": next(
+            (
+                ref["id"]
+                for ref in reversed(references)
+                if ref["map_session_key"] == map_key
+            ),
+            None,
+        ),
+        "trails": references,
+    }

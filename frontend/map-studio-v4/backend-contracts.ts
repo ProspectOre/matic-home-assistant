@@ -170,6 +170,7 @@ export interface SceneTileIndex {
 export interface SceneModel {
   /** Exact retained source when a saved map is displayed, including Live fallback. */
   readonly historyRecordId?: string;
+  readonly trailMapSessionKey?: string | null;
   readonly buffer: ArrayBuffer;
   readonly pointOffset: number;
   readonly floorCount: number;
@@ -220,6 +221,7 @@ export interface HistorySnapshot {
   readonly name?: string | null;
   readonly imported?: boolean;
   readonly comparisonGroup?: string | null;
+  readonly mapSessionKey?: string | null;
   readonly frame?: HistoryComparisonFrame | null;
 }
 

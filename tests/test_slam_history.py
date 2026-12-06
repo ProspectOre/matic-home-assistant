@@ -35,6 +35,8 @@ from custom_components.matic_robot.slam_history_format import (
     decode_history,
     decompress_scene,
     enforce_history_bounds,
+    map_session_key_for_frame,
+    serialize_history,
 )
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
@@ -50,6 +52,39 @@ def _scene_with_structure() -> bytes:
         (decode_slam_tile(synthetic_slam_entry()),),
         structure_tiles=(decode_slam_structure_tile(synthetic_structure_entry()),),
     )
+
+
+def test_map_session_key_storage_round_trip_and_legacy_empty_value() -> None:
+    scene = _scene()
+    floor = _floor_plan()
+    key = map_session_key_for_frame(floor.mission_id, floor.partition_id_wire)
+    assert key is not None
+    snapshot = build_snapshot(
+        scene,
+        1,
+        datetime(2026, 7, 26, tzinfo=UTC),
+        _identity().mission_token,
+        b"s" * 32,
+        map_session_key=key,
+    )
+
+    stored = serialize_history((snapshot,), group_salt=b"s" * 32)
+    assert stored["snapshots"][0]["map_session_key"] == key
+    decoded, dirty = decode_history(stored)
+    assert dirty is False
+    assert decoded[0].map_session_key == key
+
+    legacy = dict(stored["snapshots"][0])
+    del legacy["map_session_key"]
+    decoded_legacy, dirty_legacy = decode_history({"snapshots": [legacy]})
+    assert dirty_legacy is False
+    assert decoded_legacy[0].map_session_key is None
+
+    imported = {**stored["snapshots"][0], "imported": True}
+    decoded_imported, dirty_imported = decode_history({"snapshots": [imported]})
+    assert dirty_imported is True
+    assert decoded_imported[0].imported is True
+    assert decoded_imported[0].map_session_key is None
 
 
 @pytest.mark.parametrize("value", ["A" * 16, b"AAAA"])
@@ -345,6 +380,8 @@ async def test_history_expired_trash_and_bounded_archive_import(hass) -> None:
     assert imported.mission_token is None
     assert imported.comparison_group is None
     assert imported.frame is not None and imported.frame["diff_eligible"] is False
+    assert "map_session_key" not in archive["records"][0]
+    assert imported.map_session_key is None
     await store.async_mutate(
         "delete",
         [imported.record_id],
@@ -879,6 +916,7 @@ def test_history_decoder_repairs_invalid_private_storage() -> None:
     )
     assert dirty is True
     assert len(snapshots) == 1
+    assert snapshots[0].map_session_key is None
     mismatched = {**valid, "id": "0" * 24}
     assert decode_history({"snapshots": [mismatched]}) == ([], True)
     assert decode_history("invalid") == ([], True)
