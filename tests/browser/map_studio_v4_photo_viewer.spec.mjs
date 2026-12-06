@@ -50,6 +50,13 @@ const open = async (gallery, index) => {
   return viewer;
 };
 const stars = (page) => page.evaluate(() => window.__photoStars ?? []);
+const sizeViewer = async (page, gallery, viewport, safe, fontSize) => {
+  await page.setViewportSize(viewport);
+  await gallery.evaluate((element, { safe, fontSize }) => {
+    document.documentElement.style.fontSize = `${fontSize}px`;
+    for (const [edge, inset] of Object.entries(safe)) element.style.setProperty(`--safe-area-inset-${edge}`, `${inset}px`);
+  }, { safe, fontSize });
+};
 
 test("Star marks a photo to keep, on the viewer and its tile, and says when the limit is reached", async ({ page }) => {
   const gallery = await mount(page);
@@ -128,11 +135,7 @@ for (const { orientation, viewport, safe, fontSize } of [
   test(`the photo viewer keeps its controls inside the phone safe area in ${orientation} @mobile`, async ({ page }) => {
     const gallery = await mount(page);
     const viewer = await open(gallery, 0);
-    await page.setViewportSize(viewport);
-    await gallery.evaluate((element, { safe, fontSize }) => {
-      document.documentElement.style.fontSize = `${fontSize}px`;
-      for (const [edge, inset] of Object.entries(safe)) element.style.setProperty(`--safe-area-inset-${edge}`, `${inset}px`);
-    }, { safe, fontSize });
+    await sizeViewer(page, gallery, viewport, safe, fontSize);
 
     const expectControlsInSafeArea = async (compareLabel) => {
       const controls = ["Close", "Star", compareLabel, "Newer", "Older"].map((name) => viewer.getByRole("button", { name }));
@@ -160,3 +163,28 @@ for (const { orientation, viewport, safe, fontSize } of [
     await expect(viewer).toHaveCount(0);
   });
 }
+
+test("photo actions and navigation can scroll into the safe area at large text sizes @mobile", async ({ page }) => {
+  const gallery = await mount(page);
+  const viewer = await open(gallery, 0);
+  const viewport = { width: 320, height: 260 };
+  const safe = { top: 44, right: 12, bottom: 34, left: 12 };
+  await sizeViewer(page, gallery, viewport, safe, 28);
+  const older = viewer.getByRole("button", { name: "Older" });
+  await expect(older).not.toBeInViewport();
+
+  for (const control of [viewer.getByRole("link", { name: "Download" }), older]) {
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const box = await control.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(safe.left);
+    expect(box.y).toBeGreaterThanOrEqual(safe.top);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width - safe.right);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - safe.bottom);
+  }
+  await expect.poll(() => viewer.evaluate((dialog) => dialog.scrollTop)).toBeGreaterThan(0);
+  await older.click();
+  await expect(viewer.getByRole("button", { name: "Newer" })).toHaveAttribute("aria-disabled", "false");
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(viewer).toHaveCount(0);
+});
