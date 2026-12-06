@@ -316,11 +316,12 @@ def check(root, event_path=None):
     if hooks:
         commands = registered_hook_commands(root / ".claude/settings.json", errors)
         bodies = {h: (root / h).read_text(errors="replace") for h in hooks if (root / h).is_file()}
+        # A hook runs when a settings command runs it, or a hook that runs sources or calls it.
+        reached = [h for h in hooks if any(runs_script(Path(h).name, c) for c in commands)]
+        for runner in reached:
+            reached += [h for h in hooks if h not in reached and runs_script(Path(h).name, bodies.get(runner, ""))]
         for hook in hooks:
-            name = Path(hook).name
-            sourced = any(runs_script(name, text) for other, text in bodies.items() if other != hook)
-            invoked = any(runs_script(name, command) for command in commands)
-            if not invoked and not sourced:
+            if hook not in reached:
                 errors.append(f"hook: {hook} is not registered in .claude/settings.json, so it never runs")
 
     if cfg.get("attribution", True):
