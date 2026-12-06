@@ -94,6 +94,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .viewer header .ms-btn { flex-shrink: 0; }
 .viewer footer { flex-wrap: wrap; }
 .viewer p { min-inline-size: 0; margin: 0; font: var(--ms-t-meta); overflow-wrap: anywhere; }
+.viewer .media { display: grid; grid-template-rows: minmax(0, 1fr); min-block-size: 0; min-inline-size: 0; }
 .viewer .failed { display: grid; place-content: center; justify-items: center; gap: var(--ms-space-2); }
 .viewer img { inline-size: 100%; block-size: 100%; object-fit: contain; user-select: none; }
 `];
@@ -143,9 +144,16 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     }
   }
 
-  protected override updated(): void {
+  protected override updated(changed: PropertyValues<this>): void {
     const viewer = this.renderRoot.querySelector<HTMLDialogElement>("dialog.viewer");
-    if (viewer && !viewer.open) viewer.showModal();
+    if (!viewer) return;
+    if (!viewer.open) {
+      viewer.showModal();
+    } else if (viewer.scrollTop > 0 && changed.has("_open") && changed.get("_open")?.id !== this._open?.id) {
+      const media = viewer.querySelector<HTMLElement>(".media");
+      media?.focus({ preventScroll: true });
+      media?.scrollIntoView({ block: "nearest" });
+    }
   }
 
   override connectedCallback(): void {
@@ -453,7 +461,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 
   // A modal dialog sits in the top layer above the sheet, keeps focus inside
   // and closes on Escape; closing returns focus to the photo that opened it.
-  // The ends use aria-disabled so focus stays on the button that reached them.
+  // The ends use aria-disabled so buttons can keep focus in the unscrolled viewer.
   #viewer(photo: GalleryPhoto) {
     return html`<dialog class="ms-modal viewer" aria-label=${this.#caption(photo)} @keydown=${this.#keydown}
       @cancel=${(event: Event) => { event.preventDefault(); this.#close(); }}
@@ -463,7 +471,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         <p>${this.#caption(photo)}</p>
         <button class="ms-btn" type="button" autofocus @click=${() => this.#close()}>${this.#t("v4_close", "Close")}</button>
       </header>
-      ${this._compare ? this.#pair(photo, this._compare) : this.#single(photo)}
+      <div class="media" role="group" aria-label=${this.#caption(photo)} tabindex="-1">
+        ${this._compare ? this.#pair(photo, this._compare) : this.#single(photo)}
+      </div>
       <div class="tools">
         <button class="ms-btn" type="button" aria-pressed=${String(photo.starred)} aria-disabled=${String(this._starring)} @click=${() => void this.#star(photo)}>
           <span class="mark" aria-hidden="true">${photo.starred ? "★" : "☆"}</span> ${this.#t("v4_photos_star", "Star")}</button>

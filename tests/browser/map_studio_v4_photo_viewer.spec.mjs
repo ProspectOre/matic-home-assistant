@@ -185,6 +185,8 @@ test("photo actions and navigation can scroll into the safe area at large text s
   await expect.poll(() => viewer.evaluate((dialog) => dialog.scrollTop)).toBeGreaterThan(0);
   await older.click();
   await expect(viewer.getByRole("button", { name: "Newer" })).toHaveAttribute("aria-disabled", "false");
+  await expect(viewer.locator(".media")).toBeFocused();
+  await expect(viewer.getByRole("img")).toBeInViewport({ ratio: 0.95 });
   await viewer.getByRole("button", { name: "Close" }).click();
   await expect(viewer).toHaveCount(0);
 });
