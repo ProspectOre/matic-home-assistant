@@ -1345,7 +1345,7 @@ export class MaticMapShellV4 extends LitElement {
     const moving = waitingForDialog || dialogReady !== this.#liveInDialog;
     const live = html`<div class="ms-sr-only" aria-live="polite" aria-atomic="true">${moving ? "" : this._polite}</div>
         <div class="ms-sr-only" role="alert" aria-atomic="true">${moving ? "" : this._alert}</div>`;
-    const toast = this._toast && shouldToast(this._toast, status, !state.fullMap && !(narrow && this.#sheet.detent === "peek"),
+    const toast = this._toast && shouldToast(this._toast, status, !state.fullMap && (showDrawTools || !narrow || this.#sheet.detent !== "peek"),
       this.#t(this._toast.key, this._toast.fallback, this._toast.placeholders)) ? this._toast : null;
     return html`
       <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} @keydown=${this.#keyboard}>

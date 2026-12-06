@@ -419,3 +419,22 @@ test("the draw sheet keeps its task and controls visible at tablet width @mobile
   await expect(title).toBeVisible();
   await expect(tools).toBeVisible();
 });
+
+test("@mobile Draw at peek shows info and warning once beside the tools", async ({ page }) => {
+  const sheet = await loadNarrowGallery(page, "draw");
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
+  const slot = sheet.locator("[data-notice-slot]");
+  const toast = page.locator(`${GALLERY_TAG} [data-notice-toast]`);
+  for (const tone of ["info", "warning"]) {
+    await sheet.evaluate((element, noticeTone) => {
+      element.getRootNode().host.dispatchEvent(new CustomEvent("matic-workspace-intent", {
+        detail: { type: "set-notice", notice: { tone: noticeTone, key: "v4_notice_sample", fallback: `Draw ${noticeTone}` } },
+        bubbles: true,
+        composed: true,
+      }));
+    }, tone);
+    await expect(slot).toBeVisible();
+    await expect(slot).toContainText(`Draw ${tone}`);
+    await expect(toast).toBeHidden();
+  }
+});
