@@ -174,6 +174,7 @@ test.describe("compact sheet at 844×390 (MS-RESP-01, -02, -03)", () => {
       const sheet = gallery.locator(".mobile-sheet");
       if (steps === "draw") {
         await expect(gallery.getByRole("toolbar", { name: "Draw area tools", exact: true })).toBeVisible();
+        await expect(sheet.getByRole("heading", { name: "Draw an area", exact: true })).toHaveCount(1);
       }
       const height = await stableSheetHeight(sheet);
       expect(height, steps).toBeLessThanOrEqual(limit);
