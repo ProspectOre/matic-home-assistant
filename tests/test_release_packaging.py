@@ -62,7 +62,7 @@ def test_required_ci_check_waits_for_every_lane() -> None:
     lanes = set(jobs) - {"ci"}
     ci = jobs["ci"]
 
-    assert lanes >= {"test", "hacs", "hassfest"}
+    assert lanes >= {"test", "agent-text", "hacs", "hassfest"}
     assert set(ci["needs"]) == lanes
     assert ci["if"] == "always()"
     assert ci["steps"][-1]["env"]["RESULTS"] == "${{ toJSON(needs) }}"

@@ -41,6 +41,8 @@ checklist, see [Review and manual merge](docs/maintenance-reviews.md).
 
 - Explain the user-visible change briefly; update relevant docs and tests.
 - Write commits and PR text plainly and specifically; avoid filler and boilerplate.
+  `ci` fails a commit or PR title with an AI/tool `Co-authored-by` trailer or a
+  "Generated with" line, so leave those out.
 - Use synthetic fixtures. Keep credentials, identifiers, room names, maps,
   captures, backups, raw timings, and Home Assistant storage out of public files and discussion.
 - Preserve TLS validation, certificate pinning, diagnostic privacy, entity availability, and unload cleanup.

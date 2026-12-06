@@ -99,7 +99,8 @@ def test_privacy_scan_rejects_household_map_artifacts(
 
 
 @pytest.mark.parametrize(
-    "filename", ("matic.apk", "matic.xapk", "base.apks", "classes.dex", "lib.jar")
+    "filename",
+    ("matic.apk", "matic.xapk", "base.apks", "base.aab", "classes.dex", "lib.jar"),
 )
 def test_privacy_scan_rejects_vendor_app_binaries(
     tmp_path: Path, filename: str
