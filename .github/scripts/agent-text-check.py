@@ -2,8 +2,8 @@
 """Fail when a repository's agent-facing text drifts from what tools can verify.
 
 Usage: agent-text-check.py [REPO_ROOT]
-Canonical copy: dev-workspace scripts/contract/agent-text-check.py; repositories
-vendor it byte-identical at .github/scripts/agent-text-check.py and run it in `ci`.
+One canonical copy is kept by the repository owner; each repository vendors it
+byte-identical at .github/scripts/agent-text-check.py and runs it in `ci`.
 Optional REPO_ROOT/.github/agent-text.json:
   {"agent_docs": ["docs/agent-*.md"], "line_limits": {"docs/big.md": 300},
    "secret_allow": ["App/fixture.pem"], "reference_skip": ["projects/*.md"]}
@@ -45,7 +45,7 @@ ATTRIBUTION = [
     re.compile(r"generated (with|by) \[?(claude|codex|chatgpt|copilot|gemini|cursor)", re.I),
     re.compile(r"\U0001F916 generated", re.I),
 ]
-SECRETS = {
+TOKEN_SHAPES = {
     "private key": re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----[ \t]*\r?\n[A-Za-z0-9+/=]{40,}"),
     "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "GitHub token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})\b"),
@@ -192,9 +192,9 @@ def check(root, event_path=None):
             text = path.read_text()
         except (OSError, UnicodeDecodeError):
             continue
-        for name, pattern in SECRETS.items():
+        for shape, pattern in TOKEN_SHAPES.items():
             if pattern.search(text):
-                errors.append(f"secret: {f} contains what looks like a {name}; remove it or list the file in secret_allow")
+                errors.append(f"secret: {f} contains what looks like a {shape}; remove it or list the file in secret_allow")
     return errors
 
 
