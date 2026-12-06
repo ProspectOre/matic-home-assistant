@@ -51,8 +51,14 @@ async function loadGeometry(page) {
         labelsVisible: false, view: "top", appearance: "photo", workflow: "home", dataMode: "live",
         floor: { readOnly: false }, selection: { floorId: "current", roomIds: [] }, planDraft: { rooms: [] },
         floorTypes: null, wifiSignal: null, trail: null,
-        resources: { entry: { mapSessionKey: "session" }, plans: { value: null }, areas: { value: { rooms: [], zones: [] } } },
+        map: { floorCoherent: true, sessionVerified: true },
         ...patch,
+        resources: {
+          entry: { mapSessionKey: "session", mapFloorCoherent: true, mapSessionVerified: true },
+          scene: { value: { ...scene, source: "live" } },
+          plans: { value: null }, areas: { value: { rooms: [], zones: [] } },
+          ...patch.resources,
+        },
       };
       drawn.update(scene, state, palette);
       gl.viewport(0, 0, SIZE, SIZE);
@@ -72,8 +78,7 @@ async function loadGeometry(page) {
 
 const sample = (page, rooms, patch, points) => page.evaluate(
   ([rooms, patch, points]) => window.__overlayGeometry.sample(rooms, patch, points), [rooms, patch, points]);
-const zones = (...list) => ({ resources: { entry: { mapSessionKey: "session" }, plans: { value: null },
-  areas: { value: { rooms: [], zones: list } } } });
+const zones = (...list) => ({ resources: { areas: { value: { rooms: [], zones: list } } } });
 const expectColour = (actual, expected, tolerance, message) => {
   for (const [channel, value] of expected.entries()) {
     expect(Math.abs(actual[channel] - value), `${message}: ${actual} is not ${expected}`).toBeLessThanOrEqual(tolerance);
