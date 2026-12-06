@@ -27,7 +27,7 @@ Disposition every actionable finding with evidence before resolving its thread.
 A resolved thread is not itself a clean review. Reuse a pending or delivered review
 request for an unchanged comparison instead of posting duplicates.
 
-Run Test (its `ci` job covers `test`, `hacs` and `hassfest`) and Browser through
+Run Test (its `ci` job covers `test`, `agent-text`, `hacs` and `hassfest`) and Browser through
 the configured public GitHub-hosted route.
 Retain all required contexts and native branch protections, including the
 configured `review` status. Never enable automatic merge or force pushes.

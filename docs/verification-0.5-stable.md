@@ -115,6 +115,13 @@ the complete shipped-surface inventory and per-surface end-to-end proof gaps.
   status/activity push remains withheld; map and pose updates remain available.
 - Historical review gaps, unknown cancellations, and unproven incident causes
   remain recorded. A clean present comparison does not erase them.
+- Two cancellations remain unexplained. The RC26 room-plus-area attempt ended
+  after about 909 s against its 900 s budget with `CancelledError`, reported as
+  `managed_failure` (`internal`) with zero rooms completed. The October 19 Office
+  run ended `unverified` with `cancellation_unattributed`. Neither source was
+  identified. If a raw cancellation recurs, capture its task-cancellation count,
+  timeout-expiry state and initiating caller before changing cancellation
+  behavior.
 
 ## Release decision
 
