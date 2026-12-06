@@ -19,8 +19,8 @@ Checks (stdlib only, no network):
                   docs resolves. Absolute machine paths, URLs, globs and
                   placeholders are skipped.
   size            agent docs stay within 150 lines unless line_limits says more.
-  hook            every script directly in .claude/hooks/ is registered in
-                  .claude/settings.json; an unregistered hook never runs. Docs,
+  hook            every script directly in .claude/hooks/ is named by a hook
+                  command in .claude/settings.json; an unregistered hook never runs. Docs,
                   data files and helpers that another hook sources are exempt.
   attribution     no commit and no pull request title carries AI/tool
                   attribution (an AI Co-Authored-By trailer, a "Generated with
@@ -213,6 +213,27 @@ def unresolved(root, doc, target, is_link, files, skip=()):
     return not any(ignored(root, p + tail) for p in {os.path.normpath(base / clean), os.path.normpath(clean)})
 
 
+def registered_hook_commands(path, errors):
+    """Return every hooks.<event>[].hooks[].command string in a Claude settings file."""
+    if not path.is_file():
+        return []
+    try:
+        settings = json.loads(path.read_text())
+    except (ValueError, UnicodeDecodeError):
+        errors.append("hook: .claude/settings.json is not valid JSON, so no hook in it can run")
+        return []
+    commands = []
+    events = settings.get("hooks") if isinstance(settings, dict) else None
+    for matchers in (events.values() if isinstance(events, dict) else []):
+        for matcher in (matchers if isinstance(matchers, list) else []):
+            entries = matcher.get("hooks") if isinstance(matcher, dict) else None
+            for entry in (entries if isinstance(entries, list) else []):
+                command = entry.get("command") if isinstance(entry, dict) else None
+                if isinstance(command, str):
+                    commands.append(command)
+    return commands
+
+
 def check(root, event_path=None):
     root = Path(root).resolve()
     errors = []
@@ -247,12 +268,13 @@ def check(root, event_path=None):
     hooks = [f for f in files if f.startswith(".claude/hooks/") and f.count("/") == 2
              and Path(f).suffix not in (".md", ".txt", ".json", ".yml", ".yaml")]
     if hooks:
-        settings = (root / ".claude/settings.json").read_text() if (root / ".claude/settings.json").exists() else ""
+        commands = registered_hook_commands(root / ".claude/settings.json", errors)
         bodies = {h: (root / h).read_text(errors="replace") for h in hooks if (root / h).is_file()}
         for hook in hooks:
             name = Path(hook).name
             sourced = any(name in text for other, text in bodies.items() if other != hook)
-            if name not in settings and not sourced:
+            invoked = any(re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w.-])", command) for command in commands)
+            if not invoked and not sourced:
                 errors.append(f"hook: {hook} is not registered in .claude/settings.json, so it never runs")
 
     if cfg.get("attribution", True):
