@@ -62,6 +62,7 @@ KNOWN_EXT = re.compile(r"\.(md|mdc|py|mjs|js|ts|tsx|sh|json|yml|yaml|toml|swift|
 TOOLS = r"(?:claude|codex|chatgpt|copilot|gemini|cursor)"
 # A tool may carry its maker's name: "GitHub Copilot", "OpenAI Codex", "Google Gemini", "Anthropic Claude".
 VENDOR = r"(?:(?:github|google|openai|anthropic|microsoft)[ \t]+)"
+VENDOR_HANDLE = r"(?:(?:github|google|openai|anthropic|microsoft)-)"  # the same in a bot handle
 ATTRIBUTION = [
     # A trailer naming a tool, not a person who shares a first name: a bare "Claude" is a person's
     # name unless its address is a tool's (the next pattern), so Claude needs a product or model word.
@@ -72,7 +73,7 @@ ATTRIBUTION = [
     # noreply address (`123+claude[bot]@users.noreply.github.com`).
     re.compile(r"^co-authored-by:[^\n<]*<[^>\n]*(?:@anthropic\.com|@openai\.com|@cursor\.(?:com|sh)|"
                r"copilot@users\.noreply\.github\.com|"
-               r"(?<=[<+])" + TOOLS + r"[\w-]*\[bot\]@users\.noreply\.github\.com)>", re.I | re.M),
+               r"(?<=[<+])" + VENDOR_HANDLE + "?" + TOOLS + r"[\w-]*\[bot\]@users\.noreply\.github\.com)>", re.I | re.M),
     # A "Generated with <tool>" line, not prose that mentions generated output mid-sentence: at a
     # line start it must be the whole line (a wrapped sentence goes on after the tool's name).
     re.compile(r"^[\W_]*generated (?:with|by) \[?" + VENDOR + "?" + TOOLS + r"(?:[ \t]+(?:code|agent|cli|ai))?\]?"
