@@ -49,8 +49,9 @@ protected release target requires explicit authority and verified protections.
 
 The gate migration does not close historical evidence gaps: the 19 original
 review-event runs retained in the #216 investigation lack required receipt proof,
-and the #219 gap remains recorded. Do not backfill acknowledgements, invent green
-statuses, or claim a new clean review supplies missing historical coverage.
+the #219 gap remains recorded, and #283 was manually merged before its owner
+recheck, a sequencing gap that a later review on #285 does not repair. Do not
+backfill acknowledgements, invent green statuses, or claim a new clean review supplies missing historical coverage.
 
 The full-visibility outage remains explicit: if current-head and association reads
 fail while a comment names an older commit, current-head revocation is unproven.

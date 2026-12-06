@@ -54,8 +54,8 @@ Lead with what users can do, especially plan logic and Home Assistant workflows
 that add to the native app. Verify feature claims against code and native-app
 comparisons against Matic documentation. Keep instructions in one task-specific
 guide and link to it. Include limits only where they affect the task; avoid
-repeated warnings. Preserve release notes as historical records, focused on
-user-visible changes. Keep test logs and development diaries out of user docs.
+repeated warnings. Release notes live in each GitHub release, are not edited
+after publishing and stay focused on user-visible changes. Keep test logs and development diaries out of user docs.
 
 ## Releasing
 

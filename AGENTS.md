@@ -23,5 +23,5 @@ physical acceptance remain separate from read-only research and synthetic tests.
 
 ## Build, test, release
 
-- Test: `pip install -e '.[test]' && pytest`. Map Studio: `npm ci && npm run build:map-studio-v4 && npm run test:browser`. Every CI gate: `.github/workflows/test.yml`.
+- Test: `pip install -e '.[test]' && pytest`. Map Studio: `npm ci && npm run build:map-studio-v4 && npm run test:browser`. CI gates: `.github/workflows/test.yml` and `.github/workflows/browser.yml`.
 - Releasing and RC cleanup: [Contributing](CONTRIBUTING.md#releasing).
