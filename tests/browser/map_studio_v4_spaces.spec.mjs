@@ -326,6 +326,7 @@ test("the settings action and long robot name fit at 320px @mobile", async ({ pa
   const caption = button.getByText("Settings", { exact: true });
   await expect(caption).toBeVisible();
   await expect(button).toHaveAccessibleName(`Settings ${robotName}`);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "20px"; });
   const metrics = await caption.evaluate((node) => {
     const label = node.getBoundingClientRect();
     const control = node.parentElement.getBoundingClientRect();

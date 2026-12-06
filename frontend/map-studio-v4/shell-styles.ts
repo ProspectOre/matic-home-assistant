@@ -40,7 +40,7 @@ export const shellStyles = [tokens, base, controls, css`
       z-index: 12;
       display: flex;
       align-items: center;
-      gap: var(--ms-space-2);
+      gap: min(var(--ms-space-2), 2vi);
       min-inline-size: 0;
       padding-block-start: var(--ms-safe-top);
       padding-inline: max(var(--ms-space-3), var(--ms-safe-left)) max(var(--ms-space-3), var(--ms-safe-right));
@@ -58,19 +58,15 @@ export const shellStyles = [tokens, base, controls, css`
     .robot-name > bdi { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 
-    /* The title keeps its own width: the robot's name beside it takes
-       the rest of the bar and ends in an ellipsis. */
     .title {
-      flex: none;
       overflow: hidden;
-      min-inline-size: min-content;
+      min-inline-size: 0;
       margin: 0;
+      margin-inline-end: auto;
       text-overflow: ellipsis;
       white-space: nowrap;
       font: var(--ms-t-head);
     }
-
-    .spacer { flex: 1; }
 
     .overflow-wrap { position: relative; }
     .narrow .overflow { padding-inline: 4px; font-size: .75rem; }
@@ -270,7 +266,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
     .narrow .title { font: var(--ms-t-head); }
     .narrow .ms-select[slot="floor"] { max-inline-size: 7rem; }
-    .narrow .robot-name { flex: 0 1 auto; min-inline-size: var(--ms-control); max-inline-size: 8rem; }
+    .narrow .robot-name { flex: 0 1 auto; min-inline-size: max(var(--ms-control), 3.75rem); max-inline-size: 8rem; padding-inline: var(--ms-space-1); }
     .narrow .robot-name > bdi { min-inline-size: 0; max-inline-size: 100%; }
     .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
     .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }

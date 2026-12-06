@@ -1361,7 +1361,6 @@ export class MaticMapShellV4 extends LitElement {
               @click=${this.#toggleNavigation}
             >${icon(iconMenu)}</button>
             <h1 class="title">${this.#t("map_studio_title", "Matic Map")}</h1>
-            <span class="spacer"></span>
             ${robot === null ? nothing : html`<button
               class="robot-name ms-btn"
               type="button"
