@@ -53,8 +53,9 @@ from pathlib import Path
 MAX_LINES = 150
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 TICK = re.compile(r"`([^`\n]+)`")
-# A reference-style link definition, `[label]: target "title"`; a footnote (`[^1]: ...`) is not one.
-LINK_DEF = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*<?([^\s>]+)>?", re.M)
+# A reference-style link definition, `[label]: target "title"`, whose target may start the next line;
+# a footnote (`[^1]: ...`) is not one.
+LINK_DEF = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*(?:\n[ \t]*)?<?([^\s>]+)>?", re.M)
 PATHISH = re.compile(r"^[A-Za-z0-9_.@-][A-Za-z0-9_./@+-]*$")
 KNOWN_EXT = re.compile(r"\.(md|mdc|py|mjs|js|ts|tsx|sh|json|yml|yaml|toml|swift|kt|kts|gradle|plist|xcstrings|txt|rb|go|"
                        r"sql|html|css|xml)$")
