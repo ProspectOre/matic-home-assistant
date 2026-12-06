@@ -89,9 +89,17 @@ export const shellWorkflowStyles = css`
       .narrow .draw-tools--grid, .narrow .draw-tools--grid[data-zone="true"] { display: flex; overflow-x: auto; }
       .narrow .draw-tools--grid .ms-btn { flex: none; inline-size: var(--ms-control); padding-inline: 0; }
     }
-    .compact [data-detent="peek"] .sheet-hint { display: none; }
+    .compact [data-detent="peek"] .sheet-tools .panel-top { padding: 0; }
+    .compact [data-detent="peek"] .sheet-tools .panel-heading {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
 
     .narrow .sheet-precision { display: block; margin-block-end: var(--ms-space-2); }
-    .narrow .sheet-hint { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+    .sheet-tools .panel-top { max-block-size: none; padding-block: 0 var(--ms-space-2); }
+    .sheet-tools .panel-heading h2 { flex: 0 1 auto; font: var(--ms-t-head); overflow-wrap: anywhere; }
 
 `;
