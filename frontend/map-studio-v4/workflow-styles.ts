@@ -101,6 +101,5 @@ export const shellWorkflowStyles = css`
     .narrow .sheet-precision { display: block; margin-block-end: var(--ms-space-2); }
     .sheet-tools .panel-top { max-block-size: none; padding-block: 0 var(--ms-space-2); }
     .sheet-tools .panel-heading h2 { flex: 0 1 auto; font: var(--ms-t-head); overflow-wrap: anywhere; }
-    .sheet-tools .sheet-hint { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
 `;

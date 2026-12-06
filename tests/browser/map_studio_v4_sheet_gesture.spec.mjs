@@ -404,7 +404,7 @@ test("the draw sheet keeps its task and controls visible at tablet width @mobile
   await expect(sheet).toHaveAttribute("data-detent", "peek");
   await expect(title).toBeVisible();
   await expect(tools).toBeVisible();
-  const hint = sheet.locator(".sheet-hint");
+  const hint = sheet.locator(".draw-hint");
   await expect(hint).toBeVisible();
   const headingHeight = await title.boundingBox();
   const hintHeight = await hint.boundingBox();
