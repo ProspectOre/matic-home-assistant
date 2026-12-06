@@ -28,8 +28,9 @@ export const shellStyles = [tokens, base, controls, css`
     }
 
     .app {
+      --ms-app-bar-height: 3.5rem;
       display: grid;
-      grid-template-rows: calc(3.5rem + var(--ms-safe-top)) minmax(0, 1fr);
+      grid-template-rows: calc(var(--ms-app-bar-height) + var(--ms-safe-top)) minmax(0, 1fr);
       block-size: 100%;
       background: var(--ms-surface-app);
     }
@@ -79,10 +80,8 @@ export const shellStyles = [tokens, base, controls, css`
       min-block-size: 0;
     }
 
-    .workspace.full-map { grid-template-columns: minmax(0, 1fr); }
-    .workspace.full-map .inspector,
-    .workspace.full-map .mobile-sheet,
-    .workspace.full-map .sheet-scrim { display: none; }
+    .workspace.full-map, .narrow .workspace { grid-template-columns: minmax(0, 1fr); }
+    .workspace.full-map :is(.inspector, .mobile-sheet, .sheet-scrim) { display: none; }
 
     .canvas { position: relative; min-inline-size: 0; min-block-size: 0; }
     .map-canvas { block-size: 100%; }
@@ -104,9 +103,8 @@ export const shellStyles = [tokens, base, controls, css`
     .now-title { font: var(--ms-t-head); }
     .now-bar > .ms-btn { flex: none; }
     .inspector > .now-bar, .sheet-grip > .now-bar { --ms-local: var(--ms-surface-card); border-radius: var(--ms-radius-md); background: var(--ms-local); padding: var(--ms-space-2) var(--ms-space-3); }
-    .inspector > .now-bar { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
     /* The spaces: a tab list under the wide Now bar, a tab bar at the foot of the phone sheet. */
-    .space-tabs { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
+    .inspector > .now-bar, .space-tabs { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
     .ms-tabbar { --ms-local: var(--ms-surface-card); background: var(--ms-local); display: flex; flex: none; border-block-start: 1px solid var(--ms-line); }
     .ms-tabbar > .ms-btn { flex: 1 1 0; flex-direction: column; gap: 0; color: var(--ms-text-quiet); }
     .ms-tabbar .ms-icon { inline-size: 3rem; block-size: 1.5rem; padding: 2px 14px; border-radius: var(--ms-radius-pill); }
@@ -121,7 +119,7 @@ export const shellStyles = [tokens, base, controls, css`
       overflow: hidden;
     }
     .workflow-body { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
-    .panel-top:focus-visible, .sheet-body:focus-visible, .workflow-body:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
+    :is(.panel-top, .sheet-body, .workflow-body):focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
     .workflow > .action-bar { flex: none; }
 
     .panel-heading { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
@@ -203,8 +201,7 @@ export const shellStyles = [tokens, base, controls, css`
 
     /* Programmatic focus after a workflow change is for assistive tech; a ring on a heading reads as a control. */
     h2[tabindex="-1"]:focus { outline: 0; }
-    .narrow .app { grid-template-rows: calc(3.35rem + var(--ms-safe-top)) minmax(0, 1fr); }
-    .narrow .workspace { grid-template-columns: minmax(0, 1fr); }
+    .narrow .app { --ms-app-bar-height: 3.35rem; }
     .narrow .inspector { border-inline-start: 0; }
     .narrow .mobile-sheet {
       position: absolute;
@@ -227,8 +224,7 @@ export const shellStyles = [tokens, base, controls, css`
     /* Half keeps its content's room and adds the tab bar's: a control and its 1px rule. */
     .narrow .mobile-sheet[data-detent="half"] { block-size: calc(min(56%, 30rem) + var(--ms-control) + 1px); }
     .narrow .mobile-sheet[data-detent="full"] { block-size: min(92%, calc(100% - 9rem)); }
-    .narrow .mobile-sheet.dragging,
-    .narrow .mobile-sheet.instant { transition: none; }
+    .narrow .mobile-sheet:is(.dragging, .instant) { transition: none; }
     .narrow .mobile-sheet[data-detent="peek"] .sheet-panel { display: none; }
 
     .narrow .sheet-grip {
@@ -264,13 +260,11 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .sheet-body { flex: 1; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
-    .narrow .title { font: var(--ms-t-head); }
     .narrow .ms-select[slot="floor"] { max-inline-size: 7rem; }
     .narrow .robot-name { flex: 0 1 auto; min-inline-size: max(var(--ms-control), 3.75rem); max-inline-size: 8rem; padding-inline: var(--ms-space-1); }
-    .narrow .robot-name > bdi { min-inline-size: 0; max-inline-size: 100%; }
+    .narrow .robot-name > bdi { min-inline-size: 0; }
     .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
     .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
-    .narrow .workspace.full-map .mobile-sheet { display: none; }
     .narrow .sheet-scrim {
       position: absolute;
       z-index: 3;
@@ -294,15 +288,14 @@ export const shellStyles = [tokens, base, controls, css`
     }
     /* Compact sheet, height < 480: a 48 px bar, peek
        and full, and the action bar in the grip row with its reason under it. */
-    .compact .app { grid-template-rows: calc(3rem + var(--ms-safe-top)) minmax(0, 1fr); }
+    .compact .app { --ms-app-bar-height: 3rem; }
     .compact .mobile-sheet[data-detent="full"] { block-size: 72%; }
-    .compact .sheet-grip { display: flex; flex-wrap: wrap; }
+    .compact .sheet-grip { display: flex; flex-wrap: wrap; container-type: inline-size; row-gap: 0; }
     .compact .sheet-grip .action-bar { display: contents; }
     .compact .sheet-grip .ms-btn--block { inline-size: auto; min-block-size: var(--ms-control); }
     .compact .sheet-grip .action-reason { flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* On a short, narrow phone the status takes its own row above the actions,
        which then fit on one row. */
-    .compact .sheet-grip { container-type: inline-size; row-gap: 0; }
     .compact .sheet-grip > .now-bar { flex: 1 1 10rem; padding: 0; background: transparent; }
     @container (max-width: 30rem) {
       .compact .sheet-grip > .now-bar { flex-basis: 100%; }

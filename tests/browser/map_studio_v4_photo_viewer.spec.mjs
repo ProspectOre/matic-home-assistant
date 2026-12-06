@@ -50,6 +50,13 @@ const open = async (gallery, index) => {
   return viewer;
 };
 const stars = (page) => page.evaluate(() => window.__photoStars ?? []);
+const sizeViewer = async (page, gallery, viewport, safe, fontSize) => {
+  await page.setViewportSize(viewport);
+  await gallery.evaluate((element, { safe, fontSize }) => {
+    document.documentElement.style.fontSize = `${fontSize}px`;
+    for (const [edge, inset] of Object.entries(safe)) element.style.setProperty(`--safe-area-inset-${edge}`, `${inset}px`);
+  }, { safe, fontSize });
+};
 
 test("Star marks a photo to keep, on the viewer and its tile, and says when the limit is reached", async ({ page }) => {
   const gallery = await mount(page);
@@ -121,17 +128,65 @@ test("Compare with earlier shows the newest earlier photo of the same view besid
   await expect(viewer.locator("figcaption")).toHaveText([/^Den · Nov 16/, /^Den · Nov 17/]);
 });
 
-test("on a phone the compared photos stack and the tools stay on screen @mobile", async ({ page }) => {
+for (const { orientation, viewport, safe, fontSize } of [
+  { orientation: "portrait", viewport: { width: 393, height: 852 }, safe: { top: 62, right: 0, bottom: 34, left: 0 }, fontSize: 14 },
+  { orientation: "short landscape", viewport: { width: 852, height: 320 }, safe: { top: 0, right: 62, bottom: 21, left: 62 }, fontSize: 18 },
+]) {
+  test(`the photo viewer keeps its controls inside the phone safe area in ${orientation} @mobile`, async ({ page }) => {
+    const gallery = await mount(page);
+    const viewer = await open(gallery, 0);
+    await sizeViewer(page, gallery, viewport, safe, fontSize);
+
+    const expectControlsInSafeArea = async (compareLabel) => {
+      const controls = ["Close", "Star", compareLabel, "Newer", "Older"].map((name) => viewer.getByRole("button", { name }));
+      controls.push(viewer.getByRole("link", { name: "Download" }));
+      for (const control of controls) {
+        const box = await control.boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(safe.left);
+        expect(box.y).toBeGreaterThanOrEqual(safe.top);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width - safe.right);
+        expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - safe.bottom);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+    };
+    await expectControlsInSafeArea("Compare with earlier");
+    await viewer.getByRole("button", { name: "Compare with earlier" }).click();
+    await expect(viewer.getByRole("img")).toHaveCount(2);
+    const [first, second] = await viewer.locator("figure").evaluateAll(
+      (figures) => figures.map((figure) => figure.getBoundingClientRect().toJSON()),
+    );
+    if (orientation === "portrait") expect(second.top).toBeGreaterThanOrEqual(first.bottom - 1);
+    else expect(second.left).toBeGreaterThanOrEqual(first.right - 1);
+    await expectControlsInSafeArea("Show one photo");
+    await page.screenshot({ path: test.info().outputPath("compare-mobile.png") });
+    await viewer.getByRole("button", { name: "Close" }).click();
+    await expect(viewer).toHaveCount(0);
+  });
+}
+
+test("photo actions and navigation can scroll into the safe area at large text sizes @mobile", async ({ page }) => {
   const gallery = await mount(page);
   const viewer = await open(gallery, 0);
-  await viewer.getByRole("button", { name: "Compare with earlier" }).click();
-  await expect(viewer.getByRole("img")).toHaveCount(2);
-  const [first, second] = await viewer.locator("figure").evaluateAll((figures) => figures.map((figure) => figure.getBoundingClientRect().toJSON()));
-  expect(second.top).toBeGreaterThanOrEqual(first.bottom - 1);
-  const viewport = page.viewportSize();
-  for (const name of ["Star", "Show one photo", "Older"]) {
-    const box = await viewer.getByRole("button", { name }).boundingBox();
-    expect(box.y + box.height <= viewport.height && box.x >= 0 && box.x + box.width <= viewport.width).toBe(true);
+  const viewport = { width: 320, height: 260 };
+  const safe = { top: 44, right: 12, bottom: 34, left: 12 };
+  await sizeViewer(page, gallery, viewport, safe, 28);
+  const older = viewer.getByRole("button", { name: "Older" });
+  await expect(older).not.toBeInViewport();
+
+  for (const control of [viewer.getByRole("link", { name: "Download" }), older]) {
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const box = await control.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(safe.left);
+    expect(box.y).toBeGreaterThanOrEqual(safe.top);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width - safe.right);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - safe.bottom);
   }
-  await page.screenshot({ path: test.info().outputPath("compare-mobile.png") });
+  await expect.poll(() => viewer.evaluate((dialog) => dialog.scrollTop)).toBeGreaterThan(0);
+  await older.click();
+  await expect(viewer.getByRole("button", { name: "Newer" })).toHaveAttribute("aria-disabled", "false");
+  await expect(viewer.locator(".media")).toBeFocused();
+  await expect(viewer.getByRole("img")).toBeInViewport({ ratio: 0.95 });
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(viewer).toHaveCount(0);
 });
