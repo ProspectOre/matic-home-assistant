@@ -338,6 +338,6 @@ test("Finish after this area uses the named active area and immediate Stop stays
     target: { kind: "area", id: "area-kitchen", name: "Kitchen" } } });
   await expect(nowBar(gallery).getByRole("button", { name: "Finish after this area", exact: true })).toBeVisible();
   await patchState(gallery, { smartStop: { runId: "run-area", target: "Kitchen", kind: "area", phase: "finishing_area" } });
-  await expect(nowBar(gallery).getByRole("button", { name: "Stop now & dock", exact: true })).toBeVisible();
+  await expect(nowBar(gallery).getByRole("button", { name: "Stop now and dock", exact: true })).toBeVisible();
   await expect(nowBar(gallery).getByRole("button", { name: "Finish after this area", exact: true })).toHaveCount(0);
 });

@@ -495,6 +495,22 @@ def test_plan_ui_uses_clear_scheduler_language(surface: str) -> None:
     assert {path: found for path, found in hits.items() if found} == {}
 
 
+# docs/copy-style.md: write "and", never "&" (except Home Assistant's own
+# "Settings > Devices & services") or "+" ("Vacuum and mop", "Stop now and dock").
+_SYMBOL_AND = re.compile(r"(?<=\w) [&+] (?=\w)")
+
+
+@pytest.mark.parametrize("surface", sorted(_COPY_SURFACES))
+def test_copy_writes_and_instead_of_symbols(surface: str) -> None:
+    """User-facing copy joins words with "and", not "&" or "+"."""
+    hits = {
+        path: text
+        for path, text in _COPY_SURFACES[surface]()
+        if _SYMBOL_AND.search(text.replace("Devices & services", ""))
+    }
+    assert hits == {}
+
+
 def test_every_copy_surface_is_scanned() -> None:
     expected = {f"strings:{category}" for category in _strings()} | {
         "services.yaml",

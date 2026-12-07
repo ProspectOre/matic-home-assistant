@@ -876,7 +876,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // above, `v4_room_parts` and a named divider at each boundary.
     const rows = runList(gallery).getByRole("listitem");
     await expect(rows).toHaveText([
-      "Living room Vacuum + mop · Heavy duty",
+      "Living room Vacuum and mop · Heavy duty",
       "Part 2 starts here; the robot may stop at the dock first Rug Vacuum · Quick",
       "Part 3 starts here; the robot may stop at the dock first Kitchen Vacuum · Quick",
     ]);
@@ -1403,7 +1403,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByText("Mop due in Kitchen", { exact: true })).toBeVisible();
     const rows = runList(gallery).getByRole("listitem");
     await expect(rows).toHaveText([
-      "1 Kitchen Vacuum + mop · Optimal",
+      "1 Kitchen Vacuum and mop · Optimal",
       "Part 2 starts here; the robot may stop at the dock first 2 Entryway Vacuum · Optimal",
       "Part 3 starts here; the robot may stop at the dock first 3 Living room Vacuum · Optimal",
       "4 Office Vacuum · Optimal",
@@ -5496,7 +5496,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await include.check();
     const kitchen = (await snapshot(page)).planDraft.rooms.find((room) => room.roomId === "room-a");
     expect(kitchen).toMatchObject({ cleaningMode: "vacuum_and_mop" });
-    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toContainText("Vacuum + mop");
+    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toContainText("Vacuum and mop");
   });
 
   for (const [cadence, line] of [
