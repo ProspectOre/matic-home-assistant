@@ -1059,6 +1059,8 @@
         ]),
         'codes': list([
         ]),
+        'matic_entry_id': str,
+        'matic_metric': 'robot_alert',
         'unknown_codes_seen': dict({
         }),
       }),

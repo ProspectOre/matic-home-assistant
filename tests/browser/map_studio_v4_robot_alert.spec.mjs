@@ -18,7 +18,7 @@ test("a robot problem names the alert and its fix, and keeps the map in view", a
   const status = shell.getByRole("complementary", { name: "Cleaning panel" });
   await expect(status.locator(".now-title")).toHaveText("Bag is full");
   await expect(status.locator(".now-detail")).toHaveCount(0);
-  await expect(shell.getByText("Empty the robot's bag, then start a new clean.", { exact: true })).toBeVisible();
+  await expect(shell.getByText("Check the robot or the Matic app, then start a new clean.", { exact: true })).toBeVisible();
   await expect(shell.getByText("Robot needs attention")).toHaveCount(0);
 
   const setAlert = (alert) => panel.evaluate((element, alert) => {
@@ -28,11 +28,11 @@ test("a robot problem names the alert and its fix, and keeps the map in view", a
   }, alert);
   await setAlert("bag_missing");
   await expect(status.locator(".now-title")).toHaveText("Bag is missing");
-  await expect(shell.getByText("Put a bag in the robot, then start a new clean.", { exact: true })).toBeVisible();
+  await expect(shell.getByText("Check the robot or the Matic app, then start a new clean.", { exact: true })).toBeVisible();
   // An alert the sensor can't name, or none at all, says only that something needs attention.
   for (const alert of ["unknown", "none", "unavailable"]) {
     await setAlert(alert);
     await expect(status.locator(".now-title"), alert).toHaveText("Needs attention");
-    await expect(shell.getByText("The robot reported a problem. Check it in the Matic app, then start a new clean.", { exact: true }), alert).toBeVisible();
+    await expect(shell.getByText("Check the robot or the Matic app, then start a new clean.", { exact: true }), alert).toBeVisible();
   }
 });

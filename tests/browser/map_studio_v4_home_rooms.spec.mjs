@@ -273,7 +273,7 @@ test.describe("home by state", () => {
   test("a robot problem replaces the cards with its line (H7)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "problem" });
     await expect(home(gallery)).toBeAttached();
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Empty the robot's bag, then start a new clean.");
+    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Check the robot or the Matic app, then start a new clean.");
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
     await expect(panelOf(gallery).getByRole("button", { name: /diagnostics/i })).toHaveCount(0);

@@ -49,8 +49,8 @@ export interface CameraPreference {
   readonly targetZ: number;
 }
 
-/** The robot alert sensor's named alert; `unknown` is an alert it can't name. */
-export type RobotAlert = "bag_full" | "bag_missing" | "unknown";
+/** The alert the robot alert sensor names; any other state names nothing. */
+export type RobotAlert = "bag_full" | "bag_missing";
 
 export type RobotActivity =
   | "idle"

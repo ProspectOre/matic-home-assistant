@@ -78,9 +78,9 @@ const robotRunStatus = (metrics: ReadonlyMap<string, HassEntityLike>): RobotRunS
   return phase || percent !== null || remainingSeconds !== null ? { phase, percent, remainingSeconds } : null;
 };
 
-// The Robot alert sensor's state; `none` and an unavailable sensor name nothing.
+// The Robot alert sensor names a bag alert; `unknown`, `none` and an unavailable sensor name nothing.
 const robotAlertFor = (state: string | undefined): RobotAlert | null =>
-  state === "bag_full" || state === "bag_missing" || state === "unknown" ? state : null;
+  state === "bag_full" || state === "bag_missing" ? state : null;
 
 // One sensor per `matic_metric` for the entry; a key two sensors share is dropped.
 const entryMetrics = (

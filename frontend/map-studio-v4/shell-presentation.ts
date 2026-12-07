@@ -225,11 +225,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "locating": return t("v4_reason_locating", "Waiting for the robot to confirm which floor it is on.");
     case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
     case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
-    case "problem": return state.robotAlert === "bag_full"
-      ? t("v4_bag_full_body", "Empty the robot's bag, then start a new clean.")
-      : state.robotAlert === "bag_missing"
-        ? t("v4_bag_missing_body", "Put a bag in the robot, then start a new clean.")
-        : t("v4_attention_body", "The robot reported a problem. Check it in the Matic app, then start a new clean.");
+    case "problem": return t("v4_attention_body", "Check the robot or the Matic app, then start a new clean.");
     case "map-unavailable": return t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.");
     case "map-limited": return t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.");
     case "offline": return t("v4_robot_offline_body", "Showing the last known map. Cleaning comes back when the robot reconnects.");
