@@ -165,8 +165,10 @@ export const shellStyles = [tokens, base, controls, css`
 
     /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
     .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
-    .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .clean-bar:has([data-repeat-clean]),
+    .narrow .clean-bar:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: space-between; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
+    .narrow .clean-bar:has(> :nth-child(4)) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; justify-content: start; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
     @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
