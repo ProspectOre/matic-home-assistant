@@ -174,7 +174,7 @@ export const shellStyles = [tokens, base, controls, css`
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
     .problem { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
     .problem p, .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-    .problem .ms-btn { justify-self: start; text-decoration: none; }
+    .problem .ms-btn { justify-self: start; }
 
     .action-bar { display: grid; gap: var(--ms-space-2); margin-block-start: auto; padding-block-start: var(--ms-space-4); }
     .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }

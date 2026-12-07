@@ -48,6 +48,7 @@ padding-inline: var(--ms-space-3);
 border-radius: var(--ms-radius-sm);
 font: var(--ms-t-meta); font-weight: var(--ms-w-medium);
 white-space: nowrap;
+text-decoration: none;
 }
 .ms-btn--sm { min-inline-size: var(--ms-control-sm); min-block-size: var(--ms-control-sm); padding-inline: var(--ms-space-2); font: var(--ms-t-meta); }
 .ms-btn--lg { min-block-size: var(--ms-control-lg); font: var(--ms-t-body); }

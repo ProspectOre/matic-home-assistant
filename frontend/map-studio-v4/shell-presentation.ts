@@ -58,7 +58,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   };
   if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting"), detail: t("v4_ha_offline", "Home Assistant is offline") };
   if (!state.host.administrator) return { title: t("v4_access_required", "Access required"), detail: t("v4_admin_only", "Administrator only") };
-  if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "No robot"), detail: t("v4_set_up_robot", "Check the integration") };
+  if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "No robot"), detail: "" };
   if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: t("v4_last_map_read_only", "Last known map · read only") };
   if (state.activity === "problem") return { title: t("v4_needs_attention", "Needs attention"), detail: t("v4_check_robot", "Check the robot") };
@@ -222,7 +222,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "problem": return t("v4_attention_body", "The robot reported a problem. Check it in the Matic app, then start a new clean.");
     case "map-unavailable": return t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.");
     case "map-limited": return t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.");
-    case "offline": return t("v4_robot_offline_body", "Showing the last known map. Cleaning comes back when the robot reconnects.");
+    case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to your network. Cleaning comes back when it reconnects.");
     case "reconnecting": return t("v4_reconnecting_body", "Waiting for Home Assistant to reconnect.");
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
