@@ -133,7 +133,7 @@ async def async_capture_current_slam_history(
 ) -> tuple[SlamHistorySnapshot, bool] | None:
     """Persist one stable, complete live map for an explicit user request.
 
-    Equivalent content reuses the retained record and its original timestamp.
+    Equivalent content in the same frame reuses its original timestamp.
     The scene bytes never leave the existing authenticated scene route.
     """
     if (
@@ -167,7 +167,7 @@ async def async_capture_current_slam_history(
         digest = await hass.async_add_executor_job(sha256, scene)
         snapshot_id = digest.hexdigest()[:24]
         snapshot = await history.async_retained_snapshot(
-            snapshot_id, identity.mission_token
+            snapshot_id, identity.mission_token, map_key
         )
         created = False
         if snapshot is None and still_current():
@@ -179,7 +179,7 @@ async def async_capture_current_slam_history(
                 map_session_key=map_key,
             )
             snapshot = await history.async_retained_snapshot(
-                snapshot_id, identity.mission_token
+                snapshot_id, identity.mission_token, map_key
             )
     except DecodeError:
         return None

@@ -3,11 +3,12 @@
 import base64
 import hashlib
 import zlib
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from google.protobuf.message import DecodeError
 
+from custom_components.matic_robot.slam_history import SlamHistoryStore
 from custom_components.matic_robot.slam_history_format import (
     build_snapshot,
     decode_history,
@@ -35,6 +36,36 @@ def test_history_metadata_exposes_only_known_local_map_session_keys() -> None:
     assert metadata[0]["map_session_key"] == key
     assert "map_session_key" not in metadata[1]
     assert "map_session_key" not in metadata[2]
+
+
+async def test_automatic_capture_replaces_only_within_the_same_frame(hass) -> None:
+    store = SlamHistoryStore(hass, "automatic-frame-history")
+    await store.async_load()
+    stamp = datetime(2026, 7, 26, tzinfo=UTC)
+    mission = "a" * 64
+    frames = ("b" * 64, "c" * 64)
+    for frame in frames:
+        assert await store.async_add(
+            _scene(), 1, created_at=stamp, mission_token=mission, map_session_key=frame
+        )
+    first, second = store.catalog()
+    assert first.snapshot_id == second.snapshot_id
+    assert first.record_id != second.record_id
+    assert await store.async_add(
+        _scene(page_x=1),
+        2,
+        created_at=stamp + timedelta(seconds=1),
+        mission_token=mission,
+        map_session_key=frames[1],
+    )
+    assert store.catalog()[0].record_id == first.record_id
+    assert [item.revision for item in store.catalog()] == [1, 2]
+    await store.async_shutdown()
+
+    reloaded = SlamHistoryStore(hass, "automatic-frame-history")
+    await reloaded.async_load()
+    assert tuple(item.map_session_key for item in reloaded.catalog()) == frames
+    await reloaded.async_shutdown()
 
 
 @pytest.mark.parametrize(

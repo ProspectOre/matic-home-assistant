@@ -54,6 +54,41 @@ async def test_explicit_capture_persists_stable_scene_and_deduplicates(hass) -> 
     assert len(history.catalog()) == 1
 
 
+async def test_explicit_capture_reuses_only_the_matching_frame(hass) -> None:
+    identity = _identity()
+    first_floor = _floor_plan()
+    second_floor = replace(first_floor, partition_id_wire=b"new-partition")
+    slam_map = SimpleNamespace(
+        revision=4,
+        map_complete=True,
+        mission_identity=identity,
+        floor_plan_is_current=MagicMock(return_value=True),
+    )
+    history = SlamHistoryStore(hass, "frame-qualified-capture")
+    await history.async_load()
+    with patch.object(
+        history_collector, "_async_history_scene", AsyncMock(return_value=_scene())
+    ):
+        first = await async_capture_current_slam_history(
+            hass, slam_map, history, first_floor
+        )
+        second = await async_capture_current_slam_history(
+            hass, slam_map, history, second_floor
+        )
+        repeated = await async_capture_current_slam_history(
+            hass, slam_map, history, second_floor
+        )
+    assert first is not None and first[1]
+    assert second is not None and second[1]
+    assert repeated == (second[0], False)
+    assert first[0].snapshot_id == second[0].snapshot_id
+    assert first[0].record_id != second[0].record_id
+    assert second[0].map_session_key == map_session_key_for_frame(
+        second_floor.mission_id, second_floor.partition_id_wire
+    )
+    await history.async_shutdown()
+
+
 async def test_overlapping_captures_only_return_durable_records(hass) -> None:
     identity = _identity()
     floor = _floor_plan()
