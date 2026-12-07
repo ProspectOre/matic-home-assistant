@@ -51,6 +51,8 @@ class _LiveTrail:
     headings: list[list[float | None]] = field(default_factory=list)
     # The robot's time of the newest pose, kept or not: a gap is measured from it.
     seen: float | None = None
+    # Exact timestamp of the latest retained point, for matching native history.
+    last_point_seen: float | None = None
 
     def point_count(self) -> int:
         return sum(map(len, self.segments))
@@ -159,7 +161,8 @@ class RunTrails:
                     segments.append([tuple(point) for point in segment])
                     headings.append(values)
             last = segments[-1][-1] if segments else ()
-            last_seen = live.get("seen")
+            stored_seen = live.get("seen")
+            last_seen = stored_seen
             if not _valid_time(last_seen):
                 last_seen = last[2] if len(last) == 3 else None
             self._live = _LiveTrail(
@@ -170,6 +173,11 @@ class RunTrails:
                 segments=segments,
                 headings=headings,
                 seen=last_seen if isinstance(last_seen, float | int) else None,
+                last_point_seen=(
+                    live["last_point_seen"]
+                    if _valid_time(live.get("last_point_seen"))
+                    else _legacy_last_point_upper_bound(last, stored_seen)
+                ),
             )
 
     async def async_shutdown(self) -> None:
@@ -252,6 +260,7 @@ class RunTrails:
         live.segments[-1].append(kept)
         live.headings[-1].append(heading)
         live.seen = seen if seen is not None else live.seen
+        live.last_point_seen = seen
         if live.point_count() > MAX_LIVE_TRAIL_POINTS:
             # Half the points, the most shape-defining, and the newest.
             live.segments, live.headings = thin_segments_with_headings(
@@ -270,7 +279,10 @@ class RunTrails:
         end = run_timestamp(ended_at)
         if start is None or end is None or not start <= live.started_at <= end:
             return
-        if live.seen is not None and live.seen > dt_util.as_timestamp(end):
+        latest_seen = (
+            live.last_point_seen if live.last_point_seen is not None else live.seen
+        )
+        if latest_seen is not None and latest_seen > dt_util.as_timestamp(end):
             return
         self._live = None
         self._finish(live, end)
@@ -447,6 +459,7 @@ class RunTrails:
                     "segments": [list(segment) for segment in live.segments],
                     "headings": [list(segment) for segment in live.headings],
                     "seen": live.seen,
+                    "last_point_seen": live.last_point_seen,
                 }
                 if live is not None
                 else None
@@ -504,6 +517,22 @@ def _valid_time(value: object) -> TypeGuard[int | float]:
         and not isinstance(value, bool)
         and math.isfinite(value)
         and 0 < value < MAX_TRAIL_TIME
+    )
+
+
+def _legacy_last_point_upper_bound(
+    point: tuple[float, ...], seen: object
+) -> float | None:
+    """Bound old checkpoints using rounded point time and the latest pose time."""
+    point_time = point[2] if len(point) == 3 and _valid_time(point[2]) else None
+    seen_time = seen if _valid_time(seen) else None
+    if point_time is None:
+        return float(seen_time) if seen_time is not None else None
+    rounded_upper_bound = float(point_time) + 0.5
+    return (
+        min(float(seen_time), rounded_upper_bound)
+        if seen_time is not None
+        else rounded_upper_bound
     )
 
 
