@@ -499,8 +499,7 @@ const reduceIntent = (
           : intent.workflow === "draw" && state.areaDraft.id === null && state.workflow !== "draw"
             ? {
               areaOrigin: state.workflow === "areaReview" ? state.areaOrigin : "plans" as const,
-              ...(state.workflow === "areaReview" && state.areaOrigin === "home"
-                && state.resources.areas.status === "ready"
+              ...(state.workflow === "areaReview" && state.resources.areas.status === "ready"
                 && state.areaDraftFloorToken !== null
                 && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken
                 ? { draw: initialWorkspaceState().draw, areaDraftFloorToken: null } : {}),

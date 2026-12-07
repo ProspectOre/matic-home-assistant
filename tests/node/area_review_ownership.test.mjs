@@ -73,6 +73,24 @@ const areaReviewState = (f) => {
     coherence: "current",
   });
 };
+test("redrawing an unsaved Plans area after a map change clears its previous geometry", () => {
+  const f = fixture();
+  areaReviewState(f);
+  const state = f.store.value;
+  assert.equal(state.areaOrigin, "plans");
+  const areas = state.resources.areas;
+  f.store.replace({ ...state, resources: { ...state.resources,
+    areas: { ...areas, value: { ...areas.value, floorToken: "e".repeat(64) } },
+  } });
+  f.store.dispatch({ type: "open-workflow", workflow: "draw" });
+  const redrawn = f.store.value;
+  assert.equal(redrawn.areaOrigin, "plans");
+  assert.equal(redrawn.areaDraft.name, "Desk");
+  assert.equal(redrawn.areaDraftFloorToken, null);
+  assert.deepEqual(redrawn.draw.circles, []);
+  assert.equal(redrawn.draw.outline ?? null, null);
+});
+
 const roomPreviewOwner = (f, reviewTransientArea) => new RoomPreviewController(f.store, {
   reviewTransientArea,
   previewRoomSequence: async () => { assert.fail("retired review must not preview"); },
