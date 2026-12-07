@@ -56,6 +56,22 @@ async def _smart_stop(plan: PlanRun, rooms: int) -> None:
             await plan.poll()
 
 
+async def _wait_for_smart_stop_room(plan: PlanRun, room: str) -> None:
+    """Wait until the public run summary admits this exact room target."""
+    manager = plan.entry.runtime_data.cleaning_plans
+    serial = plan.robot.serial_number
+    async with asyncio.timeout(10):
+        while True:
+            active = manager.history.snapshot(serial)["active_plan"]
+            if (
+                active is not None
+                and active.get("room") == room
+                and active.get("smart_stop_phase") == "finishing_room"
+            ):
+                return
+            await plan.poll()
+
+
 async def _clean(plan: PlanRun, robot: SimulatedRobot, rooms: int) -> None:
     """Finish every room and the mission, then dock."""
     for _ in range(rooms):
@@ -93,6 +109,8 @@ async def test_smart_stop_finishes_the_room_without_a_stop(
     await _start(plan, rooms)
     # Only a waiting room gives the robot something to drop.
     await _smart_stop(plan, len(rooms))
+    if len(rooms) == 1:
+        await _wait_for_smart_stop_room(plan, "Kitchen")
     assert robot.session is not None
     assert len(robot.session.rooms) == 1
     await _clean(plan, robot, 1)
@@ -112,6 +130,67 @@ async def test_smart_stop_finishes_the_room_without_a_stop(
     )
     assert len(plan.coverage_commands()) == len(rooms)
     assert STOP_PAYLOAD not in robot.received()
+    if len(rooms) == 1:
+        target = {"kind": "room", "id": plan.room_id, "name": "Kitchen"}
+        assert finished["ending"] == "smart_stop"
+        assert finished["smart_stop_target"] == target
+        (history_entry,) = plan.entry.runtime_data.cleaning_plans.history.run_history(
+            robot.serial_number
+        )
+        assert history_entry["outcome"] == "finished"
+        assert history_entry["ending"] == "smart_stop"
+        assert history_entry["smart_stop_target"] == target
+
+
+@pytest.mark.parametrize(
+    "docked_first", [False, True], ids=["dock_after_finish", "dock_before_finish"]
+)
+async def test_final_admitted_smart_stop_keeps_completed_room_target(
+    plan: PlanRun, robot: SimulatedRobot, hass: HomeAssistant, docked_first: bool
+) -> None:
+    await _start(plan, ("Kitchen",))
+    await _smart_stop(plan, 1)
+    target = {"kind": "room", "id": plan.room_id, "name": "Kitchen"}
+    await _wait_for_smart_stop_room(plan, "Kitchen")
+    if docked_first:
+        robot.hold_history()
+    robot.finish_room()
+    robot.finish_session()
+    if docked_first:
+        await plan.poll()
+        robot.arrive_at_dock()
+        await state_becomes(hass, VACUUM, "docked")
+        robot.release_history()
+    else:
+        await plan.wait_for_finished()
+        robot.arrive_at_dock()
+
+    finished = await plan.outcome()
+    expect_finished(
+        finished,
+        "completed",
+        "all_rooms_verified",
+        1,
+        "returning",
+        "docked",
+        rooms=1,
+    )
+    if docked_first:
+        assert finished["ending"] == "smart_stop"
+    else:
+        assert finished.get("ending") != "smart_stop"
+    assert finished["smart_stop_target"] == target
+    async with asyncio.timeout(20):
+        while not plan.docked:
+            await plan.poll()
+    assert plan.docked[-1]["ending"] == "smart_stop"
+    assert plan.docked[-1]["smart_stop_target"] == target
+    (history_entry,) = plan.entry.runtime_data.cleaning_plans.history.run_history(
+        robot.serial_number
+    )
+    assert history_entry["outcome"] == "finished"
+    assert history_entry["ending"] == "smart_stop"
+    assert history_entry["smart_stop_target"] == target
 
 
 @LEGS

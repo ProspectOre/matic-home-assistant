@@ -475,3 +475,57 @@ async def test_mixed_plan_stop_uses_the_active_area_policy_and_robot_readback(
         "returning",
         "docked",
     )
+
+
+async def test_final_admitted_smart_stop_keeps_completed_area_target(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    """An area that completes the run remains its exact public Smart Stop target."""
+    await _save_area(plan)
+    await plan.call(
+        DOMAIN,
+        "save_plan",
+        plan_id="final-area",
+        name="Final area",
+        run_behavior="ordered",
+        rooms=[{"area": AREA_NAME, "smart_stop": True}],
+    )
+    manager = plan.entry.runtime_data.cleaning_plans
+    serial = plan.entry.runtime_data.session.info.serial_number
+    await plan.start_service("run_selected_plan", plan="final-area")
+    await plan.wait_for_area_accepted(AREA_ID)
+
+    await plan.call(DOMAIN, "stop_intelligent_cleaning")
+    await _poll_until(
+        plan,
+        lambda: (
+            manager.history.snapshot(serial)["active_plan"].get("smart_stop_phase")
+            == "finishing_area"
+        ),
+    )
+    robot.finish_room()
+    await plan.poll()
+    robot.finish_session()
+    event_name, area_event = await plan.wait_for_area_result()
+    assert event_name == "area_finished"
+    assert area_event["area_id"] == AREA_ID
+    await plan.wait_for_finished()
+    robot.arrive_at_dock()
+    finished = await plan.outcome()
+
+    target = {"kind": "area", "id": AREA_ID, "name": AREA_NAME}
+    expect_finished(
+        finished, "completed", "all_rooms_verified", 0, "returning", "docked", rooms=0
+    )
+    assert finished.get("ending") != "smart_stop"
+    assert finished["smart_stop_target"] == target
+    async with asyncio.timeout(20):
+        while not plan.docked:
+            await plan.poll()
+    assert plan.docked[-1]["ending"] == "smart_stop"
+    assert plan.docked[-1]["smart_stop_target"] == target
+    (history_entry,) = manager.history.run_history(serial)
+    assert history_entry["outcome"] == "finished"
+    assert history_entry["ending"] == "smart_stop"
+    assert history_entry["smart_stop_target"] == target
+    assert STOP_PAYLOAD not in robot.received()
