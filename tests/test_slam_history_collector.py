@@ -30,6 +30,7 @@ async def test_explicit_capture_persists_stable_scene_and_deduplicates(hass) -> 
     floor = _floor_plan()
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         map_complete=True,
         mission_identity=identity,
         floor_plan_is_current=MagicMock(return_value=True),
@@ -41,9 +42,11 @@ async def test_explicit_capture_persists_stable_scene_and_deduplicates(hass) -> 
     with patch.object(
         history_collector, "_async_history_scene", AsyncMock(return_value=scene)
     ):
-        first = await async_capture_current_slam_history(hass, slam_map, history, floor)
+        first = await async_capture_current_slam_history(
+            hass, slam_map, history, lambda: floor
+        )
         second = await async_capture_current_slam_history(
-            hass, slam_map, history, floor
+            hass, slam_map, history, lambda: floor
         )
     assert first is not None and first[1] is True
     assert second is not None and second[1] is False
@@ -60,6 +63,7 @@ async def test_explicit_capture_reuses_only_the_matching_frame(hass) -> None:
     second_floor = replace(first_floor, partition_id_wire=b"new-partition")
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         map_complete=True,
         mission_identity=identity,
         floor_plan_is_current=MagicMock(return_value=True),
@@ -70,13 +74,13 @@ async def test_explicit_capture_reuses_only_the_matching_frame(hass) -> None:
         history_collector, "_async_history_scene", AsyncMock(return_value=_scene())
     ):
         first = await async_capture_current_slam_history(
-            hass, slam_map, history, first_floor
+            hass, slam_map, history, lambda: first_floor
         )
         second = await async_capture_current_slam_history(
-            hass, slam_map, history, second_floor
+            hass, slam_map, history, lambda: second_floor
         )
         repeated = await async_capture_current_slam_history(
-            hass, slam_map, history, second_floor
+            hass, slam_map, history, lambda: second_floor
         )
     assert first is not None and first[1]
     assert second is not None and second[1]
@@ -94,6 +98,7 @@ async def test_overlapping_captures_only_return_durable_records(hass) -> None:
     floor = _floor_plan()
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         map_complete=True,
         mission_identity=identity,
         floor_plan_is_current=MagicMock(return_value=True),
@@ -116,7 +121,9 @@ async def test_overlapping_captures_only_return_durable_records(hass) -> None:
             raise OSError("disk write failed")
 
     async def capture():
-        return await async_capture_current_slam_history(hass, slam_map, history, floor)
+        return await async_capture_current_slam_history(
+            hass, slam_map, history, lambda: floor
+        )
 
     original_lookup = history.async_retained_snapshot
 
@@ -148,10 +155,12 @@ async def test_overlapping_captures_only_return_durable_records(hass) -> None:
     await history.async_shutdown()
 
 
-async def test_explicit_capture_rejects_map_that_changes_during_encoding(hass) -> None:
+@pytest.mark.parametrize("change", ["pixels", "topology", "partition"])
+async def test_explicit_capture_during_map_updates(hass, change) -> None:
     identity = _identity()
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         map_complete=True,
         mission_identity=identity,
         floor_plan_is_current=MagicMock(return_value=True),
@@ -159,8 +168,15 @@ async def test_explicit_capture_rejects_map_that_changes_during_encoding(hass) -
     history = SlamHistoryStore(hass, "churning-current-capture")
     await history.async_load()
 
+    floor = _floor_plan()
+
     async def encode_then_change(*_args):
+        nonlocal floor
         slam_map.revision += 1
+        if change == "topology":
+            slam_map.topology_changed_at += 1
+        if change == "partition":
+            floor = replace(floor, partition_id_wire=b"other-partition")
         return _scene()
 
     with patch.object(
@@ -169,16 +185,21 @@ async def test_explicit_capture_rejects_map_that_changes_during_encoding(hass) -
         AsyncMock(side_effect=encode_then_change),
     ):
         result = await async_capture_current_slam_history(
-            hass, slam_map, history, _floor_plan()
+            hass, slam_map, history, lambda: floor
         )
-    assert result is None
-    assert history.catalog() == ()
+    if change == "pixels":
+        assert result is not None and result[0].revision == 4
+    else:
+        assert result is None
+        assert history.catalog() == ()
+    await history.async_shutdown()
 
 
 @pytest.mark.parametrize("reason", ["incomplete", "missing-identity", "decode-error"])
 async def test_capture_refuses_missing_or_unreadable_current_map(hass, reason) -> None:
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         mission_identity=None if reason == "missing-identity" else _identity(),
         map_complete=reason != "incomplete",
         floor_plan_is_current=MagicMock(return_value=True),
@@ -189,7 +210,7 @@ async def test_capture_refuses_missing_or_unreadable_current_map(hass, reason) -
         history_collector, "_async_history_scene", AsyncMock(side_effect=DecodeError)
     ) as encode:
         captured = await async_capture_current_slam_history(
-            hass, slam_map, history, _floor_plan()
+            hass, slam_map, history, _floor_plan
         )
     assert captured is None
     assert history.catalog() == ()
@@ -200,13 +221,16 @@ async def test_capture_refuses_missing_or_unreadable_current_map(hass, reason) -
 async def test_capture_refuses_missing_floor_plan(hass) -> None:
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         mission_identity=_identity(),
         map_complete=True,
         floor_plan_is_current=MagicMock(return_value=True),
     )
     history = SimpleNamespace(async_add=AsyncMock())
     with patch.object(history_collector, "_async_history_scene", AsyncMock()) as encode:
-        result = await async_capture_current_slam_history(hass, slam_map, history, None)
+        result = await async_capture_current_slam_history(
+            hass, slam_map, history, lambda: None
+        )
     assert result is None
     encode.assert_not_awaited()
     history.async_add.assert_not_awaited()
@@ -216,6 +240,7 @@ async def test_capture_refuses_floor_plan_without_wire_partition(hass) -> None:
     floor = replace(_floor_plan(), partition_id_wire=None)
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         mission_identity=_identity(),
         map_complete=True,
         floor_plan_is_current=MagicMock(return_value=True),
@@ -223,7 +248,7 @@ async def test_capture_refuses_floor_plan_without_wire_partition(hass) -> None:
     history = SimpleNamespace(async_add=AsyncMock())
     with patch.object(history_collector, "_async_history_scene", AsyncMock()) as encode:
         result = await async_capture_current_slam_history(
-            hass, slam_map, history, floor
+            hass, slam_map, history, lambda: floor
         )
     assert result is None
     encode.assert_not_awaited()
@@ -240,6 +265,7 @@ async def test_history_collector_captures_stable_complete_revision(hass) -> None
     remove_listener = MagicMock()
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         map_complete=True,
         mission_identity=_identity(),
         async_decoded_map=_decoded(synthetic_slam_entry()),
@@ -282,6 +308,7 @@ async def test_history_collector_waits_for_matching_floor_identity(hass) -> None
 
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         map_complete=True,
         mission_identity=_identity(),
         async_decoded_map=_decoded(synthetic_slam_entry()),
@@ -347,6 +374,7 @@ async def test_history_collector_retries_churn_and_skips_incomplete(hass) -> Non
 
     slam_map = SimpleNamespace(
         revision=1,
+        topology_changed_at=1.0,
         map_complete=False,
         mission_identity=_identity(),
         async_decoded_map=_decoded(synthetic_slam_entry()),
@@ -370,7 +398,9 @@ async def test_history_collector_retries_churn_and_skips_incomplete(hass) -> Non
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert history.async_add.await_count <= 1
+    captured = [call.args[1] for call in history.async_add.await_args_list]
+    assert captured == sorted(set(captured))
+    assert set(captured) <= {2, 3}
 
 
 @pytest.mark.parametrize(
@@ -383,6 +413,7 @@ async def test_history_collector_skips_incomplete_or_undecodable_scene(
     remove_listener = MagicMock()
     slam_map = SimpleNamespace(
         revision=1,
+        topology_changed_at=1.0,
         map_complete=complete,
         mission_identity=_identity(),
         async_decoded_map=_decoded(*entries),
@@ -407,10 +438,11 @@ async def test_history_collector_skips_incomplete_or_undecodable_scene(
     remove_listener.assert_called_once()
 
 
-async def test_history_collector_discards_scene_after_revision_change() -> None:
+async def test_history_collector_discards_scene_after_topology_change() -> None:
     remove_listener = MagicMock()
     slam_map = SimpleNamespace(
         revision=1,
+        topology_changed_at=1.0,
         map_complete=True,
         mission_identity=_identity(),
         async_decoded_map=_decoded(synthetic_slam_entry()),
@@ -419,6 +451,7 @@ async def test_history_collector_discards_scene_after_revision_change() -> None:
 
     async def encode_then_advance(target):
         scene = target()
+        slam_map.topology_changed_at += 1
         slam_map.revision = 2
         return scene
 
@@ -446,6 +479,7 @@ async def test_history_collector_releases_the_decoded_map_while_waiting(hass) ->
     released = weakref.ref(decoded)
     slam_map = SimpleNamespace(
         revision=4,
+        topology_changed_at=1.0,
         map_complete=True,
         mission_identity=_identity(),
         async_decoded_map=AsyncMock(return_value=decoded),
@@ -469,3 +503,53 @@ async def test_history_collector_releases_the_decoded_map_while_waiting(hass) ->
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+
+
+async def test_continuous_pixels_get_one_checkpoint_per_interval(hass, monkeypatch):
+    floor = _floor_plan()
+    history = SlamHistoryStore(hass, "pixel-updates")
+    await history.async_load()
+    listeners = []
+    slam_map = SimpleNamespace(
+        revision=1,
+        topology_changed_at=1.0,
+        map_complete=True,
+        mission_identity=_identity(),
+        async_decoded_map=_decoded(synthetic_slam_entry()),
+        async_add_listener=lambda listener: (
+            listeners.append(listener) or listeners.clear
+        ),
+    )
+    real_sleep = asyncio.sleep
+    waits = 0
+    throttled = asyncio.Event()
+
+    async def settle(_seconds):
+        nonlocal waits
+        waits += 1
+        slam_map.revision += 1
+        listeners[0]()
+        if waits == 4:
+            throttled.set()
+        await real_sleep(0)
+        asyncio.get_running_loop().call_soon(listeners[0])
+
+    # Substitute the collector's clock without changing Home Assistant's event loop.
+    monkeypatch.setattr(
+        history_collector, "asyncio", SimpleNamespace(Event=asyncio.Event, sleep=settle)
+    )
+    task = asyncio.create_task(
+        async_collect_slam_history(hass, slam_map, history, lambda: floor)
+    )
+    try:
+        await asyncio.wait_for(throttled.wait(), timeout=5)
+        (snapshot,) = history.catalog()
+        assert snapshot.revision == 2
+        assert snapshot.map_session_key == map_session_key_for_frame(
+            floor.mission_id, floor.partition_id_wire
+        )
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await history.async_shutdown()
