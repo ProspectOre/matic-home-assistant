@@ -243,6 +243,7 @@ export class EffectController {
       disposed: () => this.#disposed,
       pageActive: () => this.#pageLifecycle.active,
       projection: () => this.#projection,
+      canReducePolling: () => this.#projection?.host.robotCount === 1 && this.#workspace.pushReady,
       recoveryPending: (entry) => this.#spatialResources.recoveryPending(entry),
       ownsLiveScene: (entry) => this.#spatialResources.ownsLiveScene(entry),
       sceneRevision: (entryId, revision) => this.#spatialResources.sceneRevision(entryId, revision),

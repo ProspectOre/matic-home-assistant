@@ -76,6 +76,10 @@ export class WorkspaceSynchronizer {
     return this.#transport?.diagnostics() ?? null;
   }
 
+  get pushReady(): boolean {
+    return !!(this.#fence && this.#transport?.subscribed && this.#store.value.resources.scene.value?.manifest);
+  }
+
   sync(projection: HassProjection): boolean {
     if (this.#disposed) return false;
     const robotWasConnected = this.#callbacks.projection()?.host.robotConnected ?? null;

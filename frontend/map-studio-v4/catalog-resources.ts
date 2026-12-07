@@ -17,6 +17,7 @@ interface CatalogResourceCallbacks {
   readonly syncWorkspace: () => void;
   readonly clearPrivate: (problem: string, entryId: string | null) => void;
   readonly loadPlans: (options: { inPlace: boolean }) => void;
+  readonly canReducePolling: () => boolean;
 }
 
 /** Owns catalog request admission, coalescing and polling; the saved plans and areas are plans-effects.ts. */
@@ -32,6 +33,7 @@ export class CatalogResources {
   #catalogSuccessfulGeneration = 0;
   #queued: { preserveGeneration: boolean; recovery: CatalogRecoveryLease | null } | null = null;
   #catalogSettled: Promise<void> = Promise.resolve();
+  #pushReconciliationTicks = 0;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, requests: ResourceRequests, callbacks: CatalogResourceCallbacks) {
     this.#store = store;
@@ -59,6 +61,8 @@ export class CatalogResources {
   startPolling(): void {
     if (!this.#callbacks.pageActive() || this.#catalogTimer !== null) return;
     this.#catalogTimer = window.setInterval(() => {
+      if (++this.#pushReconciliationTicks < (this.#callbacks.canReducePolling() ? 6 : 1)) return;
+      this.#pushReconciliationTicks = 0;
       void this.refreshCatalog();
       if (needsPlanCatalog(this.#store.value)) this.#callbacks.loadPlans({ inPlace: true });
     }, 5_000);

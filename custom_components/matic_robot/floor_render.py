@@ -61,6 +61,20 @@ def _rgba(hex_color: str, alpha: int) -> tuple[int, int, int, int]:
     return (red, green, blue, alpha)
 
 
+def _blend_opaque(
+    hex_color: str, alpha: int, background: tuple[int, int, int, int]
+) -> tuple[int, int, int, int]:
+    """Blend a translucent color onto the opaque render background."""
+    red, green, blue, _ = _rgba(hex_color, alpha)
+    opacity = alpha / 255
+    return (
+        round(red * opacity + background[0] * (1 - opacity)),
+        round(green * opacity + background[1] * (1 - opacity)),
+        round(blue * opacity + background[2] * (1 - opacity)),
+        255,
+    )
+
+
 def render_floor_plan(
     floor_plan: FloorPlan | None,
     pose: RobotPose | None,
@@ -107,21 +121,17 @@ def render_floor_plan(
             height - origin_y - (y - min_y) * scale,
         )
 
-    # Semi-transparent fills only blend if drawn onto their own RGBA layer and
-    # alpha-composited; painting them straight onto the base would drop alpha.
-    rooms_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    rooms_draw = ImageDraw.Draw(rooms_layer)
+    rooms_draw = ImageDraw.Draw(image)
     projected_rooms = tuple(
         (room.name, tuple(project(value) for value in room.boundary))
         for room in floor_plan.rooms
     )
     for index, (_name, polygon) in enumerate(projected_rooms):
-        color = _rgba(_COLORS[index % len(_COLORS)], _ROOM_FILL_ALPHA)
+        color = _blend_opaque(
+            _COLORS[index % len(_COLORS)], _ROOM_FILL_ALPHA, _BACKGROUND
+        )
         rooms_draw.polygon(polygon, fill=color, outline="#E8F0FA", width=2)
-    image = Image.alpha_composite(image, rooms_layer)
 
-    labels_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    labels_draw = ImageDraw.Draw(labels_layer)
     for layout in _layout_room_labels(
         projected_rooms,
         width=width,
@@ -134,20 +144,17 @@ def render_floor_plan(
         text_height = layout.text_box[3] - layout.text_box[1]
         label_width = layout.box[2] - layout.box[0]
         label_height = layout.box[3] - layout.box[1]
+        label_layer = Image.new("RGBA", (label_width, label_height), (0, 0, 0, 0))
+        labels_draw = ImageDraw.Draw(label_layer)
         labels_draw.rounded_rectangle(
-            (
-                layout.box[0],
-                layout.box[1],
-                layout.box[2] - 1,
-                layout.box[3] - 1,
-            ),
+            (0, 0, label_width - 1, label_height - 1),
             radius=max(4, layout.font_size // 3),
             fill=_LABEL_BACKGROUND,
         )
         labels_draw.multiline_text(
             (
-                layout.box[0] + (label_width - text_width) / 2 - layout.text_box[0],
-                layout.box[1] + (label_height - text_height) / 2 - layout.text_box[1],
+                (label_width - text_width) / 2 - layout.text_box[0],
+                (label_height - text_height) / 2 - layout.text_box[1],
             ),
             text,
             fill="white",
@@ -155,7 +162,7 @@ def render_floor_plan(
             spacing=layout.spacing,
             align="center",
         )
-    image = Image.alpha_composite(image, labels_layer)
+        image.alpha_composite(label_layer, dest=(layout.box[0], layout.box[1]))
 
     robot_position = resolve_robot_map_position(floor_plan, pose, current_area)
     if robot_position is not None:
@@ -218,25 +225,68 @@ def _layout_room_labels(
         label, polygon = rooms[room_index]
         if _polygon_area(polygon) < 1:
             continue
-        room_mask = Image.new("L", (width, height), 0)
-        ImageDraw.Draw(room_mask).polygon(polygon, fill=255)
-        preferred = _polygon_center(polygon)
+        bounds = _polygon_bounds(polygon, width, height)
+        if bounds is None:
+            continue
+        left, top, right, bottom = bounds
+        room_mask = Image.new("L", (right - left + 2, bottom - top + 2), 0)
+        local_polygon = tuple((x - left + 1, y - top + 1) for x, y in polygon)
+        ImageDraw.Draw(room_mask).polygon(local_polygon, fill=255)
+        preferred_global = _polygon_center(polygon)
+        preferred = (preferred_global[0] - left + 1, preferred_global[1] - top + 1)
+        local_occupied = tuple(
+            (x1 - left + 1, y1 - top + 1, x2 - left + 1, y2 - top + 1)
+            for x1, y1, x2, y2 in occupied
+            if x1 < right + font_size
+            and x2 > left - font_size
+            and y1 < bottom + font_size
+            and y2 > top - font_size
+        )
 
         layout = _fit_room_label(
             room_index,
             label,
-            polygon,
+            local_polygon,
             room_mask,
             preferred,
-            occupied,
+            local_occupied,
             measure_draw,
             font_size,
         )
         if layout is not None:
+            layout = _translate_layout(layout, left - 1, top - 1)
             layouts.append(layout)
             occupied.append(layout.box)
 
     return tuple(sorted(layouts, key=lambda layout: layout.room_index))
+
+
+def _polygon_bounds(
+    polygon: tuple[_Point, ...], width: int, height: int
+) -> _Box | None:
+    """Return the clipped pixel bounds for a polygon."""
+    left = max(0, math.floor(min(point[0] for point in polygon)))
+    top = max(0, math.floor(min(point[1] for point in polygon)))
+    right = min(width, math.ceil(max(point[0] for point in polygon)) + 1)
+    bottom = min(height, math.ceil(max(point[1] for point in polygon)) + 1)
+    return (left, top, right, bottom) if left < right and top < bottom else None
+
+
+def _translate_layout(layout: _LabelLayout, x: int, y: int) -> _LabelLayout:
+    """Translate a local layout back to render coordinates."""
+    return _LabelLayout(
+        room_index=layout.room_index,
+        lines=layout.lines,
+        font_size=layout.font_size,
+        box=(
+            layout.box[0] + x,
+            layout.box[1] + y,
+            layout.box[2] + x,
+            layout.box[3] + y,
+        ),
+        text_box=layout.text_box,
+        spacing=layout.spacing,
+    )
 
 
 def _fit_room_label(

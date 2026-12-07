@@ -462,47 +462,28 @@ export class MaticBackend {
 
   /** Save a viewpoint placed on the map `map_session_key` names; a refusal's reason is the error's code. */
   async saveViewpoint(entryId: string, viewpoint: ViewpointSave, signal?: AbortSignal): Promise<GalleryViewpoint> {
-    const [{ parseGalleryViewpoint }, value] = await Promise.all([
-      import("./photo-gallery-data"),
-      this.#photoChange(`/api/matic_robot/photo_gallery/${encodeURIComponent(entryId)}/viewpoints`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(viewpoint),
-      }, signal),
-    ]);
-    return parseGalleryViewpoint(value);
+    const { saveViewpoint } = await import("./photo-changes");
+    return saveViewpoint(this, entryId, viewpoint, signal);
   }
 
   async deleteViewpoint(entryId: string, viewpointId: string, signal?: AbortSignal): Promise<void> {
-    await this.#photoChange(
-      `/api/matic_robot/photo_gallery/${encodeURIComponent(entryId)}/viewpoints/${encodeURIComponent(viewpointId)}`,
-      { method: "DELETE" }, signal);
+    const { deleteViewpoint } = await import("./photo-changes");
+    await deleteViewpoint(this, entryId, viewpointId, signal);
   }
 
   /** Star or unstar a photo; a refusal's reason, such as `star_limit`, is the error's code. */
   async starPhoto(entryId: string, photoId: string, starred: boolean, signal?: AbortSignal): Promise<boolean> {
-    const value = await this.#photoChange(
-      `/api/matic_robot/photo_gallery/${encodeURIComponent(entryId)}/photos/${encodeURIComponent(photoId)}/star`,
-      { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ starred }) }, signal);
-    const reply = value && typeof value === "object" ? (value as { starred?: unknown }).starred : undefined;
-    if (typeof reply !== "boolean") throw new ContractError("invalid-photo-star");
-    return reply;
+    const { starPhoto } = await import("./photo-changes");
+    return starPhoto(this, entryId, photoId, starred, signal);
   }
 
-  /** A change to a viewpoint or photo: the reply, null for none, or the server's reason as the error's code. */
-  async #photoChange(path: string, init: RequestInit, signal?: AbortSignal): Promise<unknown> {
+  /** Authenticated photo mutations, called by the lazy photo change module. */
+  async photoChange(path: string, init: RequestInit, signal?: AbortSignal): Promise<unknown> {
     return this.#request("photos", path, { ...init, headers: { Accept: "application/json", ...init.headers } },
       REQUEST_TIMEOUTS.mutation, signal, async (response, operationSignal) => {
-        if (response.status === 204) return null;
-        let value: unknown = null;
-        try {
-          value = JSON.parse(new TextDecoder().decode(await this.#readBody(response, operationSignal, 4096)));
-        } catch {
-          if (response.ok) throw new ContractError("invalid-json-response");
-        }
-        if (response.ok) return value;
-        const error = value && typeof value === "object" ? (value as { error?: unknown }).error : null;
-        throw new BackendError(typeof error === "string" && /^[a-z_]{1,64}$/.test(error) ? error : "request-failed", response.status);
+        const { photoChangeResponse } = await import("./photo-changes");
+        return photoChangeResponse(response, operationSignal,
+          (target, activeSignal, maxBytes) => this.#readBody(target, activeSignal, maxBytes));
       });
   }
 
