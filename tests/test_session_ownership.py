@@ -24,6 +24,7 @@ from custom_components.matic_robot.managed_executor import async_execute_rooms
 from custom_components.matic_robot.managed_leg import async_run_room_leg
 from custom_components.matic_robot.managed_observation import (
     LegOutcomeObserver,
+    async_wait_for_active_session_resolution,
     async_wait_for_owned_resume,
 )
 from custom_components.matic_robot.managed_run import (
@@ -288,9 +289,6 @@ async def test_returning_session_checks_identity_before_accepting_cleaning(
     hass, identity, expected_result
 ):
     robot = FakeRobot()
-    from custom_components.matic_robot.managed_observation import (
-        async_wait_for_active_session_resolution,
-    )
 
     robot.show("cleaning", current_area=ROOM.name)
     presence = AsyncMock(return_value=True)
@@ -300,6 +298,7 @@ async def test_returning_session_checks_identity_before_accepting_cleaning(
                 active_session=presence,
                 session_identity=AsyncMock(return_value=identity),
             ),
+            rooms=[ROOM],
             expected_identity=ORIGINAL,
         )
         is expected_result
@@ -315,14 +314,12 @@ async def test_returning_session_replacement_or_unknown_cannot_resume(
     hass, identity, error
 ):
     robot = FakeRobot()
-    from custom_components.matic_robot.managed_observation import (
-        async_wait_for_active_session_resolution,
-    )
 
     robot.show("cleaning", current_area=ROOM.name)
     with pytest.raises(error):
         await async_wait_for_active_session_resolution(
             robot.port(session_identity=AsyncMock(return_value=identity)),
+            rooms=[ROOM],
             expected_identity=ORIGINAL,
         )
 
@@ -807,7 +804,6 @@ async def test_state_transition_requires_a_new_identity_read(
 ):
     robot = FakeRobot()
     from custom_components.matic_robot.managed_observation import (
-        async_wait_for_active_session_resolution,
         async_wait_for_owned_start,
         async_wait_with_native_identity,
     )
@@ -851,7 +847,9 @@ async def test_state_transition_requires_a_new_identity_read(
         )
     elif phase == "return":
         waiter = async_wait_for_active_session_resolution(
-            robot.port(session_identity=reader), expected_identity=ORIGINAL
+            robot.port(session_identity=reader),
+            rooms=[ROOM],
+            expected_identity=ORIGINAL,
         )
     else:
         waiter = async_wait_with_native_identity(
@@ -1318,9 +1316,6 @@ async def test_leg_preserves_two_pause_resume_episodes_during_first_store_wait(
 
 async def test_return_does_not_accept_an_ended_read_from_before_new_cleaning(hass):
     robot = FakeRobot()
-    from custom_components.matic_robot.managed_observation import (
-        async_wait_for_active_session_resolution,
-    )
 
     read_started, release_read = asyncio.Event(), asyncio.Event()
     reads = 0
@@ -1337,7 +1332,9 @@ async def test_return_does_not_accept_an_ended_read_from_before_new_cleaning(has
     robot.show("returning")
     task = asyncio.create_task(
         async_wait_for_active_session_resolution(
-            robot.port(session_identity=reader), expected_identity=ORIGINAL
+            robot.port(session_identity=reader),
+            rooms=[ROOM],
+            expected_identity=ORIGINAL,
         )
     )
     await asyncio.wait_for(read_started.wait(), 1)

@@ -543,15 +543,12 @@ async def async_wait_for_active_session_resolution(
     robot: RobotPort,
     cancel_event: asyncio.Event | None = None,
     *,
+    rooms: Sequence[CleaningRoom],
     expected_identity: bytes | None = None,
 ) -> bool:
-    """Wait for a returning task to finish or visibly resume.
+    """Wait for an ended identity or owned cleaning in one of the leg's rooms.
 
-    ``False`` means the firmware session ended and operational handoff is safe;
-    it does not prove completion. ``True`` means cleaning resumed. A robot
-    that stops answering raises once the reconnect window passes. The
-    enclosing room timeout bounds the wait while known-active firmware
-    sessions return to their dock.
+    History verifies completion. The enclosing room timeout bounds the return.
     """
     contact = ReconnectWindow()
     while True:
@@ -573,6 +570,7 @@ async def async_wait_for_active_session_resolution(
                 state.activity is RobotActivity.CLEANING
                 and identity
                 and state is observed_state
+                and any(_area_matches_room(state.current_area, room) for room in rooms)
             ):
                 return True
         contact.read(identity)
