@@ -310,6 +310,12 @@ export class MaticBackend {
     return parseCatalog(await this.#json("catalog", CATALOG_URL, REQUEST_TIMEOUTS.catalog, signal));
   }
 
+  pose(entryId: string, signal?: AbortSignal): Promise<import("./backend-contracts").PoseModel> {
+    return import("./pose-fallback").then(({ requestPose }) =>
+      requestPose(entryId, signal, (path, requestSignal) =>
+        this.#json("pose", path, REQUEST_TIMEOUTS.workflow, requestSignal)));
+  }
+
   /**
    * Reads a saved scene, or a live manifest and the pages `base` lacks. A live
    * read takes the last encoded scene unless `latest` asks for the newest.

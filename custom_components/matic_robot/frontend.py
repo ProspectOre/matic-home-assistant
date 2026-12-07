@@ -25,7 +25,7 @@ from .photos import MaticRobotPhotoPreviewView, MaticRobotPhotoView
 from .plan_views import MaticPlansView
 from .queue_view import MaticQueueView
 from .run_thumbnails import MaticRunThumbnailView
-from .slam_catalog_view import MaticSlamCatalogView
+from .slam_catalog_view import MaticSlamCatalogView, MaticSlamPoseView
 from .slam_history_view import (
     MaticSlamHistoryCurrentView,
     MaticSlamHistoryExportView,
@@ -166,6 +166,7 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticSlamHistoryExportView)
     hass.http.register_view(MaticSlamHistoryImportView)
     hass.http.register_view(MaticSlamCatalogView(scene_view))
+    hass.http.register_view(MaticSlamPoseView(scene_view))
     hass.http.register_view(MaticAreasView)
     hass.http.register_view(MaticAreaReviewView)
     hass.http.register_view(MaticPlansView)

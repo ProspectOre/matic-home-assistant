@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 SCENE_API_URL = "/api/matic_robot/slam_scene/{entry_id}"
 SCENE_PAGES_API_URL = "/api/matic_robot/slam_scene/{entry_id}/pages"
+POSE_API_URL = "/api/matic_robot/slam_pose/{entry_id}"
 CATALOG_API_URL = "/api/matic_robot/slam_entries"
 HISTORY_API_URL = "/api/matic_robot/slam_history/{entry_id}"
 HISTORY_CURRENT_API_URL = "/api/matic_robot/slam_history/{entry_id}/current"
