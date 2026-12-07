@@ -2,19 +2,32 @@
 
 from __future__ import annotations
 
+import json
+from http import HTTPStatus
 from types import SimpleNamespace
 
+import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import Unauthorized
 
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.frontend import DATA_SLAM_SCENE_VIEW
+from custom_components.matic_robot.http import PRIVATE_NO_STORE_HEADERS
+from custom_components.matic_robot.slam_catalog_view import MaticSlamPoseView
 from custom_components.matic_robot.slam_scene import MaticSlamSceneView
 from custom_components.matic_robot.slam_view_data import pose_projection
 from custom_components.matic_robot.workspace_socket import (
     WorkspaceSocket,
     websocket_subscribe,
 )
-from tests.test_slam_scene import _browser_session_key, _fresh_pose, _runtime
+from tests.test_slam_scene import (
+    _browser_session_key,
+    _entry,
+    _fresh_pose,
+    _hass,
+    _request,
+    _runtime,
+)
 from tests.test_workspace_socket import _connection, _Hass, _LifecycleEntry
 
 
@@ -95,6 +108,29 @@ def test_poses_go_only_to_subscriptions_that_asked_for_them() -> None:
     entry.runtime_data.session.poses.set({1: _fresh_pose(0.5, 0.6, 0.0)})
     assert len(_poses(newer)) == 2
     assert manager._pose_subscribers == {"entry-a": set()}
+
+
+async def test_pose_view_reads_the_shared_pose_for_a_loaded_entry() -> None:
+    runtime = _runtime()
+    entry = _entry(runtime)
+    request = _request(_hass(entry))
+    scene = MaticSlamSceneView()
+    view = MaticSlamPoseView(scene)
+    response = await view.get(request, "entry")
+    assert response.status == HTTPStatus.OK
+    assert PRIVATE_NO_STORE_HEADERS.items() <= response.headers.items()
+    wire = json.loads(response.body)
+    assert wire["position"] == [0.1, 0.2]
+    assert wire["map_session_key"] == _browser_session_key(runtime)
+    assert wire["scene_epoch"] == scene.scene_epoch("entry")
+    assert wire["scene_revision"] == scene.current_revision("entry", runtime)
+
+    entry.state = ConfigEntryState.UNLOAD_IN_PROGRESS
+    response = await view.get(request, "entry")
+    assert response.status == HTTPStatus.NOT_FOUND
+    assert PRIVATE_NO_STORE_HEADERS.items() <= response.headers.items()
+    with pytest.raises(Unauthorized):
+        await view.get(_request(_hass(entry), admin=False), "entry")
 
 
 def test_poses_stop_for_a_demoted_user_and_an_unloading_entry() -> None:

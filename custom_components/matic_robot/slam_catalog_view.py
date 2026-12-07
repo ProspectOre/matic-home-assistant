@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
+
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .const import DOMAIN
-from .http import CATALOG_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
+from .http import (
+    CATALOG_API_URL,
+    POSE_API_URL,
+    PRIVATE_NO_STORE_HEADERS,
+    runtime_for_entry,
+)
 from .map_schema import Catalog, CatalogRow
 from .slam_scene import MaticSlamSceneView
-from .slam_view_data import catalog_entry_projection
+from .slam_view_data import catalog_entry_projection, pose_projection
 
 
 class MaticSlamCatalogView(HomeAssistantView):
@@ -50,3 +57,24 @@ class MaticSlamCatalogView(HomeAssistantView):
             )
         catalog: Catalog = {"entries": entries}
         return self.json(catalog, headers=PRIVATE_NO_STORE_HEADERS)
+
+
+class MaticSlamPoseView(HomeAssistantView):
+    """Read the shared position sample when workspace updates are unavailable."""
+
+    url = POSE_API_URL
+    name = "api:matic_robot:slam_pose"
+
+    def __init__(self, scene_view: MaticSlamSceneView) -> None:
+        self._scene_view = scene_view
+
+    @require_admin
+    async def get(self, request: web.Request, entry_id: str) -> web.Response:
+        """Return the same map-bound pose as the live subscription."""
+        runtime = runtime_for_entry(request.app[KEY_HASS], entry_id)
+        if runtime is None:
+            return web.Response(
+                status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
+            )
+        pose = pose_projection(entry_id, runtime, self._scene_view)
+        return self.json(pose, headers=PRIVATE_NO_STORE_HEADERS)
