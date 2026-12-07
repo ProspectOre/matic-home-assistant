@@ -31,7 +31,6 @@ async function openZoom(gallery) {
 for (const mode of ["top", "three"]) for (const narrow of [false, true]) {
   test(`numeric zoom shares the ${mode} camera and Fit${narrow ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await mount(page, "ready", narrow);
-    if (narrow) await gallery.locator(".map-key summary").click();
     await selectMapView(gallery, mode === "top" ? "2D photo" : "3D");
     const canvas = gallery.locator(".map-canvas");
     await fitMap(gallery);
