@@ -758,6 +758,7 @@ test("overflow during every failed snapshot cannot bypass retry backoff", async 
     await expect.poll(() => page.evaluate(() => window.workspaceHarness.events.filter(event => event.type === "resync").map(event => event.reason))).toContain("overflow");
     await page.evaluate(() => window.workspaceHarness.rejectRecoverySnapshot(new Error("temporary snapshot failure")));
     await expect.poll(() => page.evaluate(() => window.workspaceHarness.errors.length)).toBe(call - 1);
+    expect(await page.evaluate(() => window.workspaceHarness.transport.subscribed)).toBe(false);
     await page.clock.fastForward(0);
     expect(await page.evaluate(() => window.workspaceHarness.snapshotCalls)).toBe(call);
   };

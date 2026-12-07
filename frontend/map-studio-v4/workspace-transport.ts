@@ -252,6 +252,11 @@ export class WorkspaceTransport {
     this.#maxPending = Math.max(1, Math.min(MAX_INVALIDATIONS, options.maxPendingInvalidations ?? MAX_INVALIDATIONS));
   }
 
+  get subscribed(): boolean {
+    return this.#unsubscribe !== null && !this.#recovering
+      && this.#recoveryEpisodeReason === null && !this.#authorizationBlocked;
+  }
+
   async start(): Promise<void> {
     if (this.#disposed || this.#started) return;
     this.#started = true;
