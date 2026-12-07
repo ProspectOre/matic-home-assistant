@@ -15,7 +15,7 @@ test("View and Layers recover after their lazy control chunk fails to load", asy
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   const canvas = panel.locator("matic-map-canvas-v4");
   await expect(canvas.locator(".map-control-panel")).toHaveCount(0);
-  await canvas.getByRole("button", { name: "View", exact: true }).click();
+  await canvas.getByRole("button", { name: "Map options", exact: true }).click();
   await expect(panel.getByRole("alert").filter({ hasText: "Map controls didn't load" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
 
@@ -30,7 +30,7 @@ test("View and Layers recover after their lazy control chunk fails to load", asy
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
-  await panel.locator("matic-map-canvas-v4").getByRole("button", { name: "View", exact: true }).click();
+  await panel.locator("matic-map-canvas-v4").getByRole("button", { name: "Map options", exact: true }).click();
   await expect(panel.locator("matic-map-canvas-v4").getByRole("button", { name: "3D", exact: true })).toBeVisible();
   await expect.poll(() => attempts).toBe(2);
 });

@@ -23,6 +23,7 @@ import {
   mdiViewGridOutline,
   mdiImageMultipleOutline,
   mdiInformationOutline,
+  mdiLayersOutline,
   mdiMenu,
   mdiMinus,
   mdiPlaylistCheck,
@@ -53,6 +54,7 @@ export const iconTiltDown = mdiChevronDown;
 export const iconFit = mdiArrowExpandAll;
 export const iconRoomNames = mdiFormatText;
 export const iconHelp = mdiHelpCircleOutline;
+export const iconMapOptions = mdiLayersOutline;
 export const iconOrbitLeft = mdiRotateLeft;
 export const iconOrbitRight = mdiRotateRight;
 export const iconDone = mdiCheck;

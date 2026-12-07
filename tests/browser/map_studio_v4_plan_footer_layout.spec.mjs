@@ -37,6 +37,6 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   const footer = await gallery.locator(".action-bar").boundingBox();
   expect(footer.y + footer.height).toBeLessThanOrEqual(568);
   const body = await sheet.boundingBox();
-  const view = await gallery.getByRole("button", { name: "View", exact: true }).boundingBox();
+  const view = await gallery.getByRole("button", { name: "Map options", exact: true }).boundingBox();
   expect(body.y).toBeGreaterThan(view.y + view.height);
 });

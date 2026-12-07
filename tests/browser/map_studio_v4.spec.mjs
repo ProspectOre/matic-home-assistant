@@ -4759,7 +4759,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
     await selectMapView(gallery, "2D photo");
     await selectMapView(gallery, "2D rooms");
-    const layers = gallery.getByRole("button", { name: "Layers", exact: true });
+    const layers = gallery.getByRole("button", { name: "Map options", exact: true });
     await layers.click();
     await gallery.getByRole("group", { name: "Layers", exact: true }).getByRole("button", { name: /Room names/ }).click();
     await layers.click();
@@ -5356,8 +5356,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     // complementary landmark: the workspace aside is the only one.
     await expect(gallery.getByRole("complementary")).toHaveCount(1);
     await expect(gallery.getByRole("complementary", { name: "Cleaning panel" })).toBeVisible();
-    await gallery.getByRole("button", { name: "View", exact: true }).click();
-    const help = gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true });
+    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+    const help = gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true });
     await expect(help).toHaveAttribute("aria-controls", "navigation-help");
     await help.click();
     const panel = gallery.getByRole("dialog", { name: "How to move the map" });
@@ -5370,7 +5370,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(close).toBeFocused();
     await close.press("Escape");
     await expect(panel).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: "View", exact: true })).toBeFocused();
+    await expect(gallery.getByRole("button", { name: "Map options", exact: true })).toBeFocused();
   });
 
   test("keeps workflow navigation and Stop together in the inspector", async ({ page }) => {
@@ -6071,7 +6071,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(menu).toHaveCount(0);
     await expect(options).toBeFocused();
 
-    await expect(gallery.getByRole("button", { name: "View", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
     await gallery.locator("matic-map-shell-v4").evaluate(shell => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "none" }, bubbles: true, composed: true })));
     await selectMapView(gallery, "3D");
     await gallery.getByRole("button", { name: "Rotate right" }).click();
@@ -8201,8 +8201,8 @@ for (const width of [320, 390, 820, 1280]) {
     const floor = gallery.getByRole("combobox", { name: "Choose floor" });
     await expect(floor).toHaveCount(1);
     await floor.locator('option[value="current"]').evaluate((option) => { option.textContent = "An exceptionally long saved floor display name"; });
-    const view = gallery.getByRole("button", { name: "View", exact: true });
-    const layers = gallery.getByRole("button", { name: "Layers", exact: true });
+    const view = gallery.getByRole("button", { name: "Map options", exact: true });
+    const layers = gallery.getByRole("button", { name: "Map options", exact: true });
     const cluster = gallery.locator(".map-tools");
     const camera = gallery.getByRole("toolbar", { name: "Map camera controls" });
     await selectMapView(gallery, "3D");
@@ -8267,7 +8267,7 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   const footer = await gallery.locator(".action-bar").boundingBox();
   expect(footer.y + footer.height).toBeLessThanOrEqual(568);
   const body = await sheet.boundingBox();
-  const view = await gallery.getByRole("button", { name: "View", exact: true }).boundingBox();
+  const view = await gallery.getByRole("button", { name: "Map options", exact: true }).boundingBox();
   expect(body.y).toBeGreaterThan(view.y + view.height);
 });
 
@@ -8289,8 +8289,8 @@ for (const width of [1024, 1100]) {
       expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
         && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y, selector).toBe(false);
     }
-    await gallery.getByRole("button", { name: "View", exact: true }).click();
-    const view = gallery.getByRole("group", { name: "Map view" });
+    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+    const view = gallery.getByRole("group", { name: "View", exact: true });
     await expect(view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true })).toBeEnabled();
     await view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).homePresentation.view).toBe("three");
@@ -8317,8 +8317,8 @@ for (const width of [1024, 1100]) {
             element.replaceWorkspaceState({ ...state, view: three ? "three" : "top",
               selection: { ...state.selection, roomIds: selected ? ["room-a", "room-b"] : [] } });
           }, { three, selected });
-          await gallery.getByRole("button", { name: "View", exact: true }).click();
-          const launcher = gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true });
+          await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+          const launcher = gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true });
           await launcher.click();
           const help = gallery.getByRole("dialog", { name: "How to move the map", exact: true });
           await expect(help).toBeVisible();
@@ -8341,14 +8341,14 @@ for (const width of [1024, 1100]) {
           }
           // Activating another map control dismisses this non-modal help.
           await expect(help).toHaveCount(0);
-          await gallery.getByRole("button", { name: "View", exact: true }).click();
-          await gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true }).click();
+          await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+          await gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true }).click();
           await expect(help).toBeVisible();
           const close = help.getByRole("button", { name: "Close", exact: true });
           await close.scrollIntoViewIfNeeded();
           await close.click();
           await expect(help).toHaveCount(0);
-          await expect(gallery.getByRole("button", { name: "View", exact: true })).toBeFocused();
+          await expect(gallery.getByRole("button", { name: "Map options", exact: true })).toBeFocused();
         });
       }
     }
@@ -8378,9 +8378,8 @@ for (const width of [320, 390]) {
       await selectMapView(gallery, "3D");
       await expect.poll(async () => (await snapshot(page)).view).toBe("three");
       await fitMap(gallery);
-      const yaw = (await snapshot(page)).cameras.three?.yaw ?? null;
-      await gallery.getByRole("button", { name: "Rotate right" }).click();
-      await expect.poll(async () => (await snapshot(page)).cameras.three?.yaw ?? null).not.toBe(yaw);
+      // Touch rotates and tilts with two fingers, so the camera steps stay out of the corner.
+      await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toBeHidden();
       await expect(sheet).toHaveAttribute("data-detent", detent);
     }
     await more.click();
@@ -9045,10 +9044,10 @@ test("companion safe areas keep navigation and drawing actions clear of system U
   await expect.poll(async () => Math.round(initialHeight - (await bar.boundingBox()).height)).toBe(62);
   const floor = await gallery.getByRole("combobox", { name: "Choose floor" }).boundingBox();
   expect(floor.x).toBeGreaterThanOrEqual(62);
-  await gallery.getByRole("button", { name: "View", exact: true }).click();
-  const fit = await gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Fit map", exact: true }).boundingBox();
+  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+  const fit = await gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Fit map", exact: true }).boundingBox();
   expect(fit.x + fit.width).toBeLessThanOrEqual(844 - 62);
-  const overflow = gallery.getByRole("button", { name: "Layers", exact: true });
+  const overflow = gallery.getByRole("button", { name: "Map options", exact: true });
   const overflowBox = await overflow.boundingBox();
   expect(overflowBox.x + overflowBox.width).toBeLessThanOrEqual(844 - 62);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -10350,8 +10349,8 @@ test.describe("Map Studio accessibility baselines", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
     await settleWorkspace(gallery);
-    await gallery.getByRole("button", { name: "Layers", exact: true }).click();
-    await expect(gallery.getByRole("group", { name: "Layers" })).toBeVisible();
+    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+    await expect(gallery.getByRole("group", { name: "Layers", exact: true })).toBeVisible();
     const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
     expect(axeFindings(violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
     expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
@@ -10452,8 +10451,8 @@ test.describe("Map Studio accessibility baselines", () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "ready" });
     await settleWorkspace(gallery);
-    await gallery.getByRole("button", { name: "View", exact: true }).click();
-    await gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true }).click();
+    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+    await gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true }).click();
     const title = gallery.getByRole("dialog", { name: "How to move the map" }).getByRole("heading", { name: "How to move the map" });
     await expect(title).toHaveJSProperty("tagName", "H2");
     await expect(title).toHaveCSS("font-size", "13px");
@@ -10830,8 +10829,8 @@ test.describe("Map Studio resolved theme colours", () => {
     const phone = await loadGallery(page, { scenario: "ready", narrow: true });
     await settleWorkspace(phone);
     await theme(page, HA_LIGHT);
-    await phone.getByRole("button", { name: "Layers", exact: true }).click();
-    const names = phone.locator(".map-control-panel[aria-label='Layers']").getByRole("button", { name: /Room names/ }).locator(".ms-switch");
+    await phone.getByRole("button", { name: "Map options", exact: true }).click();
+    const names = phone.locator(".map-control-panel").getByRole("button", { name: /Room names/ }).locator(".ms-switch");
     await expect.poll(() => names.evaluate((element) => getComputedStyle(element, "::before").backgroundColor), "Room names").toBe(indicator);
   });
 
@@ -10850,8 +10849,8 @@ test.describe("Map Studio resolved theme colours", () => {
       await page.mouse.up();
       return { differ: hover !== pressed };
     };
-    await gallery.getByRole("button", { name: "View", exact: true }).click();
-    expect(await states(gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Fit map", exact: true })), "plain").toEqual({ differ: true });
+    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+    expect(await states(gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Fit map", exact: true })), "plain").toEqual({ differ: true });
     expect(await states(gallery.getByRole("button", { name: "Back to Home" })), "secondary").toEqual({ differ: true });
   });
 });

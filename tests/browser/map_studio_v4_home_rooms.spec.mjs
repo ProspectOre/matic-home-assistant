@@ -338,9 +338,9 @@ test.describe("home by state", () => {
       const map = gallery.locator("matic-map-canvas-v4");
       await expect(map.locator(".scene-window")).toBeVisible();
       await expect(map.locator(".map-message")).toHaveCount(0);
-      await expect(map.getByRole("button", { name: "View", exact: true })).toBeVisible();
-      await expect(map.getByRole("button", { name: "Layers", exact: true })).toBeVisible();
-      await map.getByRole("button", { name: "View", exact: true }).click();
+      await expect(map.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
+      await expect(map.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
+      await map.getByRole("button", { name: "Map options", exact: true }).click();
       await expect(map.getByRole("button", { name: "Fit map", exact: true })).toBeVisible();
       await expect(map.getByRole("button", { name: "Map controls", exact: true })).toBeVisible();
       await map.getByRole("button", { name: "2D rooms", exact: true }).click();
@@ -751,8 +751,8 @@ test.describe("the plan card", () => {
 // View and Layers stay with the map; Map display and numeric zoom live in
 // Robot settings, as defined in docs/redesign/settings.md.
 const canvasOf = (gallery) => gallery.locator("matic-map-canvas-v4");
-const viewButton = (gallery) => canvasOf(gallery).getByRole("button", { name: "View", exact: true });
-const viewPanel = (gallery) => canvasOf(gallery).getByRole("group", { name: "Map view" });
+const viewButton = (gallery) => canvasOf(gallery).getByRole("button", { name: "Map options", exact: true });
+const viewPanel = (gallery) => canvasOf(gallery).getByRole("group", { name: "View", exact: true });
 const openView = async (gallery) => {
   await viewButton(gallery).click();
   await expect(viewPanel(gallery)).toBeVisible();
@@ -802,7 +802,7 @@ test.describe("View, Layers and robot map settings", () => {
       const gallery = await loadGallery(page, { scenario });
       await expect(gallery.getByRole("combobox", { name: "Choose floor" })).toHaveCount(0);
       await expect(viewButton(gallery)).toHaveCount(0);
-      await expect(canvasOf(gallery).getByRole("button", { name: "Layers", exact: true })).toHaveCount(0);
+      await expect(canvasOf(gallery).getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
     }
   });
 
@@ -1019,11 +1019,11 @@ for (const narrow of [true, false]) {
       const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
       await kitchen.click();
       await expect(kitchen).toHaveAttribute("aria-expanded", "true");
-      const view = gallery.getByRole("button", { name: "View", exact: true });
+      const view = gallery.getByRole("button", { name: "Map options", exact: true });
       await view.click();
-      await expect(gallery.getByRole("group", { name: "Map view" })).toBeVisible();
+      await expect(gallery.getByRole("group", { name: "View", exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(gallery.getByRole("group", { name: "Map view" })).toHaveCount(0);
+      await expect(gallery.getByRole("group", { name: "View", exact: true })).toHaveCount(0);
       await expect(view).toHaveAttribute("aria-expanded", "false");
       await expect(view).toBeFocused();
       await expect(kitchen).toHaveAttribute("aria-expanded", "true");
@@ -1572,8 +1572,8 @@ test.describe("cleaning history", () => {
   test("a saved map offers no Robot trail, which only draws on the live map @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history", narrow: true });
     const canvas = gallery.locator("matic-map-canvas-v4");
-    await canvas.getByRole("button", { name: "Layers", exact: true }).click();
-    await expect(canvas.locator(".map-control-panel[aria-label='Layers']").getByRole("button", { name: /Robot trail/ })).toHaveCount(0);
+    await canvas.getByRole("button", { name: "Map options", exact: true }).click();
+    await expect(canvas.locator(".map-control-panel").getByRole("button", { name: /Robot trail/ })).toHaveCount(0);
   });
 });
 

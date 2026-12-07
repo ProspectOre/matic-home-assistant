@@ -80,8 +80,8 @@ const mountPanel = async (page, wifiSignal, moduleSource = "typescript", options
 
 test("Layers turns on the Wi-Fi signal layer and reads the survey", async ({ page }) => {
   const panel = await mountPanel(page, SURVEY);
-  await expect(panel.getByRole("button", { name: "Layers", exact: true })).toBeVisible();
-  await panel.locator("[data-layer-menu]").click();
+  await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
+  await panel.locator("[data-map-menu]").click();
   await expect.poll(() => wifiRow(panel)).toEqual({ checked: "false", text: "Wi-Fi signal The robot measures Wi-Fi while cleaning. Color shows surveyed cells." });
 
   await panel.locator("[data-layer-control=wifi]").click();
@@ -102,7 +102,7 @@ test("Layers turns on the Wi-Fi signal layer and reads the survey", async ({ pag
 
 test("the legend explains robot readings, preserves room ranking, and reads sample counts", async ({ page }) => {
   const panel = await mountPanel(page, COVERED, "packaged");
-  await panel.locator("[data-layer-menu]").click();
+  await panel.locator("[data-map-menu]").click();
   await expect.poll(() => wifiRow(panel)).not.toBeNull();
   await panel.locator("[data-layer-control=wifi]").click();
   await page.keyboard.press("Escape");
@@ -123,7 +123,7 @@ test("the legend explains robot readings, preserves room ranking, and reads samp
 test("the legend fits a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const panel = await mountPanel(page, SURVEY, "packaged");
-  await panel.locator("[data-layer-menu]").click();
+  await panel.locator("[data-map-menu]").click();
   await expect.poll(() => wifiRow(panel)).not.toBeNull();
   await panel.locator("[data-layer-control=wifi]").click();
   await page.keyboard.press("Escape");
@@ -134,7 +134,7 @@ test("the legend fits a narrow screen", async ({ page }) => {
 test("the layer picks up new cells while it stays on", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, { enabled: true, cell_size: 0.5, cells: [] });
-  await panel.locator("[data-layer-menu]").click();
+  await panel.locator("[data-map-menu]").click();
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal?.status)).toBe("ready");
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal.cells)).toEqual([]);
@@ -147,7 +147,7 @@ test("the layer picks up new cells while it stays on", async ({ page }) => {
 test("a reattached panel keeps refreshing a layer left on", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, { enabled: true, cell_size: 0.5, cells: [] });
-  await panel.locator("[data-layer-menu]").click();
+  await panel.locator("[data-map-menu]").click();
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal?.status)).toBe("ready");
 
@@ -164,7 +164,7 @@ test("a reattached panel keeps refreshing a layer left on", async ({ page }) => 
 test("a floor change from the catalog drops the old floor's cells", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, SURVEY);
-  await panel.locator("[data-layer-menu]").click();
+  await panel.locator("[data-map-menu]").click();
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal?.cells.length)).toBe(2);
 
@@ -186,7 +186,7 @@ test("a floor change from the catalog drops the old floor's cells", async ({ pag
 test("a new map session on the same floor drops the old frame's cells", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, SURVEY);
-  await panel.locator("[data-layer-menu]").click();
+  await panel.locator("[data-map-menu]").click();
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal?.cells.length)).toBe(2);
 
@@ -205,7 +205,7 @@ test("a new map session on the same floor drops the old frame's cells", async ({
 
 test("an empty, disabled survey keeps its state explicit", async ({ page }) => {
   const panel = await mountPanel(page, { enabled: false, cell_size: 0.5, cells: [] });
-  await panel.locator("[data-layer-menu]").click();
+  await panel.locator("[data-map-menu]").click();
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toEqual({
     status: "ready", surveying: false, cells: [], rooms: [],
@@ -218,7 +218,7 @@ test("an empty, disabled survey keeps its state explicit", async ({ page }) => {
 
 test("Layers explains empty and failed Wi-Fi reads while keeping the selected state visible", async ({ page }) => {
   const panel = await mountPanel(page, { enabled: true, cell_size: 0.5, cells: [] });
-  await panel.locator("[data-layer-menu]").click();
+  await panel.locator("[data-map-menu]").click();
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => wifiRow(panel)).toEqual({
     checked: "true",
@@ -239,7 +239,7 @@ test("Layers explains empty and failed Wi-Fi reads while keeping the selected st
 test("the row stays hidden without a survey endpoint", async ({ page }) => {
   const { wifi_heatmap_url: _endpoint, ...entry } = catalogEntry();
   const panel = await mountPanel(page, null, "typescript", { initialCatalogEntries: [entry] });
-  await panel.locator("[data-layer-menu]").click();
+  await panel.locator("[data-map-menu]").click();
   await expect.poll(() => panel.evaluate((element) => Boolean(element.shadowRoot))).toBe(true);
   expect(await wifiRow(panel)).toBeNull();
 });

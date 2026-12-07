@@ -12,7 +12,7 @@ const mount = async (page, options = {}) => {
 
 const canvas = (panel) => panel.locator("matic-map-canvas-v4");
 const state = (panel) => panel.evaluate((element) => element.getWorkspaceSnapshot());
-const layerMenu = (panel) => panel.locator(".map-control-panel[aria-label='Layers']");
+const layerMenu = (panel) => panel.locator(".map-control-panel");
 const setWorkflow = (panel, workflow) => panel.locator("matic-map-shell-v4").evaluate((shell, value) => shell.dispatchEvent(
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: value }, bubbles: true, composed: true }),
 ), workflow);
@@ -24,8 +24,8 @@ test("View and Layers bodies load on first opening and leave focus on their summ
   page.on("request", (request) => {
     if (request.url().includes("/map_studio_v4/chunks/map-control-panels-")) requests.push(request.url());
   });
-  const view = map.getByRole("button", { name: "View", exact: true });
-  const layers = map.getByRole("button", { name: "Layers", exact: true });
+  const view = map.getByRole("button", { name: "Map options", exact: true });
+  const layers = map.getByRole("button", { name: "Map options", exact: true });
   await expect(map.locator(".map-control-panel")).toHaveCount(0);
 
   await view.click();
@@ -48,14 +48,14 @@ test("View and Layers bodies load on first opening and leave focus on their summ
 test("View offers three presets and remembers the household choice during a forced 2D task", async ({ page }) => {
   const panel = await mount(page);
   const map = canvas(panel);
-  await map.getByRole("button", { name: "View", exact: true }).click();
+  await map.getByRole("button", { name: "Map options", exact: true }).click();
   await map.getByRole("button", { name: "2D rooms", exact: true }).click();
   await expect.poll(async () => (await state(panel)).appearance).toBe("rooms");
   expect((await state(panel)).view).toBe("top");
 
   await setWorkflow(panel, "rooms");
   await expect.poll(async () => (await state(panel)).workflow).toBe("rooms");
-  await map.getByRole("button", { name: "View", exact: true }).click();
+  await map.getByRole("button", { name: "Map options", exact: true }).click();
   const threeD = map.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true });
   await expect(threeD).toBeVisible();
   await threeD.click();
@@ -76,7 +76,7 @@ test("Layers lists independent live layers and hides no-go zones when switched o
     zones: [{ kind: "no_go", outline: zone, holes: [], room_ids: [], area_ids: [] },
       { kind: "unknown", outline: zone, holes: [], room_ids: [], area_ids: [] }] };
   const panel = await mount(page, { initialAreasCatalog: areas });
-  await canvas(panel).getByRole("button", { name: "Layers", exact: true }).click();
+  await canvas(panel).getByRole("button", { name: "Map options", exact: true }).click();
   await expect(layerMenu(panel).getByRole("button", { name: /No-go zones/ })).toHaveAttribute("aria-pressed", "true");
   await expect(layerMenu(panel).getByRole("button", { name: /Room names/ })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toContain("No-go zone");
@@ -88,7 +88,7 @@ test("Layers lists independent live layers and hides no-go zones when switched o
 test("Fit lives under View and double-clicking the map fits the whole scene", async ({ page }) => {
   const panel = await mount(page);
   const map = canvas(panel);
-  await map.getByRole("button", { name: "View", exact: true }).click();
+  await map.getByRole("button", { name: "Map options", exact: true }).click();
   await expect(map.getByRole("button", { name: "Fit map", exact: true })).toBeVisible();
   await map.evaluate((element) => element.rendererController.zoomAt(2));
   await expect.poll(() => map.evaluate((element) => element.rendererDiagnostics().fitActive)).toBe(false);
@@ -109,9 +109,9 @@ test("Compass appears after a 3D rotation and resets the camera heading", async 
 test("Map controls help returns focus to View after Escape", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   const gallery = await loadGallery(page, { scenario: "ready" });
-  const view = gallery.getByRole("button", { name: "View", exact: true });
+  const view = gallery.getByRole("button", { name: "Map options", exact: true });
   await view.click();
-  await gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true }).click();
+  await gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true }).click();
   const help = gallery.getByRole("dialog", { name: "How to move the map", exact: true });
   await expect(help).toBeVisible();
   await page.keyboard.press("Escape");
@@ -122,9 +122,9 @@ test("Map controls help returns focus to View after Escape", async ({ page }) =>
 test("Map controls help returns focus to View after touch dismissal @mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
-  const view = gallery.getByRole("button", { name: "View", exact: true });
+  const view = gallery.getByRole("button", { name: "Map options", exact: true });
   await view.tap();
-  await gallery.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true }).tap();
+  await gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true }).tap();
   const help = gallery.getByRole("dialog", { name: "How to move the map", exact: true });
   await expect(help).toBeVisible();
   await help.getByRole("button", { name: "Close", exact: true }).tap();
