@@ -1,5 +1,5 @@
 import type { AreaCircle, SceneModel } from "./backend-contracts";
-import type { CoordinateEditCapture, WorkspaceState } from "./contracts";
+import type { CoordinateEditCapture, MapQuality, WorkspaceState } from "./contracts";
 import { canShowExactPose, hasCoordinateEditAdmission, topView } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
 import type { OverlayGeometry } from "./overlay-geometry";
@@ -49,6 +49,23 @@ export const layersNeeded = (state: WorkspaceState, scene: SceneModel | null): "
       && (state.labelsVisible || roomColours(state) || selectedRoomNames(state).size)) ? "soon" : null;
 };
 
+interface RasterHost {
+  readonly scene: () => SceneModel | null;
+  /** The page is active and the renderer is drawing without WebGL. */
+  readonly active: () => boolean;
+  readonly rendered: (points: number) => void;
+  readonly requestRender: () => void;
+}
+
+interface RasterProjection {
+  readonly scene: SceneModel;
+  readonly matrix: Float32Array;
+  readonly width: number;
+  readonly height: number;
+  readonly maximum: boolean;
+  readonly density: number;
+}
+
 // Matches the literal colours the overlay shipped with, so nothing changes
 // until a host wires `readCanvasPalette()` through `setPalette()`.
 const DEFAULT_PALETTE: CanvasPalette = {
@@ -61,26 +78,13 @@ const DEFAULT_PALETTE: CanvasPalette = {
   forced: false,
 };
 
-interface RasterHost {
-  readonly scene: () => SceneModel | null;
-  /** The page is active and the renderer is drawing without WebGL. */
-  readonly active: () => boolean;
-  readonly rendered: (points: number) => void;
-  readonly requestRender: () => void;
-}
-
 /** The point cloud drawn with Canvas 2D when WebGL2 is unavailable. */
 export class FallbackRaster {
   readonly #camera: RendererCamera;
   readonly #host: RasterHost;
   canvas: HTMLCanvasElement | null = null;
   #context: CanvasRenderingContext2D | null = null;
-  #projection: {
-    readonly scene: SceneModel;
-    readonly matrix: Float32Array;
-    readonly width: number;
-    readonly height: number;
-  } | null = null;
+  #projection: RasterProjection | null = null;
   #frame: number | null = null;
 
   constructor(camera: RendererCamera, host: RasterHost) {
@@ -96,63 +100,70 @@ export class FallbackRaster {
   }
 
   /** Rebuilds the raster when the scene, viewport or camera changed. */
-  update(scene: SceneModel): void {
+  update(scene: SceneModel, quality: MapQuality): void {
     const projection = this.#projection;
     const { viewport, matrix } = this.#camera;
-    if (!projection || projection.scene !== scene
+    const maximum = quality === "maximum";
+    const density = Math.min(window.devicePixelRatio || 1, maximum ? 3 : Infinity);
+    if (!projection || projection.scene !== scene || projection.maximum !== maximum
       || projection.width !== viewport.width || projection.height !== viewport.height
-      || !projection.matrix.every((value, index) => value === matrix[index])) {
-      this.#build(scene);
+      || projection.density !== density || !projection.matrix.every((value, index) => value === matrix[index])) {
+      this.cancel();
+      this.#build({ scene, matrix: new Float32Array(matrix), width: viewport.width, height: viewport.height, maximum, density });
     }
   }
 
-  #build(scene: SceneModel): void {
-    const context = this.#context;
-    const canvas = this.canvas;
-    if (!context || !canvas) return;
-    this.cancel();
-    const projection = {
-      scene,
-      matrix: new Float32Array(this.#camera.matrix),
-      width: this.#camera.viewport.width,
-      height: this.#camera.viewport.height,
-    };
+  #build(projection: RasterProjection): void {
+    const preview = this.#context;
+    if (!preview) return;
     this.#projection = projection;
-    // Cache the camera-aligned raster, capped at four MiB regardless of zoom
-    // or display density. Animation frames only composite this cached layer.
-    const scale = Math.min(window.devicePixelRatio || 1,
-      1024 / Math.max(1, projection.width), 1024 / Math.max(1, projection.height));
-    canvas.width = Math.max(1, Math.round(projection.width * scale));
-    canvas.height = Math.max(1, Math.round(projection.height * scale));
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-    this.#host.rendered(0);
+    const { scene, matrix, width, height, maximum, density } = projection;
     const view = new DataView(scene.buffer, scene.pointOffset, scene.total * 8);
-    const step = Math.max(1, Math.ceil(scene.total / 50_000));
-    let index = 0;
-    let rendered = 0;
-    const drawChunk = (): void => {
-      if (!this.#host.active() || scene !== this.#host.scene() || projection !== this.#projection) return;
-      this.#frame = null;
-      const started = performance.now();
-      let processed = 0;
-      while (index < scene.total && processed < 2_000) {
-        const offset = index * 8;
-        const point = this.#camera.projectCell(view.getUint16(offset, true), view.getUint16(offset + 2, true),
-          view.getUint8(offset + 4), true, projection.matrix, projection);
-        if (point) {
-          context.fillStyle = `rgb(${view.getUint8(offset + 5)} ${view.getUint8(offset + 6)} ${view.getUint8(offset + 7)})`;
-          context.fillRect(point.x - 0.75, point.y - 0.75, 1.5, 1.5);
+    const axis = Math.max(1, width, height);
+    const previewScale = Math.min(density, 1024 / axis);
+    const fullScale = Math.min(density, 3072 / axis, 2000 / Math.sqrt(Math.max(1, width * height)));
+    const previewStep = Math.max(1, Math.ceil(scene.total / 50_000));
+    this.#host.rendered(0);
+
+    // Keep the current projection visible as it refines. A single timer owns
+    // both passes, so a floor change or a pan cancels either one immediately.
+    const draw = (target: CanvasRenderingContext2D, step: number, scale: number): void => {
+      const refining = target !== preview;
+      const pixels = refining ? Math.floor : Math.round;
+      target.canvas.width = Math.max(1, pixels(width * scale));
+      target.canvas.height = Math.max(1, pixels(height * scale));
+      target.setTransform(scale, 0, 0, scale, 0, 0);
+      let index = 0;
+      const chunk = (): void => {
+        this.#frame = null;
+        if (projection !== this.#projection || !this.#host.active() || scene !== this.#host.scene()) return;
+        const started = performance.now();
+        for (let count = 1; index < scene.total; count++) {
+          const offset = index * 8;
+          const point = this.#camera.projectCell(view.getUint16(offset, true), view.getUint16(offset + 2, true),
+            view.getUint8(offset + 4), true, matrix, projection);
+          if (point) {
+            target.fillStyle = `rgb(${view.getUint8(offset + 5)} ${view.getUint8(offset + 6)} ${view.getUint8(offset + 7)})`;
+            target.fillRect(point.x - 0.75, point.y - 0.75, 1.5, 1.5);
+          }
+          index += step;
+          if (count === 2000 || (count % 64 === 0 && performance.now() - started >= 4)) break;
         }
-        index += step;
-        processed += 1;
-        rendered += 1;
-        if (processed % 64 === 0 && performance.now() - started >= 4) break;
-      }
-      this.#host.rendered(rendered);
-      this.#host.requestRender();
-      if (index < scene.total) this.#frame = window.setTimeout(drawChunk, 0);
+        if (!refining || index >= scene.total) {
+          this.canvas = target.canvas;
+          this.#context = target;
+          this.#host.rendered(index / step);
+          this.#host.requestRender();
+        }
+        if (index < scene.total) this.#frame = window.setTimeout(chunk, 0);
+        else if (!refining && maximum && (step > 1 || fullScale > previewScale)) {
+          const detail = document.createElement("canvas").getContext("2d", { alpha: true });
+          if (detail) draw(detail, 1, fullScale);
+        }
+      };
+      this.#frame = window.setTimeout(chunk, 0);
     };
-    this.#frame = window.setTimeout(drawChunk, 0);
+    draw(preview, previewStep, previewScale);
   }
 
   cancel(): void {
@@ -284,17 +295,8 @@ export class RendererOverlay {
     this.#modules.drawOverlays?.drawTaskOverlays(context, state, circles, this.#cursor, palette,
       bounds.width, bounds.height,
       (x, y, height, clip) => camera.projectMeters(x, y, height, clip));
-    this.#modules.layers?.drawViewpoints(context, state, palette,
-      (x, y, height, clip) => camera.projectMeters(x, y, height, clip));
-    if (this.#marker) {
-      this.#modules.layers?.drawInspectMarker(context, this.#marker, palette,
-        (x, y) => camera.projectMeters(x, y, 0, false));
-    }
+    this.#modules.layers?.drawMapMarkers(context, state, palette, camera, this.#marker, this.#lastSeenLabel);
     const pose = state.resources.pose.value;
-    if (state.seen) {
-      this.#modules.layers?.drawLastSeenDuringRun(context, state, palette,
-        (x, y, height, clip) => camera.projectMeters(x, y, height, clip), this.#lastSeenLabel);
-    }
     if (canShowExactPose(state) && pose?.position) {
       // Pose coordinates share the floor-plan's meter space. Scene geometry is
       // stored in origin-relative cells, so it must cross the same conversion
@@ -304,14 +306,8 @@ export class RendererOverlay {
       if (marker && typeof heading === "number") {
         this.#modules.loadRobot();
         if (this.#host.robotInScene()) return;
-        const [x, y] = pose.position;
-        const metersPerCell = scene.metadata.metersPerCell;
-        if (this.#modules.robot?.drawVectorRobot(context, (forward, left, height) => camera.projectMeters(
-          x + forward * Math.cos(heading) - left * Math.sin(heading),
-          y + forward * Math.sin(heading) + left * Math.cos(heading),
-          height / metersPerCell,
-          false,
-        ), heading, palette)) return;
+        if (this.#modules.robot?.drawRobotAtPose(context, camera, pose.position, heading,
+          scene.metadata.metersPerCell, palette)) return;
       }
       if (marker) {
         context.beginPath();

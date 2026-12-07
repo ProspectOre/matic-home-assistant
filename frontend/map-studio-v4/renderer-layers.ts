@@ -1,4 +1,7 @@
 import type { WorkspaceState } from "./contracts";
+import { drawViewpoints } from "./photo-marks";
+import { drawInspectMarker } from "./map-inspect";
+import type { RendererCamera } from "./renderer-camera";
 import type { SceneRoom } from "./backend-contracts";
 import type { CanvasPalette } from "./theme-probe";
 import { rgba } from "./theme-probe";
@@ -7,8 +10,7 @@ import { canShowExactPose } from "./state";
 
 export { OverlayGeometry } from "./overlay-geometry";
 export { mapLegends } from "./map-layers";
-export { drawViewpoints } from "./photo-marks";
-export { drawInspectMarker, inspectAt, inspectMarker, inspectPanel, inspectRoom, stillInspectable } from "./map-inspect";
+export { inspectAt, inspectMarker, inspectPanel, inspectRoom, stillInspectable } from "./map-inspect";
 
 export interface MapPoint {
   readonly x: number;
@@ -159,6 +161,17 @@ export function drawRoomNames(
   }
   for (const paint of labels) paint();
   return { offsets: labelOffsets, retryWithoutHistory: false };
+}
+
+/** Paint the map-space markers in their overlay order. */
+export function drawMapMarkers(
+  context: CanvasRenderingContext2D, state: WorkspaceState, palette: CanvasPalette,
+  camera: RendererCamera, inspected: MapPoint | null, lastSeenLabel: string,
+): void {
+  const project: ProjectMeters = (x, y, height, clip) => camera.projectMeters(x, y, height, clip);
+  drawViewpoints(context, state, palette, project);
+  if (inspected) drawInspectMarker(context, inspected, palette, (x, y) => project(x, y, 0, false));
+  if (state.seen) drawLastSeenDuringRun(context, state, palette, project, lastSeenLabel);
 }
 
 export function drawLastSeenDuringRun(

@@ -796,13 +796,7 @@ export class RendererController {
     geometry?.draw(this.#view.matrix, width, height, this.#pixelRatio(),
       height / (2 * camera.distance * (camera.orthographic ? 1 : Math.tan(PERSPECTIVE_FIELD_OF_VIEW / 2))));
     const pose = this.#state && canShowExactPose(this.#state) ? this.#state.resources.pose.value : null;
-    const robot = this.#robot();
-    const world = pose?.position && this.#view.worldOfMeters(pose.position[0], pose.position[1]);
-    if (robot && world && typeof pose?.heading === "number") {
-      robot.draw(this.#view.matrix, world[0], world[1], pose.heading,
-        this.#view.viewport.height / (2 * (camera.orthographic ? camera.distance : Math.tan(PERSPECTIVE_FIELD_OF_VIEW / 2))),
-        this.#overlay.palette.accent);
-    }
+    this.#robot()?.draw(this.#view, pose, this.#overlay.palette.accent);
   }
 
   /**
@@ -878,7 +872,7 @@ export class RendererController {
       this.#renderedPoints = 0;
       return;
     }
-    this.#raster.update(scene);
+    this.#raster.update(scene, this.#state?.quality ?? "auto");
   }
 
   #setSurfaceNeeded(needed: boolean, supported = true): void {

@@ -172,8 +172,8 @@ export class RendererGl {
         vec4 clip = uViewProjection * vec4(world, 1.0);
         gl_Position = clip;
         float cellMeters = uMetersPerCell * uSampleStep;
-        vec4 clipX = uViewProjection * vec4(world + vec3(cellMeters, 0.0, 0.0), 1.0);
-        vec4 clipZ = uViewProjection * vec4(world + vec3(0.0, 0.0, cellMeters), 1.0);
+        vec4 clipX = clip + uViewProjection[0] * cellMeters;
+        vec4 clipZ = clip + uViewProjection[2] * cellMeters;
         float cellDiameter = 1.0;
         if (clip.w > 0.02 && clipX.w > 0.02 && clipZ.w > 0.02) {
           vec2 cellX = (clipX.xy / clipX.w - clip.xy / clip.w) * uViewportSize * 0.5;
@@ -187,6 +187,7 @@ export class RendererGl {
         vColor = aColor;
       }
     `);
+    // The fragment mixes toward luminance using the weights of CSS saturate().
     const fragment = this.#compile(gl.FRAGMENT_SHADER, `#version 300 es
       precision highp float;
       uniform float uSaturation;
@@ -199,7 +200,6 @@ export class RendererGl {
         float edge = 1.0 - smoothstep(1.0 - edgeWidth * 0.5, 1.0 + edgeWidth * 0.5, radius);
         if (edge <= 0.0) discard;
         vec3 colour = pow(vColor, vec3(0.94));
-        // The weights of CSS saturate().
         outColor = vec4(mix(vec3(dot(colour, vec3(0.213, 0.715, 0.072))), colour, uSaturation), edge);
       }
     `);
