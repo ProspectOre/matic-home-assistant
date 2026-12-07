@@ -1,5 +1,5 @@
 import { parsePose, type PoseModel } from "./backend-contracts";
-import { BackendError, isAccessDeniedError } from "./backend";
+import { isAccessDeniedError } from "./backend";
 import type { HassProjection } from "./contracts";
 import type { WorkspaceStore } from "./state";
 
@@ -8,7 +8,6 @@ const NOT_FOUND_BACKOFF_MS = 30_000;
 
 export async function requestPose(entryId: string, signal: AbortSignal | undefined,
   read: (path: string, signal?: AbortSignal) => Promise<unknown>): Promise<PoseModel> {
-  if (!entryId || entryId.length > 255) throw new BackendError("invalid-pose-request");
   const value = await read(`/api/matic_robot/slam_pose/${encodeURIComponent(entryId)}`, signal);
   return parsePose(value);
 }
@@ -74,7 +73,7 @@ export class PoseFallback {
         this.#receive(pose.ageSeconds === null ? pose : { ...pose, ageSeconds: pose.ageSeconds + transitSeconds });
       }
     } catch (error) {
-      if (!controller.signal.aborted && isAccessDeniedError(error)) {
+      if (!controller.signal.aborted && this.#current() && isAccessDeniedError(error)) {
         this.#denied();
         this.dispose();
         return;
@@ -100,6 +99,7 @@ export interface PoseFallbackOptions {
   readonly store: WorkspaceStore;
   readonly projection: () => HassProjection | null;
   readonly denied: () => void;
+  readonly allowed?: () => boolean;
 }
 
 interface OwnerState {
@@ -121,22 +121,26 @@ export const poseFallbackEligible = (entryId: string, userKey: string, store: Wo
 };
 
 /** Reconciles the fallback when no workspace transport API exists. */
-export function syncNoTransportPoseFallback(owner: object, options: PoseFallbackOptions): void {
-  if (!poseFallbackEligible(options.entryId, options.userKey, options.store, options.projection)) {
+export function syncNoTransportPoseFallback(owner: object, options: PoseFallbackOptions): () => void {
+  if (options.allowed?.() === false) return () => {};
+  const current = (): boolean => poseFallbackEligible(options.entryId, options.userKey, options.store, options.projection)
+    && options.allowed?.() !== false;
+  if (!current()) {
     stopPoseFallback(owner);
-    return;
+    return () => {};
   }
   const key = `${options.entryId}|${options.userKey}`;
-  if (owners.get(owner)?.key === key) return;
+  if (owners.get(owner)?.key === key) return () => stopPoseFallback(owner);
   stopPoseFallback(owner);
   const state: OwnerState = { key, fallback: null };
   owners.set(owner, state);
   state.fallback = new PoseFallback(options.entryId, options.read,
     (pose) => options.receive(options.entryId, pose),
-    () => owners.get(owner) === state && poseFallbackEligible(options.entryId, options.userKey, options.store, options.projection), () => {
+    () => owners.get(owner) === state && current(), () => {
       options.denied();
       state.fallback?.dispose();
     });
+  return () => stopPoseFallback(owner);
 }
 
 /** Stops only the fallback owned by this synchronizer. */

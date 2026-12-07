@@ -87,15 +87,6 @@ interface WorkspaceTransportDiagnostics {
 
 export type WorkspacePosePushState = "pending" | "unavailable" | "usable";
 
-export function syncUntransportedPoseFallback(owner: object, options: import("./pose-fallback").PoseFallbackOptions): void {
-  void import("./pose-fallback").then(({ syncNoTransportPoseFallback }) =>
-    syncNoTransportPoseFallback(owner, options));
-}
-
-export function stopUntransportedPoseFallback(owner: object): void {
-  void import("./pose-fallback").then(({ stopPoseFallback }) => stopPoseFallback(owner));
-}
-
 function record<T = Record<string, unknown>>(value: unknown): Unchecked<T> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Unchecked<T> : null;
 }

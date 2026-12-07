@@ -1,4 +1,4 @@
-import { entryCoherenceIdentity, entryManagedLock, type MapEntry, type PoseModel } from "./backend-contracts";
+import { entryCoherenceIdentity, type MapEntry, type PoseModel } from "./backend-contracts";
 import { type ResourceStamp, type HassProjection } from "./contracts";
 import {
   CoherenceMachine,
@@ -7,12 +7,14 @@ import {
 import type {
   WorkspaceTransport,
   WorkspaceConnection,
-  WorkspaceInvalidation,
 } from "./workspace-transport";
-import { liveMapFailed } from "./home-map-status";
 import { scheduleAfterMapAdmission } from "./map-admission-gate";
 
-interface WorkspaceSynchronizationCallbacks {
+type ApplyCatalogProjection = import("./workspace-snapshot-projection").ApplyCatalogProjection;
+type WorkspaceFence = import("./workspace-snapshot-projection").WorkspaceFence;
+type AcceptWorkspaceInvalidation = typeof import("./workspace-snapshot-projection").acceptWorkspaceInvalidation;
+
+export interface WorkspaceSynchronizationCallbacks {
   readonly projection: () => HassProjection | null;
   readonly accessDenied: () => void;
   readonly refreshSpatialBoundary: (entryId: string, invalidated?: readonly string[]) => void | Promise<void>;
@@ -51,13 +53,8 @@ export class WorkspaceSynchronizer {
     catalogRequestGeneration: number;
     refreshPending: boolean;
   } | null = null;
-  #fence: {
-    entryId: string;
-    epoch: string;
-    sequence: number;
-    coherenceGeneration: number;
-    revisions: Readonly<Record<string, number>>;
-  } | null = null;
+  #fence: WorkspaceFence | null = null;
+  #untransportedFallbackStop: (() => void) | null = null;
   #disposed = false;
 
   constructor(
@@ -144,16 +141,26 @@ export class WorkspaceSynchronizer {
     const admittedEntryId = entryId!;
     if (!this.#connection) {
       if (this.#transport || this.#loading?.pending || this.#activationGate) this.#disposeTransport();
-      if (this.#callbacks.readPose) void import("./workspace-transport").then(({ syncUntransportedPoseFallback }) => {
-        syncUntransportedPoseFallback(this, {
-          entryId: admittedEntryId, userKey,
-          read: this.#callbacks.readPose!,
-          receive: this.#callbacks.receivePose,
-          store: this.#store,
-          projection: this.#callbacks.projection,
-          denied: this.#callbacks.accessDenied,
+      const readPose = this.#callbacks.readPose;
+      if (!readPose) {
+        this.#stopPoseFallback();
+        return;
+      }
+      const generation = this.#activation;
+      void import("./pose-fallback").then(({ syncNoTransportPoseFallback }) => {
+        const stop = syncNoTransportPoseFallback(this, {
+          entryId: admittedEntryId, userKey, store: this.#store,
+          projection: this.#callbacks.projection, read: readPose,
+          receive: this.#callbacks.receivePose, denied: this.#callbacks.accessDenied,
+          allowed: () => {
+            const current = this.#callbacks.projection();
+            return !this.#disposed && generation === this.#activation
+              && current?.entryKey === admittedEntryId && current.userKey === userKey && this.#enabled(current);
+          },
         });
-      });
+        if (generation === this.#activation) this.#untransportedFallbackStop = stop;
+        else stop();
+      }).catch(() => {});
       return;
     }
     if (this.#transport && this.#transportEntry === entryId && this.#transportUser === userKey) {
@@ -191,7 +198,10 @@ export class WorkspaceSynchronizer {
     this.#loading = loading;
     // Polling remains active while the transport module loads; a failed module
     // leaves it active until a retry or lifecycle change.
-    void (this.#callbacks.loadTransport?.() ?? import("./workspace-transport")).then(({ WorkspaceTransport }) => {
+    const transport = this.#callbacks.loadTransport?.() ?? import("./workspace-transport");
+    void Promise.all([transport, import("./workspace-snapshot-projection")]).then(([{ WorkspaceTransport }, {
+      applyCatalogProjection, acceptWorkspaceInvalidation,
+    }]) => {
       const current = this.#callbacks.projection();
       if (this.#disposed || activation !== this.#activation) return;
       if (!current || current.entryKey !== entryId || current.userKey !== userKey || !this.#enabled(current)) {
@@ -199,13 +209,14 @@ export class WorkspaceSynchronizer {
         return;
       }
       this.#loading = null;
-      this.#startTransport(WorkspaceTransport, entryId, userKey);
+      this.#startTransport(WorkspaceTransport, applyCatalogProjection, acceptWorkspaceInvalidation, entryId, userKey);
     }).catch(() => {
       if (activation === this.#activation) loading.pending = false;
     });
   }
 
-  #startTransport(Transport: typeof WorkspaceTransport, entryId: string, userKey: string): void {
+  #startTransport(Transport: typeof WorkspaceTransport, applyCatalogProjection: ApplyCatalogProjection,
+    acceptWorkspaceInvalidation: AcceptWorkspaceInvalidation, entryId: string, userKey: string): void {
     const transport = new Transport(this.#connection!, {
       entryId,
       ...(this.#callbacks.readPose ? { poseFallback: {
@@ -323,7 +334,8 @@ export class WorkspaceSynchronizer {
           }
           const projectionApplied = projectedEntry !== null
             && entry?.entryId === entryId
-            && this.#applyCatalogProjection(projectedEntry);
+            && applyCatalogProjection(this.#store, projectedEntry, this.#callbacks.spatialRecoveryBlocks,
+              this.#callbacks.projection, (projection) => this.#syncWorkspaceTransport(projection));
           // Every snapshot, first or after a resubscribe, carries the current
           // scene revision; a map that moved while unsubscribed is read now.
           const sceneRevision = snapshot.revisions.scene;
@@ -334,13 +346,15 @@ export class WorkspaceSynchronizer {
               return;
             }
             this.#fence = previous;
-            this.#acceptWorkspaceInvalidation({
+            acceptWorkspaceInvalidation({
               epoch: snapshot.epoch,
               sequence: snapshot.sequence,
               coherence_generation: snapshot.coherence_generation,
               revisions: snapshot.revisions,
               resources: changedResources,
-            }, entryId, transport, projectionApplied);
+            }, entryId, transport, this.#fence, (fence) => { this.#fence = fence; },
+            () => this.#transport, this.#store,
+            this.#coherence, this.#callbacks, projectionApplied);
           }
           return;
         }
@@ -356,7 +370,9 @@ export class WorkspaceSynchronizer {
           this.#callbacks.refreshSpatialBoundary(entryId, ["plans", "areas", "history"]);
           return;
         }
-        this.#acceptWorkspaceInvalidation(event.invalidation, entryId, transport);
+        acceptWorkspaceInvalidation(event.invalidation, entryId, transport, this.#fence,
+          (fence) => { this.#fence = fence; }, () => this.#transport, this.#store,
+          this.#coherence, this.#callbacks);
       },
     });
     this.#transport = transport;
@@ -364,96 +380,6 @@ export class WorkspaceSynchronizer {
     this.#transportUser = userKey;
     void transport.start();
   }
-
-  #acceptWorkspaceInvalidation(
-    invalidation: WorkspaceInvalidation,
-    entryId: string,
-    transport: WorkspaceTransport,
-    catalogProjectionFresh = false,
-  ): void {
-    const fence = this.#fence;
-    if (!fence || fence.entryId !== entryId || this.#transport !== transport
-      || invalidation.epoch !== fence.epoch || invalidation.sequence <= fence.sequence) return;
-    const generationChanged = invalidation.coherence_generation !== fence.coherenceGeneration;
-    const revisionNames = new Set([...Object.keys(fence.revisions), ...Object.keys(invalidation.revisions)]);
-    const revisionsRegressed = [...revisionNames].some((resource) =>
-      (invalidation.revisions[resource] ?? -1) < (fence.revisions[resource] ?? -1));
-    if (invalidation.coherence_generation < fence.coherenceGeneration
-      || (!generationChanged && revisionsRegressed)) {
-      transport.requestResync("restart");
-      return;
-    }
-    const resources = new Set(invalidation.resources);
-    const changed = [...resources].some((resource) =>
-      (invalidation.revisions[resource] ?? -1) > (fence.revisions[resource] ?? -1));
-    this.#fence = { ...fence, sequence: invalidation.sequence,
-      coherenceGeneration: invalidation.coherence_generation, revisions: invalidation.revisions };
-    if (!changed && !generationChanged) return;
-    if (generationChanged) {
-      this.#callbacks.refreshSpatialBoundary(entryId, invalidation.resources);
-      return;
-    }
-    const sceneRevision = invalidation.revisions.scene;
-    if (resources.delete("scene") && sceneRevision !== undefined) {
-      // A same-generation scene invalidation is a content hint, not a new
-      // floor/session proof: the live scene reads the new manifest, and
-      // never turns each hint into a forced catalog.
-      this.#callbacks.sceneRevision(entryId, sceneRevision);
-    }
-    const entry = this.#store.value.resources.entry;
-    const stamp = this.#coherence.current();
-    if (!entry || entry.entryId !== entryId || !stamp) return;
-    // Each REST loader validates its own entry/generation boundary and owns
-    // the typed visible resource. These invalidations never touch the canvas.
-    if (resources.size) this.#callbacks.loadResources(entry, stamp, resources, !catalogProjectionFresh);
-  }
-
-  #applyCatalogProjection(projectedEntry: MapEntry): boolean {
-    const state = this.#store.value;
-    const currentEntry = state.resources.entry;
-    if (!currentEntry
-      || entryCoherenceIdentity(currentEntry) !== entryCoherenceIdentity(projectedEntry)) return false;
-    // Snapshot projection can carry a newer pixel revision than the admitted
-    // live scene. Keep the visible entry aligned with its admitted scene until
-    // the scene reads and admits that revision.
-    const admittedEntry = projectedEntry.mapRevision === currentEntry.mapRevision
-      ? projectedEntry
-      : { ...projectedEntry, mapRevision: currentEntry.mapRevision };
-    const catalog = state.resources.catalog;
-    const rows = catalog.value?.map((entry) =>
-      entry.entryId === admittedEntry.entryId ? admittedEntry : entry);
-    const coherent = admittedEntry.mapFloorCoherent && admittedEntry.mapSessionVerified;
-    const degraded = admittedEntry.health === "problem" || admittedEntry.health === "limited";
-    const spatialRecoveryBlocked = this.#callbacks.spatialRecoveryBlocks(admittedEntry);
-    // The row proves the floor, not the live scene: a live map whose read
-    // failed stays failed, with its Try again, until a read admits it.
-    this.#store.dispatch({
-      type: "result",
-      managedLock: entryManagedLock(admittedEntry),
-      coherence: spatialRecoveryBlocked
-        ? "verifying"
-        : coherent ? (degraded || liveMapFailed(state) ? "degraded" : "current") : "verifying",
-      map: {
-        available: state.resources.scene.value !== null,
-        complete: admittedEntry.mapComplete && !admittedEntry.mapTruncated,
-        floorCoherent: admittedEntry.mapFloorCoherent,
-        sessionVerified: admittedEntry.mapSessionVerified,
-        exactPose: coherent && !spatialRecoveryBlocked ? state.map.exactPose : false,
-      },
-      floor: {
-        classifiedCount: Math.max(1, admittedEntry.historyFloorCount),
-        ...(spatialRecoveryBlocked && state.resources.scene.value ? { readOnly: true } : {}),
-      },
-      resources: {
-        entry: admittedEntry,
-        ...(rows ? { catalog: { ...catalog, value: rows } } : {}),
-      },
-    });
-    const projection = this.#callbacks.projection();
-    if (projection) this.#syncWorkspaceTransport(projection);
-    return true;
-  }
-
 
   #disposeTransport(): void {
     this.#stopPoseFallback();
@@ -468,7 +394,9 @@ export class WorkspaceSynchronizer {
   }
 
   #stopPoseFallback(): void {
-    void import("./workspace-transport").then(({ stopUntransportedPoseFallback }) => stopUntransportedPoseFallback(this));
+    this.#activation += 1;
+    this.#untransportedFallbackStop?.();
+    this.#untransportedFallbackStop = null;
   }
 
   #clearActivationGate(): void {
