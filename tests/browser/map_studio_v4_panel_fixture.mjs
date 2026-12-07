@@ -12,21 +12,22 @@ function sceneBytes(scenePoint, rooms) {
     sample_step: 1,
     rooms,
   }));
-  const bytes = Buffer.alloc(24 + metadata.length + 8);
+  const points = scenePoint ? [scenePoint] : [];
+  const bytes = Buffer.alloc(24 + metadata.length + points.length * 8);
   bytes.write("MATIC3D\0", 0, "binary");
   bytes.writeUInt16LE(1, 8);
   bytes.writeUInt16LE(8, 10);
   bytes.writeUInt32LE(metadata.length, 12);
-  bytes.writeUInt32LE(1, 16);
+  bytes.writeUInt32LE(points.length, 16);
   metadata.copy(bytes, 24);
-  if (scenePoint) {
-    const pointOffset = 24 + metadata.length;
-    bytes.writeUInt16LE(scenePoint.x, pointOffset);
-    bytes.writeUInt16LE(scenePoint.y, pointOffset + 2);
-    bytes[pointOffset + 5] = scenePoint.color[0];
-    bytes[pointOffset + 6] = scenePoint.color[1];
-    bytes[pointOffset + 7] = scenePoint.color[2];
-  }
+  points.forEach((point, index) => {
+    const pointOffset = 24 + metadata.length + index * 8;
+    bytes.writeUInt16LE(point.x, pointOffset);
+    bytes.writeUInt16LE(point.y, pointOffset + 2);
+    bytes[pointOffset + 5] = point.color[0];
+    bytes[pointOffset + 6] = point.color[1];
+    bytes[pointOffset + 7] = point.color[2];
+  });
   return [...bytes];
 }
 
@@ -288,12 +289,12 @@ export async function installPanelFixture(page, {
     };
     const fetchWithAuth = async (path, options = {}) => {
       const entryB = path.endsWith("-b");
-      if (/areas\/synthetic(?:-b)?\/review$/.test(path) && options.method === "POST") {
+      if (/areas\/synthetic(?:-entry)?(?:-b)?\/review$/.test(path) && options.method === "POST") {
         const body = JSON.parse(options.body);
         areaRequests.push({ method: "REVIEW", body });
         return json({ area_ref: "r".repeat(43), name: body.name ?? "One-time area", expires_in: 300 });
       }
-      if (/areas\/synthetic(?:-b)?$/.test(path) && options.method === "POST") {
+      if (/areas\/synthetic(?:-entry)?(?:-b)?$/.test(path) && options.method === "POST") {
         const body = JSON.parse(options.body);
         areaRequests.push({ method: "POST", body });
         const savedId = typeof body.area_id === "string" ? body.area_id : "synthetic-area";
@@ -376,8 +377,8 @@ export async function installPanelFixture(page, {
       }
       // No live trail is stored before a run records a point.
       if (path.endsWith("runs/synthetic-entry?trail=live")) return new Response(null, { status: 404 });
-      if (/areas\/synthetic(?:-b)?$/.test(path)) {
-        areaRequests.push({ method: "GET" });
+      if (/areas\/synthetic(?:-entry)?(?:-b)?$/.test(path)) {
+        areaRequests.push({ method: "GET", path });
         if (failedAreaReads > 0) {
           failedAreaReads -= 1;
           return new Response(null, { status: 503 });
@@ -667,6 +668,8 @@ export async function installPanelFixture(page, {
       deferNextAreasRead: () => { deferredAreaReads += 1; },
       pendingAreasReadCount: () => pendingAreaReads.length,
       releaseAreasRead: () => { const release = pendingAreaReads.shift(); if (!release) throw new Error("no deferred areas read"); release(); },
+      setAreasCatalog: (value) => { areaCatalog = structuredClone(value); },
+      getAreasCatalog: () => structuredClone(areaCatalog),
       pendingServiceCount: () => pendingServices.length,
       releaseService: (index = 0) => {
         const pending = pendingServices.splice(index, 1)[0];

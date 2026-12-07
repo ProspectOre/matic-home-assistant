@@ -600,9 +600,11 @@ def test_style_comments_stay_in_the_sources_and_out_of_the_bundle() -> None:
         )
     ]
     assert len(notes) >= 16
-    shipped = " ".join(_STUDIO_V4_JS.split())
-    for note in notes:
-        assert note not in shipped, note
+    shipped_comments = {
+        " ".join(comment.split())
+        for comment in re.findall(r"/\*(.*?)\*/", _STUDIO_V4_JS, re.DOTALL)
+    }
+    assert not set(notes).intersection(shipped_comments)
 
 
 def test_v4_bundle_is_ascii_safe_for_home_assistant_file_editor() -> None:

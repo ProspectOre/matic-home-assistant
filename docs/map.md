@@ -10,7 +10,7 @@ Picture Entity card.
 
 Three tabs, under the [Now bar](#now-bar) or at the foot of a raised phone
 sheet, hold the panel. **Home** has **Clean everything**, **Choose rooms**
-and **Repeat** when the robot has a finished clean it can repeat. Below your shortcuts,
+and **Clean an area**. **Repeat** appears when the robot has a finished clean it can repeat. Below your shortcuts,
 Home shows the next robot schedule and last finished clean. Tap the clean for details. **Plans** holds your plans and **Custom areas**; **Activity** holds **Photos**,
 **Saved maps** and past [cleans](#activity). Each tab opens where you left it,
 and **Back** names the screen it returns to.

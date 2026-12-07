@@ -83,6 +83,7 @@ export type CoordinateEditTool = Extract<DrawTool, "paint" | "erase" | "outline"
 export interface CoordinateEditCapture {
   readonly generation: number;
   readonly tool: CoordinateEditTool;
+  readonly floorToken: string;
   readonly baselineCircles: readonly AreaCircle[];
   readonly baselineOutline: AreaOutline | null;
 }
@@ -533,6 +534,9 @@ export interface ViewState {
   /** The Edit row whose settings are open; one at a time. */
   readonly expandedRoom: string | null;
   readonly areaDraft: AreaDraft;
+  readonly areaDraftFloorToken: string | null;
+  /** Where a new custom area was opened, so Cancel and Back return there. */
+  readonly areaOrigin: PlanOrigin;
 }
 
 export interface WorkspaceState extends ReportedState, ViewState {}

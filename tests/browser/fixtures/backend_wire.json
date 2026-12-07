@@ -136,6 +136,7 @@
   },
   "areas": {
     "scene_url": "/api/matic_robot/slam_scene/synthetic-entry",
+    "floor_token": "5ca36959860dd4ee617bf3916a23181b56d0356dc8245cb6cd20d9ff6cc72d73",
     "rooms": [
       {
         "room_id": "room_c1d79365ea288b25",

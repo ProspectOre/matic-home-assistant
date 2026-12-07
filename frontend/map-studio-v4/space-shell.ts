@@ -4,7 +4,7 @@ import type { DateFormat, Localize, NoButtonAction, PrimaryAction, Workflow, Wor
 import type { ChunkStatus, ChunkStatusCopy } from "./lazy-chunk";
 import { SPACE_TAGS } from "./element-tags";
 import { spaceOf } from "./spaces";
-import { heldReasonKey } from "./state";
+import { canEditCoordinates, canStartMotion, heldReasonKey } from "./state";
 
 // What every space's chunk hands the shell (shell.ts #views): the open
 // workflow's heading copy, primary action and reason line, the dialogs its
@@ -45,8 +45,8 @@ export const areaActions = (
   state: WorkspaceState,
   selectedPrimary: PrimaryAction | NoButtonAction,
   drawOverlayReady: boolean,
-): { primary: PrimaryAction | NoButtonAction; redraw: PrimaryAction | null } => {
-  const primary = !drawOverlayReady && (selectedPrimary.id === "review-area" || selectedPrimary.id === "save-area")
+): { primary: PrimaryAction | NoButtonAction; redraw: PrimaryAction | null; tertiary: PrimaryAction | null } => {
+  const primary = !drawOverlayReady && ["review-area", "save-area", "clean-area-once"].includes(selectedPrimary.id)
     ? { ...selectedPrimary, enabled: false,
       reason: "Wait for map drawing to load before reviewing or saving this area.",
       reasonKey: "v4_draw_overlay_action_unavailable" } as PrimaryAction
@@ -55,7 +55,16 @@ export const areaActions = (
   const redraw: PrimaryAction | null = state.workflow === "areaReview"
     ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
     : null;
-  return { primary, redraw };
+  const tertiary: PrimaryAction | null = state.workflow === "areaReview" && state.areaDraft.id === null
+    ? state.areaOrigin === "home" ? null : {
+        id: "clean-area-once", label: "Clean once", labelKey: "v4_clean_area_once", kind: "neutral",
+        enabled: state.draw.circles.length > 0 && canStartMotion(state) && canEditCoordinates(state),
+        ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
+          : canStartMotion(state) && canEditCoordinates(state) ? {}
+            : { reason: "Can't clean this area until the map and robot are ready.", reasonKey: "v4_reason_run_area_unavailable" }),
+      }
+    : null;
+  return { primary, redraw, tertiary };
 };
 
 const DRAW_OVERLAY_STATUS_COPY: ChunkStatusCopy = {

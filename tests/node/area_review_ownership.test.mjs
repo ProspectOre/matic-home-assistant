@@ -61,13 +61,15 @@ const fixture = () => {
 const areaReviewState = (f) => {
   const state = f.store.value;
   f.store.replace({ ...state,
-    workflow: "areaReview", activity: "idle",
+    workflow: "areaReview", activity: "idle", areaDraftFloorToken: "f".repeat(64),
     map: { available: true, complete: true, floorCoherent: true, sessionVerified: true, exactPose: false },
     selection: { ...state.selection, entryId: f.entry.entryId },
     draw: { ...state.draw, circles: [{ x: 1, y: 2, radius: 0.35 }] },
     areaDraft: { ...state.areaDraft, name: "Desk" },
     host: { connected: true, administrator: true, robotConnected: true, robotCount: 1 },
-    resources: { ...state.resources, entry: f.entry },
+    resources: { ...state.resources, entry: f.entry,
+      areas: { status: "ready", value: { floorToken: "f".repeat(64) }, problem: null },
+    },
     coherence: "current",
   });
 };

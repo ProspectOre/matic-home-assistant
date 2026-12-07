@@ -523,7 +523,7 @@ export class EffectController {
       const preview = new RoomPreviewController(this.#store, this.#backend, this.#requests, {
         projection: () => this.#projection,
         disposed: () => this.#disposed,
-        dispatchMotion: (domain, service, data) => this.#motion.dispatch(domain, service, data),
+        dispatchMotion: (domain, service, data) => this.#motion.dispatchConfirmed(domain, service, data),
       });
       this.#roomPreview = preview;
       preview.reconcile();
@@ -783,6 +783,8 @@ export class EffectController {
       draw: empty.draw,
       planDraft: empty.planDraft,
       areaDraft: empty.areaDraft,
+      areaOrigin: empty.areaOrigin,
+      areaDraftFloorToken: empty.areaDraftFloorToken,
       generation,
       coherence: state.host.administrator ? "unavailable" : "blocked",
       fullMap: false,

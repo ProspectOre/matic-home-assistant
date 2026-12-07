@@ -7,12 +7,11 @@ integration has), **robot** (needs new robot evidence).
 
 ## The Clean bar (Home, idle)
 
-Three ways to start, in one row under the Now bar:
-
 | Button | Does | Tag |
 | --- | --- | --- |
 | **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Room schedules and daily limits apply. | panel |
 | **Choose rooms** | Switches the map to 2D room colors and starts a selection. | panel |
+| **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
 | **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Names the latest ended clean with a robot record. Hidden until one is available. | panel |
 
 Shortcuts sit under it as tiles (a plan or custom area with one Run button

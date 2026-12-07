@@ -62,6 +62,36 @@ const drawCanvasStyles = css`
     .map-root[data-workflow="draw"][data-draw-tool="erase"] { cursor: crosshair; }
     .map-root[data-workflow="draw"][data-draw-tool="pan"] { cursor: grab; }
     .map-root[data-workflow="draw"][data-draw-tool="pan"].navigating { cursor: grabbing; }
+    .map-dock, .map-scale { position: absolute; z-index: 4; }
+    .map-dock {
+      inset-inline: 0;
+      inset-block-end: calc(0.75rem + var(--map-sheet-offset, 0px));
+      margin-inline: auto;
+      inline-size: fit-content;
+      max-inline-size: calc(100% - 1rem);
+    }
+
+    .map-scale {
+      inset-inline-start: max(0.9rem, var(--ms-safe-left));
+      inset-block-end: calc(5.2rem + var(--map-sheet-offset, 0px));
+      display: grid;
+      justify-items: start;
+      gap: 0.25rem;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      color: var(--ms-text-quiet);
+      font-size: 0.7rem;
+      font-weight: var(--ms-w-medium);
+    }
+
+    .scale-line {
+      inline-size: var(--scale-width);
+      block-size: 0.42rem;
+      border-inline: 2px solid currentColor;
+      border-block-end: 2px solid currentColor;
+    }
+
     .map-dock .draw-tools button { padding-inline: var(--ms-space-2); }
     .map-root[data-draw-tool="outline"] .map-scale { inset-block-end: auto; inset-block-start: 76px; }
     .keyboard-aim { display: none; position: absolute; z-index: 3; inset: 50% auto auto 50%; inline-size: 20px; block-size: 20px; translate: -50% -50%; border: 2px solid #fff; outline: 2px solid #111; border-radius: 50%; pointer-events: none; }
@@ -98,6 +128,24 @@ const drawCanvasStyles = css`
     .map-root[data-narrow="true"] .zone-help { bottom: calc(12px + 44px + 8px); }
 `;
 
+const SCALE_OPTIONS_METERS = [2, 1, 0.5, 0.25, 0.1, 0.05] as const;
+
+export const mapScale = (
+  pixelsPerMeter: number,
+): { readonly meters: number; readonly pixels: number; readonly label: string } | null => {
+  if (!Number.isFinite(pixelsPerMeter) || pixelsPerMeter <= 0) return null;
+  const meters = SCALE_OPTIONS_METERS.reduce((best, candidate) => {
+    const distance = Math.abs(candidate * pixelsPerMeter - 64);
+    const bestDistance = Math.abs(best * pixelsPerMeter - 64);
+    return distance < bestDistance ? candidate : best;
+  });
+  return {
+    meters,
+    pixels: meters * pixelsPerMeter,
+    label: meters < 1 ? `${Math.round(meters * 100)} cm` : `${meters} m`,
+  };
+};
+
 export class OutlineEditor {
   readonly styles = drawCanvasStyles;
   readonly #geometry: OutlineGeometry;
@@ -130,6 +178,15 @@ export class OutlineEditor {
 
   #t(key: string, fallback: string, placeholders?: Readonly<Record<string, string | number>>): string {
     return translate(this.#canvas.localize, key, fallback, placeholders);
+  }
+
+  renderScale() {
+    const scale = mapScale(this.#renderer()?.diagnostics().topPixelsPerMeter ?? 0);
+    if (!scale) return nothing;
+    return html`<div class="map-scale" role="img" aria-label=${this.#t("v4_map_scale", "Scale {distance}", { distance: scale.label })}>
+      <span class="scale-line" style=${`--scale-width:${scale.pixels}px`}></span>
+      <span>${scale.label}</span>
+    </div>`;
   }
 
   #focusPoint(index: number): void {

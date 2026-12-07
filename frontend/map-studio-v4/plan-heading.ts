@@ -190,11 +190,11 @@ export const drawCancel = (
     >${t("v4_cancel", "Cancel")}</button>
   `;
 
-/** Where Draw's Back and Cancel go: the saved area's review, else Your areas. */
+/** Where Draw's Back and Cancel go: the saved area, Home, or Your areas. */
 const drawExit = (state: WorkspaceState): WorkspaceIntent =>
   state.areaDraft.id !== null
     ? { type: "select-area", areaId: state.areaDraft.id, workflow: "areaReview" }
-    : { type: "open-workflow", workflow: "areas" };
+    : { type: "open-workflow", workflow: state.areaOrigin === "home" ? "none" : "areas" };
 
 /**
  * Where focus goes after leaving a plan view: Review to the room it opened, a step back from Edit to Run's Edit

@@ -560,6 +560,78 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   await returnToTasksHome(page);
 });
 
+test("a Home area clean runs once without saving the drawing", async ({ sharedPage: page, robot }) => {
+  await returnToTasksHome(page);
+  await expectReadyToClean(page, robot);
+  const panel = page.getByRole("complementary", { name: "Cleaning panel" });
+  const before = await workspaceState(page);
+  const catalogBefore = await page.evaluate(async ({ path }) => {
+    const token = Array.from(document.querySelectorAll("*"))
+      .map((element) => element.hass?.auth?.accessToken ?? element.hass?.auth?.data?.access_token)
+      .find((value) => typeof value === "string" && value.length > 0);
+    const response = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: response.status, data: await response.json() };
+  }, { path: before.resources.entry.areasUrl });
+  expect(catalogBefore.status).toBe(200);
+  const commandCount = (await robotState(robot)).commands.length;
+
+  await page.getByRole("button", { name: "Clean an area", exact: true }).click();
+  await expect(panel.getByRole("heading", { name: "Draw an area" })).toBeVisible();
+  await expect.poll(async () => (await workspaceState(page))?.areaOrigin).toBe("home");
+  await page.getByRole("button", { name: "Paint", exact: true }).click({ timeout: 12_000 });
+  await fitCurrentMap(page);
+  await expect.poll(async () => (await workspaceState(page))?.map.complete, { timeout: 30_000 }).toBe(true);
+  const map = page.getByRole("region", { name: "Interactive Matic 3D map" });
+  await map.focus();
+  await map.press("Enter");
+  await expect.poll(async () => (await workspaceState(page))?.draw.circles.length ?? 0).toBeGreaterThan(0);
+  await panel.getByRole("button", { name: "Review", exact: true }).click();
+  const cleanOnce = panel.getByRole("button", { name: "Clean once", exact: true });
+  await expect(cleanOnce).toBeEnabled();
+  await expect(panel.getByRole("textbox", { name: "Area name" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Save area", exact: true })).toHaveCount(0);
+
+  const reviewed = await workspaceState(page);
+  const catalogAfterReview = await page.evaluate(async ({ path }) => {
+    const token = Array.from(document.querySelectorAll("*"))
+      .map((element) => element.hass?.auth?.accessToken ?? element.hass?.auth?.data?.access_token)
+      .find((value) => typeof value === "string" && value.length > 0);
+    const response = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: response.status, data: await response.json() };
+  }, { path: reviewed.resources.entry.areasUrl });
+  expect(catalogAfterReview.status).toBe(200);
+  expect(catalogAfterReview.data.areas.map(({ id }) => id)).toEqual(catalogBefore.data.areas.map(({ id }) => id));
+  expect((await robotState(robot)).commands).toHaveLength(commandCount);
+
+  await cleanOnce.click();
+  await expect.poll(async () => (await robotState(robot)).phase).toBe("cleaning");
+  const started = await robotState(robot);
+  expect(started.current_area).toBe("Custom area");
+  expect(started.plan).toEqual(["Custom area"]);
+  expect(started.commands).toHaveLength(commandCount + 1);
+  await step(robot, "finish_room");
+  await step(robot, "finish_session");
+  await expect.poll(async () => (await robotState(robot)).phase).toBe("returning");
+  expect((await robotState(robot)).last_finished_session).toMatchObject({
+    history_recorded: true,
+    custom_area: true,
+  });
+  await step(robot, "arrive_at_dock");
+  await expect.poll(async () => (await robotState(robot)).phase).toBe("docked");
+
+  const finalWorkspace = await workspaceState(page);
+  const catalogAfterClean = await page.evaluate(async ({ path }) => {
+    const token = Array.from(document.querySelectorAll("*"))
+      .map((element) => element.hass?.auth?.accessToken ?? element.hass?.auth?.data?.access_token)
+      .find((value) => typeof value === "string" && value.length > 0);
+    const response = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: response.status, data: await response.json() };
+  }, { path: finalWorkspace.resources.entry.areasUrl });
+  expect(catalogAfterClean.status).toBe(200);
+  expect(catalogAfterClean.data.areas.map(({ id }) => id)).toEqual(catalogBefore.data.areas.map(({ id }) => id));
+  await returnToTasksHome(page);
+});
+
 test("the native schedule appears in Activity", async ({ sharedPage: page, robot }) => {
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);

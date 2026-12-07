@@ -94,8 +94,9 @@ and saved maps.
 
 ## One-time cleaning
 
-On **Home**, **Clean everything** cleans every room on the robot's floor with
-its default mode and vacuum coverage; room schedules and daily limits apply.
+For a spill, choose **Home** > **Clean an area**, draw on the current floor, review the spot and tap **Clean once**. There is no need to name or save it.
+
+On **Home**, **Clean everything** uses the robot's defaults, room schedules and daily limits for every room on its floor.
 **Repeat** starts the named clean; **Choose rooms** selects rooms from the map or list.
 **Cleaning settings** starts from robot defaults; set mode and coverage for the whole clean.
 **Set per room** changes one room and its [daily clean limit](room-schedules.md#daily-clean-limit).
@@ -112,8 +113,7 @@ matches in the vacuum entity's cleaning-area settings. Room names must be unique
 
 ## Custom areas
 
-In **Plans**, **Custom areas** opens **Your areas**, the areas saved on this
-floor; choose **New area** to draw one.
+In **Plans**, **Custom areas** opens the areas saved on this floor. Choose **New area** to draw one.
 
 1. Pick a tool: **Points** places corners, **Paint** and **Erase** brush the
    map (**Brush** sets the width), and **Move map** pans without drawing.

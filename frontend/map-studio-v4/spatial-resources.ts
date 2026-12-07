@@ -543,6 +543,8 @@ export class SpatialResources {
         draw: empty.draw,
         planDraft: empty.planDraft,
         areaDraft: empty.areaDraft,
+        areaOrigin: empty.areaOrigin,
+        areaDraftFloorToken: empty.areaDraftFloorToken,
         notice: mapChangedNotice,
       } : {}),
       draftFloorOrdinal: verifiedFloor ?? previousDraftFloor,

@@ -106,7 +106,8 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
     return {
       id: "review-area",
       ...(state.areaDraft.id !== null ? { label: "Done", labelKey: "v4_action_done_outline" }
-        : { label: "Name and save", labelKey: "v4_action_review_area" }),
+        : state.areaOrigin === "home" ? { label: "Review", labelKey: "v4_action_review_area_once" }
+          : { label: "Name and save", labelKey: "v4_action_review_area" }),
       kind: "primary",
       enabled: hasCoverage && editable,
       ...(!hasCoverage ? { reason: "Can't save until you draw the area.", reasonKey: "v4_reason_save_area_draw" }
@@ -171,6 +172,22 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
       const editable = canEditCoordinates(state);
       const drawn = state.draw.circles.length > 0;
       const named = state.areaDraft.name.trim().length > 0;
+      if (state.areaDraft.id === null && state.areaOrigin === "home") {
+        const floorToken = state.resources.areas.value?.floorToken;
+        const mapReviewed = state.resources.areas.status === "ready"
+          && Boolean(floorToken) && state.areaDraftFloorToken === floorToken;
+        const floorChanged = state.resources.areas.status === "ready"
+          && state.areaDraftFloorToken !== null && state.areaDraftFloorToken !== floorToken;
+        return {
+          id: "clean-area-once", label: "Clean once", labelKey: "v4_clean_area_once", kind: "primary",
+          enabled: editable && drawn && mapReviewed && canStartMotion(state),
+          ...(!editable ? { reason: "Wait for Home Assistant to confirm the current map before cleaning.", reasonKey: "v4_area_review_wait_map" }
+            : !drawn ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
+              : floorChanged ? { reason: "The map changed. Redraw this area on the current map before cleaning.", reasonKey: "v4_area_map_changed" }
+                : !mapReviewed ? { reason: "Wait for Home Assistant to confirm the current map before cleaning.", reasonKey: "v4_area_review_wait_map" }
+                  : canStartMotion(state) ? {} : motionBlockReason(state)),
+        };
+      }
       const label = state.areaDraft.canRebind || state.areaDraft.status === "review"
         ? { label: "Confirm area on current map", labelKey: "v4_action_confirm_area_binding" }
         : { label: "Save area", labelKey: "v4_action_save_area" };
@@ -206,13 +223,17 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string => translate(localize, key, fallback, placeholders);
   switch (state.workflow) {
     case "rooms": return { title: t("v4_choose_rooms", "Choose rooms"), description: "" };
-    case "draw": return { title: t("v4_draw_area", "Draw an area"), description: t("v4_draw_area_detail", "Outline or paint the area, then review it before saving.") };
+    case "draw": return { title: t("v4_draw_area", "Draw an area"), description: state.areaOrigin === "home"
+      ? t("v4_draw_area_once_detail", "Draw the spot, then review its coverage before cleaning.")
+      : t("v4_draw_area_detail", "Outline or paint the area, then review it before saving.") };
     case "plans": return { title: t("v4_space_plans", "Plans"), description: state.resources.plans.value?.plans.length === 0 ? "" : t("v4_choose_plan_detail", "Tap a plan to see its next run.") };
     case "areas": return { title: t("v4_your_areas", "Your areas"), description: "" };
     case "plan": return { title: state.planView === "run" ? state.planDraft.name : state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"), description: "" };
     case "areaReview": {
       const draft = state.areaDraft;
-      if (draft.id === null) return { title: t("v4_review_area", "Review area"), description: t("v4_review_area_detail", "Check its coverage and cleaning settings. Name it only if you want to save it.") };
+      if (draft.id === null) return { title: t("v4_review_area", "Review area"), description: state.areaOrigin === "home"
+        ? t("v4_review_area_once_detail", "Check the coverage, then clean once.")
+        : t("v4_review_area_detail", "Check its coverage and cleaning settings. Name it only if you want to save it.") };
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
     case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Saved maps show one floor each. They can't be edited and never show where the robot is now.") };

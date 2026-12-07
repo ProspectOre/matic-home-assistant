@@ -174,8 +174,11 @@ export const syntheticPlans = (): PlansCatalog => ({
   }],
 });
 
+export const syntheticAreaFloorToken = "f".repeat(64);
+
 export const syntheticAreas = (): AreasCatalog => ({
   sceneUrl: syntheticEntry().sceneUrl,
+  floorToken: syntheticAreaFloorToken,
   rooms: rooms.map((room) => ({ ...room, boundary: room.boundary.map((point) => [...point] as const) })),
   areas: [{
     id: "entryway",

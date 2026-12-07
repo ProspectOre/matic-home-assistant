@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 import time
@@ -24,6 +25,7 @@ from .area_binding import (
     binding_for_area,
 )
 from .area_binding_formats import AREA_SCHEMA_VERSION
+from .area_binding_geometry import floor_plan_geometry_fingerprint
 from .area_geometry import AreaGeometry, RoomGeometryIndex
 from .area_outline import validate_outline
 from .client import (
@@ -381,6 +383,7 @@ def _project_areas(
         )
     return {
         "scene_url": scene_api_url(entry_id),
+        "floor_token": _area_review_floor_token(floor_plan),
         "rooms": MaticAreasView._rooms(floor_plan),
         "areas": areas,
         "selected_area": selected_area,
@@ -398,6 +401,14 @@ def _bind_area(
         validate_outline(outline, valid_circles),
         binding_for_area(floor_plan, valid_circles),
     )
+
+
+def _area_review_floor_token(floor_plan: FloorPlan) -> str:
+    """Bind a one-time drawing to both floor identity and exact room geometry."""
+    digest = hashlib.sha256(b"matic-area-review-floor-v1\0")
+    digest.update(bytes.fromhex(plan_floor_token(floor_plan)))
+    digest.update(bytes.fromhex(floor_plan_geometry_fingerprint(floor_plan)))
+    return digest.hexdigest()
 
 
 class MaticAreaReviewView(HomeAssistantView):
@@ -440,6 +451,20 @@ class MaticAreaReviewView(HomeAssistantView):
             body = json.loads(encoded)
             if not isinstance(body, dict):
                 raise ValueError
+            floor_token = body["floor_token"]
+            if (
+                not isinstance(floor_token, str)
+                or len(floor_token) != 64
+                or any(char not in "0123456789abcdef" for char in floor_token)
+            ):
+                raise ValueError
+            expected_floor_token = await hass.async_add_executor_job(
+                partial(_area_review_floor_token, floor_plan)
+            )
+            if floor_token != expected_floor_token:
+                return web.Response(
+                    status=HTTPStatus.CONFLICT, headers=PRIVATE_NO_STORE_HEADERS
+                )
             name = str(body.get("name", "One-time area")).strip()
             if not 1 <= len(name) <= 128:
                 raise ValueError

@@ -261,6 +261,7 @@ class MapZoneOverlay(TypedDict):
 
 class AreasCatalog(TypedDict):
     scene_url: str
+    floor_token: str
     rooms: list[MapRoom]
     areas: list[SavedArea]
     selected_area: str | None

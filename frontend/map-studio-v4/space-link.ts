@@ -3,7 +3,7 @@ import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { needsDraftConfirmation } from "./draft-navigation";
 import { SHELL_TAG } from "./element-tags";
 import type { MaticMapShellV4 } from "./shell";
-import { spaceOf } from "./spaces";
+import { activeSpace, spaceOf } from "./spaces";
 import type { WorkspaceStore } from "./state";
 
 /**
@@ -55,7 +55,7 @@ const forgetSpaceLink = (): void => {
 
 /** Whether the store shows the step done: its space or workflow open, its plan chosen or Cleaning history open. */
 const landed = (state: WorkspaceState, step: Exclude<Step, { readonly room: string }>): boolean =>
-  step.type === "open-space" ? spaceOf(state.workflow, state) === step.space
+  step.type === "open-space" ? activeSpace(state) === step.space
     : step.type === "open-workflow" ? state.workflow === step.workflow
       : step.type === "select-plan" ? state.workflow === "plan" && state.selection.planId === step.planId
         : state.workflow === "runs";

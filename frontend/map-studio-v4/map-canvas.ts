@@ -22,7 +22,6 @@ import {
   canShowLiveMap,
   forcesTop,
   initialWorkspaceState,
-  mapScale,
   savedMapPosition,
 } from "./state";
 import { translate } from "./localize";
@@ -148,7 +147,7 @@ export class MaticMapCanvasV4 extends LitElement {
     :host([data-short]) .camera-steps { display: none; }
 
 
-    .map-dock, .map-scale, .map-message { position: absolute; z-index: 4; }
+    .map-message { position: absolute; z-index: 4; }
     /* Both status chips sit below the first row of controls. */
     .map-rail > .ms-chip, .choosing { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; }
     .map-rail > .ms-chip { pointer-events: none; }
@@ -157,15 +156,6 @@ export class MaticMapCanvasV4 extends LitElement {
     /* Centred in the row beside the map tools' column (44px, its padding and the gap). */
     .choosing { inset-inline-end: calc(44px + 2 * var(--ms-space-1) + var(--ms-space-2)); align-items: center; }
     @media (any-pointer: coarse) { .choosing .ms-btn { min-inline-size: var(--ms-control); min-block-size: var(--ms-control); } }
-
-    .map-dock {
-      inset-inline: 0;
-      inset-block-end: calc(0.75rem + var(--map-sheet-offset, 0px));
-      margin-inline: auto;
-      inline-size: fit-content;
-      max-inline-size: calc(100% - 1rem);
-    }
-
 
     .scene-window {
       position: absolute;
@@ -186,27 +176,6 @@ export class MaticMapCanvasV4 extends LitElement {
 
     .scene-canvas { z-index: 0; }
     .overlay-canvas { z-index: 1; pointer-events: none; }
-
-    .map-scale {
-      inset-inline-start: max(0.9rem, var(--ms-safe-left));
-      inset-block-end: calc(5.2rem + var(--map-sheet-offset, 0px));
-      display: grid;
-      justify-items: start;
-      gap: 0.25rem;
-      border: 0;
-      background: transparent;
-      box-shadow: none;
-      color: var(--ms-text-quiet);
-      font-size: 0.7rem;
-      font-weight: var(--ms-w-medium);
-    }
-
-    .scale-line {
-      inline-size: var(--scale-width);
-      block-size: 0.42rem;
-      border-inline: 2px solid currentColor;
-      border-block-end: 2px solid currentColor;
-    }
 
     .map-message {
       inset: calc((100% - var(--map-sheet-offset, 0px)) / 2) auto auto 50%;
@@ -830,7 +799,6 @@ export class MaticMapCanvasV4 extends LitElement {
 
   protected override render() {
     const state = this.state;
-    const scale = mapScale(this.#renderer?.diagnostics().topPixelsPerMeter ?? 0);
     const showScene = state.map.available && (canShowLiveMap(state) || state.dataMode === "history");
     const message = this.#message(showScene);
     const showDraw = state.workflow === "draw" && showScene;
@@ -867,10 +835,7 @@ export class MaticMapCanvasV4 extends LitElement {
 
         ${showDraw ? html`
           ${this.recipes ?? nothing}
-          ${scale ? html`<div class="map-scale" role="img" aria-label=${this.#t("v4_map_scale", "Scale {distance}", { distance: scale.label })}>
-            <span class="scale-line" style=${`--scale-width:${scale.pixels}px`}></span>
-            <span>${scale.label}</span>
-          </div>` : nothing}
+          ${this.outlineEditor?.renderScale() ?? nothing}
         ` : nothing}
 
         ${this.#renderDock(showScene)}

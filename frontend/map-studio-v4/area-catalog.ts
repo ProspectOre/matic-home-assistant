@@ -66,8 +66,14 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
   if (!Array.isArray(payload.areas) || payload.areas.length > 256) {
     throw new ContractError("invalid-area-list");
   }
+  const floorToken = payload.floor_token === undefined
+    ? undefined : boundedString(payload.floor_token, 64, "invalid-area-floor-token");
+  if (floorToken !== undefined && !/^[0-9a-f]{64}$/u.test(floorToken)) {
+    throw new ContractError("invalid-area-floor-token");
+  }
   return {
     sceneUrl: privatePath(payload.scene_url, "invalid-area-scene-url"),
+    ...(floorToken === undefined ? {} : { floorToken }),
     rooms: parseRooms(payload.rooms, true),
     areas: payload.areas.map((candidate) => {
       const area: Unchecked<wire.SavedArea> = objectValue(candidate, "invalid-area");
