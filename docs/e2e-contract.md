@@ -13,7 +13,9 @@ For everyday use, start with [plans and stopping](cleaning.md#saved-plans).
    A later `matic_robot_plan_docked` event
    upgrades a cancelled or unverified stop to `stopped_docked` once the robot
    is seen docked: after the correlated final DOCK, or after a Smart Stop
-   room. It always follows the run's `plan_finished`, whichever came first. `room_completed` is emitted only after
+   target. When Smart Stop finishes the final target, `plan_docked` keeps
+   `outcome: completed` and reports `ending: smart_stop`. It always follows
+   the run's `plan_finished`. `room_completed` is emitted only after
    the existing native completion guard passes. A custom area in a plan is
    its own native mission: `matic_robot_area_started` fires when it is
    dispatched and `matic_robot_area_finished` when that owned session ends;

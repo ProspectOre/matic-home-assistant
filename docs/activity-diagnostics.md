@@ -74,6 +74,8 @@ that nothing was sent. How long each phase waits is in
 `cause: unknown` means the source was not established. A stopped run that
 reaches the dock afterwards fires `matic_robot_plan_docked` with
 `outcome: stopped_docked`, always after its `plan_finished`.
+If Smart Stop finishes the final target, the run keeps `outcome: completed`.
+Its dock event identifies the room or custom area and reports `ending: smart_stop`.
 
 A successful stop and dock can leave unfinished rooms. Native firmware may label
 a stopped room completed, so managed completion also checks ownership and the

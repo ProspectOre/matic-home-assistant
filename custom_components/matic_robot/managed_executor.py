@@ -566,8 +566,8 @@ class _PlanRun:
             {room.room_id for room in self.rooms},
             {index for index, leg in enumerate(self.legs) if isinstance(leg, AreaLeg)},
         )
-        smart_stopped = self.finish_room_event.is_set() and not all_settled
-        if smart_stopped:
+        finish_after_target = self.finish_room_event.is_set()
+        if finish_after_target and not all_settled:
             self.ending = ("cancelled", "managed_stop", "managed_cancellation")
             self.manager.control.mark_managed_stop(self.serial_number)
         elif all_settled:
@@ -591,13 +591,13 @@ class _PlanRun:
             activity = await self.async_robot_activity(activity)
             self.raise_if_cancelled()
         if dispatch_control.stop_is_pending(self.manager, self.serial_number) or (
-            activity in _HOME_OR_RETURNING and not smart_stopped
+            activity in _HOME_OR_RETURNING and not finish_after_target
         ):
             return
         try:
             if activity not in _HOME_OR_RETURNING:
                 await self.outer_command(self.motion_token, UserCommand.DOCK)
-            if smart_stopped:
+            if finish_after_target:
                 dispatch_control.schedule_run_dock_confirmation(
                     self.hass,
                     self.manager,
@@ -865,6 +865,8 @@ async def async_finish_plan_run(
                 if target is not None:
                     end["stop_intent"] = "after_room"
                     end["smart_stop_target"] = target
+                    if stored.get("cause") == "smart_stop":
+                        end["ending"] = "smart_stop"
     finally:
         try:
             # Room events queue on the bus first; yield so plan_finished
