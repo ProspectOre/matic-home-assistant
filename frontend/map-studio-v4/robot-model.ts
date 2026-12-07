@@ -1,7 +1,26 @@
-import type { Channel } from "./theme-probe";
-import { MIN_PIXELS } from "./robot-vector";
+import type { PoseModel } from "./backend-contracts";
+import { PERSPECTIVE_FIELD_OF_VIEW } from "./renderer-math";
+import type { RendererCamera } from "./renderer-camera";
+import type { CanvasPalette, Channel } from "./theme-probe";
+import { drawVectorRobot, MIN_PIXELS } from "./robot-vector";
 
-export { drawVectorRobot } from "./robot-vector";
+export { drawVectorRobot };
+
+/** Project the vector model from robot-local metres into the current map. */
+export function drawRobotAtPose(
+  context: CanvasRenderingContext2D,
+  camera: RendererCamera,
+  [x, y]: readonly [number, number],
+  heading: number,
+  metersPerCell: number,
+  palette: CanvasPalette,
+): boolean {
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  return drawVectorRobot(context, (forward, left, height) => camera.projectMeters(
+    x + forward * cos - left * sin, y + forward * sin + left * cos, height / metersPerCell, false,
+  ), heading, palette);
+}
 
 // The robot as a lit mesh in the WebGL scene, so it turns with any heading and
 // camera, stays sharp at any zoom and is hidden by walls in front of it. The
@@ -246,11 +265,15 @@ export class RobotMesh {
     gl.bindVertexArray(null);
   }
 
-  /**
-   * Draws the robot at world (`x`, `z`) with depth. `focal` is CSS pixels per
-   * metre at unit depth, which keeps the robot at least MIN_PIXELS long.
-   */
-  draw(matrix: Float32Array, x: number, z: number, heading: number, focal: number, accent: Channel): void {
+  /** Keep the marker visible at every zoom, with occlusion by the mapped scene. */
+  draw(camera: RendererCamera, pose: PoseModel | null, accent: Channel): void {
+    if (!pose?.position || typeof pose.heading !== "number") return;
+    const world = camera.worldOfMeters(...pose.position);
+    if (!world) return;
+    const [x, z] = world;
+    const { heading } = pose;
+    const { matrix, current, viewport } = camera;
+    const focal = viewport.height / (2 * (current.orthographic ? current.distance : Math.tan(PERSPECTIVE_FIELD_OF_VIEW / 2)));
     // The pose's clip w: its depth in perspective, 1 in the top view.
     const depth = matrix[3]! * x + matrix[11]! * z + matrix[15]!;
     if (depth <= 0) return;
