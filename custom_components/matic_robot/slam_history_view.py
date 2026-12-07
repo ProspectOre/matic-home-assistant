@@ -464,23 +464,30 @@ def _history_metadata(
 ) -> list[HistorySnapshot]:
     """Return bounded, content-free history metadata for the admin UI."""
     return [
-        {
-            "id": snapshot.record_id,
-            "content_id": snapshot.snapshot_id,
-            "created_at": snapshot.created_at.isoformat(),
-            "revision": snapshot.revision,
-            "point_count": snapshot.point_count,
-            "scene_url": history_scene_api_url(entry_id, snapshot.record_id),
-            "name": snapshot.name,
-            "retention": snapshot.retention,
-            "deleted_until": _deleted_until(snapshot),
-            "imported": snapshot.imported,
-            "comparison_group": snapshot.comparison_group,
-            "frame": cast("HistoryFrame | None", snapshot.frame),
-        }
+        _snapshot_metadata(entry_id, snapshot)
         for snapshot in snapshots
         if snapshot.retention != "trash"
     ]
+
+
+def _snapshot_metadata(entry_id: str, snapshot: SlamHistorySnapshot) -> HistorySnapshot:
+    metadata: HistorySnapshot = {
+        "id": snapshot.record_id,
+        "content_id": snapshot.snapshot_id,
+        "created_at": snapshot.created_at.isoformat(),
+        "revision": snapshot.revision,
+        "point_count": snapshot.point_count,
+        "scene_url": history_scene_api_url(entry_id, snapshot.record_id),
+        "name": snapshot.name,
+        "retention": snapshot.retention,
+        "deleted_until": _deleted_until(snapshot),
+        "imported": snapshot.imported,
+        "comparison_group": snapshot.comparison_group,
+        "frame": cast("HistoryFrame | None", snapshot.frame),
+    }
+    if snapshot.map_session_key is not None and not snapshot.imported:
+        metadata["map_session_key"] = snapshot.map_session_key
+    return metadata
 
 
 def _management_catalog(entry_id: str, history: SlamHistoryStore) -> HistoryManagement:

@@ -53,6 +53,7 @@ SNAPSHOT: dict[str, object] = {
     "revision": 6,
     "scene_url": "/api/matic_robot/slam_history_scene/synthetic-entry/saved-shot",
     "comparison_group": GROUP,
+    "map_session_key": SESSION_KEY,
 }
 
 # Each varying value, by its path from the top of a recorded read ("*" is every

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from homeassistant.core import HomeAssistant
 
-from custom_components.matic_robot.run_history import MAX_SAVED_TRAIL_POINTS, RunTrails
+from custom_components.matic_robot.run_trails import MAX_SAVED_TRAIL_POINTS, RunTrails
 from custom_components.matic_robot.trail_path import thin_segments_with_headings
 
 MAP = "a" * 64
@@ -42,7 +42,7 @@ def _observe(
 
 def _finish(trails: RunTrails) -> list[list[tuple]]:
     trails.observe(run_id=None, native_active=False, map_key=MAP, point=None)
-    return trails.segments(trails.trail_id(MAP, run_id="run-1"), MAP)
+    return trails.segments(trails.references(MAP, run_id="run-1")[0]["id"], MAP)
 
 
 async def test_the_trail_breaks_where_the_robot_was_unseen_or_jumped(
@@ -107,7 +107,7 @@ async def test_turning_headings_keep_tight_curve_samples(hass: HomeAssistant) ->
     assert trails.live(MAP) == [
         [(0.0, 0.0, T0), (0.06, 0.0, T0 + 2), (0.1, 0.01, T0 + 4)]
     ]
-    trail_id = trails.trail_id(MAP, run_id="run-1")
+    trail_id = trails.references(MAP, run_id="run-1")[0]["id"]
     assert trail_id is not None
     assert trails.headings(trail_id, MAP) == [[0.0, 0.0, 0.35]]
 

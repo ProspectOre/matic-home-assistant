@@ -468,7 +468,7 @@ class MaticMapPanelV4 extends LitElement {
       return;
     }
     if (intent.type === "show-trail") {
-      void this.#effects?.showTrail(intent.trail);
+      void this.#effects?.showTrail(intent.trail, intent.snapshotId);
       return;
     }
     if (intent.type === "reload-home-pins") {

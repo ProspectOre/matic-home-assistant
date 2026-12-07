@@ -74,7 +74,10 @@ from custom_components.matic_robot.session import RobotSession, Store
 from custom_components.matic_robot.slam_catalog_view import MaticSlamCatalogView
 from custom_components.matic_robot.slam_decoded_map import DecodedMap, SlamMapIdentity
 from custom_components.matic_robot.slam_history import HistoryReadCapacityError
-from custom_components.matic_robot.slam_history_format import HistoryRequestError
+from custom_components.matic_robot.slam_history_format import (
+    HistoryRequestError,
+    map_session_key_for_frame,
+)
 from custom_components.matic_robot.slam_history_view import (
     MaticSlamHistoryExportView,
     MaticSlamHistoryImportView,
@@ -238,6 +241,11 @@ def test_map_session_key_tracks_floor_partition_not_stream_token() -> None:
     identity = runtime.slam_map.mission_identity
     assert original is not None
     assert identity is not None
+    floor_plan = runtime.session.floor.value
+    assert floor_plan is not None
+    assert original == map_session_key_for_frame(
+        identity.mission_id, floor_plan.partition_id_wire
+    )
 
     runtime.slam_map.mission_identity = SlamMapIdentity(
         "replacement-stream-token",
@@ -245,8 +253,6 @@ def test_map_session_key_tracks_floor_partition_not_stream_token() -> None:
     )
     assert map_session_key(runtime) == original
 
-    floor_plan = runtime.session.floor.value
-    assert floor_plan is not None
     runtime.session.floor.value = replace(
         floor_plan,
         partition_id_wire=b"replacement-partition",

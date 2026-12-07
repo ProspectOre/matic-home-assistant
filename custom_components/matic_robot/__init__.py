@@ -52,7 +52,7 @@ from .plan_storage import PlanStoreTooOldError
 from .plans import CleaningPlanManager, async_get_plan_manager
 from .restart import async_recover_managed_run
 from .robot_health import async_delete_robot_alert_issues
-from .run_history import RunTrails
+from .run_trails import RunTrails
 from .services import async_register_services
 from .session import RobotSession
 from .slam_history import SlamHistoryStore
@@ -241,10 +241,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             ),
         )
         entry.runtime_data = runtime_data
-        # Every pose extends the trail; a state change can close a finished run.
-        observe = partial(observe_trail, runtime_data)
-        entry.async_on_unload(session.state.subscribe(observe))
-        entry.async_on_unload(session.poses.subscribe(observe))
+        _subscribe_trail(entry, serial_number)
         workspace_socket(hass).track_entry(entry)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         session_listeners.async_listen(hass, entry, session, firmware_tracker)
@@ -312,6 +309,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
         photo_source.activate_entry(entry.entry_id)
     track_floor_layers(hass, entry)
     return True
+
+
+def _subscribe_trail(entry: MaticConfigEntry, serial_number: str) -> None:
+    """Watch both the last pose and the managed run's terminal update."""
+    runtime = entry.runtime_data
+    observe = partial(observe_trail, runtime)
+    entry.async_on_unload(runtime.session.state.subscribe(observe))
+    entry.async_on_unload(runtime.session.poses.subscribe(observe))
+    entry.async_on_unload(
+        runtime.cleaning_plans.repository.async_add_listener(serial_number, observe)
+    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> bool:

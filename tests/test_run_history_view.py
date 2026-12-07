@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiohttp.test_utils import make_mocked_request
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot.client.exceptions import CannotConnectError
@@ -20,7 +21,7 @@ from custom_components.matic_robot.client.models import (
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.managed_executor import async_finish_plan_run
 from custom_components.matic_robot.plan_model import MANUAL_ROOM_SEQUENCE_PLAN_ID
-from custom_components.matic_robot.run_history import LIVE_TRAIL_ID, RunTrails
+from custom_components.matic_robot.run_trails import LIVE_TRAIL_ID, RunTrails
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
 from custom_components.matic_robot.slam_view_data import observe_trail
 from tests.plans.fakes import memory_manager
@@ -148,6 +149,42 @@ async def test_history_view_omits_an_empty_heading_sidecar(hass: HomeAssistant) 
     assert "headings" not in payload
 
 
+async def test_archived_trails_are_readable_when_a_different_frame_is_live(
+    hass: HomeAssistant,
+) -> None:
+    runtime = _runtime()
+    key = _browser_session_key(runtime)
+    earlier_key = "a" * 64
+    trails = RunTrails(hass, "entry")
+    for frame, point in ((earlier_key, (1, 1)), (key, (5, 5))):
+        trails.observe(run_id="run-1", native_active=True, map_key=frame, point=point)
+    trails.observe(run_id=None, native_active=False, map_key=key, point=None)
+    await trails.async_shutdown()
+
+    runtime.run_trails = RunTrails(hass, "entry")
+    await runtime.run_trails.async_load()
+    runtime.client.async_get_cleaning_session_records = AsyncMock(return_value=())
+    runtime.cleaning_plans.history.run_history = MagicMock(
+        return_value=[{"id": "run-1", "source": "home_assistant"}]
+    )
+    stub = _hass(_entry(runtime))
+    view = MaticRunHistoryView()
+    response = await view.get(_request(stub), "entry")
+    run = json.loads(response.body)["runs"][0]
+    prior, current = run["trails"]
+    assert [prior["map_session_key"], current["map_session_key"]] == [earlier_key, key]
+    assert current["id"] == run["trail"]
+
+    request = _query(stub, f"?trail={prior['id']}")
+    archived = await view.get(request, "entry")
+    assert archived.headers["Cache-Control"] == "private, no-store, max-age=0"
+    assert json.loads(archived.body)["map_session_key"] == earlier_key
+    assert json.loads(archived.body)["segments"] == [[[1, 1]]]
+    request["hass_user"] = SimpleNamespace(is_admin=False)
+    with pytest.raises(Unauthorized):
+        await view.get(request, "entry")
+
+
 async def test_history_view_still_lists_runs_when_robot_history_fails(
     hass: HomeAssistant,
 ) -> None:
@@ -167,6 +204,46 @@ async def test_history_view_still_lists_runs_when_robot_history_fails(
         runtime.cleaning_plans.history.run_history.assert_called_with(
             "synthetic-serial", ()
         )
+
+
+async def test_open_native_run_lists_earlier_frames_before_it_finishes(
+    hass: HomeAssistant,
+) -> None:
+    runtime = _runtime()
+    current_key = _browser_session_key(runtime)
+    prior_key = "a" * 64
+    trails = RunTrails(hass, "entry")
+    for frame in (prior_key, current_key):
+        trails.observe(run_id=None, native_active=True, map_key=frame, point=(1, 1))
+    runtime.run_trails = trails
+    runtime.session.state.value = SimpleNamespace(session_active=True)
+    runtime.client.async_get_cleaning_session_records = AsyncMock(return_value=())
+    runtime.cleaning_plans.history.run_history = MagicMock(
+        return_value=[
+            {
+                "id": "robot-running",
+                "source": "robot",
+                "started_at": "2020-01-01T00:00:00+00:00",
+                "ended_at": None,
+            },
+            {
+                "id": "robot-earlier",
+                "source": "robot",
+                "started_at": "2019-01-01T00:00:00+00:00",
+                "ended_at": None,
+            },
+        ]
+    )
+    response = await MaticRunHistoryView().get(
+        _request(_hass(_entry(runtime))), "entry"
+    )
+    active, older = json.loads(response.body)["runs"]
+    assert active["trail"] == LIVE_TRAIL_ID
+    assert [item["map_session_key"] for item in active["trails"]] == [
+        prior_key,
+        current_key,
+    ]
+    assert older["trails"] == []
 
 
 def test_each_pose_on_the_current_map_feeds_the_trail_recorder() -> None:

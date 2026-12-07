@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from hashlib import sha256
 from time import time
 from typing import TYPE_CHECKING
 
@@ -21,14 +20,13 @@ from .http import (
     scene_api_url,
 )
 from .map_schema import CatalogEntry, MapBlockReason
+from .slam_history_format import map_session_key_for_frame
 from .workspace_schema import PoseUpdate
 
 if TYPE_CHECKING:
     from . import MaticRuntimeData
     from .slam_history_format import SlamHistorySnapshot
     from .slam_scene import MaticSlamSceneView
-
-_MAP_SESSION_KEY_DOMAIN = b"matic-map-session-v1\0"
 
 
 def map_session_key(runtime: MaticRuntimeData) -> str | None:
@@ -42,12 +40,7 @@ def map_session_key(runtime: MaticRuntimeData) -> str | None:
         or floor_plan.mission_id != identity.mission_id
     ):
         return None
-    return sha256(
-        _MAP_SESSION_KEY_DOMAIN
-        + str(identity.mission_id).encode("ascii")
-        + b"\0"
-        + floor_plan.partition_id_wire
-    ).hexdigest()
+    return map_session_key_for_frame(identity.mission_id, floor_plan.partition_id_wire)
 
 
 def observe_trail(runtime: MaticRuntimeData) -> None:

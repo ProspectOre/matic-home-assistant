@@ -120,6 +120,7 @@ class HistoryMetadata(TypedDict):
     imported: bool
     comparison_group: str | None
     frame: HistoryFrame | None
+    map_session_key: NotRequired[str]
 
 
 class HistorySnapshot(HistoryMetadata):
@@ -174,8 +175,15 @@ class RunEntry(TypedDict):
     smart_stop_target: NotRequired[SmartStopTarget | None]
 
 
+class RunTrailReference(TypedDict):
+    id: str
+    map_session_key: str
+    started_at: str
+
+
 class RunRecord(RunEntry):
     trail: str | None
+    trails: list[RunTrailReference]
 
 
 class RunHistory(TypedDict):

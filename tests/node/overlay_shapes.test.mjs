@@ -27,7 +27,9 @@ const state = (patch = {}) => ({
   labelsVisible: false, view: "top", appearance: "photo", workflow: "home", dataMode: "live",
   floor: { readOnly: false }, selection: { floorId: "current", roomIds: [] }, planDraft: { rooms: [] },
   floorTypes: null, wifiSignal: null, trail: null,
-  resources: { entry: { mapSessionKey: "session" }, plans: { value: null },
+  map: { floorCoherent: true, sessionVerified: true },
+  resources: { entry: { mapSessionKey: "session", mapFloorCoherent: true, mapSessionVerified: true },
+    scene: { value: { source: "live" } }, plans: { value: null },
     areas: { value: { rooms: [{ roomId: "room-a", name: "Office" }, { roomId: "room-b", name: "Kitchen" }], zones: [] } } },
   ...patch,
 });
@@ -191,6 +193,18 @@ test("the GPU uses the same trail segments for the outline, colours and arrows",
   assert.deepEqual(forced.map(({ colour }) => colour), [PALETTE.plate, PALETTE.text, PALETTE.plate]);
   assert.equal(forced[0].rings, forced[1].rings, "the entire path remains visible without hue");
   assert.equal(forced[2].insetArrows, true);
+});
+
+test("an archived trail overlays only the loaded saved map with the same frame", () => {
+  const trail = { id: "archive", mapSessionKey: "older-frame", segments: [[[1, 2], [1.5, 2]]] };
+  const history = state({ workflow: "runs", dataMode: "history", trail,
+    selection: { floorId: "saved", historyId: "selected", roomIds: [] } });
+  const view = (historyRecordId, trailMapSessionKey) => overlayShapes(scene(), { ...history,
+    resources: { ...history.resources, scene: { value: { source: "history", historyRecordId, trailMapSessionKey } } },
+  }, PALETTE, true);
+  assert.equal(view("selected", "older-frame").length, 2);
+  assert.deepEqual(view("previous", "older-frame"), []);
+  assert.deepEqual(view("selected", "another-frame"), []);
 });
 
 test("trail colours follow travel westward across separate sets of observations", () => {

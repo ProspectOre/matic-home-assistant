@@ -152,6 +152,7 @@ class SlamHistoryStore:
         created_at: datetime | None = None,
         mission_token: str | None = None,
         explicit: bool = False,
+        map_session_key: str | None = None,
     ) -> bool:
         """Add or refresh a bounded scene checkpoint.
 
@@ -167,7 +168,7 @@ class SlamHistoryStore:
                 return False
             reservation = _reservation_bytes(len(scene))
             victims = self._reserve_capture(
-                reservation, mission_token, created_at, explicit
+                reservation, mission_token, map_session_key, created_at, explicit
             )
             if victims is None:
                 if reservation > _history_format.MAX_HISTORY_COMPRESSED_BYTES:
@@ -184,6 +185,7 @@ class SlamHistoryStore:
                 created_at or datetime.now(UTC),
                 mission_token,
                 self._group_salt,
+                map_session_key,
             )
             async with self._mutation_lock:
                 if (
@@ -197,6 +199,7 @@ class SlamHistoryStore:
                 if any(
                     current.snapshot_id == snapshot.snapshot_id
                     and current.mission_token == snapshot.mission_token
+                    and current.map_session_key == snapshot.map_session_key
                     and current.retention != "trash"
                     for current in self._snapshots
                 ):
@@ -253,7 +256,7 @@ class SlamHistoryStore:
         return tuple(self._snapshots)
 
     async def async_retained_snapshot(
-        self, snapshot_id: str, mission_token: str
+        self, snapshot_id: str, mission_token: str, map_session_key: str
     ) -> _history_format.SlamHistorySnapshot | None:
         """Wait for any pending save or rollback before returning a capture receipt."""
         async with self._mutation_lock:
@@ -263,6 +266,7 @@ class SlamHistoryStore:
                     for snapshot in self._snapshots
                     if snapshot.snapshot_id == snapshot_id
                     and snapshot.mission_token == mission_token
+                    and snapshot.map_session_key == map_session_key
                     and snapshot.retention != "trash"
                 ),
                 None,
@@ -775,6 +779,7 @@ class SlamHistoryStore:
         self,
         amount: int,
         mission_token: str | None,
+        map_session_key: str | None,
         created_at: datetime | None,
         explicit: bool,
     ) -> list[str] | None:
@@ -785,7 +790,9 @@ class SlamHistoryStore:
             (
                 item
                 for item in reversed(self._snapshots)
-                if item.mission_token == mission_token and item.retention == "automatic"
+                if item.mission_token == mission_token
+                and item.map_session_key == map_session_key
+                and item.retention == "automatic"
             ),
             None,
         )

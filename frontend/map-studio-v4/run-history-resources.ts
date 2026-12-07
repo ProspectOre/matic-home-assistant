@@ -1,13 +1,16 @@
 import type { PoseModel } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
+import type { WorkspaceState } from "./contracts";
 import type { WorkspaceStore } from "./state";
 import { canShowExactPose } from "./state";
 import type { ResourceRequests } from "./resource-requests";
 import { cancelLoading } from "./shared-primitives";
+import { LiveTrailContinuity, liveTrailReadKey, type PendingLiveTrailRead } from "./live-trail-continuity";
 
 interface RunHistoryCallbacks {
   readonly disposed: () => boolean;
   readonly pageActive: () => boolean;
+  readonly selectTrailMap: (id: string) => Promise<void>;
 }
 
 type RunHistoryData = typeof import("./run-history-data");
@@ -28,7 +31,10 @@ export class RunHistoryResources {
   readonly #backend: MaticBackend;
   readonly #requests: ResourceRequests;
   readonly #callbacks: RunHistoryCallbacks;
+  readonly #continuity = new LiveTrailContinuity();
   #runs: RunHistoryData | null = null;
+  #liveRead: PendingLiveTrailRead | null = null;
+  #showing = 0;
   #runsLoad: Promise<RunHistoryData> | null = null;
   #unwatchRuns: (() => void) | null = null;
   #thumbnails = thumbnailScope();
@@ -112,7 +118,10 @@ export class RunHistoryResources {
    * showing, so the trail code loads here when Robot trail was not opened by
    * this owner; a pose whose user or robot changed while it loaded is dropped.
    */
-  async extendLiveTrail(pose: PoseModel): Promise<void> {
+  async extendLiveTrail(
+    pose: PoseModel,
+    runContext?: Pick<WorkspaceState, "activity" | "lastRun">,
+  ): Promise<void> {
     if (!this.#runs) {
       const { generation, owner, selection, trail } = this.#store.value;
       if (trail?.id !== "live") return;
@@ -121,7 +130,18 @@ export class RunHistoryResources {
       if (this.#callbacks.disposed() || now.generation !== generation || now.selection.entryId !== selection.entryId
         || now.owner?.entryKey !== owner?.entryKey || now.owner?.userKey !== owner?.userKey) return;
     }
-    this.#runs.extendLiveTrail(this.#store, pose);
+    this.#runs.extendLiveTrail(this.#store, pose, runContext);
+  }
+
+  receivePose(pose: PoseModel): void {
+    const state = this.#store.value;
+    const pending = this.#liveRead;
+    if (pending && state.generation === pending.before.generation
+      && pose.mapSessionKey === pending.before.resources.entry?.mapSessionKey) {
+      if (pending.poses.length >= 4_000) pending.poses.shift();
+      pending.poses.push({ pose, runContext: { activity: state.activity, lastRun: state.lastRun } });
+    } else if (this.#continuity.needsRefresh(state, pose)) void this.showTrail("live", undefined, pose);
+    else if (state.trail?.id === "live") void this.extendLiveTrail(pose);
   }
 
   dispose(): void {
@@ -202,8 +222,44 @@ export class RunHistoryResources {
     await this.#runs.readRunThumbnail(this.#store, this.#backend, entry.entryId, id, scope, retired, scope.controller.signal);
   }
 
-  async showTrail(trail: string | null): Promise<void> {
-    await this.#runRead("trail", trail);
+  async showTrail(trail: string | null, snapshotId?: string, admittedPose?: PoseModel): Promise<void> {
+    this.#liveRead = null;
+    const request = ++this.#showing;
+    const current = (): boolean => request === this.#showing && !this.#callbacks.disposed();
+    if (snapshotId) {
+      if (!trail || trail === "live" || this.#store.value.workflow !== "runs") return;
+      await this.#callbacks.selectTrailMap(snapshotId);
+      const now = this.#store.value;
+      if (now.workflow !== "runs" || now.selection.historyId !== snapshotId || !current()) return;
+    }
+    if (trail !== "live") return this.#runRead("trail", trail);
+    const state = this.#store.value;
+    const key = liveTrailReadKey(state);
+    const frame = state.resources.entry?.mapSessionKey;
+    if (!key || !frame) return;
+    const pending: PendingLiveTrailRead = {
+      before: state,
+      poses: admittedPose ? [{ pose: admittedPose, runContext: state }] : [],
+    };
+    this.#liveRead = pending;
+    if (state.trail?.id !== "live" || state.trail.mapSessionKey !== frame) {
+      this.#store.dispatch({ type: "result", trail: { id: "live", mapSessionKey: frame, segments: [[]] } });
+    }
+    try {
+      await this.#runRead("trail", trail);
+    } finally {
+      if (this.#liveRead === pending) this.#liveRead = null;
+    }
+    const now = this.#store.value;
+    if (!current() || this.#callbacks.disposed() || liveTrailReadKey(now) !== key
+      || now.trail?.id !== "live" || now.trail.mapSessionKey !== frame || !this.#runs) return;
+    this.#runs.seedLiveTrailRun(this.#store, pending.before);
+    const first = pending.before.resources.pose.value;
+    if (first?.mapSessionKey === frame) this.#runs.extendLiveTrail(this.#store, first, pending.before);
+    for (const { pose, runContext } of pending.poses) {
+      if (pose.mapSessionKey === frame) this.#runs.extendLiveTrail(this.#store, pose, runContext);
+    }
+    this.#continuity.resumed(pending.poses.at(-1)?.pose ?? first);
   }
 
   async #runRead(name: "runs" | "trail", trail: string | null): Promise<void> {

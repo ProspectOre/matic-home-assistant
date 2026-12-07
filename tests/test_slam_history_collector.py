@@ -20,6 +20,7 @@ from custom_components.matic_robot.slam_history_collector import (
     async_capture_current_slam_history,
     async_collect_slam_history,
 )
+from custom_components.matic_robot.slam_history_format import map_session_key_for_frame
 from tests.test_slam_history import _floor_plan, _identity, _scene
 from tests.test_slam_map import synthetic_slam_entry
 
@@ -47,7 +48,45 @@ async def test_explicit_capture_persists_stable_scene_and_deduplicates(hass) -> 
     assert first is not None and first[1] is True
     assert second is not None and second[1] is False
     assert first[0].record_id == second[0].record_id
+    assert first[0].map_session_key == map_session_key_for_frame(
+        floor.mission_id, floor.partition_id_wire
+    )
     assert len(history.catalog()) == 1
+
+
+async def test_explicit_capture_reuses_only_the_matching_frame(hass) -> None:
+    identity = _identity()
+    first_floor = _floor_plan()
+    second_floor = replace(first_floor, partition_id_wire=b"new-partition")
+    slam_map = SimpleNamespace(
+        revision=4,
+        map_complete=True,
+        mission_identity=identity,
+        floor_plan_is_current=MagicMock(return_value=True),
+    )
+    history = SlamHistoryStore(hass, "frame-qualified-capture")
+    await history.async_load()
+    with patch.object(
+        history_collector, "_async_history_scene", AsyncMock(return_value=_scene())
+    ):
+        first = await async_capture_current_slam_history(
+            hass, slam_map, history, first_floor
+        )
+        second = await async_capture_current_slam_history(
+            hass, slam_map, history, second_floor
+        )
+        repeated = await async_capture_current_slam_history(
+            hass, slam_map, history, second_floor
+        )
+    assert first is not None and first[1]
+    assert second is not None and second[1]
+    assert repeated == (second[0], False)
+    assert first[0].snapshot_id == second[0].snapshot_id
+    assert first[0].record_id != second[0].record_id
+    assert second[0].map_session_key == map_session_key_for_frame(
+        second_floor.mission_id, second_floor.partition_id_wire
+    )
+    await history.async_shutdown()
 
 
 async def test_overlapping_captures_only_return_durable_records(hass) -> None:
@@ -158,6 +197,39 @@ async def test_capture_refuses_missing_or_unreadable_current_map(hass, reason) -
     await history.async_shutdown()
 
 
+async def test_capture_refuses_missing_floor_plan(hass) -> None:
+    slam_map = SimpleNamespace(
+        revision=4,
+        mission_identity=_identity(),
+        map_complete=True,
+        floor_plan_is_current=MagicMock(return_value=True),
+    )
+    history = SimpleNamespace(async_add=AsyncMock())
+    with patch.object(history_collector, "_async_history_scene", AsyncMock()) as encode:
+        result = await async_capture_current_slam_history(hass, slam_map, history, None)
+    assert result is None
+    encode.assert_not_awaited()
+    history.async_add.assert_not_awaited()
+
+
+async def test_capture_refuses_floor_plan_without_wire_partition(hass) -> None:
+    floor = replace(_floor_plan(), partition_id_wire=None)
+    slam_map = SimpleNamespace(
+        revision=4,
+        mission_identity=_identity(),
+        map_complete=True,
+        floor_plan_is_current=MagicMock(return_value=True),
+    )
+    history = SimpleNamespace(async_add=AsyncMock())
+    with patch.object(history_collector, "_async_history_scene", AsyncMock()) as encode:
+        result = await async_capture_current_slam_history(
+            hass, slam_map, history, floor
+        )
+    assert result is None
+    encode.assert_not_awaited()
+    history.async_add.assert_not_awaited()
+
+
 def _decoded(*entries) -> AsyncMock:
     tiles = tuple(map(decode_slam_tile, entries))
     return AsyncMock(return_value=DecodedMap(1, None, tiles, ()))
@@ -186,6 +258,11 @@ async def test_history_collector_captures_stable_complete_revision(hass) -> None
         with patch.object(history_collector, "MAP_SETTLE_SECONDS", 0):
             await asyncio.wait_for(history_added.wait(), timeout=1)
         history.async_add.assert_awaited_once()
+        assert history.async_add.await_args.kwargs["map_session_key"] == (
+            map_session_key_for_frame(
+                _floor_plan().mission_id, _floor_plan().partition_id_wire
+            )
+        )
     finally:
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

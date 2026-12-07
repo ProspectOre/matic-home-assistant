@@ -72,6 +72,8 @@ export const parseHistorySnapshot = (value: unknown): HistorySnapshot => {
     imported: snapshot.imported === undefined ? false : booleanValue(snapshot.imported, "invalid-history-imported"),
     comparisonGroup: typeof snapshot.comparison_group === "string"
       && /^[a-f0-9]{64}$/u.test(snapshot.comparison_group) ? snapshot.comparison_group : null,
+    mapSessionKey: snapshot.imported !== true && typeof snapshot.map_session_key === "string"
+      && /^[a-f0-9]{64}$/u.test(snapshot.map_session_key) ? snapshot.map_session_key : null,
     frame: parseHistoryComparisonFrame(snapshot.frame),
   };
 };

@@ -1,5 +1,5 @@
 import type { Translate } from "./plan-copy";
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { controls } from "./controls";
 import { rowContentStyles } from "./list-styles";
@@ -12,8 +12,9 @@ import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
 import { setPhotoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
-import { runPhotoInterval, type RunHistory, type RunItem, type RunItemResult, type RunRecord } from "./run-history-data";
+import { runPhotoInterval, type RunHistory, type RunItem, type RunItemResult, type RunRecord, type TrailPoint } from "./run-history-data";
 import { runOutcomeLabel, smartStopTargetName } from "./last-clean";
+import { trailFrameKey } from "./renderer-overlays";
 
 const RUN_HISTORY_TAG = "matic-run-history-v4";
 
@@ -71,6 +72,10 @@ class MaticRunHistoryV4 extends LitElement {
 .run-photo time { font: var(--ms-t-meta); }
 .trail-scrubber { display: grid; gap: var(--ms-space-1); }
 .trail-scrubber input { inline-size: 100%; min-block-size: 2.75rem; }
+.trail-preview { display: block; inline-size: min(100%, 17rem, 26dvh); aspect-ratio: 1; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
+.trail-preview path { fill: none; stroke: var(--ms-text); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.trail-preview circle { fill: var(--ms-accent); stroke: var(--ms-text); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.trail-preview .trail-position { fill: none; stroke: var(--ms-accent); stroke-width: 4; vector-effect: non-scaling-stroke; }
 .run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .run p { margin: 0; font: var(--ms-t-meta); }
@@ -293,9 +298,68 @@ class MaticRunHistoryV4 extends LitElement {
       <dt><bdi>${item.name}</bdi></dt><dd ?data-done=${item.result === "completed"}>${this.#result(item.result)}</dd>`)}</dl>` : nothing;
   }
 
+  #trailChoices(run: RunRecord) {
+    const choices = [...run.trails];
+    if (run.trail) {
+      const index = choices.findIndex((trail) => trail.id === run.trail);
+      const currentFrame = this.#history()?.mapSessionKey ?? this.state.resources.entry?.mapSessionKey ?? "";
+      const current = { id: run.trail, mapSessionKey: currentFrame, startedAt: run.startedAt };
+      if (index < 0) choices.push(current);
+    }
+    return choices;
+  }
+
+  #savedMapForTrail(mapSessionKey: string) {
+    const history = this.state.resources.history.value;
+    if (!history || history.entryId !== this.state.resources.entry?.entryId) return null;
+    return history.floors.flatMap((floor) => floor.snapshots)
+      .find((snapshot) => !snapshot.imported && snapshot.mapSessionKey === mapSessionKey) ?? null;
+  }
+
+  #trailWhen(run: RunRecord, startedAt: string | null, index: number): string {
+    const value = startedAt ?? run.startedAt;
+    return value ? formatDateTime(value, this.dates)
+      : this.#t("v4_run_trail_number", "Trail {number}", { number: index + 1 });
+  }
+
+  #trailPreview(trail: NonNullable<WorkspaceState["trail"]>, label: string, selectedPosition: number | null) {
+    const points = trail.segments.flat();
+    if (!points.length) return html`<p class="ms-meta">${this.#t("v4_run_trail_empty", "No path points were recorded for this trail.")}</p>`;
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const span = Math.max(maxX - minX, maxY - minY, 0.2);
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+    const project = (point: TrailPoint): readonly [number, number] => [
+      500 + ((point[0] - centerX) / span) * 920,
+      500 - ((point[1] - centerY) / span) * 920,
+    ];
+    const selected = points[Math.max(0, Math.min(selectedPosition ?? points.length - 1, points.length - 1))]!;
+    const [selectedX, selectedY] = project(selected);
+    return svg`<svg class="trail-preview" viewBox="0 0 1000 1000" role="img" aria-label=${label}>
+      <title>${label}</title>
+      ${trail.segments.filter((segment) => segment.length > 0).map((segment) => {
+        const path = segment.map((point, index) => {
+          const [x, y] = project(point);
+          return `${index ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`;
+        }).join(" ");
+        return segment.length === 1
+          ? svg`<circle cx=${project(segment[0]!)[0]} cy=${project(segment[0]!)[1]} r="12"></circle>`
+          : svg`<path d=${path}></path>`;
+      })}
+      <circle class="trail-position" cx=${selectedX} cy=${selectedY} r="20"></circle>
+    </svg>`;
+  }
+
   // An earlier run's row already states its outcome, so its details do not.
   #details(run: RunRecord, outcome: boolean) {
-    const shown = this.state.trail?.id === run.trail && run.trail !== null;
+    const choices = this.#trailChoices(run);
+    const frameKey = trailFrameKey(this.state);
+    const selected = this.state.trail;
     const next = this.#nextStep(run);
     const picture = run.thumbnail ? this.state.runThumbnails[run.thumbnail] : undefined;
     return html`
@@ -306,10 +370,38 @@ class MaticRunHistoryV4 extends LitElement {
       ${run.rooms.length || run.areas.length ? this.#items([...run.rooms, ...run.areas])
         : html`<p class="ms-meta">${this.#t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}
       ${next ? html`<p>${next}</p>` : nothing}
-      ${run.trail && this.state.dataMode === "live" ? html`<div class="stack"><button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(shown)}
-        @click=${() => this.emit({ type: "show-trail", trail: shown ? null : run.trail })}
-      >${this.#t("v4_run_show_trail", "Show trail on map")}</button></div>` : nothing}
-      ${run.trail && this.state.trail?.id === run.trail ? this.#trailScrubber() : nothing}
+      ${choices.length ? html`<div class="stack" role="group" aria-label=${this.#t("v4_run_trails", "Trails from this clean")}>
+        ${choices.map((choice, index) => {
+          const shown = selected?.id === choice.id;
+          const matchesFrame = frameKey !== null && choice.mapSessionKey === frameKey
+            && (!shown || selected?.mapSessionKey === choice.mapSessionKey);
+          const savedMap = matchesFrame ? null : this.#savedMapForTrail(choice.mapSessionKey);
+          const when = this.#trailWhen(run, choice.startedAt, index);
+          const label = matchesFrame
+            ? this.#t("v4_run_show_trail", "Show trail on map")
+            : shown
+              ? this.#t("v4_run_hide_trail_frame", "Hide trail from {date}", { date: when })
+              : this.#t("v4_run_show_trail_frame", "Show trail from {date}", { date: when });
+          return html`<div class="stack">
+            <button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(shown)}
+              @click=${() => {
+                this._trailPosition = null;
+                this.emit({ type: "show-trail", trail: shown ? null : choice.id });
+              }}>${label}</button>
+            ${savedMap ? html`<button class="ms-btn ms-btn--secondary" type="button"
+              aria-label=${this.#t("v4_run_show_trail_saved_map_named", "Show trail from {date} on saved map", { date: when })}
+              @click=${() => {
+                this._trailPosition = null;
+                this.emit({ type: "show-trail", trail: choice.id, snapshotId: savedMap.id });
+              }}>${this.#t("v4_run_show_trail_saved_map", "Show on saved map")}</button>` : nothing}
+            ${shown && !matchesFrame && selected
+              ? this.#trailPreview(selected, this.#t("v4_run_trail_preview", "Path preview from {date}", { date: when }), this._trailPosition)
+              : nothing}
+            ${shown && !matchesFrame ? html`<p class="ms-meta">${this.#t("v4_run_trail_other_map", "Recorded on another map.")}</p>` : nothing}
+            ${shown && selected?.id === choice.id ? this.#trailScrubber() : nothing}
+          </div>`;
+        })}
+      </div>` : nothing}
     `;
   }
 
@@ -330,6 +422,7 @@ class MaticRunHistoryV4 extends LitElement {
           this._trailPosition = selected;
           this.emit({ type: "inspect-trail-point", position: selected });
         }}>
+      <output class="ms-meta">${valueText}</output>
     </label>`;
   }
 

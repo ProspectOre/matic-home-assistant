@@ -67,8 +67,8 @@ export const clearRoomSelectionOnHomeExit = (before: WorkspaceState, next: Works
 };
 
 /**
- * The rules every reduction ends with. A saved map is a detail of History,
- * so leaving History by any path returns to the live floor; the map shown
+ * The rules every reduction ends with. Saved maps can be viewed in Map history
+ * or alongside a recorded cleaning trail. Leaving them returns to the live floor; the map shown
  * stays unverified until the effects load the live one (EffectController).
  * Each space remembers the last workflow open in it, and robot settings
  * remember the space they were opened from, and a linked run is forgotten
@@ -82,7 +82,9 @@ export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): Work
   // A run link (space-link.ts) opens its row once: leaving Cleaning history forgets it.
   const shown: WorkspaceState = next.workflow !== "runs" && next.selection.runId
     ? { ...next, selection: { ...next.selection, runId: null } } : next;
-  const live: WorkspaceState = shown.workflow !== "history" && (shown.dataMode === "history" || shown.comparisonActive)
+  const viewingSaved = shown.workflow === "history"
+    || (shown.workflow === "runs" && before.workflow === "runs");
+  const live: WorkspaceState = !viewingSaved && (shown.dataMode === "history" || shown.comparisonActive)
     ? { ...shown, dataMode: "live", comparisonActive: false, coherence: "verifying",
       selection: { ...shown.selection, floorId: "current", historyId: null } }
     : shown;

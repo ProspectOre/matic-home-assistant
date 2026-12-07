@@ -293,7 +293,20 @@ def _robot() -> dict[str, object]:
 async def test_run_history_bytes() -> None:
     runtime = _runtime()
     trails = SimpleNamespace(
-        trail_id=MagicMock(side_effect=lambda key, run_id=None, window=None: run_id),
+        references=MagicMock(
+            side_effect=lambda key, run_id=None, window=None, native_active=False: (
+                [
+                    {
+                        "id": run_id,
+                        "map_session_key": key,
+                        "started_at": "2026-07-26T08:00:00+00:00",
+                    }
+                ]
+                if run_id
+                else []
+            )
+        ),
+        archived_map_key=MagicMock(return_value=map_session_key(runtime)),
         segments=MagicMock(return_value=[[(0.0, 0.5), (1.25, 0.5, 1785000000)]]),
         headings=MagicMock(return_value=None),
     )
@@ -664,6 +677,7 @@ RUNS = {
             "areas": [],
             "thumbnail": "robot-18d63be10ad544a04a22",
             "trail": None,
+            "trails": [],
         },
         {
             "id": "run-1",
@@ -680,6 +694,13 @@ RUNS = {
             "areas": [{"name": "Rug", "result": "completed"}],
             "thumbnail": None,
             "trail": "run-1",
+            "trails": [
+                {
+                    "id": "run-1",
+                    "map_session_key": "KEY",
+                    "started_at": "2026-07-26T08:00:00+00:00",
+                }
+            ],
         },
     ],
 }

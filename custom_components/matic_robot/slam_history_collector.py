@@ -20,7 +20,7 @@ from .scene_encoding import (
 )
 from .slam_decoded_map import SlamMapIdentity
 from .slam_history import SlamHistoryStore
-from .slam_history_format import SlamHistorySnapshot
+from .slam_history_format import SlamHistorySnapshot, map_session_key_for_frame
 from .slam_map_store import MAP_SETTLE_SECONDS, SlamMapStore
 
 
@@ -79,11 +79,15 @@ async def async_collect_slam_history(
             ):
                 changed.set()
                 continue
-            assert identity is not None
+            assert identity is not None and current_floor_plan is not None
+            map_key = map_session_key_for_frame(
+                identity.mission_id, current_floor_plan.partition_id_wire
+            )
             await history.async_add(
                 scene,
                 revision,
                 mission_token=identity.mission_token,
+                map_session_key=map_key,
             )
     finally:
         for remove_listener in remove_listeners:
@@ -129,14 +133,23 @@ async def async_capture_current_slam_history(
 ) -> tuple[SlamHistorySnapshot, bool] | None:
     """Persist one stable, complete live map for an explicit user request.
 
-    Equivalent content reuses the retained record and its original timestamp.
+    Equivalent content in the same frame reuses its original timestamp.
     The scene bytes never leave the existing authenticated scene route.
     """
-    if not slam_map.map_complete or not slam_map.floor_plan_is_current(floor_plan):
+    if (
+        floor_plan is None
+        or not slam_map.map_complete
+        or not slam_map.floor_plan_is_current(floor_plan)
+    ):
         return None
     revision = slam_map.revision
     identity = slam_map.mission_identity
     if identity is None or not _mission_matches_floor_plan(identity, floor_plan):
+        return None
+    map_key = map_session_key_for_frame(
+        identity.mission_id, floor_plan.partition_id_wire
+    )
+    if map_key is None:
         return None
 
     def still_current() -> bool:
@@ -154,15 +167,19 @@ async def async_capture_current_slam_history(
         digest = await hass.async_add_executor_job(sha256, scene)
         snapshot_id = digest.hexdigest()[:24]
         snapshot = await history.async_retained_snapshot(
-            snapshot_id, identity.mission_token
+            snapshot_id, identity.mission_token, map_key
         )
         created = False
         if snapshot is None and still_current():
             created = await history.async_add(
-                scene, revision, mission_token=identity.mission_token, explicit=True
+                scene,
+                revision,
+                mission_token=identity.mission_token,
+                explicit=True,
+                map_session_key=map_key,
             )
             snapshot = await history.async_retained_snapshot(
-                snapshot_id, identity.mission_token
+                snapshot_id, identity.mission_token, map_key
             )
     except DecodeError:
         return None

@@ -114,11 +114,11 @@ overlaps one says so, and the robot skips that part.
 **Activity** lists recent cleans, newest first, with each room and
 custom area marked done, partly done, stopped or not started, and how the
 clean ended. Cleans started in the Matic app or by a robot schedule are listed
-too. Open a clean to see the robot's own map picture of it, for the recent
-cleans the robot still keeps, and choose **Show trail on map** to draw the path
-the robot took. The path breaks where the robot wasn't seen for more than 8
-seconds or its position jumped more than a metre at once. A long clean keeps
-the points that shape the path, such as turns and the far end of a pass.
+too. Open a clean to see its map picture and trail. If it crossed maps, open
+each path in the same run. **Show on saved map** draws it on a matching map
+when available. The path preview works on its own.
+Home Assistant keeps up to 200 recent paths per robot, with up to 1,200 points
+per saved path. Gaps in the robot's location stay visible as breaks in the trail.
 
 ## Saved maps
 

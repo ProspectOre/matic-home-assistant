@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.matic_robot import run_history
+from custom_components.matic_robot import run_trails
 from custom_components.matic_robot.client.models import (
     CleaningModeResult,
     CleaningSession,
@@ -18,13 +18,8 @@ from custom_components.matic_robot.client.models import (
 )
 from custom_components.matic_robot.plan_records import LastRun
 from custom_components.matic_robot.run_history import (
-    LIVE_TRAIL_ID,
     MAX_HISTORY_ROOMS,
-    MAX_LIVE_TRAIL_POINTS,
-    MAX_SAVED_TRAIL_POINTS,
-    MAX_TRAILS,
     RUN_HISTORY_LIMIT,
-    RunTrails,
     append_run_history,
     history_entries,
     history_record,
@@ -35,6 +30,13 @@ from custom_components.matic_robot.run_history import (
     run_areas,
     run_ending,
     run_rooms,
+)
+from custom_components.matic_robot.run_trails import (
+    LIVE_TRAIL_ID,
+    MAX_LIVE_TRAIL_POINTS,
+    MAX_SAVED_TRAIL_POINTS,
+    MAX_TRAILS,
+    RunTrails,
 )
 
 STARTED = "2026-10-29T16:00:00+00:00"
@@ -503,6 +505,17 @@ MAP = "a" * 64
 OTHER_MAP = "b" * 64
 
 
+def _trail_id(trails: RunTrails, map_key: str | None, **run) -> str | None:
+    return next(
+        (
+            ref["id"]
+            for ref in reversed(trails.references(map_key, **run))
+            if ref["map_session_key"] == map_key
+        ),
+        None,
+    )
+
+
 async def test_trail_records_verified_points_per_run(hass: HomeAssistant) -> None:
     trails = RunTrails(hass, "entry")
     assert trails._store._atomic_writes
@@ -518,8 +531,8 @@ async def test_trail_records_verified_points_per_run(hass: HomeAssistant) -> Non
     assert trails.live(MAP) == [[(1.0, 1.0), (1.23, 1.0), (2.0, 1.0)]]
     assert trails.live(OTHER_MAP) is None
     assert trails.live(None) is None
-    assert trails.trail_id(MAP, run_id="run-1") == LIVE_TRAIL_ID
-    assert trails.trail_id(OTHER_MAP, run_id="run-1") is None
+    assert _trail_id(trails, MAP, run_id="run-1") == LIVE_TRAIL_ID
+    assert _trail_id(trails, OTHER_MAP, run_id="run-1") is None
     assert trails.segments(LIVE_TRAIL_ID, MAP) == trails.live(MAP)
     assert trails.headings(LIVE_TRAIL_ID, OTHER_MAP) is None
     assert trails.headings(LIVE_TRAIL_ID, None) is None
@@ -530,7 +543,7 @@ async def test_trail_records_verified_points_per_run(hass: HomeAssistant) -> Non
     # Docked: the run is over.
     trails.observe(run_id=None, native_active=False, map_key=MAP, point=None)
     assert trails.live(MAP) is None
-    trail_id = trails.trail_id(MAP, run_id="run-1")
+    trail_id = _trail_id(trails, MAP, run_id="run-1")
     assert trail_id not in (None, LIVE_TRAIL_ID)
     assert trails.segments(trail_id, MAP) == [[(1.0, 1.0), (1.23, 1.0), (2.0, 1.0)]]
     assert trails.segments(trail_id, OTHER_MAP) is None
@@ -540,7 +553,7 @@ async def test_trail_records_verified_points_per_run(hass: HomeAssistant) -> Non
     assert trails.headings(trail_id, OTHER_MAP) is None
     assert trails.headings(trail_id, None) is None
     assert trails.headings("missing", MAP) is None
-    assert trails.trail_id(None, run_id="run-1") is None
+    assert _trail_id(trails, None, run_id="run-1") is None
 
 
 async def test_trail_points_keep_the_robots_pose_time(hass: HomeAssistant) -> None:
@@ -569,7 +582,7 @@ async def test_trail_points_keep_the_robots_pose_time(hass: HomeAssistant) -> No
         ]
     ]
     trails.observe(run_id=None, native_active=False, map_key=MAP, point=None)
-    saved = trails.segments(trails.trail_id(MAP, run_id="run-1"), MAP)
+    saved = trails.segments(_trail_id(trails, MAP, run_id="run-1"), MAP)
     assert saved == trails._data()["trails"][0]["segments"]
     assert saved[0][0] == (0.0, 0.0, 1_800_000_000)
 
@@ -583,7 +596,7 @@ async def test_trail_splits_on_map_change_and_merges_a_runs_segments(
         trails.observe(run_id="run-1", native_active=True, map_key=MAP, point=point)
     # A new map session ends the segment; the next one starts on that map.
     trails.observe(run_id="run-1", native_active=True, map_key=OTHER_MAP, point=(0, 0))
-    first = trails.trail_id(MAP, run_id="run-1")
+    first = _trail_id(trails, MAP, run_id="run-1")
     assert first is not None
     (segment,) = trails.segments(first, MAP)
     assert len(segment) == MAX_SAVED_TRAIL_POINTS
@@ -592,14 +605,87 @@ async def test_trail_splits_on_map_change_and_merges_a_runs_segments(
     # Back on the first map: the same run's next segment joins its trail.
     for point in ((0, 5), (1, 5), (2, 5)):
         trails.observe(run_id="run-1", native_active=True, map_key=MAP, point=point)
+    assert trails.live(MAP) == [segment, [(0, 5), (1, 5), (2, 5)]]
+    assert [
+        ref["map_session_key"] for ref in trails.references(MAP, run_id="run-1")
+    ] == [
+        MAP,
+        OTHER_MAP,
+    ]
     trails.observe(run_id="run-2", native_active=True, map_key=MAP, point=(9, 9))
-    merged = trails.trail_id(MAP, run_id="run-1")
+    merged = _trail_id(trails, MAP, run_id="run-1")
     assert merged == first
     segments = trails.segments(merged, MAP)
     assert len(segments) == 2
     assert sum(map(len, segments)) <= MAX_SAVED_TRAIL_POINTS
-    # The short OTHER_MAP trail (one point) was dropped.
-    assert trails.trail_id(OTHER_MAP, run_id="run-1") is None
+    other_id = _trail_id(trails, OTHER_MAP, run_id="run-1")
+    assert other_id is not None
+    assert trails.segments(other_id, OTHER_MAP) == [[(0, 0)]]
+
+
+async def test_live_trail_ignores_cached_poses_on_return_to_a_previous_frame(
+    hass: HomeAssistant,
+) -> None:
+    trails = RunTrails(hass, "entry")
+    at = 1_800_000_000.0
+
+    def observe(frame: str, x: float, time: float) -> None:
+        trails.observe(
+            run_id="run-1",
+            native_active=True,
+            map_key=frame,
+            point=(x, 0),
+            observed_at=time,
+        )
+
+    observe(MAP, 0, at)
+    observe(MAP, 0.2, at + 1)
+    observe(MAP, 0.8, at)
+    observe(OTHER_MAP, 2.0, at + 2)
+    observe(MAP, 0.2, at + 1)
+    assert trails.live(MAP) is None
+    observe(MAP, 0.4, at + 3)
+    assert trails.live(MAP) == [
+        [(0, 0, at), (0.2, 0, at + 1)],
+        [(0.4, 0, at + 3)],
+    ]
+
+
+async def test_retention_evicts_the_old_run_without_leaving_half_its_route(
+    hass: HomeAssistant,
+) -> None:
+    trails = RunTrails(hass, "entry")
+    with patch.object(run_trails, "MAX_TRAILS", 3):
+        for run, frame in (
+            ("run-1", MAP),
+            ("run-1", OTHER_MAP),
+            ("run-2", MAP),
+            ("run-2", OTHER_MAP),
+        ):
+            trails.observe(run_id=run, native_active=True, map_key=frame, point=(0, 0))
+        trails.observe(run_id=None, native_active=False, map_key=MAP, point=None)
+    assert trails.references(MAP, run_id="run-1") == []
+    assert len(trails.references(MAP, run_id="run-2")) == 2
+
+
+async def test_one_run_with_more_frames_than_the_budget_keeps_the_newest(
+    hass: HomeAssistant,
+) -> None:
+    trails = RunTrails(hass, "entry")
+    frames = (MAP, OTHER_MAP, "third-map")
+    with patch.object(run_trails, "MAX_TRAILS", 2):
+        for frame in frames:
+            trails.observe(
+                run_id="run-1", native_active=True, map_key=frame, point=(0, 0)
+            )
+        trails.observe(run_id=None, native_active=False, map_key=frames[-1], point=None)
+    assert trails.references(MAP) == []
+    assert [
+        ref["map_session_key"] for ref in trails.references(MAP, run_id="run-1")
+    ] == [
+        OTHER_MAP,
+        frames[-1],
+    ]
 
 
 async def test_trail_segments_and_live_points_stay_bounded(hass: HomeAssistant) -> None:
@@ -618,7 +704,7 @@ async def test_trail_segments_and_live_points_stay_bounded(hass: HomeAssistant) 
         for point in ((0, 0), (1, 0), (2, 0)):
             trails.observe(run_id="run-1", native_active=True, map_key=MAP, point=point)
     trails.observe(run_id=None, native_active=False, map_key=MAP, point=None)
-    segments = trails.segments(trails.trail_id(MAP, run_id="run-1"), MAP)
+    segments = trails.segments(_trail_id(trails, MAP, run_id="run-1"), MAP)
     # Each visit keeps its ends until they alone fill the budget.
     assert segments == [[(0, 0), (2, 0)]] * (MAX_SAVED_TRAIL_POINTS // 2)
 
@@ -628,8 +714,10 @@ async def test_robot_started_trails_match_by_time_and_stay_bounded(
 ) -> None:
     trails = RunTrails(hass, "entry")
     start = datetime(2026, 10, 29, 16, 0, tzinfo=UTC)
-    times = iter(start + timedelta(minutes=2 * index) for index in range(100))
-    with patch.object(run_history.dt_util, "utcnow", side_effect=lambda: next(times)):
+    times = iter(
+        start + timedelta(minutes=2 * index) for index in range((MAX_TRAILS + 1) * 2)
+    )
+    with patch.object(run_trails.dt_util, "utcnow", side_effect=lambda: next(times)):
         for run in range(MAX_TRAILS + 1):
             for point in ((0, 0), (1, 0), (2, 0)):
                 trails.observe(
@@ -641,10 +729,10 @@ async def test_robot_started_trails_match_by_time_and_stay_bounded(
             trails.observe(run_id=None, native_active=False, map_key=MAP, point=None)
     assert len(trails._data()["trails"]) == MAX_TRAILS
     window = ("2026-10-29T16:55:00+00:00", "2026-10-29T16:59:00+00:00")
-    found = trails.trail_id(MAP, window=window)
+    found = _trail_id(trails, MAP, window=window)
     assert found is not None
-    assert trails.trail_id(MAP, window=("2027-01-01T00:00:00+00:00",) * 2) is None
-    assert trails.trail_id(MAP, run_id="nope") is None
+    assert _trail_id(trails, MAP, window=("2027-01-01T00:00:00+00:00",) * 2) is None
+    assert _trail_id(trails, MAP, run_id="nope") is None
 
 
 async def test_an_open_robot_task_matches_the_live_robot_trail(
@@ -652,19 +740,30 @@ async def test_an_open_robot_task_matches_the_live_robot_trail(
 ) -> None:
     trails = RunTrails(hass, "entry")
     with patch.object(
-        run_history.dt_util,
+        run_trails.dt_util,
         "utcnow",
         return_value=datetime(2026, 10, 29, 16, 0, 30, tzinfo=UTC),
     ):
         trails.observe(run_id=None, native_active=True, map_key=MAP, point=(0, 0))
     started = "2026-10-29T16:00:00+00:00"
-    assert trails.trail_id(MAP, window=(started, None)) == LIVE_TRAIL_ID
+    assert (
+        _trail_id(trails, MAP, window=(started, None), native_active=True)
+        == LIVE_TRAIL_ID
+    )
     # A session that started after this trail began, another map, or the live
     # trail of a managed run does not match.
-    assert trails.trail_id(MAP, window=("2026-10-29T17:00:00+00:00", None)) is None
-    assert trails.trail_id("other-map", window=(started, None)) is None
+    assert (
+        _trail_id(
+            trails, MAP, window=("2026-10-29T17:00:00+00:00", None), native_active=True
+        )
+        is None
+    )
+    assert (
+        _trail_id(trails, "other-map", window=(started, None), native_active=True)
+        is None
+    )
     trails.observe(run_id="run-1", native_active=True, map_key=MAP, point=(1, 1))
-    assert trails.trail_id(MAP, window=(started, None)) is None
+    assert _trail_id(trails, MAP, window=(started, None), native_active=True) is None
 
 
 async def test_trails_reload_and_reject_damaged_storage(
@@ -685,6 +784,7 @@ async def test_trails_reload_and_reject_damaged_storage(
         {**good, "map_key": None},
         {**good, "ended_at": "soon"},
         {**good, "segments": []},
+        {**good, "segments": [[]]},
         {**good, "segments": [[[0, 0]]] * (MAX_LIVE_TRAIL_POINTS + 1)},
         {**good, "segments": [[[0, 0]] * MAX_LIVE_TRAIL_POINTS, [[1, 1]]]},
         {**good, "segments": ["x"]},
@@ -712,7 +812,7 @@ async def test_trails_reload_and_reject_damaged_storage(
     trails = RunTrails(hass, "entry")
     await trails.async_load()
     assert trails._data()["trails"] == [good]
-    assert trails.trail_id(MAP, run_id="run-2") == LIVE_TRAIL_ID
+    assert _trail_id(trails, MAP, run_id="run-2") == LIVE_TRAIL_ID
     trails.observe(run_id="run-2", native_active=True, map_key=MAP, point=(2.5, 2))
     reloaded_points = [(0, 0), (1, 1, 1_800_000_000), (2, 2), (2.5, 2)]
     assert trails.live(MAP) == [reloaded_points]

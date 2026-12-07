@@ -1,0 +1,100 @@
+import { expect, test } from "@playwright/test";
+
+import { loadGallery } from "./map_studio_v4_gallery_fixture.mjs";
+
+test("Activity previews archived trails by frame and shows a verified matching saved map", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs" });
+  const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+  const row = timeline.locator('[data-run="run-3"]');
+  await row.click();
+  await gallery.evaluate((element) => {
+    window.__trailIntents = [];
+    element.addEventListener("matic-workspace-intent", (event) => {
+      window.__trailIntents.push(event.detail);
+    }, true);
+    const state = element.getWorkspaceSnapshot();
+    const entry = state.resources.entry;
+    const liveFrame = entry.mapSessionKey;
+    const savedFrame = "b".repeat(64);
+    const otherFrame = "c".repeat(64);
+    const history = state.resources.history.value;
+    const existing = history.floors[0].snapshots[0];
+    const snapshot = { ...existing, id: "archived-trail-map", mapSessionKey: savedFrame, imported: false };
+    const otherSnapshot = { ...existing, id: "other-archived-map", mapSessionKey: otherFrame, imported: false };
+    const runs = state.resources.runs.value;
+    const recorded = runs.runs.find((run) => run.id === "run-3");
+    const run = {
+      ...recorded,
+      trail: "current-trail",
+      trails: [
+        { id: "current-trail", mapSessionKey: liveFrame, startedAt: "2026-10-29T16:05:00Z" },
+        { id: "other-frame-trail", mapSessionKey: otherFrame, startedAt: "2026-10-29T16:10:00Z" },
+        { id: "saved-frame-trail", mapSessionKey: savedFrame, startedAt: "2026-10-29T16:20:00Z" },
+      ],
+    };
+    const floors = history.floors.map((floor, index) => index === 0
+      ? { ...floor, snapshots: [snapshot, otherSnapshot] }
+      : floor);
+    const scene = state.resources.scene.value;
+    element.replaceWorkspaceState({
+      ...state,
+      dataMode: "history",
+      selection: { ...state.selection, historyId: snapshot.id },
+      trail: {
+        id: "other-frame-trail",
+        mapSessionKey: otherFrame,
+        segments: [
+          [[1, 1, 1793290200], [2, 2, 1793290260]],
+          [[3, 3, 1793290320]],
+          [[4, 4, 1793290380], [5, 5, 1793290440]],
+        ],
+      },
+      resources: {
+        ...state.resources,
+        history: { ...state.resources.history, value: { ...history, floors } },
+        scene: { ...state.resources.scene, value: { ...scene, historyRecordId: snapshot.id, trailMapSessionKey: savedFrame } },
+        runs: { ...state.resources.runs, value: { ...runs, runs: runs.runs.map((candidate) => candidate.id === run.id ? run : candidate) } },
+      },
+    });
+  });
+
+  const detail = row.locator("xpath=ancestor::article");
+  const trailGroup = detail.getByRole("group", { name: "Trails from this clean" });
+  await expect(trailGroup.locator("button[aria-pressed]")).toHaveCount(3);
+  const preview = detail.getByRole("img", { name: /Path preview from/ });
+  await expect(preview).toBeVisible();
+  await expect(preview.locator("path")).toHaveCount(2);
+  await expect(preview.locator("circle:not(.trail-position)")).toHaveCount(1);
+  await expect(preview.locator("circle.trail-position")).toHaveCount(1);
+  await expect(detail.getByText("Recorded on another map.")).toBeVisible();
+  await gallery.locator("matic-map-canvas-v4").evaluate((canvas) => canvas.inspectTrailPoint(0));
+  await expect(gallery.getByRole("heading", { name: "Trail point", exact: true })).toHaveCount(0);
+
+  const scrubber = detail.getByRole("slider", { name: "Clean trail" });
+  await expect(scrubber).toHaveAttribute("max", "4");
+  await scrubber.fill("2");
+  await expect(scrubber).toHaveAttribute("aria-valuetext", /2026/);
+
+  await trailGroup.getByRole("button", { name: /Show trail from .* on saved map/ }).first().click();
+  expect(await gallery.evaluate(() => window.__trailIntents.at(-1))).toMatchObject({
+    type: "show-trail",
+    trail: "other-frame-trail",
+    snapshotId: "other-archived-map",
+  });
+
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const trail = {
+      id: "saved-frame-trail",
+      mapSessionKey: "b".repeat(64),
+      segments: [[[1, 1, 1793290200], [2, 2, 1793290260], [3, 3, 1793290320]]],
+    };
+    element.replaceWorkspaceState({ ...state, trail });
+  });
+  await expect(trailGroup.getByRole("button", { name: "Show trail on map", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(detail.getByRole("img", { name: /Path preview from/ })).toHaveCount(0);
+  const matchingScrubber = detail.getByRole("slider", { name: "Clean trail" });
+  await matchingScrubber.fill("1");
+  const canvas = gallery.locator("matic-map-canvas-v4");
+  await expect(canvas.getByRole("heading", { name: "Trail point", exact: true })).toBeVisible();
+});

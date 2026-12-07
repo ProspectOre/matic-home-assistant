@@ -639,7 +639,7 @@ export type WorkspaceIntent =
   | { readonly type: "move-home-pin"; readonly pin: HomePin; readonly direction: -1 | 1 }
   | { readonly type: "reload-home-pins" }
   /** Draws a trail on the map, `live` for the run in progress; null hides it. */
-  | { readonly type: "show-trail"; readonly trail: string | null }
+  | { readonly type: "show-trail"; readonly trail: string | null; readonly snapshotId?: string }
   /** Selects a point in the currently shown run trail from Activity's scrubber. */
   | { readonly type: "inspect-trail-point"; readonly position: number }
   /** Photos' saved viewpoints for the map, or null while a read is under way. */
