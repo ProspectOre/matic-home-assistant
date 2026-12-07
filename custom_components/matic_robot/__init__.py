@@ -20,7 +20,13 @@ from . import session_listeners
 from .activity_events import ActivityEvents
 from .area_binding_repairs import async_delete_custom_area_issue
 from .blueprint_update import async_check_blueprints
-from .client import CleaningMode, CoverageSetting, HermesCredential, MaticHermesClient
+from .client import (
+    CleaningMode,
+    CoverageSetting,
+    FloorPlan,
+    HermesCredential,
+    MaticHermesClient,
+)
 from .const import (
     CONF_CERTIFICATE_FINGERPRINT,
     CONF_CLEANING_MODE,
@@ -312,15 +318,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
 
 
 def _subscribe_trail(entry: MaticConfigEntry, serial_number: str) -> None:
-    """Watch both the last pose and the managed run's terminal update."""
+    """Track pose, floor verification and run boundaries independently."""
     runtime = entry.runtime_data
     observe = partial(observe_trail, runtime)
+    verified_floor: FloorPlan | None = None
+
+    def map_changed() -> None:
+        nonlocal verified_floor
+        floor = runtime.session.floor.value
+        current = floor if runtime.slam_map.floor_plan_is_current(floor) else None
+        if current is not verified_floor:
+            verified_floor = current
+            if current is not None:
+                observe()
+
+    entry.async_on_unload(runtime.session.floor.subscribe(map_changed))
+    entry.async_on_unload(runtime.slam_map.async_add_listener(map_changed))
     entry.async_on_unload(runtime.session.state.subscribe(observe))
     entry.async_on_unload(runtime.session.poses.subscribe(observe))
     entry.async_on_unload(runtime.session.history.subscribe(observe))
     entry.async_on_unload(
         runtime.cleaning_plans.repository.async_add_listener(serial_number, observe)
     )
+    map_changed()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> bool:

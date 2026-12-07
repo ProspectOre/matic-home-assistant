@@ -65,7 +65,7 @@ def observe_trail(runtime: MaticRuntimeData) -> None:
             str(session.info.serial_number)
         ),
         native_active=session.state.value.session_active,
-        map_key=map_session_key(runtime),
+        map_key=map_session_key(runtime) if floor_plan is not None else None,
         point=position[:2] if position is not None else None,
         observed_at=pose.observed_at if pose is not None else None,
         heading=pose.heading if pose is not None else None,

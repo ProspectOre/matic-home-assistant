@@ -393,7 +393,7 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
     place = photo_library.call_args.kwargs["place"]()
     assert place.area == robot_session.state.value.operational.current_area
     slam_map.async_load.assert_awaited_once()
-    slam_map.async_add_listener.assert_called_once()
+    assert slam_map.async_add_listener.call_count == 2
     assert slam_map.set_expected_mission_id.call_args.args == (
         floor_plan.mission_id if floor_plan is not None else None,
     )
@@ -695,7 +695,7 @@ async def test_setup_closes_client_when_platform_forwarding_fails() -> None:
     client.async_get_cleaning_session_snapshot = AsyncMock(
         return_value=((), "history-revision")
     )
-    slam_map = SimpleNamespace(
+    slam_map = MagicMock(
         async_load=AsyncMock(),
         set_expected_mission_id=MagicMock(),
         async_prime=AsyncMock(),
