@@ -162,7 +162,10 @@ test("a failed area save reports the area notice key", async ({ page }) => {
       },
     };
   });
-  await sendIntent(page, { type: "open-workflow", workflow: "draw" });
+  await sendIntent(page, { type: "open-workflow", workflow: "areas" });
+  await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
+  await expect.poll(() => page.evaluate(() => window.__noticePanel.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
+  await panel.getByRole("button", { name: "New area", exact: true }).click();
   await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
   await sendIntent(page, { type: "set-draw-tool", tool: "paint" });
   await page.evaluate(() => {
@@ -176,6 +179,7 @@ test("a failed area save reports the area notice key", async ({ page }) => {
           coordinateEdit: {
             generation: state.generation,
             tool: "paint",
+            floorToken: state.resources.areas.value.floorToken,
             baselineCircles: state.draw.circles,
             baselineOutline: state.draw.outline ?? null,
           },
