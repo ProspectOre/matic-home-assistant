@@ -101,17 +101,23 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         "v4_loading_rooms_plans", "v4_plans_required_reason");
   }
   if (state.workflow === "draw") {
+    const oneTime = state.areaDraft.id === null && state.areaOrigin === "home";
     const hasCoverage = state.draw.circles.length > 0 && (!state.draw.outline || state.draw.outline.closed);
     const editable = canEditCoordinates(state);
+    const drawReason = oneTime
+      ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
+      : { reason: "Can't save until you draw the area.", reasonKey: "v4_reason_save_area_draw" };
+    const mapReason = oneTime
+      ? { reason: "Wait for Home Assistant to confirm the current map before cleaning.", reasonKey: "v4_area_review_wait_map" }
+      : { reason: "Can't save until Home Assistant can confirm this map.", reasonKey: "v4_reason_save_area_map" };
     return {
       id: "review-area",
       ...(state.areaDraft.id !== null ? { label: "Done", labelKey: "v4_action_done_outline" }
-        : state.areaOrigin === "home" ? { label: "Review", labelKey: "v4_action_review_area_once" }
+        : oneTime ? { label: "Review", labelKey: "v4_action_review_area_once" }
           : { label: "Name and save", labelKey: "v4_action_review_area" }),
       kind: "primary",
       enabled: hasCoverage && editable,
-      ...(!hasCoverage ? { reason: "Can't save until you draw the area.", reasonKey: "v4_reason_save_area_draw" }
-        : editable ? {} : { reason: "Can't save until Home Assistant can confirm this map.", reasonKey: "v4_reason_save_area_map" }),
+      ...(!hasCoverage ? drawReason : editable ? {} : mapReason),
     };
   }
   if (state.workflow === "rooms") {
