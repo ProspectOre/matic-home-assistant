@@ -190,7 +190,7 @@ async def test_leg_dispatch_allows_stale_completed_identity(hass) -> None:
 async def test_active_session_can_resume_then_end_unverified() -> None:
     """A returning firmware session may resume before an unverified handoff."""
     robot = FakeRobot()
-    robot.show("cleaning")
+    robot.show("cleaning", current_area="Kitchen")
     bus = SimpleNamespace(async_fire=MagicMock())
     hass = SimpleNamespace(bus=bus, is_stopping=False)
     outcomes = 0

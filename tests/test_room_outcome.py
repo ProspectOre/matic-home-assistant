@@ -202,6 +202,7 @@ async def test_wait_handles_error_unavailable_transition_and_cancel(hass) -> Non
 
 async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
     robot = FakeRobot()
+    room = plan_room("Study", "room-study")
     with patch(
         "custom_components.matic_robot.managed_executor.asyncio.sleep", AsyncMock()
     ):
@@ -216,10 +217,11 @@ async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
             is False
         )
 
-    robot.show("cleaning")
+    robot.show("cleaning", current_area=room.name)
     assert (
         await async_wait_for_active_session_resolution(
             robot.port(session_identity=AsyncMock(return_value=OWNED_SESSION)),
+            rooms=[room],
             expected_identity=OWNED_SESSION,
         )
         is True
@@ -228,6 +230,7 @@ async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
     with pytest.raises(ServiceValidationError, match="reported an error"):
         await async_wait_for_active_session_resolution(
             robot.port(session_identity=AsyncMock(return_value=OWNED_SESSION)),
+            rooms=[room],
             expected_identity=OWNED_SESSION,
         )
 
@@ -241,6 +244,7 @@ async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
         with pytest.raises(RobotConnectionLostError):
             await async_wait_for_active_session_resolution(
                 robot.port(session_identity=AsyncMock(return_value=None)),
+                rooms=[room],
                 expected_identity=OWNED_SESSION,
             )
         assert (
@@ -250,6 +254,7 @@ async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
                         side_effect=[MaticError("temporary"), b""]
                     )
                 ),
+                rooms=[room],
                 expected_identity=OWNED_SESSION,
             )
             is False
@@ -261,6 +266,7 @@ async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
         await async_wait_for_active_session_resolution(
             robot.port(session_identity=AsyncMock(return_value=OWNED_SESSION)),
             cancelled,
+            rooms=[room],
             expected_identity=OWNED_SESSION,
         )
 
@@ -274,6 +280,7 @@ async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
         await async_wait_for_active_session_resolution(
             robot.port(session_identity=set_cancel),
             cancelled,
+            rooms=[room],
             expected_identity=OWNED_SESSION,
         )
 
@@ -287,6 +294,7 @@ async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
                     session_identity=AsyncMock(side_effect=[OWNED_SESSION, b""])
                 ),
                 asyncio.Event(),
+                rooms=[room],
                 expected_identity=OWNED_SESSION,
             )
             is False
@@ -319,3 +327,39 @@ async def test_a_stop_ends_the_wait_for_a_robot_that_isnt_answering(
     # The next retry, far inside the two-minute reconnect window.
     with pytest.raises(PlanCancelledError):
         await asyncio.wait_for(waiter, 1.5)
+
+
+@pytest.mark.parametrize("resumes_in_target", [True, False])
+async def test_returning_through_another_room_does_not_resume_the_clean(
+    monkeypatch, resumes_in_target
+) -> None:
+    """A cleaning pulse in transit must not consume the leg's return signal."""
+    monkeypatch.setattr(
+        "custom_components.matic_robot.managed_observation.ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS",
+        0,
+    )
+    robot = FakeRobot()
+    room = plan_room("Study", "room-study")
+    robot.show("cleaning", current_area="Hall")
+    reads = 0
+
+    async def identity():
+        nonlocal reads
+        reads += 1
+        if reads == 2:
+            if resumes_in_target:
+                robot.show("cleaning", current_area=room.room_id)
+            else:
+                robot.show("docked")
+        return OWNED_SESSION if resumes_in_target or reads == 1 else b""
+
+    resumed = await asyncio.wait_for(
+        async_wait_for_active_session_resolution(
+            robot.port(session_identity=identity),
+            rooms=[room],
+            expected_identity=OWNED_SESSION,
+        ),
+        timeout=1,
+    )
+    assert resumed is resumes_in_target
+    assert reads >= 2

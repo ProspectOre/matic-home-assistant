@@ -457,6 +457,7 @@ class _LegRun:
                         if await observation.async_wait_for_active_session_resolution(
                             self.robot,
                             self.cancel_event,
+                            rooms=self.leg,
                             expected_identity=self.native_identity,
                         ):
                             await self.manager.ledger.async_mark_resumed(
