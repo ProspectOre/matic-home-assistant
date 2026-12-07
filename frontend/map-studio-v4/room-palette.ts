@@ -2,16 +2,24 @@ import type { SceneRoom } from "./backend-contracts";
 import type { Channel } from "./theme-probe";
 
 // Picked from Paul Tol's and Okabe and Ito's colour-blind-safe sets so that,
-// toned with the light room fill, any two of the first five stay at least
-// 25 CIELAB units apart with normal vision and under simulated protanopia,
-// deuteranopia and tritanopia, and any two of all nine at least 12
-// (tests/node/room_palette.test.mjs). Additional base colours extend the
+// toned with the light room fill (ROOM_TONE), any two of the first five stay
+// at least 20 CIELAB units apart with normal vision and under simulated
+// protanopia, deuteranopia and tritanopia, and any two of all of them at
+// least 9 (tests/node/room_palette.test.mjs). Rooms take them in this order,
+// so a typical floor uses only the first, gentlest ones; the rest extend the
 // palette for larger floors.
 export const ROOM_PALETTE: readonly Channel[] = [
   [204, 102, 119], [187, 204, 51], [153, 221, 255], [0, 114, 178], [204, 51, 17],
   [255, 170, 187], [213, 94, 0], [86, 180, 233], [204, 121, 167],
   [117, 0, 234], [72, 0, 36], [9, 9, 108], [117, 0, 0], [0, 252, 135], [135, 108, 252],
 ];
+
+/**
+ * How much of a base colour a room fill keeps; the rest is the theme's room
+ * fill. Enough to tell rooms apart at a glance, light enough that the
+ * selection, labels and map detail stay in front.
+ */
+export const ROOM_TONE = .6;
 
 /** Theme-toned base colours, then light and dark shades for larger floors. */
 export const roomFill = (slot: number, background: Channel): Channel => {
@@ -20,7 +28,7 @@ export const roomFill = (slot: number, background: Channel): Channel => {
   const blend = repeat === 0 ? 0 : .06 + .032 * Math.ceil(repeat / 2);
   const shade = repeat % 2 ? 255 : 0;
   const channel = (index: 0 | 1 | 2): number =>
-    Math.round(.8 * (base[index] * (1 - blend) + shade * blend) + .2 * background[index]);
+    Math.round(ROOM_TONE * (base[index] * (1 - blend) + shade * blend) + (1 - ROOM_TONE) * background[index]);
   return [channel(0), channel(1), channel(2)];
 };
 
@@ -112,8 +120,9 @@ const roomColourDistance = (first: number, second: number): number => {
 };
 
 /**
- * Each room gets a distinct palette slot. Prefer an unused base colour and
- * keep neighbours in different base colours whenever possible. Processing
+ * Each room gets a distinct palette slot. Prefer an unused base colour, the
+ * earliest in palette order, and keep neighbours in different base colours
+ * whenever possible. Processing
  * rooms by neighbour count and ID makes the result independent of scene order.
  */
 export const roomSlots = (rooms: readonly SceneRoom[], metersPerCell: number): ReadonlyMap<string, number> => {
@@ -135,7 +144,7 @@ export const roomSlots = (rooms: readonly SceneRoom[], metersPerCell: number): R
       return [{ base, slot, distance, distinct, count }];
     });
     const best = choices.filter(({ distance, distinct }) => distinct && distance >= ADJACENT_DISTANCE)
-      .sort((a, b) => a.count - b.count || b.distance - a.distance)[0]
+      .sort((a, b) => a.count - b.count || a.base - b.base)[0]
       ?? choices.sort((a, b) => b.distance - a.distance || a.count - b.count)[0]!;
     slots[index] = best.slot;
     counts[best.base]! += 1;
