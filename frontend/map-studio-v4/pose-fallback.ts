@@ -148,4 +148,3 @@ export function stopPoseFallback(owner: object): void {
   owners.get(owner)?.fallback?.dispose();
   owners.delete(owner);
 }
-
