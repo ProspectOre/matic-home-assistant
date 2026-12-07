@@ -2462,7 +2462,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator(".now-title")).toHaveText("No robot");
     await expect(gallery.locator(".action-bar")).not.toContainText("Check the integration");
     await page.evaluate((tag) => document.querySelector(tag).setScenario("problem"), GALLERY_TAG);
-    await expect(gallery.locator(".now-title")).toHaveText("Needs attention");
+    await expect(gallery.locator(".now-title")).toHaveText("Bag is full");
     // No footer button, so no footer at all.
     await expect(gallery.locator(".action-bar button")).toHaveCount(0);
     await page.evaluate((tag) => document.querySelector(tag).setScenario("unsupported"), GALLERY_TAG);

@@ -6,6 +6,7 @@ import type {
   HassProjection,
   PanelLike,
   RobotActivity,
+  RobotAlert,
   RobotChoice,
   RobotRunStatus,
   ScheduledRun,
@@ -76,6 +77,10 @@ const robotRunStatus = (metrics: ReadonlyMap<string, HassEntityLike>): RobotRunS
   const remainingSeconds = durationSeconds(metrics.get("time_remaining"));
   return phase || percent !== null || remainingSeconds !== null ? { phase, percent, remainingSeconds } : null;
 };
+
+// The Robot alert sensor's state; `none` and an unavailable sensor name nothing.
+const robotAlertFor = (state: string | undefined): RobotAlert | null =>
+  state === "bag_full" || state === "bag_missing" || state === "unknown" ? state : null;
 
 // One sensor per `matic_metric` for the entry; a key two sensors share is dropped.
 const entryMetrics = (
@@ -262,6 +267,7 @@ export class HassAdapter {
     const area = selectedVacuum ? metrics.get("current_area")?.state : undefined;
     const currentArea = area && area.trim() && area !== "unknown" && area !== "unavailable" ? area : null;
     const robotRun = selectedVacuum ? robotRunStatus(metrics) : null;
+    const robotAlert = selectedVacuum ? robotAlertFor(metrics.get("robot_alert")?.state) : null;
     const language = hass?.selectedLanguage || hass?.language || "en";
     const dateLanguage = hass?.locale?.language || language;
     const timeZone = hass?.locale?.time_zone === "server" ? hass.config?.time_zone : undefined;
@@ -282,6 +288,7 @@ export class HassAdapter {
       batteryPercent,
       currentArea,
       robotRun,
+      robotAlert,
       language,
       imperial: hass?.config?.unit_system?.length === "mi",
       dates,

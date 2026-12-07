@@ -49,6 +49,9 @@ export interface CameraPreference {
   readonly targetZ: number;
 }
 
+/** The robot alert sensor's named alert; `unknown` is an alert it can't name. */
+export type RobotAlert = "bag_full" | "bag_missing" | "unknown";
+
 export type RobotActivity =
   | "idle"
   | "docked"
@@ -471,6 +474,8 @@ export interface ReportedState {
   /** The Current room sensor: the room phrase the robot reports, if any. */
   readonly currentArea: string | null;
   readonly robotRun: RobotRunStatus | null;
+  /** What the robot alert sensor names while the robot reports a problem. */
+  readonly robotAlert: RobotAlert | null;
   readonly floor: FloorPresentation;
   readonly map: MapSafetyState;
   readonly host: HostState;
@@ -778,6 +783,7 @@ export interface HassProjection {
   /** The Current room sensor: the room phrase the robot reports, if any. */
   readonly currentArea: string | null;
   readonly robotRun: RobotRunStatus | null;
+  readonly robotAlert: RobotAlert | null;
   readonly language: string;
   readonly imperial: boolean;
   readonly dates: DateFormat;
