@@ -61,9 +61,10 @@ async def async_discover_robots(
         state_change: ServiceStateChange,
     ) -> None:
         del zeroconf, service_type
-        if state_change in {ServiceStateChange.Added, ServiceStateChange.Updated}:
-            if name in names or len(names) < MAX_DISCOVERY_SERVICES:
-                names.add(name)
+        if state_change is ServiceStateChange.Removed:
+            names.discard(name)
+        elif len(names) < MAX_DISCOVERY_SERVICES:
+            names.add(name)
 
     async_zeroconf = await async_get_async_instance(hass)
     browser = AsyncServiceBrowser(
