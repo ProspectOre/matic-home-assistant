@@ -260,7 +260,7 @@ export class RendererCamera {
     return world ? [world[0], world[2]] : null;
   }
 
-  /** Frames the circles' bounds in the top view with a 12 % margin and publishes the camera. */
+  /** Frames the circles with one metre or six percent of each full extent per side. */
   frameCircles(circles: readonly AreaCircle[]): void {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const circle of circles) {
@@ -274,7 +274,14 @@ export class RendererCamera {
     if (!Number.isFinite(minX)) return;
     const viewport = this.size();
     const aspect = Math.max(0.2, viewport.width / Math.max(1, viewport.height));
-    const distance = Math.max((maxZ - minZ) / 2, (maxX - minX) / (2 * aspect)) * 1.12;
+    const width = maxX - minX;
+    const depth = maxZ - minZ;
+    const horizontalContext = Math.max(1, width * 0.06);
+    const verticalContext = Math.max(1, depth * 0.06);
+    const distance = Math.max(
+      depth / 2 + verticalContext,
+      (width / 2 + horizontalContext) / aspect,
+    );
     this.set({
       yaw: 0,
       pitch: Math.PI / 2 - 0.018,
