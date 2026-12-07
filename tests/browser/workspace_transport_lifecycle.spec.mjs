@@ -322,6 +322,9 @@ test("measures catalog reads and bounded work under synthetic 20 Hz scene revisi
         for (const run of Object.values(runs)) run.pendingUpdate.shift()?.();
       },
       release(runName) { runs[runName].pendingCatalog.shift()?.(); },
+      startHeldReads() {
+        for (const runName of ["heldPolling", "heldSocket"]) void runs[runName].effects.refreshCatalog();
+      },
       disposeRun(runName) { finishRun(runs[runName]); },
       admitImmediateMap() { runs.immediateSocket.store.replace({ ...runs.immediateSocket.store.value, map: { ...runs.immediateSocket.store.value.map, available: true } }); },
       measure() {
@@ -344,6 +347,7 @@ test("measures catalog reads and bounded work under synthetic 20 Hz scene revisi
     return window.workspaceMeasurement.measure();
   });
   await page.evaluate(() => window.workspaceMeasurement.admitImmediateMap());
+  await page.evaluate(() => window.workspaceMeasurement.startHeldReads());
   await page.clock.fastForward(2_100);
   await expect.poll(() => page.evaluate(() => {
     const runs = window.workspaceMeasurement.measure();
@@ -437,7 +441,8 @@ test("measures catalog reads and bounded work under synthetic 20 Hz scene revisi
     durationMs: 10_000,
     tickMs: 50,
   });
-  expect(result.immediate.socketCatalogReads).toBe(result.immediate.pollingCatalogReads);
+  expect(result.immediate.socketCatalogReads).toBeLessThan(result.immediate.pollingCatalogReads);
+  expect(result.immediate.socketCatalogReads).toBe(1);
   expect(result.immediate.socketSceneReads).toBe(result.immediate.pollingSceneReads);
   expect(result.immediate).toMatchObject({
     workspaceEventsReceived: 200,
