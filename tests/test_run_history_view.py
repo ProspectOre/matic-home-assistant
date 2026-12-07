@@ -398,3 +398,61 @@ async def test_smart_stop_target_flows_from_admission_through_history_and_dock(
         assert docked_event.data["cause"] == "smart_stop"
     else:
         assert "ending" not in docked_event.data
+
+
+async def test_native_result_closes_the_finished_path_with_unknown_activity(
+    hass, freezer
+):
+    freezer.move_to("2025-04-01T00:01:00Z")
+    runtime = _runtime()
+    key = _browser_session_key(runtime)
+    runtime.run_trails = trails = RunTrails(hass, "native-completion")
+    runtime.cleaning_plans.ledger.active_run_id = MagicMock(return_value=None)
+    start, end = "2025-04-01T00:00:59+00:00", "2025-04-01T00:01:45+00:00"
+    for index in range(3):
+        trails.observe(
+            run_id=None,
+            native_active=True,
+            map_key=key,
+            point=(index, 0),
+            observed_at=1743465660 + index,
+        )
+    points = trails.live(key)
+    assert points
+    runtime.session.state.value.session_active = None
+    runtime.session.history = SimpleNamespace(
+        value=SimpleNamespace(native_session=None)
+    )
+    observe_trail(runtime)
+    assert trails.live(key) == points
+    runtime.session.history.value.native_session = _session(start, end)
+    observe_trail(runtime)
+    observe_trail(runtime)
+    assert trails.live(key) is None
+    (ref,) = trails.references(key, window=(start, end))
+    assert ref["id"] != LIVE_TRAIL_ID and trails.segments(ref["id"], key) == points
+    assert not trails.references(key, window=("2025-04-01T00:02:00+00:00", None))
+    await trails.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    ("run", "start", "end", "seen"),
+    [
+        ("managed", "2025-04-01T00:00:59+00:00", "2025-04-01T00:01:45+00:00", None),
+        (None, None, "2025-04-01T00:01:45+00:00", None),
+        (None, "2025-04-01T00:00:59+00:00", None, None),
+        (None, "2025-04-02T00:00:00+00:00", "2025-04-02T00:01:00+00:00", None),
+        (None, "2025-04-01T00:00:59+00:00", "2025-04-01T00:01:45+00:00", 1743465760),
+    ],
+)
+async def test_unrelated_history_preserves_the_live_path(
+    hass, freezer, run, start, end, seen
+):
+    freezer.move_to("2025-04-01T00:01:00Z")
+    trails = RunTrails(hass, "unrelated-native-result")
+    trails.observe(
+        run_id=run, native_active=True, map_key="frame", point=(0, 0), observed_at=seen
+    )
+    trails.finish_native(start, end)
+    assert trails.live("frame")
+    await trails.async_shutdown()

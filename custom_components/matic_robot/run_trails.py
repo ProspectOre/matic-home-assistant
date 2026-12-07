@@ -261,6 +261,20 @@ class RunTrails:
             )
         self._schedule_save()
 
+    def finish_native(self, started_at: str | None, ended_at: str | None) -> None:
+        """Close an unowned path once native history covers its observed run."""
+        live = self._live
+        if live is None or live.run_id is not None:
+            return
+        start = run_timestamp(started_at)
+        end = run_timestamp(ended_at)
+        if start is None or end is None or not start <= live.started_at <= end:
+            return
+        if live.seen is not None and live.seen > dt_util.as_timestamp(end):
+            return
+        self._live = None
+        self._finish(live, end)
+
     def live(self, map_key: str | None) -> list[list[TrailPoint]] | None:
         """Return the current run's trail on this map, if one is being recorded."""
         path = self._live_path(map_key)
@@ -371,9 +385,9 @@ class RunTrails:
             None,
         )
 
-    def _finish(self, live: _LiveTrail) -> None:
+    def _finish(self, live: _LiveTrail, ended_at: str | None = None) -> None:
         """Save verified visits, including a short visit to a different frame."""
-        ended_at = dt_util.utcnow().isoformat()
+        ended_at = ended_at or dt_util.utcnow().isoformat()
         existing = self._previous_visit(live)
         if existing is not None:
             combined_segments, combined_headings = _merge_visits(
