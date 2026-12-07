@@ -12,22 +12,21 @@ function sceneBytes(scenePoint, rooms) {
     sample_step: 1,
     rooms,
   }));
-  const points = scenePoint ? [scenePoint] : [];
-  const bytes = Buffer.alloc(24 + metadata.length + points.length * 8);
+  const bytes = Buffer.alloc(24 + metadata.length + 8);
   bytes.write("MATIC3D\0", 0, "binary");
   bytes.writeUInt16LE(1, 8);
   bytes.writeUInt16LE(8, 10);
   bytes.writeUInt32LE(metadata.length, 12);
-  bytes.writeUInt32LE(points.length, 16);
+  bytes.writeUInt32LE(1, 16);
   metadata.copy(bytes, 24);
-  points.forEach((point, index) => {
-    const pointOffset = 24 + metadata.length + index * 8;
-    bytes.writeUInt16LE(point.x, pointOffset);
-    bytes.writeUInt16LE(point.y, pointOffset + 2);
-    bytes[pointOffset + 5] = point.color[0];
-    bytes[pointOffset + 6] = point.color[1];
-    bytes[pointOffset + 7] = point.color[2];
-  });
+  if (scenePoint) {
+    const pointOffset = 24 + metadata.length;
+    bytes.writeUInt16LE(scenePoint.x, pointOffset);
+    bytes.writeUInt16LE(scenePoint.y, pointOffset + 2);
+    bytes[pointOffset + 5] = scenePoint.color[0];
+    bytes[pointOffset + 6] = scenePoint.color[1];
+    bytes[pointOffset + 7] = scenePoint.color[2];
+  }
   return [...bytes];
 }
 
