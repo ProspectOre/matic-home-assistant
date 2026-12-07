@@ -255,6 +255,8 @@ async def test_a_replayed_pose_cannot_rewind_the_current_mission(hass) -> None:
     accepted = _pose(42, 8.0)
     robot.pose(accepted)
     robot.pose(replace(_pose(42, 1.0), observed_at=1_799_999_999.0))
+    await robot.wait(POSE_PUBLISH_SECONDS)
+    assert robot.session.pose_on(_floor(42)) == accepted
     robot.pose(accepted)
     await robot.wait(POSE_PUBLISH_SECONDS)
     assert robot.session.pose_on(_floor(42)) == accepted

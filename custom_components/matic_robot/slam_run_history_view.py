@@ -65,11 +65,13 @@ class MaticRunHistoryView(HomeAssistantView):
             robot_history = False
         serial_number = str(runtime.session.info.serial_number)
         map_key = map_session_key(runtime)
+        entries = runtime.cleaning_plans.history.run_history(serial_number, native)
+        native_active = runtime.session.state.value.session_active is True
         runs = [
-            _run_with_trails(run, trails, map_key)
-            for run in runtime.cleaning_plans.history.run_history(
-                serial_number, native
-            )[: RUN_HISTORY_LIMIT * 2]
+            _run_with_trails(
+                run, trails, map_key, native_active=native_active and index == 0
+            )
+            for index, run in enumerate(entries[: RUN_HISTORY_LIMIT * 2])
         ]
         history: RunHistory = {
             "entry_id": entry_id,
@@ -81,13 +83,15 @@ class MaticRunHistoryView(HomeAssistantView):
 
 
 def _run_with_trails(
-    run: RunEntry, trails: RunTrails, map_key: str | None
+    run: RunEntry, trails: RunTrails, map_key: str | None, *, native_active: bool
 ) -> RunRecord:
     start = run.get("started_at")
     references = (
         trails.references(map_key, run_id=run["id"])
         if run["source"] == "home_assistant"
-        else trails.references(map_key, window=(start, run["ended_at"]))
+        else trails.references(
+            map_key, window=(start, run["ended_at"]), native_active=native_active
+        )
         if start is not None
         else []
     )

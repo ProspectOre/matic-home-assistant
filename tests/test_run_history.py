@@ -746,13 +746,24 @@ async def test_an_open_robot_task_matches_the_live_robot_trail(
     ):
         trails.observe(run_id=None, native_active=True, map_key=MAP, point=(0, 0))
     started = "2026-10-29T16:00:00+00:00"
-    assert _trail_id(trails, MAP, window=(started, None)) == LIVE_TRAIL_ID
+    assert (
+        _trail_id(trails, MAP, window=(started, None), native_active=True)
+        == LIVE_TRAIL_ID
+    )
     # A session that started after this trail began, another map, or the live
     # trail of a managed run does not match.
-    assert _trail_id(trails, MAP, window=("2026-10-29T17:00:00+00:00", None)) is None
-    assert _trail_id(trails, "other-map", window=(started, None)) is None
+    assert (
+        _trail_id(
+            trails, MAP, window=("2026-10-29T17:00:00+00:00", None), native_active=True
+        )
+        is None
+    )
+    assert (
+        _trail_id(trails, "other-map", window=(started, None), native_active=True)
+        is None
+    )
     trails.observe(run_id="run-1", native_active=True, map_key=MAP, point=(1, 1))
-    assert _trail_id(trails, MAP, window=(started, None)) is None
+    assert _trail_id(trails, MAP, window=(started, None), native_active=True) is None
 
 
 async def test_trails_reload_and_reject_damaged_storage(

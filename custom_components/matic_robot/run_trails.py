@@ -272,16 +272,19 @@ class RunTrails:
         *,
         run_id: str | None = None,
         window: tuple[str, str | None] | None = None,
+        native_active: bool = False,
     ) -> list[RunTrailReference]:
         """List recorded frames for one managed run or native time window."""
         live = self._live
+        native_active = native_active and (live is None or live.run_id is None)
         show_live = (
             live is not None
             and live.map_key == map_key
             and (
                 (run_id is not None and live.run_id == run_id)
                 or (
-                    window is not None
+                    native_active
+                    and window is not None
                     and window[1] is None
                     and live.run_id is None
                     and live.started_at >= window[0]
@@ -295,7 +298,7 @@ class RunTrails:
                 "started_at": trail["started_at"],
             }
             for trail in self._trails
-            if _matches_run(trail, run_id, window)
+            if _matches_run(trail, run_id, window, native_active=native_active)
         ]
         if show_live and live is not None:
             earlier = self._previous_visit(live)
@@ -441,14 +444,16 @@ def _matches_run(
     trail: dict[str, Any],
     run_id: str | None,
     window: tuple[str, str | None] | None,
+    *,
+    native_active: bool,
 ) -> bool:
     if run_id is not None:
         return bool(trail["run_id"] == run_id)
     if window is None or trail["run_id"] is not None:
         return False
     start, end = window
-    return start <= str(trail["ended_at"]) and str(trail["started_at"]) <= (
-        end or start
+    return start <= str(trail["ended_at"]) and (
+        (end is None and native_active) or str(trail["started_at"]) <= (end or start)
     )
 
 

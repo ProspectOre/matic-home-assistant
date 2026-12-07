@@ -294,7 +294,7 @@ async def test_run_history_bytes() -> None:
     runtime = _runtime()
     trails = SimpleNamespace(
         references=MagicMock(
-            side_effect=lambda key, run_id=None, window=None: (
+            side_effect=lambda key, run_id=None, window=None, native_active=False: (
                 [
                     {
                         "id": run_id,
