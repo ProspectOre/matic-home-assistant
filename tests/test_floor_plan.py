@@ -666,6 +666,89 @@ def test_large_sparse_room_label_layout_has_bounded_runtime() -> None:
     assert _box_inside_mask(layouts[0].box, mask)
 
 
+def test_maximum_camera_render_handles_many_synthetic_rooms() -> None:
+    from custom_components.matic_robot import floor_render
+    from custom_components.matic_robot.client.models import FloorPlan, Room
+
+    largest_mask = (0, 0)
+    original_new = floor_render.Image.new
+
+    def track_mask(mode, size, *args, **kwargs):
+        nonlocal largest_mask
+        if mode == "L":
+            largest_mask = max(
+                largest_mask, size, key=lambda value: value[0] * value[1]
+            )
+        return original_new(mode, size, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(floor_render.Image, "new", track_mask)
+
+        rooms = tuple(
+            Room(
+                id=f"room-{index}",
+                name=f"Room {index}",
+                protocol_id=str(index),
+                id_wire=b"synthetic",
+                boundary=(
+                    (float((index % 8) * 500), float((index // 8) * 500)),
+                    (float((index % 8) * 500 + 480), float((index // 8) * 500)),
+                    (
+                        float((index % 8) * 500 + 480),
+                        float((index // 8) * 500 + 480),
+                    ),
+                    (float((index % 8) * 500), float((index // 8) * 500 + 480)),
+                ),
+            )
+            for index in range(64)
+        )
+        floor_plan = FloorPlan(42, "synthetic", b"synthetic", rooms)
+
+        image_bytes = render_floor_plan(floor_plan, None, width=4096, height=4096)
+
+    with Image.open(BytesIO(image_bytes)) as image:
+        assert image.format == "PNG"
+        assert image.size == (4096, 4096)
+    assert largest_mask[0] < 600
+    assert largest_mask[1] < 600
+
+
+@pytest.mark.parametrize(
+    ("polygon", "expected"),
+    [
+        (((-20.0, 10.0), (20.0, 10.0), (20.0, 40.0), (-20.0, 40.0)), (0, 10, 21, 41)),
+        (((120.0, 10.0), (140.0, 10.0), (140.0, 30.0), (120.0, 30.0)), None),
+    ],
+)
+def test_polygon_bounds_clip_to_camera_and_skip_offscreen(polygon, expected) -> None:
+    from custom_components.matic_robot.floor_render import _polygon_bounds
+
+    assert _polygon_bounds(polygon, 100, 100) == expected
+
+
+def test_offscreen_room_is_skipped_by_label_layout() -> None:
+    polygon = ((120.0, 10.0), (140.0, 10.0), (140.0, 30.0), (120.0, 30.0))
+
+    assert (
+        _layout_room_labels(
+            (("Offscreen", polygon),), width=100, height=100, font_size=24
+        )
+        == ()
+    )
+
+
+def test_label_avoids_nearby_room_label_with_collision_gap() -> None:
+    rooms = (
+        ("Room One", ((10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0))),
+        ("Room Two", ((92.0, 10.0), (172.0, 10.0), (172.0, 90.0), (92.0, 90.0))),
+    )
+
+    layouts = _layout_room_labels(rooms, width=200, height=100, font_size=24)
+
+    assert len(layouts) == 2
+    assert not _boxes_overlap(layouts[0].box, layouts[1].box, gap=3)
+
+
 @pytest.mark.parametrize(
     "stage",
     ["root", "entry", "partition", "rooms", "region", "border", "walk", "point"],
