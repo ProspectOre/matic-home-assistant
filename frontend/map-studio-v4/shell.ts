@@ -1076,6 +1076,26 @@ export class MaticMapShellV4 extends LitElement {
     else this.#focusPanel();
   }
 
+  // One size control, as tapping the grip: it moves to the next height and
+  // wraps from full to collapsed. The arrow keys step either way.
+  #sheetSize() {
+    const full = this.#sheet.detent === "full";
+    return html`<button
+      class="ms-btn ms-btn--icon ms-btn--sm"
+      type="button"
+      aria-label=${full ? this.#t("v4_show_less", "Collapse panel") : this.#t("v4_show_more", "Expand panel")}
+      aria-controls="sheet-panel"
+      aria-keyshortcuts="ArrowUp ArrowDown"
+      ?disabled=${this.#helpReturnsFull}
+      @click=${() => this.#sheet.step(1, true)}
+      @keydown=${(event: KeyboardEvent) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        this.#sheet.step(event.key === "ArrowUp" ? 1 : -1);
+      }}
+    >${icon(full ? iconChevronDown : iconChevronUp)}</button>`;
+  }
+
   #floorSwitcher(state: WorkspaceState) {
     const floors = state.resources.history.value?.floors;
     if (!floors || floors.length <= 1) return nothing;
@@ -1432,14 +1452,7 @@ export class MaticMapShellV4 extends LitElement {
                   <span class="sheet-handle" role="presentation"></span>
                   ${state.fullMap ? nothing : now}
                   ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
-                  ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
-                    class="ms-btn ms-btn--icon ms-btn--sm"
-                    type="button"
-                    aria-label=${step < 0 ? this.#t("v4_show_less", "Collapse panel") : this.#t("v4_show_more", "Expand panel")}
-                    aria-controls="sheet-panel"
-                    ?disabled=${this.#helpReturnsFull || this.#sheet.detent === (step < 0 ? "peek" : "full")}
-                    @click=${() => this.#sheet.step(step)}
-                  >${icon(step < 0 ? iconChevronDown : iconChevronUp)}</button>`)}
+                  ${this.#sheetSize()}
                 </div>
                 ${showDrawTools ? html`
                   <div class="sheet-tools">
