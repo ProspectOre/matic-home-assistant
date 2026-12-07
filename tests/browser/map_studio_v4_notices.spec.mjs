@@ -167,27 +167,22 @@ test("a failed area save reports the area notice key", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__noticePanel.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
   await panel.getByRole("button", { name: "New area", exact: true }).click();
   await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
+  await expect.poll(() => page.evaluate(() =>
+    window.__noticePanel.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
   await sendIntent(page, { type: "set-draw-tool", tool: "paint" });
   await page.evaluate(() => {
     const state = window.__noticePanel.getWorkspaceSnapshot();
-    window.__noticePanel.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(new CustomEvent(
-      "matic-workspace-intent",
-      {
-        detail: {
-          type: "set-draft-circles",
-          circles: [{ x: 1, y: 1, radius: 0.4 }],
-          coordinateEdit: {
-            generation: state.generation,
-            tool: "paint",
-            floorToken: state.resources.areas.value.floorToken,
-            baselineCircles: state.draw.circles,
-            baselineOutline: state.draw.outline ?? null,
-          },
-        },
-        bubbles: true,
-        composed: true,
-      },
-    ));
+    const coordinateEdit = {
+      generation: state.generation,
+      tool: "paint",
+      floorToken: state.resources.areas.value.floorToken,
+      baselineCircles: state.draw.circles,
+      baselineOutline: state.draw.outline ?? null,
+    };
+    const detail = { type: "set-draft-circles", circles: [{ x: 1, y: 1, radius: 0.4 }], coordinateEdit };
+    window.__noticePanel.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(
+      new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true }),
+    );
   });
   await panel.getByRole("button", { name: "Name and save", exact: true }).click();
   await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
