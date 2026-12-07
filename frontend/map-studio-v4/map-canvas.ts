@@ -739,7 +739,7 @@ export class MaticMapCanvasV4 extends LitElement {
       && Math.abs(Math.atan2(Math.sin(camera.yaw + Math.PI / 4), Math.cos(camera.yaw + Math.PI / 4))) > 0.025);
     return html`
       <div class="map-rail" data-map-control>
-        ${saved ? html`
+        ${saved && !this.comparisonMode ? html`
           <div class="ms-chip ms-surface--floating">
             <span class="ms-sr-only">${this.#t("v4_history_chip_label", "Saved map, read only, {date}, {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
             <span aria-hidden="true">${this.#t("v4_saved_map", "Saved map")} · ${this.#t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
@@ -761,7 +761,7 @@ export class MaticMapCanvasV4 extends LitElement {
           </div>
         ` : nothing}
 
-        <div ?hidden=${this.comparisonMode} class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
+        ${this.comparisonMode ? nothing : html`<div class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
           ${showMapChoices ? html`<details name="map-controls" class="map-control ms-surface ms-surface--floating" ?open=${this.#openControl === "view"} @toggle=${(event: Event) => this.#controlToggled(event, "view")} @keydown=${this.#controlKeyDown}>
             <summary class="ms-btn" role="button" data-view-menu aria-expanded=${String(this.#openControl === "view")} aria-label=${this.#t("v4_view_button", "View")}>${this.#t("v4_view_button", "View")}</summary>
             ${this.#openControl === "view" ? this.#renderControlPanel("view") : nothing}
@@ -773,7 +773,7 @@ export class MaticMapCanvasV4 extends LitElement {
           ${!showMapChoices ? html`<button class="ms-btn ms-btn--icon ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_map_controls_help", "Map controls")} aria-expanded=${String(Boolean(this.help))} aria-controls="navigation-help" @click=${this.#toggleHelp}>${icon(iconHelp)}</button>` : nothing}
           ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode === "follow" ? "off" : "follow" })}>${state.followMode === "ride" ? this.#t("v4_ride_along_short", "Ride along") : state.followMode === "follow" ? this.#t("v4_following", "Following") : this.#t("v4_follow_map", "Follow")}</button>` : nothing}
           ${rotated ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_compass_reset", "Reset compass to north")} data-compass-reset @click=${() => this.#renderer?.setCamera({ ...this.#renderer.camera, yaw: -Math.PI / 4 })}>${this.#t("v4_compass", "North")}</button>` : nothing}
-        </div>
+        </div>`}
 
         ${this.help ?? nothing}
       </div>
