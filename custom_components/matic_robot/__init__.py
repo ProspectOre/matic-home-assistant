@@ -317,6 +317,7 @@ def _subscribe_trail(entry: MaticConfigEntry, serial_number: str) -> None:
     observe = partial(observe_trail, runtime)
     entry.async_on_unload(runtime.session.state.subscribe(observe))
     entry.async_on_unload(runtime.session.poses.subscribe(observe))
+    entry.async_on_unload(runtime.session.history.subscribe(observe))
     entry.async_on_unload(
         runtime.cleaning_plans.repository.async_add_listener(serial_number, observe)
     )

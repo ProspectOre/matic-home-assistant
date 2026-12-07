@@ -54,6 +54,12 @@ def observe_trail(runtime: MaticRuntimeData) -> None:
     )
     pose = session.pose_on(floor_plan)
     position = resolve_robot_map_position(floor_plan, pose, None)
+    # Some completed app runs clear the activity flag to unknown. Their dated
+    # native result can close the path even while the robot stays off its dock.
+    if session.state.value.session_active is None:
+        native = session.history.value.native_session
+        if native is not None:
+            trails.finish_native(native.started_at, native.ended_at)
     trails.observe(
         run_id=runtime.cleaning_plans.ledger.active_run_id(
             str(session.info.serial_number)
