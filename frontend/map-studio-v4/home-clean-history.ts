@@ -19,7 +19,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     const disabled = !canStartMotion(state);
     if (!repeat?.endedAt) return nothing;
     const summary = [roomsSummary(repeat, t), formatRelativeDate(repeat.endedAt, dates, { dateStyle: "medium" })].filter(Boolean).join(" · ");
-    return html`<button class="ms-btn ms-btn--secondary" type="button"
+    return html`<button class="ms-btn ms-btn--secondary" type="button" data-repeat-clean
       aria-label=${t("v4_repeat_clean", "Repeat")}
       aria-describedby=${disabled ? "home-repeat-description home-reason" : "home-repeat-description"}
       aria-disabled=${disabled ? "true" : nothing}

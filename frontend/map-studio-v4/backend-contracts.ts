@@ -284,6 +284,7 @@ export interface MapZoneOverlay {
 
 export interface AreasCatalog {
   readonly sceneUrl: string;
+  readonly floorToken?: string;
   readonly rooms: readonly MapRoom[];
   readonly areas: readonly SavedArea[];
   /** Robot zones on this map; empty when the catalog omits them. */

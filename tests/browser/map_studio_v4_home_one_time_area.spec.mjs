@@ -1,0 +1,206 @@
+import { expect, test } from "@playwright/test";
+
+import { readFileSync } from "node:fs";
+import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+
+const WIRE = JSON.parse(readFileSync(new URL("./fixtures/backend_wire.json", import.meta.url), "utf8"));
+const FLOOR_TOKEN = "f".repeat(64);
+
+const homeTab = (shell, phone) => phone
+  ? shell.getByRole("navigation", { name: "Spaces" }).getByRole("button", { name: "Home", exact: true })
+  : shell.getByRole("tablist", { name: "Spaces" }).getByRole("tab", { name: "Home", exact: true });
+async function mountPanel(page, viewport) {
+  await page.setViewportSize(viewport);
+  const { panelTag } = await installPanelFixture(page, {
+    initialAreasCatalog: {
+      ...WIRE.areas,
+      scene_url: "/api/matic_robot/slam_scene/synthetic",
+      floor_token: FLOOR_TOKEN,
+    },
+    scenePoint: { x: 50, y: 40, color: [185, 219, 224] },
+    sceneRooms: [
+      { id: WIRE.areas.rooms[0].room_id, name: WIRE.areas.rooms[0].name, center: [25, 40],
+        boundary: [[0, 0], [50, 0], [50, 80], [0, 80]] },
+      { id: WIRE.areas.rooms[1].room_id, name: WIRE.areas.rooms[1].name, center: [75, 40],
+        boundary: [[50, 0], [100, 0], [100, 80], [50, 80]] },
+    ],
+  });
+  await page.evaluate(async (tag) => {
+    const panel = window.__panelFixture.createPanel();
+    panel.dataset.testPanel = "true";
+    document.body.append(panel);
+    await customElements.whenDefined(tag);
+    await panel.updateComplete;
+  }, panelTag);
+  const panel = page.locator(`${panelTag}[data-test-panel=true]`);
+  await expect.poll(async () => panel.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    return state.resources.scene.status === "ready" && state.map.exactPose;
+  })).toBe(true);
+  return panel;
+}
+
+async function drawPaintedArea(page, panel) {
+  const shell = panel.locator("matic-map-shell-v4");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status))
+    .toBe("ready");
+  await shell.getByRole("button", { name: "Paint", exact: true }).click();
+  const map = shell.getByRole("region", { name: "Interactive Matic 3D map" });
+  await map.focus();
+  await expect(map).toBeFocused();
+  await map.press("Enter");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().draw.circles.length))
+    .toBeGreaterThan(0);
+}
+
+for (const [label, viewport] of [
+  ["phone", { width: 390, height: 844 }],
+  ["desktop", { width: 1280, height: 800 }],
+]) {
+  test(`Home opens a one-time area drawing and Cancel discards it (${label})${label === "phone" ? " @mobile" : ""}`, async ({ page }) => {
+    const panel = await mountPanel(page, viewport);
+    const shell = panel.locator("matic-map-shell-v4");
+    const cleanArea = shell.getByRole("button", { name: "Clean an area", exact: true });
+    await expect(cleanArea).toBeVisible();
+    await cleanArea.click();
+    await expect(shell.getByRole("heading", { level: 2, name: "Draw an area", exact: true })).toBeVisible();
+    await expect.poll(async () => panel.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      return { workflow: state.workflow, origin: state.areaOrigin, areaId: state.areaDraft.id };
+    })).toEqual({ workflow: "draw", origin: "home", areaId: null });
+
+    await drawPaintedArea(page, panel);
+    const requestsBeforeCancel = await page.evaluate(() => ({
+      reviews: window.__panelFixture.areaRequests.filter(({ method }) => method === "REVIEW").length,
+      saves: window.__panelFixture.areaRequests.filter(({ method }) => method === "POST").length,
+      services: window.__panelFixture.serviceCalls.length,
+    }));
+    expect(requestsBeforeCancel).toEqual({ reviews: 0, saves: 0, services: 0 });
+
+    await shell.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
+    const discard = shell.getByRole("dialog").getByRole("button", { name: "Discard", exact: true });
+    if (await discard.count()) await discard.click();
+    await expect(cleanArea).toBeVisible();
+    await expect.poll(async () => panel.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      return { workflow: state.workflow, areaId: state.areaDraft.id,
+        points: state.draw.outline?.points.length ?? 0, circles: state.draw.circles.length };
+    })).toEqual({ workflow: "none", areaId: null, points: 0, circles: 0 });
+    expect(await page.evaluate(() => window.__panelFixture.areaRequests.filter(({ method }) => method === "POST"))).toEqual([]);
+  });
+
+  test(`Home can clean one drawn area once without saving it (${label})${label === "phone" ? " @mobile" : ""}`, async ({ page }) => {
+    const panel = await mountPanel(page, viewport);
+    const shell = panel.locator("matic-map-shell-v4");
+    await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+    await drawPaintedArea(page, panel);
+    await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
+    await expect(shell.getByRole("heading", { level: 2, name: "Review area", exact: true })).toBeVisible();
+    await expect(shell.getByRole("button", { name: "Clean once", exact: true })).toBeVisible();
+    await expect(shell.getByRole("button", { name: "Save area", exact: true })).toHaveCount(0);
+    if (label === "phone") {
+      await expect(homeTab(shell, true)).toHaveAttribute("aria-current", "page");
+    } else {
+      await expect(homeTab(shell, false)).toHaveAttribute("aria-selected", "true");
+    }
+    await page.evaluate(() => window.__panelFixture.deferNextService());
+    const cleanOnce = shell.getByRole("button", { name: "Clean once", exact: true });
+    await cleanOnce.evaluate((button) => { button.click(); button.click(); });
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls
+      .filter(({ service }) => service === "clean_room_sequence").length)).toBe(1);
+
+    const whilePending = await page.evaluate(() => ({
+      previews: window.__panelFixture.roomPreviews,
+      reviewRequests: window.__panelFixture.areaRequests.filter(({ method }) => method === "REVIEW"),
+      savedWrites: window.__panelFixture.areaRequests.filter(({ method }) => method === "POST"),
+      sequenceCalls: window.__panelFixture.serviceCalls.filter(({ service }) => service === "clean_room_sequence"),
+    }));
+    expect(whilePending.previews).toHaveLength(1);
+    expect(whilePending.reviewRequests).toHaveLength(1);
+    expect(whilePending.reviewRequests[0].body.floor_token).toBe(FLOOR_TOKEN);
+    expect(whilePending.reviewRequests[0].body.circles.length).toBeGreaterThan(0);
+    expect(whilePending.savedWrites).toEqual([]);
+    expect(whilePending.sequenceCalls).toHaveLength(1);
+    expect(whilePending.sequenceCalls[0].data.entries).toHaveLength(1);
+    expect(whilePending.sequenceCalls[0].data.entries[0]).toMatchObject({
+      area_ref: "r".repeat(43),
+      name: "One-time area",
+    });
+    expect(whilePending.sequenceCalls[0].data.preview_token).toBe("b".repeat(64));
+
+    await page.evaluate(() => window.__panelFixture.releaseService());
+    await expect.poll(async () => panel.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      return { workflow: state.workflow, command: state.command, areaId: state.areaDraft.id,
+        floorToken: state.areaDraftFloorToken, points: state.draw.outline?.points.length ?? 0,
+        circles: state.draw.circles.length };
+    })).toEqual({ workflow: "none", command: "idle", areaId: null,
+      floorToken: null, points: 0, circles: 0 });
+    expect(await page.evaluate(() => window.__panelFixture.areaRequests.filter(({ method }) => method === "POST"))).toEqual([]);
+  });
+
+  test(`a floor change invalidates the open one-time draft (${label})${label === "phone" ? " @mobile" : ""}`, async ({ page }) => {
+    const panel = await mountPanel(page, viewport);
+    const shell = panel.locator("matic-map-shell-v4");
+    await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+    await drawPaintedArea(page, panel);
+    await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
+
+    const changedFloor = "e".repeat(64);
+    await page.evaluate((floorToken) => {
+      window.__panelFixture.setAreasCatalog({ ...window.__panelFixture.getAreasCatalog(), floor_token: floorToken });
+      window.__panelFixture.announce("areas");
+    }, changedFloor);
+    await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.value?.floorToken))
+      .toBe(changedFloor);
+    const staleState = await panel.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      return { workflow: state.workflow, token: state.areaDraftFloorToken,
+        points: state.draw.outline?.points.length ?? 0, circles: state.draw.circles.length };
+    });
+    expect(staleState.workflow).toBe("areaReview");
+    expect(staleState.token).not.toBe(changedFloor);
+    await expect(shell.getByRole("button", { name: "Clean once", exact: true })).toBeDisabled();
+    expect(await page.evaluate(() => ({
+      reviews: window.__panelFixture.areaRequests.filter(({ method }) => method === "REVIEW").length,
+      saves: window.__panelFixture.areaRequests.filter(({ method }) => method === "POST").length,
+      services: window.__panelFixture.serviceCalls.length,
+    }))).toEqual({ reviews: 0, saves: 0, services: 0 });
+
+    await shell.getByRole("button", { name: "Redraw", exact: true }).click();
+    await expect.poll(() => panel.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      return { workflow: state.workflow, floorToken: state.areaDraftFloorToken,
+        points: state.draw.outline?.points.length ?? 0, circles: state.draw.circles.length };
+    })).toEqual({ workflow: "draw", floorToken: null, points: 0, circles: 0 });
+  });
+
+  test(`a rejected final command preserves the reviewed drawing and explains the failure (${label})${label === "phone" ? " @mobile" : ""}`, async ({ page }) => {
+    const panel = await mountPanel(page, viewport);
+    const shell = panel.locator("matic-map-shell-v4");
+    await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+    await drawPaintedArea(page, panel);
+    await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
+    await page.evaluate(() => window.__panelFixture.failNextService("clean_room_sequence"));
+    await shell.getByRole("button", { name: "Clean once", exact: true }).click();
+
+    await expect.poll(async () => panel.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      return { workflow: state.workflow, command: state.command,
+        circles: state.draw.circles.length, floorToken: state.areaDraftFloorToken,
+        tone: state.notice?.tone ?? null };
+    })).toEqual({ workflow: "areaReview", command: "failed", circles: 1, floorToken: FLOOR_TOKEN, tone: "error" });
+    await expect(shell.locator("[data-notice-slot]")).toBeVisible();
+    const activity = await page.evaluate(() => ({
+      reviews: window.__panelFixture.areaRequests.filter(({ method }) => method === "REVIEW"),
+      previews: window.__panelFixture.roomPreviews,
+      saves: window.__panelFixture.areaRequests.filter(({ method }) => method === "POST"),
+      commands: window.__panelFixture.serviceCalls.filter(({ service }) => service === "clean_room_sequence"),
+    }));
+    expect(activity.reviews).toHaveLength(1);
+    expect(activity.previews).toHaveLength(1);
+    expect(activity.saves).toEqual([]);
+    expect(activity.commands).toHaveLength(1);
+  });
+}

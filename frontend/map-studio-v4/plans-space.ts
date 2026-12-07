@@ -28,6 +28,14 @@ export { drawRecipes } from "./draw-recipes";
 // assistive text on the map (map-help.ts). The shell renders it under the
 // phone sheet's tool rows; the panel renders it in the wide body.
 export const drawHint = (t: Translate, state: WorkspaceState): string | null => {
+  const floorToken = state.resources.areas.value?.floorToken;
+  if (state.resources.areas.status === "error") {
+    return t("v4_area_map_unavailable", "Home Assistant couldn't confirm the current floor. Try again before drawing.");
+  }
+  if (!floorToken) return t("v4_area_map_loading", "Checking the current map…");
+  if (state.areaDraftFloorToken !== null && state.areaDraftFloorToken !== floorToken) {
+    return t("v4_area_map_changed", "The map changed. Redraw this area on the current map before cleaning.");
+  }
   const { tool } = state.draw;
   if (tool === "pan") return null;
   const coarse = window.matchMedia("(any-pointer: coarse)").matches;
@@ -222,9 +230,9 @@ export class MaticPlansSpaceV4 extends SpaceView {
             }}>${this.t("v4_retry", "Try again")}</button></div>
           </div>
         ` : nothing}
-        <label class="field ms-field">${this.t("area_name", "Area name")}
+        ${this.state.areaOrigin === "home" ? nothing : html`<label class="field ms-field">${this.t("area_name", "Area name")}
           <input maxlength="128" autocomplete="off" .value=${draft.name} ?readonly=${Boolean(held)} aria-disabled=${disabled} aria-describedby=${heldBy} @input=${(event: Event) => { if (!held) this.emit({ type: "patch-area-draft", patch: { name: eventValue(event) } }); }}>
-        </label>
+        </label>`}
         <div class="ms-split">
           <label class="field ms-field">${this.t("v4_cleaning_system", "Cleaning mode")}
             <select class="ms-select" .value=${draft.cleaningMode} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {

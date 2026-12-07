@@ -593,6 +593,7 @@ export class MaticBackend {
   async reviewTransientArea(
     path: string,
     value: {
+      readonly floorToken: string;
       readonly name: string;
       readonly circles: readonly AreaCircle[];
       readonly outline?: AreaOutline | null;

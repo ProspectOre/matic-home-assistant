@@ -41,12 +41,28 @@ test("Home spaces the last clean text and gives a single shortcut the whole row"
   expect(widths[0].width - widths[1].width).toBeLessThanOrEqual(2);
 });
 
-test("Home keeps three actions on one line and two shortcuts side by side on a phone @mobile", async ({ page }) => {
+test("Home exposes four clean actions and keeps two shortcuts side by side on a phone @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "home-shortcuts", narrow: true });
   const actions = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
-  await expect(actions).toHaveCount(3);
-  const row = await actions.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
-  expect(new Set(row).size).toBe(1);
+  await expect(actions).toHaveCount(4);
+  await expect(actions.nth(2)).toHaveAccessibleName("Clean an area");
+  await expect(actions.nth(3)).toHaveAccessibleName("Repeat");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const boxes = await actions.evaluateAll(buttons => buttons.map(button => {
+      const { x, y, width: widthPx, height } = button.getBoundingClientRect();
+      return { x, y, width: widthPx, height };
+    }));
+    expect(Math.abs(boxes[0].y - boxes[1].y), `${width}px first action row`).toBeLessThanOrEqual(1);
+    expect(Math.abs(boxes[2].y - boxes[3].y), `${width}px second action row`).toBeLessThanOrEqual(1);
+    expect(boxes[2].y).toBeGreaterThan(boxes[0].y);
+    expect(boxes[1].x).toBeGreaterThan(boxes[0].x + boxes[0].width);
+    expect(boxes[3].x).toBeGreaterThan(boxes[2].x + boxes[2].width);
+    for (const box of boxes) {
+      expect(box.width, `${width}px touch target width`).toBeGreaterThanOrEqual(44);
+      expect(box.height, `${width}px touch target height`).toBeGreaterThanOrEqual(44);
+    }
+  }
   const tiles = gallery.getByRole("group", { name: "Shortcuts" }).locator("article");
   await expect(tiles.nth(1)).toBeVisible();
   const first = await tiles.first().boundingBox();

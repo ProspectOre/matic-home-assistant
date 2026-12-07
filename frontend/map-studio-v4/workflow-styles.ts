@@ -26,6 +26,9 @@ export const shellWorkflowStyles = css`
     .home-shortcuts .shortcut { --ms-local: var(--ms-surface-card); display: grid; grid-template-rows: 1fr auto; gap: var(--ms-space-2); align-items: stretch; min-inline-size: 0; padding: var(--ms-space-2); }
     .home-shortcuts article:only-child { grid-template: auto / minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-1); padding: var(--ms-space-1); }
     .home-shortcuts article:only-child .ms-row__lead { display: none; }
+    /* Keep full due copy in the short phone sheet without shrinking controls. */
+    .narrow .home-shortcuts article:only-child { padding-block: 0.0625rem; }
+    .narrow .home-shortcuts article:only-child .card-lines .line { line-height: 0.9375rem; }
     .home-shortcuts .shortcut-open { --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
     .shortcut .ms-row__lead { inline-size: 1.25rem; block-size: 1.25rem; background: transparent; }
     .shortcut .ms-row__lead .ms-icon { inline-size: 1rem; }

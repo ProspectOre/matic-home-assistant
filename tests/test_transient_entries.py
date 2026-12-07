@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import UUID
@@ -185,6 +186,59 @@ def test_option_sequence_rejects_missing_stale_and_duplicate_area_reviews(
             user_id="alice",
         )
     assert duplicate.value.translation_key == "duplicate_area"
+
+
+@pytest.mark.parametrize("drift", ("floor", "map_identity", "geometry"))
+def test_option_sequence_rejects_review_after_floor_or_map_changes(
+    hass: HomeAssistant, drift: str
+) -> None:
+    manager = memory_manager(hass)
+    floor_plan = area_floor_plan()
+    entry = _entry(floor_plan)
+    area_ref = "f" * 43
+    _review_transient_area(manager, entry, floor_plan, area_ref)
+    reviewed_entry = {
+        "area_ref": area_ref,
+        "name": "Desk",
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+    }
+    current_floor = floor_plan
+    if drift == "floor":
+        current_floor = replace(
+            floor_plan,
+            partition_protocol_id="replacement-partition",
+            partition_id_wire=b"replacement-partition",
+        )
+    elif drift == "geometry":
+        room = floor_plan.rooms[0]
+        current_floor = replace(
+            floor_plan,
+            rooms=(
+                replace(
+                    room,
+                    boundary=tuple((x + 0.1, y) for x, y in room.boundary),
+                ),
+                *floor_plan.rooms[1:],
+            ),
+        )
+    else:
+        entry.runtime_data.slam_map.mission_identity = "replacement-mission"
+
+    with pytest.raises(ServiceValidationError) as stale:
+        resolve_option_sequence(
+            manager,
+            "serial",
+            entry,
+            current_floor,
+            {},
+            {"entries": [reviewed_entry]},
+            plan_id="stale-area-review",
+            user_id="alice",
+        )
+
+    expected = "area_map_changed" if drift == "geometry" else "area_review_stale"
+    assert stale.value.translation_key == expected
 
 
 @pytest.mark.parametrize(

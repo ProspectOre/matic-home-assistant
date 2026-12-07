@@ -288,12 +288,12 @@ export async function installPanelFixture(page, {
     };
     const fetchWithAuth = async (path, options = {}) => {
       const entryB = path.endsWith("-b");
-      if (/areas\/synthetic(?:-b)?\/review$/.test(path) && options.method === "POST") {
+      if (/areas\/synthetic(?:-entry)?(?:-b)?\/review$/.test(path) && options.method === "POST") {
         const body = JSON.parse(options.body);
         areaRequests.push({ method: "REVIEW", body });
         return json({ area_ref: "r".repeat(43), name: body.name ?? "One-time area", expires_in: 300 });
       }
-      if (/areas\/synthetic(?:-b)?$/.test(path) && options.method === "POST") {
+      if (/areas\/synthetic(?:-entry)?(?:-b)?$/.test(path) && options.method === "POST") {
         const body = JSON.parse(options.body);
         areaRequests.push({ method: "POST", body });
         const savedId = typeof body.area_id === "string" ? body.area_id : "synthetic-area";
@@ -376,8 +376,8 @@ export async function installPanelFixture(page, {
       }
       // No live trail is stored before a run records a point.
       if (path.endsWith("runs/synthetic-entry?trail=live")) return new Response(null, { status: 404 });
-      if (/areas\/synthetic(?:-b)?$/.test(path)) {
-        areaRequests.push({ method: "GET" });
+      if (/areas\/synthetic(?:-entry)?(?:-b)?$/.test(path)) {
+        areaRequests.push({ method: "GET", path });
         if (failedAreaReads > 0) {
           failedAreaReads -= 1;
           return new Response(null, { status: 503 });
@@ -667,6 +667,8 @@ export async function installPanelFixture(page, {
       deferNextAreasRead: () => { deferredAreaReads += 1; },
       pendingAreasReadCount: () => pendingAreaReads.length,
       releaseAreasRead: () => { const release = pendingAreaReads.shift(); if (!release) throw new Error("no deferred areas read"); release(); },
+      setAreasCatalog: (value) => { areaCatalog = structuredClone(value); },
+      getAreasCatalog: () => structuredClone(areaCatalog),
       pendingServiceCount: () => pendingServices.length,
       releaseService: (index = 0) => {
         const pending = pendingServices.splice(index, 1)[0];

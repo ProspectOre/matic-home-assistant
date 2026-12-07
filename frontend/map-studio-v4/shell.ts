@@ -61,13 +61,11 @@ import { homeOffersRooms, renderHomeRoot } from "./home-root";
 import type { RendererModuleStatus } from "./renderer-controller";
 
 import { needsDraftConfirmation } from "./draft-navigation";
-import { parentOf, spaceOf, spaceTarget, type Space } from "./spaces";
+import { activeSpace, parentOf, spaceOf, spaceTarget, type Space } from "./spaces";
 import { spaceTabs } from "./space-tabs";
 import {
   hasStoppableWork,
   initialWorkspaceState,
-  canStartMotion,
-  canEditCoordinates,
   isSelectedRobotUnavailable,
   selectGoToRoomAction,
   selectGlobalPrimaryAction,
@@ -1292,28 +1290,16 @@ export class MaticMapShellV4 extends LitElement {
       onOpen: status.history && state.lastRun ? () => this.#intent({ type: "open-run", runId: state.lastRun!.runId }) : null };
     const now = nowBar(nowParts);
     // No access, no robot or the selected one gone: Home says so, and no space opens.
-    const tabs = spacesClosed(state) ? nothing : spaceTabs(spaceOf(state.workflow, state), narrow, this.#t, this.#openSpace);
+    const tabs = spacesClosed(state) ? nothing : spaceTabs(activeSpace(state), narrow, this.#t, this.#openSpace);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
     const robot = selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
     const shared = this.#shared(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
       ?? shared?.selectPrimaryAction(state) ?? { id: "workflow-loading", enabled: false };
     const drawOverlayReady = !state.map.available || this.#drawOverlayStatus === "ready";
-    const { primary, redraw } = shared?.areaActions(state, selectedPrimary, drawOverlayReady)
-      ?? { primary: selectedPrimary, redraw: null };
+    const { primary, redraw, tertiary } = shared?.areaActions(state, selectedPrimary, drawOverlayReady)
+      ?? { primary: selectedPrimary, redraw: null, tertiary: null };
     const secondary = redraw ?? selectGoToRoomAction(state);
-    const tertiary: PrimaryAction | null = state.workflow === "areaReview" && state.areaDraft.id === null
-      ? {
-        id: "clean-area-once",
-        label: "Clean once",
-        labelKey: "v4_clean_area_once",
-        kind: "neutral",
-        enabled: state.draw.circles.length > 0 && canStartMotion(state) && canEditCoordinates(state),
-        ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
-          : canStartMotion(state) && canEditCoordinates(state) ? {}
-              : { reason: "Can't clean this area until the map and robot are ready.", reasonKey: "v4_reason_run_area_unavailable" }),
-      }
-      : null;
     // The one Draw hint, above the sheet's tool rows so it reads at peek. The
     // sheet grows upwards, so its arrival with the views chunk moves no tool.
     const sheetHint = narrow && state.workflow === "draw" && this.#plans.value?.drawHint(this.#t, state);

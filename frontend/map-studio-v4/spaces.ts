@@ -22,14 +22,19 @@ const SPACE: Readonly<Record<Exclude<Workflow, "robot">, Space>> = {
 export const spaceOf = (workflow: Workflow, state: Pick<WorkspaceState, "robotReturn">): Space =>
   workflow === "robot" ? state.robotReturn : SPACE[workflow];
 
+/** The tab that opened the current view. Both area entry points use the same editor. */
+export const activeSpace = (state: WorkspaceState): Space =>
+  (state.workflow === "draw" || state.workflow === "areaReview") && state.areaDraft.id === null
+    ? state.areaOrigin : spaceOf(state.workflow, state);
+
 /** The one Back rule for Back, Escape and browser Back: the workflow's parent, or null at a space's root. */
 export const parentOf = (state: WorkspaceState): Workflow | null => {
   switch (state.workflow) {
     case "rooms": return "none";
     case "plan": return state.planOrigin === "home" ? "none" : "plans";
     case "areas": return "plans";
-    case "draw": return state.areaDraft.id !== null ? "areaReview" : "areas";
-    case "areaReview": return "areas";
+    case "draw": return state.areaDraft.id !== null ? "areaReview" : state.areaOrigin === "home" ? "none" : "areas";
+    case "areaReview": return state.areaDraft.id === null && state.areaOrigin === "home" ? "none" : "areas";
     case "photos":
     case "history": return "runs";
     case "robot": return spacePlace(state, state.robotReturn);
@@ -43,7 +48,7 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
  * space opens at the picker.
  */
 export const spacePlace = (state: WorkspaceState, space: Space): Workflow => {
-  if (state.workflow !== "robot" && SPACE[state.workflow] === space) return state.workflow;
+  if (state.workflow !== "robot" && activeSpace(state) === space) return state.workflow;
   const place = state.places[space];
   return place === "plan" && state.planDraft.id === null ? "plans" : place;
 };
@@ -88,13 +93,15 @@ export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): Work
     ? { ...shown, dataMode: "live", comparisonActive: false, coherence: "verifying",
       selection: { ...shown.selection, floorId: "current", historyId: null } }
     : shown;
-  const entered = live.workflow === "robot" && before.workflow !== "robot" && live.robotReturn !== SPACE[before.workflow]
-    ? { ...live, robotReturn: SPACE[before.workflow] }
+  const entered = live.workflow === "robot" && before.workflow !== "robot" && live.robotReturn !== activeSpace(before)
+    ? { ...live, robotReturn: activeSpace(before) }
     : live;
   const state = clearRoomSelectionOnHomeExit(before, entered);
   if (next.generation !== before.generation) return state;
   // The space left keeps the workflow it was left at; the space entered, the one opened.
-  const places = [before.workflow, state.workflow].reduce((held, workflow) =>
-    workflow === "robot" || held[SPACE[workflow]] === workflow ? held : { ...held, [SPACE[workflow]]: workflow }, state.places);
+  const places = [before, state].reduce((held, view) => {
+    const space = activeSpace(view);
+    return view.workflow === "robot" || held[space] === view.workflow ? held : { ...held, [space]: view.workflow };
+  }, state.places);
   return places === state.places ? state : { ...state, places };
 };

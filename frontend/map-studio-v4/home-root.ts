@@ -1,8 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { DateFormat, NoticePlaceholders, Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { icon, iconHome, iconRooms } from "./icons";
+import { icon, iconHome, iconNewArea, iconRooms } from "./icons";
 import { homeState, readyPlans } from "./shell-presentation";
-import { canShowLiveMap, canStartMotion } from "./state";
+import { canEditCoordinates, canShowLiveMap, canStartMotion } from "./state";
 
 /** What Home's root needs from the shell; later rows add to it. */
 export interface HomeRootHost {
@@ -69,13 +69,15 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   const button = (label: string, disabled: boolean, onClick: () => void, launcher?: string) => html`<button
     class=${launcher ? "ms-btn ms-btn--secondary" : "ms-btn ms-btn--primary"} type="button" data-launcher=${launcher ?? nothing}
     aria-disabled=${disabled ? "true" : nothing} aria-describedby=${disabled ? "home-reason" : nothing}
-    @click=${onClick}>${icon(launcher ? iconRooms : iconHome)}<span>${label}</span></button>`;
+    @click=${onClick}>${icon(launcher === "rooms" ? iconRooms : launcher ? iconNewArea : iconHome)}<span>${label}</span></button>`;
+  const areaHeld = !canStartMotion(state) || !canEditCoordinates(state);
   return html`
     ${kind === "busy" ? host.queue() : nothing}
     <div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
       ${button(t("v4_clean_everything", "Clean everything"), everything,
         () => { if (!everything) host.dispatchAction("clean-everything"); })}
       ${button(t("v4_choose_rooms", "Choose rooms"), rooms, host.launch("rooms", rooms), "rooms")}
+      ${button(t("v4_home_clean_area", "Clean an area"), areaHeld, host.launch("draw", areaHeld), "draw")}
       ${state.optionalUiReady ? host.extras(host, true, held) : nothing}
     </div>
     ${state.optionalUiReady ? host.extras(host, false, held) : nothing}

@@ -241,6 +241,7 @@ export interface MapZoneOverlay {
 
 export interface AreasCatalog {
   readonly scene_url: string;
+  readonly floor_token: string;
   readonly rooms: readonly MapRoom[];
   readonly areas: readonly SavedArea[];
   readonly selected_area: string | null;

@@ -15,6 +15,7 @@ import type {
 import { notice, type PlanView, type WorkspaceState } from "../map-studio-v4/contracts";
 import { draftForPlan, initialWorkspaceState } from "../map-studio-v4/state";
 import {
+  syntheticAreaFloorToken,
   syntheticAreas,
   syntheticEntry,
   syntheticHistory,
@@ -306,6 +307,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return {
         ...state,
         workflow: "draw",
+        areaDraftFloorToken: syntheticAreaFloorToken,
         // A fresh draw from home with three strokes down; a redraw is reached
         // from area-review-rebind's Redraw.
         areaDraft: { ...state.areaDraft, id: null, name: "", status: "new", canRebind: false, dirty: false },
@@ -562,6 +564,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return {
         ...state,
         workflow: "areaReview",
+        areaDraftFloorToken: syntheticAreaFloorToken,
         areaDraft: { ...state.areaDraft, id: null, name: "", status: "new", canRebind: false, dirty: false },
         selection: { ...state.selection, areaId: null },
         draw: {

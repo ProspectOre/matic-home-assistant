@@ -16,7 +16,11 @@ from pytest_homeassistant_custom_component.typing import (
 )
 
 from custom_components.matic_robot.const import DOMAIN
-from custom_components.matic_robot.http import AREA_REVIEW_API_URL, plans_api_url
+from custom_components.matic_robot.http import (
+    AREA_REVIEW_API_URL,
+    AREAS_API_URL,
+    plans_api_url,
+)
 from custom_components.matic_robot.plan_storage import STORAGE_KEY
 
 from .hermes_sim import Phase, SimulatedRobot
@@ -52,10 +56,16 @@ class MaticMap:
 
     async def review_one_time_area(self, name: str) -> dict[str, Any]:
         """Review a synthetic unsaved area through the same route as Map Studio."""
+        areas = await self.http.get(
+            AREAS_API_URL.format(entry_id=self.plan.entry.entry_id)
+        )
+        assert areas.status == 200
+        floor_token = (await areas.json())["floor_token"]
         response = await self.http.post(
             AREA_REVIEW_API_URL.format(entry_id=self.plan.entry.entry_id),
             json={
                 "name": name,
+                "floor_token": floor_token,
                 "cleaning_mode": "vacuum",
                 "coverage_setting": "standard",
                 "circles": [{"x": 1.0, "y": 0.75, "radius": 0.25}],

@@ -27,6 +27,7 @@ from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSI
 from custom_components.matic_robot.area_views import (
     MaticAreaReviewView,
     MaticAreasView,
+    _area_review_floor_token,
 )
 from custom_components.matic_robot.client.commands import CleaningMode, CoverageSetting
 from custom_components.matic_robot.client.models import (
@@ -1108,6 +1109,7 @@ async def test_area_workspace_lists_current_and_stale_private_areas() -> None:
 
     assert json.loads(response.body) == {
         "scene_url": "/api/matic_robot/slam_scene/entry",
+        "floor_token": _area_review_floor_token(runtime.session.floor.value),
         "rooms": [
             {
                 "room_id": "room-1",
@@ -1776,6 +1778,7 @@ async def test_transient_area_review_issues_user_bound_ref_without_saving() -> N
         "POST",
         {
             "name": "Desk",
+            "floor_token": _area_review_floor_token(runtime.session.floor.value),
             "circles": [{"x": 0.1, "y": 0.1, "radius": 0.2}],
             "cleaning_mode": "vacuum",
             "coverage_setting": "standard",
@@ -1803,6 +1806,7 @@ async def test_transient_area_review_defaults_a_name_for_clean_once() -> None:
         _hass(_entry(runtime)),
         "POST",
         {
+            "floor_token": _area_review_floor_token(runtime.session.floor.value),
             "circles": [{"x": 0.1, "y": 0.1, "radius": 0.2}],
             "cleaning_mode": "vacuum",
             "coverage_setting": "standard",

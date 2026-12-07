@@ -2423,7 +2423,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator(".now-detail")).toHaveText("Cleaning can't start");
     await expect(gallery.locator("#home-reason")).toContainText("Home Assistant can show this map but can't confirm it well enough to start cleaning.");
     // The Clean bar and the shortcut stay, held.
-    await expect(gallery.locator('.clean-bar .ms-btn[aria-disabled="true"], .quick-actions .ms-row[aria-disabled="true"]')).toHaveCount(3);
+    await expect(gallery.locator('.clean-bar .ms-btn[aria-disabled="true"], .quick-actions .ms-row[aria-disabled="true"]')).toHaveCount(4);
     const retry = gallery.locator(".home-actions").getByRole("button", { name: "Try again", exact: true });
     await expect(retry).not.toHaveAttribute("aria-disabled", "true");
     await page.evaluate((tag) => {
@@ -6107,7 +6107,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // plan has been chosen.
     const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
     await expect(quick).toHaveText([
-      "Clean everything", "Choose rooms", /^RepeatBedroom · Oct 27, 2026$/,
+      "Clean everything", "Choose rooms", "Clean an area", /^RepeatBedroom · Oct 27, 2026$/,
     ]);
     await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026/);
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();

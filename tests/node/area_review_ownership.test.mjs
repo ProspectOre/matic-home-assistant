@@ -61,16 +61,36 @@ const fixture = () => {
 const areaReviewState = (f) => {
   const state = f.store.value;
   f.store.replace({ ...state,
-    workflow: "areaReview", activity: "idle",
+    workflow: "areaReview", activity: "idle", areaDraftFloorToken: "f".repeat(64),
     map: { available: true, complete: true, floorCoherent: true, sessionVerified: true, exactPose: false },
     selection: { ...state.selection, entryId: f.entry.entryId },
     draw: { ...state.draw, circles: [{ x: 1, y: 2, radius: 0.35 }] },
     areaDraft: { ...state.areaDraft, name: "Desk" },
     host: { connected: true, administrator: true, robotConnected: true, robotCount: 1 },
-    resources: { ...state.resources, entry: f.entry },
+    resources: { ...state.resources, entry: f.entry,
+      areas: { status: "ready", value: { floorToken: "f".repeat(64) }, problem: null },
+    },
     coherence: "current",
   });
 };
+test("redrawing an unsaved Plans area after a map change clears its previous geometry", () => {
+  const f = fixture();
+  areaReviewState(f);
+  const state = f.store.value;
+  assert.equal(state.areaOrigin, "plans");
+  const areas = state.resources.areas;
+  f.store.replace({ ...state, resources: { ...state.resources,
+    areas: { ...areas, value: { ...areas.value, floorToken: "e".repeat(64) } },
+  } });
+  f.store.dispatch({ type: "open-workflow", workflow: "draw" });
+  const redrawn = f.store.value;
+  assert.equal(redrawn.areaOrigin, "plans");
+  assert.equal(redrawn.areaDraft.name, "Desk");
+  assert.equal(redrawn.areaDraftFloorToken, null);
+  assert.deepEqual(redrawn.draw.circles, []);
+  assert.equal(redrawn.draw.outline ?? null, null);
+});
+
 const roomPreviewOwner = (f, reviewTransientArea) => new RoomPreviewController(f.store, {
   reviewTransientArea,
   previewRoomSequence: async () => { assert.fail("retired review must not preview"); },

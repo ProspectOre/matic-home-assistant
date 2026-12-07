@@ -18,7 +18,10 @@ from homeassistant.helpers.json import json_bytes
 
 from custom_components.matic_robot.area_binding import binding_for_area
 from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSION
-from custom_components.matic_robot.area_views import MaticAreasView
+from custom_components.matic_robot.area_views import (
+    MaticAreasView,
+    _area_review_floor_token,
+)
 from custom_components.matic_robot.client.models import (
     CleaningSession,
     CleaningSessionRecord,
@@ -369,7 +372,14 @@ async def test_areas_bytes() -> None:
 
     response = await MaticAreasView().get(_request(_hass(_entry(runtime))), "entry")
 
-    assert response.body == json_bytes(AREAS)
+    expected = dict(AREAS)
+    expected["floor_token"] = _area_review_floor_token(runtime.session.floor.value)
+    expected = {
+        "scene_url": expected.pop("scene_url"),
+        "floor_token": expected.pop("floor_token"),
+        **expected,
+    }
+    assert response.body == json_bytes(expected)
 
 
 async def test_floor_layers_bytes() -> None:

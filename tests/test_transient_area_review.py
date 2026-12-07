@@ -4,16 +4,22 @@ import json
 from dataclasses import replace
 from http import HTTPStatus
 from time import monotonic
+from unittest.mock import AsyncMock
 
 import pytest
+from homeassistant.exceptions import Unauthorized
 
-from custom_components.matic_robot.area_views import MaticAreaReviewView
+from custom_components.matic_robot.area_views import (
+    MaticAreaReviewView,
+    _area_review_floor_token,
+)
 from tests.test_slam_scene import _entry, _hass, _json_request, _runtime
 
 
-def _review_body(name: str = "Desk") -> dict[str, object]:
+def _review_body(name: str = "Desk", floor_token: str = "") -> dict[str, object]:
     return {
         "name": name,
+        "floor_token": floor_token,
         "circles": [{"x": 0.1, "y": 0.1, "radius": 0.2}],
         "cleaning_mode": "vacuum",
         "coverage_setting": "standard",
@@ -23,7 +29,13 @@ def _review_body(name: str = "Desk") -> dict[str, object]:
 def _review_request(runtime, body: object | None = None):
     runtime.cleaning_plans.transient_area_reviews = {}
     hass = _hass(_entry(runtime))
-    request = _json_request(hass, "POST", _review_body() if body is None else body)
+    payload = _review_body() if body is None else body
+    if isinstance(payload, dict) and not payload.get("floor_token"):
+        payload = {
+            **payload,
+            "floor_token": _area_review_floor_token(runtime.session.floor.value),
+        }
+    request = _json_request(hass, "POST", payload)
     request["hass_user"].id = "alice"
     return hass, request
 
@@ -34,7 +46,7 @@ async def test_area_review_rejects_declared_oversize_before_runtime_lookup(monke
     request = _json_request(
         hass,
         "POST",
-        _review_body(),
+        _review_body(floor_token=_area_review_floor_token(runtime.session.floor.value)),
         content_length=131_073,
     )
     monkeypatch.setattr(
@@ -74,6 +86,19 @@ async def test_area_review_returns_not_found_without_runtime(monkeypatch):
     assert response.status == HTTPStatus.NOT_FOUND
 
 
+async def test_area_review_requires_admin_before_reading_or_issuing_reference():
+    runtime = _runtime()
+    _hass_value, request = _review_request(runtime)
+    request["hass_user"].is_admin = False
+    request.read = AsyncMock()
+
+    with pytest.raises(Unauthorized):
+        await MaticAreaReviewView().post(request, "entry")
+
+    request.read.assert_not_awaited()
+    assert runtime.cleaning_plans.transient_area_reviews == {}
+
+
 @pytest.mark.parametrize(
     "unavailable",
     ("no_floor", "no_rooms", "no_identity", "stale_floor"),
@@ -99,6 +124,55 @@ async def test_area_review_requires_a_current_nonempty_map(unavailable):
     assert response.status == HTTPStatus.CONFLICT
 
 
+async def test_area_review_rejects_geometry_from_a_different_floor():
+    runtime = _runtime()
+    original_floor = runtime.session.floor.value
+    body = _review_body(floor_token=_area_review_floor_token(original_floor))
+    room = original_floor.rooms[0]
+    runtime.session.floor.value = replace(
+        original_floor,
+        rooms=(
+            replace(
+                room,
+                boundary=tuple((x + 0.1, y) for x, y in room.boundary),
+            ),
+            *original_floor.rooms[1:],
+        ),
+    )
+    _hass_value, request = _review_request(runtime, body)
+
+    response = await MaticAreaReviewView().post(request, "entry")
+
+    assert response.status == HTTPStatus.CONFLICT
+    assert runtime.cleaning_plans.transient_area_reviews == {}
+
+
+async def test_area_review_rejects_floor_change_during_geometry_validation():
+    runtime = _runtime()
+    hass, request = _review_request(runtime)
+    floor_plan = runtime.session.floor.value
+    calls = 0
+
+    def bind_then_change_floor(target):
+        nonlocal calls
+        result = target()
+        calls += 1
+        if calls == 2:
+            runtime.session.floor.value = replace(
+                floor_plan,
+                partition_protocol_id="replacement-partition",
+                partition_id_wire=b"replacement-partition",
+            )
+        return result
+
+    hass.async_add_executor_job.side_effect = bind_then_change_floor
+
+    response = await MaticAreaReviewView().post(request, "entry")
+
+    assert response.status == HTTPStatus.CONFLICT
+    assert runtime.cleaning_plans.transient_area_reviews == {}
+
+
 async def test_area_review_returns_bad_request_for_invalid_json():
     runtime = _runtime()
     _hass_value, request = _review_request(runtime)
@@ -107,6 +181,30 @@ async def test_area_review_returns_bad_request_for_invalid_json():
     response = await MaticAreaReviewView().post(request, "entry")
 
     assert response.status == HTTPStatus.BAD_REQUEST
+
+
+async def test_area_review_requires_the_catalog_floor_token():
+    runtime = _runtime()
+    runtime.cleaning_plans.transient_area_reviews = {}
+    request = _json_request(_hass(_entry(runtime)), "POST", _review_body())
+    request["hass_user"].id = "alice"
+
+    response = await MaticAreaReviewView().post(request, "entry")
+
+    assert response.status == HTTPStatus.BAD_REQUEST
+    assert runtime.cleaning_plans.transient_area_reviews == {}
+
+
+async def test_area_review_rejects_invalid_area_geometry():
+    runtime = _runtime()
+    body = _review_body()
+    body["circles"] = [{"x": 2.0, "y": 2.0, "radius": 0.2}]
+    _hass_value, request = _review_request(runtime, body)
+
+    response = await MaticAreaReviewView().post(request, "entry")
+
+    assert response.status == HTTPStatus.BAD_REQUEST
+    assert runtime.cleaning_plans.transient_area_reviews == {}
 
 
 @pytest.mark.parametrize(

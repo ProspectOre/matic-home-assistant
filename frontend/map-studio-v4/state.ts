@@ -195,6 +195,8 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     canRebind: false,
     dirty: false,
   },
+  areaOrigin: "plans",
+  areaDraftFloorToken: null,
   homePins: { status: "idle", pins: [] },
   notice: null,
   robotLabel: "Robot",
@@ -486,6 +488,23 @@ const reduceIntent = (
       return {
         ...state,
         workflow: intent.workflow,
+        ...(intent.workflow === "draw" && state.workflow === "none"
+          ? {
+            areaOrigin: "home" as const,
+            areaDraft: initialWorkspaceState().areaDraft,
+            areaDraftFloorToken: null,
+            draw: initialWorkspaceState().draw,
+            selection: { ...state.selection, areaId: null },
+          }
+          : intent.workflow === "draw" && state.areaDraft.id === null && state.workflow !== "draw"
+            ? {
+              areaOrigin: state.workflow === "areaReview" ? state.areaOrigin : "plans" as const,
+              ...(state.workflow === "areaReview" && state.resources.areas.status === "ready"
+                && state.areaDraftFloorToken !== null
+                && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken
+                ? { draw: initialWorkspaceState().draw, areaDraftFloorToken: null } : {}),
+              ...(state.workflow !== "areaReview" ? { areaDraftFloorToken: null } : {}),
+            } : {}),
         ...(intent.workflow === "rooms" && state.workflow !== "rooms" && !state.selection.roomIds.length
           ? { selection: { ...state.selection, ...state.resources.plans.value?.cleaningDefaults } } : {}),
         notice: state.notice?.tone === "success" ? null : state.notice,
@@ -572,16 +591,20 @@ const reduceIntent = (
     case "set-draft-circles": {
       if (!hasCoordinateEditAdmission(state, intent.coordinateEdit)) return state;
       const circles: readonly AreaCircle[] = intent.circles.slice(0, 512).map((circle) => ({ ...circle }));
-      return updateDraw(state, {
-        circles,
-        outline: intent.outline ?? null,
-        outlineUndo: [...(state.draw.outlineUndo ?? []).slice(-99), state.draw.outline ?? null],
-        outlineRedo: [],
-        undo: [...state.draw.undo.slice(-99), state.draw.circles],
-        redo: [],
-        dirty: true,
-        strokeCount: state.draw.strokeCount + 1,
-      });
+      return {
+        ...updateDraw(state, {
+          circles,
+          outline: intent.outline ?? null,
+          outlineUndo: [...(state.draw.outlineUndo ?? []).slice(-99), state.draw.outline ?? null],
+          outlineRedo: [],
+          undo: [...state.draw.undo.slice(-99), state.draw.circles],
+          redo: [],
+          dirty: true,
+          strokeCount: state.draw.strokeCount + 1,
+        }),
+        areaDraftFloorToken: state.areaDraft.id === null
+          ? state.areaDraftFloorToken ?? intent.coordinateEdit.floorToken : state.areaDraftFloorToken,
+      };
     }
     case "discard-draft":
       if (state.workflow === "plan") return discardPlanDraft(state);
@@ -599,10 +622,11 @@ const reduceIntent = (
           redo: [],
         }),
         areaDraft: initialWorkspaceState().areaDraft,
+        areaOrigin: "plans",
+        areaDraftFloorToken: null,
         selection: { ...state.selection, areaId: null },
         dialog: null,
-        // A discarded area draft returns to the saved areas (owner, 2026-10-13).
-        workflow: "areas",
+        workflow: state.areaOrigin === "home" ? "none" : "areas",
         precisionOpen: false,
       };
     case "relink-room":
@@ -734,6 +758,8 @@ const reduceIntent = (
       return {
         ...state,
         selection: { ...state.selection, areaId: intent.areaId },
+        areaOrigin: "plans",
+        areaDraftFloorToken: null,
         workflow: intent.workflow === "areaReview" ? "areaReview" : state.workflow,
       };
     case "patch-plan-draft":
@@ -843,10 +869,11 @@ export const sharedCadenceDeleteRequestIsCurrent = (
 
 // Selecting a saved area loads its draft and saved geometry; null starts a
 // fresh one. Pure, so the review gallery can play it without the effects.
-export const areaSelection = (state: WorkspaceState, areaId: string | null): Pick<WorkspaceState, "selection" | "areaDraft" | "draw"> => {
+export const areaSelection = (state: WorkspaceState, areaId: string | null): Pick<WorkspaceState, "selection" | "areaDraft" | "areaDraftFloorToken" | "draw"> => {
   const area = state.resources.areas.value?.areas.find((candidate) => candidate.id === areaId);
   return {
     selection: { ...state.selection, areaId },
+    areaDraftFloorToken: null,
     areaDraft: area
       ? { id: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, smartStop: false, status: area.status, canRebind: area.canRebind, dirty: false }
       : initialWorkspaceState().areaDraft,
@@ -1050,7 +1077,11 @@ const coordinateEditAllowed = (state: WorkspaceState, tool: CoordinateEditTool):
   && state.draw.tool === tool
   && state.dialog === null
   && (state.command === "idle" || state.command === "failed")
-  && canEditCoordinates(state);
+  && canEditCoordinates(state)
+  && (state.areaDraft.id !== null || state.resources.areas.status === "ready"
+    && Boolean(state.resources.areas.value?.floorToken)
+    && (state.areaDraftFloorToken === null
+      || state.areaDraftFloorToken === state.resources.areas.value?.floorToken));
 
 export const captureCoordinateEdit = (
   state: WorkspaceState,
@@ -1059,6 +1090,7 @@ export const captureCoordinateEdit = (
   ? {
     generation: state.generation,
     tool,
+    floorToken: state.resources.areas.value?.floorToken ?? "",
     baselineCircles: state.draw.circles,
     baselineOutline: state.draw.outline ?? null,
   }
@@ -1071,6 +1103,8 @@ export const hasCoordinateEditAdmission = (
   && state.generation === capture.generation
   && state.draw.circles === capture.baselineCircles
   && (state.draw.outline ?? null) === capture.baselineOutline
+  && (state.areaDraft.id !== null || state.resources.areas.value?.floorToken === capture.floorToken
+    && (state.areaDraftFloorToken === null || state.areaDraftFloorToken === capture.floorToken))
   && coordinateEditAllowed(state, capture.tool);
 
 /**
@@ -1243,21 +1277,3 @@ export const selectGoToRoomAction = (state: WorkspaceState): PrimaryAction | nul
   && state.selection.roomIds.length === 1 && canStartMotion(state)
     ? { id: "go-to-room", label: "Go to room", labelKey: "v4_action_go_to_room", kind: "neutral", enabled: true }
     : null;
-
-const SCALE_OPTIONS_METERS = [2, 1, 0.5, 0.25, 0.1, 0.05] as const;
-
-export const mapScale = (
-  pixelsPerMeter: number,
-): { readonly meters: number; readonly pixels: number; readonly label: string } | null => {
-  if (!Number.isFinite(pixelsPerMeter) || pixelsPerMeter <= 0) return null;
-  const meters = SCALE_OPTIONS_METERS.reduce((best, candidate) => {
-    const distance = Math.abs(candidate * pixelsPerMeter - 64);
-    const bestDistance = Math.abs(best * pixelsPerMeter - 64);
-    return distance < bestDistance ? candidate : best;
-  });
-  return {
-    meters,
-    pixels: meters * pixelsPerMeter,
-    label: meters < 1 ? `${Math.round(meters * 100)} cm` : `${meters} m`,
-  };
-};

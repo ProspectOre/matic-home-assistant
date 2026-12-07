@@ -26,7 +26,7 @@ const previewHelpers: RoomPreviewHelpers = {
 interface RoomPreviewCallbacks {
   readonly projection: () => HassProjection | null;
   readonly disposed: () => boolean;
-  readonly dispatchMotion: (domain: string, service: string, data: Readonly<Record<string, unknown>>) => Promise<void>;
+  readonly dispatchMotion: (domain: string, service: string, data: Readonly<Record<string, unknown>>) => Promise<void | boolean>;
 }
 
 
@@ -270,10 +270,13 @@ export class RoomPreviewController {
     const entityId = this.#callbacks.projection()?.vacuumEntityId;
     const draft = initial.areaDraft;
     const draw = initial.draw;
+    const floorToken = initial.areaDraftFloorToken;
+    const currentFloorToken = initial.resources.areas.value?.floorToken;
     if (!entry || !entityId || initial.workflow !== "areaReview" || draft.id !== null
       || !draw.circles.length || initial.dataMode !== "live"
       || initial.coherence !== "current" || !initial.host.connected
       || !initial.host.administrator || !initial.host.robotConnected
+      || !floorToken || floorToken !== currentFloorToken
       || !this.#helpers.canStartMotion(initial) || !actionCurrent()) return;
     const existingLease = this.#areaReviewLease;
     if (existingLease?.current()) return;
@@ -294,6 +297,8 @@ export class RoomPreviewController {
         && state.areaDraft === draft && state.draw === draw
         && state.selection.entryId === entry.entryId
         && activeEntry?.entryId === entry.entryId
+        && state.areaDraftFloorToken === floorToken
+        && state.resources.areas.value?.floorToken === floorToken
         && this.#helpers.entryFloorKey(activeEntry) === floorKey
         && this.#helpers.entryMissionKey(activeEntry) === missionKey
         && state.dataMode === "live" && state.coherence === "current"
@@ -308,6 +313,7 @@ export class RoomPreviewController {
     this.#store.dispatch({ type: "result", notice: null });
     try {
       const reviewed = await this.#backend.reviewTransientArea(entry.areasUrl, {
+        floorToken,
         name: draft.name.trim() || "One-time area",
         circles: draw.circles,
         ...(draw.outline === undefined ? {} : { outline: draw.outline }),
@@ -335,13 +341,25 @@ export class RoomPreviewController {
         this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewBlocked });
         return;
       }
-      await this.#callbacks.dispatchMotion("matic_robot", "clean_room_sequence", {
+      // The request lease protects review and preflight. Once the command is
+      // submitted, its own state transition makes the preflight no longer
+      // current; retire the lease so that transition cannot cancel cleanup.
+      this.#requests.release("area-review", controller);
+      if (this.#areaReviewLease === lease) this.#areaReviewLease = null;
+      const accepted = await this.#callbacks.dispatchMotion("matic_robot", "clean_room_sequence", {
         entries,
         use_room_schedule: useRoomSchedule,
         override_room_schedule: false,
         return_to_base: true,
         preview_token: preview.previewToken,
       });
+      if (accepted !== true) return;
+      const completed = this.#store.value;
+      if (completed.workflow === "areaReview"
+        && completed.areaOrigin === "home" && completed.areaDraft === draft && completed.draw === draw
+        && completed.generation === generation) {
+        this.#store.dispatch({ type: "discard-draft" });
+      }
     } catch (error) {
       if (!this.#helpers.isAbort(error) && !controller.signal.aborted && current()) {
         this.#store.dispatch({ type: "result", notice: this.#notices.roomPreviewFailed });

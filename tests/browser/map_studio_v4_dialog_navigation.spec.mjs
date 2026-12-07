@@ -392,13 +392,15 @@ test.describe("UX2 discard dialog navigation", () => {
         send({ type: "open-workflow", workflow: "draw" });
       }, fixture.panelTag);
       await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("draw");
+      await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
       await page.evaluate((tag) => {
         const panel = document.querySelector(tag);
         const shell = panel.shadowRoot.querySelector("matic-map-shell-v4");
         const state = panel.getWorkspaceSnapshot();
         shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
           detail: { type: "set-draft-circles", circles: [{ x: 1, y: 1, radius: 0.2 }], coordinateEdit: {
-            generation: state.generation, tool: state.draw.tool, baselineCircles: state.draw.circles, baselineOutline: state.draw.outline ?? null,
+            generation: state.generation, tool: state.draw.tool, floorToken: state.resources.areas.value.floorToken,
+            baselineCircles: state.draw.circles, baselineOutline: state.draw.outline ?? null,
           } }, bubbles: true, composed: true,
         }));
         shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {

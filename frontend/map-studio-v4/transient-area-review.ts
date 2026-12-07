@@ -2,6 +2,7 @@ import type { AreaOutline } from "./area-outline";
 import { ContractError, type AreaCircle, type CleaningMode, type CoverageSetting, type Unchecked } from "./backend-contracts";
 
 interface TransientAreaDraft {
+  readonly floorToken: string;
   readonly name: string;
   readonly circles: readonly AreaCircle[];
   readonly outline?: AreaOutline | null;
@@ -18,6 +19,7 @@ export const reviewTransientArea = async (
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      floor_token: value.floorToken,
       name: value.name,
       circles: value.circles,
       ...(value.outline?.closed ? { outline: value.outline.points } : {}),

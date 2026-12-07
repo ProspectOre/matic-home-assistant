@@ -55,6 +55,10 @@ export class RobotMotionController {
   }
 
   async dispatch(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<void> {
+    await this.dispatchConfirmed(domain, service, data);
+  }
+
+  async dispatchConfirmed(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<boolean> {
     const state = this.#store.value;
     const projection = this.#callbacks.projection();
     const entityId = projection?.vacuumEntityId;
@@ -65,7 +69,7 @@ export class RobotMotionController {
     const resuming = domain === "vacuum" && service === "send_command" && data.command === "resume";
     if (!projection || !entityId || state.selection.entryId !== projection.entryKey
       || !(stopping ? canStopMotion(state) : pausing ? canPauseMotion(state)
-        : resuming ? canResumeMotion(state) : canStartMotion(state))) return;
+        : resuming ? canResumeMotion(state) : canStartMotion(state))) return false;
     // HA may keep a room-sequence service call open for the whole run. Stop
     // must be reachable before that call acknowledges, even while the last
     // vacuum state still says docked. A newer Stop owns all subsequent UI
@@ -80,25 +84,25 @@ export class RobotMotionController {
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
       await this.#backend.service(domain, service, data, entityId);
-      if (!current()) return;
+      if (!current()) return false;
       if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
         // The backend has confirmed that this run will finish its current
         // entry; the user can now choose the explicit immediate override.
         this.#store.dispatch({ type: "result", command: "idle" });
-        return;
+        return true;
       }
       if (domain === "matic_robot" && (service === "clean_room_sequence" || service === "run_selected_plan")) {
         // These services return once the robot has the run's first command,
         // and the run's state comes from the robot. Do not show a Starting interval.
         this.#store.dispatch({ type: "result", command: "idle" });
         void this.#callbacks.refreshCatalog();
-        return;
+        return true;
       }
       // A Pause or Resume the robot already reported has settled; a later
       // report settles it as it enters or leaves paused (effects.ts).
       if ((pausing || resuming) && this.#store.value.activity !== state.activity) {
         this.#store.dispatch({ type: "result", command: "idle" });
-        return;
+        return true;
       }
       this.#store.dispatch({ type: "result", command: settlingCommand });
       if (this.#settleTimer !== null) window.clearTimeout(this.#settleTimer);
@@ -106,22 +110,24 @@ export class RobotMotionController {
         this.#settleTimer = null;
         if (current() && this.#store.value.command === settlingCommand) this.#store.dispatch({ type: "result", command: "idle" });
       }, 15_000);
+      return true;
     } catch (error) {
-      if (!current()) return;
+      if (!current()) return false;
       let failureNotice: WorkspaceNotice;
       if (stopping) {
         failureNotice = STOP_UNCONFIRMED;
       } else {
         const writes = await this.#callbacks.failureNotice(error, { domain, service, data });
-        if (!current()) return;
+        if (!current()) return false;
         failureNotice = writes;
       }
-      if (!current()) return;
+      if (!current()) return false;
       this.#store.dispatch({
         type: "result",
         command: "failed",
         notice: failureNotice,
       });
+      return false;
     }
   }
 }

@@ -1,7 +1,7 @@
 // The Clean bar (docs/redesign/cleaning.md): Home's ways to start a clean,
-// in one row under the Now bar. Clean everything runs the managed room
-// sequence over every room on the robot's floor (ruling C-1); Choose rooms
-// opens the composer.
+// under the Now bar. Clean everything runs the managed room sequence over
+// every room on the robot's floor (ruling C-1); Choose rooms opens the
+// composer, and Clean an area opens a one-time map drawing.
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
@@ -39,6 +39,7 @@ const patch = (gallery, change, value) => gallery.evaluate((element, [kind, appl
 const bar = (root) => root.getByRole("group", { name: "Ways to clean", exact: true });
 const cleanEverything = (root) => bar(root).getByRole("button", { name: "Clean everything", exact: true });
 const chooseRooms = (root) => bar(root).getByRole("button", { name: "Choose rooms", exact: true });
+const cleanArea = (root) => bar(root).getByRole("button", { name: "Clean an area", exact: true });
 const nowBar = (root) => root.getByRole("region", { name: "Robot status and action" });
 const homeReason = (root) => root.locator("matic-map-shell-v4").locator("#home-reason");
 const follows = (first, second) => first.evaluate((element, other) =>
@@ -50,7 +51,8 @@ for (const [label, viewport] of [["phone", { width: 390, height: 844 }], ["wide"
     await expect(bar(gallery)).toBeVisible();
     await expect(bar(gallery).getByRole("button").nth(0)).toHaveText("Clean everything");
     await expect(bar(gallery).getByRole("button").nth(1)).toHaveText("Choose rooms");
-    for (const button of [cleanEverything(gallery), chooseRooms(gallery)]) {
+    await expect(bar(gallery).getByRole("button").nth(2)).toHaveText("Clean an area");
+    for (const button of [cleanEverything(gallery), chooseRooms(gallery), cleanArea(gallery)]) {
       await expect(button).not.toHaveAttribute("aria-disabled", /.*/);
       await expect(button).toHaveClass(/ms-btn/);
     }
@@ -72,6 +74,19 @@ for (const [label, viewport] of [["phone", { width: 390, height: 844 }], ["wide"
     // Back returns focus to the button that opened it.
     await gallery.getByRole("button", { name: "Back to Home", exact: true }).click();
     await expect(chooseRooms(gallery)).toBeFocused();
+  });
+
+  test(`Clean an area opens a blank Home-origin drawing (${label})${label === "phone" ? " @mobile" : ""}`, async ({ page }) => {
+    const gallery = await stage(page, viewport);
+    await cleanArea(gallery).click();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Draw an area", exact: true })).toBeVisible();
+    await expect.poll(() => gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      return { workflow: state.workflow, origin: state.areaOrigin, areaId: state.areaDraft.id };
+    })).toEqual({ workflow: "draw", origin: "home", areaId: null });
+    await gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(cleanArea(gallery)).toBeFocused();
+    expect((await gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow))).toBe("none");
   });
 }
 
@@ -234,6 +249,13 @@ const runCleanAreaOnce = (page) => page.evaluate(async () => {
   const initial = {
     ...ready,
     workflow: "areaReview",
+    areaOrigin: "home",
+    areaDraftFloorToken: "f".repeat(64),
+    resources: { ...ready.resources, areas: {
+      status: "ready",
+      value: { ...ready.resources.areas.value, floorToken: "f".repeat(64) },
+      problem: null,
+    } },
     areaDraft: { ...ready.areaDraft, cleaningMode: "mop", coverageSetting: "heavy_duty", smartStop: true },
     draw: { ...ready.draw, circles: [{ x: 1.25, y: 2.5, radius: 0.4 }] },
   };
@@ -382,6 +404,7 @@ test("an unsaved custom area is reviewed and previewed before it is cleaned", as
   const { events, reviews, previews, calls } = await runCleanAreaOnce(page);
   expect(events).toEqual(["review", "preview", "service"]);
   expect(reviews).toEqual([{
+    floorToken: "f".repeat(64),
     name: "One-time area",
     circles: [{ x: 1.25, y: 2.5, radius: 0.4 }],
     cleaningMode: "mop",
@@ -479,6 +502,19 @@ test("Clean everything is held off the robot's floor", async ({ page }) => {
 for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400% zoom", { width: 320, height: 256 }]]) {
   test(`the Clean bar fits at ${label}`, async ({ page }) => {
     const gallery = await stage(page, viewport);
+    const resources = await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources);
+    await patch(gallery, "state", {
+      optionalUiReady: true,
+      resources: { ...resources, runs: { status: "ready", value: {
+        entryId: "synthetic-entry", mapSessionKey: "a".repeat(64), robotHistory: true,
+        runs: [{ id: "recent-run", source: "home_assistant", startedAt: "2026-12-01T08:00:00Z",
+          endedAt: "2026-12-01T08:30:00Z", planName: null, outcome: "finished", ending: "finished",
+          rooms: [{ name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: "recent-run" }],
+      }, problem: null } },
+    });
+    const repeat = bar(gallery).getByRole("button", { name: "Repeat", exact: true });
+    await expect(repeat).toBeVisible();
+    await expect(repeat).toBeEnabled();
     const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
     const sheet = gallery.locator(".mobile-sheet");
     while (await sheet.count() && await sheet.getAttribute("data-detent") !== "full" && await expand.isEnabled()) await expand.click();
@@ -503,5 +539,6 @@ for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400%
     }
     await expect(bar(gallery).getByRole("button").nth(0)).toHaveText("Clean everything");
     await expect(bar(gallery).getByRole("button").nth(1)).toHaveText("Choose rooms");
+    await expect(bar(gallery).getByRole("button").nth(2)).toHaveText("Clean an area");
   });
 }
