@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from contextlib import closing
 from dataclasses import dataclass
 from io import BytesIO
 from itertools import combinations
@@ -549,5 +550,6 @@ def _polygon_center(points: tuple[tuple[float, float], ...]) -> tuple[float, flo
 
 def _png(image: Image.Image) -> bytes:
     output = BytesIO()
-    image.convert("RGB").save(output, "PNG", optimize=True)
+    with closing(image.convert("RGB")) as rgb:
+        rgb.save(output, "PNG", compress_level=1)
     return output.getvalue()

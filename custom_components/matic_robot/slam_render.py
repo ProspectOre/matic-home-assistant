@@ -136,10 +136,8 @@ def render_slam_map(
     cropped.close()
     _draw_overlays(image, labels, robot_marker, placement)
     output = BytesIO()
-    # Pillow's exhaustive PNG optimizer can monopolize Home Assistant's Python
-    # process for seconds on a detailed map. Moderate compression keeps camera
-    # refreshes responsive while preserving the exact image.
-    image.save(output, "PNG", compress_level=4)
+    # Keep camera encoding responsive on detailed maps while preserving pixels.
+    image.save(output, "PNG", compress_level=1)
     image.close()
     return output.getvalue()
 
