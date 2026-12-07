@@ -54,7 +54,7 @@ small bar over the map.
 
 ## Map options
 
-Under **Robot settings → Map display**, **Maximum** draws every point in the loaded photographic map.
+In **Robot settings**, open **Map display** and choose **Maximum** to draw every point in the loaded photographic map.
 Without WebGL, it shows a preview while the higher-resolution map fills in.
 
 **Layers** controls the visible overlays, and on phones also offers 2D appearance and room names.
