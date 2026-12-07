@@ -155,12 +155,15 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         MATIC_MAP_STUDIO_V4_ROOT_PATH,
     )
     from custom_components.matic_robot.queue_view import MaticQueueView
+    from custom_components.matic_robot.slam_catalog_view import MaticSlamPoseView
     from custom_components.matic_robot.slam_history_view import (
         MaticSlamHistoryCurrentView,
     )
 
     registered = [call.args[0] for call in hass.http.register_view.call_args_list]
-    assert len({view.url for view in registered}) == len(registered) == 24
+    assert len({view.url for view in registered}) == len(registered) == 25
+    (pose_view,) = (view for view in registered if isinstance(view, MaticSlamPoseView))
+    assert pose_view.url == "/api/matic_robot/slam_pose/{entry_id}"
     assert {
         MaticQueueView,
         MaticAreaReviewView,
