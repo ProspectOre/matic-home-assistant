@@ -204,19 +204,17 @@ def run_ending(run: Mapping[str, Any]) -> str:
     if outcome == "running":
         return "running"
     if outcome == "completed":
-        return "finished"
+        return (
+            "smart_stop"
+            if run.get("terminal_activity") == "docked" and _docked_smart_stop(run)
+            else "finished"
+        )
     if outcome == "stopped_docked":
         # A new-format stop needs both an admitted target and the ledger's
         # verified Smart Stop cause. Old docked records retain their prior
         # behavior when they have no target snapshot.
         if "smart_stop_target" in run or "smart_stop_entries" in run:
-            return (
-                "smart_stop"
-                if run.get("cause") == "smart_stop"
-                and run.get("stop_intent") == "after_room"
-                and smart_stop_target_snapshot(run.get("smart_stop_target")) is not None
-                else "stopped"
-            )
+            return "smart_stop" if _docked_smart_stop(run) else "stopped"
         return "smart_stop" if run.get("stop_intent") == "after_room" else "stopped"
     if reason == "managed_stop":
         # A stop request is not a completed Smart Stop until its target and
@@ -250,7 +248,9 @@ def managed_entry(run: Mapping[str, Any], *, manual: bool) -> RunEntry:
         "started_at": run_timestamp(run.get("started_at")),
         "ended_at": run_timestamp(run.get("ended_at")),
         "plan_name": None if manual else _optional_name(run.get("plan_name")),
-        "outcome": _outcome(ending, rooms, areas),
+        "outcome": "finished"
+        if run.get("outcome") == "completed"
+        else _outcome(ending, rooms, areas),
         "ending": ending,
         "rooms": rooms,
         "areas": areas,
@@ -261,24 +261,37 @@ def managed_entry(run: Mapping[str, Any], *, manual: bool) -> RunEntry:
     return entry
 
 
-def smart_stop_target_completed(
-    robot: Mapping[str, Any], target: SmartStopTarget, plan_id: str, run_id: str
-) -> bool:
-    """Whether this run verified completion of its frozen Smart Stop target."""
-    rotation = _mapping(_mapping(robot.get("rotations")).get(plan_id))
+def _docked_smart_stop(run: Mapping[str, Any]) -> bool:
+    return (
+        run.get("cause") == "smart_stop"
+        and run.get("stop_intent") == "after_room"
+        and smart_stop_target_snapshot(run.get("smart_stop_target")) is not None
+    )
+
+
+def completed_smart_stop_target(
+    robot: Mapping[str, Any], run: Mapping[str, Any]
+) -> SmartStopTarget | None:
+    """Return the admitted target only after this run verified its completion."""
+    target = smart_stop_target_snapshot(run.get("smart_stop_target"))
+    if run.get("stop_intent") != "after_room" or target is None:
+        return None
+    rotation = _mapping(_mapping(robot.get("rotations")).get(run["plan_id"]))
+    records: tuple[Mapping[str, Any], ...]
     if target["kind"] == "room":
-        record = _mapping(_mapping(rotation.get("rooms")).get(target["id"]))
-        return (
-            record.get("run_id") == run_id and record.get("last_result") == "completed"
+        records = (_mapping(_mapping(rotation.get("rooms")).get(target["id"])),)
+    else:
+        records = (
+            _mapping(_mapping(rotation.get("areas")).get(target["id"])),
+            _mapping(_mapping(robot.get("area_history")).get(target["id"])),
         )
-    records = (
-        _mapping(_mapping(rotation.get("areas")).get(target["id"])),
-        _mapping(_mapping(robot.get("area_history")).get(target["id"])),
-    )
-    return any(
-        record.get("run_id") == run_id and record.get("last_result") == "completed"
+    if any(
+        record.get("run_id") == run["run_id"]
+        and record.get("last_result") == "completed"
         for record in records
-    )
+    ):
+        return target
+    return None
 
 
 def smart_stop_target_snapshot(value: object) -> SmartStopTarget | None:

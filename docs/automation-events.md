@@ -37,9 +37,9 @@ when the robot recorded none. Who pressed Stop is not reported yet.
 started. A plan of Kitchen, a custom area and Hall, in Saved order, sends Plan
 started, Room started and Room finished for Kitchen, Plan area started and
 finished for the area, the room pair for Hall, then one Plan finished with `outcome: completed`.
-Other outcomes: `recharge_suspended`, `cancelled`, `failed`, `unverified`. A
-stopped run, Smart Stop included, ends with `cancelled`; when the robot then
-docks, Plan docked follows with `outcome: stopped_docked`.
+Other outcomes include `recharge_suspended`, `cancelled`, `failed` and `unverified`.
+A stop that leaves work unfinished ends with `cancelled`. When the robot
+reaches the dock, Plan docked follows with `outcome: stopped_docked`.
 `terminal_activity` is the vacuum's state when the run ended; after Stop now
 the robot may not have reported the stop yet, so read the robot's end from
 Plan docked. One-time room cleans from Matic Map or Clean room sequence send
@@ -49,7 +49,9 @@ For a run with per-entry Smart Stop, Plan finished can include `stop_intent`
 and `smart_stop_target`. The target has a `kind` of `room` or `area`, its `id`
 and its name when known. After the target finishes and the robot reports
 docking, Plan docked includes `ending: smart_stop`, `cause: smart_stop` and
-the same target.
+the same target. When Smart Stop finishes the final target, the run keeps
+`outcome: completed`. If the robot is already docked at Plan finished,
+that event also carries the Smart Stop ending and target.
 
 ## Run events in automations, the logbook and the dashboard
 
