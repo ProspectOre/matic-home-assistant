@@ -743,6 +743,11 @@ class SlamMapStore:
         return len(self._entries)
 
     @property
+    def topology_changed_at(self) -> float:
+        """Monotonic time of the last change to the set of map pages."""
+        return self._last_topology_change
+
+    @property
     def revision(self) -> int:
         """Return a content revision suitable for render cache invalidation."""
         return self._revision

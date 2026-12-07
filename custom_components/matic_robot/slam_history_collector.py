@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable
 from functools import partial
 from hashlib import sha256
+from time import monotonic
 
 from google.protobuf.message import DecodeError
 from homeassistant.core import HomeAssistant
@@ -19,7 +20,7 @@ from .scene_encoding import (
     encode_slam_scene,
 )
 from .slam_decoded_map import SlamMapIdentity
-from .slam_history import SlamHistoryStore
+from .slam_history import MIN_HISTORY_INTERVAL_SECONDS, SlamHistoryStore
 from .slam_history_format import SlamHistorySnapshot, map_session_key_for_frame
 from .slam_map_store import MAP_SETTLE_SECONDS, SlamMapStore
 
@@ -32,7 +33,7 @@ async def async_collect_slam_history(
     floor_plan_listener: Callable[[Callable[[], None]], Callable[[], None]]
     | None = None,
 ) -> None:
-    """Capture a checkpoint after each stable, complete map revision."""
+    """Capture complete floors, coalescing continuous same-floor refinements."""
     changed = asyncio.Event()
     changed.set()
     remove_listeners = [slam_map.async_add_listener(changed.set)]
@@ -50,15 +51,14 @@ async def async_collect_slam_history(
                 changed.set()
 
         remove_listeners.append(floor_plan_listener(_floor_plan_changed))
+    last_attempt: tuple[SlamMapIdentity, FloorPlan] | None = None
+    next_capture = 0.0
     try:
         while True:
             await changed.wait()
             changed.clear()
             revision = slam_map.revision
             await asyncio.sleep(MAP_SETTLE_SECONDS)
-            if revision != slam_map.revision:
-                changed.set()
-                continue
             if not slam_map.map_complete:
                 continue
             identity = slam_map.mission_identity
@@ -68,18 +68,33 @@ async def async_collect_slam_history(
             # retain only a mission-correlated snapshot.
             if not _mission_matches_floor_plan(identity, current_floor_plan):
                 continue
+            assert identity is not None and current_floor_plan is not None
+            # Pixel updates can continue while a stationary robot scans. Save the
+            # first complete frame, then limit captures until the stream settles.
+            frame = (identity, current_floor_plan)
+            if (
+                revision != slam_map.revision
+                and frame == last_attempt
+                and monotonic() < next_capture
+            ):
+                continue
+            last_attempt = frame
+            next_capture = monotonic() + MIN_HISTORY_INTERVAL_SECONDS
+            changed.clear()
+            revision = slam_map.revision
+            topology = slam_map.topology_changed_at
             try:
                 scene = await _async_history_scene(hass, slam_map, current_floor_plan)
             except DecodeError:
                 continue
             if (
-                revision != slam_map.revision
+                topology != slam_map.topology_changed_at
+                or not slam_map.map_complete
                 or identity != slam_map.mission_identity
                 or current_floor_plan != floor_plan()
             ):
                 changed.set()
                 continue
-            assert identity is not None and current_floor_plan is not None
             map_key = map_session_key_for_frame(
                 identity.mission_id, current_floor_plan.partition_id_wire
             )
@@ -129,13 +144,14 @@ async def async_capture_current_slam_history(
     hass: HomeAssistant,
     slam_map: SlamMapStore,
     history: SlamHistoryStore,
-    floor_plan: FloorPlan | None,
+    read_floor_plan: Callable[[], FloorPlan | None],
 ) -> tuple[SlamHistorySnapshot, bool] | None:
     """Persist one stable, complete live map for an explicit user request.
 
     Equivalent content in the same frame reuses its original timestamp.
     The scene bytes never leave the existing authenticated scene route.
     """
+    floor_plan = read_floor_plan()
     if (
         floor_plan is None
         or not slam_map.map_complete
@@ -143,6 +159,7 @@ async def async_capture_current_slam_history(
     ):
         return None
     revision = slam_map.revision
+    topology = slam_map.topology_changed_at
     identity = slam_map.mission_identity
     if identity is None or not _mission_matches_floor_plan(identity, floor_plan):
         return None
@@ -154,7 +171,8 @@ async def async_capture_current_slam_history(
 
     def still_current() -> bool:
         return (
-            revision == slam_map.revision
+            topology == slam_map.topology_changed_at
+            and floor_plan == read_floor_plan()
             and identity == slam_map.mission_identity
             and slam_map.map_complete
             and slam_map.floor_plan_is_current(floor_plan)

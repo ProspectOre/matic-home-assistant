@@ -154,6 +154,7 @@ def _runtime(*, entries=None, revision: int = 7, pose=True) -> SimpleNamespace:
         identity = SlamMapIdentity(tile.mission_token, tile.mission_id)
     slam_map = SimpleNamespace(
         revision=revision,
+        topology_changed_at=0.0,
         mission_identity=identity,
         live_session_verified=True,
         map_complete=True,

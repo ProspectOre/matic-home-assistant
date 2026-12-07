@@ -96,7 +96,7 @@ class MaticSlamHistoryCurrentView(HomeAssistantView):
         try:
             async with protection:
                 captured = await async_capture_current_slam_history(
-                    hass, runtime.slam_map, history, floor_plan
+                    hass, runtime.slam_map, history, lambda: runtime.session.floor.value
                 )
                 if captured is not None:
                     snapshot, created = captured
