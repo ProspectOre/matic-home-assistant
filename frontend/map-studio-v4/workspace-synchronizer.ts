@@ -29,6 +29,7 @@ interface WorkspaceSynchronizationCallbacks {
   /** The server has this revision of the entry's live scene. */
   readonly sceneRevision: (entryId: string, revision: number) => void;
   readonly loadTransport?: () => Promise<typeof import("./workspace-transport")>;
+  readonly readPose?: (entryId: string, signal: AbortSignal) => Promise<PoseModel>;
 }
 
 /** Owns the workspace stream and its monotonic admission fence. */
@@ -108,8 +109,8 @@ export class WorkspaceSynchronizer {
   #enabled(projection: HassProjection): boolean {
     const entryId = projection.entryKey;
     const state = this.#store.value;
-    // The stream opens only for the entry the catalog lists and the workspace admitted.
-    return Boolean(this.#connection && projection.host.administrator
+    // Live synchronization stays scoped to the catalog row and admitted entry.
+    return Boolean(projection.host.administrator
       && projection.host.connected && projection.vacuumEntityId && entryId && state.pageActive
       && state.resources.entry?.entryId === entryId
       && state.resources.catalog.value?.some((entry) => entry.entryId === entryId));
@@ -137,7 +138,24 @@ export class WorkspaceSynchronizer {
       return;
     }
     const admittedEntryId = entryId!;
-    if (this.#transport && this.#transportEntry === entryId && this.#transportUser === userKey) return;
+    if (!this.#connection) {
+      if (this.#transport || this.#loading?.pending || this.#activationGate) this.#disposeTransport();
+      if (this.#callbacks.readPose) void import("./workspace-transport").then(({ syncUntransportedPoseFallback }) => {
+        syncUntransportedPoseFallback(this, {
+          entryId: admittedEntryId, userKey,
+          read: this.#callbacks.readPose!,
+          receive: this.#callbacks.receivePose,
+          store: this.#store,
+          projection: this.#callbacks.projection,
+          denied: this.#callbacks.accessDenied,
+        });
+      });
+      return;
+    }
+    if (this.#transport && this.#transportEntry === entryId && this.#transportUser === userKey) {
+      this.#transport.refreshPoseFallback();
+      return;
+    }
     if (this.#loading?.entryId === entryId && this.#loading.userKey === userKey) return;
     if (this.#activationGate?.entryId === admittedEntryId && this.#activationGate.userKey === userKey) {
       return;
@@ -186,6 +204,14 @@ export class WorkspaceSynchronizer {
   #startTransport(Transport: typeof WorkspaceTransport, entryId: string, userKey: string): void {
     const transport = new Transport(this.#connection!, {
       entryId,
+      ...(this.#callbacks.readPose ? { poseFallback: {
+        read: this.#callbacks.readPose,
+        receive: this.#callbacks.receivePose,
+        store: this.#store,
+        projection: this.#callbacks.projection,
+        userKey,
+        denied: this.#callbacks.accessDenied,
+      } } : {}),
       onEvent: (event) => {
         // A disposed subscription can still have a queued callback. Its entry
         // scope must match both the active projection and current transport.
@@ -426,6 +452,7 @@ export class WorkspaceSynchronizer {
 
 
   #disposeTransport(): void {
+    this.#stopPoseFallback();
     this.#activation += 1;
     this.#clearActivationGate();
     this.#loading = null;
@@ -434,6 +461,10 @@ export class WorkspaceSynchronizer {
     this.#transportEntry = null;
     this.#transportUser = null;
     this.#fence = null;
+  }
+
+  #stopPoseFallback(): void {
+    void import("./workspace-transport").then(({ stopUntransportedPoseFallback }) => stopUntransportedPoseFallback(this));
   }
 
   #clearActivationGate(): void {

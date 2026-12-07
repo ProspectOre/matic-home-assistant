@@ -10,6 +10,9 @@
 import { parseCatalog, parsePose, type MapEntry, type PoseModel, type Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 import { isAccessDeniedError } from "./backend";
+import type { PoseFallback } from "./pose-fallback";
+import type { HassProjection } from "./contracts";
+import type { WorkspaceStore } from "./state";
 import {
   BoundedRequestMetric,
   type BackendRequestOperationDiagnostics,
@@ -64,6 +67,14 @@ type WorkspaceResyncReason = wire.RecoveryReason | "gap" | "reconnect" | "invali
 interface WorkspaceTransportOptions {
   readonly entryId: string;
   readonly onEvent: (event: WorkspaceTransportEvent) => void;
+  readonly poseFallback?: {
+    readonly read: (entryId: string, signal: AbortSignal) => Promise<PoseModel>;
+    readonly receive: (entryId: string, pose: PoseModel) => void;
+    readonly store: WorkspaceStore;
+    readonly projection: () => HassProjection | null;
+    readonly userKey: string;
+    readonly denied: () => void;
+  };
   readonly onError?: (error: Error) => void;
   readonly maxPendingInvalidations?: number;
 }
@@ -72,6 +83,17 @@ interface WorkspaceTransportDiagnostics {
   readonly snapshotAttempts: BackendRequestOperationDiagnostics;
   readonly recoveryEpisodes: Readonly<Record<WorkspaceResyncReason, BackendRequestOperationDiagnostics>>;
   readonly activeRecovery: Readonly<{ reason: WorkspaceResyncReason; durationMs: number }> | null;
+}
+
+export type WorkspacePosePushState = "pending" | "unavailable" | "usable";
+
+export function syncUntransportedPoseFallback(owner: object, options: import("./pose-fallback").PoseFallbackOptions): void {
+  void import("./pose-fallback").then(({ syncNoTransportPoseFallback }) =>
+    syncNoTransportPoseFallback(owner, options));
+}
+
+export function stopUntransportedPoseFallback(owner: object): void {
+  void import("./pose-fallback").then(({ stopPoseFallback }) => stopPoseFallback(owner));
 }
 
 function record<T = Record<string, unknown>>(value: unknown): Unchecked<T> | null {
@@ -235,6 +257,11 @@ export class WorkspaceTransport {
   #pending = new Map<string, WorkspaceInvalidation>();
   #flushScheduled = false;
   #started = false;
+  #posePushState: WorkspacePosePushState = "pending";
+  #subscriptionAcknowledged = false;
+  #snapshotFrameAvailable = false;
+  #poseFallback: PoseFallback | null = null;
+  #poseFallbackGeneration = 0;
   #subscriptionTask: Promise<void> | null = null;
   #subscriptionWait: Promise<void> | null = null;
   #snapshotTask: Promise<unknown> | null = null;
@@ -310,9 +337,18 @@ export class WorkspaceTransport {
     });
   }
 
+  posePushStatus(): WorkspacePosePushState {
+    return this.#posePushState;
+  }
+
+  refreshPoseFallback(): void {
+    this.#syncPoseFallback();
+  }
+
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
+    this.#stopPoseFallback();
     for (const cancel of this.#requestWaits) cancel();
     this.#requestWaits.clear();
     if (this.#retryTimer !== null) window.clearTimeout(this.#retryTimer);
@@ -496,6 +532,8 @@ export class WorkspaceTransport {
       return;
     }
     if (this.#authorizationBlocked) return;
+    this.#snapshotFrameAvailable = false;
+    this.#setPosePushState("unavailable");
     this.#beginRecoveryEpisode(reason);
     if (!this.#resyncing) {
       this.#resyncing = true;
@@ -622,6 +660,11 @@ export class WorkspaceTransport {
       } finally {
         this.#acceptingSnapshot = false;
       }
+      this.#snapshotFrameAvailable = snapshot.status.state === "ready" && snapshot.payload.available
+        && snapshot.payload.entry !== null && !this.#resyncDuringSnapshot;
+      this.#setPosePushState(this.#snapshotFrameAvailable
+        ? this.#subscriptionAcknowledged ? "usable" : "pending"
+        : "unavailable");
       const replayNeedsResync = this.#resyncDuringSnapshot || this.#bufferOverflowed;
       if (!this.#resyncDuringSnapshot) {
         this.#retryAttempt = 0;
@@ -642,6 +685,8 @@ export class WorkspaceTransport {
       }
     } catch (error) {
       if (this.#disposed || (this.#authorizationBlocked && !authorizationProbe) || generation !== this.#recoveryGeneration) return;
+      this.#snapshotFrameAvailable = false;
+      this.#setPosePushState("unavailable");
       this.#report(error);
       if (isAccessDeniedError(error)) {
         this.#stopRecoveryForAuthorization();
@@ -682,12 +727,21 @@ export class WorkspaceTransport {
           type: "matic_robot/workspace_subscribe", version: WORKSPACE_PROTOCOL_VERSION, entry_id: this.#options.entryId, poses: true,
         } satisfies wire.WorkspaceSubscribeRequest,
       );
-      if (this.#disposed || retired) unsubscribe();
-      else this.#unsubscribe = unsubscribe;
+      if (this.#disposed || retired) {
+        unsubscribe();
+        return;
+      }
+      this.#subscriptionAcknowledged = true;
+      if (this.#snapshotFrameAvailable) this.#setPosePushState("usable");
+      this.#unsubscribe = unsubscribe;
     })();
     this.#subscriptionTask = task;
     const release = (): void => { if (this.#subscriptionTask === task) this.#subscriptionTask = null; };
     void task.then(release, (error) => {
+      if (!retired && !this.#disposed) {
+        this.#subscriptionAcknowledged = false;
+        this.#setPosePushState("unavailable");
+      }
       if (retired && this.#subscriptionTask === task) this.#lateAccessDenial(error, generation);
       release();
     });
@@ -695,9 +749,53 @@ export class WorkspaceTransport {
     this.#subscriptionWait = wait;
     try {
       await wait;
+    } catch (error) {
+      if (!this.#disposed) {
+        this.#subscriptionAcknowledged = false;
+        this.#setPosePushState("unavailable");
+      }
+      throw error;
     } finally {
       if (this.#subscriptionWait === wait) this.#subscriptionWait = null;
     }
+  }
+
+  #setPosePushState(state: WorkspacePosePushState): void {
+    if (this.#posePushState === state) return;
+    this.#posePushState = state;
+    this.#syncPoseFallback();
+  }
+
+  #syncPoseFallback(): void {
+    if (this.#disposed || this.#posePushState === "usable") {
+      this.#stopPoseFallback();
+      return;
+    }
+    if (this.#posePushState !== "unavailable") return;
+    const generation = ++this.#poseFallbackGeneration;
+    void import("./pose-fallback").then(({ PoseFallback, poseFallbackEligible }) => {
+      const fallback = this.#options.poseFallback;
+      const current = (): boolean => Boolean(fallback && poseFallbackEligible(
+        this.#options.entryId, fallback.userKey, fallback.store, fallback.projection,
+      ) && !this.#disposed);
+      if (this.#disposed || generation !== this.#poseFallbackGeneration || !fallback) return;
+      if (!current()) {
+        this.#stopPoseFallback();
+        return;
+      }
+      if (this.#poseFallback) return;
+      this.#poseFallback = new PoseFallback(this.#options.entryId, fallback.read,
+        (pose) => fallback.receive(this.#options.entryId, pose), current, () => {
+          this.#stopPoseFallback();
+          fallback.denied();
+        });
+    });
+  }
+
+  #stopPoseFallback(): void {
+    this.#poseFallbackGeneration += 1;
+    this.#poseFallback?.dispose();
+    this.#poseFallback = null;
   }
 
   #boundedRequest<T>(request: Promise<T>, retire: () => void = () => {}): Promise<T> {

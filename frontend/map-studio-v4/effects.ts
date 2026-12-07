@@ -197,6 +197,7 @@ export class EffectController {
       workspaceConnection,
       {
         projection: () => this.#projection,
+        readPose: (entryId, signal) => backend.pose(entryId, signal),
         accessDenied: () => this.#denyWorkspaceAccess(),
         refreshSpatialBoundary: (entryId, invalidated) => this.#spatialResources.refreshBoundary(entryId, invalidated),
         catalogRequestGeneration: () => this.#catalog?.catalogRequestGeneration ?? 0,

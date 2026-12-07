@@ -52,8 +52,13 @@ async function setup(page, failureMode) {
       bootstrap_failures: entry.bootstrapFailures,
     };
     let savedPlans = syntheticPlans();
+    let poseX = 0;
+    let poseObservedAt = 1_800_000_000;
+    let poseAge = 0;
+    let releasePoseResponse;
+    const poseResponses = [];
     const stats = { planCalls: 0, hassFetchWithAuthCalls: 0, rawFetchCalls: 0, snapshotCalls: 0, subscribeCalls: 0,
-      activeSubscriptions: 0, unsubscribeCalls: 0 };
+      activeSubscriptions: 0, unsubscribeCalls: 0, poseResponses };
     window.fetch = (...args) => {
       stats.rawFetchCalls += 1;
       return originalFetch(...args);
@@ -62,6 +67,18 @@ async function setup(page, failureMode) {
       fetchWithAuth: async (path, init) => {
         stats.hassFetchWithAuthCalls += 1;
         if (init.credentials !== "same-origin" || init.cache !== "no-store") throw new Error("REST request omitted HA backend options");
+        if (path === "/api/matic_robot/slam_pose/synthetic-entry") {
+          poseResponses.push({ path, x: poseX, signal: init.signal });
+          if (mode === "pose-pending") await new Promise(resolve => { releasePoseResponse = resolve; });
+          if (mode === "pose-delayed") await new Promise(resolve => setTimeout(resolve, 6_000));
+          if (mode === "pose-403") return new Response("", { status: 403 });
+          if (mode === "pose-404") return new Response("", { status: 404 });
+          return new Response(JSON.stringify({
+            position: [poseX, 0], heading: 0, source: "exact_pose", scene_revision: 7,
+            scene_epoch: "synthetic-scene-epoch", map_floor_coherent: true, map_session_key: entry.mapSessionKey,
+            pose_age_seconds: poseAge, observed_at: poseObservedAt,
+          }), { status: 200 });
+        }
         if (path !== "/api/matic_robot/slam_entries") throw new Error(`unexpected REST fallback path: ${path}`);
         return new Response(JSON.stringify({ entries: [wireEntry] }), { status: 200 });
       },
@@ -71,13 +88,16 @@ async function setup(page, failureMode) {
     const backend = {
       catalog: signal => realBackend.catalog(signal),
       scene: async () => ({ scene: syntheticScene(), revision: 7, floorCoherent: true, notModified: false }),
-      pose: async () => null,
+      pose: (entryId, signal) => realBackend.pose(entryId, signal),
       history: async () => syntheticHistory(),
       plans: async () => { stats.planCalls += 1; return structuredClone(savedPlans); },
       areas: async () => syntheticAreas(),
       dispose: () => realBackend.dispose(),
     };
     const subscriptions = new Set();
+    let allowPush = !["subscription-unsupported", "pose-404", "pose-delayed", "pose-403", "pose-pending"].includes(mode);
+    let releaseSubscribe;
+    let lateAckRetired = false;
     const connection = {
       sendMessagePromise: async message => {
         if (message.type?.startsWith("frontend/")) throw new Error("no user data in this harness");
@@ -95,8 +115,10 @@ async function setup(page, failureMode) {
       },
       subscribeMessage: async () => {
         stats.subscribeCalls += 1;
-        if (mode === "subscription-unsupported") throw Object.assign(new Error("unsupported subscription"), { code: "unknown_command" });
+        if (mode === "subscription-late-ack" && lateAckRetired) throw Object.assign(new Error("unsupported subscription"), { code: "unknown_command" });
+        if (!allowPush) throw Object.assign(new Error("unsupported subscription"), { code: "unknown_command" });
         if (mode === "subscription-pending") return await new Promise(() => {});
+        if (mode === "subscription-late-ack") await new Promise(resolve => { releaseSubscribe = resolve; });
         stats.activeSubscriptions += 1;
         const marker = {};
         subscriptions.add(marker);
@@ -113,7 +135,7 @@ async function setup(page, failureMode) {
       vacuumEntityId: "vacuum.synthetic", entryKey: entry.entryId, robotLabel: "Matic",
       robots: [{ entryId: entry.entryId, label: "Matic" }] };
     const store = new WorkspaceStore();
-    const controller = new EffectController(store, backend, connection);
+    const controller = new EffectController(store, backend, mode === "no-transport" ? null : connection);
     controller.sync(projection);
     window.fallbackHarness = { controller, store, projection, stats, intervals, clearedIntervals,
       updateSavedPlan: (name, cleaningMode) => {
@@ -131,6 +153,16 @@ async function setup(page, failureMode) {
         if (!interval) throw new Error("catalog polling interval was not registered");
         interval.callback();
         await new Promise(resolve => setTimeout(resolve, 0));
+      },
+      moveRobot: x => { poseX = x; poseObservedAt += 1; },
+      setPoseAge: age => { poseAge = age; },
+      releasePoseResponse: () => releasePoseResponse?.(),
+      releaseSubscribe: () => { lateAckRetired = true; releaseSubscribe?.(); },
+      setFloor: floorId => store.dispatch({ type: "set-floor", floorId }),
+      recoverPush: () => {
+        allowPush = true;
+        controller.sync({ ...projection, host: { ...projection.host, robotConnected: false } });
+        controller.sync(projection);
       },
       guards: () => ({ managedLock: store.value.managedLock,
         canEdit: canEditCoordinates(store.value), canStart: canStartMotion(store.value) }),
@@ -174,6 +206,127 @@ for (const held of ["snapshot-pending", "subscription-pending"]) {
     expect(await page.evaluate(() => window.fallbackHarness.intervals.size)).toBe(0);
   });
 }
+
+test("unsupported pose push polls moving position through authenticated REST and stops on recovery", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "subscription-unsupported");
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  expect(await page.evaluate(() => window.fallbackHarness.store.value.resources.pose.value.position)).toEqual([0, 0]);
+  await page.evaluate(() => window.fallbackHarness.moveRobot(0.25));
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(2);
+  expect(await page.evaluate(() => window.fallbackHarness.stats.poseResponses[1].x)).toBe(0.25);
+  expect(await page.evaluate(() => window.fallbackHarness.stats.rawFetchCalls)).toBe(0);
+  await page.evaluate(() => window.fallbackHarness.dispose());
+  await page.clock.fastForward(2_000);
+  expect(await page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(2);
+});
+
+test("older hosts returning 404 back off pose fallback requests", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "pose-404");
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await page.clock.fastForward(10_000);
+  expect(await page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await page.evaluate(() => window.fallbackHarness.dispose());
+});
+
+test("a delayed cache response loses freshness in transit", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "pose-delayed");
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await page.clock.fastForward(6_000);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.store.value.resources.pose.status)).toBe("ready");
+  expect(await page.evaluate(() => window.fallbackHarness.store.value.resources.pose.value.position)).toBeNull();
+  await page.evaluate(() => window.fallbackHarness.dispose());
+});
+
+test("authorization denial stops pose fallback until access recovery", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "pose-403");
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await page.clock.fastForward(10_000);
+  expect(await page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await page.evaluate(() => window.fallbackHarness.dispose());
+});
+
+test("fallback stops on a saved floor and resumes on the current floor", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "subscription-unsupported");
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.store.value.resources.pose.status)).toBe("ready");
+  await page.evaluate(() => window.fallbackHarness.setFloor("history-floor"));
+  await page.clock.fastForward(2_000);
+  const away = await page.evaluate(() => ({ floor: window.fallbackHarness.store.value.selection.floorId,
+    responses: window.fallbackHarness.stats.poseResponses.map(item => item.signal.aborted) }));
+  expect(away, JSON.stringify(away)).toMatchObject({ floor: "history-floor", responses: [false] });
+  await page.evaluate(() => window.fallbackHarness.setFloor("current"));
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(2);
+  await page.evaluate(() => window.fallbackHarness.dispose());
+});
+
+test("late subscription acknowledgement cannot retire timed-out pose fallback", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "subscription-late-ack");
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.subscribeCalls)).toBe(1);
+  await page.clock.fastForward(11_100);
+  expect(await page.evaluate(() => window.fallbackHarness.stats.subscribeCalls)).toBeGreaterThan(0);
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await page.evaluate(() => window.fallbackHarness.releaseSubscribe());
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(2);
+  await page.evaluate(() => window.fallbackHarness.dispose());
+});
+
+test("pose fallback uses the shared freshness admission for stale samples", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "subscription-unsupported");
+  await page.evaluate(() => window.fallbackHarness.setPoseAge(6));
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  expect(await page.evaluate(() => window.fallbackHarness.store.value.map.exactPose)).toBe(false);
+  await page.evaluate(() => window.fallbackHarness.dispose());
+});
+
+test("healthy pose push recovery retires the REST fallback", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "subscription-unsupported");
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await page.evaluate(() => window.fallbackHarness.recoverPush());
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.activeSubscriptions)).toBe(1);
+  await page.clock.fastForward(5_000);
+  expect(await page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await page.evaluate(() => window.fallbackHarness.dispose());
+});
+
+test("acknowledged subscription with unsupported snapshots keeps exact pose polling", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "snapshot-unsupported");
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.activeSubscriptions)).toBe(1);
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(2);
+  expect(await page.evaluate(() => window.fallbackHarness.store.value.resources.pose.value.position)).toEqual([0, 0]);
+  await page.evaluate(() => window.fallbackHarness.dispose());
+});
+
+test("hosts without a workspace transport use the admitted map pose fallback", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "no-transport");
+  await page.clock.fastForward(1_100);
+  await expect.poll(() => page.evaluate(() => window.fallbackHarness.stats.poseResponses.length)).toBe(1);
+  expect(await page.evaluate(() => window.fallbackHarness.stats.snapshotCalls + window.fallbackHarness.stats.subscribeCalls)).toBe(0);
+  await page.evaluate(() => window.fallbackHarness.dispose());
+});
 
 for (const failureMode of ["snapshot-unsupported", "subscription-unsupported"]) {
   test(`${failureMode} keeps authenticated REST polling and command locks intact`, async ({ page }) => {

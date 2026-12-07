@@ -2,6 +2,7 @@
 
 const BACKEND_REQUEST_OPERATIONS = [
   "catalog",
+  "pose",
   "scene",
   "scenePages",
   "history",
