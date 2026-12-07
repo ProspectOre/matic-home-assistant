@@ -77,8 +77,8 @@ The card's actions match what the robot is doing:
 - **Zone**: its kind, size and the rooms it lies in.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
-  along the path, which a ring marks. The trail goes from violet for earlier
-  travel to gold for later travel. The arrows inside the line show direction.
+  along the path, which a ring marks. The trail is one blue that starts pale
+  for earlier travel and deepens for later travel. The arrows inside the line show direction.
   A stripe down the middle marks backing up when the robot's reported heading
   and position agree. The trail keeps closer samples around turns and leaves
   gaps where positions were missing. Trails recorded by an earlier version have no
