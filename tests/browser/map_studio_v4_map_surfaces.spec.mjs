@@ -1084,7 +1084,7 @@ test.describe("Area review", () => {
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Check Entryway");
     const review = panel.getByRole("region", { name: "Check Entryway", exact: true });
     const warning = review.getByRole("status");
-    await expect(warning).toHaveText("The map changed since this area was saved. Inspect its saved circle coverage on the current map, then confirm to update the saved map binding. Redraw it if the coverage is uncertain.");
+    await expect(warning).toHaveText("The map changed since this area was saved. Check its circles on the current map, then confirm them or redraw the area.");
     await expect(warning).toHaveAttribute("data-tone", "warning");
     const confirm = gallery.locator(".action-bar").getByRole("button", { name: "Confirm area on current map", exact: true });
     await expect(confirm).toBeEnabled();
