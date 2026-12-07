@@ -76,6 +76,20 @@ jobs:
       - run: python scripts/check_fresh_install.py dist
         if: ${{ !fromJSON(env.RECHECK) }}
 
+  # Commit messages and the PR title, so it reruns in full on every event,
+  # edits included: an edit run must not inherit a failure from an old title.
+  agent-text:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check agent-facing text
+        run: python3 .github/scripts/agent-text-check.py .
+      - name: Test the agent-text checker
+        run: python3 -B -m unittest discover -s .github/scripts -p test_agent_text_check.py
+
   # Home Assistant's two repository validators. They are quick, so a title or
   # body edit reruns them rather than skipping, which `ci` would read as failing.
   hacs:
@@ -98,7 +112,7 @@ jobs:
   # conditional, so a skipped or cancelled lane fails it too.
   ci:
     name: ci
-    needs: [test, hacs, hassfest]
+    needs: [test, agent-text, hacs, hassfest]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

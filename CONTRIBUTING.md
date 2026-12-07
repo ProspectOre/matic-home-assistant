@@ -4,10 +4,6 @@
 
 Requires Python 3.14 and Node.js for frontend work.
 
-The test extra pins `pytest-homeassistant-custom-component==0.13.372`, which
-requires stable Home Assistant `2026.10.1`. The integration supports Home
-Assistant 2026.10 and later (`hacs.json`).
-
 ```sh
 python -m venv .venv
 .venv/bin/pip install -e '.[test]'
@@ -45,7 +41,8 @@ checklist, see [Review and manual merge](docs/maintenance-reviews.md).
 
 - Explain the user-visible change briefly; update relevant docs and tests.
 - Write commits and PR text plainly and specifically; avoid filler and boilerplate.
-  Tool attribution lines are fine.
+  `ci` fails a commit or PR title with an AI/tool `Co-authored-by` trailer or a
+  "Generated with" line, so leave those out.
 - Use synthetic fixtures. Keep credentials, identifiers, room names, maps,
   captures, backups, raw timings, and Home Assistant storage out of public files and discussion.
 - Preserve TLS validation, certificate pinning, diagnostic privacy, entity availability, and unload cleanup.
@@ -59,8 +56,8 @@ Lead with what users can do, especially plan logic and Home Assistant workflows
 that add to the native app. Verify feature claims against code and native-app
 comparisons against Matic documentation. Keep instructions in one task-specific
 guide and link to it. Include limits only where they affect the task; avoid
-repeated warnings. Preserve release notes as historical records, focused on
-user-visible changes. Keep test logs and development diaries out of user docs.
+repeated warnings. Release notes live in each GitHub release, are not edited
+after publishing and stay focused on user-visible changes. Keep test logs and development diaries out of user docs.
 
 ## Releasing
 
