@@ -107,6 +107,8 @@ test("Activity keeps both filters within thumb reach and previews inside their r
   }
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
   const tour = timeline.getByRole("button", { name: /^Photo tour/ }).first();
+  // The tour's row says what its number counts.
+  await expect(tour.locator("small")).toHaveText(/^\d+ photos? · /);
   await expect(tour.locator("img").first()).toBeVisible();
   await tour.locator("img").first().click();
   await expect(gallery.getByRole("heading", { name: "Photos", exact: true })).toBeVisible();
