@@ -269,19 +269,26 @@ jobs:
       checks: read
       contents: read
     steps:
-      # An edit run skips the browser shards, so this check reports its own
-      # last code run, which required every lane.
+      # An edit run skips the build and the browser shards, so it replays each
+      # shard's last code run. test and live replay their own; agent-text and
+      # the validators run fresh, so a title edit is judged on its own.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ fromJSON(env.RECHECK) }}
       - if: ${{ fromJSON(env.RECHECK) }}
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: .github/scripts/last-code-run.sh ci
+        run: |
+          for shard in 1 2 3 4 5 6 7 8; do
+            .github/scripts/last-code-run.sh "browser ($shard)"
+          done
       - name: Require every lane to succeed
-        if: ${{ !fromJSON(env.RECHECK) }}
         env:
           RESULTS: ${{ toJSON(needs) }}
+          SKIPPED: ${{ fromJSON(env.RECHECK) && 'build browser' || '' }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+          echo "$RESULTS" | jq -e --arg skipped "$SKIPPED" '
+            ($skipped | split(" ")) as $replayed
+            | to_entries | all(.[]; (.key | IN($replayed[])) or .value.result == "success")
+          ' > /dev/null
