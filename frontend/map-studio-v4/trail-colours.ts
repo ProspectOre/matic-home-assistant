@@ -5,14 +5,18 @@ export const TRAIL_WIDTH = 6;
 export const TRAIL_EDGE = [17, 24, 39] as const;
 export const TRAIL_ARROW_SPACING = 1.2;
 
-/** Earlier travel starts in violet and gets brighter toward the end. */
+/**
+ * One hue, pale for earlier travel and deep for later, so the order reads
+ * by lightness alone, with no colour vision needed. Every band keeps at
+ * least 3:1 against the dark edge and chevrons drawn over it.
+ */
 export const TRAIL_COLOURS: readonly Channel[] = [
-  [104, 81, 212],
-  [77, 105, 232],
-  [46, 145, 234],
-  [29, 181, 212],
-  [48, 202, 163],
-  [244, 204, 93],
+  [178, 222, 236],
+  [140, 204, 226],
+  [102, 184, 214],
+  [66, 162, 201],
+  [34, 139, 186],
+  [11, 118, 168],
 ];
 
 const distance = ([x, y]: TrailPoint, [nextX, nextY]: TrailPoint): number =>
