@@ -444,6 +444,8 @@
       'water_flow_factor': None,
       'wifi_signal_dbm': -60,
       'wifi_state': 'connected',
+      'zone_class_values': list([
+      ]),
       'zone_kinds': list([
       ]),
     }),
@@ -1059,6 +1061,8 @@
         ]),
         'codes': list([
         ]),
+        'matic_entry_id': str,
+        'matic_metric': 'robot_alert',
         'unknown_codes_seen': dict({
         }),
       }),

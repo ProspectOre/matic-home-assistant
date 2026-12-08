@@ -876,7 +876,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // above, `v4_room_parts` and a named divider at each boundary.
     const rows = runList(gallery).getByRole("listitem");
     await expect(rows).toHaveText([
-      "Living room Vacuum + mop · Heavy duty",
+      "Living room Vacuum and mop · Heavy duty",
       "Part 2 starts here; the robot may stop at the dock first Rug Vacuum · Quick",
       "Part 3 starts here; the robot may stop at the dock first Kitchen Vacuum · Quick",
     ]);
@@ -1403,7 +1403,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByText("Mop due in Kitchen", { exact: true })).toBeVisible();
     const rows = runList(gallery).getByRole("listitem");
     await expect(rows).toHaveText([
-      "1 Kitchen Vacuum + mop · Optimal",
+      "1 Kitchen Vacuum and mop · Optimal",
       "Part 2 starts here; the robot may stop at the dock first 2 Entryway Vacuum · Optimal",
       "Part 3 starts here; the robot may stop at the dock first 3 Living room Vacuum · Optimal",
       "4 Office Vacuum · Optimal",
@@ -1613,7 +1613,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator(".summary")).toHaveText("1 room");
   });
 
-  test("a next run with no usable preview asks to retry it", async ({ page }) => {
+  test("a next run with no usable preview says what failed and offers Try again", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-intelligent" });
     await settleWorkspace(gallery);
     for (const preview of [null, { previewToken: "not-a-token" }]) {
@@ -1623,7 +1623,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         const plans = catalog.plans.map((plan) => ({ ...plan, nextRunPreview: preview && { ...plan.nextRunPreview, ...preview } }));
         element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...catalog, plans } } } });
       }, preview);
-      await expect(gallery.locator(".problem")).toHaveText("Can't run this plan until you retry its next-run preview.");
+      await expect(gallery.locator(".problem")).toHaveText("Home Assistant couldn't check this plan's next run.");
       await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
     }
   });
@@ -1678,7 +1678,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByText("Can't run this plan until you turn it on.")).toHaveCount(0);
     // The save is done but the preview still says paused: it is stale, so it is retried.
     await gallery.evaluate((element, base) => element.replaceWorkspaceState({ ...base, planDraft: { ...base.planDraft, enabled: true } }), base);
-    await expect(gallery.locator(".problem")).toHaveText("Can't run this plan until you retry its next-run preview.");
+    await expect(gallery.locator(".problem")).toHaveText("Home Assistant couldn't check this plan's next run.");
   });
 
   test("delete dialogs use a generic title, the bare verb and the saved name", async ({ page }) => {
@@ -2462,7 +2462,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator(".now-title")).toHaveText("No robot");
     await expect(gallery.locator(".action-bar")).not.toContainText("Check the integration");
     await page.evaluate((tag) => document.querySelector(tag).setScenario("problem"), GALLERY_TAG);
-    await expect(gallery.locator(".now-title")).toHaveText("Needs attention");
+    await expect(gallery.locator(".now-title")).toHaveText("Bag is full");
     // No footer button, so no footer at all.
     await expect(gallery.locator(".action-bar button")).toHaveCount(0);
     await page.evaluate((tag) => document.querySelector(tag).setScenario("unsupported"), GALLERY_TAG);
@@ -5496,7 +5496,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await include.check();
     const kitchen = (await snapshot(page)).planDraft.rooms.find((room) => room.roomId === "room-a");
     expect(kitchen).toMatchObject({ cleaningMode: "vacuum_and_mop" });
-    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toContainText("Vacuum + mop");
+    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toContainText("Vacuum and mop");
   });
 
   for (const [cadence, line] of [
@@ -9304,7 +9304,7 @@ test.describe("plan primary action", () => {
       reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused", jump: undefined,
     });
     expect(await primary(page, "plan-saved-intelligent", { preview: { previewToken: "not-a-token" } })).toMatchObject({
-      enabled: false, reason: "Can't run this plan until you retry its next-run preview.", reasonKey: "v4_reason_run_plan_preview",
+      enabled: false, reason: "Can't run this plan until Home Assistant checks its next run.", reasonKey: "v4_reason_run_plan_preview",
     });
   });
 

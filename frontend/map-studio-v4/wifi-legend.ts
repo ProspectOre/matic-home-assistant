@@ -86,7 +86,7 @@ export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLege
     </style>
     <details class="wifi-legend ms-surface ms-surface--floating" open>
       <summary>${t("v4_wifi_signal", "Wi-Fi signal")}</summary>
-      <p class="ms-meta" data-wifi-coverage>${t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.")}</p>
+      <p class="ms-meta" data-wifi-coverage>${t("v4_wifi_samples_note", "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.")}</p>
       <ul class="wifi-bands">${WIFI_BANDS.map(({ band: name, colour }, index) => html`
         <li><span class="wifi-swatch" data-band=${name} style=${`--swatch: rgb(${colour.join(" ")})`}></span>
           <span>${bandName(name, t)}</span><small class="ms-meta">${bandRange(index, t)}</small></li>`)}

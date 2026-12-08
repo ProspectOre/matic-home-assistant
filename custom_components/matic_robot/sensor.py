@@ -355,6 +355,8 @@ class MaticRobotAlertSensor(MaticEntity, SensorEntity):
     """The robot's current alert by name, or unknown with its raw code."""
 
     entity_description = ROBOT_ALERT_DESCRIPTION
+    # Matic Map finds this entry's alert by these two; history needs neither.
+    _unrecorded_attributes = frozenset({"matic_entry_id", "matic_metric"})
 
     def __init__(self, entry: MaticConfigEntry) -> None:
         super().__init__(entry)
@@ -373,6 +375,8 @@ class MaticRobotAlertSensor(MaticEntity, SensorEntity):
             "alerts": list(operational.alerts),
             "codes": list(operational.error_codes),
             "unknown_codes_seen": self.session.health.unknown_alert_codes,
+            "matic_entry_id": self._config_entry.entry_id,
+            "matic_metric": "robot_alert",
         }
 
 

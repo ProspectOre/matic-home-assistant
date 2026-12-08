@@ -3,6 +3,11 @@ import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
 import { canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
 
+const problemTitle = (state: WorkspaceState, t: (key: string, fallback: string) => string): string =>
+  state.robotAlert === "bag_full" ? t("v4_bag_full", "Bag is full")
+    : state.robotAlert === "bag_missing" ? t("v4_bag_missing", "Bag is missing")
+      : t("v4_needs_attention", "Needs attention");
+
 export interface StatusPresentation {
   readonly title: string;
   readonly detail: string;
@@ -61,7 +66,8 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "No robot"), detail: t("v4_set_up_robot", "Check the integration") };
   if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: t("v4_last_map_read_only", "Last known map · read only") };
-  if (state.activity === "problem") return { title: t("v4_needs_attention", "Needs attention"), detail: t("v4_check_robot", "Check the robot") };
+  // The alert is the title; Home's line under it says what to do.
+  if (state.activity === "problem") return { title: problemTitle(state, t), detail: "" };
   // From the press until the robot or the backend's fence settles.
   if (state.command === "settling" || state.activity === "stopping" || state.resources.entry?.stopSettlePending) {
     return { title: t("v4_stopping", "Stopping"), detail: t("v4_waiting_robot", "Waiting for the robot") };
@@ -219,7 +225,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "locating": return t("v4_reason_locating", "Waiting for the robot to confirm which floor it is on.");
     case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
     case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
-    case "problem": return t("v4_attention_body", "The robot reported a problem. Check it in the Matic app, then start a new clean.");
+    case "problem": return t("v4_attention_body", "Check the robot or the Matic app, then start a new clean.");
     case "map-unavailable": return t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.");
     case "map-limited": return t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.");
     case "offline": return t("v4_robot_offline_body", "Showing the last known map. Cleaning comes back when the robot reconnects.");

@@ -200,6 +200,32 @@ async def test_wait_handles_error_unavailable_transition_and_cancel(hass) -> Non
     assert await target_wait is RobotActivity.CLEANING
 
 
+async def test_activity_wait_discards_a_robot_fault_when_cancellation_wins(
+    hass,
+) -> None:
+    robot = FakeRobot()
+    robot.show("idle")
+    cancel = asyncio.Event()
+    waiting = asyncio.create_task(
+        _async_wait_for_robot_activity(robot.port(), {RobotActivity.DOCKED}, 10, cancel)
+    )
+    await asyncio.sleep(0)
+    loop = asyncio.get_running_loop()
+    previous_handler = loop.get_exception_handler()
+    unhandled = []
+    loop.set_exception_handler(lambda _loop, context: unhandled.append(context))
+    try:
+        cancel.set()
+        robot.show("error")
+        with pytest.raises(PlanCancelledError):
+            await waiting
+        del waiting
+        await asyncio.sleep(0)
+        assert not unhandled
+    finally:
+        loop.set_exception_handler(previous_handler)
+
+
 async def test_active_session_readers_are_bounded_and_cancel_safe(hass) -> None:
     robot = FakeRobot()
     room = plan_room("Study", "room-study")

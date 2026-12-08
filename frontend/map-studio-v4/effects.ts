@@ -599,6 +599,7 @@ export class EffectController {
       batteryPercent: projection.batteryPercent,
       currentArea: projection.currentArea,
       robotRun: projection.robotRun,
+      robotAlert: projection.robotAlert,
       deepMop: projection.deepMop,
       roomsLastCleaned: projection.roomsLastCleaned ?? {},
       lastRun: projection.lastRun ?? null,
@@ -810,7 +811,7 @@ export class EffectController {
     this.#pins?.invalidate();
     this.#clearPrivate("access-required", this.#store.value.selection.entryId);
     // Stop returns only after a fresh authenticated read or identity change.
-    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null,
+    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null, robotAlert: null,
       lastRun: null, roomsLastCleaned: {}, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
 
