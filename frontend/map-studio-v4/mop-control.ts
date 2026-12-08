@@ -21,7 +21,7 @@ export const mopControl = (t: Translate, state: WorkspaceState, mode: CleaningMo
         : unavailable || !state.host.connected || !state.host.robotConnected || !state.host.administrator
           ? t("v4_setting_unavailable", "Unavailable")
           : state.managedLock || hasStoppableWork(state) ? t("v4_setting_busy", "Available when cleaning stops")
-          : t("v4_deep_mop_scope", "All mopping · saves immediately")}</small>
+          : t("v4_deep_mop_scope", "Every mopping clean · saves right away")}</small>
     </span>
     ${unavailable ? nothing : html`<button class="ms-switch" type="button" role="switch"
       aria-labelledby=${label} aria-describedby=${`${label}-scope`}

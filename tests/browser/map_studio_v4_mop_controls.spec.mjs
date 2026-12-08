@@ -204,7 +204,7 @@ for (const mobile of [false, true]) {
     await expect(coverage).toHaveCount(0);
     const toggle = settings.getByRole("switch", { name: "Double-pass mopping" });
     await expect(toggle).toHaveAttribute("aria-checked", "false");
-    await expect(toggle).toHaveAccessibleDescription("All mopping · saves immediately");
+    await expect(toggle).toHaveAccessibleDescription("Every mopping clean · saves right away");
     await ui.evaluate(element => {
       const state = element.getWorkspaceSnapshot();
       element.__mopActions = [];

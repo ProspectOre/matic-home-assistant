@@ -55,7 +55,7 @@ test("pausing a plan run keeps the plan, and a run that ended offers no Resume",
   // The hold outlasted the plan's completion timeout: the run is over.
   const ended = { ...paused, lastRun: { ...running, outcome: "partial" } };
   assert.equal(statusCopy(ended).title, "Last run did not finish");
-  assert.equal(statusCopy(ended).detail, "1 of 3 rooms confirmed");
+  assert.equal(statusCopy(ended).detail, "1 of 3 rooms done");
   assert.deepEqual(offered(ended), ["stop"]);
   // A pause the panel never saw inside a plan run keeps Resume.
   assert.deepEqual(offered({ ...ended, heldRunId: null }), ["resume", "stop"]);
