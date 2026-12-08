@@ -352,8 +352,9 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
           exactPose: false,
         },
       };
+    // A robot problem leaves the map current; the alert sensor names it.
     case "problem":
-      return { ...state, activity: "problem", coherence: "blocked" };
+      return { ...state, activity: "problem", robotAlert: "bag_full" };
     case "ha-offline":
       return {
         ...state,
