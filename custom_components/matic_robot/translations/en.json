@@ -25,7 +25,7 @@
     "standard": "Optimal",
     "undo": "Undo",
     "vacuum": "Vacuum",
-    "vacuum_and_mop": "Vacuum + mop",
+    "vacuum_and_mop": "Vacuum and mop",
     "v4_access_required": "Access required",
     "v4_action_clean_rooms": "Clean rooms",
     "v4_action_go_to_room": "Go to room",
@@ -49,7 +49,7 @@
     "v4_action_stop": "Stop",
     "v4_action_finish_room": "Finish after this room",
     "v4_action_finish_area": "Finish after this area",
-    "v4_action_stop_now_dock": "Stop now & dock",
+    "v4_action_stop_now_dock": "Stop now and dock",
     "v4_smart_stop": "Smart Stop",
     "v4_smart_stop_named_detail": "Finishing {target}, then returning to the dock.",
     "v4_smart_stop_room_detail": "Finishing this room, then returning to the dock.",
@@ -294,10 +294,10 @@
     "v4_key_backing": "Backing up",
     "v4_key_trail_progress": "Robot trail, earlier to later",
     "v4_key_marked": "Point you're inspecting",
-    "v4_wifi_samples_note": "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.",
+    "v4_wifi_samples_note": "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.",
     "v4_wifi_loading": "Loading Wi-Fi readings…",
     "v4_wifi_failed": "Wi-Fi readings couldn't be loaded. Turn the layer off and on to try again.",
-    "v4_wifi_survey_off": "Wi-Fi surveying is off. Turn it on in the Matic app, then clean a room to collect readings.",
+    "v4_wifi_survey_off": "Wi-Fi survey is off. Turn on the robot's Wi-Fi survey switch in Home Assistant, then clean a room.",
     "v4_wifi_no_samples": "No Wi-Fi readings are available yet. The robot measures Wi-Fi while cleaning.",
     "v4_wifi_band_strong": "Strong",
     "v4_wifi_band_good": "Good",
@@ -467,9 +467,9 @@
     "v4_room_setting_vacuum_quick": "Vacuum · Quick",
     "v4_room_setting_vacuum_standard": "Vacuum · Optimal",
     "v4_room_setting_vacuum_heavy_duty": "Vacuum · Heavy duty",
-    "v4_room_setting_vacuum_and_mop_quick": "Vacuum + mop · Quick",
-    "v4_room_setting_vacuum_and_mop_standard": "Vacuum + mop · Optimal",
-    "v4_room_setting_vacuum_and_mop_heavy_duty": "Vacuum + mop · Heavy duty",
+    "v4_room_setting_vacuum_and_mop_quick": "Vacuum and mop · Quick",
+    "v4_room_setting_vacuum_and_mop_standard": "Vacuum and mop · Optimal",
+    "v4_room_setting_vacuum_and_mop_heavy_duty": "Vacuum and mop · Heavy duty",
     "v4_custom_areas": "Custom areas",
     "v4_skip_to_map": "Skip to the map",
     "v4_skip_to_workspace": "Skip to the panel",
@@ -587,7 +587,8 @@
     "v4_reason_room_preview_unavailable": "Can't start until Home Assistant checks the room settings.",
     "v4_reason_room_preview_blocked": "Can't start until you change the settings noted above.",
     "v4_reason_room_preview_loading": "Waiting for the room settings check.",
-    "v4_reason_run_plan_preview": "Can't run this plan until you retry its next-run preview.",
+    "v4_reason_run_plan_preview": "Can't run this plan until Home Assistant checks its next run.",
+    "v4_plan_preview_failed": "Home Assistant couldn't check this plan's next run.",
     "v4_preview_identity_unavailable": "Can't run this plan until Home Assistant can match its rooms to the current map.",
     "v4_preview_no_rooms": "Can't run this plan until it has at least one room.",
     "v4_preview_area_changed": "Can't run this plan until you review its custom areas on the current map.",
@@ -736,8 +737,8 @@
     "v4_show_plan_on_home_hint": "Adds a one-tap button for this plan to the Matic Map home screen.",
     "v4_show_area_on_home_hint": "Adds a one-tap button for this area to the Matic Map home screen.",
     "v4_notice_shortcuts_save_failed": "Home Assistant couldn't save your home shortcuts. Try again.",
-    "v4_cadence_mop_legacy_hint": "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum + mop above.",
-    "v4_cadence_mop_smart_hint": "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum + mop above.",
+    "v4_cadence_mop_legacy_hint": "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum and mop above.",
+    "v4_cadence_mop_smart_hint": "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum and mop above.",
     "v4_cadence_smart_intro": "Add mopping or vary vacuum coverage automatically, based on completed cleans.",
     "v4_cadence_shared_every_clean_hint": "{room}'s shared setting mops every clean. New room schedules stay in this plan; use Advanced to join the existing setting.",
     "v4_deep_mop": "Double-pass mopping",
@@ -833,9 +834,9 @@
     "v4_mode_mop": "Mop",
     "v4_mode_vacuum": "Vacuum",
     "v4_mode_vacuum_mop": "Vacuum and mop",
-    "v4_coverage_heavy_duty": "Heavy Duty",
+    "v4_coverage_heavy_duty": "Heavy duty",
     "v4_coverage_quick": "Quick",
-    "v4_coverage_standard": "Standard",
+    "v4_coverage_standard": "Optimal",
     "v4_queue_catalog_failed": "The rooms for this clean couldn't be read. Check the map and reload to try again.",
     "v4_queue_catalog_held": "Queue changes are unavailable until the current map and room list are ready.",
     "v4_queue_room": "Room",
@@ -1003,7 +1004,7 @@
     "v4_archive_keep": "Keep",
     "v4_archive_export": "Export",
     "v4_archive_admin": "Administrator access is required to manage saved maps.",
-    "v4_archive_title": "Maps & storage",
+    "v4_archive_title": "Maps and storage",
     "v4_archive_settings_detail": "Manage saved maps and automatic history.",
     "v4_archive_reconnect": "Reconnect Home Assistant to manage saved maps.",
     "v4_archive_local_only": "Saved maps are local history. These controls do not change the robot’s working map, plans, areas, run records or camera photos.",
@@ -1380,7 +1381,7 @@
       "options": {
         "mop": "Mop",
         "vacuum": "Vacuum",
-        "vacuum_and_mop": "Vacuum + mop"
+        "vacuum_and_mop": "Vacuum and mop"
       }
     },
     "coverage_setting": {
@@ -1635,7 +1636,7 @@
         "state": {
           "vacuum": "Vacuum",
           "mop": "Mop",
-          "vacuum_and_mop": "Vacuum + mop"
+          "vacuum_and_mop": "Vacuum and mop"
         }
       },
       "coverage_setting": {

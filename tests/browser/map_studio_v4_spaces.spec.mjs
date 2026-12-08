@@ -412,15 +412,15 @@ test("map diagnostics has one entry", async ({ page }) => {
   await expect(gallery.getByRole("button", { name: "Copy summary", exact: true })).toBeVisible();
 });
 
-test("Maps & storage opens from administrator robot settings", async ({ page }) => {
+test("Maps and storage opens from administrator robot settings", async ({ page }) => {
   const panel = await mountPanel(page);
   const name = await page.evaluate(() => window.__spacesPanel.getWorkspaceSnapshot().robots[0].label);
   await panel.getByRole("banner").getByRole("button", { name: `Settings ${name}`, exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
-  const row = panel.getByRole("button", { name: /^Maps & storage/ });
+  const row = panel.getByRole("button", { name: /^Maps and storage/ });
   await expect(row).toBeVisible();
   await row.click();
-  await expect(panel.getByRole("heading", { name: "Maps & storage", exact: true })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Maps and storage", exact: true })).toBeVisible();
 });
 
 test("the Activity timeline reaches Photos after its photo-load error and saved maps", async ({ page }) => {

@@ -12,7 +12,7 @@ import { PLAN_VIEWS_TAG } from "./element-tags";
 import { MenuController } from "./menu-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { canEditCoordinates, draftForPlan, hasStoppableWork, initialWorkspaceState } from "./state";
-import { actionReason, PLAN_BLOCKERS, PLAN_PREVIEW, roomBlocker, selectPrimaryAction } from "./workflow-actions";
+import { actionReason, PLAN_BLOCKERS, roomBlocker, selectPrimaryAction } from "./workflow-actions";
 import { formatDuration, formatList, translate } from "./localize";
 import {
   draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, planRowLine3, roomsAndAreas, withPlanAreas,
@@ -21,6 +21,10 @@ import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
 import { dailyLimitHeldRoomCopy, dailyLimitHeldSummaryCopy } from "./daily-limit-copy";
 import { planViewStyles } from "./plan-view-styles";
+
+// The Run view says what failed and puts Try again right below it; Run plan's
+// own reason, shown here and on Home and Plans, says what it waits for.
+const PREVIEW_FAILED = { reason: "Home Assistant couldn't check this plan's next run.", reasonKey: "v4_plan_preview_failed" };
 
 /** A plan holds up to 100 custom areas, as many as rooms (`save_plan`). */
 const MAX_PLAN_AREAS = MAX_ROOM_SEQUENCE_SIZE;
@@ -327,7 +331,7 @@ export class MaticPlanViewsV4 extends LitElement {
     // While a save is pending the preview is about to be read again, so it has no problem yet.
     const problem = paused || ready || blockedRoom || state.pendingAction === "save-plan"
       ? null
-      : (blocker && PLAN_BLOCKERS[blocker]) || PLAN_PREVIEW;
+      : (blocker && PLAN_BLOCKERS[blocker]) || PREVIEW_FAILED;
     const count = ready ? steps.length - areas : plan.rooms.length;
     const seconds = ready ? plan.nextRunEstimateSeconds : null;
     const duration = seconds === null ? "" : formatDuration(state.locale, seconds);

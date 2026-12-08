@@ -211,7 +211,7 @@ for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }
     await expect(shell.locator(".panel-description")).toHaveText("You can start a new clean when it's done.");
     await expect(status.locator(".now-detail")).toContainText("Estimated room progress: 35% (based on time)");
     expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
-    const stop = shell.getByRole("button", { name: "Stop now & dock", exact: true });
+    const stop = shell.getByRole("button", { name: "Stop now and dock", exact: true });
     await expect(stop).toBeEnabled();
     const box = await stop.boundingBox();
     expect(box.y).toBeGreaterThanOrEqual(0);
@@ -351,7 +351,7 @@ test("Smart Stop shows paused and return phases without hiding connection proble
   const shell = panel.locator("matic-map-shell-v4");
   await expect(shell.locator(".now-copy")).toContainText("Resume to finish this clean, or stop now and dock.");
   await expect(shell.locator(".panel-description")).toHaveText("Resume or stop this clean before starting a new one.");
-  await expect(shell.getByRole("button", { name: "Stop now & dock", exact: true })).toBeEnabled();
+  await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toBeEnabled();
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);
     states["vacuum.synthetic"].state = "idle";
@@ -360,7 +360,7 @@ test("Smart Stop shows paused and return phases without hiding connection proble
   });
   await expect(shell.locator(".now-copy")).toContainText("Checking the result before docking.");
   await expect(shell.locator(".panel-description")).toHaveText("You can start a new clean when it's done.");
-  await expect(shell.getByRole("button", { name: "Stop now & dock", exact: true })).toBeDisabled();
+  await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toBeDisabled();
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);
     states["vacuum.synthetic"].state = "returning";
@@ -369,7 +369,7 @@ test("Smart Stop shows paused and return phases without hiding connection proble
   });
   await expect(shell.locator(".now-copy")).toContainText("Smart Stop is returning to the dock.");
   await expect(shell.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("You can start a new clean when it's done.");
-  await expect(shell.getByRole("button", { name: "Stop now & dock", exact: true })).toBeDisabled();
+  await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toBeDisabled();
   await panel.evaluate((element) => { element.hass = { ...element.hass, connected: false }; });
   await expect(shell.locator(".now-copy")).toContainText("Home Assistant is offline");
 });

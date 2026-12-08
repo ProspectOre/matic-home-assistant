@@ -231,7 +231,7 @@ for (const narrow of [false, true]) {
       await expect(dialog.getByRole("combobox", { name: "Vacuum coverage", exact: true })).toHaveValue("standard");
       await dialog.getByRole("combobox", { name: "Cleaning mode", exact: true }).selectOption("vacuum_and_mop");
       await expect.poll(async () => (await snapshot(page)).selection.cleaningMode).toBe("vacuum_and_mop");
-      await expect(settingsRow(gallery)).toContainText("Vacuum + mop · Optimal");
+      await expect(settingsRow(gallery)).toContainText("Vacuum and mop · Optimal");
       const perRoom = dialog.getByRole("button", { name: "Set per room", exact: true });
       await expect(perRoom).toBeVisible();
       // Set per room hands off to the first chosen room's own settings.
@@ -246,7 +246,7 @@ for (const narrow of [false, true]) {
       await gallery.getByRole("combobox", { name: "Cleaning mode for Office" }).selectOption("mop");
       await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office Mop");
       await expect(roomBox(gallery, "Living room")).toHaveAccessibleName("Living room");
-      await expect(settingsRow(gallery)).toContainText("Vacuum + mop · Optimal");
+      await expect(settingsRow(gallery)).toContainText("Vacuum and mop · Optimal");
     });
 
     test(`Escape closes the settings and returns to the row${narrow ? " @mobile" : ""}`, async ({ page }) => {

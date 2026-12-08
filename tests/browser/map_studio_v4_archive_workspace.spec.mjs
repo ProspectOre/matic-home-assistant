@@ -6,7 +6,7 @@ test.afterEach(async ({ page }) => { await closeArchive(page); });
 
 test("backend-shaped content IDs render storage management, while malformed catalog metadata prompts refresh", async ({ page }) => {
   await expect(page.locator("article.record")).toHaveCount(2);
-  await expect(page.getByRole("heading", { name: "Maps & storage", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Maps and storage", exact: true })).toBeVisible();
   await expect(page.getByText(/2 of 12 saved maps/)).toBeVisible();
   await expect(page.locator("progress")).toHaveCount(2);
   await page.evaluate(() => {
