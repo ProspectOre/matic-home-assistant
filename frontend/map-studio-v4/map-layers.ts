@@ -34,7 +34,6 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     floorTypes?.vent.length ? ["vent", `background:${rgb(VENT, .35)};border:1.25px solid ${rgb(VENT)}`, t("v4_key_vent", "Floor vent")] : null,
     zones?.some(({ kind }) => kind === "no_go") ? ["no-go", "", t("v4_key_no_go", "No-go zone")] : null,
     zones?.some(({ kind }) => kind !== "no_go") ? ["zone", "", t("v4_key_robot_zone", "Zone set in the Matic app")] : null,
-    state.labelsVisible ? ["labels", "", t("v4_room_names", "Room names")] : null,
     trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Robot trail, earlier to later")] : null,
     trail ? ["direction", "", t("v4_key_direction", "Direction of travel")] : null,
     trail && backingLinks(trail) ? ["backing", "", t("v4_key_backing", "Backing up")] : null,

@@ -45,8 +45,8 @@ test("unknown workspace events preserve the mounted panel and its live state @sa
     return panel.getWorkspaceSnapshot() === before;
   });
   expect(preserved).toBe(true);
-  await expect(panel.getByRole("button", { name: "View", exact: true })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Layers", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
 });
 
 for (const { label, width } of [
@@ -61,6 +61,7 @@ for (const { label, width } of [
       const translated = {
         map_studio_title: "Mapa Matic",
         v4_view_button: "Vista",
+        v4_map_options: "Opciones del mapa",
         v4_map_controls_help: "Controles del mapa",
         v4_how_to_move: "Cómo mover el mapa",
         v4_trackpad: "Panel táctil",
@@ -78,10 +79,10 @@ for (const { label, width } of [
 
     await expect(panel.getByRole("heading", { name: "Mapa Matic", exact: true })).toBeVisible();
     const canvas = panel.locator("matic-map-canvas-v4");
-    const view = canvas.getByRole("button", { name: "Vista", exact: true });
+    const view = canvas.getByRole("button", { name: "Opciones del mapa", exact: true });
     await expect(view).toBeVisible();
     await view.click();
-    const controls = canvas.getByRole("group", { name: "Map view" });
+    const controls = canvas.getByRole("group", { name: "Vista", exact: true });
     const launcher = controls.getByRole("button", { name: "Controles del mapa", exact: true });
     await expect(launcher).toBeVisible();
     if (test.info().project.name.startsWith("mobile")) await launcher.tap();
@@ -122,11 +123,11 @@ test("forced colors and reduced motion preserve visible dialog and keyboard beha
     matchMedia("(forced-colors: active)").matches
       && matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
 
-  const view = panel.getByRole("button", { name: "View", exact: true });
+  const view = panel.getByRole("button", { name: "Map options", exact: true });
   const collapse = panel.getByRole("button", { name: "Collapse panel", exact: true });
   if (await collapse.isVisible().catch(() => false)) await collapse.click();
   await view.click();
-  const launcher = panel.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true });
+  const launcher = panel.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true });
   await launcher.click();
   const dialog = panel.getByRole("dialog", { name: "How to move the map" });
   await expect(dialog).toBeVisible();

@@ -107,7 +107,7 @@ test.describe("deep links open the right place and fall back to the root", () =>
     await expect.poll(() => address(page)).toBe("");
     // The layers chunk draws the card; once it is in, the link has had its turn.
     const canvas = panel.locator("matic-map-canvas-v4");
-    await canvas.getByRole("button", { name: "Layers", exact: true }).click();
+    await canvas.getByRole("button", { name: "Map options", exact: true }).click();
     await expect(canvas.locator("[data-layer-control=trail]")).toBeVisible();
     await expect(card(panel)).toHaveCount(0);
     expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
@@ -142,7 +142,7 @@ test.describe("after a link", () => {
     const panel = await mount(page, null);
     await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
     const canvas = panel.locator("matic-map-canvas-v4");
-    await canvas.getByRole("button", { name: "Layers", exact: true }).click();
+    await canvas.getByRole("button", { name: "Map options", exact: true }).click();
     await expect(canvas.locator("[data-layer-control=trail]")).toBeVisible();
     await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
       { detail: { type: "open-workflow", workflow: "rooms" }, bubbles: true, composed: true })));

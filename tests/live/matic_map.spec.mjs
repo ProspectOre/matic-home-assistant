@@ -84,14 +84,14 @@ async function clearRoomSelection(page) {
 }
 
 async function fitCurrentMap(page) {
-  await page.getByRole("button", { name: "View", exact: true }).click();
-  await page.getByRole("group", { name: "Map view", exact: true })
+  await page.getByRole("button", { name: "Map options", exact: true }).click();
+  await page.getByRole("group", { name: "View", exact: true })
     .getByRole("button", { name: "Fit map", exact: true }).click();
 }
 
 async function mapLayers(page) {
   const panel = page.getByRole("group", { name: "Layers", exact: true });
-  if (!await panel.isVisible()) await page.getByRole("button", { name: "Layers", exact: true }).click();
+  if (!await panel.isVisible()) await page.getByRole("button", { name: "Map options", exact: true }).click();
   return panel;
 }
 

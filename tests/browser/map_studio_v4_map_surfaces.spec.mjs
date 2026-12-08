@@ -35,14 +35,14 @@ const patchState = (gallery, patch) => gallery.evaluate((element, applied) => {
 
 const canvasOf = (gallery) => gallery.locator(CANVAS_TAG);
 const panelOf = (gallery) => gallery.getByRole("complementary", { name: "Cleaning panel" });
-const viewButton = (gallery) => canvasOf(gallery).getByRole("button", { name: "View", exact: true });
-const mapControlsButton = (gallery) => canvasOf(gallery).getByRole("group", { name: "Map view" }).getByRole("button", { name: "Map controls", exact: true });
+const viewButton = (gallery) => canvasOf(gallery).getByRole("button", { name: "Map options", exact: true });
+const mapControlsButton = (gallery) => canvasOf(gallery).getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true });
 const helpDialog = (gallery) => canvasOf(gallery).getByRole("dialog", { name: "How to move the map" });
 const optionsMenu = (gallery) => gallery.getByRole("menu", { name: "Map display" });
 
 const openHelp = async (gallery) => {
   const view = viewButton(gallery);
-  const choices = gallery.getByRole("group", { name: "Map view" });
+  const choices = gallery.getByRole("group", { name: "View", exact: true });
   if (!(await choices.isVisible().catch(() => false))) await view.click();
   const launcher = mapControlsButton(gallery);
   await launcher.click();
@@ -140,8 +140,8 @@ test.describe("help", () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole("heading").click();
     await expect(dialog).toBeVisible();
-    await canvasOf(gallery).getByRole("button", { name: "View", exact: true }).click();
-    const fit = canvasOf(gallery).getByRole("group", { name: "Map view" }).getByRole("button", { name: "Fit map", exact: true });
+    await canvasOf(gallery).getByRole("button", { name: "Map options", exact: true }).click();
+    const fit = canvasOf(gallery).getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Fit map", exact: true });
     await fit.click();
     await expect(dialog).toHaveCount(0);
     await expect.poll(async () => (await snapshot(page)).view).toBe("three");
@@ -155,9 +155,9 @@ test.describe("help", () => {
     });
     const gallery = await loadGallery(page, { scenario: "home-unpinned", narrow: true });
     await gallery.evaluate((element) => { element.ownerDocument.documentElement.dir = "rtl"; });
-    const launcher = gallery.getByRole("button", { name: "Layers", exact: true });
+    const launcher = gallery.getByRole("button", { name: "Map options", exact: true });
     await launcher.click();
-    const menu = gallery.getByRole("group", { name: "Layers" });
+    const menu = gallery.locator(".map-control-panel");
     await expect(menu).toBeVisible();
     await expect(menu).toHaveCSS("position", "absolute");
     await expect(menu).toHaveCSS("display", "grid");
@@ -227,7 +227,7 @@ test.describe("help", () => {
   test("area review keeps the map rail help control", async ({ page }) => {
     const review = await loadPreloadedRail(page, "area-review-new");
     await expect(viewButton(review), "area review").toHaveCount(0);
-    await expect(canvasOf(review).getByRole("button", { name: "Layers", exact: true })).toHaveCount(0);
+    await expect(canvasOf(review).getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
     await expect(canvasOf(review).getByRole("button", { name: "Map controls", exact: true })).toBeVisible();
   });
 
@@ -242,10 +242,9 @@ test.describe("help", () => {
     await expect(canvas.locator(".scene-window")).toBeVisible();
     await expect(canvas.locator(".map-message")).toHaveCount(0);
     await expect(retained.locator(".now-title")).toHaveText("Locating");
-    await canvas.getByRole("button", { name: "View", exact: true }).click();
-    await expect(canvas.getByRole("group", { name: "Map view" }).getByRole("button", { name: "Fit map", exact: true })).toBeVisible();
-    await canvas.getByRole("button", { name: "Layers", exact: true }).click();
-    await expect(canvas.getByRole("group", { name: "Layers" }).getByRole("button", { name: /Room names/ })).toBeVisible();
+    await canvas.getByRole("button", { name: "Map options", exact: true }).click();
+    await expect(canvas.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Fit map", exact: true })).toBeVisible();
+    await expect(canvas.getByRole("group", { name: "Layers", exact: true }).getByRole("button", { name: /Room names/ })).toBeVisible();
     await expect(viewButton(retained)).toBeVisible();
   });
 
@@ -313,7 +312,7 @@ test.describe("help", () => {
     const viewBounds = await view.boundingBox();
     const contextBounds = await canvas.locator(".map-context").boundingBox();
     await view.click();
-    const panel = canvas.getByRole("group", { name: "Map view" });
+    const panel = canvas.getByRole("group", { name: "View", exact: true });
     const fit = panel.getByRole("button", { name: "Fit map", exact: true });
     await expect(fit).toBeVisible();
     const panelBounds = await panel.boundingBox();
@@ -401,12 +400,12 @@ test.describe("help", () => {
     const gallery = await loadGallery(page, { scenario: "rooms" });
     await openHelp(gallery);
     await expect(helpDialog(gallery)).toBeVisible();
-    const view = gallery.getByRole("button", { name: "View", exact: true });
+    const view = gallery.getByRole("button", { name: "Map options", exact: true });
     await view.focus();
     await page.keyboard.press("Enter");
-    await expect(gallery.getByRole("group", { name: "Map view" })).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "View", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(gallery.getByRole("group", { name: "Map view" })).toHaveCount(0);
+    await expect(gallery.getByRole("group", { name: "View", exact: true })).toHaveCount(0);
     await expect(helpDialog(gallery)).toBeVisible();
     await expect(view).toBeFocused();
     await page.keyboard.press("Escape");
@@ -1584,15 +1583,15 @@ test.describe("Final review", () => {
 
   test("the area review hides the 3D/2D and map style switches it cannot honour", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-saved", viewport: { width: 1024, height: 768 } });
-    await expect(gallery.getByRole("button", { name: "View", exact: true })).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: "Layers", exact: true })).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
   });
 
   test("closing map menus for the area review does not reopen them when leaving", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
     const view = viewButton(gallery);
     await view.click();
-    await expect(gallery.getByRole("group", { name: "Map view" })).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "View", exact: true })).toBeVisible();
     const before = await snapshot(page);
     await patchState(gallery, { workflow: "areaReview" });
     await expect(view).toHaveCount(0);
@@ -1718,7 +1717,7 @@ test.describe("Final review", () => {
     const gallery = await loadGallery(page, { scenario: "history", viewport: { width: 1024, height: 768 } });
     await patchState(gallery, { view: "top" });
     const chip = chipOf(gallery);
-    const view = gallery.getByRole("button", { name: "View", exact: true });
+    const view = gallery.getByRole("button", { name: "Map options", exact: true });
     await expect(view).toBeVisible();
     expect(intersects(await chip.boundingBox(), await view.boundingBox())).toBe(false);
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });

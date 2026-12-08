@@ -397,13 +397,11 @@ test("map diagnostics has one entry", async ({ page }) => {
   const gallery = await stage(page, "steps=ready", { width: 1280, height: 800 });
   const diagnostics = gallery.getByRole("button", { name: /Map details/ }).or(gallery.getByRole("menuitem", { name: /Map details/ }));
   await expect(diagnostics).toHaveCount(0);
-  for (const name of ["View", "Layers"]) {
-    const control = gallery.getByRole("button", { name, exact: true });
-    await control.click();
-    await expect(control).toHaveAttribute("aria-expanded", "true");
-    await expect(diagnostics).toHaveCount(0);
-    await page.keyboard.press("Escape");
-  }
+  const options = gallery.getByRole("button", { name: "Map options", exact: true });
+  await options.click();
+  await expect(options).toHaveAttribute("aria-expanded", "true");
+  await expect(diagnostics).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await gallery.getByRole("banner").getByRole("button", { name: "Settings Robot", exact: true }).click();
   await expect(diagnostics).toHaveCount(1);
   await expect(diagnostics).toHaveAttribute("aria-expanded", "false");

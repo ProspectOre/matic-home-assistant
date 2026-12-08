@@ -116,15 +116,15 @@ for (const width of [1024, 1100]) {
     const chipBox = await chip.boundingBox();
     for (const control of [
       gallery.getByRole("combobox", { name: "Choose floor" }),
-      gallery.getByRole("button", { name: "View", exact: true }),
-      gallery.getByRole("button", { name: "Layers", exact: true }),
+      gallery.getByRole("button", { name: "Map options", exact: true }),
+      gallery.getByRole("button", { name: "Map options", exact: true }),
     ]) {
       const box = await control.boundingBox();
       expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
         && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y).toBe(false);
     }
-    await gallery.getByRole("button", { name: "View", exact: true }).click();
-    const view = gallery.getByRole("group", { name: "Map view" });
+    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+    const view = gallery.getByRole("group", { name: "View", exact: true });
     await expect(view.getByRole("button", { name: "3D view · choose rooms in 2D" })).toBeVisible();
     await view.getByRole("button", { name: "Fit map", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom).toBe(1);
