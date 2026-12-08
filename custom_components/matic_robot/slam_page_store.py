@@ -13,11 +13,14 @@ import logging
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from functools import partial
 from pathlib import Path
+from typing import Any, override
 
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import CALLBACK_TYPE, Event, HassJob, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
+from homeassistant.util.file import WriteError
+from homeassistant.util.json import SerializationError
 
 from .client import HermesCollectionEntry
 from .const import DOMAIN
@@ -45,6 +48,20 @@ Page = tuple[bool, HermesCollectionEntry]
 Capture = Callable[[], tuple[tuple[Page, ...], SnapshotMetadata]]
 
 
+class _IndexStore(Store[StoredPageIndex]):
+    """The page index, whose failed write fails the save that asked for it."""
+
+    @override
+    async def _async_write_data(self, data: dict[str, Any]) -> None:
+        try:
+            await super()._async_write_data(data)
+        except SerializationError, WriteError:
+            # Store otherwise logs these and returns: the save would then
+            # advance past an index that never reached the disk and delete
+            # the log the stored index still names.
+            raise OSError("The map index could not be written") from None
+
+
 class SlamPageStore:
     """Load, save and erase one config entry's map pages."""
 
@@ -53,7 +70,7 @@ class SlamPageStore:
         self._capture = capture
         self._stem = f"{DOMAIN}.slam_pages.{entry_id}"
         self._directory = Path(hass.config.path(".storage"))
-        self._index = Store[StoredPageIndex](
+        self._index = _IndexStore(
             hass,
             INDEX_VERSION,
             self._stem,
