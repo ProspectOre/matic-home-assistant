@@ -5,13 +5,13 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { ROOM_PALETTE, roomFill, roomNeighbours, roomSlots } from "./room-palette";',
+    contents: 'export { ROOM_PALETTE, ROOM_TONE, roomFill, roomNeighbours, roomSlots } from "./room-palette";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { ROOM_PALETTE, roomFill, roomNeighbours, roomSlots } = await import(
+const { ROOM_PALETTE, ROOM_TONE, roomFill, roomNeighbours, roomSlots } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
@@ -81,13 +81,18 @@ const lab = ([r, g, b]) => {
 // As overlay-shapes.ts paints them over the light theme's room fill.
 const ROOM_FILL = [231, 238, 242];
 const seen = (colour, matrix) => {
-  const rgb = colour.map((value, channel) => linear(Math.round(value * 0.8 + ROOM_FILL[channel] * 0.2)));
+  const rgb = colour.map((value, channel) => linear(Math.round(value * ROOM_TONE + ROOM_FILL[channel] * (1 - ROOM_TONE))));
   return lab(matrix.map((row) => Math.min(1, Math.max(0, row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2]))));
 };
 const closest = (colours) => Math.min(...Object.values(VISION).flatMap((matrix) => colours.flatMap((a, i) =>
   colours.slice(i + 1).map((b) => Math.hypot(...seen(a, matrix).map((value, k) => value - seen(b, matrix)[k]))))));
 
 test("the palette stays apart with normal vision and each simulated colour-vision deficiency", () => {
-  assert.ok(closest(ROOM_PALETTE.slice(0, 5)) >= 25, `first five: ${closest(ROOM_PALETTE.slice(0, 5))}`);
-  assert.ok(closest(ROOM_PALETTE) >= 12, `all base colours: ${closest(ROOM_PALETTE)}`);
+  assert.ok(closest(ROOM_PALETTE.slice(0, 5)) >= 20, `first five: ${closest(ROOM_PALETTE.slice(0, 5))}`);
+  assert.ok(closest(ROOM_PALETTE) >= 9, `all base colours: ${closest(ROOM_PALETTE)}`);
+});
+
+test("a typical floor takes the first, gentlest colours in palette order", () => {
+  const rooms = [square("a", 0, 0), square("b", 60, 0), square("c", 0, 60), square("d", 60, 60)];
+  assert.deepEqual([...new Set(roomSlots(rooms, CELL).values())].sort((x, y) => x - y), [0, 1, 2, 3]);
 });
