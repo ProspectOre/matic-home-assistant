@@ -65,6 +65,11 @@ without a plan file, is covered on written store files by
 - Map history moves from version 1 to version 2 on upgrade. 0.5 refuses to read
   version 2 and leaves it untouched, so going back means restoring the Home
   Assistant backup made before the update, not reinstalling 0.5 in place.
+- The live map cache moves from one JSON file to a binary page log and a JSON
+  index (`matic_robot.slam_pages.<entry>`), and 0.6 deletes the 0.5 file once
+  the log is saved. 0.5 then starts with an empty live map until the robot
+  sends its pages again. If 0.5 writes a new map file, 0.6 reads that file on
+  the next upgrade instead of its own older log.
 - The plan store stays at version 1.13 in both releases. 0.6 only adds keys,
   such as `run_history` and the per-run `skipped_room_ids` and `held_rooms`.
   It repairs fields older releases saved, such as duration scalars and run
