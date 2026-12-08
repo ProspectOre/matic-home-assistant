@@ -53,7 +53,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
   const confirmedRooms = (run: { completedRoomCount: number; roomCount: number }): string =>
-    t("v4_rooms_confirmed", "{completed} of {total} rooms confirmed", { completed: run.completedRoomCount, total: run.roomCount });
+    t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount });
   const roomProgressEstimate = (): string | undefined => {
     const timing = state.lastRun?.outcome === "running" ? state.lastRun.estimate : undefined;
     const area = roomKey(state.currentArea);

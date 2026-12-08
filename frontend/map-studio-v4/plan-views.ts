@@ -181,7 +181,7 @@ export class MaticPlanViewsV4 extends LitElement {
       : "blocked" in third
         ? html`<span class="lines"><span class="line" data-tone="warning">${icon(iconNoticeWarning)}<span>${third.blocked}</span></span></span>`
         : this.#lines(third.due);
-    const hint = this.#t("v4_plan_default_hint", "Home Assistant's plan button and plan select run this plan.");
+    const hint = this.#t("v4_plan_default_hint", "Run plan in Home Assistant runs this plan.");
     const planState: WorkspaceState = {
       ...this.state,
       workflow: "plan",

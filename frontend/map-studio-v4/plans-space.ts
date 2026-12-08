@@ -215,10 +215,10 @@ export class MaticPlansSpaceV4 extends SpaceView {
     return html`
       <div class="stack">
         ${needsReview ? html`<div class="notice" data-tone="warning" role="status">${reviewHasOutline
-          ? this.t("area_review_outline_required", "The map changed since this area was saved. Inspect its outline and coverage on the current map, then confirm to update the saved map binding, or redraw it.")
+          ? this.t("area_review_outline_required", "The map changed since this area was saved. Check its outline on the current map, then confirm it or redraw it.")
           : reviewHasCircles
-            ? this.t("area_review_circles_required", "The map changed since this area was saved. Inspect its saved circle coverage on the current map, then confirm to update the saved map binding. Redraw it if the coverage is uncertain.")
-            : this.t("area_review_geometry_unavailable", "The map changed since this area was saved, but its saved coverage is unavailable to inspect. Redraw the area before confirming its map binding.")}</div>` : nothing}
+            ? this.t("area_review_circles_required", "The map changed since this area was saved. Check its circles on the current map, then confirm them or redraw the area.")
+            : this.t("area_review_geometry_unavailable", "The map changed since this area was saved, and its saved shape can't be shown. Redraw the area.")}</div>` : nothing}
         ${stale ? html`<div class="problem" role="alert">${this.t("area_redraw_required", "Home Assistant can't use this area as it was saved, so redraw it.")}</div>` : nothing}
         ${this.#areaReviewSummary()}
         ${areas.status === "error" ? html`

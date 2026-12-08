@@ -100,7 +100,7 @@ for (const narrow of [false, true]) {
       await expect(shell.locator(".now-title")).toHaveText(title);
       if (detail) await expect(shell.locator(".now-detail")).toHaveText(detail);
     };
-    await expectStatus("Cleaning", "0 of 3 rooms confirmed");
+    await expectStatus("Cleaning", "0 of 3 rooms done");
     await expect(shell.getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
     const update = (fields) => page.evaluate((fields) => {
       const panel = document.querySelector(window.__panelFixture.panelTag);
@@ -111,16 +111,16 @@ for (const narrow of [false, true]) {
       panel.hass = { ...panel.hass, states };
     }, fields);
     await update({ run: { completed_room_count: 1 } });
-    await expectStatus("Cleaning", "1 of 3 rooms confirmed");
+    await expectStatus("Cleaning", "1 of 3 rooms done");
     // Between rooms the run has no target and stays shown.
     await update({ run: { target: null } });
-    await expectStatus("Cleaning", "1 of 3 rooms confirmed");
+    await expectStatus("Cleaning", "1 of 3 rooms done");
     await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().lastRun?.outcome)).toBe("running");
     await update({ run: { run_id: "replacement", completed_room_count: 2, target: ACTIVE_HISTORY_PAYLOAD.run.target } });
-    await expectStatus("Cleaning", "2 of 3 rooms confirmed");
+    await expectStatus("Cleaning", "2 of 3 rooms done");
     await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().coherence)).toBe("current");
     await update({ currentArea: "Kitchen" });
-    await expectStatus("Cleaning", "2 of 3 rooms confirmed · In Kitchen");
+    await expectStatus("Cleaning", "2 of 3 rooms done · In Kitchen");
     await update({ activity: "docked", currentArea: null });
     await expectStatus("Docked", "70% battery");
     await update({ activity: "cleaning", run: { outcome: "failed", target: null } });
@@ -203,7 +203,7 @@ test("comparison keeps active robot status visible in the packaged shell", async
   });
   const shell = page.locator("#comparison-status-shell");
   await expect(shell.locator(".now-title")).toHaveText("Cleaning");
-  await expect(shell.locator(".now-detail")).toHaveText("0 of 3 rooms confirmed");
+  await expect(shell.locator(".now-detail")).toHaveText("0 of 3 rooms done");
   for (const [activity, title] of [["paused", "Paused"], ["returning", "Returning"], ["recharging", "Charging to resume"]]) {
     await shell.evaluate((element, activity) => element.state = { ...element.state, activity }, activity);
     await expect(shell.locator(".now-title")).toHaveText(title);
@@ -222,7 +222,7 @@ test("Home panel keeps a partial result after dock and refresh, hides it for a n
   const panel = page.locator(fixture.panelTag);
   const shell = panel.locator("matic-map-shell-v4");
   await expect(shell.locator(".now-title")).toHaveText("Last run did not finish");
-  await expect(shell.locator(".now-detail")).toHaveText("1 of 3 rooms confirmed");
+  await expect(shell.locator(".now-detail")).toHaveText("1 of 3 rooms done");
   await page.reload();
   await fixture.remount();
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
@@ -267,7 +267,7 @@ test("low-charge suspension stays visible when settled and yields to live chargi
     panel.hass = { ...panel.hass, states };
   }, { state, recharging });
   await expect(status.locator(".now-title")).toHaveText("Last run did not finish");
-  await expect(status.locator(".now-detail")).toHaveText("1 of 3 rooms confirmed");
+  await expect(status.locator(".now-detail")).toHaveText("1 of 3 rooms done");
   await updateActivity("idle");
   await expect(status.locator(".now-title")).toHaveText("Last run did not finish");
   await updateActivity("docked", true);
@@ -291,6 +291,6 @@ for (const narrow of [false, true]) {
     const shell = page.locator("matic-map-studio-gallery-v0-4-0 matic-map-shell-v4");
     // No room is current; the run's progress still shows.
     await expect(shell.locator(".now-title")).toHaveText("Cleaning");
-    await expect(shell.locator(".now-detail")).toHaveText("1 of 3 rooms confirmed");
+    await expect(shell.locator(".now-detail")).toHaveText("1 of 3 rooms done");
   });
 }

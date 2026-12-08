@@ -179,7 +179,7 @@ test("an already-open Home Assistant page with old translations shows the new es
   });
   const panel = page.locator(fixture.panelTag);
   await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("Estimated room progress: 35% (based on time)");
-  await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("0 of 3 rooms confirmed");
+  await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("0 of 3 rooms done");
 });
 
 for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -413,7 +413,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       }, fields);
       await update({ percent: "100" });
       await expect(estimate).toContainText("Estimated room progress: 100% (based on time)");
-      await expect(shell.locator(".now-copy")).toContainText("0 of 3 rooms confirmed");
+      await expect(shell.locator(".now-copy")).toContainText("0 of 3 rooms done");
       await expect(stop).toBeVisible();
       await shell.getByRole("button", { name: "Full map", exact: true }).click();
       await expect(shell.locator(".now-pill .now-detail")).toContainText("Estimated room progress: 100% (based on time)");

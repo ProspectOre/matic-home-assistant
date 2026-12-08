@@ -130,7 +130,7 @@ test("saved-area confirmation writes the same ID, reads it back as current, and 
   await clickPanelButton(panel, "Office Vacuum · Optimal Map changed · Check it before cleaning");
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areaReview");
   await expect(shell.getByText("The map changed since this area was saved.", { exact: false })).toBeVisible();
-  await expect(shell.getByText("Inspect its outline and coverage", { exact: false })).toBeVisible();
+  await expect(shell.getByText("Check its outline on the current map", { exact: false })).toBeVisible();
   await expect.poll(async () => panel.evaluate((element) => {
     const outline = element.getWorkspaceSnapshot().draw.outline;
     return outline && { closed: outline.closed, points: outline.points };
@@ -209,8 +209,7 @@ test("saved-area review explains legacy circle-only coverage before confirmation
   await page.evaluate(() => { window.__areaConfirmationCircleStrokes.length = 0; });
   await clickPanelButton(panel, "Office Vacuum · Optimal Map changed · Check it before cleaning");
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areaReview");
-  await expect(shell.getByText("Inspect its saved circle coverage", { exact: false })).toBeVisible();
-  await expect(shell.getByText("Redraw it if the coverage is uncertain.", { exact: false })).toBeVisible();
+  await expect(shell.getByText("Check its circles on the current map", { exact: false })).toBeVisible();
   await expect.poll(async () => panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return { outline: state.draw.outline, circles: state.draw.circles };
@@ -230,8 +229,8 @@ test("saved-area review with unavailable geometry requires redraw and disables c
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
   await clickPanelButton(panel, "Office Vacuum · Optimal Map changed · Check it before cleaning");
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areaReview");
-  await expect(shell.getByText("saved coverage is unavailable to inspect", { exact: false })).toBeVisible();
-  await expect(shell.getByText("Redraw the area before confirming its map binding.", { exact: false })).toBeVisible();
+  await expect(shell.getByText("The map changed since this area was saved, and its saved shape", { exact: false })).toBeVisible();
+  await expect(shell.getByText("its saved shape can't be shown. Redraw the area.", { exact: false })).toBeVisible();
   await expect.poll(async () => panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return { outline: state.draw.outline, circles: state.draw.circles };

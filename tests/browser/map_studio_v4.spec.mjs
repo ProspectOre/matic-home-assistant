@@ -1215,7 +1215,7 @@ test.describe("Map Studio v0.4 foundation", () => {
           draw: { ...state.draw, circles: [{ x: 1.5, y: 1.4, radius: 0.3 }] },
         });
       }, { tag: GALLERY_TAG, reviewable: canRebind });
-      const review = gallery.getByText("The map changed since this area was saved. Inspect its saved circle coverage on the current map, then confirm to update the saved map binding. Redraw it if the coverage is uncertain.", { exact: true });
+      const review = gallery.getByText("The map changed since this area was saved. Check its circles on the current map, then confirm them or redraw the area.", { exact: true });
       const redraw = gallery.getByText("Home Assistant can't use this area as it was saved, so redraw it.", { exact: true });
       await expect(canRebind ? review : redraw).toBeVisible();
       await expect(canRebind ? redraw : review).toHaveCount(0);
@@ -1239,8 +1239,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     const daily = gallery.getByRole("button", { name: /^Daily clean/ });
     await expect(daily.getByText("Daily clean", { exact: true })).toBeVisible();
     await expect(daily.getByText("Default", { exact: true })).toBeVisible();
-    await expect(daily.getByText("Default", { exact: true })).toHaveAttribute("title", "Home Assistant's plan button and plan select run this plan.");
-    await expect(daily).toHaveAccessibleDescription("Home Assistant's plan button and plan select run this plan.");
+    await expect(daily.getByText("Default", { exact: true })).toHaveAttribute("title", "Run plan in Home Assistant runs this plan.");
+    await expect(daily).toHaveAccessibleDescription("Run plan in Home Assistant runs this plan.");
     await expect(daily.getByText("3 rooms · Smart Order", { exact: true })).toBeVisible();
     // Intl.ListFormat joins the rooms that share a due kind.
     await expect(daily.locator(".line")).toHaveText(["Mop due in Kitchen and Living room", "Optimal vacuum due in Kitchen"]);
