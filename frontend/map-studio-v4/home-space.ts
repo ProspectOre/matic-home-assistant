@@ -114,8 +114,8 @@ export const queueControls = ({
         : t("v4_mode_vacuum_mop", "Vacuum and mop");
   const settingLabel = (setting: NonNullable<typeof queue>['rooms'][number]['coverageSetting']): string =>
     setting === "quick" ? t("v4_coverage_quick", "Quick")
-      : setting === "standard" ? t("v4_coverage_standard", "Standard")
-        : t("v4_coverage_heavy_duty", "Heavy Duty");
+      : setting === "standard" ? t("v4_coverage_standard", "Optimal")
+        : t("v4_coverage_heavy_duty", "Heavy duty");
   const queue = state.host.administrator && state.host.connected
     && state.resources.queue.value?.entryId === state.selection.entryId
     ? state.resources.queue.value : null;
@@ -229,8 +229,8 @@ export const queueControls = ({
             }}>
             <option value="">${emptySetting}</option>
             <option value="quick">${t("v4_coverage_quick", "Quick")}</option>
-            <option value="standard">${t("v4_coverage_standard", "Standard")}</option>
-            <option value="heavy_duty">${t("v4_coverage_heavy_duty", "Heavy Duty")}</option>
+            <option value="standard">${t("v4_coverage_standard", "Optimal")}</option>
+            <option value="heavy_duty">${t("v4_coverage_heavy_duty", "Heavy duty")}</option>
           </select>
         </label>
       </div>

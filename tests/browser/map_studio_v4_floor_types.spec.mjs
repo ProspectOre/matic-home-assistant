@@ -38,7 +38,7 @@ const snapshot = (panel) => panel.evaluate((element) => element.getWorkspaceSnap
 
 test("Layers turns on carpet and vents and reads the outlines", async ({ page }) => {
   const panel = await mountPanel(page, LAYERS);
-  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await expectFloorTypes(panel, false, "Carpet and vents Brown is carpet, blue is a vent");
 
   await floorTypesRow(panel).click();
@@ -51,7 +51,7 @@ test("Layers turns on carpet and vents and reads the outlines", async ({ page })
 
 test("Layers explains empty and failed carpet and vent reads", async ({ page }) => {
   const panel = await mountPanel(page, { page_count: 0, truncated: false, layers: { carpet: [], vent: [] } });
-  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [], vent: [] });
   await expectFloorTypes(panel, true, "Carpet and vents No carpet or vent areas are recorded for this floor.");
@@ -66,7 +66,7 @@ test("Layers explains empty and failed carpet and vent reads", async ({ page }) 
 test("the layer picks up new outlines while it stays on", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, { ...LAYERS, layers: { carpet: [], vent: [] } });
-  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await floorTypesRow(panel).click();
   await expectFloorTypes(panel, true, "Carpet and vents No carpet or vent areas are recorded for this floor.");
 
@@ -78,7 +78,7 @@ test("the layer picks up new outlines while it stays on", async ({ page }) => {
 test("a new map session drops the old frame's outlines", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, LAYERS);
-  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await floorTypesRow(panel).click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().floorTypes?.carpet.length)).toBe(2);
 
@@ -97,7 +97,7 @@ test("a new map session drops the old frame's outlines", async ({ page }) => {
 test("the row stays hidden without the endpoint", async ({ page }) => {
   const { floor_layers_url: _endpoint, ...entry } = catalogEntry();
   const panel = await mountPanel(page, null, { initialCatalogEntries: [entry] });
-  await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await expect(panel.locator("[data-layer-control=zones]")).toBeVisible();
   await expect(floorTypesRow(panel)).toHaveCount(0);
 });

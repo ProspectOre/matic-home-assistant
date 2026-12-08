@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { loadGallery } from "./map_studio_v4_gallery.mjs";
 
 for (const [scenario, multipleFloors] of [["history-comparison", false], ["history-floors", true]]) {
-  test(`the saved-map date leaves View and Layers clear at compact widths (${scenario})`, async ({ page }) => {
+  test(`the saved-map date leaves Map options clear at compact widths (${scenario})`, async ({ page }) => {
     const gallery = await loadGallery(page, { scenario, narrow: true });
     const date = gallery.locator(".map-rail > .ms-chip").filter({ hasText: "Saved map" });
     await expect(date).toBeVisible();
@@ -10,7 +10,7 @@ for (const [scenario, multipleFloors] of [["history-comparison", false], ["histo
     await expect(floor).toHaveCount(multipleFloors ? 1 : 0);
     for (const width of [320, 390, 480]) {
       await page.setViewportSize({ width, height: 844 });
-      for (const name of ["View", "Layers"]) {
+      for (const name of ["Map options"]) {
         const control = gallery.getByRole("button", { name, exact: true });
         await expect(control).toBeVisible();
         const button = await control.boundingBox();

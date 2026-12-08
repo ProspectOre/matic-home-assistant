@@ -7,14 +7,15 @@ import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-// 0.6 raises the 0.5.0 limit of 92 KiB once, for every 0.6 feature together.
+// 0.6 raises the 0.5.0 limit of 92 KiB for every 0.6 feature together.
 // Before the 0.6 features, release/0.6 used 93,611 bytes; history and trail,
-// the heading marker and Go to room add about 840 more, and zones and alerts
-// still need a share. New views load as lazy chunks; the startup graph only
+// the heading marker, Go to room and zones brought it to 98,294 of 96 KiB.
+// The named robot alert and the 0.6 design fixes take the last KiB: they
+// render on first paint. New views load as lazy chunks; the startup graph only
 // gains the controls that must render on first paint. Each space's views and
 // effects load as lazy chunks with their own limit (tests/test_frontend.py),
 // as does diagnostics.
-export const STARTUP_BUDGET_BYTES = 96 * 1024;
+export const STARTUP_BUDGET_BYTES = 97 * 1024;
 
 const COMPONENT = fileURLToPath(new URL("../custom_components/matic_robot/", import.meta.url));
 const STATIC_IMPORT = /(?:^|[;}\n])\s*(?:import|export)\s*(?:[\w$\s,{}*]*?from\s*)?"(\.[^"]+)"/gu;

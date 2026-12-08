@@ -62,7 +62,7 @@ due. Run history shows it as **Skipped**.
 
 Any queue change also means the robot's goals no longer match what the run
 sent, so the run's rooms are credited as cleaned but not with their coverage
-setting (for example, Heavy Duty).
+setting (for example, Heavy duty).
 
 ## Limits
 

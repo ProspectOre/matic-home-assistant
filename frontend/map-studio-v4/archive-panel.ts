@@ -231,7 +231,7 @@ class MaticArchivePanelV4 extends LitElement {
     const automatic = catalog?.records.filter((row) => row.retention === "automatic") ?? [];
     const rows = catalog?.records.filter((row) => this._filter === "trash" ? row.retention === "trash" : this._filter === "kept" ? row.retention === "kept" : row.retention !== "trash") ?? [];
     return html`<div class="stack" aria-busy=${String(this.busy)}>
-      <h2>${this.#t("v4_archive_title", "Maps & storage")}</h2>
+      <h2>${this.#t("v4_archive_title", "Maps and storage")}</h2>
       <p class="ms-meta">${this.#t("v4_archive_local_only", "Saved maps are local history. These controls do not change the robot’s working map, plans, areas, run records or camera photos.")}</p>
       ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
       <p role="status" aria-live="polite">${this.busy ? this.#t("v4_archive_pending", "Waiting for saved-map confirmation…") : this._notice || this.message}</p>

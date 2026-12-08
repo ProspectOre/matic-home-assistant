@@ -22,7 +22,7 @@ export const MODES: readonly CleaningMode[] = CLEANING_MODES;
 export const COVERAGES: readonly CoverageSetting[] = ["quick", "standard", "heavy_duty"];
 
 export const modeLabel = (t: Translate, mode: CleaningMode): string =>
-  mode === "vacuum" ? t("vacuum", "Vacuum") : mode === "mop" ? t("mop", "Mop") : t("vacuum_and_mop", "Vacuum + mop");
+  mode === "vacuum" ? t("vacuum", "Vacuum") : mode === "mop" ? t("mop", "Mop") : t("vacuum_and_mop", "Vacuum and mop");
 
 export const coverageLabel = (t: Translate, value: CoverageSetting): string =>
   value === "quick" ? t("quick", "Quick") : value === "standard" ? t("standard", "Optimal") : t("heavy_duty", "Heavy duty");
@@ -651,8 +651,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       </div>
       ${line(`${id}-status`, data)}
       ${kind === "mop" ? html`<small class="ms-meta" id="sched-mop-guide">${policy.mopEveryN === 1
-        ? t("v4_cadence_mop_legacy_hint", "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum + mop above.")
-        : t("v4_cadence_mop_smart_hint", "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum + mop above.")}</small>` : nothing}
+        ? t("v4_cadence_mop_legacy_hint", "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum and mop above.")
+        : t("v4_cadence_mop_smart_hint", "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum and mop above.")}</small>` : nothing}
       ${data.unverified && draft.id ? html`${resetButton(kind, "ms-btn ms-btn--secondary", `${id}-reset-reason`)}
         ${block ? reasonLine(`${id}-reset-reason`, block, "p") : nothing}` : nothing}
     </div></div>`;
@@ -759,10 +759,10 @@ export const settingLabel = (t: Translate, room: Pick<PlanRoom, "cleaningMode" |
         : t("v4_room_setting_vacuum_heavy_duty", "Vacuum · Heavy duty");
   }
   return room.coverageSetting === "quick"
-    ? t("v4_room_setting_vacuum_and_mop_quick", "Vacuum + mop · Quick")
+    ? t("v4_room_setting_vacuum_and_mop_quick", "Vacuum and mop · Quick")
     : room.coverageSetting === "standard"
-      ? t("v4_room_setting_vacuum_and_mop_standard", "Vacuum + mop · Optimal")
-      : t("v4_room_setting_vacuum_and_mop_heavy_duty", "Vacuum + mop · Heavy duty");
+      ? t("v4_room_setting_vacuum_and_mop_standard", "Vacuum and mop · Optimal")
+      : t("v4_room_setting_vacuum_and_mop_heavy_duty", "Vacuum and mop · Heavy duty");
 };
 
 type Schedule = (t: Translate, mop: string, cov: string) => string;

@@ -67,7 +67,7 @@ test("the wheel and the arrow keys turn following off too", async ({ page }) => 
 test("Fit map turns following off", async ({ page }) => {
   const { following } = await openFollowing(page);
   const canvas = page.locator("matic-map-canvas-v4");
-  await canvas.getByRole("button", { name: "View", exact: true }).click();
+  await canvas.getByRole("button", { name: "Map options", exact: true }).click();
   await canvas.getByRole("button", { name: "Fit map", exact: true }).click();
   await expect.poll(following).toBe(false);
 });

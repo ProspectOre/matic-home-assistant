@@ -31,7 +31,6 @@ async function openZoom(gallery) {
 for (const mode of ["top", "three"]) for (const narrow of [false, true]) {
   test(`numeric zoom shares the ${mode} camera and Fit${narrow ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await mount(page, "ready", narrow);
-    if (narrow) await gallery.locator(".map-key summary").click();
     await selectMapView(gallery, mode === "top" ? "2D photo" : "3D");
     const canvas = gallery.locator(".map-canvas");
     await fitMap(gallery);
@@ -148,7 +147,7 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes
 test("Map zoom closes when keyboard or pointer focus leaves its controls", async ({ page, browserName }) => {
   const gallery = await mount(page, "ready", false);
   let dialog = await openZoom(gallery);
-  const mapsAndStorage = gallery.getByRole("button", { name: /^Maps & storage/u });
+  const mapsAndStorage = gallery.getByRole("button", { name: /^Maps and storage/u });
   const display = gallery.getByRole("button", { name: "Map display", exact: true });
 
   await dialog.getByRole("button", { name: "Close", exact: true }).focus();

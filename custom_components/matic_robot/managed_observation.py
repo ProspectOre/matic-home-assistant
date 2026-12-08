@@ -976,58 +976,54 @@ async def _async_wait_for_robot_activity(
     if room is not None:
         room_list = (room,) if isinstance(room, CleaningRoom) else tuple(room)
 
-    def desired_state(state: RobotOperationalState) -> bool:
-        return state.activity in desired and (
-            room_list is None
-            or any(
-                _area_matches_room(state.current_area, candidate)
-                for candidate in room_list
+    def observed_activity() -> RobotActivity | None:
+        state = robot.observed()
+        if state is None:
+            return None
+        if state.activity is RobotActivity.ERROR or (
+            state.activity in desired
+            and (
+                room_list is None
+                or any(
+                    _area_matches_room(state.current_area, target)
+                    for target in room_list
+                )
             )
-        )
+        ):
+            return state.activity
+        return None
 
-    if (state := robot.observed()) is not None:
-        if state.activity is RobotActivity.ERROR:
+    def checked(activity: RobotActivity) -> RobotActivity:
+        if activity is RobotActivity.ERROR:
             raise validation_error(
                 "The selected Matic robot reported an error",
                 "robot_error",
             )
-        if desired_state(state):
-            return state.activity
+        return activity
+
+    if (activity := observed_activity()) is not None:
+        return checked(activity)
 
     future: asyncio.Future[RobotActivity] = asyncio.get_running_loop().create_future()
 
     @callback
     def state_changed() -> None:
-        new_state = robot.observed()
-        if new_state is None or future.done():
-            return
-        if new_state.activity is RobotActivity.ERROR:
-            future.set_exception(
-                validation_error(
-                    "The selected Matic robot reported an error",
-                    "robot_error",
-                )
-            )
-        elif desired_state(new_state):
-            future.set_result(new_state.activity)
+        if not future.done() and (activity := observed_activity()) is not None:
+            future.set_result(activity)
 
     remove_listener = robot.subscribe(state_changed)
     cancel_wait: asyncio.Task[bool] | None = None
     try:
         async with asyncio.timeout(timeout_seconds):
-            if cancel_event is None:
-                return await future
-            cancel_wait = asyncio.create_task(cancel_event.wait())
-            waiters: set[asyncio.Future[Any]] = {future, cancel_wait}
-            done, _pending = await asyncio.wait(
-                waiters, return_when=asyncio.FIRST_COMPLETED
-            )
-            if cancel_wait in done and cancel_wait.result():
-                if not future.done():
-                    future.cancel()
-                raise PlanCancelledError
-            cancel_wait.cancel()
-            return future.result()
+            if cancel_event is not None:
+                cancel_wait = asyncio.create_task(cancel_event.wait())
+                waiters: set[asyncio.Future[Any]] = {future, cancel_wait}
+                done, _ = await asyncio.wait(
+                    waiters, return_when=asyncio.FIRST_COMPLETED
+                )
+                if cancel_wait in done:
+                    raise PlanCancelledError
+            return checked(await future)
     finally:
         if cancel_wait is not None:
             cancel_wait.cancel()

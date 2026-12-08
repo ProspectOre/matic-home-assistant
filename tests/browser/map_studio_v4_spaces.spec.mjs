@@ -397,13 +397,11 @@ test("map diagnostics has one entry", async ({ page }) => {
   const gallery = await stage(page, "steps=ready", { width: 1280, height: 800 });
   const diagnostics = gallery.getByRole("button", { name: /Map details/ }).or(gallery.getByRole("menuitem", { name: /Map details/ }));
   await expect(diagnostics).toHaveCount(0);
-  for (const name of ["View", "Layers"]) {
-    const control = gallery.getByRole("button", { name, exact: true });
-    await control.click();
-    await expect(control).toHaveAttribute("aria-expanded", "true");
-    await expect(diagnostics).toHaveCount(0);
-    await page.keyboard.press("Escape");
-  }
+  const options = gallery.getByRole("button", { name: "Map options", exact: true });
+  await options.click();
+  await expect(options).toHaveAttribute("aria-expanded", "true");
+  await expect(diagnostics).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await gallery.getByRole("banner").getByRole("button", { name: "Settings Robot", exact: true }).click();
   await expect(diagnostics).toHaveCount(1);
   await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
@@ -412,15 +410,15 @@ test("map diagnostics has one entry", async ({ page }) => {
   await expect(gallery.getByRole("button", { name: "Copy summary", exact: true })).toBeVisible();
 });
 
-test("Maps & storage opens from administrator robot settings", async ({ page }) => {
+test("Maps and storage opens from administrator robot settings", async ({ page }) => {
   const panel = await mountPanel(page);
   const name = await page.evaluate(() => window.__spacesPanel.getWorkspaceSnapshot().robots[0].label);
   await panel.getByRole("banner").getByRole("button", { name: `Settings ${name}`, exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
-  const row = panel.getByRole("button", { name: /^Maps & storage/ });
+  const row = panel.getByRole("button", { name: /^Maps and storage/ });
   await expect(row).toBeVisible();
   await row.click();
-  await expect(panel.getByRole("heading", { name: "Maps & storage", exact: true })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Maps and storage", exact: true })).toBeVisible();
 });
 
 test("the Activity timeline reaches Photos after its photo-load error and saved maps", async ({ page }) => {

@@ -84,14 +84,14 @@ async function clearRoomSelection(page) {
 }
 
 async function fitCurrentMap(page) {
-  await page.getByRole("button", { name: "View", exact: true }).click();
-  await page.getByRole("group", { name: "Map view", exact: true })
+  await page.getByRole("button", { name: "Map options", exact: true }).click();
+  await page.getByRole("group", { name: "View", exact: true })
     .getByRole("button", { name: "Fit map", exact: true }).click();
 }
 
 async function mapLayers(page) {
   const panel = page.getByRole("group", { name: "Layers", exact: true });
-  if (!await panel.isVisible()) await page.getByRole("button", { name: "Layers", exact: true }).click();
+  if (!await panel.isVisible()) await page.getByRole("button", { name: "Map options", exact: true }).click();
   return panel;
 }
 
@@ -650,7 +650,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await expect(wifi).toBeVisible();
   await wifi.click();
   await expect(wifi).toHaveAttribute("aria-pressed", "true");
-  await expect(wifi).toContainText("Wi-Fi surveying is off.");
+  await expect(wifi).toContainText("Wi-Fi survey is off.");
 
   const enabled = await callWifiSurveyService(page, "turn_on");
   expect(enabled.status).toBe(200);
@@ -678,7 +678,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await updatedWifi.click();
   await updatedWifi.click();
   await expect(updatedWifi).toHaveAttribute("aria-pressed", "true");
-  await expect(updatedWifi).toContainText("Color shows surveyed cells.");
+  await expect(updatedWifi).toContainText("Color shows the signal where it has been.");
   await expect.poll(async () => (await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
 
   await step(robot, "finish_room");

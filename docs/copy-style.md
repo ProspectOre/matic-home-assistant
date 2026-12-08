@@ -18,7 +18,7 @@ Copy that reports a problem or gates an action gives, in this order: **state** (
 | Before | After | What changed |
 |---|---|---|
 | The robot's room map is unavailable. | Home Assistant doesn't have the robot's room map right now. Check that the robot is online and has a current map, then try again. | Adds who can't see it, and the next action |
-| A valid next-run preview is required before starting. | Can't run this plan until you retry its next-run preview. | A disabled reason is one sentence with its fix |
+| A valid next-run preview is required before starting. | Can't run this plan until Home Assistant checks its next run. | Says what it waits for in household words, not the mechanism |
 | The saved-plan resolution changed before starting | The plan changed after you previewed it. Preview it again, then run the plan. | Cause in plain words, actions in order |
 | Submitting clears rotation history for {plan_name}. Saved plans and their settings remain. | This clears which rooms {plan_name} has already cleaned, so the next run starts over. Your plans and their settings are kept. | Says what is lost and what is kept |
 

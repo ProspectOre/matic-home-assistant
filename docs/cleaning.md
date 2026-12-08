@@ -81,7 +81,7 @@ plan:
 - **On for a custom area** finishes that area before docking.
 
 The robot starts no further rooms; an immediate stop leaves progress unchanged.
-Changes apply to future runs. While a room finishes, **Stop now & dock** stops
+Changes apply to future runs. While a room finishes, **Stop now and dock** stops
 right away. Progress is estimated from earlier cleans, not measured floor area.
 Pause and resume keep the plan; a separate clean, Stop or Dock replaces it.
 

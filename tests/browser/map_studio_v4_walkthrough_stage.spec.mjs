@@ -89,7 +89,7 @@ test("the Wi-Fi walkthrough can hide and restore its surveyed readings", async (
   await page.keyboard.press("Enter");
   await expect(summaries).toHaveJSProperty("open", true);
   await expect(summaries.getByText("Kitchen", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Layers", exact: true }).click();
+  await page.getByRole("button", { name: "Map options", exact: true }).click();
   const wifi = page.locator("[data-layer-control=wifi]");
   await wifi.click();
   await expect(legend).toHaveCount(0);

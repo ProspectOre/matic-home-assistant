@@ -27,8 +27,8 @@ export async function loadGallery(page, { scenario = "ready", narrow = false, vi
 export const snapshot = (page) => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot(), GALLERY_TAG);
 
 export async function openMapView(gallery) {
-  const menu = gallery.getByRole("group", { name: "Map view", exact: true });
-  if (!await menu.isVisible()) await gallery.getByRole("button", { name: "View", exact: true }).click();
+  const menu = gallery.getByRole("group", { name: "View", exact: true });
+  if (!await menu.isVisible()) await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   await expect(menu).toBeVisible();
   return menu;
 }

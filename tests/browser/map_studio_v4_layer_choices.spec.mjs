@@ -32,8 +32,8 @@ const shown = (panel) => panel.evaluate((element) => {
 });
 const quick = (panel, layer) => panel.locator(`[data-layer-control=${layer}]`);
 const openLayers = async (panel) => {
-  const menu = panel.locator(".map-control-panel[aria-label='Layers']");
-  if (!(await menu.isVisible().catch(() => false))) await panel.getByRole("button", { name: "Layers", exact: true }).click();
+  const menu = panel.locator(".map-control-panel");
+  if (!(await menu.isVisible().catch(() => false))) await panel.getByRole("button", { name: "Map options", exact: true }).click();
 };
 const keyRows = (panel) => panel.locator(".map-key li").allInnerTexts();
 const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null")?.layers ?? null, PREFERENCES);
@@ -49,7 +49,7 @@ test("each layer is available in Layers and comes back after a reload", async ({
   await quick(panel, "wifi").click();
   await expect.poll(() => shown(panel)).toEqual({ trail: null, wifi: "ready", floorTypes: "ready" });
   await expect(quick(panel, "floor-types")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent", "Room names"]);
+  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent"]);
   await expect(quick(panel, "wifi")).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": { trail: false, wifi: true, floorTypes: true, zones: true, labels: true } });
 
@@ -67,7 +67,7 @@ test("the live trail is saved too, and the key names it", async ({ page }) => {
   await openLayers(panel);
   await quick(panel, "trail").click();
   await expect.poll(() => shown(panel)).toMatchObject({ trail: "live" });
-  await expect.poll(() => keyRows(panel)).toEqual(["Room names", "Robot trail, earlier to later", "Direction of travel"]);
+  await expect.poll(() => keyRows(panel)).toEqual(["Robot trail, earlier to later", "Direction of travel"]);
   await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": { trail: true, wifi: false, floorTypes: false, zones: true, labels: true } });
 
   panel = await mount(page);
@@ -78,7 +78,7 @@ test("the live trail is saved too, and the key names it", async ({ page }) => {
 
 test("the key tells a no-go zone from a robot zone of unknown purpose", async ({ page }) => {
   const panel = await mount(page, { initialAreasCatalog: AREAS });
-  await expect.poll(() => keyRows(panel)).toEqual(["No-go zone", "Zone set in the Matic app", "Room names"]);
+  await expect.poll(() => keyRows(panel)).toEqual(["No-go zone", "Zone set in the Matic app"]);
   await page.screenshot({ path: test.info().outputPath("map-key.png") });
 });
 
@@ -86,21 +86,20 @@ test("the layer toggles and key fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const panel = await mount(page, { initialAreasCatalog: AREAS });
   await openLayers(panel);
-  const sheet = panel.locator(".map-control-panel[aria-label='Layers']");
+  const sheet = panel.locator(".map-control-panel");
   const row = quick(panel, "floor-types");
   await expect(row).toBeVisible();
   expect((await row.boundingBox()).width).toBeGreaterThan((await sheet.boundingBox()).width * 0.8);
   await quick(panel, "floor-types").click();
-  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent", "No-go zone", "Zone set in the Matic app", "Room names"]);
+  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent", "No-go zone", "Zone set in the Matic app"]);
   for (const target of [panel.locator(".map-tools"), panel.locator(".map-key")]) {
     const box = await target.boundingBox();
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844).toBe(true);
   }
   await page.screenshot({ path: test.info().outputPath("layers-mobile.png") });
-  // Help lives in View with Fit.
-  await panel.getByRole("button", { name: "View", exact: true }).click();
-  await expect(panel.getByRole("button", { name: "Layers", exact: true })).toHaveAttribute("aria-expanded", "false");
-  const view = panel.locator(".map-control-panel[aria-label='Map view']");
+  // Help lives in View with Fit, in the same Map options panel.
+  await expect(panel.getByRole("button", { name: "Map options", exact: true })).toHaveAttribute("aria-expanded", "true");
+  const view = panel.getByRole("group", { name: "View", exact: true });
   const helpAction = view.getByRole("button", { name: "Map controls", exact: true });
   await expect(helpAction).toBeVisible();
   expect((await helpAction.boundingBox()).width).toBeGreaterThan((await view.boundingBox()).width * 0.8);

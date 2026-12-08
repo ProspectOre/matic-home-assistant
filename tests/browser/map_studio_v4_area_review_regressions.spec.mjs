@@ -23,8 +23,8 @@ test("area review keeps gesture help reachable without view or layer controls", 
   const gallery = await loadGallery(page, "area-review-saved");
   const canvas = gallery.locator(CANVAS_TAG);
   const launcher = canvas.getByRole("button", { name: "Map controls", exact: true });
-  await expect(canvas.getByRole("button", { name: "View", exact: true })).toHaveCount(0);
-  await expect(canvas.getByRole("button", { name: "Layers", exact: true })).toHaveCount(0);
+  await expect(canvas.getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
+  await expect(canvas.getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
   await launcher.click();
   const dialog = canvas.getByRole("dialog", { name: "How to move the map" });
   await expect(dialog).toBeVisible();
