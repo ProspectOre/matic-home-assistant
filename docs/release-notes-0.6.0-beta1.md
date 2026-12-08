@@ -221,7 +221,8 @@ and the first use of each logs a warning. Matic 0.7 removes them.
 - **Back up first.** Make a Home Assistant backup before installing. To go back
   to 0.5, restore that backup. 0.5 can't read the saved maps 0.6 writes, and it
   hides custom areas 0.6 converted, so plans that use them won't run there
-  until the areas are redrawn.
+  until the areas are redrawn. Without the backup, 0.5 shows an empty live map
+  until the robot sends it again.
 - **Run plan returns sooner.** Run plan (`run_selected_plan`) and Clean room
   sequence (`clean_room_sequence`) now return once the robot has the run's
   first command, with its `run_id`, instead of when the run ends. An automation

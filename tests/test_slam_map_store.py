@@ -23,7 +23,7 @@ from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 async def test_slam_map_store_round_trips_replaces_and_removes(hass) -> None:
     store = SlamMapStore(hass, "synthetic-entry")
-    assert store._store._atomic_writes
+    assert store._pages._index._atomic_writes
     await store.async_load()
     entry = synthetic_slam_entry()
 
@@ -109,7 +109,7 @@ async def test_slam_map_store_revalidates_a_persisted_map_before_live_use(hass) 
 
 async def test_slam_map_store_ignores_corrupt_private_cache(hass) -> None:
     store = SlamMapStore(hass, "corrupt-entry")
-    await store._store.async_save(
+    await store._pages._legacy.async_save(
         {
             "tiles": [
                 {"key": "not base64!", "value": "also invalid"},
@@ -125,7 +125,9 @@ async def test_slam_map_store_ignores_corrupt_private_cache(hass) -> None:
     assert store.health.state == "degraded"
     assert store.health.invalid_tiles == 2
 
-    await store._store.async_save({"tiles": "invalid", "structure_tiles": [None]})
+    await store._pages._legacy.async_save(
+        {"tiles": "invalid", "structure_tiles": [None]}
+    )
     await store.async_load()
     assert store.health.invalid_tiles == 2
 
@@ -134,7 +136,7 @@ async def test_slam_map_store_resets_missions_and_enforces_load_bound(hass) -> N
     store = SlamMapStore(hass, "mission-entry")
     first = synthetic_slam_entry(mission=b"first")
     second = synthetic_slam_entry(mission=b"second", page_x=7)
-    await store._store.async_save(
+    await store._pages._legacy.async_save(
         {
             "tiles": [
                 {
@@ -215,7 +217,7 @@ async def test_slam_map_store_validates_integrated_cache_on_load(hass) -> None:
     store = SlamMapStore(hass, "structure-load-entry")
     photo = synthetic_slam_entry(mission=b"first")
     structure = synthetic_structure_entry(mission=b"second")
-    await store._store.async_save(
+    await store._pages._legacy.async_save(
         {
             "tiles": [
                 {
@@ -398,7 +400,7 @@ async def test_slam_map_store_shutdown_resolves_delayed_private_write(hass) -> N
 
     revision = store.revision
     await store.async_shutdown()
-    assert store._store._delay_handle is None
+    assert store._pages._pending is None
     await store.async_shutdown()
     store._schedule_save()
     await store.async_add(synthetic_slam_entry(page_x=10))
@@ -419,7 +421,9 @@ async def test_slam_map_store_load_is_off_loop_and_bounds_input_items(hass) -> N
         "key": base64.b64encode(entry.key).decode(),
         "value": base64.b64encode(entry.value).decode(),
     }
-    await store._store.async_save({"tiles": [item] * 5, "structure_tiles": [item] * 5})
+    await store._pages._legacy.async_save(
+        {"tiles": [item] * 5, "structure_tiles": [item] * 5}
+    )
     original_executor = hass.async_add_executor_job
     original_photo_decoder = snapshot_codec.decode_slam_tile
     original_structure_decoder = snapshot_codec.decode_slam_structure_tile

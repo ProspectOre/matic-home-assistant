@@ -30,10 +30,15 @@ EXCLUDED_PARTS = {
 }
 BINARY_SUFFIXES = {
     ".7z",
+    ".aab",
+    ".apk",
+    ".apks",
     ".bin",
     ".db",
+    ".dex",
     ".har",
     ".heic",
+    ".jar",
     ".jpeg",
     ".jpg",
     ".mobilebackup",
@@ -45,6 +50,7 @@ BINARY_SUFFIXES = {
     ".sqlite",
     ".sqlite3",
     ".webp",
+    ".xapk",
     ".zip",
     ".zst",
 }

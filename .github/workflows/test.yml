@@ -226,9 +226,41 @@ jobs:
           name: browser-traces-${{ matrix.shard }}
           path: test-results/
 
+  # Commit messages and the PR title, so it reruns in full on every event,
+  # edits included: an edit run must not inherit a failure from an old title.
+  agent-text:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check agent-facing text
+        run: python3 .github/scripts/agent-text-check.py .
+      - name: Test the agent-text checker
+        run: python3 -B -m unittest discover -s .github/scripts -p test_agent_text_check.py
+
+  # Home Assistant's two repository validators. They are quick and run on
+  # every event, so an edit run never reports them skipped.
+  hacs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: HACS validation
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with:
+          category: integration
+
+  hassfest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
+
   ci:
     name: ci
-    needs: [build, test, live, browser]
+    needs: [build, test, live, browser, agent-text, hacs, hassfest]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event.action == 'edited' && !github.event.changes.base && 60 || 5 }}
@@ -237,22 +269,30 @@ jobs:
       checks: read
       contents: read
     steps:
-      # An edit run skips the browser shards, so this check reports its own
-      # last code run, which required every lane.
+      # An edit run skips the build and the browser shards, so it replays
+      # their last code runs. Replays pass over skipped runs, so the build
+      # goes first: a newer build failure skipped every lane after it, and
+      # those lanes would otherwise replay an older success. test and live
+      # replay their own; agent-text and the validators run fresh, so a title
+      # edit is judged on its own.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ fromJSON(env.RECHECK) }}
       - if: ${{ fromJSON(env.RECHECK) }}
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: .github/scripts/last-code-run.sh ci
-      - name: Require every lane to succeed
-        if: ${{ !fromJSON(env.RECHECK) }}
-        env:
-          BUILD: ${{ needs.build.result }}
-          TEST: ${{ needs.test.result }}
-          LIVE: ${{ needs.live.result }}
-          BROWSER: ${{ needs.browser.result }}
         run: |
-          echo "build: $BUILD, test: $TEST, live: $LIVE, browser: $BROWSER"
-          [ "$BUILD" = success ] && [ "$TEST" = success ] && [ "$LIVE" = success ] && [ "$BROWSER" = success ]
+          .github/scripts/last-code-run.sh build
+          for shard in 1 2 3 4 5 6 7 8; do
+            .github/scripts/last-code-run.sh "browser ($shard)"
+          done
+      - name: Require every lane to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          SKIPPED: ${{ fromJSON(env.RECHECK) && 'build browser' || '' }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e --arg skipped "$SKIPPED" '
+            ($skipped | split(" ")) as $replayed
+            | to_entries | all(.[]; (.key | IN($replayed[])) or .value.result == "success")
+          ' > /dev/null

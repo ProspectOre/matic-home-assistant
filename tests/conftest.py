@@ -52,6 +52,9 @@ def _enable_custom_integrations(request: pytest.FixtureRequest) -> None:
     if "hass" in request.fixturenames:
         request.getfixturevalue("enable_custom_integrations")
         hass = request.getfixturevalue("hass")
+        # Files the integration writes beside its stores, such as the map's
+        # page log, stay in this test's own directory.
+        hass.config.config_dir = str(request.getfixturevalue("tmp_path"))
         mock_integration(hass, MockModule("bluetooth_adapters"))
         mock_integration(hass, MockModule("zeroconf"))
 
