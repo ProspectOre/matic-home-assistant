@@ -191,13 +191,16 @@ class RunQueueEditor:
         event = AreaSkipped(skip.leg_index)
         _, write = transition(progress.run, event)
         save = asyncio.ensure_future(self._async_save(queue, None, area, write.fields))
-        try:
-            await async_settled(save)
-        finally:
-            if saved(save):
+
+        def committed(done: asyncio.Future[None]) -> None:
+            # Runs once the save ends, even if the caller was cancelled.
+            if saved(done):
                 progress.apply(event)
                 skip.requested.set()
                 self._announce(None, area)
+
+        save.add_done_callback(committed)
+        await async_settled(save)
 
     async def _async_edit_waiting(
         self,
