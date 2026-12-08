@@ -17,6 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .area_skip import async_skipped_area_ended
 from .client import (
     CleaningSessionRecord,
     MaticError,
@@ -398,7 +399,8 @@ async def _async_recovered_history(
     hashes = checkpoint.history_baseline
     if not isinstance(hashes, list):
         return (None, session_hash) if hashes is None and session_hash else None
-    records = await robot.session_history(session_hash=session_hash)
+    # Not by session: that read waits for the record of a mission still running.
+    records = await robot.session_history()
     baseline = frozenset(
         record.key
         for record in records
@@ -562,7 +564,9 @@ async def _async_resume(recovery: _Recovery, identity: bytes) -> str:
     if not (
         await recovery.async_ended_identity_is_current(identity)
         if phase is RunPhase.VERIFYING
-        else same_mission or (phase is RunPhase.HANDOFF and ended)
+        else same_mission
+        or (ended and phase is RunPhase.HANDOFF)
+        or await async_skipped_area_ended(identity, recovery.runtime.client, recovery)
     ):
         return "restart_native_mission_changed_or_ended"
     rejoined = _Rejoined(

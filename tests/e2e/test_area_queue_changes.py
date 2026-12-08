@@ -121,7 +121,7 @@ async def test_change_waiting_areas_of_a_plan_run(
     await _wait_for_leg(plan, robot, 2)
     assert robot.session is not None and robot.session.current_visit is not None
     assert robot.session.current_visit.custom_area
-    assert await _refused(plan, "skip_room", "Mat") == "queue_area_running"
+    assert await _refused(plan, "clean_room_next", "Mat") == "queue_area_running"
 
     await _finish_leg(plan, robot, events, 2)
     await _wait_for_leg(plan, robot, 3)

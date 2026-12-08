@@ -78,5 +78,5 @@ its part; the robot's own report for a drawn area carries no name and isn't
 used. Areas never change room schedules. The `area_started`, `area_finished`,
 `area_skipped` and `area_failed` [events](automation.md#events-and-observability)
 report each. During a run, a waiting area can be skipped or moved and a cleaned
-one added again; the area being cleaned can't be changed
+one added again; skipping the area being cleaned stops it and the run goes on
 ([changing a running clean](queue-changes.md)).

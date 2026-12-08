@@ -46,6 +46,13 @@ def _ids(record: Mapping[str, Any], key: str) -> frozenset[str]:
     return frozenset(_texts(record, key) or ())
 
 
+def _indices(value: Any) -> frozenset[int]:
+    """Return the leg indices a stored list holds, ignoring anything else."""
+    if not isinstance(value, list):
+        return frozenset()
+    return frozenset(item for item in value if isinstance(item, int))
+
+
 def _stop_policy(record: Mapping[str, Any]) -> ManagedStopPolicy | None:
     """Return the stop policy a run froze into this record, if it did."""
     if "smart_stop_entries" in record:
@@ -172,6 +179,8 @@ class RecoveryCheckpoint:
     # Rooms a queue change took out of the legs; each is settled as skipped.
     dropped_room_ids: frozenset[str]
     finished_area_legs: frozenset[int]
+    # Area legs the owner skipped while the robot cleaned them.
+    skipped_area_legs: frozenset[int]
     # None until the run starts a room, then the rooms it started, in order.
     started_room_ids: tuple[str, ...] | None
     dispatched_at: str | None
@@ -223,9 +232,8 @@ class RecoveryCheckpoint:
             settled_room_ids=_ids(record, "settled_room_ids"),
             room_leg_breaks=_ids(record, "room_leg_breaks"),
             dropped_room_ids=_ids(record, "dropped_room_ids"),
-            finished_area_legs=frozenset(item for item in legs if isinstance(item, int))
-            if isinstance(legs, list)
-            else frozenset(),
+            finished_area_legs=_indices(legs),
+            skipped_area_legs=_indices(record.get("skipped_area_legs")),
             started_room_ids=_texts(record, "started_room_ids"),
             dispatched_at=_text(record, "dispatched_at"),
             completion_deadline=_text(record, "completion_deadline"),

@@ -378,8 +378,14 @@ _QUEUE_ERRORS: dict[str, Callable[[dict[str, str]], ServiceValidationError]] = {
         room,
     ),
     "area_running": lambda room: validation_error(
-        "The area is being cleaned; stop the clean to end it",
-        "queue_area_running",
+        "The area is being cleaned", "queue_area_running", room
+    ),
+    "area_starting": lambda room: validation_error(
+        "The area is starting", "queue_area_starting", room
+    ),
+    "last_area": lambda room: validation_error(
+        "The area is the only one left; stop the clean instead",
+        "queue_last_area",
         room,
     ),
 }
