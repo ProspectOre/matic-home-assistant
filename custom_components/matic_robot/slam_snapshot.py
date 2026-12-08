@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import NamedTuple, NotRequired, TypedDict
 
@@ -22,6 +22,7 @@ from .client import (
     decode_slam_tile,
 )
 from .slam_decoded_map import PageDigests, page_digest
+from .slam_page_log import PageRef
 
 # Bounds applied before snapshots recorded their provenance.
 LEGACY_BOUNDS = (1024, 16 * 1024 * 1024)
@@ -82,17 +83,31 @@ class StoredBaseline(TypedDict):
     structure_tiles: list[str]
 
 
-class StoredSnapshot(TypedDict):
-    """Version-one private storage shape."""
+class StoredMetadata(TypedDict):
+    """Provenance a snapshot and a page index both carry."""
 
     mission_token: str | None
     truncated: bool
     dropped_photo_tiles: int
     dropped_structure_tiles: int
     bounds: StoredBounds
+    legacy_retained: NotRequired[StoredBaseline]
+
+
+class StoredSnapshot(StoredMetadata):
+    """Version-one private storage shape: every page as base64 in JSON."""
+
     tiles: list[StoredEntry]
     structure_tiles: list[StoredEntry]
-    legacy_retained: NotRequired[StoredBaseline]
+
+
+class StoredPageIndex(StoredMetadata):
+    """Where each page of the binary log is, and the log's committed bytes."""
+
+    generation: int
+    length: int
+    tiles: list[tuple[int, int]]
+    structure_tiles: list[tuple[int, int]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,16 +140,12 @@ class LoadedSnapshot:
         )
 
 
-def encode_snapshot(
-    photo_entries: tuple[HermesCollectionEntry, ...],
-    structure_entries: tuple[HermesCollectionEntry, ...],
-    health: SnapshotMetadata,
-) -> StoredSnapshot:
-    """Encode an immutable private snapshot for Home Assistant storage."""
+def encode_metadata(health: SnapshotMetadata) -> StoredMetadata:
+    """Encode the provenance a snapshot and a page index both carry."""
     mission_token, truncated, dropped_photo, dropped_structure, bounds, baseline = (
         health
     )
-    snapshot: StoredSnapshot = {
+    metadata: StoredMetadata = {
         "mission_token": mission_token,
         "truncated": truncated,
         "dropped_photo_tiles": dropped_photo,
@@ -143,24 +154,14 @@ def encode_snapshot(
         # recover the latch from a complete live replay; the same bounds
         # cannot, because the evicted pages would be evicted again.
         "bounds": {"tiles": bounds[0], "bytes": bounds[1]},
-        "tiles": [encode_entry(item) for item in photo_entries],
-        "structure_tiles": [encode_entry(item) for item in structure_entries],
     }
     if baseline is not None:
         # Content-free page coordinates only; retained while recovery is armed.
-        snapshot["legacy_retained"] = {
+        metadata["legacy_retained"] = {
             "tiles": sorted(baseline[0]),
             "structure_tiles": sorted(baseline[1]),
         }
-    return snapshot
-
-
-def encode_entry(item: HermesCollectionEntry) -> StoredEntry:
-    """Encode one validated raw entry without changing its bytes."""
-    return {
-        "key": base64.b64encode(item.key).decode("ascii"),
-        "value": base64.b64encode(item.value).decode("ascii"),
-    }
+    return metadata
 
 
 def _decode_stored_entry(
@@ -188,147 +189,249 @@ def _decode_stored_entry(
     )
 
 
+def _stored_item(item: object, maximum: int) -> HermesCollectionEntry | None:
+    """Return one version-one entry, or ``None`` when it is malformed."""
+    if not isinstance(item, Mapping):
+        return None
+    try:
+        return _decode_stored_entry(item, maximum)
+    except KeyError, TypeError, ValueError:
+        return None
+
+
 def decode_snapshot(stored: object, limits: SnapshotLimits) -> LoadedSnapshot:
-    """Decode and bound one private cache snapshot away from the event loop."""
+    """Decode and bound one version-one snapshot away from the event loop."""
     if not isinstance(stored, Mapping):
         return LoadedSnapshot(
             None, None, {}, {}, False, 0, 0, 1, True, limits.bounds, raw_bytes=0
         )
-    stored_mission = _stored_mission_token(stored.get("mission_token"))
-    mission_token = stored_mission
-    truncated = stored.get("truncated") is True
-    dropped_photo = _bounded_count(
-        stored.get("dropped_photo_tiles", 0), limits.max_health_counter
-    )
-    dropped_structure = _bounded_count(
-        stored.get("dropped_structure_tiles", 0), limits.max_health_counter
-    )
-    invalid = 0
-    # Snapshots written before provenance was recorded come from the smaller
-    # pre-0.5 limits. A malformed record is not evidence of smaller bounds.
-    stored_bounds = (
-        _stored_bounds(stored["bounds"]) if "bounds" in stored else LEGACY_BOUNDS
-    )
-    bounds = limits.bounds if stored_bounds is None else stored_bounds
-    baseline = (
-        _stored_baseline(stored["legacy_retained"], limits.max_tiles)
-        if "legacy_retained" in stored
-        else None
-    )
-    dirty = (
-        (stored.get("mission_token") is not None and stored_mission is None)
-        or ("truncated" in stored and not isinstance(stored["truncated"], bool))
-        or stored_bounds is None
-        or ("legacy_retained" in stored and baseline is None)
-        or dropped_photo != stored.get("dropped_photo_tiles", 0)
-        or dropped_structure != stored.get("dropped_structure_tiles", 0)
-    )
-    entries: dict[str, HermesCollectionEntry] = {}
-    structure_entries: dict[str, HermesCollectionEntry] = {}
-    digests = PageDigests()
-    mission_ids: set[int] = set()
-    raw_bytes = 0
-
+    admission = _Admission.start(stored, limits)
     for structural, name in ((False, "tiles"), (True, "structure_tiles")):
         items = stored.get(name, ())
         if not isinstance(items, Sequence) or isinstance(items, str | bytes):
-            invalid = limits.increment(invalid)
-            dirty = True
+            admission.reject()
             continue
-        item_limit = min(len(items), limits.max_load_items_per_layer)
-        if len(items) > item_limit:
-            overflow = len(items) - item_limit
-            truncated = True
-            bounds = limits.bounds
-            if structural:
-                dropped_structure = limits.increment(dropped_structure, overflow)
-            else:
-                dropped_photo = limits.increment(dropped_photo, overflow)
-            dirty = True
-        for index in range(item_limit):
-            item = items[index]
-            if not isinstance(item, Mapping):
-                invalid = limits.increment(invalid)
-                dirty = True
-                continue
-            try:
-                entry = _decode_stored_entry(item, limits.max_tile_entry_bytes)
-                tile = (
-                    decode_slam_structure_tile(entry)
-                    if structural
-                    else decode_slam_tile(entry)
-                )
-            except DecodeError, KeyError, TypeError, ValueError:
-                invalid = limits.increment(invalid)
-                dirty = True
-                continue
-            if mission_token not in (None, tile.mission_token):
-                if structural and entries:
-                    # A delayed structural page from an older/newer mission
-                    # must never erase a usable photographic scene during
-                    # legacy-cache repair. Keep the photo mission and discard
-                    # only the mismatched supporting page; a later matching
-                    # page can still complete the pair.
-                    dirty = True
-                    continue
-                entries.clear()
-                structure_entries.clear()
-                digests = PageDigests()
-                raw_bytes = 0
-                mission_ids.clear()
-                truncated = False
-                bounds = limits.bounds
-                baseline = None
-                dropped_photo = 0
-                dropped_structure = 0
-                invalid = 0
-                dirty = True
-            if tile.mission_id is not None:
-                mission_ids.add(tile.mission_id)
-            mission_token = tile.mission_token
-            target = structure_entries if structural else entries
-            key = tile_key(tile)
-            previous = target.get(key)
-            dirty |= previous is not None
-            raw_bytes += entry_bytes(entry) - entry_bytes(previous)
-            target[key] = entry
-            digests.layer(structural)[key] = page_digest(tile)
-            eviction = enforce_collection_bounds(
-                entries,
-                structure_entries,
-                digests,
-                raw_bytes=raw_bytes,
-                max_tiles=limits.max_tiles,
-                max_bytes=limits.max_bytes,
-            )
-            if eviction is not None:
-                evicted_photo, evicted_structure, raw_bytes = eviction
-                # Evicted under the current bounds: not recoverable by replay.
-                truncated = True
-                bounds = limits.bounds
-                dropped_photo = limits.increment(dropped_photo, evicted_photo)
-                dropped_structure = limits.increment(
-                    dropped_structure, evicted_structure
-                )
-                dirty = True
+        admission.admit_layer(
+            structural,
+            len(items),
+            (
+                _stored_item(item, limits.max_tile_entry_bytes)
+                for item in items[: limits.max_load_items_per_layer]
+            ),
+        )
+    return admission.loaded()
 
-    if stored_mission is None and mission_token is not None:
-        dirty = True
-    return LoadedSnapshot(
-        mission_token,
-        next(iter(mission_ids), None) if len(mission_ids) == 1 else None,
-        entries,
-        structure_entries,
-        truncated,
-        dropped_photo,
-        dropped_structure,
-        invalid,
-        dirty,
-        bounds,
-        raw_bytes=raw_bytes,
-        baseline=baseline,
-        digests=digests,
-    )
+
+def decode_page_index(
+    index: Mapping[str, object],
+    read: Callable[[bool, Sequence[PageRef]], Iterator[HermesCollectionEntry | None]],
+    limits: SnapshotLimits,
+) -> LoadedSnapshot:
+    """Decode and bound a page index, reading each page through ``read``."""
+    admission = _Admission.start(index, limits)
+    for structural, name in ((False, "tiles"), (True, "structure_tiles")):
+        refs = _stored_refs(index.get(name, ()))
+        if refs is None:
+            admission.reject()
+            continue
+        admitted = refs[: limits.max_load_items_per_layer]
+        admission.admit_layer(structural, len(refs), read(structural, admitted))
+    return admission.loaded()
+
+
+def _stored_refs(value: object) -> list[PageRef] | None:
+    """Return the page references of one layer, or ``None`` when malformed."""
+    if not isinstance(value, Sequence) or isinstance(value, str | bytes):
+        return None
+    refs: list[PageRef] = []
+    for item in value:
+        if (
+            not isinstance(item, Sequence)
+            or isinstance(item, str | bytes)
+            or len(item) != 2
+            or not all(
+                isinstance(part, int) and not isinstance(part, bool) and part >= 0
+                for part in item
+            )
+        ):
+            return None
+        refs.append(PageRef(item[0], item[1]))
+    return refs
+
+
+@dataclass(slots=True)
+class _Admission:
+    """Admit stored pages into bounded collections, tracking provenance."""
+
+    limits: SnapshotLimits
+    stored_mission: str | None
+    mission_token: str | None
+    truncated: bool
+    dropped_photo: int
+    dropped_structure: int
+    bounds: tuple[int, int]
+    baseline: RecoveryBaseline | None
+    dirty: bool
+    invalid: int = 0
+    raw_bytes: int = 0
+    entries: dict[str, HermesCollectionEntry] = field(default_factory=dict)
+    structure_entries: dict[str, HermesCollectionEntry] = field(default_factory=dict)
+    digests: PageDigests = field(default_factory=PageDigests)
+    mission_ids: set[int] = field(default_factory=set)
+
+    @classmethod
+    def start(cls, stored: Mapping[str, object], limits: SnapshotLimits) -> _Admission:
+        """Read the stored provenance before any page."""
+        stored_mission = _stored_mission_token(stored.get("mission_token"))
+        dropped_photo = _bounded_count(
+            stored.get("dropped_photo_tiles", 0), limits.max_health_counter
+        )
+        dropped_structure = _bounded_count(
+            stored.get("dropped_structure_tiles", 0), limits.max_health_counter
+        )
+        # Snapshots written before provenance was recorded come from the
+        # smaller pre-0.5 limits. A malformed record is not evidence of
+        # smaller bounds.
+        stored_bounds = (
+            _stored_bounds(stored["bounds"]) if "bounds" in stored else LEGACY_BOUNDS
+        )
+        baseline = (
+            _stored_baseline(stored["legacy_retained"], limits.max_tiles)
+            if "legacy_retained" in stored
+            else None
+        )
+        return cls(
+            limits,
+            stored_mission,
+            stored_mission,
+            stored.get("truncated") is True,
+            dropped_photo,
+            dropped_structure,
+            limits.bounds if stored_bounds is None else stored_bounds,
+            baseline,
+            dirty=(
+                (stored.get("mission_token") is not None and stored_mission is None)
+                or ("truncated" in stored and not isinstance(stored["truncated"], bool))
+                or stored_bounds is None
+                or ("legacy_retained" in stored and baseline is None)
+                or dropped_photo != stored.get("dropped_photo_tiles", 0)
+                or dropped_structure != stored.get("dropped_structure_tiles", 0)
+            ),
+        )
+
+    def reject(self) -> None:
+        """Count a malformed layer or page."""
+        self.invalid = self.limits.increment(self.invalid)
+        self.dirty = True
+
+    def admit_layer(
+        self,
+        structural: bool,
+        count: int,
+        items: Iterator[HermesCollectionEntry | None],
+    ) -> None:
+        """Admit a layer's pages, ``items`` already cut to the load limit."""
+        limits = self.limits
+        item_limit = min(count, limits.max_load_items_per_layer)
+        if count > item_limit:
+            overflow = count - item_limit
+            self.truncated = True
+            self.bounds = limits.bounds
+            if structural:
+                self.dropped_structure = limits.increment(
+                    self.dropped_structure, overflow
+                )
+            else:
+                self.dropped_photo = limits.increment(self.dropped_photo, overflow)
+            self.dirty = True
+        for entry in items:
+            self._admit(structural, entry)
+
+    def _admit(self, structural: bool, entry: HermesCollectionEntry | None) -> None:
+        if entry is None:
+            self.reject()
+            return
+        try:
+            tile = (
+                decode_slam_structure_tile(entry)
+                if structural
+                else decode_slam_tile(entry)
+            )
+        except DecodeError, KeyError, TypeError, ValueError:
+            self.reject()
+            return
+        if self.mission_token not in (None, tile.mission_token):
+            if structural and self.entries:
+                # A delayed structural page from an older/newer mission must
+                # never erase a usable photographic scene during legacy-cache
+                # repair. Keep the photo mission and discard only the
+                # mismatched supporting page; a later matching page can still
+                # complete the pair.
+                self.dirty = True
+                return
+            self.entries.clear()
+            self.structure_entries.clear()
+            self.digests = PageDigests()
+            self.raw_bytes = 0
+            self.mission_ids.clear()
+            self.truncated = False
+            self.bounds = self.limits.bounds
+            self.baseline = None
+            self.dropped_photo = 0
+            self.dropped_structure = 0
+            self.invalid = 0
+            self.dirty = True
+        if tile.mission_id is not None:
+            self.mission_ids.add(tile.mission_id)
+        self.mission_token = tile.mission_token
+        target = self.structure_entries if structural else self.entries
+        key = tile_key(tile)
+        previous = target.get(key)
+        self.dirty |= previous is not None
+        self.raw_bytes += entry_bytes(entry) - entry_bytes(previous)
+        target[key] = entry
+        self.digests.layer(structural)[key] = page_digest(tile)
+        eviction = enforce_collection_bounds(
+            self.entries,
+            self.structure_entries,
+            self.digests,
+            raw_bytes=self.raw_bytes,
+            max_tiles=self.limits.max_tiles,
+            max_bytes=self.limits.max_bytes,
+        )
+        if eviction is not None:
+            evicted_photo, evicted_structure, self.raw_bytes = eviction
+            # Evicted under the current bounds: not recoverable by replay.
+            self.truncated = True
+            self.bounds = self.limits.bounds
+            self.dropped_photo = self.limits.increment(
+                self.dropped_photo, evicted_photo
+            )
+            self.dropped_structure = self.limits.increment(
+                self.dropped_structure, evicted_structure
+            )
+            self.dirty = True
+
+    def loaded(self) -> LoadedSnapshot:
+        """Return the admitted pages and their provenance."""
+        if self.stored_mission is None and self.mission_token is not None:
+            self.dirty = True
+        mission_ids = self.mission_ids
+        return LoadedSnapshot(
+            self.mission_token,
+            next(iter(mission_ids), None) if len(mission_ids) == 1 else None,
+            self.entries,
+            self.structure_entries,
+            self.truncated,
+            self.dropped_photo,
+            self.dropped_structure,
+            self.invalid,
+            self.dirty,
+            self.bounds,
+            raw_bytes=self.raw_bytes,
+            baseline=self.baseline,
+            digests=self.digests,
+        )
 
 
 def _stored_baseline(value: object, max_tiles: int) -> RecoveryBaseline | None:

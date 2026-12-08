@@ -128,7 +128,10 @@ owns map interaction. Workflow, history and drawing assets load on demand.
 The [map store](../custom_components/matic_robot/slam_map_store.py) owns live
 admission and recovery. It validates pages in the executor, and the scene, history
 and camera share [one decode per revision](../custom_components/matic_robot/slam_decoded_map.py). The [snapshot codec](../custom_components/matic_robot/slam_snapshot.py)
-validates persisted maps without proving a live session. The client decodes
+validates persisted maps without proving a live session. The [page store](../custom_components/matic_robot/slam_page_store.py)
+saves them as a [binary page log](../custom_components/matic_robot/slam_page_log.py), appending only changed pages and
+committing each save by writing its JSON index; it rewrites the log once dead
+records outweigh live ones. The client decodes
 [SLAM tiles](../custom_components/matic_robot/client/slam_tiles.py); the integration encodes
 [scenes](../custom_components/matic_robot/scene_encoding.py), outlines [floor types](../custom_components/matic_robot/floor_types.py) and traces
 [geometry](../custom_components/matic_robot/slam_geometry.py). HTTP views
