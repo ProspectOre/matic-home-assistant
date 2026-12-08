@@ -67,6 +67,37 @@ for (const narrow of [false, true]) {
   });
 }
 
+test("Pause and Stop wrap together, so Stop never sits alone under the status @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, "cleaning", true);
+  // The phone sheet at the full viewport width, as on a phone.
+  await gallery.evaluate((element) => Object.assign(element.shadowRoot.querySelector(".stage").style, { blockSize: "100vh", minBlockSize: "0", maxInlineSize: "none" }));
+  await expect(gallery.locator(".mobile-sheet")).toBeVisible();
+  const sweep = async (pair) => {
+    await expect(nowBar(gallery).getByRole("button")).toHaveText(pair);
+    // Phone widths, since where the row breaks depends on the width left beside the status.
+    for (let width = 320; width <= 480; width += 8) {
+      await page.setViewportSize({ width, height: 844 });
+      const { bar, inner, a, b } = await nowBar(gallery).evaluate((element) => {
+        const [first, second] = [...element.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
+        const style = getComputedStyle(element);
+        return { bar: element.getBoundingClientRect().toJSON(), a: first.toJSON(), b: second.toJSON(),
+          inner: element.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd) };
+      });
+      const where = `${pair[0]} + ${pair[1]} at ${width}px`;
+      // Both stay whole inside the bar.
+      for (const box of [a, b]) expect(box.x >= bar.x && box.x + box.width <= bar.x + bar.width + 0.5, where).toBe(true);
+      // Together on one row when they fit there; stacked only when the pair alone is wider than the bar.
+      if (a.width + b.width + 8 <= inner) expect(a.y, where).toBe(b.y);
+    }
+  };
+  await sweep(["Pause", "Stop"]);
+  // Smart Stop's longer label beside Pause.
+  await patchState(gallery, { currentArea: "Kitchen", lastRun: { runId: "run-123", outcome: "running", roomCount: 3, completedRoomCount: 0,
+    smartStopEnabled: true, target: { kind: "room", id: "room-kitchen", name: "Kitchen" } } });
+  await sweep(["Pause", "Finish after this room"]);
+});
+
 test("Choose rooms keeps its own action while cleaning", async ({ page }) => {
   const gallery = await loadGallery(page, "rooms-ready", false);
   const selection = await gallery.evaluate((element) => element.getWorkspaceSnapshot().selection);
