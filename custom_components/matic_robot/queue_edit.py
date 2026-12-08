@@ -135,17 +135,21 @@ class RunQueueEditor:
                 if action is QueueAction.SKIP and target.kind == "area"
                 else None
             )
-            skipped_room: CleaningRoom | None = None
-            skipped_area: AreaLeg | None
             if skip is not None:
-                skipped_area = await self._async_skip_running(skip)
+                await self._async_skip_running(skip)
             else:
-                skipped_room, skipped_area = await self._async_edit_waiting(
+                await self._async_edit_waiting(
                     action,
                     target,
                     cleaning_mode.value if cleaning_mode else None,
                     coverage_setting.value if coverage_setting else None,
                 )
+
+    def _announce(
+        self, skipped_room: CleaningRoom | None, skipped_area: AreaLeg | None
+    ) -> None:
+        """Fire the skip events of a saved change."""
+        run = self.run
         if skipped_room is not None:
             fire_room_event(
                 run.hass,
@@ -174,7 +178,7 @@ class RunQueueEditor:
                 context=run.call.context,
             )
 
-    async def _async_skip_running(self, skip: RunningAreaSkip) -> AreaLeg:
+    async def _async_skip_running(self, skip: RunningAreaSkip) -> None:
         """Save the skip of the area being cleaned, then let its leg stop it.
 
         Nothing changes in memory unless the save succeeds, so the area is
@@ -186,10 +190,17 @@ class RunQueueEditor:
         assert isinstance(area, AreaLeg)
         event = AreaSkipped(skip.leg_index)
         _, write = transition(progress.run, event)
-        await self._async_save(queue, None, area, write.fields)
-        progress.apply(event)
-        skip.requested.set()
-        return area
+        save = asyncio.ensure_future(self._async_save(queue, None, area, write.fields))
+
+        def committed(done: asyncio.Future[None]) -> None:
+            # Runs once the save ends, even if the caller was cancelled.
+            if saved(done):
+                progress.apply(event)
+                skip.requested.set()
+                self._announce(None, area)
+
+        save.add_done_callback(committed)
+        await async_settled(save)
 
     async def _async_edit_waiting(
         self,
@@ -197,8 +208,8 @@ class RunQueueEditor:
         target: QueueTarget,
         cleaning_mode: str | None,
         coverage_setting: str | None,
-    ) -> tuple[CleaningRoom | None, AreaLeg | None]:
-        """Change the legs after the current one; return what it skipped."""
+    ) -> None:
+        """Change the legs after the current one and announce a skip."""
         run = self.run
         progress = run.progress
         queue = self._queue()
@@ -234,15 +245,19 @@ class RunQueueEditor:
             )
         )
         run.legs[:] = progress.checkpoint.legs()
+        save = asyncio.ensure_future(
+            self._async_save(edited, skipped_room, skipped_area)
+        )
         try:
-            await self._async_save(edited, skipped_room, skipped_area)
-        except BaseException:
-            # The skip's records roll back with a failed save, so the change
-            # does too: a later checkpoint save must not store a queue whose
-            # skip was never recorded.
-            progress.run, progress.checkpoint, run.legs[:] = before
-            raise
-        return skipped_room, skipped_area
+            await async_settled(save)
+        finally:
+            if saved(save):
+                self._announce(skipped_room, skipped_area)
+            else:
+                # The skip's records roll back with a failed save, so the
+                # change does too: a later checkpoint save must not store a
+                # queue whose skip was never recorded.
+                progress.run, progress.checkpoint, run.legs[:] = before
 
     async def _async_save(
         self,
@@ -287,6 +302,27 @@ class RunQueueEditor:
 
         if not await repository.async_mutate_and_save(run.serial_number, mutate):
             raise QueueChangeError("no_clean_running")
+
+
+async def async_settled(save: asyncio.Future[None]) -> None:
+    """Await ``save``; if the caller is cancelled, wait for it to end first.
+
+    The repository finishes a save it began after its caller is cancelled,
+    so the caller holds the checkpoint lock until the save has settled and
+    only then knows whether to keep its change.
+    """
+    try:
+        # Waiting never cancels the save.
+        await asyncio.wait({save})
+    except asyncio.CancelledError:
+        await asyncio.wait({save})
+        raise
+    save.result()
+
+
+def saved(save: asyncio.Future[None]) -> bool:
+    """Return whether ``save`` ended and committed."""
+    return save.done() and not save.cancelled() and save.exception() is None
 
 
 @contextmanager
