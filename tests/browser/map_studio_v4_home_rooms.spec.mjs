@@ -273,7 +273,7 @@ test.describe("home by state", () => {
   test("a robot problem replaces the cards with its line (H7)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "problem" });
     await expect(home(gallery)).toBeAttached();
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("The robot reported a problem. Check it in the Matic app, then start a new clean.");
+    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Check the robot or the Matic app, then start a new clean.");
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
     await expect(panelOf(gallery).getByRole("button", { name: /diagnostics/i })).toHaveCount(0);
@@ -407,7 +407,7 @@ test.describe("home by state", () => {
     await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
     await expect(gallery.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("Cleaning is unavailable while the map is read only.");
     await expect(gallery.getByText("Finishing Master Bedroom, then returning to the dock.", { exact: true })).toBeVisible();
-    await expect(gallery.getByRole("button", { name: "Stop now & dock", exact: true })).toBeEnabled();
+    await expect(gallery.getByRole("button", { name: "Stop now and dock", exact: true })).toBeEnabled();
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, activity: "paused" });
@@ -946,22 +946,22 @@ for (const narrow of [true, false]) {
       await dialog.getByRole("combobox", { name: "Cleaning mode" }).selectOption("vacuum_and_mop");
       await expect.poll(async () => (await snapshot(page)).selection.roomSettings.map((room) => room.cleaningMode))
         .toEqual(["vacuum_and_mop", "vacuum_and_mop", "vacuum_and_mop", "vacuum_and_mop"]);
-      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
+      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum and mop · Optimal");
       await dialog.getByRole("button", { name: "Done" }).click();
       await gallery.getByRole("button", { name: "Settings for Office" }).click();
       await gallery.getByRole("combobox", { name: "Cleaning mode for Office" }).selectOption("mop");
       await expect.poll(async () => (await snapshot(page)).selection.roomSettings.find((room) => room.roomId === "room-c").cleaningMode).toBe("mop");
-      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
+      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum and mop · Optimal");
       await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office Mop");
       // A room override stays visible on its row; the settings modal continues
       // to show the whole-clean setting.
       const state = await snapshot(page);
       await patchState(gallery, { selection: { ...state.selection, roomIds: ["room-c"] } });
-      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
+      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum and mop · Optimal");
       await settingsRow(gallery).click();
       await expect(gallery.getByRole("dialog", { name: "Cleaning settings" }).getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("vacuum_and_mop");
       await patchState(gallery, { selection: { ...state.selection, roomIds: ["room-a"] } });
-      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum + mop · Optimal");
+      await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum and mop · Optimal");
     });
 
     test("one disclosure opens at a time, and Mop holds the coverage select with its hint (R28)", async ({ page }) => {

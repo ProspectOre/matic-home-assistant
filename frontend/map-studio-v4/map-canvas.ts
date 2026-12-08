@@ -697,14 +697,14 @@ export class MaticMapCanvasV4 extends LitElement {
 
   get rendererController(): RendererController | null { return this.#renderer; }
 
-  // The Now bar and sheet explain recovery. Keep a retained scene
-  // unobstructed; a centered message is for an absent map or a blocking problem.
+  // The Now bar and sheet explain recovery, a robot problem included. Keep a
+  // retained scene unobstructed; a centered message is for an absent map.
   #message(showScene: boolean): string | null {
     const state = this.state;
     if (!state.host.connected && !showScene) return this.#t("v4_reconnecting", "Reconnecting");
     if (!state.host.administrator) return this.#t("v4_admin_required", "Administrator access required");
     if (state.host.robotCount === 0) return this.#t("v4_no_robot", "No robot available");
-    if (showScene && state.activity !== "problem") return null;
+    if (showScene) return null;
     if (state.dataMode === "history") {
       return state.map.available ? null : state.resources.scene.status === "loading"
         ? this.#t("v4_loading_saved_map", "Loading saved map")
@@ -715,7 +715,6 @@ export class MaticMapCanvasV4 extends LitElement {
     if (!state.map.available) return state.resources.scene.status === "loading"
       ? this.#t("v4_loading_verified_map", "Loading the current map")
       : this.#t("v4_map_unavailable", "Map unavailable");
-    if (state.activity === "problem") return this.#t("v4_robot_attention", "Robot needs attention");
     return null;
   }
 

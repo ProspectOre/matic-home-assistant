@@ -303,6 +303,8 @@ async def test_manual_discovery_caps_names_addresses_and_resolution_concurrency(
 
     class FakeBrowser:
         def __init__(self, _zeroconf, _service_type, handlers):
+            for state in (ServiceStateChange.Added, ServiceStateChange.Removed):
+                handlers[0](None, "service", "departed.service", state)
             for index in range(10):
                 handlers[0](
                     zeroconf=None,
@@ -347,7 +349,11 @@ async def test_manual_discovery_caps_names_addresses_and_resolution_concurrency(
 
     discoveries = await async_discover_robots(hass, discovery_seconds=0)
 
-    assert len(created_names) == 3
+    assert set(created_names) == {
+        "robot-0.service",
+        "robot-1.service",
+        "robot-2.service",
+    }
     assert len(discoveries) == 3
     assert all(len(info.ip_addresses) == 2 for info in discoveries)
     assert max_active == 2

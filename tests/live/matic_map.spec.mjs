@@ -650,7 +650,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await expect(wifi).toBeVisible();
   await wifi.click();
   await expect(wifi).toHaveAttribute("aria-pressed", "true");
-  await expect(wifi).toContainText("Wi-Fi surveying is off.");
+  await expect(wifi).toContainText("Wi-Fi survey is off.");
 
   const enabled = await callWifiSurveyService(page, "turn_on");
   expect(enabled.status).toBe(200);
@@ -678,7 +678,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await updatedWifi.click();
   await updatedWifi.click();
   await expect(updatedWifi).toHaveAttribute("aria-pressed", "true");
-  await expect(updatedWifi).toContainText("Color shows surveyed cells.");
+  await expect(updatedWifi).toContainText("Color shows the signal where it has been.");
   await expect.poll(async () => (await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
 
   await step(robot, "finish_room");

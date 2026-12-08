@@ -74,7 +74,7 @@ no plan-wide control. With Smart Stop off, Stop docks immediately without
 checking progress. With it on, a room finishes first if progress is unknown or
 has reached its threshold (50% by default). An area with Smart Stop on always
 finishes first. While a room finishes, `stop_now: true` with `expected_run_id`
-(`run.run_id` for Rooms cleaned by plans) acts as **Stop now & dock**.
+(`run.run_id` for Rooms cleaned by plans) acts as **Stop now and dock**.
 `include_unmanaged: true` also stops one-time or Matic app cleans when no plan
 runs.
 

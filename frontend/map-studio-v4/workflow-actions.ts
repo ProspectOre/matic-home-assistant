@@ -41,8 +41,8 @@ const motionBlockReason = (state: WorkspaceState): Reason => {
 
 const PLAN_PAUSED: Reason = { reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused" };
 
-export const PLAN_PREVIEW: Reason = {
-  reason: "Can't run this plan until you retry its next-run preview.",
+const PLAN_PREVIEW: Reason = {
+  reason: "Can't run this plan until Home Assistant checks its next run.",
   reasonKey: "v4_reason_run_plan_preview",
 };
 const PLAN_IDENTITY: Reason = {

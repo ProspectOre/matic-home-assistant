@@ -2437,7 +2437,10 @@ def test_robot_alert_sensor_names_known_codes_and_keeps_unknown_ones() -> None:
         "unknown_codes_seen": {
             "304": {"first_seen": "2026-10-30T03:00:00+00:00", "last_seen": "now"}
         },
+        "matic_entry_id": entry.entry_id,
+        "matic_metric": "robot_alert",
     }
+    assert {"matic_entry_id", "matic_metric"} <= alert._unrecorded_attributes
     assert alert.entity_description.options == [
         "none",
         "bag_missing",

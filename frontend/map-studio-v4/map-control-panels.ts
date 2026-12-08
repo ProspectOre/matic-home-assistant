@@ -48,12 +48,12 @@ const layerRow = (
 
 const wifiLayerNote = (state: WorkspaceState, t: Translate): string => {
   const layer = state.wifiSignal;
-  if (!layer) return t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.");
+  if (!layer) return t("v4_wifi_samples_note", "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.");
   if (layer.status === "loading") return t("v4_wifi_loading", "Loading Wi-Fi readings…");
   if (layer.status === "failed") return t("v4_wifi_failed", "Wi-Fi readings couldn't be loaded. Turn the layer off and on to try again.");
-  if (!layer.surveying) return t("v4_wifi_survey_off", "Wi-Fi surveying is off. Turn it on in the Matic app, then clean a room to collect readings.");
+  if (!layer.surveying) return t("v4_wifi_survey_off", "Wi-Fi survey is off. Turn on the robot's Wi-Fi survey switch in Home Assistant, then clean a room.");
   if (!layer.cells.length) return t("v4_wifi_no_samples", "No Wi-Fi readings are available yet. The robot measures Wi-Fi while cleaning.");
-  return t("v4_wifi_samples_note", "The robot measures Wi-Fi while cleaning. Color shows surveyed cells.");
+  return t("v4_wifi_samples_note", "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.");
 };
 
 const floorTypesLayerNote = (state: WorkspaceState, t: Translate): string => {

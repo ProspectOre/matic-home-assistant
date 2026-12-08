@@ -82,7 +82,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
         ${this.state.host.administrator ? html`<div>
           <button class="ms-row" type="button" aria-expanded=${String(this._mapsStorage)}
             @click=${() => { this._mapsStorage = !this._mapsStorage; }}>
-            <span class="ms-row__body"><strong>${this.t("v4_archive_title", "Maps & storage")}</strong>
+            <span class="ms-row__body"><strong>${this.t("v4_archive_title", "Maps and storage")}</strong>
               <small>${this.t("v4_archive_settings_detail", "Manage saved maps and automatic history.")}</small></span>
             <span class="ms-row__trail">${icon(this._mapsStorage ? iconChevronUp : iconChevronDown)}</span>
           </button>
