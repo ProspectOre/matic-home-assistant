@@ -106,10 +106,8 @@ async def async_verify_leg_completion(
             else timeout_seconds
         ):
             for attempt in range(attempts):
-                _raise_if_completion_verification_was_replaced(
-                    robot,
-                    cancel_event,
-                    allow_active_cleaning=allow_active_cleaning,
+                await _async_check_owner(
+                    robot, cancel_event, allow_active_cleaning, session_hash
                 )
                 try:
                     records = await async_unless_cancelled(
@@ -120,10 +118,8 @@ async def async_verify_leg_completion(
                         "Native Matic leg evidence unavailable (%s)", type(err).__name__
                     )
                     records = ()
-                _raise_if_completion_verification_was_replaced(
-                    robot,
-                    cancel_event,
-                    allow_active_cleaning=allow_active_cleaning,
+                await _async_check_owner(
+                    robot, cancel_event, allow_active_cleaning, session_hash
                 )
                 now = dt_util.utcnow()
                 matches: list[CleaningSessionRecord] = []
@@ -449,10 +445,8 @@ async def async_adjudicate_room_end(
     try:
         async with asyncio.timeout(SESSION_HISTORY_TIMEOUT_SECONDS):
             for attempt in range(attempts):
-                _raise_if_completion_verification_was_replaced(
-                    robot,
-                    cancel_event,
-                    allow_active_cleaning=allow_active_cleaning,
+                await _async_check_owner(
+                    robot, cancel_event, allow_active_cleaning, session_hash
                 )
                 try:
                     records = await async_unless_cancelled(
@@ -464,10 +458,8 @@ async def async_adjudicate_room_end(
                         type(err).__name__,
                     )
                     records = ()
-                _raise_if_completion_verification_was_replaced(
-                    robot,
-                    cancel_event,
-                    allow_active_cleaning=allow_active_cleaning,
+                await _async_check_owner(
+                    robot, cancel_event, allow_active_cleaning, session_hash
                 )
                 now = dt_util.utcnow()
                 matches = match_single_room_completions(
@@ -519,11 +511,11 @@ async def async_adjudicate_room_end(
     return NativeRoomVerdict.UNVERIFIED
 
 
-def _raise_if_completion_verification_was_replaced(
+async def _async_check_owner(
     robot: RobotPort,
     cancel_event: asyncio.Event | None,
-    *,
-    allow_active_cleaning: bool = False,
+    allow_active_cleaning: bool,
+    session_hash: str | None,
 ) -> None:
     """Abort history verification if cancellation or a new task takes over."""
     if cancel_event is not None and cancel_event.is_set():
@@ -534,6 +526,15 @@ def _raise_if_completion_verification_was_replaced(
         and state is not None
         and state.activity in {RobotActivity.CLEANING, RobotActivity.PAUSED}
     ):
+        if session_hash is not None:
+            # The stored state can still say paused or cleaning after the
+            # firmware cleared the task. Only an explicitly ended session lets
+            # verification go on; the record must still match the mission.
+            identity = await async_read_session_identity(robot.session_identity)
+            if cancel_event is not None and cancel_event.is_set():
+                raise PlanCancelledError
+            if identity == b"":
+                return
         raise RoomTakenOverError(
             "Another cleaning task started while completion was being verified"
         )

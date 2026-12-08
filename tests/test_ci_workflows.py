@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -376,24 +377,31 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
 
     assert ci["needs"] == [name for name in jobs if name != "ci"]
     assert ci["if"] == "always()"
-    for lane in ci["needs"]:
-        assert f'"${lane.upper()}" = success' in gate["run"]
-    assert gate["env"] == {
-        lane.upper(): f"${{{{ needs.{lane}.result }}}}" for lane in ci["needs"]
-    }
+    assert {"test", "live", "browser", "agent-text", "hacs", "hassfest"} <= set(
+        ci["needs"]
+    )
+    assert gate["env"]["RESULTS"] == "${{ toJSON(needs) }}"
     # An edit run's replays wait for the whole code run, up to 55 minutes.
     edit_run = "${{ github.event.action == 'edited' && !github.event.changes.base"
     assert ci["timeout-minutes"] == f"{edit_run} && 60 || 5 }}}}"
     for lane in ("test", "live"):
         assert jobs[lane]["timeout-minutes"] == f"{edit_run} && 60 || 20 }}}}"
-    assert replay["run"] == ".github/scripts/last-code-run.sh ci"
-    # Exactly one of the gate and the replay runs, whichever kind of run it is.
-    assert gate["if"] == "${{ !fromJSON(env.RECHECK) }}"
-    assert all(
-        step["if"] == "${{ fromJSON(env.RECHECK) }}"
-        for step in ci["steps"]
-        if step is not gate
+    # The gate runs on every event. Only the lanes an edit run skips are left
+    # out of it, and each browser shard's last code run is replayed instead.
+    assert "if" not in gate
+    assert gate["env"]["SKIPPED"] == (
+        "${{ fromJSON(env.RECHECK) && 'build browser' || '' }}"
     )
+    assert replay["if"] == "${{ fromJSON(env.RECHECK) }}"
+    # The build replays first: a newer build failure skips the lanes after
+    # it, and their replays pass over skipped runs to an older success.
+    assert replay["run"].startswith(".github/scripts/last-code-run.sh build\n")
+    shards = jobs["browser"]["strategy"]["matrix"]["shard"]
+    assert f"for shard in {' '.join(map(str, shards))}; do" in replay["run"]
+    assert '.github/scripts/last-code-run.sh "browser ($shard)"' in replay["run"]
+    assert "last-code-run.sh ci" not in replay["run"]
+    for lane in ("agent-text", "hacs", "hassfest"):
+        assert "if" not in jobs[lane]
     assert ci["permissions"] == {
         "actions": "read",
         "checks": "read",
@@ -403,3 +411,44 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
     assert jobs["browser"]["if"] == (
         "${{ !(github.event.action == 'edited' && !github.event.changes.base) }}"
     )
+
+
+@pytest.mark.parametrize(
+    ("edit_run", "results", "passes"),
+    [
+        # A title edit that adds attribution fails, whatever the code run did.
+        (
+            True,
+            {"build": "skipped", "browser": "skipped", "agent-text": "failure"},
+            False,
+        ),
+        # A title edit that removes it passes on a green code run.
+        (
+            True,
+            {"build": "skipped", "browser": "skipped", "agent-text": "success"},
+            True,
+        ),
+        (True, {"build": "skipped", "test": "failure", "agent-text": "success"}, False),
+        # A code run counts every lane, a skipped one included.
+        (False, {"build": "success", "browser": "skipped"}, False),
+        (False, {"build": "success", "browser": "success"}, True),
+    ],
+)
+def test_ci_gate_reads_fresh_lanes_on_an_edit_run(
+    edit_run: bool, results: dict[str, str], passes: bool
+) -> None:
+    """An edit run is judged on its fresh lanes, not an earlier ci verdict."""
+    gate = next(
+        step
+        for step in _workflow("test.yml")["jobs"]["ci"]["steps"]
+        if step.get("name")
+    )
+    env = {
+        "PATH": os.environ["PATH"],
+        "RESULTS": json.dumps({lane: {"result": r} for lane, r in results.items()}),
+        "SKIPPED": "build browser" if edit_run else "",
+    }
+    run = subprocess.run(
+        ["bash", "-eo", "pipefail", "-c", gate["run"]], env=env, check=False
+    )
+    assert (run.returncode == 0) is passes
