@@ -269,9 +269,12 @@ jobs:
       checks: read
       contents: read
     steps:
-      # An edit run skips the build and the browser shards, so it replays each
-      # shard's last code run. test and live replay their own; agent-text and
-      # the validators run fresh, so a title edit is judged on its own.
+      # An edit run skips the build and the browser shards, so it replays
+      # their last code runs. Replays pass over skipped runs, so the build
+      # goes first: a newer build failure skipped every lane after it, and
+      # those lanes would otherwise replay an older success. test and live
+      # replay their own; agent-text and the validators run fresh, so a title
+      # edit is judged on its own.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ fromJSON(env.RECHECK) }}
       - if: ${{ fromJSON(env.RECHECK) }}
@@ -279,6 +282,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          .github/scripts/last-code-run.sh build
           for shard in 1 2 3 4 5 6 7 8; do
             .github/scripts/last-code-run.sh "browser ($shard)"
           done

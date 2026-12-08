@@ -393,6 +393,9 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
         "${{ fromJSON(env.RECHECK) && 'build browser' || '' }}"
     )
     assert replay["if"] == "${{ fromJSON(env.RECHECK) }}"
+    # The build replays first: a newer build failure skips the lanes after
+    # it, and their replays pass over skipped runs to an older success.
+    assert replay["run"].startswith(".github/scripts/last-code-run.sh build\n")
     shards = jobs["browser"]["strategy"]["matrix"]["shard"]
     assert f"for shard in {' '.join(map(str, shards))}; do" in replay["run"]
     assert '.github/scripts/last-code-run.sh "browser ($shard)"' in replay["run"]
