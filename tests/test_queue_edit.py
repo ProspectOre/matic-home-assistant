@@ -199,6 +199,49 @@ async def test_a_skip_whose_save_fails_changes_nothing(hass, target) -> None:
     assert _names(stored.checkpoint.legs()) == _names(legs)
 
 
+@pytest.mark.parametrize("fails", [False, True])
+async def test_a_cancelled_skip_keeps_what_its_save_did(hass, fails) -> None:
+    """The repository finishes a save its caller stopped waiting for."""
+    manager, run, editor = await _running_plan(hass)
+    events = _events(hass, "room_skipped")
+    legs, progress = list(run.legs), run.progress
+    original = manager.repository.async_mutate_and_save
+    release = asyncio.Event()
+
+    async def finishing_save(*args: Any, **kwargs: Any) -> Any:
+        await release.wait()
+        if fails:
+            raise HomeAssistantError("synthetic storage failure")
+        return await original(*args, **kwargs)
+
+    with patch.object(
+        manager.repository, "async_mutate_and_save", side_effect=finishing_save
+    ):
+        edit = asyncio.ensure_future(
+            editor.async_edit(QueueAction.SKIP, QueueTarget("room", "room-2", "Study"))
+        )
+        await asyncio.sleep(0)
+        edit.cancel()
+        await asyncio.sleep(0)
+        # The edit waits for its save, holding the checkpoint lock.
+        assert not edit.done() and progress.lock.locked()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await edit
+    await hass.async_block_till_done()
+
+    stored = manager.repository.run_record(SERIAL, "run-1")
+    assert stored is not None and stored.checkpoint is not None
+    if fails:
+        assert run.legs == legs
+        assert events == []
+    else:
+        assert _names(run.legs) == [["Kitchen"], "Rug", "Mat"]
+        assert stored.skipped_room_ids == {"room-2"}
+        assert len(events) == 1
+    assert _names(stored.checkpoint.legs()) == _names(run.legs)
+
+
 async def test_an_edit_survives_a_restart_with_its_finished_areas(hass) -> None:
     # Kitchen and Rug are done; the run waits to hand off to Study.
     position = Run(
