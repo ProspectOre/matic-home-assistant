@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.matic_robot.client.models import (
+    MapZone,
     RobotInfo,
     RobotOperationalState,
     RobotTelemetry,
@@ -79,7 +80,23 @@ def diagnostic_entry(hass) -> SimpleNamespace:
                     value=SimpleNamespace(operational=operational, session_active=None)
                 ),
                 telemetry=SimpleNamespace(
-                    value=RobotTelemetry(software_version="test-version")
+                    value=RobotTelemetry(
+                        software_version="test-version",
+                        zones=(
+                            MapZone(
+                                mission_id=7,
+                                kind="no_go",
+                                class_value=1,
+                                outline=((0.0, 0.0), (1.0, 0.0), (1.0, 1.0)),
+                            ),
+                            MapZone(
+                                mission_id=7,
+                                kind="unknown",
+                                class_value=3,
+                                outline=((2.0, 0.0), (3.0, 0.0), (3.0, 1.0)),
+                            ),
+                        ),
+                    )
                 ),
                 floor=SimpleNamespace(value=None),
                 error=SimpleNamespace(value=None),
@@ -111,6 +128,9 @@ async def test_diagnostics_redact_access_material_but_keep_local_context(hass) -
         assert private_value not in rendered
     assert diagnostics["robot"]["hardware_revision"] == "synthetic-hardware"
     assert diagnostics["telemetry"]["software_version"] == "test-version"
+    # The raw class lets an owner tie an unmapped zone to its type in the app.
+    assert diagnostics["telemetry"]["zone_kinds"] == ["no_go", "unknown"]
+    assert diagnostics["telemetry"]["zone_class_values"] == [1, 3]
     bag_observation = diagnostics["operational"]["bag_observation"]
     assert bag_observation["full"] is False
     assert bag_observation["missing"] is False
