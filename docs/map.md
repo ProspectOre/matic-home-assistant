@@ -123,7 +123,7 @@ showing one floor, read only and never where the robot is now. With three or
 more, a slider runs from **Oldest** to **Live**. **Mapped floors** appears when
 another floor is mapped. Going back to **Activity** returns to the live floor.
 
-**Maps & storage** manages those saved maps:
+**Maps and storage** manages those saved maps:
 
 - Home Assistant saves maps on its own and replaces the oldest when it needs
   room. **Keep** protects one from replacement; **Pause automatic history**

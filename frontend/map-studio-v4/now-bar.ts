@@ -80,7 +80,7 @@ export const nowBar = (p: {
     if (action.finishLabel === "area") return t("v4_action_finish_area", "Finish after this area");
     if (action.id === "pause") return t("v4_action_pause", "Pause");
     if (action.id === "resume") return t("v4_action_resume", "Resume");
-    return action.id === "stop" ? t("v4_action_stop", "Stop") : t("v4_action_stop_now_dock", "Stop now & dock");
+    return action.id === "stop" ? t("v4_action_stop", "Stop") : t("v4_action_stop_now_dock", "Stop now and dock");
   };
   const detail = [p.status.detail, p.status.estimate].filter(Boolean).join(" · ");
   // A disabled button says why through the status and its detail.
