@@ -87,13 +87,13 @@ def diagnostic_entry(hass) -> SimpleNamespace:
                                 mission_id=7,
                                 kind="no_go",
                                 class_value=1,
-                                outline=((0.0, 0.0), (1.0, 0.0), (1.0, 1.0)),
+                                outline=((12.345, 0.5), (13.345, 0.5), (13.345, 1.5)),
                             ),
                             MapZone(
                                 mission_id=7,
                                 kind="unknown",
                                 class_value=3,
-                                outline=((2.0, 0.0), (3.0, 0.0), (3.0, 1.0)),
+                                outline=((22.345, 0.5), (23.345, 0.5), (23.345, 1.5)),
                             ),
                         ),
                     )
@@ -131,6 +131,9 @@ async def test_diagnostics_redact_access_material_but_keep_local_context(hass) -
     # The raw class lets an owner tie an unmapped zone to its type in the app.
     assert diagnostics["telemetry"]["zone_kinds"] == ["no_go", "unknown"]
     assert diagnostics["telemetry"]["zone_class_values"] == [1, 3]
+    # Zone geometry is household map data and stays out of diagnostics.
+    assert "12.345" not in rendered
+    assert "23.345" not in rendered
     bag_observation = diagnostics["operational"]["bag_observation"]
     assert bag_observation["full"] is False
     assert bag_observation["missing"] is False
