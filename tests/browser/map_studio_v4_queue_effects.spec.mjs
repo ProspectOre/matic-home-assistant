@@ -10,7 +10,7 @@ test("adding a queue room sends the requested room settings", async ({ page }) =
     await h.waitQueueController();
     const state = h.store.value;
     await h.effects.executeAction({
-      id: "change-queue", change: "clean_room_again", roomId: "room-a", room: "Kitchen",
+      id: "change-queue", change: "clean_room_again", kind: "room", targetId: "room-a", name: "Kitchen",
       cleaningMode: "mop", coverageSetting: "quick",
       scope: {
         ownerUserKey: state.owner?.userKey ?? null,
@@ -34,7 +34,7 @@ test("adding a queue room sends the requested room settings", async ({ page }) =
 
 test("the current queue leads the phone panel and its room action only selects a room @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "cleaning-live-queue", narrow: true });
-  const queue = gallery.getByRole("list", { name: "Current room queue" });
+  const queue = gallery.getByRole("list", { name: "This clean's queue" });
   const room = gallery.getByRole("combobox", { name: "Room", exact: true });
   await expect(queue).toBeVisible();
   const items = queue.getByRole("listitem");

@@ -1613,7 +1613,7 @@ test.describe("change this clean", () => {
   });
 
   for (const smartStopEnabled of [false, true]) {
-    test(`shows an active custom area without room edits (Smart Stop ${smartStopEnabled ? "on" : "off"})`, async ({ page }) => {
+    test(`shows a custom area without a plan run queue read-only (Smart Stop ${smartStopEnabled ? "on" : "off"})`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "cleaning" });
       await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.status)).toBe("ready");
       await gallery.evaluate((element, enabled) => {
@@ -1703,9 +1703,9 @@ test.describe("change this clean", () => {
     await actions.nth(0).click();
     await room.selectOption({ label: "Office" });
     await queue.getByRole("group", { name: "Change Office" }).getByRole("button", { name: "Clean again" }).click();
-    expect(await page.evaluate(() => window.__queueActions.map(({ scope, roomId, ...action }) => action))).toEqual([
-      { id: "change-queue", change: "skip_room", room: "Kitchen" },
-      { id: "change-queue", change: "clean_room_again", room: "Office" },
+    expect(await page.evaluate(() => window.__queueActions.map(({ scope, targetId, ...action }) => action))).toEqual([
+      { id: "change-queue", change: "skip_room", kind: "room", name: "Kitchen" },
+      { id: "change-queue", change: "clean_room_again", kind: "room", name: "Office" },
     ]);
 
     // While the robot confirms a change, the buttons hold and say so.
@@ -1727,13 +1727,13 @@ test.describe("change this clean", () => {
       document.addEventListener("matic-workspace-action", (event) => window.__queueActions.push(event.detail));
     });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
-    const dispatched = () => page.evaluate(() => window.__queueActions.map(({ scope, roomId, ...action }) => action));
+    const dispatched = () => page.evaluate(() => window.__queueActions.map(({ scope, targetId, ...action }) => action));
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, queue: {
         status: "ready", problem: null, value: { entryId: state.selection.entryId, runId: "run-a",
-          source: "current_room", observedAt: 100, currentRoomId: "room-kitchen", rooms: [
-            { roomId: "room-kitchen", name: "Kitchen", position: "current", cleaningMode: null, coverageSetting: null },
+          source: "current_room", observedAt: 100, currentRoomId: "room-kitchen", areas: [], steps: [
+            { kind: "room", id: "room-kitchen", name: "Kitchen", position: "current", source: "current_room", cleaningMode: null, coverageSetting: null },
           ] },
       } } });
     });
@@ -1743,8 +1743,8 @@ test.describe("change this clean", () => {
     await queue.getByRole("combobox", { name: "Cleaning mode" }).selectOption("mop");
     await clean.click();
     expect(await dispatched()).toEqual([
-      { id: "change-queue", change: "clean_room_again", room: "Kitchen" },
-      { id: "change-queue", change: "clean_room_again", room: "Kitchen", cleaningMode: "mop" },
+      { id: "change-queue", change: "clean_room_again", kind: "room", name: "Kitchen" },
+      { id: "change-queue", change: "clean_room_again", kind: "room", name: "Kitchen", cleaningMode: "mop" },
     ]);
   });
 
@@ -1758,13 +1758,13 @@ test.describe("change this clean", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, queue: {
         status: "ready", problem: null, value: { entryId: state.selection.entryId, runId: "run-a",
-          source: "robot", observedAt: 100, currentRoomId: "room-kitchen", rooms: [
-            { roomId: "room-kitchen", name: "Kitchen", position: "current", cleaningMode: "vacuum", coverageSetting: "standard" },
+          source: "robot", observedAt: 100, currentRoomId: "room-kitchen", areas: [], steps: [
+            { kind: "room", id: "room-kitchen", name: "Kitchen", position: "current", source: "robot", cleaningMode: "vacuum", coverageSetting: "standard" },
           ] },
       } } });
     });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
-    await expect(queue.getByRole("list", { name: "Current room queue" })).toContainText("Kitchen");
+    await expect(queue.getByRole("list", { name: "This clean's queue" })).toContainText("Kitchen");
     await queue.getByRole("combobox", { name: "Room" }).selectOption({ label: "Office" });
     const add = queue.getByRole("button", { name: "Add room" });
     await expect(add).toBeDisabled();
@@ -1773,9 +1773,9 @@ test.describe("change this clean", () => {
     await queue.getByRole("combobox", { name: "Coverage" }).selectOption("quick");
     await expect(add).toBeEnabled();
     await add.click();
-    expect(await page.evaluate(() => window.__queueActions.map(({ change, room, cleaningMode, coverageSetting }) =>
-      ({ change, room, cleaningMode, coverageSetting })))).toEqual([
-      { change: "clean_room_again", room: "Office", cleaningMode: "mop", coverageSetting: "quick" },
+    expect(await page.evaluate(() => window.__queueActions.map(({ change, name, cleaningMode, coverageSetting }) =>
+      ({ change, name, cleaningMode, coverageSetting })))).toEqual([
+      { change: "clean_room_again", name: "Office", cleaningMode: "mop", coverageSetting: "quick" },
     ]);
   });
 });

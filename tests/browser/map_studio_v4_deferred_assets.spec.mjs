@@ -92,7 +92,7 @@ async function dispatchQueueAction(panel, change = "skip_room") {
     if (!room || !catalog) throw new Error("queue action needs a ready room catalog");
     const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
     shell.dispatchEvent(new CustomEvent("matic-workspace-action", { bubbles: true, composed: true, detail: {
-      id: "change-queue", change: actionChange, roomId: room.roomId, room: room.name,
+      id: "change-queue", change: actionChange, kind: "room", targetId: room.roomId, name: room.name,
       scope: {
         ownerUserKey: state.owner?.userKey ?? null,
         ownerEntryKey: state.owner?.entryKey ?? null,

@@ -115,13 +115,14 @@ export interface DeleteSharedCadenceAction {
   readonly expectedToken: string;
 }
 
-/** A change to the running clean's room queue (docs/queue-changes.md). */
+/** A change to a room or custom area in the running clean (docs/queue-changes.md). */
 export interface QueueChangeAction {
   readonly id: "change-queue";
   readonly change: "skip_room" | "clean_room_next" | "clean_room_again";
-  readonly roomId: string;
-  /** The room's name, for the result notice. */
-  readonly room: string;
+  readonly kind: "room" | "area";
+  readonly targetId: string;
+  /** The room's or area's name, for the result notice. */
+  readonly name: string;
   readonly cleaningMode?: CleaningMode;
   readonly coverageSetting?: CoverageSetting;
   /** In-memory owner/catalog fence captured by the rendered queue control. */

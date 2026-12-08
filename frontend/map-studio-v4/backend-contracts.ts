@@ -70,19 +70,34 @@ export interface MapEntry {
   readonly bootstrapFailures: number;
 }
 
+/** One room or custom area left in the running clean. */
+export interface QueueStep {
+  readonly kind: "room" | "area";
+  readonly id: string;
+  readonly name: string;
+  readonly position: "current" | "waiting";
+  /** The robot's readback, the plan run's own order, or only the room the robot is in. */
+  readonly source: "robot" | "executor" | "current_room";
+  readonly cleaningMode: CleaningMode | null;
+  readonly coverageSetting: CoverageSetting | null;
+}
+
+/** A custom area in the running plan, which Clean again can repeat. */
+export interface QueueArea {
+  readonly id: string;
+  readonly name: string;
+  readonly cleaningMode: CleaningMode | null;
+  readonly coverageSetting: CoverageSetting | null;
+}
+
 export interface QueueSnapshot {
   readonly entryId: string;
   readonly runId: string | null;
   readonly source: "robot" | "executor" | "current_room" | "unavailable";
   readonly observedAt: number | null;
   readonly currentRoomId: string | null;
-  readonly rooms: readonly {
-    readonly roomId: string;
-    readonly name: string;
-    readonly position: "current" | "waiting";
-    readonly cleaningMode: "vacuum" | "mop" | "vacuum_and_mop" | null;
-    readonly coverageSetting: "quick" | "standard" | "heavy_duty" | null;
-  }[];
+  readonly steps: readonly QueueStep[];
+  readonly areas: readonly QueueArea[];
 }
 
 // These private keys are shared by preview production and admission. Floor

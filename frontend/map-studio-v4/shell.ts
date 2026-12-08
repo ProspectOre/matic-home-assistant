@@ -1087,9 +1087,9 @@ export class MaticMapShellV4 extends LitElement {
       (floorId) => this.#intent({ type: "set-floor", floorId })) ?? nothing;
   }
 
-  // While the robot cleans a room, any room of the floor can be skipped, moved
-  // next or cleaned again (docs/queue-changes.md). The integration refuses a
-  // change the robot's queue can't take, and the notice says why.
+  // While the robot cleans, any room of the floor, or a custom area of a plan
+  // run, can be skipped, moved next or cleaned again (docs/queue-changes.md).
+  // The integration refuses a change the run can't take, and the notice says why.
   #queueControls(state: WorkspaceState) {
     const rooms = readyPlans(state)?.rooms ?? [];
     const plansReady = state.resources.plans.status === "ready";

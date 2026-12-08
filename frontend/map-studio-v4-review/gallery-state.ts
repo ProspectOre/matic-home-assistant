@@ -285,9 +285,31 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
           smartStopEnabled: true, target: { kind: "room", id: "room-a", name: "Kitchen" } },
         resources: { ...state.resources, queue: { status: "ready", problem: null, value: {
           entryId: state.selection.entryId!, runId: "gallery-run", source: "robot",
-          observedAt: 1_800_000_000, currentRoomId: "room-a", rooms: [
-            { roomId: "room-a", name: "Kitchen", position: "current", cleaningMode: "vacuum", coverageSetting: "standard" },
-            { roomId: "room-b", name: "Living room", position: "waiting", cleaningMode: "mop", coverageSetting: "heavy_duty" },
+          observedAt: 1_800_000_000, currentRoomId: "room-a", areas: [], steps: [
+            { kind: "room", id: "room-a", name: "Kitchen", position: "current", source: "robot", cleaningMode: "vacuum", coverageSetting: "standard" },
+            { kind: "room", id: "room-b", name: "Living room", position: "waiting", source: "robot", cleaningMode: "mop", coverageSetting: "heavy_duty" },
+          ],
+        } } },
+      };
+    case "cleaning-area-queue":
+      // A plan run on its custom area, with a room and another area after it.
+      return {
+        ...state,
+        activity: "cleaning",
+        currentArea: "Entryway",
+        lastRun: { runId: "gallery-run", outcome: "running", completedRoomCount: 1, roomCount: 2,
+          smartStopEnabled: false, target: { kind: "area", id: "area-entry", name: "Entryway" } },
+        resources: { ...state.resources, queue: { status: "ready", problem: null, value: {
+          entryId: state.selection.entryId!, runId: "gallery-run", source: "executor",
+          observedAt: 1_800_000_000, currentRoomId: null,
+          steps: [
+            { kind: "area", id: "area-entry", name: "Entryway", position: "current", source: "executor", cleaningMode: "vacuum", coverageSetting: "standard" },
+            { kind: "room", id: "room-c", name: "Office", position: "waiting", source: "executor", cleaningMode: "vacuum", coverageSetting: "quick" },
+            { kind: "area", id: "area-rug", name: "Hall rug", position: "waiting", source: "executor", cleaningMode: "mop", coverageSetting: "standard" },
+          ],
+          areas: [
+            { id: "area-entry", name: "Entryway", cleaningMode: "vacuum", coverageSetting: "standard" },
+            { id: "area-rug", name: "Hall rug", cleaningMode: "mop", coverageSetting: "standard" },
           ],
         } } },
       };

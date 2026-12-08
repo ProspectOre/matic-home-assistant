@@ -35,25 +35,33 @@ and, during a plan run, its `run_id`.
 
 ## Matic Map
 
-While a clean is active, Matic Map's Home shows the confirmed room queue in
-robot order, including each room's known mode and coverage. The read is private
-to the selected robot and is polled only during a live clean. A plan run uses
-the executor's remaining rooms while robot readback is unavailable; an
-app-originated run shows only the current room until readback succeeds. The
-queue labels its source and never changes order optimistically. While a command
-is pending or the robot is offline, the last confirmed queue stays visible.
+While a clean is active, Matic Map's Home lists what is left of it. The read
+is private to the selected robot and is polled only during a live clean.
 
-When the active step is a custom area, Home names that area as the current
-queue item. Room controls are hidden for that step; the actions above change
-custom areas and later parts of a plan run, but Matic Map does not offer them
-yet.
+- The part the robot is on comes from the robot's own queue, in robot order,
+  with each room's known mode and coverage. While that readback is
+  unavailable, a plan run lists the part's remaining rooms from the run, and
+  an app-originated clean shows only the current room.
+- During a plan run, the parts after it follow in run order: their rooms and
+  custom areas, each with its mode and coverage. A custom area the robot is
+  cleaning is listed as the current item. Skipped and finished rooms and
+  areas are left out.
 
-**Change this clean** lets someone pick a room and choose Skip, Clean next or
-Clean again. When the selected room is no longer queued, the last action reads
-**Add room**. That action sends its selected cleaning mode and coverage through
-`clean_room_again`. The buttons wait while the robot confirms, and the notice
-under the heading says what changed or why the robot refused. Skip and Clean
-next remain limited to rooms in the robot's current queue.
+The list says where its order comes from, such as **Robot queue, then the
+plan**, and never changes order before Home Assistant confirms a change. While
+a command is pending or the robot is offline, the last confirmed list stays
+visible. A custom area cleaned outside a plan run, for example one started in
+the Matic app, is named but can't be changed here.
+
+**Change this clean** lets someone pick a room, or during a plan run one of its
+custom areas, and choose Skip, Clean next or Clean again. For the area being
+cleaned it offers Skip, which stops that area and moves on, and Clean again,
+which adds it to the end of the run. When the selected room is not queued, the
+last action reads **Add room** and sends its selected cleaning mode and
+coverage through `clean_room_again`; Clean again on an area keeps the area's
+own settings unless others are chosen. The buttons wait for the confirmation,
+and the notice under the heading says what changed or why the change was
+refused.
 
 ## Plan runs
 
@@ -81,9 +89,10 @@ robot is sent nothing, and the action returns at once.
   room is recorded as above, and fires `matic_robot_room_skipped` right away.
 - **Clean next** moves the area or room to the start of the parts still
   waiting, right after the part the robot is on.
-- **Clean again** adds a custom area this run already cleaned to the end of
-  the run, with the area's own settings unless you pass `cleaning_mode` or
-  `coverage_setting`. An area or room that is still waiting is refused.
+- **Clean again** adds a custom area this run is cleaning or already cleaned
+  to the end of the run, with the area's own settings unless you pass
+  `cleaning_mode` or `coverage_setting`. An area or room that is still waiting
+  is refused.
 
 The change is saved with the run, so a run that resumes after a Home Assistant
 restart keeps it.
@@ -112,9 +121,8 @@ This has been checked on the simulator only, not yet on a robot.
 
 - The robot must be cleaning a room on the current map. While it is between
   rooms or in a space outside the map, try again once it is in a room.
-- The custom area the robot is cleaning can't be moved or cleaned again. It
-  can't be skipped while its part is still starting; try again once the robot
-  is cleaning it. Rooms in the robot's queue can't be changed while it is in a
+- The custom area the robot is cleaning can't be moved. It can't be skipped
+  while its part is still starting; try again once the robot is cleaning it. Rooms in the robot's queue can't be changed while it is in a
   custom area.
 - A room or area the run hasn't been asked to clean can't be skipped or moved.
   Between two parts of a plan run, while the robot finishes one part and

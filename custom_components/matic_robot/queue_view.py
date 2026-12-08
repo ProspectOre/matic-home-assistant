@@ -1,8 +1,9 @@
-"""Serve a bounded, private projection of the currently active room queue."""
+"""Serve a bounded, private projection of the running clean's queue."""
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from http import HTTPStatus
 from time import time
 
@@ -11,18 +12,17 @@ from homeassistant.components.http.decorators import require_admin
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .client import (
-    CleaningMode,
-    CoverageSetting,
     MaticError,
     QueueRoom,
     Room,
     resolve_current_queue_room,
 )
 from .http import PRIVATE_NO_STORE_HEADERS, QUEUE_API_URL, runtime_for_entry
-from .map_schema import QueueRoom as QueueRoomProjection
 from .map_schema import QueueSnapshot as QueueProjection
-from .map_schema import QueueSource
-from .plan_records import LastRun
+from .map_schema import QueueSource, QueueStep
+from .plan_model import CleaningRoom
+from .plan_records import LastRun, RecoveryCheckpoint
+from .queue_steps import RunSteps, queue_settings, run_steps
 
 QUEUE_READ_SECONDS = 12
 
@@ -54,7 +54,15 @@ class MaticQueueView(HomeAssistantView):
             not operational.cleaning
             or operational.native_session_activity() is not True
         ):
-            return _response(entry_id, run_id, "unavailable", None, [])
+            return _response(entry_id, run_id, "unavailable", None, [], None)
+        room_names = {room.id: room.name for room in floor.rooms}
+        steps = run_steps(_checkpoint(run), room_names)
+        if steps is not None and steps.on_area:
+            # The robot's queue holds only the area's own mission, so the
+            # run's checkpoint gives the order, with no room to read back.
+            rows = [*([steps.area] if steps.area else []), *steps.later]
+            source: QueueSource = "executor" if rows else "unavailable"
+            return _response(entry_id, run_id, source, None, rows, steps)
         try:
             async with asyncio.timeout(QUEUE_READ_SECONDS):
                 snapshot = await runtime.client.async_get_active_queue(floor)
@@ -65,6 +73,7 @@ class MaticQueueView(HomeAssistantView):
         current = resolve_current_queue_room(
             floor.rooms, latest_operational.current_area
         )
+        steps = run_steps(_checkpoint(current_run), room_names)
         if (
             not runtime.slam_map.floor_plan_is_current(floor)
             or not latest_operational.cleaning
@@ -72,34 +81,50 @@ class MaticQueueView(HomeAssistantView):
             or current is None
             or (current_run is not None and current_run.run_id != run_id)
             or (current_run is None and run_id is not None)
+            or (steps is not None and steps.on_area)
         ):
-            return _response(entry_id, run_id, "unavailable", None, [])
+            return _response(entry_id, run_id, "unavailable", None, [], None)
+        later = list(steps.later) if steps is not None else []
         if snapshot is not None:
             if snapshot.current_region_id != current.protocol_id:
-                return _response(entry_id, run_id, "unavailable", None, [])
+                return _response(entry_id, run_id, "unavailable", None, [], None)
             rooms = {room.protocol_id: room for room in floor.rooms}
             rows = _robot_rows(snapshot.rooms, rooms, current.id)
-            if rows and rows[0]["room_id"] == current.id:
-                return _response(entry_id, run_id, "robot", current.id, rows)
+            if rows and rows[0]["id"] == current.id:
+                return _response(
+                    entry_id, run_id, "robot", current.id, rows + later, steps
+                )
         fallback = _managed_rows(
-            current_run, {room.id: room for room in floor.rooms}, current.id
+            steps.rooms if steps is not None else (),
+            {room.id: room for room in floor.rooms},
+            current.id,
         )
         if fallback:
-            return _response(entry_id, run_id, "executor", current.id, fallback)
-        row: QueueRoomProjection = {
-            "room_id": current.id,
+            return _response(
+                entry_id, run_id, "executor", current.id, fallback + later, steps
+            )
+        row: QueueStep = {
+            "kind": "room",
+            "id": current.id,
             "name": current.name,
             "position": "current",
+            "source": "current_room",
             "cleaning_mode": None,
             "coverage_setting": None,
         }
-        return _response(entry_id, run_id, "current_room", current.id, [row])
+        return _response(
+            entry_id, run_id, "current_room", current.id, [row, *later], steps
+        )
+
+
+def _checkpoint(run: LastRun | None) -> RecoveryCheckpoint | None:
+    return run.live_checkpoint if run is not None else None
 
 
 def _robot_rows(
     visits: tuple[QueueRoom, ...], rooms: dict[str, Room], current_room_id: str
-) -> list[QueueRoomProjection]:
-    rows: list[QueueRoomProjection] = []
+) -> list[QueueStep]:
+    rows: list[QueueStep] = []
     for visit in visits:
         room = next(
             (
@@ -111,12 +136,14 @@ def _robot_rows(
         )
         if room is None:
             return []
-        row: QueueRoomProjection = {
-            "room_id": room.id,
+        row: QueueStep = {
+            "kind": "room",
+            "id": room.id,
             "name": room.name,
             "position": "current"
             if room.id == current_room_id and not rows
             else "waiting",
+            "source": "robot",
             "cleaning_mode": (
                 visit.cleaning_mode.value if visit.cleaning_mode else None
             ),
@@ -129,41 +156,26 @@ def _robot_rows(
 
 
 def _managed_rows(
-    run: LastRun | None, rooms: dict[str, Room], current_room_id: str
-) -> list[QueueRoomProjection]:
-    checkpoint = run.live_checkpoint if run is not None else None
-    if checkpoint is None:
-        return []
-    try:
-        cleaning_rooms = checkpoint.cleaning_rooms()
-    except TypeError, ValueError:
-        return []
-    completed = checkpoint.completed_room_ids | checkpoint.settled_room_ids
+    items: Sequence[CleaningRoom], rooms: dict[str, Room], current_room_id: str
+) -> list[QueueStep]:
+    """List the current leg's rooms from the one the robot is in, if all known."""
     current_index = next(
-        (
-            index
-            for index, room in enumerate(cleaning_rooms)
-            if room.room_id == current_room_id and room.room_id not in completed
-        ),
-        len(cleaning_rooms),
+        (index for index, room in enumerate(items) if room.room_id == current_room_id),
+        len(items),
     )
-    rows: list[QueueRoomProjection] = []
-    for item in cleaning_rooms[current_index:]:
-        if item.room_id in completed:
-            continue
+    rows: list[QueueStep] = []
+    for item in items[current_index:]:
         room = rooms.get(item.room_id)
-        if room is None:
-            return []
-        try:
-            mode = CleaningMode(item.cleaning_mode)
-            coverage = CoverageSetting(item.coverage_setting)
-        except ValueError:
+        mode, coverage = queue_settings(item.cleaning_mode, item.coverage_setting)
+        if room is None or mode is None or coverage is None:
             return []
         rows.append(
             {
-                "room_id": room.id,
+                "kind": "room",
+                "id": room.id,
                 "name": room.name,
                 "position": "current" if not rows else "waiting",
+                "source": "executor",
                 "cleaning_mode": mode.value,
                 "coverage_setting": coverage.value,
             }
@@ -176,7 +188,8 @@ def _response(
     run_id: str | None,
     source: QueueSource,
     current_room_id: str | None,
-    rooms: list[QueueRoomProjection],
+    steps: list[QueueStep],
+    run: RunSteps | None,
 ) -> web.Response:
     body: QueueProjection = {
         "entry_id": entry_id,
@@ -184,6 +197,7 @@ def _response(
         "source": source,
         "observed_at": time(),
         "current_room_id": current_room_id,
-        "rooms": rooms[:256],
+        "steps": steps[:256],
+        "areas": list(run.areas[:256]) if run is not None else [],
     }
     return web.json_response(body, headers=PRIVATE_NO_STORE_HEADERS)

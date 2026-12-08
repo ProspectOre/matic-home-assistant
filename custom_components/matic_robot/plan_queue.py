@@ -107,9 +107,10 @@ def edit_run_queue(
 
     Skip drops the target's first waiting entry, and a dropped room leaves
     the legs. Clean next moves it to the start of the waiting entries. Clean
-    again adds an area that already ran or was refused at the end, with
-    ``cleaning_mode`` and ``coverage_setting`` or else the area's own; a room
-    is cleaned again only through the robot's own queue. Raises
+    again adds an area being cleaned, one that already ran or one that was
+    refused at the end, with ``cleaning_mode`` and ``coverage_setting`` or
+    else the area's own; a room is cleaned again only through the robot's own
+    queue. Raises
     QueueChangeError with the reason the change cannot be made.
     """
     legs = queue.legs()
@@ -130,7 +131,7 @@ def edit_run_queue(
     if action is QueueAction.CLEAN_AGAIN:
         if found:
             raise QueueChangeError(f"{kind}_already_queued")
-        waiting.append(_repeated_area(queue, running, kind, target_id))
+        waiting.append(_repeated_area(queue, kind, target_id))
         waiting[-1] = {
             **waiting[-1],
             "cleaning_mode": cleaning_mode or waiting[-1]["cleaning_mode"],
@@ -172,13 +173,11 @@ def _not_waiting(running: PlanLeg, kind: QueueTargetKind, target_id: str) -> str
 
 
 def _repeated_area(
-    queue: RunQueue, running: PlanLeg, kind: QueueTargetKind, target_id: str
+    queue: RunQueue, kind: QueueTargetKind, target_id: str
 ) -> Mapping[str, str]:
-    """Return the entry of an area this run already reached, to run once more."""
+    """Return the entry of an area this run reached or is on, to run once more."""
     if kind == "room":
         raise QueueChangeError("room_not_queued")
-    if isinstance(running, AreaLeg) and running.area_id == target_id:
-        raise QueueChangeError("area_running")
     for entry in queue.entries:
         if entry.get("kind") == "area" and entry.get("area_id") == target_id:
             return entry

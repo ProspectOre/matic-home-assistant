@@ -569,7 +569,7 @@ test("a queue change is sent only while the robot cleans, and its notice says wh
       ownerEntryKey: h.store.value.owner?.entryKey ?? null, entryId: h.store.value.selection.entryId,
       floorId: h.store.value.selection.floorId, generation: h.store.value.generation,
       catalog: h.store.value.resources.plans.value, revision: h.store.value.queueScopeRevision });
-    const initial = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen", scope: queueScope() };
+    const initial = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen", scope: queueScope() };
     await h.effects.executeAction(initial);
     const idle = h.calls.length;
     h.store.replace({ ...h.store.value, activity: "cleaning" });
@@ -621,7 +621,7 @@ test("a robot change ends a pending queue change, and its late reply changes not
     h.store.replace({ ...h.store.value, activity: "cleaning" });
     await h.waitQueueController();
     h.holdService = true;
-    const sent = h.effects.executeAction({ id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen",
+    const sent = h.effects.executeAction({ id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen",
       scope: h.queueScope() });
     for (let i = 0; i < 20 && !h.releaseService; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
     const before = h.store.value.queuePending;
@@ -644,7 +644,7 @@ test("a connection drop keeps a sent queue change pending until its reply settle
     await h.waitQueueController();
     h.holdService = true;
     const state = h.store.value;
-    const action = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen",
+    const action = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen",
       scope: h.queueScope(state) };
     const sent = h.effects.executeAction(action);
     for (let i = 0; i < 20 && !h.releaseService; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -669,7 +669,7 @@ test("an uncertain timed out action requires explicit recovery and a late reply 
     h.store.replace({ ...h.store.value, activity: "cleaning" });
     await h.waitQueueController();
     h.holdService = true;
-    const action = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen", scope: h.queueScope() };
+    const action = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen", scope: h.queueScope() };
     const first = h.effects.executeAction(action);
     for (let i = 0; i < 20 && h.calls.length < 1; i += 1) await new Promise((resolve) => nativeSetTimeout(resolve, 0));
     for (let i = 0; i < 100 && h.store.value.queueUncertainToken === null; i += 1) await new Promise((resolve) => nativeSetTimeout(resolve, 1));
@@ -703,7 +703,7 @@ test("a generic transport rejection remains fenced until the owner explicitly ch
     h.store.replace({ ...h.store.value, activity: "cleaning" });
     await h.waitQueueController();
     h.holdService = true;
-    const action = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen", scope: h.queueScope() };
+    const action = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen", scope: h.queueScope() };
     const sent = h.effects.executeAction(action);
     for (let i = 0; i < 20 && h.calls.length < 1; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
     h.rejectServiceAt(0, new Error("websocket closed"));
@@ -740,7 +740,7 @@ test("a post-send integration readback timeout remains uncertain", async ({ page
     h.serviceError = Object.assign(new Error("robot readback timed out"), {
       translation_domain: "matic_robot", translation_key: "queue_change_failed",
     });
-    await h.effects.executeAction({ id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen", scope: h.queueScope() });
+    await h.effects.executeAction({ id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen", scope: h.queueScope() });
     const output = { calls: h.calls.length, uncertain: Boolean(h.store.value.queueUncertainToken),
       notice: h.store.value.notice?.key ?? null, tone: h.store.value.notice?.tone ?? null };
     h.effects.dispose();
@@ -755,7 +755,7 @@ test("a battery-only refresh leaves a retained queue action valid", async ({ pag
     const h = window.manualPreviewHarness;
     h.store.replace({ ...h.store.value, activity: "cleaning" });
     await h.waitQueueController();
-    const action = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen", scope: h.queueScope() };
+    const action = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen", scope: h.queueScope() };
     h.projection = { ...h.projection, activity: "cleaning", batteryPercent: 51 };
     h.effects.sync(h.projection);
     const revision = h.store.value.queueScopeRevision;
@@ -775,7 +775,7 @@ test("a robot switch isolates a held queue action from the new robot's pending s
     await h.waitQueueController();
     h.holdService = true;
     const state = h.store.value;
-    const firstAction = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen", scope: h.queueScope() };
+    const firstAction = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen", scope: h.queueScope() };
     const first = h.effects.executeAction(firstAction);
     for (let i = 0; i < 20 && h.calls.length < 1; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
     h.effects.sync({ ...h.projection, activity: "cleaning", vacuumEntityId: "vacuum.other" });
@@ -805,7 +805,7 @@ test("an old owner's late queue reply cannot clear the current owner's operation
     await h.waitQueueController();
     h.holdService = true;
     const state = h.store.value;
-    const firstAction = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen", scope: h.queueScope() };
+    const firstAction = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen", scope: h.queueScope() };
     const first = h.effects.executeAction(firstAction);
     for (let i = 0; i < 20 && h.calls.length < 1; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
     h.effects.sync({ ...h.projection, userKey: "another-user", activity: "cleaning" });
@@ -838,7 +838,7 @@ for (const transition of ["owner", "robot"]) {
       h.store.replace({ ...h.store.value, activity: "cleaning" });
       await h.waitQueueController();
       h.holdService = true;
-      const action = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen", scope: h.queueScope() };
+      const action = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen", scope: h.queueScope() };
       const sent = h.effects.executeAction(action);
       for (let i = 0; i < 20 && h.calls.length < 1; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
       if (kind === "owner") {
@@ -869,7 +869,7 @@ for (const transition of ["owner", "access", "floor", "catalog"]) {
       h.store.replace({ ...h.store.value, activity: "cleaning" });
       await h.waitQueueController();
       const state = h.store.value;
-      const action = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen",
+      const action = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen",
         scope: h.queueScope(state) };
       if (transition === "owner") {
         h.store.replace({ ...h.store.value, owner: { ...state.owner, userKey: "another-user" } });
@@ -904,7 +904,7 @@ test("a duplicate queue click cannot retire the matching pending service", async
     await h.waitQueueController();
     h.holdService = true;
     const state = h.store.value;
-    const action = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen",
+    const action = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen",
       scope: h.queueScope(state) };
     const sent = h.effects.executeAction(action);
     for (let i = 0; i < 20 && !h.releaseService; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -929,7 +929,7 @@ test("a held queue reply survives controller disposal and reconnects to the remo
     h.store.replace({ ...h.store.value, activity: "cleaning" });
     await h.waitQueueController();
     h.holdService = true;
-    const action = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen", scope: h.queueScope() };
+    const action = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen", scope: h.queueScope() };
     const sent = h.effects.executeAction(action);
     for (let i = 0; i < 20 && h.calls.length < 1; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
     const oldEffects = h.effects;
@@ -960,7 +960,7 @@ test("a queue action without captured scope is inert", async ({ page }) => {
   const result = await page.evaluate(async () => {
     const h = window.manualPreviewHarness;
     h.store.replace({ ...h.store.value, activity: "cleaning" });
-    await h.effects.executeAction({ id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen" });
+    await h.effects.executeAction({ id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen" });
     const output = { calls: h.calls.length, pending: h.store.value.queuePending };
     h.effects.dispose();
     return output;
@@ -976,7 +976,7 @@ test("a floor switch during a queue service clears only its pending state and su
     await h.waitQueueController();
     h.holdService = true;
     const state = h.store.value;
-    const action = { id: "change-queue", change: "skip_room", roomId: "room-a", room: "Kitchen",
+    const action = { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-a", name: "Kitchen",
       scope: h.queueScope(state) };
     const sent = h.effects.executeAction(action);
     for (let i = 0; i < 20 && !h.releaseService; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));

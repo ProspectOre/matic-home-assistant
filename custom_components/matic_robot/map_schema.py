@@ -25,6 +25,11 @@ type MapBlockReason = Literal[
 ]
 type RunOutcome = Literal["running", "finished", "not_finished", "unknown"]
 type QueueSource = Literal["robot", "executor", "current_room", "unavailable"]
+# Where one step's place in the queue comes from: the robot's readback, the
+# plan run's checkpoint, or only the room the robot reports it is in.
+type QueueStepSource = Literal["robot", "executor", "current_room"]
+type QueueCleaningMode = Literal["vacuum", "mop", "vacuum_and_mop"]
+type QueueCoverage = Literal["quick", "standard", "heavy_duty"]
 # Map metres, then the robot's own observation time of that pose in epoch
 # seconds (latest_pose field 5). Points saved before times were kept have none.
 type TrailPoint = tuple[float, float] | tuple[float, float, int]
@@ -193,25 +198,37 @@ class RunHistory(TypedDict):
     runs: list[RunRecord]
 
 
-class QueueRoom(TypedDict):
-    """One current or waiting room, without native goal identifiers."""
+class QueueStep(TypedDict):
+    """One current or waiting room or custom area, without native goal identifiers."""
 
-    room_id: str
+    kind: Literal["room", "area"]
+    id: str
     name: str
     position: Literal["current", "waiting"]
-    cleaning_mode: Literal["vacuum", "mop", "vacuum_and_mop"] | None
-    coverage_setting: Literal["quick", "standard", "heavy_duty"] | None
+    source: QueueStepSource
+    cleaning_mode: QueueCleaningMode | None
+    coverage_setting: QueueCoverage | None
+
+
+class QueueArea(TypedDict):
+    """A custom area in the running plan run, which Clean again can repeat."""
+
+    id: str
+    name: str
+    cleaning_mode: QueueCleaningMode | None
+    coverage_setting: QueueCoverage | None
 
 
 class QueueSnapshot(TypedDict):
-    """Private, current-run queue projection for Home."""
+    """The running clean's queue for Home, then a plan run's later parts."""
 
     entry_id: str
     run_id: str | None
     source: QueueSource
     observed_at: float | None
     current_room_id: str | None
-    rooms: list[QueueRoom]
+    steps: list[QueueStep]
+    areas: list[QueueArea]
 
 
 class RunTrail(TypedDict):
