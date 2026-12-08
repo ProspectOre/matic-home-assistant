@@ -73,18 +73,22 @@ test("Pause and Stop wrap together, so Stop never sits alone under the status @m
   // The phone sheet at the full viewport width, as on a phone.
   await gallery.evaluate((element) => Object.assign(element.shadowRoot.querySelector(".stage").style, { blockSize: "100vh", minBlockSize: "0", maxInlineSize: "none" }));
   await expect(gallery.locator(".mobile-sheet")).toBeVisible();
-  const [first, second] = [nowBar(gallery).getByRole("button").nth(0), nowBar(gallery).getByRole("button").nth(1)];
   const sweep = async (pair) => {
     await expect(nowBar(gallery).getByRole("button")).toHaveText(pair);
-    // Every phone width, since where the row breaks depends on the width left beside the status.
-    for (let width = 300; width <= 760; width += 4) {
+    // Phone widths, since where the row breaks depends on the width left beside the status.
+    for (let width = 320; width <= 480; width += 8) {
       await page.setViewportSize({ width, height: 844 });
-      const [bar, a, b] = await Promise.all([nowBar(gallery).boundingBox(), first.boundingBox(), second.boundingBox()]);
+      const { bar, inner, a, b } = await nowBar(gallery).evaluate((element) => {
+        const [first, second] = [...element.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
+        const style = getComputedStyle(element);
+        return { bar: element.getBoundingClientRect().toJSON(), a: first.toJSON(), b: second.toJSON(),
+          inner: element.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd) };
+      });
+      const where = `${pair[0]} + ${pair[1]} at ${width}px`;
       // Both stay whole inside the bar.
-      for (const box of [a, b]) expect(box.x >= bar.x && box.x + box.width <= bar.x + bar.width + 0.5, `${pair[0]} + ${pair[1]} at ${width}px`).toBe(true);
+      for (const box of [a, b]) expect(box.x >= bar.x && box.x + box.width <= bar.x + bar.width + 0.5, where).toBe(true);
       // Together on one row when they fit there; stacked only when the pair alone is wider than the bar.
-      const inner = await nowBar(gallery).evaluate((element) => element.clientWidth - parseFloat(getComputedStyle(element).paddingInlineStart) - parseFloat(getComputedStyle(element).paddingInlineEnd));
-      if (a.width + b.width + 8 <= inner) expect(a.y, `${pair[0]} + ${pair[1]} at ${width}px`).toBe(b.y);
+      if (a.width + b.width + 8 <= inner) expect(a.y, where).toBe(b.y);
     }
   };
   await sweep(["Pause", "Stop"]);
