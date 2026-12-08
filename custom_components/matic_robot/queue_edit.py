@@ -156,14 +156,25 @@ class RunQueueEditor:
                 )
             )
             run.legs[:] = progress.checkpoint.legs()
+            save = asyncio.ensure_future(
+                self._async_save(edited, skipped_room, skipped_area)
+            )
             try:
-                await self._async_save(edited, skipped_room, skipped_area)
-            except BaseException:
-                # The skip's records roll back with a failed save, so the
-                # change does too: a later checkpoint save must not store a
-                # queue whose skip was never recorded.
-                progress.run, progress.checkpoint, run.legs[:] = before
-                raise
+                await async_settled(save)
+            finally:
+                if saved(save):
+                    self._announce(skipped_room, skipped_area)
+                else:
+                    # The skip's records roll back with a failed save, so the
+                    # change does too: a later checkpoint save must not store
+                    # a queue whose skip was never recorded.
+                    progress.run, progress.checkpoint, run.legs[:] = before
+
+    def _announce(
+        self, skipped_room: CleaningRoom | None, skipped_area: AreaLeg | None
+    ) -> None:
+        """Fire the skip events of a saved change."""
+        run = self.run
         if skipped_room is not None:
             fire_room_event(
                 run.hass,
@@ -233,6 +244,27 @@ class RunQueueEditor:
 
         if not await repository.async_mutate_and_save(run.serial_number, mutate):
             raise QueueChangeError("no_clean_running")
+
+
+async def async_settled(save: asyncio.Future[None]) -> None:
+    """Await ``save``; if the caller is cancelled, wait for it to end first.
+
+    The repository finishes a save it began after its caller is cancelled,
+    so the caller holds the checkpoint lock until the save has settled and
+    only then knows whether to keep its change.
+    """
+    try:
+        # Waiting never cancels the save.
+        await asyncio.wait({save})
+    except asyncio.CancelledError:
+        await asyncio.wait({save})
+        raise
+    save.result()
+
+
+def saved(save: asyncio.Future[None]) -> bool:
+    """Return whether ``save`` ended and committed."""
+    return save.done() and not save.cancelled() and save.exception() is None
 
 
 @contextmanager
