@@ -28,7 +28,13 @@ from custom_components.matic_robot.slam_decoded_map import PageDigests, page_dig
 from custom_components.matic_robot.slam_render import (
     render_slam_map,
 )
-from tests.slam_store_probes import resident_bytes, saved_snapshot, stored_bytes
+from tests.slam_store_probes import (
+    encode_entry,
+    encode_snapshot,
+    resident_bytes,
+    saved_snapshot,
+    stored_bytes,
+)
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 
@@ -229,7 +235,7 @@ def test_large_floor_renderers_accept_capacity_and_keep_output_bounds():
     with Image.open(BytesIO(png)) as image:
         assert image.size == (512, 512)
     # Disk overhead is bounded separately from raw-byte capacity.
-    snapshot = snapshot_codec.encode_snapshot(
+    snapshot = encode_snapshot(
         tuple(photo for photo, _ in entries),
         tuple(structure for _, structure in entries),
         snapshot_codec.SnapshotMetadata(
@@ -636,7 +642,7 @@ async def test_truncation_under_current_bounds_survives_restart_unrecovered(hass
     ],
 )
 def test_snapshot_bounds_provenance_gates_recovery(bounds, recoverable, dirty):
-    snapshot = snapshot_codec.encode_snapshot(
+    snapshot = encode_snapshot(
         (synthetic_slam_entry(),),
         (synthetic_structure_entry(),),
         snapshot_codec.SnapshotMetadata(
@@ -673,7 +679,7 @@ def test_snapshot_bounds_provenance_gates_recovery(bounds, recoverable, dirty):
 
 def test_load_time_eviction_is_not_recoverable():
     pairs = floor_entries(3)
-    snapshot = snapshot_codec.encode_snapshot(
+    snapshot = encode_snapshot(
         tuple(p for p, _ in pairs),
         tuple(s for _, s in pairs),
         snapshot_codec.SnapshotMetadata(
@@ -694,9 +700,7 @@ def test_load_time_eviction_is_not_recoverable():
     assert loaded.truncated and loaded.bounds == storage._current_bounds()
     assert not loaded.can_recover_under(storage._current_bounds())
     # A mission change during legacy repair starts a fresh, untruncated cache.
-    snapshot["tiles"].append(
-        snapshot_codec.encode_entry(synthetic_slam_entry(mission_id=9, page_x=9))
-    )
+    snapshot["tiles"].append(encode_entry(synthetic_slam_entry(mission_id=9, page_x=9)))
     loaded = snapshot_codec.decode_snapshot(snapshot, storage._snapshot_limits())
     assert not loaded.truncated and loaded.bounds == storage._current_bounds()
 
@@ -801,7 +805,7 @@ async def test_restart_after_gap_pages_keeps_the_recovery_baseline(hass):
 )
 def test_malformed_recovery_baseline_is_ignored_and_marked_dirty(baseline):
     tile = decode_slam_tile(synthetic_slam_entry())
-    snapshot = snapshot_codec.encode_snapshot(
+    snapshot = encode_snapshot(
         (synthetic_slam_entry(),),
         (synthetic_structure_entry(),),
         snapshot_codec.SnapshotMetadata(
@@ -820,7 +824,7 @@ def test_malformed_recovery_baseline_is_ignored_and_marked_dirty(baseline):
 def test_recovery_baseline_round_trips_and_resets_on_mission_change():
     tile = decode_slam_tile(synthetic_slam_entry())
     baseline = (frozenset({"2:-1", "0:0"}), frozenset({"2:-1"}))
-    snapshot = snapshot_codec.encode_snapshot(
+    snapshot = encode_snapshot(
         (synthetic_slam_entry(),),
         (synthetic_structure_entry(),),
         snapshot_codec.SnapshotMetadata(
@@ -833,8 +837,6 @@ def test_recovery_baseline_round_trips_and_resets_on_mission_change():
     }
     loaded = snapshot_codec.decode_snapshot(snapshot, storage._snapshot_limits())
     assert loaded.baseline == baseline and not loaded.dirty
-    snapshot["tiles"].append(
-        snapshot_codec.encode_entry(synthetic_slam_entry(mission_id=9, page_x=9))
-    )
+    snapshot["tiles"].append(encode_entry(synthetic_slam_entry(mission_id=9, page_x=9)))
     loaded = snapshot_codec.decode_snapshot(snapshot, storage._snapshot_limits())
     assert loaded.baseline is None and not loaded.truncated

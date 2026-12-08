@@ -6,13 +6,11 @@ import asyncio
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime
-from functools import partial
 from time import monotonic
 
 from google.protobuf.message import DecodeError
 from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
-from homeassistant.helpers.storage import Store
 
 from .client import (
     MAX_SLAM_TILES,
@@ -25,7 +23,6 @@ from .client import (
     decode_slam_structure_tile,
     decode_slam_tile,
 )
-from .const import DOMAIN
 from .map_schema import MapBootstrapState, MapStreamState
 from .slam_decoded_map import (
     DecodedMap,
@@ -42,20 +39,17 @@ from .slam_map_health import (
     layer_overlap,
     map_health_state,
 )
+from .slam_page_store import Page, SlamPageStore
 from .slam_snapshot import (
     LegacyRecovery,
     SnapshotLimits,
     SnapshotMetadata,
-    StoredSnapshot,
-    decode_snapshot,
-    encode_snapshot,
     enforce_collection_bounds,
     entry_bytes,
     increment_count,
     tile_key,
 )
 
-STORAGE_VERSION = 1
 MAX_TILES = MAX_SLAM_TILES
 # Raw key/value bytes shared by both layers, not a per-layer allowance.
 # Base64 adds roughly one third on disk. Candidates use the same ceiling;
@@ -97,14 +91,7 @@ class SlamMapStore:
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self._hass = hass
-        self._store = Store[StoredSnapshot](
-            hass,
-            STORAGE_VERSION,
-            f"{DOMAIN}.slam_map.{entry_id}",
-            private=True,
-            atomic_writes=True,
-            serialize_in_event_loop=False,
-        )
+        self._pages = SlamPageStore(hass, entry_id, self._saved_pages)
         self._mission_token: str | None = None
         self._mission_id: int | None = None
         self._expected_mission_id: int | None = None
@@ -154,10 +141,7 @@ class SlamMapStore:
         """Load and validate the robot-local tile cache."""
         self._cancel_candidate_expiry()
         self._cancel_candidate_refresh_retry()
-        stored: object = await self._store.async_load() or {}
-        loaded = await self._hass.async_add_executor_job(
-            decode_snapshot, stored, _snapshot_limits()
-        )
+        loaded = await self._pages.async_load(_snapshot_limits())
         self._mission_token = loaded.mission_token
         self._mission_id = loaded.mission_id
         self._entries = loaded.entries
@@ -199,8 +183,6 @@ class SlamMapStore:
         self._bootstrap_photo_seen = False
         self._bootstrap_structure_seen = False
         self._bootstrap_failures = 0
-        if loaded.dirty:
-            self._schedule_save()
         self._notify_listeners()
 
     async def async_add(self, entry: HermesCollectionEntry) -> SlamTile:
@@ -888,7 +870,7 @@ class SlamMapStore:
         self._legacy_recovery = None
         self._truncation_bounds = _current_bounds()
         self._notify_listeners()
-        await self._store.async_remove()
+        await self._pages.async_remove()
 
     async def async_shutdown(self) -> None:
         """Close mutation and resolve pending private writes before unload."""
@@ -899,15 +881,9 @@ class SlamMapStore:
         self._cancel_candidate_refresh_retry()
         await self._async_cancel_candidate_refresh()
         self._collection_client = None
-        data = await self._hass.async_add_executor_job(
-            encode_snapshot,
-            tuple(self._entries.values()),
-            tuple(self._structure_entries.values()),
-            self._snapshot_health(),
-        )
-        # Store.async_save replaces and resolves any delayed save through the
-        # documented API, so a later config-entry removal cannot be resurrected.
-        await self._store.async_save(data)
+        # A later config-entry removal cannot be resurrected: the page store
+        # stops scheduling once flushed.
+        await self._pages.async_flush()
 
     def _enforce_bounds(self) -> bool:
         eviction = enforce_collection_bounds(
@@ -956,17 +932,19 @@ class SlamMapStore:
             listener()
 
     def _schedule_save(self) -> None:
-        """Debounce an immutable snapshot and encode it outside the event loop."""
+        """Save the changed pages once a burst of changes settles."""
         if self._closed:
             return
-        self._store.async_delay_save(
-            partial(
-                encode_snapshot,
-                tuple(self._entries.values()),
-                tuple(self._structure_entries.values()),
-                self._snapshot_health(),
+        self._pages.schedule_save(SAVE_DELAY_SECONDS)
+
+    def _saved_pages(self) -> tuple[tuple[Page, ...], SnapshotMetadata]:
+        """Return the pages and provenance a save writes, as they are now."""
+        return (
+            (
+                *((False, entry) for entry in self._entries.values()),
+                *((True, entry) for entry in self._structure_entries.values()),
             ),
-            SAVE_DELAY_SECONDS,
+            self._snapshot_health(),
         )
 
     def _snapshot_health(self) -> SnapshotMetadata:
