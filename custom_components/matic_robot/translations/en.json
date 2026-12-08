@@ -880,6 +880,8 @@
     "v4_activity_all_days": "All days",
     "v4_activity_all_rooms": "All rooms",
     "v4_activity_photo_tour": "Photo tour",
+    "v4_activity_photos_one": "{count} photo",
+    "v4_activity_photos_other": "{count} photos",
     "v4_activity_map_updated": "Map updated",
     "v4_activity_no_matches": "No activity matches these filters.",
     "v4_activity_photos_empty": "No photos are saved yet.",
