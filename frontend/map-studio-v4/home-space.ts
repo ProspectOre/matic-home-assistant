@@ -139,7 +139,7 @@ export const queueControls = ({
   const coverageSetting = queueSetting ?? selectedQueued?.coverageSetting ?? "";
   const emptySetting = addingRoom
     ? t("v4_queue_choose_setting", "Choose a setting")
-    : t("v4_queue_keep_setting", "Keep current setting");
+    : t("v4_queue_keep_setting", "No change");
   const held = !canChangeQueue(state);
   // Capture the scope at render time. A detached button can still receive a
   // click before Lit replaces it after an owner, floor, or catalog change.
@@ -234,7 +234,7 @@ export const queueControls = ({
           </select>
         </label>
       </div>
-      <p class="ms-meta">${t("v4_queue_room_scope", "All mapped rooms are listed. Skip and Clean next work only for rooms in the robot's current queue.")}</p>
+      <p class="ms-meta">${t("v4_queue_room_scope", "Skip and Clean next work only for rooms still in this clean.")}</p>
       <div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: room.name })}>
         ${button("skip_room", t("v4_queue_skip", "Skip"))}
         ${button("clean_room_next", t("v4_queue_next", "Clean next"))}
