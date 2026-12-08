@@ -22,6 +22,7 @@ export const shellWorkflowStyles = css`
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
     .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; margin-block: 0 var(--ms-space-1); }
+    .home-shortcuts-heading h3 { margin: 0; }
     .quick-actions.home-shortcuts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     .home-shortcuts .shortcut { --ms-local: var(--ms-surface-card); display: grid; grid-template-rows: 1fr auto; gap: var(--ms-space-2); align-items: stretch; min-inline-size: 0; padding: var(--ms-space-2); }
     .home-shortcuts article:only-child { grid-template: auto / minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-1); padding: var(--ms-space-1); }
