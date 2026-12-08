@@ -73,13 +73,25 @@ test("Pause and Stop wrap together, so Stop never sits alone under the status @m
   // The phone sheet at the full viewport width, as on a phone.
   await gallery.evaluate((element) => Object.assign(element.shadowRoot.querySelector(".stage").style, { blockSize: "100vh", minBlockSize: "0", maxInlineSize: "none" }));
   await expect(gallery.locator(".mobile-sheet")).toBeVisible();
-  const pause = nowBar(gallery).getByRole("button", { name: "Pause" });
-  // Every phone width, since where the row breaks depends on the width left beside the status.
-  for (let width = 300; width <= 760; width += 4) {
-    await page.setViewportSize({ width, height: 844 });
-    const [a, b] = await Promise.all([pause.boundingBox(), stopButton(gallery).boundingBox()]);
-    expect(a.y, `${width}px`).toBe(b.y);
-  }
+  const [first, second] = [nowBar(gallery).getByRole("button").nth(0), nowBar(gallery).getByRole("button").nth(1)];
+  const sweep = async (pair) => {
+    await expect(nowBar(gallery).getByRole("button")).toHaveText(pair);
+    // Every phone width, since where the row breaks depends on the width left beside the status.
+    for (let width = 300; width <= 760; width += 4) {
+      await page.setViewportSize({ width, height: 844 });
+      const [bar, a, b] = await Promise.all([nowBar(gallery).boundingBox(), first.boundingBox(), second.boundingBox()]);
+      // Both stay whole inside the bar.
+      for (const box of [a, b]) expect(box.x >= bar.x && box.x + box.width <= bar.x + bar.width + 0.5, `${pair[0]} + ${pair[1]} at ${width}px`).toBe(true);
+      // Together on one row when they fit there; stacked only when the pair alone is wider than the bar.
+      const inner = await nowBar(gallery).evaluate((element) => element.clientWidth - parseFloat(getComputedStyle(element).paddingInlineStart) - parseFloat(getComputedStyle(element).paddingInlineEnd));
+      if (a.width + b.width + 8 <= inner) expect(a.y, `${pair[0]} + ${pair[1]} at ${width}px`).toBe(b.y);
+    }
+  };
+  await sweep(["Pause", "Stop"]);
+  // Smart Stop's longer label beside Pause.
+  await patchState(gallery, { currentArea: "Kitchen", lastRun: { runId: "run-123", outcome: "running", roomCount: 3, completedRoomCount: 0,
+    smartStopEnabled: true, target: { kind: "room", id: "room-kitchen", name: "Kitchen" } } });
+  await sweep(["Pause", "Finish after this room"]);
 });
 
 test("Choose rooms keeps its own action while cleaning", async ({ page }) => {

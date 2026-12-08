@@ -86,6 +86,7 @@ export const nowBar = (p: {
   // A disabled button says why through the status and its detail.
   const why = detail ? "now-status now-detail" : "now-status";
   // Pause and Stop share one wrapper so they wrap as a pair: Stop never sits alone under the status.
+  // A pair too wide for the bar, such as Pause and Finish after this room, wraps inside it.
   return html`<section class=${p.pillExit ? "now-bar now-pill ms-surface ms-surface--floating" : "now-bar"} aria-label=${t("v4_robot_status_and_action", "Robot status and action")}>
     <span class="now-copy">
       <span class="now-title" id="now-status">${p.status.title}</span>

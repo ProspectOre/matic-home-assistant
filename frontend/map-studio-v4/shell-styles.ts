@@ -102,7 +102,7 @@ export const shellStyles = [tokens, base, controls, css`
     .now-title, .now-detail { display: block; overflow-wrap: anywhere; }
     .now-title { font: var(--ms-t-head); }
     .now-bar > .ms-btn { flex: none; }
-    .now-actions { display: flex; flex: none; gap: var(--ms-space-2); }
+    .now-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); min-inline-size: 0; }
     .inspector > .now-bar, .sheet-grip > .now-bar { --ms-local: var(--ms-surface-card); border-radius: var(--ms-radius-md); background: var(--ms-local); padding: var(--ms-space-2) var(--ms-space-3); }
     /* The spaces: a tab list under the wide Now bar, a tab bar at the foot of the phone sheet. */
     .inspector > .now-bar, .space-tabs { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
