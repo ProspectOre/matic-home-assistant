@@ -166,8 +166,11 @@ class RecoveryCheckpoint:
     stop_policy: ManagedStopPolicy | None
     completed_room_ids: frozenset[str]
     settled_room_ids: frozenset[str]
-    # A first-room mission ended before UPDATE sent the remaining rooms.
+    # A first-room mission ended before UPDATE sent the remaining rooms, or a
+    # queue change kept a room leg from merging with the rooms after it.
     room_leg_breaks: frozenset[str]
+    # Rooms a queue change took out of the legs; each is settled as skipped.
+    dropped_room_ids: frozenset[str]
     finished_area_legs: frozenset[int]
     # None until the run starts a room, then the rooms it started, in order.
     started_room_ids: tuple[str, ...] | None
@@ -219,6 +222,7 @@ class RecoveryCheckpoint:
             completed_room_ids=_ids(record, "completed_room_ids"),
             settled_room_ids=_ids(record, "settled_room_ids"),
             room_leg_breaks=_ids(record, "room_leg_breaks"),
+            dropped_room_ids=_ids(record, "dropped_room_ids"),
             finished_area_legs=frozenset(item for item in legs if isinstance(item, int))
             if isinstance(legs, list)
             else frozenset(),
@@ -268,6 +272,7 @@ class RecoveryCheckpoint:
             self.entries,
             single_room_missions=self.single_room_missions,
             room_leg_breaks=self.room_leg_breaks,
+            dropped_room_ids=self.dropped_room_ids,
         )
 
     def dispatching_room_leg(self) -> bool:
@@ -316,6 +321,7 @@ class LastRun:
     room_count: int
     completed_room_count: int
     skipped_room_ids: frozenset[str]
+    skipped_area_ids: frozenset[str]
     stop_policy: ManagedStopPolicy | None
     checkpoint: RecoveryCheckpoint | None
     _stored: Mapping[str, Any] = field(repr=False, compare=False)
@@ -334,6 +340,7 @@ class LastRun:
             room_count=stored_count(record, "room_count"),
             completed_room_count=stored_count(record, "completed_room_count"),
             skipped_room_ids=_ids(record, "skipped_room_ids"),
+            skipped_area_ids=_ids(record, "skipped_area_ids"),
             stop_policy=_stop_policy(record),
             checkpoint=RecoveryCheckpoint.parse(checkpoint)
             if isinstance(checkpoint, dict)

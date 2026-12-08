@@ -34,6 +34,7 @@ from .plan_model import (
     plan_floor_token,
     resolve_room_reference,
 )
+from .queue_edit import QueueTarget, resolve_queue_target, saved_area_names
 from .robot_commands import RobotCommands, enum_option
 
 if TYPE_CHECKING:
@@ -150,16 +151,67 @@ class RobotControls(RobotCommands):
         cleaning_mode: CleaningMode | None = None,
         coverage_setting: CoverageSetting | None = None,
     ) -> None:
-        """Skip, bring forward or repeat a room in the clean that is running."""
+        """Skip, bring forward or repeat a room or area in the running clean.
+
+        A room in the robot's queue changes there. A custom area, or a room in
+        a later leg of a plan run, changes the run's waiting legs instead.
+        """
         serial_number = self._session.info.serial_number
         floor_plan = self.current_floor_plan()
-        target = _resolve_one_room(room, floor_plan)
+        editor = self._plans.control.actor(serial_number).queue_editor
+        target = resolve_queue_target(
+            room,
+            {room.id: room.name for room in floor_plan.rooms},
+            editor.area_names() if editor is not None else {},
+            saved_area_names(self._plans.repository.robot(serial_number)),
+        )
+        if target.kind == "room" and (
+            editor is None or not editor.waits_for_room(target.id)
+        ):
+            await self._async_change_robot_queue(
+                action,
+                next(room for room in floor_plan.rooms if room.id == target.id),
+                floor_plan,
+                cleaning_mode=cleaning_mode,
+                coverage_setting=coverage_setting,
+            )
+            return
+        if editor is None:
+            raise _queue_error(
+                "area_not_queued"
+                if self._session.state.value.operational.cleaning
+                else "no_clean_running",
+                target.name,
+            )
+        async with self._plans.control.external_command(serial_number):
+            try:
+                await editor.async_edit(
+                    action,
+                    target,
+                    cleaning_mode=cleaning_mode,
+                    coverage_setting=coverage_setting,
+                )
+            except QueueChangeError as err:
+                raise _queue_error(err.reason, target.name) from err
+        self._fire_queue_changed(action, target, editor.run.run_id)
+
+    async def _async_change_robot_queue(
+        self,
+        action: QueueAction,
+        target: Room,
+        floor_plan: FloorPlan,
+        *,
+        cleaning_mode: CleaningMode | None,
+        coverage_setting: CoverageSetting | None,
+    ) -> None:
+        """Change a room in the robot's own queue of the running clean."""
+        serial_number = self._session.info.serial_number
         if not self._session.state.value.operational.cleaning:
-            raise _queue_error("no_clean_running", target)
+            raise _queue_error("no_clean_running", target.name)
         # The robot keeps the task, so the plan run driving it keeps ownership.
         async with self._plans.control.external_command(serial_number):
             if not self._session.state.value.operational.cleaning:
-                raise _queue_error("no_clean_running", target)
+                raise _queue_error("no_clean_running", target.name)
             if action is not QueueAction.SKIP:
                 self.require_daily_room_dispatch(
                     self.current_floor_plan(plan_floor_token(floor_plan)),
@@ -175,7 +227,7 @@ class RobotControls(RobotCommands):
                     coverage_setting=coverage_setting,
                 )
             except QueueChangeError as err:
-                raise _queue_error(err.reason, target) from err
+                raise _queue_error(err.reason, target.name) from err
             except (MaticError, ValueError) as err:
                 raise HomeAssistantError(
                     f"The robot did not take the change to {target.name}",
@@ -188,17 +240,25 @@ class RobotControls(RobotCommands):
             await self._plans.ledger.async_note_room_skipped(
                 serial_number, run_id, target.id
             )
+        self._fire_queue_changed(
+            action, QueueTarget("room", target.id, target.name), run_id
+        )
+        await self._session.heartbeat.async_request_refresh()
+
+    def _fire_queue_changed(
+        self, action: QueueAction, target: QueueTarget, run_id: str | None
+    ) -> None:
+        """Announce a queue change with the room or area it changed."""
         self._hass.bus.async_fire(
             f"{DOMAIN}_queue_changed",
             {
                 ATTR_ENTITY_ID: self._entity_id,
                 "action": action.value,
-                "room_id": target.id,
-                "room": target.name,
+                f"{target.kind}_id": target.id,
+                target.kind: target.name,
                 "run_id": run_id,
             },
         )
-        await self._session.heartbeat.async_request_refresh()
 
     async def _async_navigate(
         self,
@@ -275,9 +335,9 @@ QUEUE_COMMANDS = {
 }
 
 
-def _queue_error(reason: str, room: Room) -> ServiceValidationError:
+def _queue_error(reason: str, name: str) -> ServiceValidationError:
     """Create the error for a queue change the running clean cannot take."""
-    return _QUEUE_ERRORS[reason]({"room": room.name})
+    return _QUEUE_ERRORS[reason]({"room": name})
 
 
 _QUEUE_ERRORS: dict[str, Callable[[dict[str, str]], ServiceValidationError]] = {
@@ -305,6 +365,22 @@ _QUEUE_ERRORS: dict[str, Callable[[dict[str, str]], ServiceValidationError]] = {
     ),
     "already_next": lambda room: validation_error(
         "The room is already current or next", "queue_already_next", room
+    ),
+    "room_already_queued": lambda room: validation_error(
+        "The room is already waiting in this clean", "queue_room_already_queued", room
+    ),
+    "area_not_queued": lambda room: validation_error(
+        "The area isn't waiting in this clean", "queue_area_not_queued", room
+    ),
+    "area_already_queued": lambda room: validation_error(
+        "The area is already waiting in this clean",
+        "queue_area_already_queued",
+        room,
+    ),
+    "area_running": lambda room: validation_error(
+        "The area is being cleaned; stop the clean to end it",
+        "queue_area_running",
+        room,
     ),
 }
 
