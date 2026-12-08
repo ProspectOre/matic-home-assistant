@@ -655,15 +655,18 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [{ kind: "plan", id: "daily" }, { kind: "plan", id: "x" }] });
     const shortcutsHeading = panel.locator("#shortcuts-heading");
     const editButton = panel.getByRole("button", { name: "Edit shortcuts" });
+    // The Edit button sits beside the heading, so neither the heading nor the group it names reads "Edit".
     await expect(shortcutsHeading).toHaveText("Shortcuts");
-    await expect(editButton).toHaveText("");
-    const [headingBox, editBox] = await Promise.all([shortcutsHeading.boundingBox(), editButton.boundingBox()]);
+    await expect(panel.getByRole("group", { name: "Shortcuts", exact: true })).toBeVisible();
+    await expect(editButton).toHaveText("Edit");
+    const [headingBox, editBox] = await Promise.all([panel.locator(".home-shortcuts-heading").boundingBox(), editButton.boundingBox()]);
     expect(headingBox).not.toBeNull();
     expect(editBox).not.toBeNull();
     expect(editBox.x + editBox.width).toBeCloseTo(headingBox.x + headingBox.width, 0);
     expect(editBox.y).toBeGreaterThanOrEqual(headingBox.y);
     expect(editBox.y + editBox.height).toBeLessThanOrEqual(headingBox.y + headingBox.height);
     await panel.getByRole("button", { name: "Edit shortcuts" }).click();
+    await expect(panel.getByRole("button", { name: "Done editing shortcuts" })).toHaveText("Done");
     await expect(panel.locator(".home-shortcuts .shortcut:not(.shortcut-edit)")).toHaveCount(0);
     await panel.getByRole("button", { name: "Move Plan X up" }).click();
     await expect.poll(() => panel.locator(".home-shortcuts .card-name bdi").allTextContents()).toEqual(["Plan X", "Daily clean"]);
