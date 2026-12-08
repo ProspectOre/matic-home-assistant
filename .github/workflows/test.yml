@@ -226,6 +226,20 @@ jobs:
           name: browser-traces-${{ matrix.shard }}
           path: test-results/
 
+  # Commit messages and the PR title, so it reruns in full on every event,
+  # edits included: an edit run must not inherit a failure from an old title.
+  agent-text:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check agent-facing text
+        run: python3 .github/scripts/agent-text-check.py .
+      - name: Test the agent-text checker
+        run: python3 -B -m unittest discover -s .github/scripts -p test_agent_text_check.py
+
   # Home Assistant's two repository validators. They are quick and run on
   # every event, so an edit run never reports them skipped.
   hacs:
@@ -246,7 +260,7 @@ jobs:
 
   ci:
     name: ci
-    needs: [build, test, live, browser, hacs, hassfest]
+    needs: [build, test, live, browser, agent-text, hacs, hassfest]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event.action == 'edited' && !github.event.changes.base && 60 || 5 }}
@@ -267,12 +281,7 @@ jobs:
       - name: Require every lane to succeed
         if: ${{ !fromJSON(env.RECHECK) }}
         env:
-          BUILD: ${{ needs.build.result }}
-          TEST: ${{ needs.test.result }}
-          LIVE: ${{ needs.live.result }}
-          BROWSER: ${{ needs.browser.result }}
-          HACS: ${{ needs.hacs.result }}
-          HASSFEST: ${{ needs.hassfest.result }}
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          echo "build: $BUILD, test: $TEST, live: $LIVE, browser: $BROWSER, hacs: $HACS, hassfest: $HASSFEST"
-          [ "$BUILD" = success ] && [ "$TEST" = success ] && [ "$LIVE" = success ] && [ "$BROWSER" = success ] && [ "$HACS" = success ] && [ "$HASSFEST" = success ]
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null

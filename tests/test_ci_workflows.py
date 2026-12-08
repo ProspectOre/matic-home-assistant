@@ -376,11 +376,11 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
 
     assert ci["needs"] == [name for name in jobs if name != "ci"]
     assert ci["if"] == "always()"
-    for lane in ci["needs"]:
-        assert f'"${lane.upper()}" = success' in gate["run"]
-    assert gate["env"] == {
-        lane.upper(): f"${{{{ needs.{lane}.result }}}}" for lane in ci["needs"]
-    }
+    assert {"test", "live", "browser", "agent-text", "hacs", "hassfest"} <= set(
+        ci["needs"]
+    )
+    assert gate["env"] == {"RESULTS": "${{ toJSON(needs) }}"}
+    assert "jq -e 'all(.[]; .result == \"success\")'" in gate["run"]
     # An edit run's replays wait for the whole code run, up to 55 minutes.
     edit_run = "${{ github.event.action == 'edited' && !github.event.changes.base"
     assert ci["timeout-minutes"] == f"{edit_run} && 60 || 5 }}}}"
