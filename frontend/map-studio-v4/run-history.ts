@@ -237,6 +237,12 @@ class MaticRunHistoryV4 extends LitElement {
     return translate(this.localize, key, fallback, placeholders, this.dates);
   }
 
+  #photoCount(count: number): string {
+    return count === 1
+      ? this.#t("v4_activity_photos_one", "{count} photo", { count })
+      : this.#t("v4_activity_photos_other", "{count} photos", { count });
+  }
+
   #title(run: RunRecord): string {
     if (run.planName) return run.planName;
     const names = [...run.rooms, ...run.areas].map((item) => item.name);
@@ -507,7 +513,7 @@ class MaticRunHistoryV4 extends LitElement {
               return html`<article class="entry">
                 <button class="ms-row" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>
                   <span class="ms-row__body"><strong>${this.#t("v4_activity_photo_tour", "Photo tour")}</strong>
-                    <small>${entry.album.photos.length} · ${entry.occurredAt ? formatDateTime(entry.occurredAt, this.dates) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
+                    <small>${this.#photoCount(entry.album.photos.length)} · ${entry.occurredAt ? formatDateTime(entry.occurredAt, this.dates) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
                   ${photos.length ? html`<span class="thumbs" aria-hidden="true">${photos.map((photo) => this._previews[photo.id]
                     ? html`<img src=${this._previews[photo.id]} alt="" loading="lazy">`
                     : nothing)}</span>` : nothing}
