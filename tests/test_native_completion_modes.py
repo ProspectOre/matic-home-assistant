@@ -1,5 +1,6 @@
 """Synthetic command-specific native completion evidence."""
 
+import asyncio
 from datetime import timedelta
 from unittest.mock import AsyncMock
 
@@ -9,6 +10,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.matic_robot.client.cleaning_session import (
     decode_cleaning_session,
 )
+from custom_components.matic_robot.client.coverage_receipts import native_session_hash
 from custom_components.matic_robot.client.models import CleaningSessionRecord
 from custom_components.matic_robot.managed_observation import (
     NativeRoomVerdict,
@@ -17,6 +19,10 @@ from custom_components.matic_robot.managed_observation import (
 )
 from custom_components.matic_robot.managed_reconciliation import (
     _native_completion_match,
+)
+from custom_components.matic_robot.managed_run import (
+    PlanCancelledError,
+    RoomTakenOverError,
 )
 from custom_components.matic_robot.native_completion import (
     match_single_room_completions,
@@ -554,3 +560,71 @@ def test_legacy_session_preserves_explicit_vacuum_evidence():
     assert session.completed_rooms_for_mode("vacuum") == ("Study",)
     assert session.completed_rooms_for_mode("vacuum_and_mop") == ()
     assert session.room_durations_for_mode("vacuum") == (("Study", 30),)
+
+
+@pytest.mark.parametrize(
+    ("identity", "cancel_during_read", "raises"),
+    [
+        (b"", False, None),
+        (b"another-task", False, RoomTakenOverError),
+        (None, False, RoomTakenOverError),
+        (b"", True, PlanCancelledError),
+    ],
+)
+@pytest.mark.parametrize("single_room", [True, False])
+async def test_stale_pause_reads_the_native_session_before_calling_a_takeover(
+    identity, cancel_during_read, raises, single_room
+):
+    """A water pause can outlive the native mission in the stored state."""
+    key = bytes.fromhex("1214121209010203040506070811090a0b0c0d0e0f10")
+    session_hash = native_session_hash(key)
+    assert session_hash is not None
+    session = decode_cleaning_session(_session_payload(_vfield(5, 2) + _vfield(6, 1)))
+    reader = AsyncMock(return_value=(CleaningSessionRecord(key, session),))
+    cancel_event = asyncio.Event()
+
+    async def read_identity() -> bytes | None:
+        if cancel_during_read:
+            cancel_event.set()
+        return identity
+
+    robot = FakeRobot()
+    robot.show("paused", current_area="Study")
+    port = robot.port(session_identity=read_identity)
+    room = CleaningRoom("study", "Study", "vacuum", "standard")
+    dispatched = dt_util.utcnow() - timedelta(seconds=90)
+    arguments = {
+        "robot": port,
+        "cancel_event": cancel_event,
+        "attempts": 1,
+        "session_hash": session_hash,
+    }
+    if single_room:
+        verify = async_adjudicate_room_end(reader, None, room, dispatched, **arguments)
+        expected = NativeRoomVerdict.COMPLETED
+    else:
+        verify = async_verify_leg_completion(
+            reader, None, [room], dispatched, **arguments
+        )
+        expected = {"study": (session.ended_at, 30)}
+    if raises is None:
+        assert await verify == expected
+    else:
+        with pytest.raises(raises):
+            await verify
+
+
+async def test_stale_pause_without_a_session_hash_is_still_a_takeover():
+    robot = FakeRobot()
+    robot.show("paused", current_area="Study")
+    session_identity = AsyncMock(return_value=b"")
+    with pytest.raises(RoomTakenOverError):
+        await async_verify_leg_completion(
+            AsyncMock(return_value=()),
+            frozenset(),
+            [CleaningRoom("study", "Study", "vacuum", "standard")],
+            dt_util.utcnow() - timedelta(seconds=90),
+            robot=robot.port(session_identity=session_identity),
+            attempts=1,
+        )
+    session_identity.assert_not_awaited()
