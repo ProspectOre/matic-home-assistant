@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import stat
 import struct
 import tracemalloc
 import zlib
@@ -51,6 +53,22 @@ def test_pages_round_trip_and_append_after_the_committed_length(tmp_path) -> Non
 
     assert _read(path, False, [refs[0], more[0]], longer) == [_entry(1), _entry(3)]
     assert _read(path, True, [refs[1]], longer) == [_entry(2)]
+
+
+@pytest.mark.parametrize("committed", [False, True])
+def test_a_log_is_readable_only_by_its_owner(tmp_path, committed) -> None:
+    path = tmp_path / "log.bin"
+    length = 0
+    if committed:
+        # A log left readable by others is tightened by the next append.
+        _, length = append_pages(path, 0, [(False, _entry(1))])
+        path.chmod(0o644)
+    previous = os.umask(0o022)
+    try:
+        append_pages(path, length, [(False, _entry(2))])
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
 def test_bad_records_read_as_none_and_the_rest_survive(tmp_path) -> None:

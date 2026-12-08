@@ -52,6 +52,9 @@ def _record_frame(
     return head, _CRC.pack(crc)
 
 
+_PRIVATE_MODE = 0o600
+
+
 def append_pages(
     path: Path,
     committed_length: int,
@@ -64,7 +67,12 @@ def append_pages(
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     refs: list[PageRef] = []
-    with open(path, "r+b" if committed_length else "wb", buffering=0) as log:
+    flags = os.O_RDWR | os.O_CREAT | (0 if committed_length else os.O_TRUNC)
+    descriptor = os.open(path, flags, _PRIVATE_MODE)
+    with open(descriptor, "r+b", buffering=0) as log:
+        # Map pages are as private as the index: owner-only whatever the
+        # umask, and a log an older build left open is tightened.
+        os.fchmod(descriptor, _PRIVATE_MODE)
         if committed_length:
             log.truncate(committed_length)
             log.seek(committed_length)
