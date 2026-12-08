@@ -226,9 +226,27 @@ jobs:
           name: browser-traces-${{ matrix.shard }}
           path: test-results/
 
+  # Home Assistant's two repository validators. They are quick and run on
+  # every event, so an edit run never reports them skipped.
+  hacs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: HACS validation
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with:
+          category: integration
+
+  hassfest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
+
   ci:
     name: ci
-    needs: [build, test, live, browser]
+    needs: [build, test, live, browser, hacs, hassfest]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event.action == 'edited' && !github.event.changes.base && 60 || 5 }}
@@ -253,6 +271,8 @@ jobs:
           TEST: ${{ needs.test.result }}
           LIVE: ${{ needs.live.result }}
           BROWSER: ${{ needs.browser.result }}
+          HACS: ${{ needs.hacs.result }}
+          HASSFEST: ${{ needs.hassfest.result }}
         run: |
-          echo "build: $BUILD, test: $TEST, live: $LIVE, browser: $BROWSER"
-          [ "$BUILD" = success ] && [ "$TEST" = success ] && [ "$LIVE" = success ] && [ "$BROWSER" = success ]
+          echo "build: $BUILD, test: $TEST, live: $LIVE, browser: $BROWSER, hacs: $HACS, hassfest: $HASSFEST"
+          [ "$BUILD" = success ] && [ "$TEST" = success ] && [ "$LIVE" = success ] && [ "$BROWSER" = success ] && [ "$HACS" = success ] && [ "$HASSFEST" = success ]

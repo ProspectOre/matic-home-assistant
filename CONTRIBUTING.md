@@ -112,7 +112,8 @@ so no real home appears.
 
 Before a pull request merges:
 
-- CI passes: Test (its `ci` check) and Validate.
+- CI passes: Test's `ci` check, which covers every lane and the HACS and
+  hassfest validators.
 - Every pull request gets an automated code review of its whole diff. You need
   no account with an AI service. Wait for a successful `review` status on the
   current head and answer each finding with a fix or a reason.

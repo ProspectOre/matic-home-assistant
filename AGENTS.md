@@ -95,10 +95,10 @@ there lists any other exception with its reason.
 
 ## CI
 
-- Test (its `ci` check requires the build, the tests, the live lane and every
-  browser shard) and Validate run on GitHub-hosted runners for every pull
-  request and every push to `main` or a release branch. A test rejects any
-  other runner.
+- Test runs on GitHub-hosted runners for every pull request and every push
+  to `main` or a release branch. A test rejects any other runner. Its `ci`
+  check, the one required check, needs the build, the tests, the live lane,
+  every browser shard and the HACS and hassfest validators.
 - Nightly runs `check.py --all` and the live lane on the oldest supported,
   newest stable and beta Home Assistant. GitHub starts it from the default
   branch only.
