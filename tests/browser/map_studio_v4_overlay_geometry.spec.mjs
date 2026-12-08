@@ -134,11 +134,11 @@ test("the travel path shows earlier and later colours, stops at a gap and marks 
   const [earlier, later, halo, gap, dot] = await sample(page, [], { trail },
     [[21, 150], [45, 150], [32, 146], [100, 150], [150, 150]]);
   for (const path of ["webgl", "canvas"]) {
-    expectColour(earlier[path], [104, 81, 212], 3, `${path} earlier travel`);
-    expectColour(later[path], [244, 204, 93], 3, `${path} later travel`);
+    expectColour(earlier[path], [178, 222, 236], 3, `${path} earlier travel`);
+    expectColour(later[path], [11, 118, 168], 3, `${path} later travel`);
     expectColour(halo[path], [17, 24, 39], 6, `${path} edge`);
     expectColour(gap[path], GREY, 0, `${path} two metres with no observation`);
-    expectColour(dot[path], [244, 204, 93], 3, `${path} lone observation`);
+    expectColour(dot[path], [11, 118, 168], 3, `${path} lone observation`);
   }
 });
 
@@ -147,7 +147,7 @@ test("the trail shows the latest pass at a crossing in both renderers", async ({
     segments: [[[0.4, 3], [1.4, 3]], [[0.9, 2], [0.9, 3.2]]] };
   const [crossing] = await sample(page, [], { trail }, [[45, 150]]);
   for (const path of ["webgl", "canvas"]) {
-    expectColour(crossing[path], [244, 204, 93], 3, `${path} latest travel at a crossing`);
+    expectColour(crossing[path], [11, 118, 168], 3, `${path} latest travel at a crossing`);
   }
 });
 
