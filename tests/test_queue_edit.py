@@ -9,7 +9,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.matic_robot import vacuum
 from custom_components.matic_robot.client import QueueAction, QueueChangeError
@@ -168,6 +168,34 @@ async def test_skipping_an_area_records_it_on_the_run(hass) -> None:
         {"name": "Area", "result": "skipped"},
     ]
     assert editor.area_names() == {}
+
+
+@pytest.mark.parametrize(
+    "target",
+    [QueueTarget("room", "room-2", "Study"), QueueTarget("area", "area-mat", "Mat")],
+)
+async def test_a_skip_whose_save_fails_changes_nothing(hass, target) -> None:
+    manager, run, editor = await _running_plan(hass)
+    events = _events(hass, "room_skipped", "area_skipped")
+    legs, progress = list(run.legs), run.progress
+    before = progress.run, progress.checkpoint
+    failure = HomeAssistantError("synthetic storage failure")
+
+    with (
+        patch.object(manager.repository, "async_mutate_and_save", side_effect=failure),
+        pytest.raises(HomeAssistantError),
+    ):
+        await editor.async_edit(QueueAction.SKIP, target)
+    await hass.async_block_till_done()
+
+    assert run.legs == legs
+    assert (progress.run, progress.checkpoint) == before
+    assert events == []
+    # A later checkpoint save stores the queue as it was.
+    await progress.save(progress.checkpoint.stored())
+    stored = manager.repository.run_record(SERIAL, "run-1")
+    assert stored is not None and stored.checkpoint is not None
+    assert _names(stored.checkpoint.legs()) == _names(legs)
 
 
 async def test_an_edit_survives_a_restart_with_its_finished_areas(hass) -> None:

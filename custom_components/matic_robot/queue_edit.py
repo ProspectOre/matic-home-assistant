@@ -113,9 +113,10 @@ class RunQueueEditor:
     ) -> None:
         """Change the run's waiting legs, save the change and announce a skip.
 
-        The change takes effect under the checkpoint lock before it is saved,
+        The change takes effect under the checkpoint lock while it is saved,
         so a checkpoint save that waited for the lock stores it too, and the
         run sends no leg without first saving the checkpoint that holds it.
+        A failed save undoes the change.
         Raises QueueChangeError with the reason the change can't be made.
         """
         run = self.run
@@ -148,15 +149,21 @@ class RunQueueEditor:
                 if skipped is not None and skipped.kind == "room"
                 else None
             )
+            before = progress.run, progress.checkpoint, list(run.legs)
             progress.apply(
                 QueueEdited(
                     edited, skipped_room.room_id if skipped_room is not None else None
                 )
             )
             run.legs[:] = progress.checkpoint.legs()
-            # A failed save leaves the change in effect: the run's next
-            # checkpoint save stores it.
-            await self._async_save(edited, skipped_room, skipped_area)
+            try:
+                await self._async_save(edited, skipped_room, skipped_area)
+            except BaseException:
+                # The skip's records roll back with a failed save, so the
+                # change does too: a later checkpoint save must not store a
+                # queue whose skip was never recorded.
+                progress.run, progress.checkpoint, run.legs[:] = before
+                raise
         if skipped_room is not None:
             fire_room_event(
                 run.hass,
