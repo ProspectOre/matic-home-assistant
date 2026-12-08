@@ -11,6 +11,9 @@ test("Activity Compare with now uses the capture catalog and opens the compariso
   await compare.click();
 
   await expect(gallery.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
-  await expect(gallery.getByRole("region", { name: "Room changes" })).toBeVisible();
+  await expect(gallery.getByText("These maps don't line up, so changes can't be counted.", { exact: true })).toBeVisible();
+  await expect(gallery.getByRole("region", { name: "Room changes" })).toHaveCount(0);
+  // Each preview is named by its Map A or Map B choice, so it carries no chip or map tools.
+  await expect(gallery.locator(".map-preview .ms-chip, .map-preview .map-tools")).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: "Compare with now", exact: true })).toHaveCount(0);
 });

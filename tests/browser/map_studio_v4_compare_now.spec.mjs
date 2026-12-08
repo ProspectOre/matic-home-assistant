@@ -19,7 +19,7 @@ test("Compare with now captures a distinct map and opens the mounted comparison"
     event.type === "set-comparison-active" && event.value))).toBe(true);
   await expect(page.getByRole("combobox", { name: "Map A" })).toHaveValue(id(1));
   await expect(page.getByRole("combobox", { name: "Map B" })).toHaveValue(id(3));
-  await expect(page.getByRole("region", { name: "Room changes" })).toContainText(/unknown/i);
+  await expect(page.getByRole("region", { name: "Room changes" })).toHaveCount(0);
   const comparedMaps = page.locator("matic-map-comparison-v4 p.ms-sr-only");
   await expect(comparedMaps).toContainText("Saved 1");
   await expect(comparedMaps).toContainText("Current capture");

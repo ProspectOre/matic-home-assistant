@@ -719,16 +719,16 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   #renderRail(showScene: boolean) {
-    if (!showScene) return nothing;
+    // A comparison preview is named by its Map A or Map B choice and has no tools.
+    if (!showScene || this.comparisonMode) return nothing;
     const state = this.state;
     const view = topView(state);
     const saved = savedMapPosition(state);
     // View stores the household's choice even when a task temporarily forces
     // another camera. Without a scene there is nothing to fit, switch or inspect.
-    const showView = !this.comparisonMode;
-    const showCamera = showView && view === "three";
-    const showMapChoices = showView && state.workflow !== "areaReview";
-    const followAvailable = showView && canFollowRobot(state, "follow")
+    const showCamera = view === "three";
+    const showMapChoices = state.workflow !== "areaReview";
+    const followAvailable = canFollowRobot(state, "follow")
       && Boolean(this.#renderer?.robotMoving);
     const camera = this.#renderer?.camera;
     const rotated = Boolean(camera && !camera.orthographic
@@ -757,7 +757,7 @@ export class MaticMapCanvasV4 extends LitElement {
           </div>
         ` : nothing}
 
-        <div ?hidden=${this.comparisonMode} class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
+        <div class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
           ${showMapChoices ? html`<details name="map-controls" class="map-control ms-surface ms-surface--floating" ?open=${this.#mapOptionsOpen} @toggle=${(event: Event) => this.#controlToggled(event)} @keydown=${this.#controlKeyDown}>
             <summary class="ms-btn ms-btn--icon" role="button" data-map-menu aria-expanded=${String(this.#mapOptionsOpen)} aria-label=${this.#t("v4_map_options", "Map options")} title=${this.#t("v4_map_options", "Map options")}>${icon(iconMapOptions)}</summary>
             ${this.#mapOptionsOpen ? this.#renderControlPanel() : nothing}
