@@ -85,19 +85,20 @@ export const nowBar = (p: {
   const detail = [p.status.detail, p.status.estimate].filter(Boolean).join(" · ");
   // A disabled button says why through the status and its detail.
   const why = detail ? "now-status now-detail" : "now-status";
+  // Pause and Stop share one wrapper so they wrap as a pair: Stop never sits alone under the status.
   return html`<section class=${p.pillExit ? "now-bar now-pill ms-surface ms-surface--floating" : "now-bar"} aria-label=${t("v4_robot_status_and_action", "Robot status and action")}>
     <span class="now-copy">
       <span class="now-title" id="now-status">${p.status.title}</span>
       ${detail ? html`<span class="now-detail ms-meta ms-num" id="now-detail">${detail}</span>` : nothing}
     </span>
-    ${p.actions.map((action) => { const { id, enabled } = action; const buttonLabel = label(action); return html`<button
+    ${p.actions.length ? html`<span class="now-actions">${p.actions.map((action) => { const { id, enabled } = action; const buttonLabel = label(action); return html`<button
       class=${id === "stop" || id === "stop-now" ? "ms-btn ms-btn--primary ms-btn--danger" : "ms-btn ms-btn--secondary"}
       type="button"
       aria-label=${id === "stop" && !action.finishLabel ? t("v4_stop_cleaning_label", "Stop cleaning") : nothing}
       aria-disabled=${enabled ? nothing : "true"}
       aria-describedby=${enabled ? nothing : why}
       @click=${() => { if (enabled) p.onAction(id); }}
-    >${buttonLabel}</button>`; })}
+    >${buttonLabel}</button>`; })}</span>` : nothing}
     ${p.onOpen ? html`<button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_open_this_run", "Open this run")}
       title=${t("v4_open_this_run", "Open this run")} @click=${p.onOpen}>${icon(iconChevronRight, { directional: true })}</button>` : nothing}
     ${p.pillExit ?? nothing}

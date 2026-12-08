@@ -67,6 +67,21 @@ for (const narrow of [false, true]) {
   });
 }
 
+test("Pause and Stop wrap together, so Stop never sits alone under the status @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, "cleaning", true);
+  // The phone sheet at the full viewport width, as on a phone.
+  await gallery.evaluate((element) => Object.assign(element.shadowRoot.querySelector(".stage").style, { blockSize: "100vh", minBlockSize: "0", maxInlineSize: "none" }));
+  await expect(gallery.locator(".mobile-sheet")).toBeVisible();
+  const pause = nowBar(gallery).getByRole("button", { name: "Pause" });
+  // Every phone width, since where the row breaks depends on the width left beside the status.
+  for (let width = 300; width <= 760; width += 4) {
+    await page.setViewportSize({ width, height: 844 });
+    const [a, b] = await Promise.all([pause.boundingBox(), stopButton(gallery).boundingBox()]);
+    expect(a.y, `${width}px`).toBe(b.y);
+  }
+});
+
 test("Choose rooms keeps its own action while cleaning", async ({ page }) => {
   const gallery = await loadGallery(page, "rooms-ready", false);
   const selection = await gallery.evaluate((element) => element.getWorkspaceSnapshot().selection);
