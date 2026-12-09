@@ -12,6 +12,8 @@ from .stop_reason import stop_reason_name
 # Keep raw Hermes codes alongside names; this is not a firmware-wide guarantee.
 # https://github.com/ProspectOre/matic-home-assistant/issues/382
 _OBSERVED_ERROR_NAMES = {
+    205: "Bag missing",
+    206: "Bag full",
     207: "Lid open (observed with code 207)",
     220: "Mopping water unavailable",
 }
