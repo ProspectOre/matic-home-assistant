@@ -100,7 +100,9 @@ for (const narrow of [false, true]) {
       await expect(shell.locator(".now-title")).toHaveText(title);
       if (detail) await expect(shell.locator(".now-detail")).toHaveText(detail);
     };
-    await expectStatus("Cleaning", "0 of 3 rooms done");
+    // No room is confirmed during the first mission, so there is no count yet.
+    await expectStatus("Cleaning");
+    await expect(shell.locator(".now-detail")).toHaveCount(0);
     await expect(shell.getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
     const update = (fields) => page.evaluate((fields) => {
       const panel = document.querySelector(window.__panelFixture.panelTag);
@@ -198,12 +200,12 @@ test("comparison keeps active robot status visible in the packaged shell", async
     const shell = document.createElement("matic-map-shell-v4");
     shell.id = "comparison-status-shell";
     shell.state = { ...state, comparisonActive: true, dataMode: "history", activity: "cleaning",
-      lastRun: { runId: "run-1", outcome: "running", completedRoomCount: 0, roomCount: 3 } };
+      lastRun: { runId: "run-1", outcome: "running", completedRoomCount: 1, roomCount: 3 } };
     document.body.append(shell);
   });
   const shell = page.locator("#comparison-status-shell");
   await expect(shell.locator(".now-title")).toHaveText("Cleaning");
-  await expect(shell.locator(".now-detail")).toHaveText("0 of 3 rooms done");
+  await expect(shell.locator(".now-detail")).toHaveText("1 of 3 rooms done");
   for (const [activity, title] of [["paused", "Paused"], ["returning", "Returning"], ["recharging", "Charging to resume"]]) {
     await shell.evaluate((element, activity) => element.state = { ...element.state, activity }, activity);
     await expect(shell.locator(".now-title")).toHaveText(title);

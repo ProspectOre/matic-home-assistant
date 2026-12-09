@@ -54,6 +54,16 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     translate(localize, key, fallback, placeholders, dates);
   const confirmedRooms = (run: { completedRoomCount: number; roomCount: number }): string =>
     t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount });
+  // Home Assistant confirms a mission's rooms from the robot's record of it,
+  // which it reads when the mission ends. Until then the queue says what is left.
+  const roomsLeft = (run: { runId: string; roomCount: number }): string | undefined => {
+    const queue = state.resources.queue.value;
+    if (!queue || queue.entryId !== state.selection.entryId || queue.runId !== run.runId
+      || (queue.source !== "robot" && queue.source !== "executor")) return undefined;
+    const left = new Set(queue.steps.filter((step) => step.kind === "room").map((step) => step.id)).size;
+    return left > 0 && left <= run.roomCount
+      ? t("v4_rooms_left", "{left} of {total} rooms left", { left, total: run.roomCount }) : undefined;
+  };
   const roomProgressEstimate = (): string | undefined => {
     const timing = state.lastRun?.outcome === "running" ? state.lastRun.estimate : undefined;
     const area = roomKey(state.currentArea);
@@ -128,6 +138,10 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     const estimate = roomProgressEstimate() ?? (run?.percent != null && minutes !== null
       ? t("v4_run_time_left", "{percent}% done · about {minutes} min left", { percent: run.percent, minutes })
       : undefined);
+    // Nothing is confirmed during a run's first mission, so "0 done" would
+    // read as no progress: without the queue, say nothing about the count.
+    const rooms = progress
+      ? roomsLeft(progress) ?? (progress.completedRoomCount ? confirmedRooms(progress) : "") : "";
     const title = run?.phase === "interior" ? t("v4_cleaning_interior", "Cleaning the interior")
       : run?.phase === "edges" ? t("v4_cleaning_edges", "Cleaning edges")
       : run?.phase === "toekicks" ? t("v4_cleaning_toekicks", "Cleaning toekicks")
@@ -135,10 +149,8 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     return {
       title,
       estimate,
-      detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable") : progress
-        ? confirmedRooms(progress)
-          + (room ? ` · ${t("v4_cleaning_room", "In {room}", { room })}` : "")
-        : room ? t("v4_cleaning_room", "In {room}", { room }) : battery,
+      detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable")
+        : [rooms, room ? t("v4_cleaning_room", "In {room}", { room }) : ""].filter(Boolean).join(" · ") || (progress ? "" : battery),
     };
   }
   if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready") };
