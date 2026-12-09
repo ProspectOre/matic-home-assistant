@@ -36,7 +36,13 @@ from .plan_queue import (
 )
 from .plans import CleaningPlanManager
 from .room_settlement import settle_room_record
-from .run_machine import AreaSkipped, QueueEdited, RunProgress, transition
+from .run_machine import (
+    AreaSkipped,
+    QueueEdited,
+    QueueEditFailed,
+    RunProgress,
+    transition,
+)
 from .verified_completion import global_room
 
 
@@ -122,7 +128,8 @@ class RunQueueEditor:
         then stops its mission. Another change takes effect under the
         checkpoint lock while it is saved, so a checkpoint save that waited
         for the lock stores it too, and the run sends no leg without first
-        saving the checkpoint that holds it. A failed save undoes it.
+        saving the checkpoint that holds it. A failed save takes the
+        change back and keeps the run's own moves.
         Raises QueueChangeError with the reason the change can't be made.
         """
         run = self.run
@@ -238,7 +245,6 @@ class RunQueueEditor:
             if skipped is not None and skipped.kind == "room"
             else None
         )
-        before = progress.run, progress.checkpoint, list(run.legs)
         progress.apply(
             QueueEdited(
                 edited, skipped_room.room_id if skipped_room is not None else None
@@ -256,8 +262,15 @@ class RunQueueEditor:
             else:
                 # The skip's records roll back with a failed save, so the
                 # change does too: a later checkpoint save must not store a
-                # queue whose skip was never recorded.
-                progress.run, progress.checkpoint, run.legs[:] = before
+                # queue whose skip was never recorded. Only the change goes
+                # back: what the run did meanwhile stays.
+                progress.apply(
+                    QueueEditFailed(
+                        queue,
+                        skipped_room.room_id if skipped_room is not None else None,
+                    )
+                )
+                run.legs[:] = progress.checkpoint.legs()
 
     async def _async_save(
         self,
