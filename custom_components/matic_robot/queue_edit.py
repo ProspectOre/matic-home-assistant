@@ -322,14 +322,18 @@ async def async_settled(save: asyncio.Future[None]) -> None:
 
     The repository finishes a save it began after its caller is cancelled,
     so the caller holds the checkpoint lock until the save has settled and
-    only then knows whether to keep its change.
+    only then knows whether to keep its change. Every cancellation waits.
     """
-    try:
-        # Waiting never cancels the save.
-        await asyncio.wait({save})
-    except asyncio.CancelledError:
-        await asyncio.wait({save})
-        raise
+    cancelled = False
+    while True:
+        try:
+            # Waiting never cancels the save.
+            await asyncio.wait({save})
+            break
+        except asyncio.CancelledError:
+            cancelled = True
+    if cancelled:
+        raise asyncio.CancelledError
     save.result()
 
 
