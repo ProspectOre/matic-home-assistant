@@ -285,7 +285,7 @@
     "v4_inspect_movement": "Movement",
     "v4_inspect_point": "Point",
     "v4_inspect_point_of": "{number} of {count}",
-    "v4_inspect_trail_note": "Times come from the robot. Arrows on the trail point the way it went.",
+    "v4_inspect_trail_note": "Times come from the robot. The trail brightens the way the robot went.",
     "v4_inspect_earlier": "Earlier point",
     "v4_inspect_later": "Later point",
     "v4_inspect_follow": "Follow the robot",
