@@ -41,6 +41,8 @@ class RobotActivity(StrEnum):
     ERROR = "error"
     PAUSED = "paused"
     CLEANING = "cleaning"
+    HEADING_TO_SINK = "heading_to_sink"
+    WAITING_FOR_REFILL = "waiting_for_refill"
     RETURNING = "returning"
     CHARGING = "charging"
     DOCKED = "docked"
@@ -109,6 +111,8 @@ class CuesIntent(StrEnum):
 # Robot error-list codes with a verified meaning, from the native
 # KabukiDisplayedError mapping in the Matic 1.167.0 Android client. Every
 # other code (live firmware also sends 207 and 304) is reported as unknown.
+_CHARGING_TO_RESUME = (120, 302)
+
 ROBOT_ALERTS: dict[int, str] = {205: "bag_missing", 206: "bag_full"}
 ROBOT_ALERT_OPTIONS = ("none", *ROBOT_ALERTS.values(), "unknown")
 
@@ -137,6 +141,13 @@ class RobotOperationalState:
     following_person: bool | None = None
     bag_full: bool | None = None
     bag_missing: bool | None = None
+    heading_to_sink: bool = False
+    waiting_for_refill: bool = False
+
+    @property
+    def refill_trip(self) -> bool:
+        """Return whether the robot left its clean to get its water refilled."""
+        return self.cleaning and (self.heading_to_sink or self.waiting_for_refill)
 
     @property
     def activity(self) -> RobotActivity:
@@ -146,8 +157,18 @@ class RobotOperationalState:
         # (see below), which stays visible through ``error_codes`` / ``problem``.
         # A paused robot with an error code and neither is stopped by a real
         # error, and reports ``ERROR``.
+        # The Matic app ranks the refill wait above a pause and the cleaning
+        # flag, and only charging to resume (120, 302) above it.
+        if self.waiting_for_refill and not any(
+            code in self.state_codes for code in _CHARGING_TO_RESUME
+        ):
+            return RobotActivity.WAITING_FOR_REFILL
         if self.paused and (self.cleaning or self.is_charging or not self.error_codes):
             return RobotActivity.PAUSED
+        # During a clean the app shows the drive to the sink as cleaning,
+        # heading to the sink; without a clean it is ordinary navigation.
+        if self.refill_trip:
+            return RobotActivity.HEADING_TO_SINK
         if self.returning:
             return RobotActivity.RETURNING
         # Firmware can retain task and warning flags while the robot is

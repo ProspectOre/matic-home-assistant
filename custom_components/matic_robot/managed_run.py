@@ -13,7 +13,7 @@ from typing import ClassVar
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
-from .client import CoverageGuardError, CoverageGuardReason, MaticError
+from .client import CoverageGuardError, CoverageGuardReason, MaticError, RobotActivity
 from .const import DOMAIN
 from .plan_model import CleaningRoom
 
@@ -48,9 +48,19 @@ class RoomRunOutcome(StrEnum):
     HANDOFF_CANDIDATE = "handoff_candidate"
     SUSPENDED = "suspended"
     PAUSED = "paused"
+    WATER_REFILL = "water_refill"
     INTERRUPTED = "interrupted"
     STOPPED_IN_PLACE = "stopped_in_place"
     ROOM_CHANGED = "room_changed"
+
+
+# A water refill holds the room as a pause does: the robot keeps its task and
+# comes back to the room once it has water.
+HOLD_OUTCOMES = {
+    RobotActivity.PAUSED: RoomRunOutcome.PAUSED,
+    RobotActivity.HEADING_TO_SINK: RoomRunOutcome.WATER_REFILL,
+    RobotActivity.WAITING_FOR_REFILL: RoomRunOutcome.WATER_REFILL,
+}
 
 
 @dataclass(frozen=True, slots=True)

@@ -19,6 +19,9 @@ const activityForVacuum = (
   if (attributes?.recharge_and_resume === true) {
     return "recharging";
   }
+  if (attributes?.water_refill === "heading_to_sink" || attributes?.water_refill === "waiting_for_refill") {
+    return attributes.water_refill;
+  }
   switch (state) {
     case "cleaning":
       return "cleaning";

@@ -24,6 +24,13 @@ the clean straight away, and otherwise it continues once the wait ends. A plan
 docked between rooms holds no task, so a summon then ends the plan like any
 other direct command. The floor must have a saved sink location.
 
+A robot that runs out of water while mopping goes to the sink by itself. The
+vacuum then shows paused, with `water_refill` set to `heading_to_sink` on the
+way and `waiting_for_refill` at the sink; it is empty otherwise. A plan holds
+the room and its clock until the robot is back. Refill the tank and close the
+lid, and the clean carries on. Start is refused during the trip, because it
+would replace the clean the robot is holding.
+
 ```yaml
 actions:
   - action: vacuum.send_command

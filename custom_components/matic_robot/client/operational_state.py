@@ -62,6 +62,11 @@ _CUES_GESTURES_BY_FIELD = {
 }
 
 
+# The Matic 1.167.0 Android client names 301 "navigating to sink" and 300
+# "waiting for water refill". A robot that ran dry mid-clean reported 104 and
+# 301 on the drive, then 300 alone until it was refilled, with 119 throughout.
+_HEADING_TO_SINK = 301
+_WAITING_FOR_REFILL = 300
 _BAG_MISSING_ERROR = 205
 _BAG_FULL_ERROR = 206
 _OPERATIONAL_STATE_MAX_BYTES = 256 * 1024
@@ -107,6 +112,8 @@ def decode_operational_state(payload: bytes) -> RobotOperationalState:
     if wire.HasField("battery_fraction") and math.isfinite(wire.battery_fraction):
         percentage = max(0, min(100, round(wire.battery_fraction * 100)))
     states = tuple(wire.states)
+    heading_to_sink = _HEADING_TO_SINK in states
+    waiting_for_refill = _WAITING_FOR_REFILL in states
     return RobotOperationalState(
         battery_percentage=percentage,
         state_codes=states,
@@ -116,7 +123,10 @@ def decode_operational_state(payload: bytes) -> RobotOperationalState:
         low_charge=206 in states,
         paused=any(code in states for code in (120, 200, 302)),
         cleaning=119 in states,
-        returning=104 in states,
+        # 104 is the app's "navigating", which a clean's drive to the sink
+        # sets too.
+        returning=104 in states
+        and not (119 in states and (heading_to_sink or waiting_for_refill)),
         software_version=decode_text_from_fields(fields, 4),
         release_channel=decode_text_from_fields(fields, 5),
         current_area=decode_text_from_fields(fields, 16),
@@ -128,6 +138,8 @@ def decode_operational_state(payload: bytes) -> RobotOperationalState:
         following_person=following_person,
         bag_full=(_BAG_FULL_ERROR in wire.errors) if errors_reported else None,
         bag_missing=(_BAG_MISSING_ERROR in wire.errors) if errors_reported else None,
+        heading_to_sink=heading_to_sink,
+        waiting_for_refill=waiting_for_refill,
     )
 
 

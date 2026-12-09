@@ -13,6 +13,7 @@ import {
   hasStoppableWork,
   heldReasonKey,
   isLegacyPlanReduction,
+  isRefilling,
   noButton,
   selectGlobalPrimaryAction,
 } from "./state";
@@ -211,7 +212,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
       ...(!current ? { reason: "Can't clean this area until you redraw it.", reasonKey: "v4_reason_run_area" }
         : canStartMotion(state) ? {}
           // A clean under way outranks a write or a Pause in flight: Stop is what frees it.
-          : state.activity === "cleaning" || state.activity === "paused" ? motionBlockReason(state)
+          : state.activity === "cleaning" || state.activity === "paused" || isRefilling(state) ? motionBlockReason(state)
             : heldReasonKey(state) ?? motionBlockReason(state)),
     };
   }

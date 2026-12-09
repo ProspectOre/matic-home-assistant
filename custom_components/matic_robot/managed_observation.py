@@ -22,6 +22,7 @@ from .client import (
     native_session_hash,
 )
 from .managed_run import (
+    HOLD_OUTCOMES,
     NativeTaskEndedError,
     PlanCancelledError,
     ReconnectWindow,
@@ -256,7 +257,7 @@ class LegOutcomeObserver:
             # Raw activity is not evidence that this leg resumed. Keep the
             # current pause episode open until a target-room state arrives.
             return
-        if activity is RobotActivity.PAUSED:
+        if activity in HOLD_OUTCOMES:
             self._terminal_pending = False
             if not self._pause_open:
                 self._pause_open = True
@@ -264,7 +265,7 @@ class LegOutcomeObserver:
             if not self._suppress_pause and not self._pause_episode_handled:
                 self._pause_episode_handled = True
                 self._enqueue(
-                    (RoomRunOutcome.PAUSED, None),
+                    (HOLD_OUTCOMES[activity], None),
                     self._active_pause_resume_event,
                 )
             return
@@ -377,10 +378,8 @@ class LegOutcomeObserver:
         outcome, resume_event = item
         if isinstance(outcome, BaseException):
             raise outcome
-        if (
-            outcome[0] in {RoomRunOutcome.PAUSED, RoomRunOutcome.SUSPENDED}
-            and resume_event is not None
-        ):
+        # Only a hold or a low-charge suspension carries a resume event.
+        if resume_event is not None:
             self.resume_event = resume_event
         return outcome
 

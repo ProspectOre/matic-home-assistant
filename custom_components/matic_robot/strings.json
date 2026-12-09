@@ -251,6 +251,10 @@
     "v4_reconnecting_body": "Waiting for Home Assistant to reconnect.",
     "v4_recharging": "Charging to resume",
     "v4_recharging_detail": "Will resume automatically when ready",
+    "v4_heading_to_sink": "Heading to the sink",
+    "v4_heading_to_sink_detail": "Out of water. Cleaning carries on after a refill.",
+    "v4_waiting_for_refill": "Waiting for a water refill",
+    "v4_waiting_for_refill_detail": "Refill the water tank and close the lid. Cleaning carries on after that.",
     "v4_returning": "Returning",
     "v4_robot_offline": "Robot offline",
     "v4_robot_offline_body": "Check that the robot is on and connected to your network. Cleaning comes back when it reconnects.",
@@ -2029,6 +2033,9 @@
     },
     "sink_location_unavailable": {
       "message": "No sink location is saved for this floor. Save one in the Matic app, then try again."
+    },
+    "water_refill_in_progress": {
+      "message": "The robot is getting a water refill. It carries on with the clean once it's refilled."
     },
     "robot_task_changed": {
       "message": "The clean ended before the robot could be sent to the sink. Try again."

@@ -161,6 +161,55 @@ def test_decode_live_verified_activity_transitions(
     assert state.activity is activity
 
 
+@pytest.mark.parametrize(
+    ("states", "errors", "activity", "cleaning_time"),
+    [
+        ([102, 126, 132, 119, 212], [], RobotActivity.CLEANING, True),
+        ([119, 212, 301], [220], RobotActivity.HEADING_TO_SINK, False),
+        ([104, 119, 212, 301], [220], RobotActivity.HEADING_TO_SINK, False),
+        ([104, 119, 212, 300], [220], RobotActivity.WAITING_FOR_REFILL, False),
+        ([119, 212, 300], [220, 207], RobotActivity.WAITING_FOR_REFILL, False),
+        ([119, 212], [], RobotActivity.CLEANING, True),
+        ([102, 119, 202, 212], [], RobotActivity.CLEANING, True),
+    ],
+)
+def test_a_water_refill_trip_is_neither_cleaning_nor_returning(
+    states: list[int], errors: list[int], activity: RobotActivity, cleaning_time: bool
+) -> None:
+    """Follow the codes a robot reported when it ran dry in the middle of a mop."""
+    state = decode_operational_state(
+        KabukiOutputWire(states=states, errors=errors).SerializeToString()
+    )
+
+    assert state.activity is activity
+    assert state.cleaning is True
+    assert state.returning is False
+    assert state.refill_trip is not cleaning_time
+    assert state.native_session_activity() is True
+
+
+@pytest.mark.parametrize(
+    ("states", "activity", "refill_trip"),
+    [
+        ([119, 200, 300], RobotActivity.WAITING_FOR_REFILL, True),
+        ([119, 200, 301], RobotActivity.PAUSED, True),
+        ([119, 120, 300], RobotActivity.PAUSED, True),
+        ([107, 119, 302, 300], RobotActivity.PAUSED, True),
+        ([104, 301], RobotActivity.RETURNING, False),
+        ([300], RobotActivity.WAITING_FOR_REFILL, False),
+    ],
+)
+def test_the_refill_states_rank_as_the_matic_app_ranks_them(
+    states: list[int], activity: RobotActivity, refill_trip: bool
+) -> None:
+    state = decode_operational_state(
+        KabukiOutputWire(states=states).SerializeToString()
+    )
+
+    assert state.activity is activity
+    assert state.refill_trip is refill_trip
+
+
 def test_decode_rejects_malformed_payload() -> None:
     with pytest.raises(DecodeError):
         decode_operational_state(b"\x0a\xff")
