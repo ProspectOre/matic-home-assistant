@@ -149,7 +149,7 @@ test("Enter on the focused map inspects its middle, Escape closes the card, and 
   await expect(map).toBeFocused();
 });
 
-test("a trail point shows the robot's time, steps along the path, and the key names the arrows and the ring", async ({ page }) => {
+test("a trail point shows the robot's time, steps along the path, and the key names the trail and the ring", async ({ page }) => {
   const panel = await mount(page, { initialRobotStates: CLEANING, posePosition: null });
   await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await expect(panel.locator("[data-layer-control=trail]")).toBeVisible();
@@ -161,7 +161,7 @@ test("a trail point shows the robot's time, steps along the path, and the key na
     await page.evaluate(({ x, at }) => window.__panelFixture.pushPose([x, 0.9], { observed_at: at, heading: null }), { x, at: start + index * 30 });
   }
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([[0.3, 0.9, start], [0.5, 0.9, start + 30], [0.7, 0.9, start + 60]]);
-  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Robot trail, earlier to later", "Direction of travel"]);
+  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Robot trail, earlier to later"]);
 
   await tap(page, panel, 0.51, 0.91);
   await expect(card(panel).getByRole("heading", { name: "Trail point" })).toBeVisible();
@@ -172,7 +172,7 @@ test("a trail point shows the robot's time, steps along the path, and the key na
     .format(at * 1000), start + 30));
   await expect(card(panel)).toContainText("Times come from the robot.");
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts())
-    .toEqual(["No-go zone", "Robot trail, earlier to later", "Direction of travel", "Point you're inspecting"]);
+    .toEqual(["No-go zone", "Robot trail, earlier to later", "Point you're inspecting"]);
 
   await card(panel).getByRole("button", { name: "Later point" }).click();
   await expect(card(panel).locator("dd").last()).toHaveText("3 of 3");

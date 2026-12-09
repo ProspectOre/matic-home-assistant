@@ -77,11 +77,13 @@ The card's actions match what the robot is doing:
 - **Zone**: its kind, size and the rooms it lies in.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
-  along the path, which a ring marks. The trail is one blue that starts pale
-  for earlier travel and deepens for later travel. The arrows inside the line show direction.
-  A stripe down the middle marks backing up when the robot's reported heading
+  along the path, which a ring marks. The trail's colour follows time: it starts
+  violet and dim where the clean began and brightens through pink and orange
+  to yellow where the robot was last, so the brighter end of any stretch is
+  the way the robot went. A stripe down the middle marks backing up when the robot's reported heading
   and position agree. The trail keeps closer samples around turns, and keeps a
-  step back or aside of 2 cm or more. It leaves gaps where positions were missing. Trails recorded by an earlier version have no
+  step back or aside of 2 cm or more. It leaves gaps where positions were
+  missing. Trails recorded by an earlier version have no
   times. The robot doesn't report its cleaning mode with its position, so the trail can't
   show vacuuming and mopping apart.
 
