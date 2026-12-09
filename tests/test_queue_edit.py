@@ -227,8 +227,9 @@ async def test_a_failed_skip_keeps_what_the_run_did_while_it_saved(hass) -> None
     assert progress.checkpoint.finished_area_legs == {0}
 
 
+@pytest.mark.parametrize("cancels", [1, 2])
 @pytest.mark.parametrize("fails", [False, True])
-async def test_a_cancelled_skip_keeps_what_its_save_did(hass, fails) -> None:
+async def test_a_cancelled_skip_keeps_what_its_save_did(hass, fails, cancels) -> None:
     """The repository finishes a save its caller stopped waiting for."""
     manager, run, editor = await _running_plan(hass)
     events = _events(hass, "room_skipped")
@@ -249,8 +250,9 @@ async def test_a_cancelled_skip_keeps_what_its_save_did(hass, fails) -> None:
             editor.async_edit(QueueAction.SKIP, QueueTarget("room", "room-2", "Study"))
         )
         await asyncio.sleep(0)
-        edit.cancel()
-        await asyncio.sleep(0)
+        for _ in range(cancels):
+            edit.cancel()
+            await asyncio.sleep(0)
         # The edit waits for its save, holding the checkpoint lock.
         assert not edit.done() and progress.lock.locked()
         release.set()
