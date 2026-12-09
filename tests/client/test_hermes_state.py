@@ -84,6 +84,7 @@ def test_decode_verified_dust_bag_error_flags() -> None:
 
     assert state.bag_missing is True
     assert state.bag_full is True
+    assert state.error_names == ("Bag missing", "Bag full")
 
 
 def test_bag_flags_remain_unknown_without_an_error_field() -> None:
