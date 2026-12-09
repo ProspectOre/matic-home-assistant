@@ -54,6 +54,16 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     translate(localize, key, fallback, placeholders, dates);
   const confirmedRooms = (run: { completedRoomCount: number; roomCount: number }): string =>
     t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount });
+  // Home Assistant confirms a mission's rooms from the robot's record of it,
+  // which it reads when the mission ends. Until then the queue says what is left.
+  const roomsLeft = (run: { runId: string; roomCount: number }): string | undefined => {
+    const queue = state.resources.queue.value;
+    if (!queue || queue.entryId !== state.selection.entryId || queue.runId !== run.runId
+      || (queue.source !== "robot" && queue.source !== "executor")) return undefined;
+    const left = new Set(queue.steps.filter((step) => step.kind === "room").map((step) => step.id)).size;
+    return left > 0 && left <= run.roomCount
+      ? t("v4_rooms_left", "{left} of {total} rooms left", { left, total: run.roomCount }) : undefined;
+  };
   const roomProgressEstimate = (): string | undefined => {
     const timing = state.lastRun?.outcome === "running" ? state.lastRun.estimate : undefined;
     const area = roomKey(state.currentArea);
@@ -136,7 +146,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       title,
       estimate,
       detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable") : progress
-        ? confirmedRooms(progress)
+        ? (roomsLeft(progress) ?? confirmedRooms(progress))
           + (room ? ` · ${t("v4_cleaning_room", "In {room}", { room })}` : "")
         : room ? t("v4_cleaning_room", "In {room}", { room }) : battery,
     };

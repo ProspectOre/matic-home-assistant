@@ -94,3 +94,19 @@ test("a screen held by a clean says to stop it, even while a write is in flight"
   // A Stop in flight takes the button away while the robot stops.
   assert.deepEqual(selectPrimaryAction({ ...area, activity: "cleaning", command: "settling" }), { id: "stopping", enabled: false });
 });
+
+test("a running plan counts the rooms left from the queue until rooms are confirmed", () => {
+  const run = { runId: "run-1", outcome: "running", completedRoomCount: 0, roomCount: 8 };
+  const step = (id, kind = "room") => ({ kind, id, name: id, position: "waiting", source: "robot", cleaningMode: null, coverageSetting: null });
+  const cleaning = (queue) => ({ ...ready, activity: "cleaning", lastRun: run, resources: { ...ready.resources,
+    queue: { ...ready.resources.queue, value: queue && { entryId: ready.selection.entryId, runId: "run-1", source: "robot",
+      observedAt: 1, currentRoomId: "office", steps: [], areas: [], ...queue } } } });
+  const steps = [step("office"), step("bedroom"), step("bath"), step("bath"), step("rug", "area")];
+  assert.match(statusCopy(cleaning({ steps })).detail, /^3 of 8 rooms left/u);
+  assert.match(statusCopy(cleaning({ steps, source: "executor" })).detail, /^3 of 8 rooms left/u);
+  // Anything less than this run's own queue keeps the confirmed count.
+  for (const queue of [null, { steps, runId: "run-2" }, { steps, entryId: "other" }, { steps, source: "current_room" },
+    { steps: [] }, { steps: Array.from({ length: 9 }, (_, index) => step(`room-${index}`)) }]) {
+    assert.match(statusCopy(cleaning(queue)).detail, /^0 of 8 rooms done/u);
+  }
+});
