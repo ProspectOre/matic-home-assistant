@@ -166,23 +166,40 @@ export interface RunHistory {
   readonly runs: readonly RunRecord[];
 }
 
-/** One current or waiting room, without native goal identifiers. */
-export interface QueueRoom {
-  readonly room_id: string;
+/** One current or waiting room or custom area, without native goal identifiers. */
+export interface QueueStep {
+  readonly kind: "room" | "area";
+  readonly id: string;
   readonly name: string;
   readonly position: "current" | "waiting";
-  readonly cleaning_mode: "vacuum" | "mop" | "vacuum_and_mop" | null;
-  readonly coverage_setting: "quick" | "standard" | "heavy_duty" | null;
+  readonly source: QueueStepSource;
+  readonly cleaning_mode: QueueCleaningMode | null;
+  readonly coverage_setting: QueueCoverage | null;
 }
 
-/** Private, current-run queue projection for Home. */
+export type QueueStepSource = "robot" | "executor" | "current_room";
+
+export type QueueCleaningMode = "vacuum" | "mop" | "vacuum_and_mop";
+
+export type QueueCoverage = "quick" | "standard" | "heavy_duty";
+
+/** A custom area in the running plan run, which Clean again can repeat. */
+export interface QueueArea {
+  readonly id: string;
+  readonly name: string;
+  readonly cleaning_mode: QueueCleaningMode | null;
+  readonly coverage_setting: QueueCoverage | null;
+}
+
+/** The running clean's queue for Home, then a plan run's later parts. */
 export interface QueueSnapshot {
   readonly entry_id: string;
   readonly run_id: string | null;
   readonly source: QueueSource;
   readonly observed_at: number | null;
   readonly current_room_id: string | null;
-  readonly rooms: readonly QueueRoom[];
+  readonly steps: readonly QueueStep[];
+  readonly areas: readonly QueueArea[];
 }
 
 export type QueueSource = "robot" | "executor" | "current_room" | "unavailable";

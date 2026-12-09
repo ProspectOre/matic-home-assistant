@@ -2,7 +2,7 @@ import type { AcknowledgeQueueUncertainAction, QueueChangeAction, WorkspaceNotic
 import type { MaticBackend } from "./backend";
 import type { WorkspaceStore } from "./state";
 import type { CatalogWriteHelpers } from "./catalog-writes";
-import { canChangeQueue } from "./queue-policy";
+import { canChangeQueue, queueTargetName } from "./queue-policy";
 
 type ProjectionIdentity = { readonly entityId: string | null; readonly entryKey: string | null };
 type QueueStatus = "waiting" | "uncertain" | "settled";
@@ -123,9 +123,11 @@ const settleQueueOperation = (
   // flight. Acknowledging the command must not disappear during that read.
   const plans = current?.resources.plans;
   const catalog = plans?.status === "ready" || plans?.status === "loading" ? plans.value : null;
-  const room = catalog?.rooms.find((candidate) => candidate.roomId === operation.action.roomId);
-  const sameCapturedFloor = current?.selection.floorId === operation.action.scope.floorId
-    && room?.name === operation.action.room;
+  // A skipped area leaves the queue with its reply, so only a room's name is
+  // checked again here.
+  const action = operation.action;
+  const sameCapturedFloor = current?.selection.floorId === action.scope.floorId
+    && (action.kind === "area" || catalog?.rooms.find((room) => room.roomId === action.targetId)?.name === action.name);
   removeQueueOperation(ledger, operation);
   if (store && shouldNotice && sameCapturedFloor) {
     store.dispatch({ type: "result", notice: queueChangeNotice(helpers.notice, operation.action, error) });
@@ -133,13 +135,19 @@ const settleQueueOperation = (
 };
 
 const QUEUE_REFUSED: Readonly<Record<string, readonly [string, string]>> = {
-  queue_no_clean_running: ["v4_notice_queue_not_cleaning", "Rooms can only be changed while the robot is cleaning."],
+  queue_no_clean_running: ["v4_notice_queue_not_cleaning", "Rooms and areas can only be changed while the robot is cleaning."],
   queue_current_room_unknown: ["v4_notice_queue_between_rooms", "The robot isn't in a room on this map right now. Try again once it's cleaning a room."],
   queue_plan_unreadable: ["v4_notice_queue_unreadable", "This clean includes a custom area, so its rooms can't be changed here. Use the Matic app."],
   queue_room_not_queued: ["v4_notice_queue_not_queued", "That room isn't waiting in this clean."],
+  queue_room_already_queued: ["v4_notice_queue_room_already_queued", "That room is already waiting in this clean."],
   queue_last_room: ["v4_notice_queue_last_room", "That's the only room left. Stop the clean instead."],
-  queue_already_next: ["v4_notice_queue_already_next", "That room is already being cleaned or is next."],
+  queue_already_next: ["v4_notice_queue_already_next", "That's already being cleaned or is next."],
   queue_room_settings_unknown: ["v4_notice_queue_not_in_plan", "That room isn't in this clean anymore. Clean it once this clean ends."],
+  queue_area_not_queued: ["v4_notice_queue_area_not_queued", "That area isn't waiting in this clean."],
+  queue_area_already_queued: ["v4_notice_queue_area_already_queued", "That area is already waiting in this clean."],
+  queue_area_running: ["v4_notice_queue_area_running", "That area is being cleaned now."],
+  queue_area_starting: ["v4_notice_queue_area_starting", "That area is still starting. Try again once the robot is cleaning it."],
+  queue_last_area: ["v4_notice_queue_last_area", "Nothing comes after this area. Stop the clean instead."],
 };
 
 const verifiedQueueRefusal = (error: unknown): boolean => {
@@ -155,9 +163,9 @@ const queueChangeNotice = (
 ): WorkspaceNotice => {
   if (error === undefined) {
     switch (action.change) {
-      case "skip_room": return makeNotice("success", "v4_notice_queue_skipped", "{room} skipped.", { room: action.room });
-      case "clean_room_next": return makeNotice("success", "v4_notice_queue_next", "{room} is next.", { room: action.room });
-      case "clean_room_again": return makeNotice("success", "v4_notice_queue_again", "{room} will be cleaned again.", { room: action.room });
+      case "skip_room": return makeNotice("success", "v4_notice_queue_skipped", "{room} skipped.", { room: action.name });
+      case "clean_room_next": return makeNotice("success", "v4_notice_queue_next", "{room} is next.", { room: action.name });
+      case "clean_room_again": return makeNotice("success", "v4_notice_queue_again", "{room} will be cleaned again.", { room: action.name });
     }
   }
   const { translation_key: key } = (error ?? {}) as Record<string, unknown>;
@@ -225,7 +233,7 @@ export class QueueActionController {
     if (this.#ledger.operations.has(key)) return;
     if (this.#ledger.operations.size >= MAX_UNRESOLVED_QUEUE_OPERATIONS) {
       this.#store.dispatch({ type: "result", notice: this.#helpers.notice("warning", "v4_notice_queue_limit",
-        "Several room changes are still waiting. Wait for one to finish before trying again.") });
+        "Several changes are still waiting. Wait for one to finish before trying again.") });
       return;
     }
 
@@ -241,7 +249,7 @@ export class QueueActionController {
     this.#store.dispatch({ type: "result", notice: null });
     notifyLedger(ledger);
     const request = this.#backend.service("matic_robot", action.change, {
-      room: action.roomId,
+      room: action.targetId,
       ...(action.change === "clean_room_again" && action.cleaningMode
         ? { cleaning_mode: action.cleaningMode } : {}),
       ...(action.change === "clean_room_again" && action.coverageSetting
@@ -307,7 +315,6 @@ export class QueueActionController {
   #scopeMatches(action: QueueChangeAction, state: WorkspaceState, exactCatalog: boolean): boolean {
     const scope = action.scope;
     const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value : null;
-    const room = catalog?.rooms.find((candidate) => candidate.roomId === action.roomId);
     const projection = this.#projection();
     return state.host.connected && state.host.administrator && state.host.robotConnected && state.pageActive
       && (state.owner?.userKey ?? null) === scope.ownerUserKey
@@ -316,7 +323,7 @@ export class QueueActionController {
       && state.generation === scope.generation && (!exactCatalog || catalog === scope.catalog)
       && scope.revision === state.queueScopeRevision
       && Boolean(projection?.entityId && projection.entryKey === scope.ownerEntryKey)
-      && room?.name === action.room;
+      && queueTargetName(state, action.kind, action.targetId) === action.name;
   }
 
   #scopeIdentityMatches(scope: QueueChangeAction["scope"], identity: QueueIdentity): boolean {

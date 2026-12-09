@@ -1,4 +1,4 @@
-import type { WorkspaceState } from "./contracts";
+import type { QueueChangeAction, WorkspaceState } from "./contracts";
 
 /**
  * Rooms in a running clean can be skipped, moved or redone while the robot
@@ -11,3 +11,30 @@ export const canChangeQueue = (state: WorkspaceState): boolean =>
   && state.dataMode === "live" && state.activity === "cleaning" && state.smartStop === null
   && (state.command === "idle" || state.command === "failed" || state.command === "starting")
   && !state.queuePending && state.queueUncertainToken === null;
+
+/**
+ * The name a queue target has now: a room's from the ready room catalog, a
+ * custom area's from the confirmed queue of the selected robot.
+ */
+export const queueTargetName = (
+  state: WorkspaceState,
+  kind: QueueChangeAction["kind"],
+  id: string,
+): string | undefined => {
+  if (kind === "room") {
+    return state.resources.plans.status === "ready"
+      ? state.resources.plans.value?.rooms.find((room) => room.roomId === id)?.name
+      : undefined;
+  }
+  const queue = state.resources.queue.value;
+  if (queue?.entryId !== state.selection.entryId) return undefined;
+  return queue.areas.find((area) => area.id === id)?.name
+    ?? queue.steps.find((step) => step.kind === "area" && step.id === id)?.name;
+};
+
+/** Whether the selected robot's confirmed queue names a custom area. */
+export const queueHasAreas = (state: WorkspaceState): boolean => {
+  const queue = state.resources.queue.value;
+  return queue?.entryId === state.selection.entryId
+    && (queue.areas.length > 0 || queue.steps.some((step) => step.kind === "area"));
+};

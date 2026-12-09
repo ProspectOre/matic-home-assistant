@@ -13,6 +13,8 @@ from custom_components.matic_robot.client import CleaningMode, CoverageSetting
 from custom_components.matic_robot.client.models import Room
 from custom_components.matic_robot.client.queue_snapshot import QueueRoom, QueueSnapshot
 from custom_components.matic_robot.plan_model import CleaningRoom
+from custom_components.matic_robot.plan_records import RecoveryCheckpoint
+from custom_components.matic_robot.queue_steps import run_steps
 from custom_components.matic_robot.queue_view import (
     MaticQueueView,
     _managed_rows,
@@ -59,54 +61,61 @@ def test_robot_queue_refuses_unmapped_region_ids():
     assert rows == []
 
 
-def test_executor_fallback_starts_at_current_unsettled_room_and_keeps_settings():
-    checkpoint = SimpleNamespace(
-        cleaning_rooms=lambda: [
-            CleaningRoom("old", "Old", "vacuum", "quick"),
-            CleaningRoom("room_2", "Current", "mop", "standard"),
-            CleaningRoom("room_3", "Next", "vacuum", "heavy_duty"),
-        ],
-        completed_room_ids=frozenset({"old"}),
-        settled_room_ids=frozenset(),
+def _checkpoint(rooms, **fields):
+    """A stored checkpoint of ``rooms`` as (id, name, mode, coverage)."""
+    return RecoveryCheckpoint.parse(
+        {
+            "rooms": [
+                {
+                    "room_id": room_id,
+                    "name": name,
+                    "cleaning_mode": mode,
+                    "coverage_setting": coverage,
+                }
+                for room_id, name, mode, coverage in rooms
+            ],
+            **fields,
+        }
     )
-    run = SimpleNamespace(live_checkpoint=checkpoint)
+
+
+def test_executor_fallback_starts_at_current_unsettled_room_and_keeps_settings():
+    checkpoint = _checkpoint(
+        [
+            ("old", "Old", "vacuum", "quick"),
+            ("room_2", "Current", "mop", "standard"),
+            ("room_3", "Next", "vacuum", "heavy_duty"),
+        ],
+        completed_room_ids=["old"],
+    )
     rooms = {
         "room_2": _room(NEXT, "Current", "room_2"),
         "room_3": _room(LAST, "Next", "room_3"),
     }
+    steps = run_steps(checkpoint, {})
+    assert steps is not None
 
-    rows = _managed_rows(run, rooms, "room_2")
+    rows = _managed_rows(steps.rooms, rooms, "room_2")
 
-    assert [row["room_id"] for row in rows] == ["room_2", "room_3"]
+    assert [row["id"] for row in rows] == ["room_2", "room_3"]
     assert [row["position"] for row in rows] == ["current", "waiting"]
     assert [row["cleaning_mode"] for row in rows] == ["mop", "vacuum"]
+    assert {row["source"] for row in rows} == {"executor"}
 
 
 def test_executor_fallback_does_not_guess_when_current_room_is_not_in_plan():
-    checkpoint = SimpleNamespace(
-        cleaning_rooms=lambda: [CleaningRoom("room_1", "A", "vacuum", "standard")],
-        completed_room_ids=frozenset(),
-        settled_room_ids=frozenset(),
-    )
+    rooms = [CleaningRoom("room_1", "A", "vacuum", "standard")]
 
-    assert (
-        _managed_rows(SimpleNamespace(live_checkpoint=checkpoint), {}, "room_2") == []
-    )
+    assert _managed_rows(rooms, {}, "room_2") == []
 
 
 @pytest.mark.parametrize(
     ("mode", "coverage"), [("unknown", "quick"), ("mop", "unknown")]
 )
 def test_queue_omits_a_checkpoint_with_unrecognized_settings(mode, coverage):
-    run = SimpleNamespace(
-        live_checkpoint=SimpleNamespace(
-            cleaning_rooms=lambda: [CleaningRoom("room_1", "Room A", mode, coverage)],
-            completed_room_ids=frozenset(),
-            settled_room_ids=frozenset(),
-        )
-    )
+    rooms = [CleaningRoom("room_1", "Room A", mode, coverage)]
     assert not _managed_rows(
-        run, {"room_1": _room(CURRENT, "Room A", "room_1")}, "room_1"
+        rooms, {"room_1": _room(CURRENT, "Room A", "room_1")}, "room_1"
     )
 
 
@@ -160,14 +169,16 @@ async def test_queue_route_returns_private_robot_readback(monkeypatch, current_a
     assert body["source"] == "robot"
     assert body["entry_id"] == "entry-1"
     assert body["run_id"] == "run-1"
-    assert body["rooms"][0]["name"] == "Room A"
+    assert body["steps"][0]["name"] == "Room A"
     assert "private-serial" not in response.text
 
 
 async def test_queue_route_withholds_a_replaced_run(monkeypatch):
     runtime, history = _active_runtime(run_id="run-before", queue=None)
     run_reads = iter(("run-before", "run-after"))
-    history.running_run = lambda _serial: SimpleNamespace(run_id=next(run_reads))
+    history.running_run = lambda _serial: SimpleNamespace(
+        run_id=next(run_reads), live_checkpoint=None
+    )
     monkeypatch.setattr(
         "custom_components.matic_robot.queue_view.runtime_for_entry", lambda *_: runtime
     )
@@ -176,7 +187,7 @@ async def test_queue_route_withholds_a_replaced_run(monkeypatch):
     body = json.loads(response.body)
 
     assert body["source"] == "unavailable"
-    assert body["rooms"] == []
+    assert body["steps"] == []
     assert "private-serial" not in response.text
 
 
@@ -238,7 +249,7 @@ async def test_queue_route_withholds_non_native_or_inactive_cleaning(
     body = json.loads(response.body)
 
     assert body["source"] == "unavailable"
-    assert body["rooms"] == []
+    assert body["steps"] == []
     runtime.client.async_get_active_queue.assert_not_awaited()
 
 
@@ -249,14 +260,13 @@ async def test_queue_fallback_uses_the_checkpoint_after_the_robot_read(monkeypat
     runtime.session.floor.value.rooms = [current, _room(NEXT, "Room B", "room_2")]
     run = SimpleNamespace(
         run_id="run-1",
-        live_checkpoint=SimpleNamespace(
-            cleaning_rooms=lambda: [
-                CleaningRoom("room_1", "Room A", "vacuum", "standard"),
-                CleaningRoom("settled", "Room C", "vacuum", "quick"),
-                CleaningRoom("room_2", "Room B", "mop", "quick"),
+        live_checkpoint=_checkpoint(
+            [
+                ("room_1", "Room A", "vacuum", "standard"),
+                ("settled", "Room C", "vacuum", "quick"),
+                ("room_2", "Room B", "mop", "quick"),
             ],
-            completed_room_ids=frozenset(),
-            settled_room_ids=frozenset({"settled"}),
+            settled_room_ids=["settled"],
         ),
     )
 
@@ -274,8 +284,8 @@ async def test_queue_fallback_uses_the_checkpoint_after_the_robot_read(monkeypat
     body = json.loads(response.body)
 
     assert body["source"] == "executor"
-    assert [room["room_id"] for room in body["rooms"]] == ["room_1", "room_2"]
-    assert [room["position"] for room in body["rooms"]] == ["current", "waiting"]
+    assert [room["id"] for room in body["steps"]] == ["room_1", "room_2"]
+    assert [room["position"] for room in body["steps"]] == ["current", "waiting"]
 
 
 async def test_queue_route_falls_back_to_the_current_room_without_a_managed_run(
@@ -293,30 +303,25 @@ async def test_queue_route_falls_back_to_the_current_room_without_a_managed_run(
 
     assert body["source"] == "current_room"
     assert body["current_room_id"] == "room_1"
-    assert body["rooms"] == [
+    assert body["steps"] == [
         {
-            "room_id": "room_1",
+            "kind": "room",
+            "id": "room_1",
             "name": "Room A",
             "position": "current",
+            "source": "current_room",
             "cleaning_mode": None,
             "coverage_setting": None,
         }
     ]
+    assert body["areas"] == []
 
 
 async def test_queue_route_discards_invalid_managed_checkpoints(monkeypatch):
     runtime, history = _active_runtime(run_id="run-1")
 
-    def invalid_checkpoint():
-        raise ValueError("malformed checkpoint")
-
     run = SimpleNamespace(
-        run_id="run-1",
-        live_checkpoint=SimpleNamespace(
-            cleaning_rooms=invalid_checkpoint,
-            completed_room_ids=frozenset(),
-            settled_room_ids=frozenset(),
-        ),
+        run_id="run-1", live_checkpoint=RecoveryCheckpoint.parse({"rooms": None})
     )
     history.running_run = lambda _serial: run
     runtime.client.async_get_active_queue.return_value = None
@@ -329,20 +334,18 @@ async def test_queue_route_discards_invalid_managed_checkpoints(monkeypatch):
     body = json.loads(response.body)
 
     assert body["source"] == "current_room"
-    assert body["rooms"][0]["room_id"] == "room_1"
+    assert body["steps"][0]["id"] == "room_1"
 
 
 async def test_queue_route_discards_unmapped_managed_rooms(monkeypatch):
     runtime, history = _active_runtime(run_id="run-1")
     run = SimpleNamespace(
         run_id="run-1",
-        live_checkpoint=SimpleNamespace(
-            cleaning_rooms=lambda: [
-                CleaningRoom("room_1", "Room A", "vacuum", "standard"),
-                CleaningRoom("missing", "Unknown", "vacuum", "standard"),
-            ],
-            completed_room_ids=frozenset(),
-            settled_room_ids=frozenset(),
+        live_checkpoint=_checkpoint(
+            [
+                ("room_1", "Room A", "vacuum", "standard"),
+                ("missing", "Unknown", "vacuum", "standard"),
+            ]
         ),
     )
     history.running_run = lambda _serial: run
@@ -356,7 +359,7 @@ async def test_queue_route_discards_unmapped_managed_rooms(monkeypatch):
     body = json.loads(response.body)
 
     assert body["source"] == "current_room"
-    assert [room["room_id"] for room in body["rooms"]] == ["room_1"]
+    assert [room["id"] for room in body["steps"]] == ["room_1"]
 
 
 async def test_queue_route_rejects_a_robot_queue_for_another_current_room(monkeypatch):

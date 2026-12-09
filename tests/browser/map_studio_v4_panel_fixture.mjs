@@ -368,6 +368,8 @@ export async function installPanelFixture(page, {
         historyReads += 1;
         return json(entryB ? entryBHistory : history);
       }
+      // A spec that reads the live queue sets window.__queueReply.
+      if (window.__queueReply && path === "/api/matic_robot/queue/synthetic-entry") return json(window.__queueReply);
       // A spec that reads Cleaning history sets window.__runHistory; __holdRuns
       // holds each read in window.__heldRuns until the spec releases it.
       if (window.__runHistory && path === "/api/matic_robot/runs/synthetic-entry") {

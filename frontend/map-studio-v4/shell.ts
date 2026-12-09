@@ -72,6 +72,7 @@ import {
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
 import type { DialogViewHost } from "./dialog-view";
+import { queueHasAreas } from "./queue-policy";
 import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 
@@ -1087,15 +1088,15 @@ export class MaticMapShellV4 extends LitElement {
       (floorId) => this.#intent({ type: "set-floor", floorId })) ?? nothing;
   }
 
-  // While the robot cleans a room, any room of the floor can be skipped, moved
-  // next or cleaned again (docs/queue-changes.md). The integration refuses a
-  // change the robot's queue can't take, and the notice says why.
+  // While the robot cleans, any room of the floor, or a custom area of a plan
+  // run, can be skipped, moved next or cleaned again (docs/queue-changes.md).
+  // The integration refuses a change the run can't take, and the notice says why.
   #queueControls(state: WorkspaceState) {
     const rooms = readyPlans(state)?.rooms ?? [];
     const plansReady = state.resources.plans.status === "ready";
     const activeArea = state.smartStop?.kind === "area" || state.lastRun?.target?.kind === "area";
     if (state.activity !== "cleaning") this.#queuePanel = null;
-    if (state.activity !== "cleaning" || (!activeArea && (state.smartStop || (plansReady && rooms.length === 0)))) {
+    if (state.activity !== "cleaning" || (!activeArea && (state.smartStop || (plansReady && rooms.length === 0 && !queueHasAreas(state))))) {
       return nothing;
     }
     if (!state.optionalUiReady) {
