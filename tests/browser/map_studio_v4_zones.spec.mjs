@@ -5,8 +5,9 @@ import { paintOverlayOnCanvas } from "./map_studio_v4_overlay_canvas.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { openCustomAreas } from "./map_studio_v4_space_nav.mjs";
 
-// Robot zones arrive with the areas catalog. No-go zones are drawn read-only
-// and a saved area that reaches into one says so in Your areas.
+// Robot zones arrive with the areas catalog. Zones are drawn read-only in the
+// Matic app's colours, and a saved area that reaches into a no-go zone, stairs
+// or a pass-through zone says so in Your areas.
 
 const NO_GO = [[0.8, 0.8], [1.6, 0.8], [1.6, 1.6], [0.8, 1.6]];
 const area = (id, name, x) => ({
@@ -22,11 +23,13 @@ const area = (id, name, x) => ({
 const AREAS_CATALOG = {
   scene_url: "/api/matic_robot/slam_scene/synthetic",
   rooms: [],
-  areas: [area("rug", "Rug", 1), area("desk", "Desk", 4)],
+  areas: [area("rug", "Rug", 1), area("desk", "Desk", 4), area("steps", "Steps", 6), area("hall", "Hall", 8)],
   selected_area: null,
   zones: [
     { kind: "no_go", outline: NO_GO, holes: [], room_ids: [], area_ids: ["rug"] },
     { kind: "unknown", outline: NO_GO, holes: [], room_ids: [], area_ids: ["desk"] },
+    { kind: "stairs", outline: NO_GO, holes: [], room_ids: [], area_ids: ["steps"] },
+    { kind: "pass_through", outline: NO_GO, holes: [], room_ids: [], area_ids: ["hall", "steps"] },
   ],
 };
 
@@ -34,14 +37,14 @@ const rowTexts = (panel) => panel.evaluate((element) => {
   const rows = [];
   const scan = (root) => {
     rows.push(...[...root.querySelectorAll("[data-area-row]")]
-      .map((row) => ({ id: row.dataset.areaRow, overlap: row.querySelector("[data-zone-overlap]")?.textContent ?? null })));
+      .map((row) => ({ id: row.dataset.areaRow, notes: [...row.querySelectorAll("[data-zone-overlap]")].map((note) => note.textContent) })));
     for (const child of root.querySelectorAll("*")) if (child.shadowRoot) scan(child.shadowRoot);
   };
   scan(element.shadowRoot);
   return rows;
 });
 
-test("Your areas notes a saved area that reaches into a no-go zone", async ({ page }) => {
+test("Your areas notes a saved area that reaches into a no-go zone, stairs or a pass-through zone", async ({ page }) => {
   const { panelTag } = await installPanelFixture(page, { initialAreasCatalog: AREAS_CATALOG });
   await page.evaluate(async (tag) => {
     const panel = window.__panelFixture.createPanel();
@@ -54,15 +57,17 @@ test("Your areas notes a saved area that reaches into a no-go zone", async ({ pa
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
   await openCustomAreas(panel);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
-  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.value?.zones.length)).toBe(2);
-  // Only the no-go zone counts; a robot-made zone of unknown kind does not.
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.value?.zones.length)).toBe(4);
+  // A zone of unknown kind adds no note; an area in two zones gets one line each.
   await expect.poll(() => rowTexts(panel)).toEqual([
-    { id: "rug", overlap: "Overlaps a no-go zone · Matic skips that part" },
-    { id: "desk", overlap: null },
+    { id: "rug", notes: ["Overlaps a no-go zone · Matic skips that part"] },
+    { id: "desk", notes: [] },
+    { id: "steps", notes: ["Overlaps stairs · Matic skips that part", "Crosses a pass-through zone · Matic doesn't clean that part"] },
+    { id: "hall", notes: ["Crosses a pass-through zone · Matic doesn't clean that part"] },
   ]);
 });
 
-test("renderer shades no-go zones, only outlines robot-made zones and skips history maps", async ({ page }) => {
+test("renderer fills each zone kind in the Matic app colours, marks stairs and skips history maps", async ({ page }) => {
   await paintOverlayOnCanvas(page);
   const bundle = await build({ stdin: { contents: 'export { RendererController } from "./frontend/map-studio-v4/renderer-controller"; export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";', resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });
   await page.route("**/zones-renderer.js", (route) => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
@@ -92,7 +97,7 @@ test("renderer shades no-go zones, only outlines robot-made zones and skips hist
     const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const withZones = { ...initial, resources: { ...initial.resources, pose: { ...initial.resources.pose, value: null },
       areas: { status: "ready", problem: null,
-        value: { ...initial.resources.areas.value, zones: [zone("no_go"), zone("unknown")] } } } };
+        value: { ...initial.resources.areas.value, zones: [zone("no_go"), zone("stairs"), zone("pass_through"), zone("unknown")] } } } };
     renderer.setState(withZones);
     for (let attempt = 0; attempt < 120 && layers !== "ready"; attempt += 1) await frame();
     renderer.requestRender();
@@ -103,10 +108,16 @@ test("renderer shades no-go zones, only outlines robot-made zones and skips hist
     renderer.dispose();
     return { live, history: paints };
   }, NO_GO);
-  // The no-go zone is one even-odd fill around its hole and a solid outline;
-  // the unknown zone is a dashed outline only.
+  // Each known zone is one even-odd fill around its hole at the app's 30%;
+  // no-go and stairs edges are solid in their own colour, a white
+  // pass-through gets a dashed edge in the text colour, an unknown zone only a
+  // dashed outline. The stairs sign is drawn last: its disc, then its steps.
   expect(result.live).toEqual([
-    "fill rgba(20, 30, 40, 0.22)", "stroke rgba(20, 30, 40, 0.9)", "stroke rgba(20, 30, 40, 0.6) dashed",
+    "fill rgba(203, 50, 3, 0.3)", "stroke rgba(203, 50, 3, 0.9)",
+    "fill rgba(251, 105, 69, 0.3)", "stroke rgba(251, 105, 69, 0.9)",
+    "fill rgba(255, 255, 255, 0.3)", "stroke rgba(20, 30, 40, 0.9) dashed",
+    "stroke rgba(20, 30, 40, 0.6) dashed",
+    "stroke rgba(31, 32, 34, 0.35)", "stroke #1f2022",
   ]);
   // A history map draws neither.
   expect(result.history).toEqual([]);

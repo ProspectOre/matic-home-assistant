@@ -14,8 +14,8 @@ const SURVEY = { enabled: true, cell_size: 0.3048, cells: [] };
 const ZONE = [[0.8, 0.8], [1.6, 0.8], [1.6, 1.6], [0.8, 1.6]];
 const AREAS = {
   scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [], selected_area: null,
-  zones: [{ kind: "no_go", outline: ZONE, holes: [], room_ids: [], area_ids: [] },
-    { kind: "unknown", outline: ZONE, holes: [], room_ids: [], area_ids: [] }],
+  zones: ["no_go", "stairs", "pass_through", "unknown"]
+    .map((kind) => ({ kind, outline: ZONE, holes: [], room_ids: [], area_ids: [] })),
 };
 const PREFERENCES = "matic-map-studio:v4:synthetic-admin";
 
@@ -76,9 +76,9 @@ test("the live trail is saved too, and the key names it", async ({ page }) => {
   await expect(quick(panel, "trail")).toHaveAttribute("aria-pressed", "true");
 });
 
-test("the key tells a no-go zone from a robot zone of unknown purpose", async ({ page }) => {
+test("the key names each zone kind the Matic app draws, and a zone of unknown purpose", async ({ page }) => {
   const panel = await mount(page, { initialAreasCatalog: AREAS });
-  await expect.poll(() => keyRows(panel)).toEqual(["No-go zone", "Zone set in the Matic app"]);
+  await expect.poll(() => keyRows(panel)).toEqual(["No-go zone", "Stairs", "Pass-through zone", "Zone set in the Matic app"]);
   await page.screenshot({ path: test.info().outputPath("map-key.png") });
 });
 
@@ -91,7 +91,7 @@ test("the layer toggles and key fit a phone", async ({ page }) => {
   await expect(row).toBeVisible();
   expect((await row.boundingBox()).width).toBeGreaterThan((await sheet.boundingBox()).width * 0.8);
   await quick(panel, "floor-types").click();
-  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent", "No-go zone", "Zone set in the Matic app"]);
+  await expect.poll(() => keyRows(panel)).toEqual(["Carpet", "Floor vent", "No-go zone", "Stairs", "Pass-through zone", "Zone set in the Matic app"]);
   for (const target of [panel.locator(".map-tools"), panel.locator(".map-key")]) {
     const box = await target.boundingBox();
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844).toBe(true);

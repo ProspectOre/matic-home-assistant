@@ -19,7 +19,7 @@ const REFUSALS: Readonly<Record<string, readonly [string, string]>> = {
   viewpoint_limit: ["v4_viewpoint_limit", "This robot has 50 viewpoints. Delete one to save another."],
   viewpoint_outside_rooms: ["v4_viewpoint_outside_rooms", "Place the viewpoint inside a room."],
   viewpoint_room_no_photo: ["v4_viewpoint_room_no_photo", "Photos are off in this room. Place the viewpoint in another room."],
-  viewpoint_in_no_go_zone: ["v4_viewpoint_in_no_go_zone", "That spot is in or next to a no-go zone. Move it at least 25 cm away."],
+  viewpoint_in_no_go_zone: ["v4_viewpoint_in_no_go_zone", "That spot is in or next to a no-go zone or stairs. Move it at least 25 cm away."],
   viewpoint_zones_unavailable: ["v4_viewpoint_zones_unavailable", "The robot's no-go zones can't be read right now. Try again shortly."],
   viewpoint_map_unavailable: ["v4_viewpoint_map_changed", "The robot's map changed. Cancel, then place the viewpoint again."],
   map_changed: ["v4_viewpoint_map_changed", "The robot's map changed. Cancel, then place the viewpoint again."],

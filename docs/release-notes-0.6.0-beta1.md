@@ -14,8 +14,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   clean one again while the robot is cleaning, from Matic Map or an action.
 - **Robot photos.** Take a photo, browse photos in Matic Map and send the robot
   on photo tours.
-- **More of the Matic app.** Robot schedules on a calendar, no-go zones on the
-  map, bag alerts, maintenance reminders and an opt-in Wi-Fi signal map.
+- **More of the Matic app.** Robot schedules on a calendar, no-go, stair
+  and pass-through zones on the map, bag alerts, maintenance reminders and an opt-in Wi-Fi signal map.
 
 ## Matic Map
 
@@ -43,8 +43,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Change this clean.** While the robot cleans, Home lists what is left: the
   robot's own queue, then a plan run's later rooms and custom areas. Pick a
   room or area to skip it, clean it next or clean it again.
-- **No-go zones.** Zones set in the Matic app show on the map, read only. A
-  custom area that overlaps one says so.
+- **Zones.** No-go, stair and pass-through zones set in the Matic app show on
+  the map, read only, in the app's colours; stairs carry a stairs sign. A room
+  or custom area that overlaps one says what the robot skips there.
 - **Wi-Fi signal.** Turn on the robot's **Wi-Fi survey** switch, and the robot
   scans Wi-Fi every 30 seconds while it's away from the dock. In **Map
   options**, turn on **Wi-Fi signal** to see surveyed cells in four bands,
@@ -171,8 +172,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Sink and rooms.** Assist and MCP clients can send the robot to the sink or
   a room.
 - **Recent runs, schedules and zones.** New read-only tools list recent cleans
-  and how each ended, the robot's schedules and their next runs, and the no-go
-  zones with the rooms they cover.
+  and how each ended, the robot's schedules and their next runs, and the
+  robot's no-go, stair and pass-through zones with the rooms they cover.
 - **Read-only API.** **Matic: Robot status, read-only (administrators only)**
   gives an agent or MCP client the read tools alone. The API 0.5 called
   **Matic: Robot status (administrators only)** is now **Matic: Robot status

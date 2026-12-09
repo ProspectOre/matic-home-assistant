@@ -76,6 +76,7 @@ from .models import (
     RobotTelemetry,
     Room,
     RunProgress,
+    ZoneKind,
 )
 from .observations import MAX_OBSERVATIONS
 from .queue_snapshot import QueueRoom, QueueSnapshot, decode_queue_snapshot
@@ -160,6 +161,7 @@ __all__ = [
     "SlamTile",
     "UserCommand",
     "WatchStatus",
+    "ZoneKind",
     "async_fetch_peer_certificate",
     "coverage_floor_hash",
     "coverage_region_hash",

@@ -9,6 +9,8 @@ import { build } from "esbuild";
 const GREY = [128, 128, 128];
 const PALETTE = { accent: [12, 120, 200], onAccent: [255, 255, 255], text: [20, 30, 40], quiet: [70, 80, 90],
   plate: [250, 250, 250], roomFill: [231, 238, 242], forced: false };
+// The Matic app's no-go red; every zone fills at 30%.
+const NO_GO = [203, 50, 3];
 const over = (colour, alpha, under = GREY) => colour.map((value, channel) => Math.round(value * alpha + under[channel] * (1 - alpha)));
 const square = (x, y, size) => [[x, y], [x + size, y], [x + size, y + size], [x, y + size]];
 
@@ -93,7 +95,7 @@ test("a fill blends at its own opacity and leaves its holes clear", async ({ pag
   const zone = { kind: "no_go", outline: square(0.4, 0.4, 1.2), holes: [square(0.8, 0.8, 0.4)] };
   const [inside, hole, outside] = await sample(page, [], zones(zone), [[30, 30], [50, 50], [10, 10]]);
   for (const [path, pixels] of Object.entries({ WebGL: [inside.webgl, hole.webgl, outside.webgl], "Canvas 2D": [inside.canvas, hole.canvas, outside.canvas] })) {
-    expectColour(pixels[0], over(PALETTE.text, 0.22), 2, `${path} no-go shade`);
+    expectColour(pixels[0], over(NO_GO, 0.3), 2, `${path} no-go shade`);
     expectColour(pixels[1], GREY, 0, `${path} hole`);
     expectColour(pixels[2], GREY, 0, `${path} outside`);
   }
@@ -289,10 +291,10 @@ test("the renderer draws the shapes in WebGL and paints them in 2D only when the
   expect(result.painted.mode).toBe("webgl2");
   // Each pair is [WebGL canvas, 2D canvas] at a point inside the no-go zone; alpha is the fourth channel.
   const { drawn, painted } = result;
-  expectColour(drawn.live[0], over(PALETTE.text, 0.22, drawn.history[0]), 2, "the WebGL canvas shades the live map only");
+  expectColour(drawn.live[0], over(NO_GO, 0.3, drawn.history[0]), 2, "the WebGL canvas shades the live map only");
   expect(drawn.live[1][3], "the 2D canvas holds no shape").toBe(0);
   expect(painted.live[0], "the WebGL canvas is left to the map").toEqual(painted.history[0]);
-  expect(Math.abs(painted.live[1][3] - 0.22 * 255), "the 2D canvas holds the shade").toBeLessThanOrEqual(2);
+  expect(Math.abs(painted.live[1][3] - 0.3 * 255), "the 2D canvas holds the shade").toBeLessThanOrEqual(2);
   expect(painted.history[1][3]).toBe(0);
 });
 

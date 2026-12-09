@@ -8,6 +8,7 @@ import type { TrailPoint } from "./run-history-data";
 import { TRAIL_COLOURS, TRAIL_EDGE, TRAIL_WIDTH, trailColourRuns, trailProgress } from "./trail-colours";
 import { backingLinks } from "./trail-path";
 import { wifiSurface } from "./wifi-surface";
+import { ZONE_FILL_ALPHA, zoneStyle } from "./zone-style";
 
 /** Floor-plane vertices as world [x, z] pairs, in metres from the scene centre. */
 export type Ring = Float32Array;
@@ -159,13 +160,14 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
     }
   }
 
-  // Read-only: no-go zones are shaded and outlined; zones the robot made
-  // itself, whose meaning is not known, get only a dashed outline.
+  // Read-only, in the Matic app's fills (zone-style.ts). A white
+  // pass-through fill is edged in the text colour; a zone of unknown kind
+  // gets only that dashed edge.
   for (const zone of visibleZones(state) ?? []) {
     const rings = [zone.outline, ...zone.holes].map(fromMeters);
-    const noGo = zone.kind === "no_go";
-    if (noGo) shapes.push({ kind: "fill", rings, colour: palette.text, alpha: .22, height: 0 });
-    outline(rings, palette.text, noGo ? .9 : .6, 1.5, 0, !noGo);
+    const { colour, dashed } = zoneStyle(zone.kind);
+    if (colour) shapes.push({ kind: "fill", rings, colour, alpha: ZONE_FILL_ALPHA, height: 0 });
+    outline(rings, colour && !dashed ? colour : palette.text, colour ? .9 : .6, 1.5, 0, dashed);
   }
 
   const trail = trailVisible(state) ? state.trail : null;

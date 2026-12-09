@@ -70,17 +70,17 @@ test("View offers three presets and remembers the household choice during a forc
   await expect.poll(async () => map.evaluate((element) => element.rendererController.camera.orthographic)).toBe(false);
 });
 
-test("Layers lists independent live layers and hides no-go zones when switched off", async ({ page }) => {
+test("Layers lists independent live layers and hides zones when switched off", async ({ page }) => {
   const zone = [[0.8, 0.8], [1.6, 0.8], [1.6, 1.6], [0.8, 1.6]];
   const areas = { scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [], selected_area: null,
     zones: [{ kind: "no_go", outline: zone, holes: [], room_ids: [], area_ids: [] },
       { kind: "unknown", outline: zone, holes: [], room_ids: [], area_ids: [] }] };
   const panel = await mount(page, { initialAreasCatalog: areas });
   await canvas(panel).getByRole("button", { name: "Map options", exact: true }).click();
-  await expect(layerMenu(panel).getByRole("button", { name: /No-go zones/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(layerMenu(panel).getByRole("button", { name: /^Zones/ })).toHaveAttribute("aria-pressed", "true");
   await expect(layerMenu(panel).getByRole("button", { name: /Room names/ })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toContain("No-go zone");
-  await layerMenu(panel).getByRole("button", { name: /No-go zones/ }).click();
+  await layerMenu(panel).getByRole("button", { name: /^Zones/ }).click();
   await expect.poll(async () => (await state(panel)).zonesVisible).toBe(false);
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).not.toContain("No-go zone");
 });

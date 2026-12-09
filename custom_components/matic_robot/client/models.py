@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from .stop_reason import stop_reason_name
 
@@ -277,12 +278,16 @@ class RunProgress:
         return round(100 * self.elapsed_seconds / total) if total else 0
 
 
+# What a zone drawn in the Matic app tells the robot to do there.
+type ZoneKind = Literal["no_go", "stairs", "pass_through", "unknown"]
+
+
 @dataclass(frozen=True, slots=True)
 class MapZone:
     """One robot zone outline in floor-plan metres, bound to its SLAM mission."""
 
     mission_id: int
-    kind: str
+    kind: ZoneKind
     class_value: int
     outline: tuple[tuple[float, float], ...]
     holes: tuple[tuple[tuple[float, float], ...], ...] = ()

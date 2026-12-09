@@ -120,22 +120,30 @@ test("a boundary of more than 512 points is thinned to at most 512", () => {
   assert.equal(fill.rings[0].length / 2, Math.ceil(1_300 / 3));
 });
 
-test("a no-go zone is shaded around its holes and outlined; another zone gets a dashed outline only", () => {
+test("each zone kind fills in the Matic app colour around its holes; pass-through and unknown zones get dashed outlines", () => {
   const zones = [
     { kind: "no_go", outline: square(1, 2, 2), holes: [square(1.5, 2.5, 0.5)] },
+    { kind: "stairs", outline: square(8, 8, 1), holes: [] },
+    { kind: "pass_through", outline: square(10, 10, 1), holes: [] },
     { kind: "unknown", outline: square(5, 5, 1), holes: [] },
   ];
   const resources = { ...state().resources, areas: { value: { rooms: [], zones } } };
   const shapes = overlayShapes(scene(), state({ resources }), PALETTE);
   assert.deepEqual(shapes.map(({ kind, alpha, dashed, width, height }) => ({ kind, alpha, dashed, width, height })), [
-    { kind: "fill", alpha: 0.22, dashed: undefined, width: undefined, height: 0 },
+    { kind: "fill", alpha: 0.3, dashed: undefined, width: undefined, height: 0 },
     { kind: "stroke", alpha: 0.9, dashed: false, width: 1.5, height: 0 },
+    { kind: "fill", alpha: 0.3, dashed: undefined, width: undefined, height: 0 },
+    { kind: "stroke", alpha: 0.9, dashed: false, width: 1.5, height: 0 },
+    { kind: "fill", alpha: 0.3, dashed: undefined, width: undefined, height: 0 },
+    { kind: "stroke", alpha: 0.9, dashed: true, width: 1.5, height: 0 },
     { kind: "stroke", alpha: 0.6, dashed: true, width: 1.5, height: 0 },
   ]);
   assert.equal(shapes[0].rings.length, 2, "the hole is a ring of the same fill");
   // (1 m, 2 m) is the corner cell: 5 m from the centre.
   close(shapes[0].rings[0].subarray(0, 2), [5, -5]);
-  assert.deepEqual(shapes.map(({ colour }) => colour), [PALETTE.text, PALETTE.text, PALETTE.text]);
+  const [red, orange, white] = [[203, 50, 3], [251, 105, 69], [255, 255, 255]];
+  // White on a light map needs an edge, so pass-through is edged in the text colour.
+  assert.deepEqual(shapes.map(({ colour }) => colour), [red, red, orange, orange, white, PALETTE.text, PALETTE.text]);
   for (const patch of [{ dataMode: "history" }, { selection: { floorId: "floor-2", roomIds: [] } }]) {
     assert.deepEqual(overlayShapes(scene(), state({ resources, ...patch }), PALETTE), [], "zones belong to the robot's current map");
   }

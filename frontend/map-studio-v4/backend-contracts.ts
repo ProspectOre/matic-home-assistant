@@ -290,7 +290,7 @@ export interface SavedArea {
 
 /** A zone the robot keeps, in map metres, and what it overlaps. */
 export interface MapZoneOverlay {
-  readonly kind: "no_go" | "unknown";
+  readonly kind: "no_go" | "stairs" | "pass_through" | "unknown";
   readonly outline: readonly (readonly [number, number])[];
   readonly holes: readonly (readonly (readonly [number, number])[])[];
   readonly roomIds: readonly string[];

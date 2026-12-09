@@ -21,10 +21,14 @@ SQUARE = ((0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0))
 HOLE = ((0.5, 0.5), (1.5, 0.5), (1.5, 1.5), (0.5, 1.5))
 
 
-def _key(mission_id: int, class_value: int | None = None) -> bytes:
+def _key(
+    mission_id: int, class_value: int | None = None, region_id: int | None = None
+) -> bytes:
     mission = _varint((2 << 3) | 5) + struct.pack("<I", mission_id)
     key = _bfield(1, mission)
-    return key if class_value is None else key + _vfield(2, class_value)
+    if region_id is not None:
+        key += _vfield(2, region_id)
+    return key if class_value is None else key + _vfield(3, class_value)
 
 
 def _ring(points: tuple[tuple[float, float], ...]) -> bytes:
@@ -46,23 +50,20 @@ def _zone(
     outline: tuple[tuple[float, float], ...] = SQUARE,
     holes: tuple[tuple[tuple[float, float], ...], ...] = (),
 ) -> MapZone:
-    return MapZone(7, "no_go", 1, outline, holes)
+    return MapZone(7, "no_go", 0, outline, holes)
 
 
 def test_decode_zone_reads_class_from_the_key_and_keeps_holes() -> None:
-    # The owner's app-drawn no-go area (firmware v181.10) has key field 2 = 1
-    # and comes back as an outer border with one hole.
-    no_go = decode_zone(HermesCollectionEntry(_key(42, 1), _value(holes=(HOLE,))))
-    assert no_go == MapZone(42, "no_go", 1, SQUARE, (HOLE,))
-
-    # A robot-made zone on an older mission has no class field.
-    robot_made = decode_zone(HermesCollectionEntry(_key(41), _value()))
-    assert (robot_made.kind, robot_made.class_value, robot_made.holes) == (
-        "unknown",
-        0,
-        (),
+    # Key shapes read from a robot on 2026-12-09: a no-go zone has no class
+    # field, a stair zone has class 2 and a pass-through zone class 3. Firmware
+    # v181.10 also sent a region id at field 2 on a no-go zone.
+    no_go = decode_zone(
+        HermesCollectionEntry(_key(42, region_id=1), _value(holes=(HOLE,)))
     )
-    assert decode_zone(HermesCollectionEntry(_key(41, 3), _value())).kind == "unknown"
+    assert no_go == MapZone(42, "no_go", 0, SQUARE, (HOLE,))
+    for class_value, kind in ((2, "stairs"), (3, "pass_through"), (1, "unknown")):
+        zone = decode_zone(HermesCollectionEntry(_key(41, class_value), _value()))
+        assert (zone.kind, zone.class_value, zone.holes) == (kind, class_value, ())
 
 
 def test_decode_zone_names_its_fields_without_reading_the_border() -> None:
@@ -77,11 +78,12 @@ def test_decode_zone_names_its_fields_without_reading_the_border() -> None:
         # Nesting is followed two levels down and no further.
         + _bfield(6, _bfield(1, _bfield(1, _vfield(1, 1))))
     )
-    zone = decode_zone(HermesCollectionEntry(_key(42, 1), value))
+    zone = decode_zone(HermesCollectionEntry(_key(42, 2, region_id=1), value))
     assert zone.field_paths == (
         "key/1:2",
         "key/1:2/2:5",
         "key/2:0=1",
+        "key/3:0=2",
         "value/1:2",
         "value/2:2",
         "value/2:2/4:2",
@@ -93,13 +95,13 @@ def test_decode_zone_names_its_fields_without_reading_the_border() -> None:
         "value/6:2/1:2/1:2",
     )
     # The paths are a diagnostics aid, not part of what makes two zones equal.
-    assert zone == MapZone(42, "no_go", 1, SQUARE)
+    assert zone == MapZone(42, "stairs", 2, SQUARE)
 
 
 @pytest.mark.parametrize(
     "entry",
     [
-        HermesCollectionEntry(_key(1, 1) + _vfield(2, 1), _value()),
+        HermesCollectionEntry(_key(1, 2) + _vfield(3, 2), _value()),
         HermesCollectionEntry(b"", _value()),
         HermesCollectionEntry(_key(1), b""),
         HermesCollectionEntry(_key(1), _bfield(1, b"")),
@@ -118,7 +120,7 @@ def test_decode_zone_rejects_malformed_entries(entry: HermesCollectionEntry) -> 
 
 
 def test_decode_zones_skips_bad_entries_and_bounds_the_count() -> None:
-    good = HermesCollectionEntry(_key(1, 1), _value())
+    good = HermesCollectionEntry(_key(1), _value())
     bad = HermesCollectionEntry(_key(1), b"")
 
     assert decode_zones((bad, good)) == (decode_zone(good),)

@@ -74,7 +74,7 @@ The card's actions match what the robot is doing:
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
   while **Carpet and vents** is on. Choose **Clean** to clean the room or
   **Go to room** to send the robot there.
-- **Zone**: its kind, size and the rooms it lies in.
+- **Zone**: its kind, what the robot does there, size and rooms.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
   along the path, which a ring marks. The trail's colour follows time: it starts
@@ -105,8 +105,8 @@ The card's actions match what the robot is doing:
 - **Carpet and vents** outlines the rugs and floor vents the robot has found,
   carpet in brown and vents in blue.
 
-No-go zones set in the Matic app always show, read only. A custom area that
-overlaps one says so, and the robot skips that part.
+No-go, stair and pass-through zones from the Matic app show read only, in its
+colours. A room or area that overlaps one says what the robot skips there.
 
 ## Activity
 

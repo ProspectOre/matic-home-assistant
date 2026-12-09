@@ -1,4 +1,4 @@
-"""Decode the robot's local ``zones`` collection (no-go and similar areas)."""
+"""Decode the robot's ``zones`` collection: no-go, stair and pass-through zones."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from itertools import pairwise
 from google.protobuf.message import DecodeError
 
 from .floor_plan import MAX_MAP_COORDINATE
-from .models import FloorPlan, HermesCollectionEntry, MapZone, Room
+from .models import FloorPlan, HermesCollectionEntry, MapZone, Room, ZoneKind
 from .wire import decode_fields, point
 
 MAX_ZONES = 64
@@ -20,9 +20,11 @@ MAX_ZONE_POINTS = 4096
 MAX_ZONE_HOLES = 64
 _MAX_ZONE_VALUE_BYTES = 256 * 1024
 
-# Zone class values at key field 2, verified against zones drawn in the Matic
-# app. Other values, including the proto default 0, stay "unknown".
-_ZONE_KINDS: dict[int, str] = {1: "no_go"}
+# Zone classes at key field 3, as the Matic 1.167.0 Android client decodes the
+# key (``ZoneKey``): an absent class is 0, a no-go zone. A robot read on
+# 2026-12-09 showed a no-go zone with no field 3, a stair zone with 3 = 2 and a
+# pass-through zone with 3 = 3. The app refuses any other class.
+_ZONE_KINDS: dict[int, ZoneKind] = {0: "no_go", 2: "stairs", 3: "pass_through"}
 
 
 def _single(payload: bytes, number: int, wire_type: int) -> bytes:
@@ -77,9 +79,9 @@ def _field_paths(
 def decode_zone(entry: HermesCollectionEntry) -> MapZone:
     """Decode one ``zones`` entry, or raise ``DecodeError``.
 
-    Firmware v181 keys each zone by mission and class, so one entry holds the
-    merged geometry of every zone of that class: an outer border at value
-    field 1 -> 2 and holes at 1 -> 3.
+    The key holds the mission at field 1, the region's id at field 2 and its
+    class at field 3. Each entry is one region the robot made from what was
+    drawn: an outer border at value field 1 -> 2 and holes at 1 -> 3.
     """
     if len(entry.value) > _MAX_ZONE_VALUE_BYTES:
         raise DecodeError("zone exceeds its size bound")
@@ -88,7 +90,7 @@ def decode_zone(entry: HermesCollectionEntry) -> MapZone:
     class_values = [
         field.value
         for field in key_fields
-        if field.number == 2 and field.wire_type == 0
+        if field.number == 3 and field.wire_type == 0
     ]
     if len(class_values) > 1:
         raise DecodeError("zone class is repeated")

@@ -54,7 +54,7 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
     const zone: Unchecked<wire.MapZoneOverlay> = objectValue(value, "invalid-zone");
     if (!Array.isArray(zone.holes) || zone.holes.length > 64) throw new ContractError("invalid-zone");
     return {
-      kind: zone.kind === "no_go" ? "no_go" : "unknown",
+      kind: zone.kind === "no_go" || zone.kind === "stairs" || zone.kind === "pass_through" ? zone.kind : "unknown",
       outline: parseRing(zone.outline),
       holes: zone.holes.map(parseRing),
       roomIds: parseIds(zone.room_ids),

@@ -251,12 +251,14 @@ export type CoverageSetting = "quick" | "standard" | "heavy_duty";
 export type AreaBindingStatus = "current" | "legacy" | "invalid" | "mission_changed" | "partition_changed" | "geometry_changed";
 
 export interface MapZoneOverlay {
-  readonly kind: string;
+  readonly kind: ZoneKind;
   readonly outline: readonly (readonly number[])[];
   readonly holes: readonly (readonly (readonly number[])[])[];
   readonly room_ids: readonly string[];
   readonly area_ids: readonly string[];
 }
+
+export type ZoneKind = "no_go" | "stairs" | "pass_through" | "unknown";
 
 export interface AreasCatalog {
   readonly scene_url: string;

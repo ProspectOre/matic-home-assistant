@@ -95,7 +95,7 @@
     "v4_map_display": "Map display",
     "v4_map_controls_loading": "Loading map controls…",
     "v4_map_controls_failed": "Map controls didn't load. Reload the page to try again.",
-    "v4_no_go_zones": "No-go zones",
+    "v4_app_zones": "Zones",
     "v4_layer_room_names_note": "Names shown on the map",
     "v4_following": "Following",
     "v4_compass": "North",
@@ -273,6 +273,13 @@
     "v4_key_vent": "Floor vent",
     "v4_key_no_go": "No-go zone",
     "v4_key_robot_zone": "Zone set in the Matic app",
+    "v4_key_stairs": "Stairs",
+    "v4_key_pass_through": "Pass-through zone",
+    "v4_inspect_zone_effect": "What it does",
+    "v4_zone_no_go_note": "Matic never goes in.",
+    "v4_zone_stairs_note": "Matic stays off the stairs.",
+    "v4_zone_pass_through_note": "Matic drives through without cleaning.",
+    "v4_zone_unknown_note": "This version doesn't know what this zone does.",
     "v4_room_cleaned_when": "Cleaned {when}",
     "v4_room_mop_due": "Mop due",
     "v4_inspect_size": "Size",
@@ -736,6 +743,8 @@
     "v4_area_row_check": "Map changed · Check it before cleaning",
     "v4_area_row_redraw": "Redraw it before cleaning",
     "v4_zone_overlap": "Overlaps a no-go zone · Matic skips that part",
+    "v4_zone_overlap_stairs": "Overlaps stairs · Matic skips that part",
+    "v4_zone_overlap_pass_through": "Crosses a pass-through zone · Matic doesn't clean that part",
     "v4_reason_check_area": "Can't clean this area until you check it.",
     "v4_shortcuts_unavailable": "Home Assistant couldn't load your home shortcuts.",
     "v4_pins_unavailable": "Home shortcuts are still loading. Try again shortly.",
@@ -957,7 +966,7 @@
     "v4_viewpoint_limit": "This robot has 50 viewpoints. Delete one to save another.",
     "v4_viewpoint_outside_rooms": "Place the viewpoint inside a room.",
     "v4_viewpoint_room_no_photo": "Photos are off in this room. Place the viewpoint in another room.",
-    "v4_viewpoint_in_no_go_zone": "That spot is in or next to a no-go zone. Move it at least 25 cm away.",
+    "v4_viewpoint_in_no_go_zone": "That spot is in or next to a no-go zone or stairs. Move it at least 25 cm away.",
     "v4_viewpoint_zones_unavailable": "The robot's no-go zones can't be read right now. Try again shortly.",
     "v4_viewpoint_map_changed": "The robot's map changed. Cancel, then place the viewpoint again.",
     "v4_viewpoint_place_first": "Tap the map where the robot should stand.",
@@ -1155,7 +1164,7 @@
     "v4_wifi_room_summaries": "Room summaries",
     "v4_follow_map": "Follow",
     "v4_ride_along_short": "Ride along",
-    "v4_layer_no_go_note": "Shaded outline"
+    "v4_layer_zones_note": "No-go, stairs and pass-through, from the Matic app"
   },
   "config": {
     "flow_title": "{name}",
@@ -2335,7 +2344,7 @@
       "message": "Photos are off in {room}, so a viewpoint can't be saved there."
     },
     "viewpoint_in_no_go_zone": {
-      "message": "That spot is in or next to a no-go zone. Choose a spot at least 25 cm away."
+      "message": "That spot is in or next to a no-go zone or stairs. Choose a spot at least 25 cm away."
     },
     "viewpoint_other_floor": {
       "message": "{viewpoint} is on another floor. Carry the robot to that floor first."
@@ -2356,7 +2365,7 @@
       "message": "The robot's no-go zones can't be read right now, so viewpoint stops can't be checked. Try again shortly."
     },
     "photo_tour_viewpoint_in_no_go_zone": {
-      "message": "{viewpoint} is now in or next to a no-go zone. Delete it and save it again at least 25 cm away."
+      "message": "{viewpoint} is now in or next to a no-go zone or stairs. Delete it and save it again at least 25 cm away."
     },
     "photo_tour_viewpoint_room_gone": {
       "message": "The {viewpoint} viewpoint is no longer inside the room it was saved in. Delete it and save it again."
