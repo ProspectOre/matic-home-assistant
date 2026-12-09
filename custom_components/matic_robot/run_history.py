@@ -192,10 +192,12 @@ def run_areas(robot: Mapping[str, Any], run: LastRun) -> list[RunItem]:
             None,
         )
         result = (
-            _AREA_RESULTS.get(str(record.get("last_result")), "unconfirmed")
-            if record is not None
-            else "skipped"
+            # Skipped before it started, or while it was cleaned.
+            "skipped"
             if area_id in run.skipped_area_ids
+            and (record is None or record.get("last_result") != "completed")
+            else _AREA_RESULTS.get(str(record.get("last_result")), "unconfirmed")
+            if record is not None
             else "not_started"
         )
         label = _mapping(saved.get(area_id)).get("name", name)

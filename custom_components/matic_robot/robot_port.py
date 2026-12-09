@@ -50,6 +50,9 @@ class RobotPort:
     # Skips the rooms still waiting in the run's mission:
     # (motion token, floor token, mission identity).
     end_after_current_room: Callable[[int, str, bytes], Awaitable[None]]
+    # Ends the run's own mission with STOP, keeping the run:
+    # (motion token, mission identity); False when it wasn't sent.
+    stop_mission: Callable[[int, bytes], Awaitable[bool]]
     state: Store[LiveState]
     error: Store[Exception | None]
     refresh: Callable[[], Awaitable[None]]
@@ -79,6 +82,7 @@ class RobotPort:
         return cls(
             start=commands.async_start_plan_leg,
             end_after_current_room=commands.async_end_after_current_room,
+            stop_mission=commands.async_stop_plan_mission,
             state=session.state,
             error=session.error,
             refresh=heartbeat.async_request_refresh,

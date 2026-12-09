@@ -107,6 +107,7 @@ async def _running_plan(hass, *, run: Run | None = None, **fields: Any):
         cancel_event=asyncio.Event(),
         finish_room_event=asyncio.Event(),
         legs_closed=False,
+        area_skip=None,
     )
     return manager, plan_run, RunQueueEditor(plan_run)
 

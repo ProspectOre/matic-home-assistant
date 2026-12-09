@@ -325,6 +325,7 @@ class FakeRobot:
             **{
                 "start": self.start,
                 "end_after_current_room": self.end_after_current_room,
+                "stop_mission": AsyncMock(return_value=True),
                 "state": self.state,
                 "error": self.error,
                 "refresh": AsyncMock(),

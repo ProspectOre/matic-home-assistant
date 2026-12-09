@@ -50,6 +50,8 @@ class Run:
     settled_room_ids: frozenset[str] = frozenset()
     # Why a restarted run ends instead of resuming; None while it can go on.
     ended: str | None = None
+    # Area legs the owner skipped while the robot cleaned them.
+    skipped_area_legs: frozenset[int] = frozenset()
 
     @classmethod
     def from_checkpoint(cls, checkpoint: RecoveryCheckpoint) -> Run:
@@ -61,6 +63,7 @@ class Run:
             checkpoint.completed_room_ids,
             checkpoint.finished_area_legs,
             checkpoint.settled_room_ids,
+            skipped_area_legs=checkpoint.skipped_area_legs,
         )
 
     def all_settled(
@@ -145,6 +148,17 @@ class QueueEdited:
 
 
 @dataclass(frozen=True, slots=True)
+class AreaSkipped:
+    """The owner skipped the area leg the robot is cleaning.
+
+    The leg ends the area's mission with STOP once this is saved, and the area
+    settles without credit. The editor saves it itself.
+    """
+
+    leg_index: int
+
+
+@dataclass(frozen=True, slots=True)
 class QueueEditFailed:
     """The save of a queue change failed, so the change is taken back.
 
@@ -204,6 +218,7 @@ type RunEvent = (
     | RoomVerified
     | RoomSettled
     | QueueEdited
+    | AreaSkipped
     | QueueEditFailed
     | AreaFinished
     | LegVerifying
@@ -306,6 +321,11 @@ def transition(run: Run, event: RunEvent) -> tuple[Run, CheckpointWrite]:
                     ),
                 },
                 save=False,
+            )
+        case AreaSkipped(leg_index):
+            skipped = run.skipped_area_legs | {leg_index}
+            return replace(run, skipped_area_legs=skipped), CheckpointWrite(
+                {"skipped_area_legs": sorted(skipped)}, save=False
             )
         case QueueEditFailed(queue, skipped_room_id):
             restored = replace(

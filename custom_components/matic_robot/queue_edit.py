@@ -3,7 +3,9 @@
 A custom area, and a room in a later leg, is not in the robot's queue yet: the
 plan run sends each leg as its own native mission. Skip, clean next and clean
 again for those targets change the run's remaining legs instead, under the
-run's checkpoint lock, and send no robot command.
+run's checkpoint lock, and send no robot command. Skipping the area being
+cleaned is saved the same way; that area's leg then ends its mission
+(``area_skip``).
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.util import dt as dt_util
 
+from .area_skip import RunningAreaSkip, running_area_skip
 from .client import CleaningMode, CoverageSetting, QueueAction, QueueChangeError
 from .const import DOMAIN
 from .leg_settlement import fire_room_event
@@ -33,7 +36,13 @@ from .plan_queue import (
 )
 from .plans import CleaningPlanManager
 from .room_settlement import settle_room_record
-from .run_machine import QueueEdited, QueueEditFailed, RunProgress
+from .run_machine import (
+    AreaSkipped,
+    QueueEdited,
+    QueueEditFailed,
+    RunProgress,
+    transition,
+)
 from .verified_completion import global_room
 
 
@@ -64,6 +73,8 @@ class EditableRun(Protocol):
     finish_room_event: asyncio.Event
     # Set once the last leg's mission ended, so no leg can follow it.
     legs_closed: bool
+    # The skip of the area leg the run is on, or last ran.
+    area_skip: RunningAreaSkip | None
 
 
 @dataclass(eq=False, slots=True)
@@ -113,68 +124,33 @@ class RunQueueEditor:
     ) -> None:
         """Change the run's waiting legs, save the change and announce a skip.
 
-        The change takes effect under the checkpoint lock while it is saved,
-        so a checkpoint save that waited for the lock stores it too, and the
-        run sends no leg without first saving the checkpoint that holds it.
-        A failed save takes the change back and keeps the run's own moves.
+        Skipping the area being cleaned saves the skip, and that area's leg
+        then stops its mission. Another change takes effect under the
+        checkpoint lock while it is saved, so a checkpoint save that waited
+        for the lock stores it too, and the run sends no leg without first
+        saving the checkpoint that holds it. A failed save takes the
+        change back and keeps the run's own moves.
         Raises QueueChangeError with the reason the change can't be made.
         """
         run = self.run
-        progress = run.progress
-        async with progress.lock:
+        async with run.progress.lock:
             self._require_open(target)
-            queue = self._queue()
-            protected = self._protected()
-            edited = edit_run_queue(
-                queue,
-                protected,
-                action,
-                target.kind,
-                target.id,
-                cleaning_mode=cleaning_mode.value if cleaning_mode else None,
-                coverage_setting=coverage_setting.value if coverage_setting else None,
-            )
-            skipped = target if action is QueueAction.SKIP else None
-            skipped_area = (
-                next(
-                    leg
-                    for leg in queue.legs()[protected + 1 :]
-                    if isinstance(leg, AreaLeg) and leg.area_id == target.id
+            skip = (
+                running_area_skip(
+                    run.area_skip, self._queue().legs(), run.progress.run, target.id
                 )
-                if skipped is not None and skipped.kind == "area"
+                if action is QueueAction.SKIP and target.kind == "area"
                 else None
             )
-            skipped_room = (
-                next(room for room in run.rooms if room.room_id == target.id)
-                if skipped is not None and skipped.kind == "room"
-                else None
-            )
-            progress.apply(
-                QueueEdited(
-                    edited, skipped_room.room_id if skipped_room is not None else None
+            if skip is not None:
+                await self._async_skip_running(skip)
+            else:
+                await self._async_edit_waiting(
+                    action,
+                    target,
+                    cleaning_mode.value if cleaning_mode else None,
+                    coverage_setting.value if coverage_setting else None,
                 )
-            )
-            run.legs[:] = progress.checkpoint.legs()
-            save = asyncio.ensure_future(
-                self._async_save(edited, skipped_room, skipped_area)
-            )
-            try:
-                await async_settled(save)
-            finally:
-                if saved(save):
-                    self._announce(skipped_room, skipped_area)
-                else:
-                    # The skip's records roll back with a failed save, so the
-                    # change does too: a later checkpoint save must not store
-                    # a queue whose skip was never recorded. Only the change
-                    # goes back: what the run did meanwhile stays.
-                    progress.apply(
-                        QueueEditFailed(
-                            queue,
-                            skipped_room.room_id if skipped_room is not None else None,
-                        )
-                    )
-                    run.legs[:] = progress.checkpoint.legs()
 
     def _announce(
         self, skipped_room: CleaningRoom | None, skipped_area: AreaLeg | None
@@ -209,11 +185,99 @@ class RunQueueEditor:
                 context=run.call.context,
             )
 
+    async def _async_skip_running(self, skip: RunningAreaSkip) -> None:
+        """Save the skip of the area being cleaned, then let its leg stop it.
+
+        Nothing changes in memory unless the save succeeds, so the area is
+        never stopped without its skip on record.
+        """
+        progress = self.run.progress
+        queue = self._queue()
+        area = queue.legs()[skip.leg_index]
+        assert isinstance(area, AreaLeg)
+        event = AreaSkipped(skip.leg_index)
+        _, write = transition(progress.run, event)
+        save = asyncio.ensure_future(self._async_save(queue, None, area, write.fields))
+
+        def committed(done: asyncio.Future[None]) -> None:
+            # Runs once the save ends, even if the caller was cancelled.
+            if saved(done):
+                progress.apply(event)
+                skip.requested.set()
+                self._announce(None, area)
+
+        save.add_done_callback(committed)
+        await async_settled(save)
+
+    async def _async_edit_waiting(
+        self,
+        action: QueueAction,
+        target: QueueTarget,
+        cleaning_mode: str | None,
+        coverage_setting: str | None,
+    ) -> None:
+        """Change the legs after the current one and announce a skip."""
+        run = self.run
+        progress = run.progress
+        queue = self._queue()
+        protected = self._protected()
+        edited = edit_run_queue(
+            queue,
+            protected,
+            action,
+            target.kind,
+            target.id,
+            cleaning_mode=cleaning_mode,
+            coverage_setting=coverage_setting,
+        )
+        skipped = target if action is QueueAction.SKIP else None
+        skipped_area = (
+            next(
+                leg
+                for leg in queue.legs()[protected + 1 :]
+                if isinstance(leg, AreaLeg) and leg.area_id == target.id
+            )
+            if skipped is not None and skipped.kind == "area"
+            else None
+        )
+        skipped_room = (
+            next(room for room in run.rooms if room.room_id == target.id)
+            if skipped is not None and skipped.kind == "room"
+            else None
+        )
+        progress.apply(
+            QueueEdited(
+                edited, skipped_room.room_id if skipped_room is not None else None
+            )
+        )
+        run.legs[:] = progress.checkpoint.legs()
+        save = asyncio.ensure_future(
+            self._async_save(edited, skipped_room, skipped_area)
+        )
+        try:
+            await async_settled(save)
+        finally:
+            if saved(save):
+                self._announce(skipped_room, skipped_area)
+            else:
+                # The skip's records roll back with a failed save, so the
+                # change does too: a later checkpoint save must not store a
+                # queue whose skip was never recorded. Only the change goes
+                # back: what the run did meanwhile stays.
+                progress.apply(
+                    QueueEditFailed(
+                        queue,
+                        skipped_room.room_id if skipped_room is not None else None,
+                    )
+                )
+                run.legs[:] = progress.checkpoint.legs()
+
     async def _async_save(
         self,
         edited: RunQueue,
         skipped_room: CleaningRoom | None,
         skipped_area: AreaLeg | None,
+        fields: Mapping[str, Any] | None = None,
     ) -> None:
         """Store the queue and a skip's records with the running run's record."""
         run = self.run
@@ -227,6 +291,7 @@ class RunQueueEditor:
             draft = repository.draft_run(run.serial_number)
             checkpoint = draft["recovery_checkpoint"]
             checkpoint.update(edited.stored())
+            checkpoint.update(fields or {})
             if skipped_room is not None:
                 checkpoint["settled_room_ids"] = sorted(
                     stored.live_checkpoint.settled_room_ids | {skipped_room.room_id}
