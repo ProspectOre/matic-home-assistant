@@ -138,6 +138,10 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     const estimate = roomProgressEstimate() ?? (run?.percent != null && minutes !== null
       ? t("v4_run_time_left", "{percent}% done · about {minutes} min left", { percent: run.percent, minutes })
       : undefined);
+    // Nothing is confirmed during a run's first mission, so "0 done" would
+    // read as no progress: without the queue, say nothing about the count.
+    const rooms = progress
+      ? roomsLeft(progress) ?? (progress.completedRoomCount ? confirmedRooms(progress) : "") : "";
     const title = run?.phase === "interior" ? t("v4_cleaning_interior", "Cleaning the interior")
       : run?.phase === "edges" ? t("v4_cleaning_edges", "Cleaning edges")
       : run?.phase === "toekicks" ? t("v4_cleaning_toekicks", "Cleaning toekicks")
@@ -145,10 +149,8 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     return {
       title,
       estimate,
-      detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable") : progress
-        ? (roomsLeft(progress) ?? confirmedRooms(progress))
-          + (room ? ` · ${t("v4_cleaning_room", "In {room}", { room })}` : "")
-        : room ? t("v4_cleaning_room", "In {room}", { room }) : battery,
+      detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable")
+        : [rooms, room ? t("v4_cleaning_room", "In {room}", { room }) : ""].filter(Boolean).join(" · ") || (progress ? "" : battery),
     };
   }
   if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready") };

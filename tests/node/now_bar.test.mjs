@@ -104,9 +104,12 @@ test("a running plan counts the rooms left from the queue until rooms are confir
   const steps = [step("office"), step("bedroom"), step("bath"), step("bath"), step("rug", "area")];
   assert.match(statusCopy(cleaning({ steps })).detail, /^3 of 8 rooms left/u);
   assert.match(statusCopy(cleaning({ steps, source: "executor" })).detail, /^3 of 8 rooms left/u);
-  // Anything less than this run's own queue keeps the confirmed count.
+  // Anything less than this run's own queue falls back to the confirmed
+  // count, which says nothing until a room is confirmed.
   for (const queue of [null, { steps, runId: "run-2" }, { steps, entryId: "other" }, { steps, source: "current_room" },
     { steps: [] }, { steps: Array.from({ length: 9 }, (_, index) => step(`room-${index}`)) }]) {
-    assert.match(statusCopy(cleaning(queue)).detail, /^0 of 8 rooms done/u);
+    const state = cleaning(queue);
+    assert.doesNotMatch(statusCopy(state).detail, /rooms/u);
+    assert.match(statusCopy({ ...state, lastRun: { ...run, completedRoomCount: 2 } }).detail, /^2 of 8 rooms done/u);
   }
 });
