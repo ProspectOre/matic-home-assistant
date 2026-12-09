@@ -429,14 +429,16 @@ def _name_takeover(
     """Name what started the task that outlasted each run it took over.
 
     The run's own mission can end a moment after the run on the robot's
-    clock, so the latest task to start during the run is the one named.
+    clock, so the latest task to start during the run is the one that took
+    it over. When the robot named no source for that task, the run names none.
     """
-    if started_by is None:
-        return
     for since, _, managed in overlapping:
         if since <= start and takeovers.get(managed["id"], "") <= start:
             takeovers[managed["id"]] = start
-            managed["taken_over_by"] = started_by
+            if started_by is None:
+                managed.pop("taken_over_by", None)
+            else:
+                managed["taken_over_by"] = started_by
 
 
 def _outcome(

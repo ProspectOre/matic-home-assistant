@@ -80,9 +80,15 @@ def test_a_taken_over_run_names_what_started_the_task_that_replaced_it() -> None
             None,
         ]
 
-    # A task the robot named no source for, and one that began before the
-    # run, name nothing.
+    # When the robot named no source for the task that took over, the run's
+    # own mission is not named in its place.
     unnamed = _task(b"c", "2026-10-29T16:39:00+00:00", None, None)
+    for native in ([own, unnamed], [unnamed, own]):
+        entries = history_entries(robot, native, manual=lambda plan_id: False)
+        run = next(entry for entry in entries if entry["id"] == "run-1")
+        assert "taken_over_by" not in run
+
+    # A task that began before the run names nothing either.
     earlier = _task(
         b"d", "2026-10-29T15:50:00+00:00", "2026-10-29T17:00:00+00:00", "button"
     )
