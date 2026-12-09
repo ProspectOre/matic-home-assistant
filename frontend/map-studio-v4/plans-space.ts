@@ -16,6 +16,7 @@ import { SpaceView } from "./space-view";
 // in the draw workflow.
 import "./plan-views";
 import "./precision-controls";
+import { zoneOverlapNotes } from "./zone-style";
 
 // Plans' chunk: its views, and the shell's plan-only pieces: the plan
 // heading's tools, Cancel and focus return, and Draw's recipes and hint.
@@ -170,7 +171,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
           // As the area's screen reads it: changed, or unusable.
           const check = area.canRebind || area.status === "review";
           const redraw = !check && area.status !== "current";
-          const noGo = value?.zones.some((zone) => zone.kind === "no_go" && zone.areaIds.includes(area.id));
+          const zoneNotes = zoneOverlapNotes(value?.zones ?? [], (zone) => zone.areaIds.includes(area.id), this.t);
           return html`<li><button
             class="ms-row"
             type="button"
@@ -186,7 +187,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
               ${check || redraw ? html`<span class="lines"><span class="line" data-tone="warning">${icon(iconNoticeWarning)}<span>${check
                 ? this.t("v4_area_row_check", "Map changed · Check it before cleaning")
                 : this.t("v4_area_row_redraw", "Redraw it before cleaning")}</span></span></span>` : nothing}
-              ${noGo ? html`<small data-zone-overlap>${this.t("v4_zone_overlap", "Overlaps a no-go zone · Matic skips that part")}</small>` : nothing}
+              ${zoneNotes.map((note) => html`<small data-zone-overlap>${note}</small>`)}
             </span>
             <span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>
           </button></li>`;

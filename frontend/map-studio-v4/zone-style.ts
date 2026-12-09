@@ -1,0 +1,65 @@
+import type { MapZoneOverlay } from "./backend-contracts";
+import type { Channel } from "./theme-probe";
+
+type Translate = (key: string, fallback: string) => string;
+
+/**
+ * How each zone kind draws and reads. The fills are the Matic app's own: every
+ * zone at 30% opacity, no-go red, stairs orange and pass-through white (app
+ * 1.167.0's map renderer). The app gives pass-through no edge, which leaves
+ * white on a light map hard to see, so it gets a dashed edge here.
+ */
+interface ZoneStyle {
+  readonly colour: Channel | null;
+  readonly dashed: boolean;
+  readonly label: [string, string];
+  readonly note: [string, string];
+  /** What a room or area that overlaps the zone loses, if anything. */
+  readonly overlap: [string, string] | null;
+}
+
+const STYLES: Readonly<Record<MapZoneOverlay["kind"], ZoneStyle>> = {
+  no_go: {
+    colour: [203, 50, 3],
+    dashed: false,
+    label: ["v4_key_no_go", "No-go zone"],
+    note: ["v4_zone_no_go_note", "Matic never goes in."],
+    overlap: ["v4_zone_overlap", "Overlaps a no-go zone · Matic skips that part"],
+  },
+  stairs: {
+    colour: [251, 105, 69],
+    dashed: false,
+    label: ["v4_key_stairs", "Stairs"],
+    note: ["v4_zone_stairs_note", "Matic stays off the stairs."],
+    overlap: ["v4_zone_overlap_stairs", "Overlaps stairs · Matic skips that part"],
+  },
+  pass_through: {
+    colour: [255, 255, 255],
+    dashed: true,
+    label: ["v4_key_pass_through", "Pass-through zone"],
+    note: ["v4_zone_pass_through_note", "Matic drives through without cleaning."],
+    overlap: ["v4_zone_overlap_pass_through", "Crosses a pass-through zone · Matic doesn't clean that part"],
+  },
+  unknown: {
+    colour: null,
+    dashed: true,
+    label: ["v4_key_robot_zone", "Zone set in the Matic app"],
+    note: ["v4_zone_unknown_note", "This version doesn't know what this zone does."],
+    overlap: null,
+  },
+};
+
+export const ZONE_FILL_ALPHA = .3;
+
+export const zoneStyle = (kind: MapZoneOverlay["kind"]): ZoneStyle => STYLES[kind];
+
+export const zoneLabel = (kind: MapZoneOverlay["kind"], t: Translate): string => t(...STYLES[kind].label);
+
+export const zoneNote = (kind: MapZoneOverlay["kind"], t: Translate): string => t(...STYLES[kind].note);
+
+/** One line per kind of zone a room or area overlaps that costs it cleaning, in a fixed order. */
+export const zoneOverlapNotes = (zones: readonly MapZoneOverlay[], overlaps: (zone: MapZoneOverlay) => boolean, t: Translate): string[] =>
+  (Object.keys(STYLES) as MapZoneOverlay["kind"][]).flatMap((kind) => {
+    const overlap = STYLES[kind].overlap;
+    return overlap && zones.some((zone) => zone.kind === kind && overlaps(zone)) ? [t(...overlap)] : [];
+  });

@@ -953,7 +953,7 @@
     "v4_viewpoint_limit": "This robot has 50 viewpoints. Delete one to save another.",
     "v4_viewpoint_outside_rooms": "Place the viewpoint inside a room.",
     "v4_viewpoint_room_no_photo": "Photos are off in this room. Place the viewpoint in another room.",
-    "v4_viewpoint_in_no_go_zone": "That spot is in or next to a no-go zone. Move it at least 25 cm away.",
+    "v4_viewpoint_in_no_go_zone": "That spot is in or next to a no-go zone or stairs. Move it at least 25 cm away.",
     "v4_viewpoint_zones_unavailable": "The robot's no-go zones can't be read right now. Try again shortly.",
     "v4_viewpoint_map_changed": "The robot's map changed. Cancel, then place the viewpoint again.",
     "v4_viewpoint_place_first": "Tap the map where the robot should stand.",
@@ -2328,7 +2328,7 @@
       "message": "Photos are off in {room}, so a viewpoint can't be saved there."
     },
     "viewpoint_in_no_go_zone": {
-      "message": "That spot is in or next to a no-go zone. Choose a spot at least 25 cm away."
+      "message": "That spot is in or next to a no-go zone or stairs. Choose a spot at least 25 cm away."
     },
     "viewpoint_other_floor": {
       "message": "{viewpoint} is on another floor. Carry the robot to that floor first."
@@ -2349,7 +2349,7 @@
       "message": "The robot's no-go zones can't be read right now, so viewpoint stops can't be checked. Try again shortly."
     },
     "photo_tour_viewpoint_in_no_go_zone": {
-      "message": "{viewpoint} is now in or next to a no-go zone. Delete it and save it again at least 25 cm away."
+      "message": "{viewpoint} is now in or next to a no-go zone or stairs. Delete it and save it again at least 25 cm away."
     },
     "photo_tour_viewpoint_room_gone": {
       "message": "The {viewpoint} viewpoint is no longer inside the room it was saved in. Delete it and save it again."

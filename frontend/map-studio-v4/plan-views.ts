@@ -21,6 +21,7 @@ import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
 import { dailyLimitHeldRoomCopy, dailyLimitHeldSummaryCopy } from "./daily-limit-copy";
 import { planViewStyles } from "./plan-view-styles";
+import { zoneOverlapNotes } from "./zone-style";
 
 // The Run view says what failed and puts Try again right below it; Run plan's
 // own reason, shown here and on Home and Plans, says what it waits for.
@@ -587,7 +588,7 @@ export class MaticPlanViewsV4 extends LitElement {
             <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
             ${smartStop ? html`<small data-smart-stop>${smartStop}</small>` : nothing}
             ${schedule ? html`<small>${schedule}</small>` : nothing}
-            ${this.#overlapsNoGo("room", roomId) ? html`<small data-zone-overlap>${this.#t("v4_zone_overlap", "Overlaps a no-go zone · Matic skips that part")}</small>` : nothing}
+            ${this.#zoneNotes("room", roomId)}
             ${blocked ? this.#attention() : nothing}
           </span>
           ${icon(iconChevronRight)}
@@ -699,9 +700,10 @@ export class MaticPlanViewsV4 extends LitElement {
     </label>`;
   }
 
-  #overlapsNoGo(kind: "room" | "area", id: string): boolean {
-    return (this.state.resources.areas.value?.zones ?? []).some((zone) =>
-      zone.kind === "no_go" && (kind === "room" ? zone.roomIds : zone.areaIds).includes(id));
+  #zoneNotes(kind: "room" | "area", id: string) {
+    return zoneOverlapNotes(this.state.resources.areas.value?.zones ?? [],
+      (zone) => (kind === "room" ? zone.roomIds : zone.areaIds).includes(id), this.#t)
+      .map((note) => html`<small data-zone-overlap>${note}</small>`);
   }
 
   /** A saved room the robot's map no longer has: a map edit removed it or gave it a new ID. */
@@ -787,7 +789,7 @@ export class MaticPlanViewsV4 extends LitElement {
           <small>${this.#t("v4_plan_area_every_run", "Custom area · Every run")}</small>
           ${problem ? html`${this.#attention()}
             <small id=${problemId}>${problem}</small>` : nothing}
-          ${this.#overlapsNoGo("area", area.areaId) ? html`<small data-zone-overlap>${this.#t("v4_zone_overlap", "Overlaps a no-go zone · Matic skips that part")}</small>` : nothing}
+          ${this.#zoneNotes("area", area.areaId)}
         </span>
         ${icon(iconChevronRight)}
       </button>

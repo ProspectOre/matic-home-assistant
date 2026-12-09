@@ -12,6 +12,7 @@ import { resolveSceneRoom } from "./spatial-identity";
 import { statusCopy } from "./shell-presentation";
 import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
+import { zoneLabel, zoneNote } from "./zone-style";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
 type Polygon = readonly (readonly [number, number])[];
@@ -216,8 +217,8 @@ const zoneDetails = (context: InspectContext, { zone }: Extract<Inspected, { kin
   const rooms = [...new Set(zone.roomIds.flatMap((id) => names.get(id) ?? []))];
   const area = ringArea(zone.outline) - zone.holes.reduce((sum, hole) => sum + ringArea(hole), 0);
   return {
-    title: zone.kind === "no_go" ? t("v4_key_no_go", "No-go zone") : t("v4_key_robot_zone", "Zone set in the Matic app"),
-    rows: [size(context, area), ...rooms.length
+    title: zoneLabel(zone.kind, t),
+    rows: [[t("v4_inspect_zone_effect", "What it does"), zoneNote(zone.kind, t)] as const, size(context, area), ...rooms.length
       ? [[t("v4_inspect_rooms", "Rooms"), formatList(state.locale, rooms)] as const] : []],
     actions: [],
   };

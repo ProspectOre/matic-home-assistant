@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import type { SceneModel } from "./backend-contracts";
+import type { MapZoneOverlay, SceneModel } from "./backend-contracts";
 import type { NoticePlaceholders, WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
 import { CARPET, VENT } from "./overlay-shapes";
@@ -7,6 +7,7 @@ import { trailVisible, visibleZones } from "./renderer-overlays";
 import { TRAIL_COLOURS } from "./trail-colours";
 import { backingLinks } from "./trail-path";
 import { wifiLegend } from "./wifi-legend";
+import { ZONE_FILL_ALPHA, zoneLabel, zoneStyle } from "./zone-style";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
 
@@ -21,6 +22,14 @@ interface MapKeyContext extends MapLayersContext {
 }
 
 const rgb = (colour: readonly number[], alpha = 1): string => `rgb(${colour.join(" ")} / ${alpha})`;
+const ZONE_KEYS = [["no_go", "no-go"], ["stairs", "stairs"], ["pass_through", "pass-through"], ["unknown", "zone"]] as const;
+// As overlay-shapes.ts draws the zone: its fill, edged in its own colour or,
+// dashed, in the text colour.
+const zoneSwatch = (kind: MapZoneOverlay["kind"]): string => {
+  const { colour, dashed } = zoneStyle(kind);
+  const edge = `1.5px ${dashed ? "dashed" : "solid"} ${colour && !dashed ? rgb(colour) : "var(--ms-text)"}`;
+  return `${colour ? `background:${rgb(colour, ZONE_FILL_ALPHA)};` : ""}border:${edge}`;
+};
 const trailSwatch = `--trail-colours:${TRAIL_COLOURS.map((colour) => rgb(colour)).join(",")}`;
 
 /** Keys for what the live map draws besides rooms, in the overlay's colours (overlay-shapes.ts). */
@@ -32,8 +41,7 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
   const rows = [
     floorTypes?.carpet.length ? ["carpet", `background:${rgb(CARPET, .35)};border:1.25px solid ${rgb(CARPET)}`, t("v4_key_carpet", "Carpet")] : null,
     floorTypes?.vent.length ? ["vent", `background:${rgb(VENT, .35)};border:1.25px solid ${rgb(VENT)}`, t("v4_key_vent", "Floor vent")] : null,
-    zones?.some(({ kind }) => kind === "no_go") ? ["no-go", "", t("v4_key_no_go", "No-go zone")] : null,
-    zones?.some(({ kind }) => kind !== "no_go") ? ["zone", "", t("v4_key_robot_zone", "Zone set in the Matic app")] : null,
+    ...ZONE_KEYS.map(([kind, key]) => zones?.some((zone) => zone.kind === kind) ? [key, zoneSwatch(kind), zoneLabel(kind, t)] : null),
     trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Robot trail, earlier to later")] : null,
     trail && backingLinks(trail) ? ["backing", `--trail-colour:${rgb(TRAIL_COLOURS[5]!)}`, t("v4_key_backing", "Backing up")] : null,
     marked ? ["marked", "", t("v4_key_marked", "Point you're inspecting")] : null,
@@ -70,8 +78,6 @@ export const mapLegends = (context: MapLegendsContext) => {
       .map-key ul { display: grid; gap: var(--ms-space-1); margin: var(--ms-space-1) 0 0; padding: 0; list-style: none; }
       .map-key li { display: flex; align-items: center; gap: var(--ms-space-2); }
       .key-swatch { flex: none; box-sizing: border-box; inline-size: 1.25rem; block-size: 0.625rem; border-radius: 0.125rem; }
-      [data-key=no-go] .key-swatch { background: color-mix(in srgb, var(--ms-text) 22%, transparent); border: 1.5px solid var(--ms-text); }
-      [data-key=zone] .key-swatch { border: 1.5px dashed var(--ms-text); }
       [data-key=trail] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(to right, var(--trail-colours)); box-shadow: 0 0 0 1px #111827; }
       [data-key=trail] .key-swatch:dir(rtl) { background: linear-gradient(to left, var(--trail-colours)); }
       [data-key=backing] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(var(--trail-colour) 0 33%, #111827 33% 67%, var(--trail-colour) 67%); box-shadow: 0 0 0 1px #111827; }

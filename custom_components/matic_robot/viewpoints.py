@@ -27,6 +27,9 @@ MAX_NAME_LENGTH = 64
 # The robot's radius plus a little: a goal closer to a no-go zone than this
 # would ask the robot to stand in it.
 NO_GO_MARGIN_METERS = 0.25
+# The robot never goes into a no-go zone or onto stairs; it drives through a
+# pass-through zone.
+_KEEP_OUT_ZONES = frozenset({"no_go", "stairs"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,9 +189,9 @@ def readable_zones(entry: MaticConfigEntry) -> tuple[MapZone, ...] | None:
 def near_no_go_zone(
     zones: tuple[MapZone, ...], mission_id: int, point: tuple[float, float]
 ) -> bool:
-    """Return whether the robot standing at ``point`` would reach a no-go zone."""
+    """Return whether the robot standing at ``point`` would reach a zone it avoids."""
     return any(
-        zone.kind == "no_go"
+        zone.kind in _KEEP_OUT_ZONES
         and zone.mission_id == mission_id
         and zone_overlaps_circle(zone, point, NO_GO_MARGIN_METERS)
         for zone in zones
