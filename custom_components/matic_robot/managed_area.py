@@ -297,7 +297,7 @@ class _AreaLegRun:
         return dispatch
 
     async def async_watch(
-        self, dispatch: PreparedRoomDispatch, *, settle_history: bool
+        self, dispatch: PreparedRoomDispatch, *, settle_history: Callable[[], bool]
     ) -> None:
         """Accept the owned start, then wait out the area's own session."""
         try:
@@ -330,7 +330,7 @@ class _AreaLegRun:
             await _async_wait_for_area_end(
                 self.robot, self.cancel_event, dispatch.native_identity
             )
-        if settle_history:
+        if settle_history():
             await _async_wait_for_area_record(self.robot, dispatch, self.cancel_event)
 
     async def async_credit(self) -> None:
@@ -405,7 +405,7 @@ async def async_run_area_leg(
     run_id: str,
     checkpoint_dispatch: Callable[[PreparedRoomDispatch], Awaitable[None]],
     provenance: str,
-    settle_history: bool,
+    settle_history: Callable[[], bool],
 ) -> bool:
     """Clean one plan custom area as its own owned native mission.
 

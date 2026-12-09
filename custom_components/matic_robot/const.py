@@ -83,6 +83,7 @@ RUN_EVENT_TYPES: Final = (
     "room_reconciled",
     "area_started",
     "area_finished",
+    "area_skipped",
     "area_failed",
     "plan_finished",
     "plan_docked",

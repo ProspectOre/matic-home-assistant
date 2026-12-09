@@ -92,7 +92,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   again** change what the robot cleans next, as the queue sheet in the Matic
   app does. Each takes one room by name or ID and returns once the robot shows
   the change. In a plan run, a skipped room keeps its place, so the next run
-  still treats it as due.
+  still treats it as due. During a plan run they also skip, move or repeat a
+  custom area, or a room in a part that hasn't started, by changing the run's
+  remaining parts ([changing a running clean](queue-changes.md)).
 
 ## Robot status
 

@@ -153,7 +153,8 @@ def run_rooms(robot: Mapping[str, Any], run: LastRun) -> list[RunItem]:
         record = _mapping(records.get(room_id))
         result = (
             _ROOM_RESULTS.get(str(record.get("last_result")), "unconfirmed")
-            if record.get("run_id") == run_id
+            # A room skipped before it started is settled by the run alone.
+            if run_id in (record.get("run_id"), record.get("settled_run_id"))
             else "not_started"
         )
         rooms.append({"name": name, "result": result})
@@ -176,6 +177,9 @@ def run_areas(robot: Mapping[str, Any], run: LastRun) -> list[RunItem]:
         for area_id, record in records.items():
             if isinstance(record, Mapping) and record.get("run_id") == run_id:
                 planned.setdefault(area_id, record.get("name"))
+    # A skipped area left the run's entries before it started.
+    for area_id in sorted(run.skipped_area_ids):
+        planned.setdefault(area_id, None)
     areas: list[RunItem] = []
     for area_id, name in list(planned.items())[:MAX_HISTORY_ROOMS]:
         record = next(
@@ -190,6 +194,8 @@ def run_areas(robot: Mapping[str, Any], run: LastRun) -> list[RunItem]:
         result = (
             _AREA_RESULTS.get(str(record.get("last_result")), "unconfirmed")
             if record is not None
+            else "skipped"
+            if area_id in run.skipped_area_ids
             else "not_started"
         )
         label = _mapping(saved.get(area_id)).get("name", name)
