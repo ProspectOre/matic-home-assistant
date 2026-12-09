@@ -9,7 +9,10 @@ import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.matic_robot.run_trails import MAX_SAVED_TRAIL_POINTS, RunTrails
-from custom_components.matic_robot.trail_path import thin_segments_with_headings
+from custom_components.matic_robot.trail_path import (
+    leaves_line,
+    thin_segments_with_headings,
+)
 
 MAP = "a" * 64
 T0 = 1_800_000_000
@@ -163,3 +166,14 @@ def test_thinning_drops_a_malformed_heading_sidecar_without_losing_points() -> N
 
     assert kept == segments
     assert headings == [[None, None, None]]
+
+
+def test_a_step_is_measured_against_the_last_kept_step() -> None:
+    east = ((0.0, 0.0), (0.1, 0.0))
+
+    assert leaves_line(*east, (0.07, 0.0)), "three centimetres back"
+    assert leaves_line(*east, (0.12, -0.03)), "three centimetres aside"
+    assert not leaves_line(*east, (0.13, 0.01)), "ahead, a centimetre off the line"
+    # A restored trail can repeat a point; with no step to measure against,
+    # distance alone decides.
+    assert not leaves_line((0.1, 0.0), (0.1, 0.0), (0.07, 0.0))

@@ -29,7 +29,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Robot trail.** **Show trail on map** draws the robot's path coloured by time,
   from dim violet where the clean began to bright yellow where the robot was
   last. A centre stripe marks backing up when the reported heading supports
-  it. The trail keeps more detail around tight turns.
+  it. The trail keeps more detail around tight turns, and keeps the robot's
+  short steps back and aside.
 - **3D robot.** The live robot is a 3D model that turns with its heading.
 - **Follow the robot.** Keeps the live robot centered. Moving the map yourself
   turns it off. **Ride along in 3D** also turns the view with the robot.

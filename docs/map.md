@@ -81,8 +81,9 @@ The card's actions match what the robot is doing:
   violet and dim where the clean began and brightens through pink and orange
   to yellow where the robot was last, so the brighter end of any stretch is
   the way the robot went. A stripe down the middle marks backing up when the robot's reported heading
-  and position agree. The trail keeps closer samples around turns and leaves
-  gaps where positions were missing. Trails recorded by an earlier version have no
+  and position agree. The trail keeps closer samples around turns, and keeps a
+  step back or aside of 2 cm or more. It leaves gaps where positions were
+  missing. Trails recorded by an earlier version have no
   times. The robot doesn't report its cleaning mode with its position, so the trail can't
   show vacuuming and mopping apart.
 
