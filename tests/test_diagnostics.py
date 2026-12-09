@@ -94,6 +94,7 @@ def diagnostic_entry(hass) -> SimpleNamespace:
                                 kind="unknown",
                                 class_value=3,
                                 outline=((22.345, 0.5), (23.345, 0.5), (23.345, 1.5)),
+                                field_paths=("key/2:0=3", "value/2:2/5:2"),
                             ),
                         ),
                     )
@@ -131,6 +132,10 @@ async def test_diagnostics_redact_access_material_but_keep_local_context(hass) -
     # The raw class lets an owner tie an unmapped zone to its type in the app.
     assert diagnostics["telemetry"]["zone_kinds"] == ["no_go", "unknown"]
     assert diagnostics["telemetry"]["zone_class_values"] == [1, 3]
+    assert diagnostics["telemetry"]["zone_field_paths"] == [
+        [],
+        ["key/2:0=3", "value/2:2/5:2"],
+    ]
     # Zone geometry is household map data and stays out of diagnostics.
     assert "12.345" not in rendered
     assert "23.345" not in rendered

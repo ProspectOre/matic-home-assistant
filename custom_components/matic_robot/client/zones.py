@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import struct
 from collections import defaultdict
+from collections.abc import Iterator
 from itertools import pairwise
 
 from google.protobuf.message import DecodeError
@@ -52,6 +53,27 @@ def _ring(payload: bytes) -> tuple[tuple[float, float], ...]:
     return ring
 
 
+def _field_paths(
+    payload: bytes, prefix: str, depth: int, max_fields: int
+) -> Iterator[str]:
+    """Name a message's fields by number and wire type, with small enum values.
+
+    The border at value field 1 is named but not entered, so no coordinate is
+    read. Bytes that are not a message keep only their own path.
+    """
+    for field in decode_fields(payload, max_fields=max_fields):
+        path = f"{prefix}/{field.number}:{field.wire_type}"
+        if isinstance(field.value, int):
+            yield f"{path}={field.value}" if field.value < 256 else path
+            continue
+        yield path
+        if depth and field.wire_type == 2 and path != "value/1:2":
+            try:
+                yield from _field_paths(field.value, path, depth - 1, 16)
+            except DecodeError:
+                continue
+
+
 def decode_zone(entry: HermesCollectionEntry) -> MapZone:
     """Decode one ``zones`` entry, or raise ``DecodeError``.
 
@@ -93,6 +115,14 @@ def decode_zone(entry: HermesCollectionEntry) -> MapZone:
         class_value=class_value,
         outline=_ring(outer[0]),
         holes=holes,
+        field_paths=tuple(
+            sorted(
+                {
+                    *_field_paths(entry.key, "key", 2, 4),
+                    *_field_paths(entry.value, "value", 2, MAX_ZONE_POINTS + 8),
+                }
+            )
+        ),
     )
 
 

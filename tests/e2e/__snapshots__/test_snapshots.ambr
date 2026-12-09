@@ -446,6 +446,8 @@
       'wifi_state': 'connected',
       'zone_class_values': list([
       ]),
+      'zone_field_paths': list([
+      ]),
       'zone_kinds': list([
       ]),
     }),
