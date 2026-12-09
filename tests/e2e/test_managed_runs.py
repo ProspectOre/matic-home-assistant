@@ -9,16 +9,22 @@ scenarios follow the acceptance matrix in ``docs/e2e-contract.md``.
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 
 import pytest
 from homeassistant.components.vacuum import DOMAIN as VACUUM_DOMAIN
 from homeassistant.components.vacuum import SERVICE_RETURN_TO_BASE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.util import dt as dt_util
 
 import custom_components.matic_robot.managed_observation as managed_observation_module
 from custom_components.matic_robot import stop_return
-from custom_components.matic_robot.client import native_session_hash
+from custom_components.matic_robot.client import (
+    CleaningSession,
+    CleaningSessionRecord,
+    native_session_hash,
+)
 
 from .hermes_sim import (
     DOCK_PAYLOAD,
@@ -142,7 +148,10 @@ async def test_app_takeover_gets_no_credit(
     plan: PlanRun, robot: SimulatedRobot
 ) -> None:
     await plan.start()
+    assert robot.session is not None
+    own_key = robot.session.session_wire
     robot.app_takes_over()
+    task_key = robot.session.session_wire
 
     finished = await plan.outcome()
     expect_finished(finished, "unverified", "native_task_taken_over", 0, "cleaning")
@@ -150,6 +159,30 @@ async def test_app_takeover_gets_no_credit(
     assert isinstance(plan.error, ServiceValidationError)
     # Home Assistant leaves the app's task alone.
     assert STOP_PAYLOAD not in robot.received()
+
+    # The simulator's history names no start source, so these two records
+    # stand in for the robot's: the run's own mission, ending a moment after
+    # the run, and the task that replaced it. History tells them apart by
+    # the mission the run saved.
+    def record(key: bytes, started_at: str, ended_at: str | None, initiator: str):
+        session = CleaningSession(
+            started_at, ended_at, None, (), (), None, initiator=initiator
+        )
+        return CleaningSessionRecord(key, session)
+
+    manager = plan.entry.runtime_data.cleaning_plans
+    serial = plan.entry.runtime_data.session.info.serial_number
+    (run,) = manager.history.run_history(serial)
+    ended = dt_util.parse_datetime(run["ended_at"])
+    assert ended is not None
+    later = (ended + timedelta(seconds=2)).isoformat()
+    own = record(own_key, run["started_at"], later, "app")
+    task = record(task_key, run["ended_at"], None, "voice")
+    (run,) = manager.history.run_history(serial, [own])
+    assert (run["ending"], run.get("taken_over_by")) == ("taken_over", None)
+    replaced, run = manager.history.run_history(serial, [own, task])
+    assert (replaced["source"], replaced["started_by"]) == ("robot", "voice")
+    assert run["taken_over_by"] == "voice"
 
 
 async def test_recharge_and_resume_completes(

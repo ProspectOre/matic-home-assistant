@@ -15,21 +15,24 @@ missing rooms are reported, as custom areas already are.
 
 ## Who started or stopped a clean
 
-The robot records where each command came from (app, button, voice, gesture,
-Matter or Atrium) and why a session ended. The Cleaning finished event and the
-cleaning sessions sensor show the stop reason as `finished` or `stopped`, the
-two values matched to known runs; anything else reads `unknown`. The source,
-and the other reasons such as a schedule replacing the task, wait for their
-own captures. Field numbers come from the decompiled app and captures, never
-from guesses.
+The robot records what started each clean (the app, a schedule, the button,
+voice, a gesture, Matter or Atrium) and why it ended. The Cleaning finished
+event (`started_by`), the cleaning sessions sensor (`latest_started_by`) and
+Matic Map's Activity show what started it. They show the stop reason as
+`finished` or `stopped`, the two values matched to known runs; anything else
+reads `unknown`. Who stopped a clean, and the other reasons such as a schedule
+replacing the task, wait for their own captures. Field numbers come from the
+decompiled app and captures, never from guesses.
 
 ## A plan gives way
 
 A managed plan owns the robot only while it runs. If the app, voice, the button
 or a native schedule starts, stops or replaces its task, the plan ends as taken
 over, including when a native schedule replaces the task. It never sends
-another command to win the robot back. The source of the take-over is added
-once the history fields above are mapped.
+another command to win the robot back. The plan saves which robot task was
+its own. Once the robot's history holds a different task that began during
+the plan and outlasted it, Activity and the assistant's run history name what
+started that task. A Stop that starts no new task names nothing.
 
 A robot that stops answering, or whose current task can't be read, ends the
 plan as connection lost, not taken over. A different active task is still a

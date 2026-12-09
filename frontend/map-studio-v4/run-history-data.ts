@@ -14,6 +14,8 @@ type RunEnding =
   | "running" | "finished" | "stopped" | "smart_stop" | "replaced" | "low_battery"
   | "robot_problem" | "taken_over" | "connection_lost" | "home_assistant" | "interrupted"
   | "unknown";
+/** What the robot recorded as starting a clean; a source with no wording here reads as null. */
+export type RunStarter = "app" | "schedule" | "button" | "voice" | "gesture" | "matter";
 export type RunItemResult =
   | "completed" | "partial" | "stopped" | "interrupted" | "problem"
   | "unconfirmed" | "skipped" | "unreachable" | "running" | "not_started" | "unknown";
@@ -33,6 +35,10 @@ export interface RunRecord {
   readonly outcome: wire.RunOutcome;
   readonly ending: RunEnding;
   readonly smartStopTarget: wire.SmartStopTarget | null;
+  /** What started a clean read from the robot's history. */
+  readonly startedBy: RunStarter | null;
+  /** What started the task that took this run over, once the robot's history shows it. */
+  readonly takenOverBy: RunStarter | null;
   readonly rooms: readonly RunItem[];
   readonly areas: readonly RunItem[];
   /** A trail recorded on the map shown now; null when none matches it. */
@@ -109,6 +115,11 @@ const time = (value: unknown): string | null =>
 const member = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? value as T : fallback;
 
+const STARTERS: readonly RunStarter[] = ["app", "schedule", "button", "voice", "gesture", "matter"];
+
+const starter = (value: unknown): RunStarter | null =>
+  STARTERS.includes(value as RunStarter) ? value as RunStarter : null;
+
 const items = (value: unknown): RunItem[] => {
   if (!Array.isArray(value) || value.length > MAX_ITEMS) return fail("invalid-run-items");
   return value.map((candidate) => {
@@ -164,6 +175,8 @@ export const parseRunHistory = (value: unknown): RunHistory => {
         outcome: member(run.outcome, OUTCOMES, "unknown"),
         ending: member(run.ending, ENDINGS, "unknown"),
         smartStopTarget: smartStopTarget(run.smart_stop_target),
+        startedBy: starter(run.started_by),
+        takenOverBy: starter(run.taken_over_by),
         rooms: items(run.rooms),
         areas: items(run.areas),
         trail: optionalText(run.trail, 64, "invalid-run"),

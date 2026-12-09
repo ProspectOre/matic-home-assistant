@@ -178,6 +178,10 @@ class RunEntry(TypedDict):
     areas: list[RunItem]
     thumbnail: str | None
     smart_stop_target: NotRequired[SmartStopTarget | None]
+    # What the robot recorded as starting a clean read from its history.
+    started_by: NotRequired[str]
+    # What started the task that took a Home Assistant run over.
+    taken_over_by: NotRequired[str]
 
 
 class RunTrailReference(TypedDict):

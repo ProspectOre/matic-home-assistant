@@ -1387,7 +1387,7 @@ test.describe("cleaning history", () => {
     const robot = timeline.locator('[data-run="robot-1"]');
     const detail = robot.locator("xpath=ancestor::article");
     await robot.click();
-    await expect(detail).toContainText("Started from the Matic app or the robot");
+    await expect(detail.locator(".ms-meta").filter({ hasText: "Started" })).toHaveText("Started from the Matic app");
     await expect(detail.locator("dd")).toHaveText(["Partly done"]);
     const picture = detail.getByRole("img", { name: "The robot's map of this clean" });
     await expect(picture).toHaveCount(0);

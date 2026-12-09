@@ -411,6 +411,7 @@ class _FinishedSessions:
                     if session.mode_results
                 },
                 "room_durations": dict(session.room_durations),
+                "started_by": session.initiator,
                 "stop_reason": session.stop_reason,
                 "firmware_version": _software_version(self._session),
             },

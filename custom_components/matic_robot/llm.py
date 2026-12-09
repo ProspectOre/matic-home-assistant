@@ -173,6 +173,7 @@ _SAFE_EVENT_FIELDS = (
     "vacuum_completed_room_count",
     "mop_completed_room_count",
     "combined_completed_room_count",
+    "started_by",
     "stop_reason",
 )
 

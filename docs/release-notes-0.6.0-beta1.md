@@ -24,6 +24,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   Matic app or by a robot schedule are listed too.
 - **How a clean ended.** Finished, stopped, ended after the current room by
   Smart Stop, low battery, a robot problem, or another task took over.
+- **What started a clean.** A clean from the robot's history says whether the
+  Matic app, a schedule, the robot's button, voice, a gesture or Matter started
+  it, and a plan another clean took over names what started that clean.
 - **Map of each clean.** Open a clean to see the robot's own map picture of it,
   for the recent cleans the robot still keeps.
 - **Robot trail.** **Show trail on map** draws the robot's path coloured by time,
@@ -147,7 +150,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   Cleaning run: Room finished".
 - **How a clean ended.** The Cleaning finished event and the Robot cleaning runs
   sensor say whether a clean finished on its own or was stopped, and `unknown`
-  for any other ending.
+  for any other ending. Their `started_by` and `latest_started_by` name what
+  the robot recorded as starting it.
 - **Runs across a restart.** After a Home Assistant restart, rooms a run
   can't prove it cleaned end with `partial_native_result`, as in a run that
   never restarted. 0.5's `restart_remaining_queue_unverified` reason is gone;

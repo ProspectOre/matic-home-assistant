@@ -13,7 +13,7 @@ import { setPhotoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
 import { runPhotoInterval, type RunHistory, type RunItem, type RunItemResult, type RunRecord, type TrailPoint } from "./run-history-data";
-import { runOutcomeLabel, smartStopTargetName } from "./last-clean";
+import { runOutcomeLabel, runStarterLabel, smartStopTargetName } from "./last-clean";
 import { trailFrameKey } from "./renderer-overlays";
 
 const RUN_HISTORY_TAG = "matic-run-history-v4";
@@ -372,7 +372,7 @@ class MaticRunHistoryV4 extends LitElement {
       ${picture ? html`<img class="thumbnail" src=${picture} alt=${this.#t("v4_run_map_picture", "The robot's map of this clean")}>` : nothing}
       <p class="ms-meta">${this.#interval(run)}</p>
       ${outcome ? html`<p><strong>${this.#outcome(run)}</strong></p>` : nothing}
-      ${run.source === "robot" ? html`<p class="ms-meta">${this.#t("v4_run_from_robot", "Started from the Matic app or the robot")}</p>` : nothing}
+      ${run.source === "robot" ? html`<p class="ms-meta">${runStarterLabel(run, (key, fallback, values) => this.#t(key, fallback, values))}</p>` : nothing}
       ${run.rooms.length || run.areas.length ? this.#items([...run.rooms, ...run.areas])
         : html`<p class="ms-meta">${this.#t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}
       ${next ? html`<p>${next}</p>` : nothing}
