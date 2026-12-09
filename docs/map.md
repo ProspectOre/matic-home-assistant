@@ -80,8 +80,8 @@ The card's actions match what the robot is doing:
   along the path, which a ring marks. The trail is one blue that starts pale
   for earlier travel and deepens for later travel. The arrows inside the line show direction.
   A stripe down the middle marks backing up when the robot's reported heading
-  and position agree. The trail keeps closer samples around turns and leaves
-  gaps where positions were missing. Trails recorded by an earlier version have no
+  and position agree. The trail keeps closer samples around turns, and keeps a
+  step back or aside of 2 cm or more. It leaves gaps where positions were missing. Trails recorded by an earlier version have no
   times. The robot doesn't report its cleaning mode with its position, so the trail can't
   show vacuuming and mopping apart.
 

@@ -17,11 +17,20 @@ export const startsSegment = (last: TrailPoint, lastSeen: number | null, point: 
 export const wentUnseen = (lastSeen: number | null, seen: number | null): boolean =>
   lastSeen !== null && seen !== null && seen - lastSeen > TRAIL_GAP_SECONDS;
 
-/** Keep finer position detail when the robot turns. */
-export const keepTrailPoint = (last: TrailPoint, x: number, y: number, heading: number | null): boolean => {
+/**
+ * Keep finer position detail when the robot turns, backs along its last kept
+ * step or steps aside from it (leaves_line in trail_path.py).
+ */
+export const keepTrailPoint = (previous: TrailPoint | undefined, last: TrailPoint, x: number, y: number, heading: number | null): boolean => {
   const delta = last[3] !== undefined && heading !== null ? Math.abs(last[3] - heading) : 0;
   const turned = Math.min(delta, Math.abs(2 * Math.PI - delta)) >= TURN;
-  return Math.hypot(x - last[0], y - last[1]) >= (turned ? TRAIL_TURN_STEP_METERS : TRAIL_STEP_METERS);
+  const [px, py] = [x - last[0], y - last[1]];
+  if (Math.hypot(px, py) >= (turned ? TRAIL_TURN_STEP_METERS : TRAIL_STEP_METERS)) return true;
+  if (!previous) return false;
+  const [dx, dy] = [last[0] - previous[0], last[1] - previous[1]];
+  const length = Math.hypot(dx, dy);
+  return length > 0 && ((px * dx + py * dy) / length <= -TRAIL_TURN_STEP_METERS
+    || Math.abs(px * dy - py * dx) / length >= TRAIL_TURN_STEP_METERS);
 };
 
 /** Two timed, near-adjacent poses must both face against travel to mark backing. */

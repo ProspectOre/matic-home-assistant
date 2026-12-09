@@ -19,6 +19,7 @@ from .trail_path import (
     TRAIL_TURN_ANGLE_RADIANS,
     TRAIL_TURN_STEP_METERS,
     is_jump,
+    leaves_line,
     starts_segment,
     thin_segments_with_headings,
     went_unseen,
@@ -248,8 +249,16 @@ class RunTrails:
             >= TRAIL_TURN_ANGLE_RADIANS
         )
         step = TRAIL_TURN_STEP_METERS if turning else TRAIL_STRAIGHT_STEP_METERS
+        previous = (
+            live.segments[-1][-2] if last and len(live.segments[-1]) > 1 else None
+        )
         # A pose after a gap starts the next segment however close it is.
-        if last is not None and math.dist(last[:2], point) < step and not gap:
+        if (
+            last is not None
+            and math.dist(last[:2], point) < step
+            and not gap
+            and not (previous is not None and leaves_line(previous, last, point))
+        ):
             live.seen = seen if seen is not None else live.seen
             return
         x, y = round(point[0], 2), round(point[1], 2)

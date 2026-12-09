@@ -329,7 +329,7 @@ export const extendLiveTrail = (
   const point = trailPoint(Math.round(x * 100) / 100, Math.round(y * 100) / 100,
     seen ? Math.round(seen) : null, heading);
   // A pose after a gap starts the next segment however close it is.
-  if (last && !keepTrailPoint(last, x, y, heading) && !wentUnseen(lastSeen, seen ?? null)) {
+  if (last && !keepTrailPoint(trail.segments.at(-1)!.at(-2), last, x, y, heading) && !wentUnseen(lastSeen, seen ?? null)) {
     trailSeen.set(trail, seen ?? lastSeen);
     return;
   }

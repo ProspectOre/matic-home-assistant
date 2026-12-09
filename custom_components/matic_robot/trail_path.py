@@ -15,7 +15,8 @@ from .map_schema import TrailPoint
 
 # Consecutive straight poses closer than this to the last kept point add nothing.
 TRAIL_STRAIGHT_STEP_METERS = 0.06
-# Keep turns more densely so the trail follows tight curves.
+# Keep turns, steps back and steps aside more densely, so the trail follows
+# tight curves and the robot's small moves.
 TRAIL_TURN_STEP_METERS = 0.02
 TRAIL_TURN_ANGLE_RADIANS = math.radians(15)
 # Poses arrive several times a second, so a longer step between two is a
@@ -43,6 +44,23 @@ def went_unseen(last_seen: float | None, seen: float | None) -> bool:
         and seen is not None
         and seen - last_seen > TRAIL_GAP_SECONDS
     )
+
+
+def leaves_line(previous: TrailPoint, last: TrailPoint, point: Sequence[float]) -> bool:
+    """Return whether a pose backs along the last kept step or steps aside from it.
+
+    A short move back or a jog sideways is shorter than the straight step, so
+    distance alone would drop it. Measured against the last kept step, a
+    centimetre of wobble on a straight run stays under the turn step.
+    """
+    dx, dy = last[0] - previous[0], last[1] - previous[1]
+    length = math.hypot(dx, dy)
+    if not length:
+        return False
+    px, py = point[0] - last[0], point[1] - last[1]
+    along = (px * dx + py * dy) / length
+    across = abs(px * dy - py * dx) / length
+    return along <= -TRAIL_TURN_STEP_METERS or across >= TRAIL_TURN_STEP_METERS
 
 
 def thin_segments_with_headings(
