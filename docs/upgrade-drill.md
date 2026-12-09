@@ -32,9 +32,11 @@ shape from the legacy plans independently, compares the upgraded and downgraded 
 to it, and requires the restored backup to match the original plan shapes exactly. It
 checks area identity, geometry and binding, saved plans and completion history across
 phases, plus the map-history migration, refusal and restored backup. It also
-requires the upgrade to move the live map cache into its page log with every
-seeded page and delete the 0.5 file, and the restored backup to hold the 0.5
-file as seeded. No run starts during the downgrade phase.
+requires the upgrade to move the live map cache into its page log and delete
+the 0.5 file, reading each log record back and comparing every page's key and
+bytes with the seed, and the restored backup to hold the 0.5 file as seeded.
+The simulated robot sends no map pages, so every page after the upgrade came
+from the migration. No run starts during the downgrade phase.
 The seed maps a Home Assistant Area to a room, and the drill checks that the upgrade moves
 the floor catalogs into `matic_robot.floor_catalogs.<entry>` while leaving 0.5's copy, less
 its floor scope, in the vacuum's entity options. 0.5.4 restores its floor scope when it starts

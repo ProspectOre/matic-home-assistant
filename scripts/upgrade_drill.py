@@ -26,12 +26,16 @@ runs the plan on those same files. See docs/upgrade-drill.md.
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -196,31 +200,85 @@ def plan_state(config: Path) -> dict[str, Any]:
     }
 
 
-def map_cache(config: Path) -> dict[str, int]:
-    """Count the live map's pages in each format the phase left on disk.
+LAYERS = (("tiles", 0), ("structure_tiles", 1))
+PAGE_LOG_HEADER = b"MATICPG\x01"
+PAGE_RECORD = struct.Struct("<HBHI")
+PAGE_MAGIC = 0x4750
+
+
+def map_cache(config: Path) -> dict[str, dict[str, str]]:
+    """Return the live map's pages in each format the phase left on disk.
 
     0.5 keeps one JSON file of base64 pages; 0.6 keeps a JSON index naming
-    records in a binary log beside it.
+    records in a binary log beside it. Each page maps ``layer:key`` to the
+    SHA-256 of its bytes, so phases compare page by page. A log record that
+    is missing or fails its checks maps to ``unreadable``.
     """
     storage = config / ".storage"
-    counts: dict[str, int] = {}
-    for name, key in (("v1", "slam_map"), ("pages", "slam_pages")):
-        path = storage / f"matic_robot.{key}.{ENTRY_ID}"
-        if path.exists():
-            data = json.loads(path.read_text())["data"]
-            counts[name] = len(data.get("tiles", ())) + len(
-                data.get("structure_tiles", ())
-            )
-    return counts
+    cache: dict[str, dict[str, str]] = {}
+    legacy = storage / f"matic_robot.slam_map.{ENTRY_ID}"
+    if legacy.exists():
+        data = json.loads(legacy.read_text())["data"]
+        cache["v1"] = {
+            f"{layer}:{base64.b64decode(item['key']).hex()}": hashlib.sha256(
+                base64.b64decode(item["value"])
+            ).hexdigest()
+            for name, layer in LAYERS
+            for item in data.get(name, ())
+        }
+    index = storage / f"matic_robot.slam_pages.{ENTRY_ID}"
+    if index.exists():
+        data = json.loads(index.read_text())["data"]
+        log = storage / f"matic_robot.slam_pages.{ENTRY_ID}.{data['generation']}.bin"
+        raw = log.read_bytes()[: data["length"]] if log.exists() else b""
+        pages: dict[str, str] = {}
+        for name, layer in LAYERS:
+            for number, (offset, length) in enumerate(data.get(name, ())):
+                page = page_record(raw, offset, length, layer)
+                if page is None:
+                    pages[f"{layer}:unreadable-{number}"] = "unreadable"
+                else:
+                    key, value = page
+                    pages[f"{layer}:{key.hex()}"] = hashlib.sha256(value).hexdigest()
+        cache["pages"] = pages
+    return cache
+
+
+def page_record(
+    log: bytes, offset: int, length: int, layer: int
+) -> tuple[bytes, bytes] | None:
+    """Read one page log record, or None when it fails its checks."""
+    if not log.startswith(PAGE_LOG_HEADER) or offset + length > len(log):
+        return None
+    record = log[offset : offset + length]
+    if length < PAGE_RECORD.size + 4:
+        return None
+    magic, stored_layer, key_length, value_length = PAGE_RECORD.unpack_from(record)
+    if (
+        magic != PAGE_MAGIC
+        or stored_layer != layer
+        or PAGE_RECORD.size + key_length + value_length + 4 != length
+        or zlib.crc32(record[:-4]) != int.from_bytes(record[-4:], "little")
+    ):
+        return None
+    start = PAGE_RECORD.size
+    return record[start : start + key_length], record[start + key_length : -4]
 
 
 def require_map_cache(states: dict[str, dict[str, Any]]) -> None:
-    """Check the map cache moved to the page log and the backup kept 0.5's."""
+    """Check the upgrade moved every 0.5 page intact and the backup kept them.
+
+    The simulated robot sends no map pages, so the pages after the upgrade
+    can only have come from the migration.
+    """
     seed, upgrade = states["seed"]["map_cache"], states["upgrade"]["map_cache"]
     if set(seed) != {"v1"} or not seed["v1"]:
-        raise DrillFailed(f"seed left no 0.5 map cache: {seed}")
-    if set(upgrade) != {"pages"} or upgrade["pages"] < seed["v1"]:
-        raise DrillFailed(f"upgrade did not move the map cache to its log: {upgrade}")
+        raise DrillFailed(f"seed left no 0.5 map cache: {sorted(seed)}")
+    if set(upgrade) != {"pages"}:
+        raise DrillFailed(f"upgrade did not move the map cache: {sorted(upgrade)}")
+    if upgrade["pages"] != seed["v1"]:
+        changed = sorted(set(seed["v1"].items()) ^ set(upgrade["pages"].items()))
+        raise DrillFailed(f"upgrade changed the map's pages: {changed[:5]}")
     if states["restore"]["map_cache"] != seed:
         raise DrillFailed("the restored backup lost the 0.5 map cache")
 
@@ -586,11 +644,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         slam_history = state["slam_history"]
         retentions = sorted(item["retention"] for item in slam_history["records"])
+        map_pages = {name: len(pages) for name, pages in state["map_cache"].items()}
         print(
             f"{phase:10} last run {state['last_run']:10} room runs {runs} "
             f"area runs {areas} plan history {state['run_history']} "
             f"SLAM v{slam_history['version']} {retentions} "
-            f"map cache {state['map_cache']}"
+            f"map pages {map_pages}"
         )
     if "upgrade" not in states:
         print(
@@ -602,7 +661,8 @@ def main(argv: list[str] | None = None) -> int:
     print(
         "passed: plan/area history survived; SLAM history migrated v1→v2, the "
         "old reader left its bytes unchanged, and the restored v1 backup was "
-        "usable; the map cache moved to its page log and the backup kept 0.5's"
+        "usable; every map page moved to its page log intact and the backup "
+        "kept 0.5's"
     )
     return 0
 
