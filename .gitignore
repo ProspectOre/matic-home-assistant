@@ -10,7 +10,7 @@ __pycache__/
 *.egg-info/
 coverage.xml
 htmlcov/
-node_modules/
+node_modules
 # Built by `npm run build:map-studio-v4`.
 custom_components/matic_robot/matic_icons.js
 custom_components/matic_robot/map_studio_v4/*
