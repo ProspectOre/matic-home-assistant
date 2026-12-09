@@ -140,7 +140,7 @@ switch also activates [Matic's voice processing](privacy.md#matic-cues).
 The one-time 0.2 migration renamed older numbered IDs where possible. 0.5
 removed four duplicate entities once, on its first start; see the
 [release notes](release-notes-0.5.0.md#before-you-update) for replacements.
-0.6 removed 14 more the same way, enabled or not; see
+0.6 removes 14 more, enabled or not, each time it starts; see
 [Removed in 0.6](release-notes-0.6.0-beta1.md#removed-in-06).
 User-assigned names and IDs are preserved.
 ## Assistant tools

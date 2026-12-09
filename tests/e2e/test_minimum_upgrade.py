@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -122,4 +123,24 @@ async def test_0_5_4_entry_loads_with_its_plan_store(
     repository = config_entry.runtime_data.cleaning_plans.repository
     assert repository.robot("SIM0000001")["plans"]["evening"]["name"] == "Evening"
     assert not ir.async_get(hass).async_get_issue(DOMAIN, UPGRADE_ISSUE_ID)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_entities_a_0_5_release_registered_again_are_deleted(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Going back to 0.5 after 0.6 registers the removed entities again."""
+    await hass.async_add_executor_job(_write_stores, hass, 13)
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(config_entry, minor_version=5)
+    registry = er.async_get(hass)
+    removed = registry.async_get_or_create(
+        "sensor", DOMAIN, "SIM0000001_activity", config_entry=config_entry
+    )
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert registry.async_get(removed.entity_id) is None
+    assert registry.async_get_entity_id("sensor", DOMAIN, "SIM0000001_current_area")
     assert await hass.config_entries.async_unload(config_entry.entry_id)

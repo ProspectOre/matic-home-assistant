@@ -50,7 +50,11 @@ from .frontend import (
 )
 from .llm import async_register_matic_llm_api
 from .media_source import existing_photo_attachment_source
-from .migrations import async_create_upgrade_issue, async_migrate_entry
+from .migrations import (
+    async_create_upgrade_issue,
+    async_migrate_entry,
+    async_remove_retired_entities,
+)
 from .native_history_sync import NativeHistorySync, async_resume_native_reconciliation
 from .photo_library import PhotoLibrary, PhotoPlace, async_remove_photos
 from .photo_tours import PhotoTours
@@ -171,6 +175,7 @@ def _client(
 
 async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> bool:
     """Set up an unofficial Matic robot integration from a config entry."""
+    async_remove_retired_entities(hass, entry)
     activity = ActivityEvents(hass, entry.entry_id)
     entry.async_on_unload(activity.async_close)
     client = _client(hass, entry, activity.async_observe)
