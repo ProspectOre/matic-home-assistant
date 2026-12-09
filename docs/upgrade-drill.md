@@ -19,6 +19,7 @@ git fetch origin tag v0.5.4
 | Phase | Code | What it does |
 | --- | --- | --- |
 | seed | older | Saves plans and a version-1 map-history sample, finishes a run, then stops Home Assistant mid-clean. It adds a second area with the whole-floor v1 binding 0.3 wrote to the stored file. The stores are copied as the pre-upgrade backup. |
+| migrate | this checkout | Starts on a copy of the seeded stores against a robot with no map and stops, so the map cache it leaves came only from the migration. |
 | upgrade | this checkout | Converts the 0.5 area binding to v7 and leaves the v1 one as saved and invalid, migrates map history to v2, creates automatic, kept and trash records, settles the interrupted run and finishes the plan. |
 | downgrade | older | Starts the integration on the newer stores without starting a run. Requires no error, Matic Map listing the converted area as invalid without circles and the v1 area as current after 0.5.4 converts it, and the version-1 map-history reader leaving v2 unread with its bytes unchanged (0.5.4 keeps a temporary, empty history). |
 | restore | older | Runs the plan on the matching pre-upgrade version-1 backup. |
@@ -32,11 +33,11 @@ shape from the legacy plans independently, compares the upgraded and downgraded 
 to it, and requires the restored backup to match the original plan shapes exactly. It
 checks area identity, geometry and binding, saved plans and completion history across
 phases, plus the map-history migration, refusal and restored backup. It also
-requires the upgrade to move the live map cache into its page log and delete
-the 0.5 file, reading each log record back and comparing every page's key and
-bytes with the seed, and the restored backup to hold the 0.5 file as seeded.
-The simulated robot sends no map pages, so every page after the upgrade came
-from the migration. No run starts during the downgrade phase.
+requires the migrate phase to move the live map cache into its page log and
+delete the 0.5 file, reading each log record back and comparing every page's
+key and bytes with the seed. The upgrade, against the mapped robot, must keep
+the same pages, and the restored backup must hold the 0.5 file as seeded. No
+run starts during the downgrade phase.
 The seed maps a Home Assistant Area to a room, and the drill checks that the upgrade moves
 the floor catalogs into `matic_robot.floor_catalogs.<entry>` while leaving 0.5's copy, less
 its floor scope, in the vacuum's entity options. 0.5.4 restores its floor scope when it starts

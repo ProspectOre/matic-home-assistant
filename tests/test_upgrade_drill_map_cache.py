@@ -104,7 +104,8 @@ def test_an_intact_index_over_a_damaged_log_reads_unreadable_pages(
         require_map_cache(
             {
                 "seed": {"map_cache": {"v1": cache["v1"]}},
-                "upgrade": {"map_cache": {"pages": cache["pages"]}},
+                "migrate": {"map_cache": {"pages": cache["pages"]}},
+                "upgrade": {"map_cache": {"pages": cache["v1"]}},
                 "restore": {"map_cache": {"v1": cache["v1"]}},
             }
         )
@@ -134,6 +135,7 @@ SEED = {"0:aa": "1", "0:bb": "2", "1:cc": "3"}
 def _states(**caches: dict[str, Any]) -> dict[str, dict[str, Any]]:
     phases: dict[str, dict[str, Any]] = {
         "seed": {"v1": SEED},
+        "migrate": {"pages": dict(SEED)},
         "upgrade": {"pages": dict(SEED)},
         "downgrade": {"v1": {"0:aa": "1"}, "pages": dict(SEED)},
         "restore": {"v1": dict(SEED)},
@@ -151,6 +153,9 @@ def test_a_moved_cache_and_a_kept_backup_pass() -> None:
     [
         ({"seed": {}}, "seed left no 0.5 map cache"),
         ({"seed": {"v1": {}}}, "seed left no 0.5 map cache"),
+        ({"migrate": {"v1": SEED}}, "migrate did not move the map cache"),
+        # The migration lost a page that a live map later sent again.
+        ({"migrate": {"pages": {"0:aa": "1", "0:bb": "2"}}}, "migrate changed"),
         ({"upgrade": {"v1": SEED, "pages": SEED}}, "did not move the map cache"),
         ({"upgrade": {"pages": {"0:aa": "1", "0:bb": "2"}}}, "changed the map's"),
         ({"upgrade": {"pages": {**SEED, "0:bb": "9"}}}, "changed the map's"),

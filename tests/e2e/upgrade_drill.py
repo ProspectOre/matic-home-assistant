@@ -424,6 +424,18 @@ async def test_upgrade(plan: PlanRun, robot: SimulatedRobot) -> None:
     await history.async_shutdown()
 
 
+@pytest.mark.parametrize("floor", [None])
+async def test_migrate(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
+    """Newer release on a copy of the seeded stores, against a robot with no
+    map. Nothing can resend a map page, so the script finds on disk only the
+    pages the migration wrote."""
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+
 async def test_refused(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
     """Newer release on stores below its floor: it asks for 0.5.4 and does
     not start. The script checks that no store file changed."""

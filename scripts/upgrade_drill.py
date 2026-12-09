@@ -7,10 +7,12 @@ this checkout's simulator harness copied in. Phases share real store files:
 1. seed (older): save a plan with a room schedule, finish one run and leave a
    second one cleaning when Home Assistant stops. The stores are copied as
    the pre-upgrade backup.
-2. upgrade (this checkout): settle the interrupted run and run the plan.
-3. downgrade (older): start on the newer stores, list the converted area as
+2. migrate (this checkout): start on another copy against a robot with no
+   map, so only the migration can write the map cache.
+3. upgrade (this checkout): settle the interrupted run and run the plan.
+4. downgrade (older): start on the newer stores, list the converted area as
    invalid, and leave the version-2 history file unread and unchanged.
-4. restore (older): run the plan on the pre-upgrade version-1 backup.
+5. restore (older): run the plan on the pre-upgrade version-1 backup.
 
 Afterwards the saved plan and room/area history must survive. The SLAM history
 store must migrate with automatic, kept, and trash records, reject the old
@@ -266,19 +268,22 @@ def page_record(
 
 
 def require_map_cache(states: dict[str, dict[str, Any]]) -> None:
-    """Check the upgrade moved every 0.5 page intact and the backup kept them.
+    """Check the migration moved every 0.5 page intact and the backup kept them.
 
-    The simulated robot sends no map pages, so the pages after the upgrade
-    can only have come from the migration.
+    The migrate phase starts this checkout on a copy of the seeded stores
+    against a robot with no map, so its pages can only come from the
+    migration. The upgrade, against the mapped robot, must keep them.
     """
-    seed, upgrade = states["seed"]["map_cache"], states["upgrade"]["map_cache"]
+    seed = states["seed"]["map_cache"]
     if set(seed) != {"v1"} or not seed["v1"]:
         raise DrillFailed(f"seed left no 0.5 map cache: {sorted(seed)}")
-    if set(upgrade) != {"pages"}:
-        raise DrillFailed(f"upgrade did not move the map cache: {sorted(upgrade)}")
-    if upgrade["pages"] != seed["v1"]:
-        changed = sorted(set(seed["v1"].items()) ^ set(upgrade["pages"].items()))
-        raise DrillFailed(f"upgrade changed the map's pages: {changed[:5]}")
+    for phase in ("migrate", "upgrade"):
+        cache = states[phase]["map_cache"]
+        if set(cache) != {"pages"}:
+            raise DrillFailed(f"{phase} did not move the map cache: {sorted(cache)}")
+        if cache["pages"] != seed["v1"]:
+            changed = sorted(set(seed["v1"].items()) ^ set(cache["pages"].items()))
+            raise DrillFailed(f"{phase} changed the map's pages: {changed[:5]}")
     if states["restore"]["map_cache"] != seed:
         raise DrillFailed("the restored backup lost the 0.5 map cache")
 
@@ -605,6 +610,10 @@ def drill(tag: str, work: Path) -> dict[str, dict[str, Any]]:
         seed_legacy_smart_stop(live)
         states["seed"] = plan_state(live)
         shutil.copytree(live, backup)
+        migrated = work / "migrated"
+        shutil.copytree(live, migrated)
+        run_phase(ROOT, "migrate", migrated)
+        states["migrate"] = plan_state(migrated)
         run_phase(ROOT, "upgrade", live)
         states["upgrade"] = plan_state(live)
         history = history_path(live).read_bytes()
