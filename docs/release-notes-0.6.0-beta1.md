@@ -55,6 +55,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   interior, edges or toekicks, and the robot's estimate of the time left. The
   same values are the **Cleaning phase**, **Run progress** and **Time
   remaining** sensors, for cleans started anywhere.
+- **Large maps.** Home Assistant saves the robot's map one page at a time in
+  its own file, so saving a large photographic floor no longer rewrites and
+  copies the whole map.
 - **Reconnecting.** The live map updates as the robot maps. If the connection
   to Home Assistant drops, the last map stays on screen while the status says
   **Reconnecting**.
@@ -144,6 +147,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **How a clean ended.** The Cleaning finished event and the Robot cleaning runs
   sensor say whether a clean finished on its own or was stopped, and `unknown`
   for any other ending.
+- **Runs across a restart.** After a Home Assistant restart, rooms a run
+  can't prove it cleaned end with `partial_native_result`, as in a run that
+  never restarted. 0.5's `restart_remaining_queue_unverified` reason is gone;
+  automations that match it should match `partial_native_result`.
 - **Plans give way.** When the Matic app, the robot's button, voice or a robot
   schedule takes over, a running plan ends as taken over and never sends a
   command to win the robot back. See [Working alongside the Matic app](coexistence.md).
