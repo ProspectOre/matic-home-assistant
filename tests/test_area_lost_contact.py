@@ -10,6 +10,7 @@ import pytest
 from homeassistant.core import ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.matic_robot.area_skip import RunningAreaSkip
 from custom_components.matic_robot.managed_area import async_run_area_leg
 from custom_components.matic_robot.plan_model import AreaLeg
 from tests.plans.fakes import memory_manager
@@ -77,6 +78,7 @@ async def _run_area(
                 checkpoint_dispatch=AsyncMock(),
                 provenance="user",
                 settle_history=lambda: False,
+                skip=RunningAreaSkip(0, asyncio.Lock()),
             ),
             3,
         )

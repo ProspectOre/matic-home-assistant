@@ -7,6 +7,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
 
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
@@ -14,6 +15,7 @@ from homeassistant.exceptions import ServiceValidationError
 from . import managed_dispatch as dispatch_control
 from . import managed_observation as observation
 from . import managed_run
+from .area_skip import RunningAreaSkip
 from .client import (
     MaticError,
     RobotActivity,
@@ -297,9 +299,26 @@ class _AreaLegRun:
         return dispatch
 
     async def async_watch(
-        self, dispatch: PreparedRoomDispatch, *, settle_history: Callable[[], bool]
+        self,
+        dispatch: PreparedRoomDispatch,
+        *,
+        settle_history: Callable[[], bool],
+        skip: RunningAreaSkip,
     ) -> None:
-        """Accept the owned start, then wait out the area's own session."""
+        """Accept the owned start, then wait out the area's own session.
+
+        A recovered dispatch without an identity is a skipped area whose
+        mission ended while Home Assistant was down: only its record is read.
+        """
+        if dispatch.native_identity != b"" or not skip.requested.is_set():
+            await self._async_watch_mission(dispatch, skip)
+        if settle_history():
+            await _async_wait_for_area_record(self.robot, dispatch, self.cancel_event)
+
+    async def _async_watch_mission(
+        self, dispatch: PreparedRoomDispatch, skip: RunningAreaSkip
+    ) -> None:
+        """Wait for the owned start, then for the mission to end; a skip stops it."""
         try:
             await observation.async_wait_for_owned_start(
                 self.robot,
@@ -326,12 +345,23 @@ class _AreaLegRun:
             int(self.call.data["completion_timeout"]),
             self.checkpoint_dispatch,
         )
-        async with asyncio.timeout(budget):
-            await _async_wait_for_area_end(
-                self.robot, self.cancel_event, dispatch.native_identity
+        stopping = asyncio.create_task(
+            skip.async_stop_when_skipped(
+                partial(
+                    self.robot.stop_mission,
+                    self.motion_token,
+                    dispatch.native_identity or b"",
+                )
             )
-        if settle_history():
-            await _async_wait_for_area_record(self.robot, dispatch, self.cancel_event)
+        )
+        try:
+            async with asyncio.timeout(budget):
+                await _async_wait_for_area_end(
+                    self.robot, self.cancel_event, dispatch.native_identity
+                )
+        finally:
+            stopping.cancel()
+            await asyncio.gather(stopping, return_exceptions=True)
 
     async def async_credit(self) -> None:
         """Credit the area's owned end while this run still owns its evidence."""
@@ -344,6 +374,12 @@ class _AreaLegRun:
         ):
             raise PlanCancelledError
         self.fire("finished")
+
+    async def async_close_skipped(self) -> None:
+        """Record a skipped area's end without credit; its skip was announced."""
+        await self.manager.ledger.async_mark_area_finished(
+            self.serial_number, self.area, run_id=self.run_id
+        )
 
     async def async_close_failed(
         self,
@@ -406,12 +442,14 @@ async def async_run_area_leg(
     checkpoint_dispatch: Callable[[PreparedRoomDispatch], Awaitable[None]],
     provenance: str,
     settle_history: Callable[[], bool],
+    skip: RunningAreaSkip,
 ) -> bool:
     """Clean one plan custom area as its own owned native mission.
 
     The start must carry the session ID this run minted, as a room leg's does;
     the area then runs until that session ends. Accepted starts and normal
     owned session ends update area rotation history, never room cadence.
+    An area the owner skipped is stopped through ``skip`` and gets no credit.
     """
     leg = _AreaLegRun(
         hass=hass,
@@ -438,7 +476,7 @@ async def async_run_area_leg(
             expected_revision=expected_dispatch_revision,
             on_dispatching=on_dispatching,
         )
-        await leg.async_watch(dispatch, settle_history=settle_history)
+        await leg.async_watch(dispatch, settle_history=settle_history, skip=skip)
     except PlanCancelledError, asyncio.CancelledError:
         # Stop owns its own STOP.
         raise
@@ -451,5 +489,8 @@ async def async_run_area_leg(
         if error is None:
             raise
         raise error from err
-    await leg.async_credit()
+    if await skip.async_settle():
+        await leg.async_close_skipped()
+    else:
+        await leg.async_credit()
     return True

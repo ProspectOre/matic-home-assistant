@@ -22,6 +22,7 @@ from . import managed_area as area_execution
 from . import managed_dispatch as dispatch_control
 from . import managed_leg as leg_execution
 from . import managed_observation as observation
+from .area_skip import RunningAreaSkip
 from .client import MaticError, RobotActivity, UserCommand
 from .const import DOMAIN, EVENT_PLAN_FINISHED, EVENT_PLAN_STARTED
 from .leg_settlement import fire_room_event
@@ -34,13 +35,7 @@ from .managed_run import (
     RoomStoppedInPlaceError,
 )
 from .native_completion import native_room_key
-from .plan_model import (
-    AreaLeg,
-    CleaningRoom,
-    PlanLeg,
-    plan_legs,
-    run_entries,
-)
+from .plan_model import AreaLeg, CleaningRoom, PlanLeg, plan_legs, run_entries
 from .plan_records import LastRun, RecoveryCheckpoint
 from .plans import CleaningPlanManager
 from .queue_edit import queue_editing
@@ -120,6 +115,8 @@ class _PlanRun:
     legs: list[PlanLeg] = field(default_factory=list)
     # Set once the last leg's mission ended, so a queue change adds no leg.
     legs_closed: bool = False
+    # The skip of the area leg the run is on, or last ran.
+    area_skip: RunningAreaSkip | None = None
     # The outcome, reason code and cause the run ends with.
     ending: tuple[str, str, str] = ("failed", "run_not_finished", "unknown")
     shutdown_suspended: bool = False
@@ -502,6 +499,7 @@ class _PlanRun:
     async def async_run_leg(self, index: int, leg: PlanLeg, handoff: _Handoff) -> bool:
         """Run one area or room leg and report whether it settled."""
         if isinstance(leg, AreaLeg):
+            self.area_skip = RunningAreaSkip.for_leg(self.progress, index)
             settled = await area_execution.async_run_area_leg(
                 self.hass,
                 self.call,
@@ -527,6 +525,7 @@ class _PlanRun:
                 provenance=self.provenance,
                 # Later legs need the area's own record in history.
                 settle_history=partial(self.more_legs, index),
+                skip=self.area_skip,
             )
             await self.progress.advance(
                 AreaFinished(index, last_leg=index + 1 == len(self.legs))

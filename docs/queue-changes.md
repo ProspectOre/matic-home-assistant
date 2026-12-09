@@ -88,19 +88,41 @@ robot is sent nothing, and the action returns at once.
 The change is saved with the run, so a run that resumes after a Home Assistant
 restart keeps it.
 
+### The area being cleaned
+
+**Skip** of the custom area the robot is cleaning ends that area and moves on.
+The skip is saved with the run first, and then the robot is sent STOP, which
+ends the area's own task. Once that task has ended, the run starts its next
+part as it does after an area ends on its own, without docking in between. The
+area is recorded as skipped, as above, and fires `matic_robot_area_skipped`
+when the skip is saved. The action returns once the skip is saved, before the
+robot has stopped.
+
+This STOP is not the vacuum's Stop: the run goes on, and Home Assistant does
+not wait out the robot's stop countdown or send it to the dock. If Home
+Assistant restarts before the next part starts, the run resumes with the area
+skipped and stops it again if it is still running. The next part starts after
+a restart only when the robot's history shows nothing but the area since it
+started; an area that was the run's first part has no such history, so that
+run ends.
+
+This has been checked on the simulator only, not yet on a robot.
+
 ## Limits
 
 - The robot must be cleaning a room on the current map. While it is between
   rooms or in a space outside the map, try again once it is in a room.
-- The custom area the robot is cleaning can't be skipped, moved or cleaned
-  again; stop the clean to end it. Rooms in the robot's queue can't be changed
-  while it is in a custom area.
+- The custom area the robot is cleaning can't be moved or cleaned again. It
+  can't be skipped while its part is still starting; try again once the robot
+  is cleaning it. Rooms in the robot's queue can't be changed while it is in a
+  custom area.
 - A room or area the run hasn't been asked to clean can't be skipped or moved.
   Between two parts of a plan run, while the robot finishes one part and
   before it starts the next, the next part can't be changed.
 - After Smart Stop is asked to finish the current room or area, nothing is
   left waiting to change.
-- Skipping the only room left is refused; stop the clean instead.
+- Skipping the only room left is refused; stop the clean instead. So is
+  skipping the area being cleaned when no part of the run follows it.
 - Skip and Clean room again match recordings of the Matic app's own changes on
   a live robot. Clean room next matches the app's encoder but has not yet been
   seen reordering rooms on a robot.

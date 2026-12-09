@@ -23,6 +23,7 @@ from custom_components.matic_robot.area_binding_formats import (
     MAP_BINDING_VERSION,
 )
 from custom_components.matic_robot.area_binding_geometry import floor_identity
+from custom_components.matic_robot.area_skip import RunningAreaSkip
 from custom_components.matic_robot.client.commands import UserCommand
 from custom_components.matic_robot.client.exceptions import MaticError
 from custom_components.matic_robot.client.models import FloorPlan, Room
@@ -543,6 +544,7 @@ async def test_area_history_baseline_failure_never_stops_or_credits(hass) -> Non
             checkpoint_dispatch=None,
             provenance="user",
             settle_history=lambda: False,
+            skip=RunningAreaSkip(0, asyncio.Lock()),
         )
 
     assert sent == []
@@ -750,6 +752,7 @@ async def test_failed_area_stops_only_without_its_runs_own_stop(
             checkpoint_dispatch=AsyncMock(),
             provenance="user",
             settle_history=lambda: False,
+            skip=RunningAreaSkip(0, asyncio.Lock()),
         )
     await hass.async_block_till_done()
 

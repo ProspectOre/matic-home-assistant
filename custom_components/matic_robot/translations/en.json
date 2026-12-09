@@ -2054,7 +2054,13 @@
       "message": "{room} is already waiting in this clean."
     },
     "queue_area_running": {
-      "message": "{room} is being cleaned now. Stop the clean to end it."
+      "message": "{room} is being cleaned now."
+    },
+    "queue_area_starting": {
+      "message": "{room} is starting. Try again once the robot is cleaning it."
+    },
+    "queue_last_area": {
+      "message": "{room} is the only area left. Stop the clean instead."
     },
     "queue_room_settings_unknown": {
       "message": "{room} isn't in this clean's plan anymore, so choose its cleaning mode and coverage to clean it again."
@@ -2479,7 +2485,7 @@
     },
     "skip_room": {
       "name": "Skip room",
-      "description": "Skips a room, or a custom area waiting in a plan run, in the clean that is running. A skipped room or area in a plan run gets no completion credit and stays due in the plan's rotation.",
+      "description": "Skips a room, or a custom area in a plan run, in the clean that is running. Skipping the area being cleaned ends it and the run goes on. A skipped room or area in a plan run gets no completion credit and stays due in the plan's rotation.",
       "fields": {
         "room": {
           "name": "Room",

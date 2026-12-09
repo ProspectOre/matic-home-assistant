@@ -22,6 +22,7 @@ from .client import (
     MaticError,
     MixedCoverageBootstrapEnded,
     Room,
+    UserCommand,
 )
 from .const import DOMAIN, MAX_ROOM_SEQUENCE_SIZE
 from .managed_run import coverage_guard_message, validation_error
@@ -192,6 +193,25 @@ class RobotCommands:
             await self._session.client.async_end_after_current_room(
                 self.current_floor_plan(floor_token), identity
             )
+
+    async def async_stop_plan_mission(self, motion_token: int, identity: bytes) -> bool:
+        """End a plan run's own mission ``identity`` with STOP; False if not sent.
+
+        The run goes on to its next leg, so unlike the vacuum's Stop this arms
+        no stop fence and sends no DOCK. STOP is sent only while the robot's
+        active mission is still ``identity``, under the plan's command lease.
+        """
+        serial_number = self._session.info.serial_number
+        client = self._session.client
+        async with self._plans.control.managed_command(serial_number, motion_token):
+            if (
+                not identity
+                or await client.async_get_cleaning_session_identity() != identity
+            ):
+                return False
+            await client.async_send_user_command(UserCommand.STOP)
+        await self._session.heartbeat.async_request_refresh()
+        return True
 
     def require_motion_generation(
         self, serial_number: str, generation: int | None
