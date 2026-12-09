@@ -250,7 +250,7 @@ const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { k
       ...backing ? [[t("v4_inspect_movement", "Movement"), t("v4_key_backing", "Backing up")] as const] : [],
       [t("v4_inspect_point", "Point"), t("v4_inspect_point_of", "{number} of {count}", { number: position + 1, count: points.length })],
     ],
-    note: t("v4_inspect_trail_note", "Times come from the robot. Arrows on the trail point the way it went."),
+    note: t("v4_inspect_trail_note", "Times come from the robot. The trail brightens the way the robot went."),
     actions: [
       button(t("v4_inspect_earlier", "Earlier point"), () => step(-1), position === 0),
       button(t("v4_inspect_later", "Later point"), () => step(1), position === points.length - 1),

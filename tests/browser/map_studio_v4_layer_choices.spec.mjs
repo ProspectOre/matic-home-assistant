@@ -67,7 +67,7 @@ test("the live trail is saved too, and the key names it", async ({ page }) => {
   await openLayers(panel);
   await quick(panel, "trail").click();
   await expect.poll(() => shown(panel)).toMatchObject({ trail: "live" });
-  await expect.poll(() => keyRows(panel)).toEqual(["Robot trail, earlier to later", "Direction of travel"]);
+  await expect.poll(() => keyRows(panel)).toEqual(["Robot trail, earlier to later"]);
   await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": { trail: true, wifi: false, floorTypes: false, zones: true, labels: true } });
 
   panel = await mount(page);
