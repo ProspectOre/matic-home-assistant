@@ -9,9 +9,3 @@ import pytest
 def hass_storage() -> dict[str, Any]:
     """Opt out of the test plugin's in-memory store."""
     return {}
-
-
-@pytest.fixture
-def hass_config_dir(hass_tmp_config_dir: str) -> str:
-    """Keep the store files in a per-test config directory."""
-    return hass_tmp_config_dir

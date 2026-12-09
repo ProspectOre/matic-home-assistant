@@ -192,7 +192,37 @@ def plan_state(config: Path) -> dict[str, Any]:
             for area_id in robot.get("areas", {})
         },
         "slam_history": history,
+        "map_cache": map_cache(config),
     }
+
+
+def map_cache(config: Path) -> dict[str, int]:
+    """Count the live map's pages in each format the phase left on disk.
+
+    0.5 keeps one JSON file of base64 pages; 0.6 keeps a JSON index naming
+    records in a binary log beside it.
+    """
+    storage = config / ".storage"
+    counts: dict[str, int] = {}
+    for name, key in (("v1", "slam_map"), ("pages", "slam_pages")):
+        path = storage / f"matic_robot.{key}.{ENTRY_ID}"
+        if path.exists():
+            data = json.loads(path.read_text())["data"]
+            counts[name] = len(data.get("tiles", ())) + len(
+                data.get("structure_tiles", ())
+            )
+    return counts
+
+
+def require_map_cache(states: dict[str, dict[str, Any]]) -> None:
+    """Check the map cache moved to the page log and the backup kept 0.5's."""
+    seed, upgrade = states["seed"]["map_cache"], states["upgrade"]["map_cache"]
+    if set(seed) != {"v1"} or not seed["v1"]:
+        raise DrillFailed(f"seed left no 0.5 map cache: {seed}")
+    if set(upgrade) != {"pages"} or upgrade["pages"] < seed["v1"]:
+        raise DrillFailed(f"upgrade did not move the map cache to its log: {upgrade}")
+    if states["restore"]["map_cache"] != seed:
+        raise DrillFailed("the restored backup lost the 0.5 map cache")
 
 
 def seed_legacy_smart_stop(config: Path) -> None:
@@ -532,6 +562,7 @@ def drill(tag: str, work: Path) -> dict[str, dict[str, Any]]:
             check=False,
         )
     require_area_evidence(states)
+    require_map_cache(states)
     compare(states)
     require_smart_stop_evidence(states)
     compare_floor_catalogs(states)
@@ -558,7 +589,8 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"{phase:10} last run {state['last_run']:10} room runs {runs} "
             f"area runs {areas} plan history {state['run_history']} "
-            f"SLAM v{slam_history['version']} {retentions}"
+            f"SLAM v{slam_history['version']} {retentions} "
+            f"map cache {state['map_cache']}"
         )
     if "upgrade" not in states:
         print(
@@ -569,7 +601,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     print(
         "passed: plan/area history survived; SLAM history migrated v1→v2, the "
-        "old reader left its bytes unchanged, and the restored v1 backup was usable"
+        "old reader left its bytes unchanged, and the restored v1 backup was "
+        "usable; the map cache moved to its page log and the backup kept 0.5's"
     )
     return 0
 

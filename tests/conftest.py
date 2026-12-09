@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from pathlib import Path
+from shutil import copytree
 from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockModule, mock_integration
+from pytest_homeassistant_custom_component.common import (
+    MockModule,
+    get_test_config_dir,
+    mock_integration,
+)
 
 
 def pytest_sessionstart() -> None:
@@ -39,6 +45,20 @@ def mock_recorder_before_hass(
         request.getfixturevalue("recorder_db_url")
 
 
+@pytest.fixture
+def hass_config_dir(tmp_path: Path) -> str:
+    """Give each test its own copy of the test configuration directory.
+
+    Files the integration writes beside its stores, such as the map's page
+    log, then never leak between tests. The copy sits below ``tmp_path`` so
+    a test can still use that directory for its own files. A suite that
+    needs a fixed directory overrides this fixture, as the upgrade drill does.
+    """
+    config = tmp_path / "hass_config"
+    copytree(get_test_config_dir(), config, symlinks=True)
+    return str(config)
+
+
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(request: pytest.FixtureRequest) -> None:
     """Enable custom integrations, but only for tests that use Home Assistant.
@@ -52,9 +72,6 @@ def _enable_custom_integrations(request: pytest.FixtureRequest) -> None:
     if "hass" in request.fixturenames:
         request.getfixturevalue("enable_custom_integrations")
         hass = request.getfixturevalue("hass")
-        # Files the integration writes beside its stores, such as the map's
-        # page log, stay in this test's own directory.
-        hass.config.config_dir = str(request.getfixturevalue("tmp_path"))
         mock_integration(hass, MockModule("bluetooth_adapters"))
         mock_integration(hass, MockModule("zeroconf"))
 

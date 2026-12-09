@@ -25,7 +25,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.matic_robot.const import DOMAIN
@@ -138,9 +137,12 @@ def _stored_binding_version(area_id: str) -> int:
 
 
 @pytest.fixture(autouse=True)
-async def frontend(hass: HomeAssistant) -> None:
-    """Register the same area API that an installed frontend uses."""
-    assert await async_setup_component(hass, "frontend", {})
+async def frontend(frontend: None) -> None:
+    """Load the e2e frontend stand-in in every phase.
+
+    The frontend package is not a test dependency, so the real component
+    fails to set up wherever it isn't installed.
+    """
 
 
 @pytest.fixture(autouse=True)
