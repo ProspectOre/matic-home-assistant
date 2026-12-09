@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
+from custom_components.matic_robot.client import native_session_hash
 from custom_components.matic_robot.client.models import (
     CleaningSession,
     CleaningSessionRecord,
@@ -11,7 +14,9 @@ from custom_components.matic_robot.run_history import (
     append_run_history,
     history_entries,
     native_entry,
+    native_run_id,
 )
+from tests.client.test_coverage_receipts import history_key
 
 STARTED = "2026-10-29T16:00:00+00:00"
 ENDED = "2026-10-29T16:40:00+00:00"
@@ -55,6 +60,9 @@ def test_native_entry_names_what_the_robot_recorded_as_starting_it() -> None:
     assert "started_by" not in native_entry(CleaningSessionRecord(b"key", _session()))
 
 
+OWN, APP, SCHEDULE, EARLIER = (history_key(UUID(int=n)) for n in (1, 2, 3, 4))
+
+
 def _task(key: bytes, started_at: str, ended_at: str | None, initiator: str | None):
     return CleaningSessionRecord(
         key,
@@ -62,43 +70,82 @@ def _task(key: bytes, started_at: str, ended_at: str | None, initiator: str | No
     )
 
 
-def test_a_taken_over_run_names_what_started_the_task_that_replaced_it() -> None:
+def _taken_over(session_hash: object = native_session_hash(OWN)) -> dict:
+    """A robot store whose one run ended as taken over during its own mission."""
     robot = _robot()
-    append_run_history(robot, _last(reason_code="native_task_taken_over"))
-    # The run's own mission ended a moment after the run on the robot's
-    # clock; the schedule's clean started later and is the one that took over.
-    own = _task(b"a", "2026-10-29T16:05:00+00:00", "2026-10-29T16:40:02+00:00", "app")
-    schedule = _task(b"b", "2026-10-29T16:39:00+00:00", None, "schedule")
-    for native in ([own, schedule], [schedule, own]):
-        entries = history_entries(robot, native, manual=lambda plan_id: False)
-        run = next(entry for entry in entries if entry["id"] == "run-1")
-        assert run["ending"] == "taken_over"
-        assert run["taken_over_by"] == "schedule"
-        assert [entry.get("started_by") for entry in entries] == [
-            "schedule",
-            "app",
-            None,
-        ]
-
-    # When the robot named no source for the task that took over, the run's
-    # own mission is not named in its place.
-    unnamed = _task(b"c", "2026-10-29T16:39:00+00:00", None, None)
-    for native in ([own, unnamed], [unnamed, own]):
-        entries = history_entries(robot, native, manual=lambda plan_id: False)
-        run = next(entry for entry in entries if entry["id"] == "run-1")
-        assert "taken_over_by" not in run
-
-    # A task that began before the run names nothing either.
-    earlier = _task(
-        b"d", "2026-10-29T15:50:00+00:00", "2026-10-29T17:00:00+00:00", "button"
+    append_run_history(
+        robot,
+        _last(
+            reason_code="native_task_taken_over",
+            recovery_checkpoint={"session_hash": session_hash},
+        ),
     )
-    entries = history_entries(robot, [unnamed, earlier], manual=lambda plan_id: False)
-    run = next(entry for entry in entries if entry["id"] == "run-1")
-    assert "taken_over_by" not in run
-    assert len(entries) == 3
+    return robot
 
-    # A run that ended another way names nothing, whatever the robot ran next.
+
+def _run_1(robot: dict, native: list[CleaningSessionRecord]) -> dict:
+    entries = history_entries(robot, native, manual=lambda plan_id: False)
+    return next(entry for entry in entries if entry["id"] == "run-1")
+
+
+# The run's own mission ended a moment after the run on the robot's clock.
+_OWN = _task(OWN, "2026-10-29T16:05:00+00:00", "2026-10-29T16:40:02+00:00", "app")
+
+
+def test_a_taken_over_run_names_what_started_the_task_that_replaced_it() -> None:
+    robot = _taken_over()
+    assert robot["run_history"][0]["session_hash"] == native_session_hash(OWN)
+    schedule = _task(SCHEDULE, "2026-10-29T16:39:00+00:00", None, "schedule")
+    for native in ([_OWN, schedule], [schedule, _OWN]):
+        task, run = history_entries(robot, native, manual=lambda plan_id: False)
+        assert (task["source"], task["started_by"]) == ("robot", "schedule")
+        assert (run["id"], run["taken_over_by"]) == ("run-1", "schedule")
+        # The run's own mission is part of the run, not a clean of its own.
+        assert run["thumbnail"] == native_run_id(OWN)
+
+    # Of two tasks that began during the run, the later one took it over.
+    app = _task(APP, "2026-10-29T16:30:00+00:00", "2026-10-29T17:00:00+00:00", "app")
+    for native in ([app, schedule], [schedule, app]):
+        assert _run_1(robot, native)["taken_over_by"] == "schedule"
+
+
+def test_the_runs_own_mission_is_never_named_as_the_takeover() -> None:
+    robot = _taken_over()
+    # No replacement is recorded yet, or a Stop started no new task.
+    assert "taken_over_by" not in _run_1(robot, [_OWN])
+
+    # The robot named no source for the task that took over.
+    unnamed = _task(SCHEDULE, "2026-10-29T16:39:00+00:00", None, None)
+    for native in ([_OWN, unnamed], [unnamed, _OWN]):
+        assert "taken_over_by" not in _run_1(robot, native)
+    # A later unnamed task also clears an earlier named one.
+    app = _task(APP, "2026-10-29T16:30:00+00:00", "2026-10-29T17:00:00+00:00", "app")
+    assert "taken_over_by" not in _run_1(robot, [app, unnamed])
+
+    # A task that began before the run did not take it over.
+    earlier = _task(
+        EARLIER, "2026-10-29T15:50:00+00:00", "2026-10-29T17:00:00+00:00", "button"
+    )
+    assert "taken_over_by" not in _run_1(robot, [earlier])
+
+
+def test_a_takeover_is_named_only_when_both_missions_are_identified() -> None:
+    schedule = _task(SCHEDULE, "2026-10-29T16:39:00+00:00", None, "schedule")
+    # A run saved without its own mission, or with a damaged one, names nothing.
+    for session_hash in (None, "not a hash"):
+        robot = _taken_over(session_hash)
+        assert "session_hash" not in robot["run_history"][0]
+        assert "taken_over_by" not in _run_1(robot, [schedule])
+
+    # A record whose key is not a session identity names nothing.
+    unkeyed = _task(b"key", "2026-10-29T16:39:00+00:00", None, "schedule")
+    assert "taken_over_by" not in _run_1(_taken_over(), [unkeyed])
+
+    # A run that ended another way keeps no mission and names nothing.
     robot = _robot()
-    append_run_history(robot, _last())
-    entries = history_entries(robot, [schedule], manual=lambda plan_id: False)
-    assert all("taken_over_by" not in entry for entry in entries)
+    append_run_history(
+        robot,
+        _last(recovery_checkpoint={"session_hash": native_session_hash(OWN)}),
+    )
+    assert "session_hash" not in robot["run_history"][0]
+    assert "taken_over_by" not in _run_1(robot, [schedule])

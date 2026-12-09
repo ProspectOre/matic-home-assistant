@@ -29,9 +29,10 @@ decompiled app and captures, never from guesses.
 A managed plan owns the robot only while it runs. If the app, voice, the button
 or a native schedule starts, stops or replaces its task, the plan ends as taken
 over, including when a native schedule replaces the task. It never sends
-another command to win the robot back. Once the robot's history holds the
-task that replaced the plan, Activity and the assistant's run history name
-what started it. A Stop that starts no new task names nothing.
+another command to win the robot back. The plan saves which robot task was
+its own. Once the robot's history holds a different task that began during
+the plan and outlasted it, Activity and the assistant's run history name what
+started that task. A Stop that starts no new task names nothing.
 
 A robot that stops answering, or whose current task can't be read, ends the
 plan as connection lost, not taken over. A different active task is still a

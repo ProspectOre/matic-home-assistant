@@ -12,7 +12,12 @@ from typing import Any, cast
 
 from homeassistant.util import dt as dt_util
 
-from .client import CleaningSession, CleaningSessionRecord
+from .client import (
+    CleaningSession,
+    CleaningSessionRecord,
+    is_sha256_hex,
+    native_session_hash,
+)
 from .map_schema import RunEntry, RunItem, RunOutcome, SmartStopTarget
 from .plan_records import LastRun, stored_last_run
 
@@ -97,6 +102,14 @@ def history_record(robot: Mapping[str, Any], run: LastRun) -> dict[str, Any]:
         # A recovered new-format run may have lost its target. Preserve that
         # absence so a legacy record's less specific dock rule cannot apply.
         record["smart_stop_target"] = target
+    if (
+        record.get("reason_code") == "native_task_taken_over"
+        and run.checkpoint is not None
+        and is_sha256_hex(run.checkpoint.session_hash)
+    ):
+        # The run's own mission when another task took over, so history can
+        # tell the two apart.
+        record["session_hash"] = run.checkpoint.session_hash
     record["rooms"] = run_rooms(robot, run)
     record["areas"] = run_areas(robot, run)
     return record
@@ -382,8 +395,9 @@ def history_entries(
             )
         )
     # A run still in progress owns every mission that starts after it. A run
-    # that another task took over owns only the missions that ended with it;
-    # the takeover task outlasts the run and is listed on its own.
+    # that another task took over owns only the missions that ended with it
+    # and its own last mission, which can end a moment later on the robot's
+    # clock; the takeover task outlasts the run and is listed on its own.
     windows = [
         (
             start,
@@ -395,15 +409,27 @@ def history_entries(
         for entry in entries
         if (start := entry["started_at"]) is not None
     ]
-    takeovers: dict[str, str] = {}
+    own_missions = {
+        run["run_id"]: run["session_hash"]
+        for run in run_history(robot)
+        if "session_hash" in run
+    }
+    takeovers: list[_Takeover] = []
     for record in native:
         entry = native_entry(record)
         start = entry["started_at"]
         if start is None:
             continue
         end = entry["ended_at"] or start
+        mission = native_session_hash(record.key)
         overlapping = [
-            (since, taken_over and (entry["ended_at"] or _OPEN_END) > until, managed)
+            (
+                since,
+                taken_over
+                and (entry["ended_at"] or _OPEN_END) > until
+                and (mission is None or own_missions.get(managed["id"]) != mission),
+                managed,
+            )
             for since, until, taken_over, managed in windows
             if start <= until and since <= end
         ]
@@ -412,33 +438,28 @@ def history_entries(
         )
         if owner is None:
             entries.append(entry)
-            _name_takeover(overlapping, start, entry.get("started_by"), takeovers)
+            # Without both identities, a run's own mission could be named.
+            takeovers.extend(
+                (managed, start, entry.get("started_by"))
+                for since, _, managed in overlapping
+                if since <= start and mission and managed["id"] in own_missions
+            )
         elif owner.get("thumbnail") is None:
             # The run's own mission: its map is the robot's picture of the run.
             owner["thumbnail"] = entry["thumbnail"]
+    # The latest task to start during a run is the one that took it over.
+    for managed, _, started_by in sorted(takeovers, key=lambda item: item[1]):
+        if started_by is None:
+            managed.pop("taken_over_by", None)
+        else:
+            managed["taken_over_by"] = started_by
     entries.sort(key=lambda entry: entry["started_at"] or "", reverse=True)
     return entries
 
 
-def _name_takeover(
-    overlapping: Sequence[tuple[str, bool, RunEntry]],
-    start: str,
-    started_by: str | None,
-    takeovers: dict[str, str],
-) -> None:
-    """Name what started the task that outlasted each run it took over.
-
-    The run's own mission can end a moment after the run on the robot's
-    clock, so the latest task to start during the run is the one that took
-    it over. When the robot named no source for that task, the run names none.
-    """
-    for since, _, managed in overlapping:
-        if since <= start and takeovers.get(managed["id"], "") <= start:
-            takeovers[managed["id"]] = start
-            if started_by is None:
-                managed.pop("taken_over_by", None)
-            else:
-                managed["taken_over_by"] = started_by
+# A run that was taken over, with the start and recorded source of a robot
+# task that began during it and outlasted it.
+type _Takeover = tuple[RunEntry, str, str | None]
 
 
 def _outcome(
