@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const history = JSON.parse(readFileSync(new URL("./fixtures/matic_active_cleaning_history.json", import.meta.url), "utf8"));
+// The same run with its first room confirmed.
+const oneRoomDone = { ...history, run: { ...history.run, completed_room_count: 1 } };
 const timing = JSON.parse(readFileSync(new URL("./fixtures/matic_current_room_timing.json", import.meta.url), "utf8"));
 // The Current room sensor.
 const currentRoom = (state) => ({ state, attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } });
@@ -162,7 +164,7 @@ test("an already-open Home Assistant page with old translations shows the new es
   ], initialRobotStates: {
     "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } },
     "sensor.synthetic_current_room": currentRoom("Kitchen"),
-    "sensor.synthetic_history": { state: "ready", attributes: history },
+    "sensor.synthetic_history": { state: "ready", attributes: oneRoomDone },
     "sensor.synthetic_progress": timing,
   } });
   await page.evaluate(() => {
@@ -179,7 +181,7 @@ test("an already-open Home Assistant page with old translations shows the new es
   });
   const panel = page.locator(fixture.panelTag);
   await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("Estimated room progress: 35% (based on time)");
-  await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("0 of 3 rooms done");
+  await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("1 of 3 rooms done");
 });
 
 for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -383,7 +385,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       ], initialRobotStates: {
         "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry", battery_level: 70 } },
         "sensor.synthetic_current_room": currentRoom("The Kitchen"),
-        "sensor.synthetic_history": { state: "ready", attributes: history },
+        "sensor.synthetic_history": { state: "ready", attributes: oneRoomDone },
         "sensor.synthetic_progress": timing,
       } });
       await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}px`; document.body.append(window.__panelFixture.createPanel()); }, fontSize);
@@ -413,7 +415,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       }, fields);
       await update({ percent: "100" });
       await expect(estimate).toContainText("Estimated room progress: 100% (based on time)");
-      await expect(shell.locator(".now-copy")).toContainText("0 of 3 rooms done");
+      await expect(shell.locator(".now-copy")).toContainText("1 of 3 rooms done");
       await expect(stop).toBeVisible();
       await shell.getByRole("button", { name: "Full map", exact: true }).click();
       await expect(shell.locator(".now-pill .now-detail")).toContainText("Estimated room progress: 100% (based on time)");
