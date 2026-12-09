@@ -1,0 +1,319 @@
+"""The Home queue of a plan run: the part it is on, then its later parts."""
+
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from aiohttp.test_utils import make_mocked_request
+from homeassistant.helpers.http import KEY_HASS
+
+from custom_components.matic_robot.client import CleaningMode, CoverageSetting
+from custom_components.matic_robot.client.models import Room
+from custom_components.matic_robot.client.queue_snapshot import QueueRoom, QueueSnapshot
+from custom_components.matic_robot.plan_records import RecoveryCheckpoint
+from custom_components.matic_robot.queue_steps import run_steps
+from custom_components.matic_robot.queue_view import MaticQueueView
+
+KITCHEN_ID = "11111111-1111-4111-8111-111111111111"
+STUDY_ID = "22222222-2222-4222-8222-222222222222"
+HALL_ID = "33333333-3333-4333-8333-333333333333"
+FINGERPRINT = "a" * 64
+
+ROOMS = {
+    "room-kitchen": ("Kitchen", "vacuum", "standard"),
+    "room-study": ("Study", "mop", "quick"),
+    "room-hall": ("Hall", "vacuum", "heavy_duty"),
+}
+
+
+def _area(area_id, name, mode="vacuum", coverage="standard"):
+    return {
+        "kind": "area",
+        "area_id": area_id,
+        "name": name,
+        "cleaning_mode": mode,
+        "coverage_setting": coverage,
+        "fingerprint": FINGERPRINT,
+    }
+
+
+RUG = _area("area-rug", "Rug")
+MAT = _area("area-mat", "Mat", "mop", "quick")
+
+
+def _room(room_id):
+    return {"kind": "room", "room_id": room_id}
+
+
+def _checkpoint(entries, *, rooms=None, **fields):
+    """A run's checkpoint whose rooms are the room entries, in their order."""
+    room_ids = rooms or [entry["room_id"] for entry in entries if "room_id" in entry]
+    return RecoveryCheckpoint.parse(
+        {
+            "rooms": [
+                {
+                    "room_id": room_id,
+                    "name": ROOMS[room_id][0],
+                    "cleaning_mode": ROOMS[room_id][1],
+                    "coverage_setting": ROOMS[room_id][2],
+                }
+                for room_id in room_ids
+            ],
+            "entries": entries,
+            **fields,
+        }
+    )
+
+
+def _floor_room(protocol_id, name, room_id):
+    return Room(
+        room_id, name, protocol_id, bytes.fromhex(protocol_id.replace("-", "")), ()
+    )
+
+
+def _runtime(checkpoint, *, current_area="Rug", queue=None):
+    floor = SimpleNamespace(
+        rooms=[
+            _floor_room(KITCHEN_ID, "Kitchen", "room-kitchen"),
+            _floor_room(STUDY_ID, "Study", "room-study"),
+            _floor_room(HALL_ID, "Hall", "room-hall"),
+        ]
+    )
+    operational = SimpleNamespace(
+        cleaning=True,
+        current_area=current_area,
+        native_session_activity=lambda: True,
+    )
+    run = SimpleNamespace(run_id="run-1", live_checkpoint=checkpoint)
+    history = SimpleNamespace(running_run=lambda _serial: run)
+    return SimpleNamespace(
+        session=SimpleNamespace(
+            floor=SimpleNamespace(value=floor),
+            info=SimpleNamespace(serial_number="private-serial"),
+            state=SimpleNamespace(value=SimpleNamespace(operational=operational)),
+        ),
+        slam_map=SimpleNamespace(floor_plan_is_current=lambda _floor: True),
+        cleaning_plans=SimpleNamespace(history=history),
+        client=SimpleNamespace(async_get_active_queue=AsyncMock(return_value=queue)),
+    )
+
+
+async def _read(monkeypatch, runtime):
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry",
+        lambda *_: runtime,
+    )
+    request = make_mocked_request("GET", "/queue", app={KEY_HASS: SimpleNamespace()})
+    request["hass_user"] = SimpleNamespace(is_admin=True)
+    response = await MaticQueueView().get(request, "entry-1")
+    assert "private-serial" not in response.text
+    return json.loads(response.body)
+
+
+def _rows(body):
+    return [
+        (step["kind"], step["id"], step["position"], step["source"])
+        for step in body["steps"]
+    ]
+
+
+async def test_an_area_being_cleaned_leads_the_run_without_a_robot_read(monkeypatch):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), RUG, _room("room-study"), MAT], leg_index=1
+    )
+    runtime = _runtime(checkpoint)
+
+    body = await _read(monkeypatch, runtime)
+
+    assert body["source"] == "executor"
+    assert body["current_room_id"] is None
+    assert _rows(body) == [
+        ("area", "area-rug", "current", "executor"),
+        ("room", "room-study", "waiting", "executor"),
+        ("area", "area-mat", "waiting", "executor"),
+    ]
+    assert body["steps"][0]["name"] == "Rug"
+    assert body["steps"][2]["cleaning_mode"] == "mop"
+    assert body["steps"][2]["coverage_setting"] == "quick"
+    assert body["areas"] == [
+        {
+            "id": "area-rug",
+            "name": "Rug",
+            "cleaning_mode": "vacuum",
+            "coverage_setting": "standard",
+        },
+        {
+            "id": "area-mat",
+            "name": "Mat",
+            "cleaning_mode": "mop",
+            "coverage_setting": "quick",
+        },
+    ]
+    runtime.client.async_get_active_queue.assert_not_awaited()
+
+
+@pytest.mark.parametrize("ended", ["finished_area_legs", "skipped_area_legs"])
+async def test_an_ended_area_is_left_out_while_the_run_moves_on(monkeypatch, ended):
+    checkpoint = _checkpoint([RUG, _room("room-study")], leg_index=0, **{ended: [0]})
+
+    body = await _read(monkeypatch, _runtime(checkpoint))
+
+    assert body["source"] == "executor"
+    assert _rows(body) == [("room", "room-study", "waiting", "executor")]
+
+
+async def test_the_last_area_ended_leaves_nothing_to_show(monkeypatch):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), RUG], leg_index=1, finished_area_legs=[1]
+    )
+
+    body = await _read(monkeypatch, _runtime(checkpoint))
+
+    assert body["source"] == "unavailable"
+    assert body["steps"] == []
+    assert [area["id"] for area in body["areas"]] == ["area-rug"]
+
+
+async def test_the_robot_queue_leads_and_later_parts_follow(monkeypatch):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), RUG, _room("room-study"), RUG],
+        leg_index=0,
+        room_leg_breaks=["room-kitchen"],
+    )
+    queue = QueueSnapshot(
+        current_region_id=KITCHEN_ID,
+        rooms=(QueueRoom(KITCHEN_ID, CleaningMode.VACUUM, CoverageSetting.QUICK),),
+    )
+    runtime = _runtime(checkpoint, current_area="Kitchen", queue=queue)
+
+    body = await _read(monkeypatch, runtime)
+
+    assert body["source"] == "robot"
+    assert body["current_room_id"] == "room-kitchen"
+    assert _rows(body) == [
+        ("room", "room-kitchen", "current", "robot"),
+        ("area", "area-rug", "waiting", "executor"),
+        ("room", "room-study", "waiting", "executor"),
+        ("area", "area-rug", "waiting", "executor"),
+    ]
+    # The robot's own settings, not the plan's, for the part it is on.
+    assert body["steps"][0]["coverage_setting"] == "quick"
+    assert [area["id"] for area in body["areas"]] == ["area-rug"]
+
+
+async def test_the_plan_lists_the_current_part_when_the_robot_read_fails(
+    monkeypatch,
+):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), _room("room-hall"), MAT, _room("room-study")],
+        leg_index=0,
+        settled_room_ids=["room-hall"],
+    )
+    runtime = _runtime(checkpoint, current_area="Kitchen")
+
+    body = await _read(monkeypatch, runtime)
+
+    assert body["source"] == "executor"
+    assert _rows(body) == [
+        ("room", "room-kitchen", "current", "executor"),
+        ("area", "area-mat", "waiting", "executor"),
+        ("room", "room-study", "waiting", "executor"),
+    ]
+
+
+async def test_a_current_room_outside_the_part_keeps_later_parts(monkeypatch):
+    checkpoint = _checkpoint([_room("room-kitchen"), RUG], leg_index=0)
+    runtime = _runtime(checkpoint, current_area="Hall")
+
+    body = await _read(monkeypatch, runtime)
+
+    assert body["source"] == "current_room"
+    assert _rows(body) == [
+        ("room", "room-hall", "current", "current_room"),
+        ("area", "area-rug", "waiting", "executor"),
+    ]
+
+
+async def test_a_run_that_reaches_an_area_during_the_read_is_withheld(monkeypatch):
+    before = _checkpoint([_room("room-kitchen"), RUG], leg_index=0)
+    after = _checkpoint([_room("room-kitchen"), RUG], leg_index=1)
+    runtime = _runtime(before, current_area="Kitchen")
+    run = runtime.cleaning_plans.history.running_run("private-serial")
+
+    async def area_starts(_floor):
+        run.live_checkpoint = after
+
+    runtime.client.async_get_active_queue.side_effect = area_starts
+
+    body = await _read(monkeypatch, runtime)
+
+    assert body["source"] == "unavailable"
+    assert body["steps"] == []
+    assert body["areas"] == []
+
+
+def test_later_rooms_keep_their_plan_name_and_known_settings_only():
+    checkpoint = RecoveryCheckpoint.parse(
+        {
+            "rooms": [
+                {
+                    "room_id": "room-kitchen",
+                    "name": "Kitchen",
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "standard",
+                },
+                {
+                    "room_id": "room-gone",
+                    "name": "Old name",
+                    "cleaning_mode": "steam",
+                    "coverage_setting": "deep",
+                },
+            ],
+            "entries": [_room("room-kitchen"), RUG, _room("room-gone")],
+            "leg_index": 0,
+        }
+    )
+
+    steps = run_steps(checkpoint, {"room-kitchen": "Kitchen"})
+
+    assert steps is not None
+    assert [room.room_id for room in steps.rooms] == ["room-kitchen"]
+    assert steps.later[1]["name"] == "Old name"
+    assert steps.later[1]["cleaning_mode"] is None
+    assert steps.later[1]["coverage_setting"] is None
+
+
+def test_a_leg_index_past_the_last_leg_leaves_nothing_after_it():
+    steps = run_steps(_checkpoint([_room("room-kitchen"), RUG], leg_index=2), {})
+
+    assert steps is not None
+    assert (steps.rooms, steps.on_area, steps.later) == ((), False, ())
+
+
+def test_a_checkpoint_without_a_leg_index_lists_its_unfinished_rooms():
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), _room("room-study")],
+        completed_room_ids=["room-kitchen"],
+    )
+
+    steps = run_steps(checkpoint, {})
+
+    assert steps is not None
+    assert [room.room_id for room in steps.rooms] == ["room-study"]
+    assert (steps.later, steps.areas) == ((), ())
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        [_room("room-kitchen"), {"kind": "area", "area_id": "area-rug"}],
+        [_room("room-study")],
+    ],
+    ids=["malformed-area", "rooms-out-of-order"],
+)
+def test_an_unreadable_run_has_no_steps(entries):
+    checkpoint = _checkpoint(entries, rooms=["room-kitchen"], leg_index=0)
+
+    assert run_steps(checkpoint, {}) is None
+    assert run_steps(None, {}) is None

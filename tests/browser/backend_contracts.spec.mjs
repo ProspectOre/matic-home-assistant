@@ -49,23 +49,55 @@ test("queue parser preserves settings and validates the source", async ({ page }
   const result = await page.evaluate(async () => {
     const { parseQueueSnapshot } = await import("/backend-contracts.js");
     const queue = parseQueueSnapshot({
-      entry_id: "entry-a", run_id: "run-a", source: "executor", observed_at: 100,
-      current_room_id: "room-a", rooms: [{ room_id: "room-a", name: "Kitchen", position: "current",
-        cleaning_mode: "mop", coverage_setting: "standard" }],
+      entry_id: "entry-a", run_id: "run-a", source: "executor", observed_at: 100, current_room_id: null,
+      steps: [
+        { kind: "area", id: "area-rug", name: "Rug", position: "current", source: "executor",
+          cleaning_mode: "mop", coverage_setting: "standard" },
+        { kind: "room", id: "room-a", name: "Kitchen", position: "waiting", source: "executor",
+          cleaning_mode: null, coverage_setting: null },
+      ],
+      areas: [{ id: "area-rug", name: "Rug", cleaning_mode: "mop", coverage_setting: "standard" }],
     });
-    let invalid = "";
-    try {
-      parseQueueSnapshot({ entry_id: "entry-a", run_id: null, source: "guessed", observed_at: null,
-        current_room_id: null, rooms: [] });
-    } catch (error) { invalid = error.code; }
-    return { queue, invalid };
+    const valid = { entry_id: "entry-a", run_id: null, source: "robot", observed_at: null,
+      current_room_id: null, steps: [], areas: [] };
+    const step = { kind: "room", id: "room-a", name: "Kitchen", position: "current", source: "robot",
+      cleaning_mode: null, coverage_setting: null };
+    const area = { id: "area-rug", name: "Rug", cleaning_mode: null, coverage_setting: null };
+    const code = (value) => {
+      try {
+        parseQueueSnapshot(value);
+        return "";
+      } catch (error) { return error.code; }
+    };
+    return { queue, invalid: [
+      code({ ...valid, source: "guessed" }),
+      code({ ...valid, steps: undefined }),
+      code({ ...valid, areas: undefined }),
+      code({ ...valid, steps: [{ ...step, kind: "zone" }] }),
+      code({ ...valid, steps: [{ ...step, position: "next" }] }),
+      code({ ...valid, steps: [{ ...step, source: "guessed" }] }),
+      code({ ...valid, steps: [{ ...step, cleaning_mode: "steam" }] }),
+      code({ ...valid, areas: [{ ...area, coverage_setting: "deep" }] }),
+      code({ ...valid, areas: [{ ...area, id: "" }] }),
+    ] };
   });
 
-  expect(result.queue).toMatchObject({ source: "executor", rooms: [{ roomId: "room-a", cleaningMode: "mop", coverageSetting: "standard" }] });
-  expect(result.invalid).toBe("invalid-queue-source");
+  expect(result.queue).toMatchObject({
+    source: "executor",
+    steps: [
+      { kind: "area", id: "area-rug", position: "current", source: "executor", cleaningMode: "mop", coverageSetting: "standard" },
+      { kind: "room", id: "room-a", position: "waiting", cleaningMode: null, coverageSetting: null },
+    ],
+    areas: [{ id: "area-rug", name: "Rug", cleaningMode: "mop", coverageSetting: "standard" }],
+  });
+  expect(result.invalid).toEqual([
+    "invalid-queue-source", "invalid-queue-steps", "invalid-queue-areas", "invalid-queue-kind",
+    "invalid-queue-position", "invalid-queue-step-source", "invalid-queue-mode", "invalid-queue-setting",
+    "invalid-queue-area-id",
+  ]);
 });
 
-test("queue room names use the native UTF-8 byte limit", async ({ page }) => {
+test("queue step names use the native UTF-8 byte limit", async ({ page }) => {
   await load(page);
   const result = await page.evaluate(async () => {
     const { parseQueueSnapshot } = await import("/backend-contracts.js");
@@ -73,13 +105,13 @@ test("queue room names use the native UTF-8 byte limit", async ({ page }) => {
       try {
         return parseQueueSnapshot({
           entry_id: "entry-a", run_id: "run-a", source: "robot", observed_at: 100,
-          current_room_id: "room-a", rooms: [{ room_id: "room-a", name, position: "current",
-            cleaning_mode: null, coverage_setting: null }],
-        }).rooms[0].name;
+          current_room_id: "room-a", areas: [], steps: [{ kind: "room", id: "room-a", name, position: "current",
+            source: "robot", cleaning_mode: null, coverage_setting: null }],
+        }).steps[0].name;
       } catch (error) { return error.code; }
     });
   });
-  expect(result).toEqual(["a".repeat(129), "é".repeat(128), "invalid-queue-room-name"]);
+  expect(result).toEqual(["a".repeat(129), "é".repeat(128), "invalid-queue-step-name"]);
 });
 
 test("pose heading is kept only beside a position and inside one turn", async ({ page }) => {

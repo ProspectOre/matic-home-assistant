@@ -535,7 +535,7 @@ class MaticMapPanelV4 extends LitElement {
   #action(event: CustomEvent<WorkspaceAction>): void {
     event.stopPropagation();
     if (typeof event.detail?.id !== "string") return;
-    if ("roomId" in event.detail || "token" in event.detail) {
+    if ("roomId" in event.detail || "targetId" in event.detail || "token" in event.detail) {
       void this.#effects?.executeAction(event.detail);
     } else {
       void this.#effects?.executeAction(event.detail.id, "settled" in event.detail ? event.detail.settled : undefined);

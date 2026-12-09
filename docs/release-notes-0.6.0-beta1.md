@@ -10,8 +10,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   sensor is on when the run starts.
 - **Sink refill and Go to room.** Send the robot to its sink location or to any
   room without cleaning it.
-- **Change a running clean.** Skip a room, clean one next or clean one again
-  while the robot is cleaning.
+- **Change a running clean.** Skip a room or custom area, clean one next or
+  clean one again while the robot is cleaning, from Matic Map or an action.
 - **Robot photos.** Take a photo, browse photos in Matic Map and send the robot
   on photo tours.
 - **More of the Matic app.** Robot schedules on a calendar, no-go zones on the
@@ -36,6 +36,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Floors.** In a home with more than one mapped floor, the floor menu lists
   them and the live map follows the robot to its floor. If the map doesn't
   load, **Try again** reads it again.
+- **Change this clean.** While the robot cleans, Home lists what is left: the
+  robot's own queue, then a plan run's later rooms and custom areas. Pick a
+  room or area to skip it, clean it next or clean it again.
 - **No-go zones.** Zones set in the Matic app show on the map, read only. A
   custom area that overlaps one says so.
 - **Wi-Fi signal.** Turn on the robot's **Wi-Fi survey** switch, and the robot

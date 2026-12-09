@@ -154,6 +154,13 @@ def test_clean_an_area_again_with_other_settings() -> None:
     assert edited.legs()[1] == MIXED.legs()[1]
 
 
+def test_clean_the_area_being_cleaned_again_adds_it_at_the_end() -> None:
+    edited = edit_run_queue(MIXED, 1, QueueAction.CLEAN_AGAIN, "area", "area-rug")
+
+    assert _names(edited) == [["Kitchen"], "Rug", ["Study"], "Mat", "Rug"]
+    assert edited.legs()[:2] == MIXED.legs()[:2]
+
+
 @pytest.mark.parametrize(
     ("protected", "action", "kind", "target", "reason"),
     [
@@ -163,7 +170,6 @@ def test_clean_an_area_again_with_other_settings() -> None:
         (1, QueueAction.CLEAN_NEXT, "area", "area-rug", "area_running"),
         (0, QueueAction.CLEAN_NEXT, "area", "area-rug", "already_next"),
         (0, QueueAction.CLEAN_AGAIN, "area", "area-mat", "area_already_queued"),
-        (1, QueueAction.CLEAN_AGAIN, "area", "area-rug", "area_running"),
         (0, QueueAction.CLEAN_AGAIN, "area", "area-other", "area_not_queued"),
         (0, QueueAction.SKIP, "room", "room-kitchen", "room_not_queued"),
         (2, QueueAction.CLEAN_NEXT, "room", "room-study", "room_not_queued"),
