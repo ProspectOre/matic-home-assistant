@@ -373,13 +373,16 @@ class MaticGetRunHistoryTool(MaticTool):
                     "smart_stop: it stopped after a room as asked. replaced: "
                     "another Home Assistant command replaced it. low_battery: it "
                     "docked to recharge. robot_problem: the robot reported an "
-                    "error. taken_over: another task took over; its source is "
-                    "unknown. connection_lost: Home Assistant lost contact with "
+                    "error. taken_over: another task took over; taken_over_by "
+                    "names what started that task once the robot's history "
+                    "shows it. connection_lost: Home Assistant lost contact with "
                     "the robot, which may have kept cleaning. home_assistant: "
                     "Home Assistant restarted or reloaded. "
                     "interrupted: it stopped for another reason. Robot-history "
-                    "runs show finished, stopped or unknown without actor "
-                    "attribution. robot_history false "
+                    "runs show finished, stopped or unknown, and started_by "
+                    "names what the robot recorded as starting them: app, "
+                    "schedule, button, voice, gesture, matter or atrium. Who "
+                    "stopped a run is not identified. robot_history false "
                     "means the robot's own history could not be read, so runs "
                     "started outside Home Assistant are missing."
                 ),
@@ -395,6 +398,8 @@ class MaticGetRunHistoryTool(MaticTool):
                             "ending": run["ending"],
                             "rooms": run["rooms"][:MAX_HISTORY_ROOMS],
                             "areas": run["areas"][:MAX_HISTORY_ROOMS],
+                            "started_by": run.get("started_by"),
+                            "taken_over_by": run.get("taken_over_by"),
                         },
                     )
                     for run in runs[: args["limit"]]

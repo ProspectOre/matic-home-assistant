@@ -113,7 +113,9 @@ overlaps one says so, and the robot skips that part.
 **Activity** lists recent cleans, newest first, with each room and
 custom area marked done, partly done, stopped or not started, and how the
 clean ended. Cleans started in the Matic app or by a robot schedule are listed
-too. Open a clean to see its map picture and trail. If it crossed maps, open
+too, and say what started them: the app, a schedule, the robot's button, voice,
+a gesture or Matter. A plan another clean took over names what started that
+clean once the robot has recorded it. Open a clean to see its map picture and trail. If it crossed maps, open
 each path in the same run. **Show on saved map** draws it on a matching map
 when available. The path preview works on its own.
 Home Assistant keeps up to 200 recent paths per robot, with up to 1,200 points

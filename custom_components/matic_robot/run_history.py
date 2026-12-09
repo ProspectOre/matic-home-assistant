@@ -329,7 +329,7 @@ def native_entry(record: CleaningSessionRecord) -> RunEntry:
         {"name": _name(name, "Room"), "result": _native_room_result(session, name)}
         for name in session.rooms[:MAX_HISTORY_ROOMS]
     ]
-    return {
+    entry: RunEntry = {
         "id": native_run_id(record.key),
         "source": "robot",
         "started_at": run_timestamp(session.started_at),
@@ -351,6 +351,9 @@ def native_entry(record: CleaningSessionRecord) -> RunEntry:
         "areas": [],
         "thumbnail": native_run_id(record.key),
     }
+    if session.initiator is not None:
+        entry["started_by"] = session.initiator
+    return entry
 
 
 def history_entries(
@@ -392,29 +395,48 @@ def history_entries(
         for entry in entries
         if (start := entry["started_at"]) is not None
     ]
+    takeovers: dict[str, str] = {}
     for record in native:
         entry = native_entry(record)
         start = entry["started_at"]
         if start is None:
             continue
         end = entry["ended_at"] or start
+        overlapping = [
+            (since, taken_over and (entry["ended_at"] or _OPEN_END) > until, managed)
+            for since, until, taken_over, managed in windows
+            if start <= until and since <= end
+        ]
         owner = next(
-            (
-                managed
-                for since, until, taken_over, managed in windows
-                if start <= until
-                and since <= end
-                and not (taken_over and (entry["ended_at"] or _OPEN_END) > until)
-            ),
-            None,
+            (managed for _, outlasted, managed in overlapping if not outlasted), None
         )
         if owner is None:
             entries.append(entry)
+            _name_takeover(overlapping, start, entry.get("started_by"), takeovers)
         elif owner.get("thumbnail") is None:
             # The run's own mission: its map is the robot's picture of the run.
             owner["thumbnail"] = entry["thumbnail"]
     entries.sort(key=lambda entry: entry["started_at"] or "", reverse=True)
     return entries
+
+
+def _name_takeover(
+    overlapping: Sequence[tuple[str, bool, RunEntry]],
+    start: str,
+    started_by: str | None,
+    takeovers: dict[str, str],
+) -> None:
+    """Name what started the task that outlasted each run it took over.
+
+    The run's own mission can end a moment after the run on the robot's
+    clock, so the latest task to start during the run is the one named.
+    """
+    if started_by is None:
+        return
+    for since, _, managed in overlapping:
+        if since <= start and takeovers.get(managed["id"], "") <= start:
+            takeovers[managed["id"]] = start
+            managed["taken_over_by"] = started_by
 
 
 def _outcome(

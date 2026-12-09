@@ -546,6 +546,8 @@ async def test_cleaning_finished_reports_mode_counts_without_calling_vacuum_fail
     assert event.data["mop_completed_room_count"] == 0
     assert event.data["combined_completed_room_count"] == 0
     assert event.data["stop_reason"] == "stopped"
+    # This record has no start event, so the robot named no source.
+    assert event.data["started_by"] is None
     api = MaticRobotStatusAPI(hass)
     api._async_capture_event(event)
     assert api.recent_events[-1]["data"]["vacuum_completed_room_count"] == 1

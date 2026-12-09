@@ -93,3 +93,19 @@ test("Smart Stop history keeps a confirmed target and reads older records withou
     { kind: "area", id: "area-id", name: null }, null, null,
   ]);
 });
+
+test("run history keeps the start sources it has wording for", () => {
+  const base = {
+    id: "run", source: "robot", started_at: "2026-12-01T16:00:00Z", ended_at: "2026-12-01T16:10:00Z",
+    plan_name: null, outcome: "finished", ending: "finished", rooms: [], areas: [], trail: null, thumbnail: null,
+  };
+  const parsed = parseRunHistory({ entry_id: "entry", map_session_key: null, robot_history: true, runs: [
+    { ...base, started_by: "schedule" },
+    { ...base, id: "atrium", started_by: "atrium" },
+    { ...base, id: "legacy" },
+    { ...base, id: "managed", source: "home_assistant", ending: "taken_over", taken_over_by: "voice" },
+  ] });
+  assert.deepEqual(parsed.runs.map(({ startedBy, takenOverBy }) => [startedBy, takenOverBy]), [
+    ["schedule", null], [null, null], [null, null], [null, "voice"],
+  ]);
+});

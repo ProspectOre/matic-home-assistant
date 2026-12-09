@@ -22,7 +22,7 @@ Each event's type is `matic_robot_` plus the name in the second column.
 | Plan area failed | `area_failed` | area fields, `reason_code` |
 | Plan finished | `plan_finished` | `entity_id`, `plan_id`, `run_id`, `outcome`, `reason_code`, `cause`, `provenance`, `terminal_activity`, times, room counts, sometimes `missing_rooms` |
 | Plan docked | `plan_docked` | `entity_id`, `plan_id`, `run_id`, `outcome`, `reason_code`, `terminal_activity`, `docked_at`, `provenance` |
-| Cleaning finished | `cleaning_finished` | `device_id`, `entry_id`, `started_at`, `ended_at`, `duration_seconds`, `completed`, `rooms`, `completed_rooms`, `room_durations`, `stop_reason` |
+| Cleaning finished | `cleaning_finished` | `device_id`, `entry_id`, `started_at`, `ended_at`, `duration_seconds`, `completed`, `rooms`, `completed_rooms`, `room_durations`, `started_by`, `stop_reason` |
 | Firmware changed | `firmware_changed` | `device_id`, `entry_id`, `previous_version`, `firmware_version` |
 | Firmware checked | `firmware_analyzed` | `entry_id`, `firmware_version`, `compatibility_status`, change counts |
 | Firmware report updated | `firmware_report_updated` | `entry_id`, `report_id`, `revision` |
@@ -33,6 +33,11 @@ Each event's type is `matic_robot_` plus the name in the second column.
 it ended on its own, `stopped` when someone pressed Stop (confirmed for the
 Matic app), `unknown` for any other reason the robot records, and empty
 when the robot recorded none. Who pressed Stop is not reported yet.
+`started_by` is the robot's record of what started the clean: `app`,
+`schedule`, `button`, `voice`, `gesture`, `matter` or `atrium`, and empty when
+the record names none. A clean Home Assistant started reaches the robot the
+way the app's does; what the robot records for it has not been checked on a
+robot.
 
 "Room fields" are those of Room started; "area fields" those of Plan area
 started. A plan of Kitchen, a custom area and Hall, in Saved order, sends Plan

@@ -2798,10 +2798,11 @@ async def test_run_history_explains_endings_and_survives_robot_history_failures(
             "ended_at": "2026-10-30T10:30:00+00:00",
             "plan_name": "Whole home",
             "outcome": "partial",
-            "ending": "low_battery",
+            "ending": "taken_over",
             "rooms": rooms,
             "areas": [],
             "trail": "private",
+            "taken_over_by": "schedule",
         },
         {
             "id": "robot-old",
@@ -2813,6 +2814,7 @@ async def test_run_history_explains_endings_and_survives_robot_history_failures(
             "ending": "unknown",
             "rooms": [],
             "areas": [],
+            "started_by": "button",
         },
     ]
     entry.runtime_data.cleaning_plans.history.run_history.return_value = runs
@@ -2828,11 +2830,7 @@ async def test_run_history_explains_endings_and_survives_robot_history_failures(
     )
     assert result["robot_history"] is True
     assert "low_battery" in result["ending_meaning"]
-    assert "another task took over; its source is unknown" in result["ending_meaning"]
-    assert (
-        "finished, stopped or unknown without actor attribution"
-        in result["ending_meaning"]
-    )
+    assert "taken_over_by names what started that task" in result["ending_meaning"]
     assert result["runs"] == [
         {
             "source": "home_assistant",
@@ -2840,9 +2838,11 @@ async def test_run_history_explains_endings_and_survives_robot_history_failures(
             "ended_at": "2026-10-30T10:30:00+00:00",
             "plan_name": "Whole home",
             "outcome": "partial",
-            "ending": "low_battery",
+            "ending": "taken_over",
             "rooms": rooms[:64],
             "areas": [],
+            "started_by": None,
+            "taken_over_by": "schedule",
         }
     ]
 
@@ -2856,7 +2856,7 @@ async def test_run_history_explains_endings_and_survives_robot_history_failures(
         "synthetic-serial", ()
     )
     assert failed["robot_history"] is False
-    assert len(failed["runs"]) == 2
+    assert [run["started_by"] for run in failed["runs"]] == [None, "button"]
 
 
 def _schedule(**changes: Any) -> CleaningSchedule:
