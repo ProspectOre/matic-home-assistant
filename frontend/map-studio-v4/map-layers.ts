@@ -35,8 +35,7 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     zones?.some(({ kind }) => kind === "no_go") ? ["no-go", "", t("v4_key_no_go", "No-go zone")] : null,
     zones?.some(({ kind }) => kind !== "no_go") ? ["zone", "", t("v4_key_robot_zone", "Zone set in the Matic app")] : null,
     trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Robot trail, earlier to later")] : null,
-    trail ? ["direction", "", t("v4_key_direction", "Direction of travel")] : null,
-    trail && backingLinks(trail) ? ["backing", "", t("v4_key_backing", "Backing up")] : null,
+    trail && backingLinks(trail) ? ["backing", `--trail-colour:${rgb(TRAIL_COLOURS[5]!)}`, t("v4_key_backing", "Backing up")] : null,
     marked ? ["marked", "", t("v4_key_marked", "Point you're inspecting")] : null,
   ].filter((row): row is string[] => row !== null);
   if (!rows.length) return nothing;
@@ -75,8 +74,7 @@ export const mapLegends = (context: MapLegendsContext) => {
       [data-key=zone] .key-swatch { border: 1.5px dashed var(--ms-text); }
       [data-key=trail] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(to right, var(--trail-colours)); box-shadow: 0 0 0 1px #111827; }
       [data-key=trail] .key-swatch:dir(rtl) { background: linear-gradient(to left, var(--trail-colours)); }
-      [data-key=direction] .key-swatch { inline-size: 0.625rem; margin-inline: 0.3125rem; border: solid var(--ms-text); border-width: 2px 2px 0 0; transform: rotate(45deg); }
-      [data-key=backing] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(var(--ms-accent) 0 33%, #111827 33% 67%, var(--ms-accent) 67%); }
+      [data-key=backing] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(var(--trail-colour) 0 33%, #111827 33% 67%, var(--trail-colour) 67%); box-shadow: 0 0 0 1px #111827; }
       [data-key=marked] .key-swatch { inline-size: 0.875rem; block-size: 0.875rem; margin-inline: 0.1875rem; border: 2.5px solid var(--ms-text); border-radius: 50%; box-shadow: 0 0 0 1px var(--ms-surface-card, Canvas); }
       @media (forced-colors: active) {
         .key-swatch { forced-color-adjust: none; }
