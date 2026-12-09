@@ -60,6 +60,8 @@ export type RobotActivity =
   | "paused"
   | "returning"
   | "recharging"
+  | "heading_to_sink"
+  | "waiting_for_refill"
   | "stopping"
   | "problem"
   | "unknown";

@@ -54,7 +54,12 @@ from .robot_port import RobotPort
 from .run_control import ManagedMotionReplacedError, evidence_is_current
 from .run_machine import CheckpointWrite, LegVerifying, RunEvent
 
-_SUSPENDED = frozenset({"paused", "low_charge"})
+_SUSPENDED = frozenset({"paused", "low_charge", "water_refill"})
+_HOLD_REASONS = {
+    RoomRunOutcome.PAUSED: "paused",
+    RoomRunOutcome.WATER_REFILL: "water_refill",
+    RoomRunOutcome.SUSPENDED: "low_charge",
+}
 
 
 def withheld_room_ids(
@@ -478,8 +483,7 @@ class _LegRun:
                             "completion"
                         )
                     await self.async_hold(
-                        "paused" if outcome is RoomRunOutcome.PAUSED else "low_charge",
-                        self.call.data["completion_timeout"],
+                        _HOLD_REASONS[outcome], self.call.data["completion_timeout"]
                     )
         finally:
             refresh_task.cancel()

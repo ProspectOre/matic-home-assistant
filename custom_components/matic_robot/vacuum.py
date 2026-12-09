@@ -41,6 +41,11 @@ ACTIVITY_MAP = {
     RobotActivity.ERROR: VacuumActivity.ERROR,
     RobotActivity.PAUSED: VacuumActivity.PAUSED,
     RobotActivity.CLEANING: VacuumActivity.CLEANING,
+    # Home Assistant has no state for a refill: the clean is on hold until the
+    # robot has water, and ``water_refill`` says which part of the trip it is.
+    # A robot sent to the sink without a clean waits there idle.
+    RobotActivity.HEADING_TO_SINK: VacuumActivity.PAUSED,
+    RobotActivity.WAITING_FOR_REFILL: VacuumActivity.PAUSED,
     RobotActivity.RETURNING: VacuumActivity.RETURNING,
     RobotActivity.CHARGING: VacuumActivity.DOCKED,
     RobotActivity.DOCKED: VacuumActivity.DOCKED,
@@ -128,7 +133,10 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
     @property
     def activity(self) -> VacuumActivity:
         """Return the verified high-level robot activity."""
-        return ACTIVITY_MAP[self.session.state.value.operational.activity]
+        state = self.session.state.value.operational
+        if state.activity is RobotActivity.WAITING_FOR_REFILL and not state.cleaning:
+            return VacuumActivity.IDLE
+        return ACTIVITY_MAP[state.activity]
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
@@ -138,6 +146,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         return {
             "matic_entry_id": self._config_entry.entry_id,
             "recharge_and_resume": state.recharge_and_resume,
+            "water_refill": state.activity.value if state.refill_trip else None,
             "previous_area": state.previous_area,
             "rooms": (
                 {room.id: room.name for room in floor_plan.rooms}
@@ -154,9 +163,17 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
     async def async_start(self, **kwargs: object) -> None:
         """Resume a paused task or start a full-floor clean."""
         self._config_entry.runtime_data.photo_tours.stop()
-        if self.session.state.value.operational.paused:
+        operational = self.session.state.value.operational
+        if operational.paused:
             await self._commands.async_send_user_command(UserCommand.RESUME)
             return
+        if operational.refill_trip:
+            # The robot carries on by itself once refilled. Start would
+            # replace the clean it is holding with a whole-floor one.
+            raise validation_error(
+                "The robot is getting a water refill and carries on afterwards",
+                "water_refill_in_progress",
+            )
         await self._commands.async_clean_rooms(list(self._commands.floor_plan().rooms))
 
     async def async_pause(self, **kwargs: object) -> None:

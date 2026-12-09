@@ -255,6 +255,7 @@ class SimulatedRobot:
         self.phase = Phase.DOCKED
         self.battery = battery
         self.errors: tuple[int, ...] = ()
+        self.state_codes: tuple[int, ...] = ()  # a recorded set over the phase's
         self.current_area: str | None = None
         self.faults = Faults(self._bump)
         self.credentials: set[str] = set()
@@ -561,7 +562,7 @@ class SimulatedRobot:
 
     def kabuki_state(self) -> bytes:
         wire = KabukiOutputWire(
-            states=_PHASE_STATES[self.phase],
+            states=self.state_codes or _PHASE_STATES[self.phase],
             errors=self.errors,
             name=self.name,
             battery_fraction=self.battery,

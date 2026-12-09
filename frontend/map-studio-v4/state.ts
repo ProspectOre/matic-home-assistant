@@ -1183,11 +1183,16 @@ export const disabledAction = (
 
 export const noButton = (id: string): NoButtonAction => ({ id, enabled: false });
 
+/** The robot left its clean to get water and carries on once refilled. */
+export const isRefilling = (state: Pick<WorkspaceState, "activity">): boolean =>
+  state.activity === "heading_to_sink" || state.activity === "waiting_for_refill";
+
 export const hasStoppableWork = (state: WorkspaceState): boolean =>
   state.command === "starting"
   || state.smartStop !== null
   || state.activity === "cleaning" || state.activity === "paused"
   || state.activity === "returning" || state.activity === "recharging"
+  || isRefilling(state)
   || (state.resources.entry?.entryId === state.selection.entryId
     && (state.resources.entry?.runnerLocked === true
       || state.resources.entry?.planRunning === true

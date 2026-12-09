@@ -2132,6 +2132,7 @@ async def test_vacuum_attributes_and_segments_survive_a_missing_floor_plan() -> 
     assert entity.extra_state_attributes == {
         "matic_entry_id": "entry",
         "recharge_and_resume": False,
+        "water_refill": None,
         "previous_area": None,
         "rooms": {"room-1": "Kitchen", "room-2": "Study"},
     }
@@ -2148,6 +2149,7 @@ async def test_vacuum_attributes_and_segments_survive_a_missing_floor_plan() -> 
     assert bare.extra_state_attributes == {
         "matic_entry_id": "entry",
         "recharge_and_resume": False,
+        "water_refill": None,
         "previous_area": None,
         "rooms": {},
     }

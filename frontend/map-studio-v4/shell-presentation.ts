@@ -153,6 +153,14 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
         : [rooms, room ? t("v4_cleaning_room", "In {room}", { room }) : ""].filter(Boolean).join(" · ") || (progress ? "" : battery),
     };
   }
+  if (state.activity === "heading_to_sink") return {
+    title: t("v4_heading_to_sink", "Heading to the sink"),
+    detail: t("v4_heading_to_sink_detail", "Out of water. Cleaning carries on after a refill."),
+  };
+  if (state.activity === "waiting_for_refill") return {
+    title: t("v4_waiting_for_refill", "Waiting for a water refill"),
+    detail: t("v4_waiting_for_refill_detail", "Refill the water tank and close the lid. Cleaning carries on after that."),
+  };
   if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready") };
   if (state.activity === "paused" && !pausedRunEnded(state)) return {
     title: room ? t("v4_paused_in_room", "Paused in {room}", { room }) : t("v4_paused", "Paused"),

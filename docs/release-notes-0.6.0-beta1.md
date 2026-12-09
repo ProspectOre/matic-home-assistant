@@ -112,6 +112,12 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Robot schedules.** `calendar.matic_native_schedules` shows each enabled
   weekly schedule from the Matic app, with its rooms and cleaning mode.
   Schedule details stay out of Recorder.
+- **Water refill.** When the robot runs out of water while mopping, it drives to
+  the sink and waits there to be refilled. The vacuum shows paused with a
+  `water_refill` attribute of `heading_to_sink` or `waiting_for_refill`, a plan
+  holds the room and its clock, and Matic Map says **Heading to the sink** and
+  **Waiting for a water refill**. The robot carries on by itself once refilled;
+  Start is refused meanwhile, because it would replace the clean.
 - **Robot alert.** Names a full or missing bag. Either one raises a Repair with
   the fix, which clears when the robot stops reporting it.
 - **Maintenance suggested.** On while the robot's newest monthly recap suggests

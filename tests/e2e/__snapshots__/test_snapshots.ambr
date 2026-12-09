@@ -1236,6 +1236,7 @@
         'recharge_and_resume': False,
         'rooms': dict({
         }),
+        'water_refill': None,
       }),
       'device_class': None,
       'disabled_by': None,
