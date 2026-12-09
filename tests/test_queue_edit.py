@@ -25,8 +25,10 @@ from custom_components.matic_robot.queue_edit import (
 )
 from custom_components.matic_robot.run_history import run_areas, run_rooms
 from custom_components.matic_robot.run_machine import (
+    AreaFinished,
     HandoffEntered,
     Restarted,
+    RoomSettled,
     Run,
     RunPhase,
     RunProgress,
@@ -197,6 +199,33 @@ async def test_a_skip_whose_save_fails_changes_nothing(hass, target) -> None:
     stored = manager.repository.run_record(SERIAL, "run-1")
     assert stored is not None and stored.checkpoint is not None
     assert _names(stored.checkpoint.legs()) == _names(legs)
+
+
+async def test_a_failed_skip_keeps_what_the_run_did_while_it_saved(hass) -> None:
+    """Only the change goes back; the run's own events during the save stay."""
+    manager, run, editor = await _running_plan(hass)
+    legs, progress = list(run.legs), run.progress
+
+    async def failing_save(*args: Any, **kwargs: Any) -> Any:
+        progress.apply(RoomSettled("room-1"))
+        progress.apply(AreaFinished(0, last_leg=False))
+        raise HomeAssistantError("synthetic storage failure")
+
+    with (
+        patch.object(
+            manager.repository, "async_mutate_and_save", side_effect=failing_save
+        ),
+        pytest.raises(HomeAssistantError),
+    ):
+        await editor.async_edit(
+            QueueAction.SKIP, QueueTarget("room", "room-2", "Study")
+        )
+
+    assert run.legs == legs
+    assert progress.run.settled_room_ids == {"room-1"}
+    assert progress.run.finished_area_legs == {0}
+    assert progress.checkpoint.settled_room_ids == {"room-1"}
+    assert progress.checkpoint.finished_area_legs == {0}
 
 
 @pytest.mark.parametrize("fails", [False, True])
