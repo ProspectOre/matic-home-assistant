@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
@@ -30,6 +30,8 @@ MINIMUM_ENTRY_MINOR_VERSION = 3
 UPGRADE_ISSUE_ID = "upgrade_through_0_5_4"
 
 # Entities removed as duplicates; each release's notes name the replacements.
+# 0.6 provides none of them, so an entry found at any start is deleted: a 0.5
+# release started after 0.6 registers them again.
 REMOVED_IN_0_6 = (
     ("binary_sensor", "paused"),
     ("binary_sensor", "returning"),
@@ -49,7 +51,7 @@ REMOVED_IN_0_6 = (
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Migrate one config entry from what 0.5.4 stored, exactly once."""
+    """Accept the config entry 0.5.4 stored and refuse an older one."""
     if entry.version > 1:
         return False
     if entry.minor_version < MINIMUM_ENTRY_MINOR_VERSION:
@@ -57,7 +59,6 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return False
     # 0.5 saves minor version 3. No release saved 4.
     if entry.minor_version < 5:
-        _async_remove_retired_entities(hass, entry, REMOVED_IN_0_6)
         hass.config_entries.async_update_entry(entry, minor_version=5)
     return True
 
@@ -75,15 +76,12 @@ def async_create_upgrade_issue(hass: HomeAssistant) -> None:
     )
 
 
-def _async_remove_retired_entities(
-    hass: HomeAssistant, entry: ConfigEntry, keys: tuple[tuple[str, str], ...]
-) -> None:
-    """Delete the registry entries of entities a release no longer provides."""
-    serial_number = entry.data.get(CONF_SERIAL_NUMBER)
-    if serial_number is None:
-        return
+@callback
+def async_remove_retired_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete the registry entries of entities 0.6 no longer provides."""
+    serial_number = entry.data[CONF_SERIAL_NUMBER]
     registry = er.async_get(hass)
-    for domain, key in keys:
+    for domain, key in REMOVED_IN_0_6:
         if entity_id := registry.async_get_entity_id(
             domain, DOMAIN, f"{serial_number}_{key}"
         ):

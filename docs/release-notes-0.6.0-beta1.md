@@ -176,8 +176,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 ## Removed in 0.6
 
 Matic 0.6 removes 14 entities, 6 actions and 4 vacuum attributes that repeated
-something else. On its first start, 0.6 deletes the 14 entities from Home
-Assistant, enabled or not, and a call to a removed action fails. Matic 0.5.4
+something else. Each time it starts, 0.6 deletes any of the 14 entities it
+finds in Home Assistant, enabled or not, so going back to 0.5 and updating
+again leaves none behind. A call to a removed action fails. Matic 0.5.4
 and 0.5.5 show a Repair for a removed action when it runs and for a removed
 entity something still uses. Update the automations, scripts, dashboards and
 templates that use one.

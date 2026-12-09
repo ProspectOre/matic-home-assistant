@@ -74,7 +74,11 @@ def robot_session() -> Iterator[SimpleNamespace]:
         session.async_stop = client.async_shutdown
         return session
 
-    with patch("custom_components.matic_robot.RobotSession", build):
+    # The fake hass has no entity registry; tests/e2e covers the removal.
+    with (
+        patch("custom_components.matic_robot.RobotSession", build),
+        patch("custom_components.matic_robot.async_remove_retired_entities"),
+    ):
         yield session
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from homeassistant.helpers import entity_registry as er
@@ -15,6 +15,7 @@ from custom_components.matic_robot.migrations import (
     MINIMUM_UPGRADE_VERSION,
     UPGRADE_ISSUE_ID,
     async_migrate_entry,
+    async_remove_retired_entities,
 )
 
 
@@ -35,9 +36,7 @@ async def test_future_major_versions_refuse_to_downgrade() -> None:
 
 async def test_current_minor_version_is_left_untouched() -> None:
     hass = MagicMock()
-    with patch("custom_components.matic_robot.migrations.er.async_get") as registry_get:
-        assert await async_migrate_entry(hass, _entry(minor_version=5)) is True  # type: ignore[arg-type]
-    registry_get.assert_not_called()
+    assert await async_migrate_entry(hass, _entry(minor_version=5)) is True  # type: ignore[arg-type]
     hass.config_entries.async_update_entry.assert_not_called()
 
 
@@ -70,10 +69,19 @@ async def test_pre_0_5_entries_are_refused_untouched_with_a_repair(
     assert issue.translation_placeholders == {"version": MINIMUM_UPGRADE_VERSION}
 
 
-async def test_upgrade_to_0_6_leaves_no_removed_entity_behind(hass) -> None:
-    """0.6 deletes 14 duplicate entities, enabled or not, and keeps the rest."""
+async def test_0_5_entry_is_saved_as_0_6(hass) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN, data={"serial_number": "serial"}, version=1, minor_version=3
+    )
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry) is True
+    assert entry.minor_version == 5
+
+
+async def test_no_removed_entity_is_left_behind(hass) -> None:
+    """0.6 deletes 14 duplicate entities, enabled or not, and keeps the rest."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={"serial_number": "serial"}, version=1, minor_version=5
     )
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
@@ -115,23 +123,8 @@ async def test_upgrade_to_0_6_leaves_no_removed_entity_behind(hass) -> None:
             ),
         )
 
-    assert await async_migrate_entry(hass, entry) is True
-    assert entry.minor_version == 5
+    async_remove_retired_entities(hass, entry)
     assert [
         (item.domain, item.unique_id.removeprefix("serial_"))
         for item in er.async_entries_for_config_entry(registry, entry.entry_id)
     ] == kept
-
-    # A later start never deletes again, even an entity with a removed key.
-    registry.async_get_or_create(
-        "sensor", DOMAIN, "serial_activity", config_entry=entry
-    )
-    assert await async_migrate_entry(hass, entry) is True
-    assert registry.async_get_entity_id("sensor", DOMAIN, "serial_activity")
-
-
-async def test_retired_entity_cleanup_needs_a_serial(hass) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, data={}, version=1, minor_version=3)
-    entry.add_to_hass(hass)
-    assert await async_migrate_entry(hass, entry) is True
-    assert entry.minor_version == 5
