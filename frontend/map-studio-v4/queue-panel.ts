@@ -146,8 +146,8 @@ export const queueControls = ({
         : html`<p class="loading" role="status">${t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`;
     return html`<section class="queue" aria-labelledby="queue-heading"><h3 class="ms-section-heading" id="queue-heading">${heading}</h3>${content}</section>`;
   }
-  if (rooms.length === 0) return nothing;
   const areas = queueAreas(queue);
+  if (rooms.length === 0 && areas.length === 0) return nothing;
   const options: QueueChoice[] = [
     ...rooms.map((room) => ({ kind: "room" as const, id: room.roomId, name: room.name, cleaningMode: null, coverageSetting: null })),
     ...areas,

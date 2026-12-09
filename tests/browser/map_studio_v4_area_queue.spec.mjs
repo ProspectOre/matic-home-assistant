@@ -83,6 +83,29 @@ test.describe("a plan run's areas in Change this clean", () => {
     await expect(queue.getByRole("button")).toHaveCount(0);
   });
 
+  test("offers a plan's areas on a floor with no named rooms", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
+    const withoutRooms = (element, keepAreas) => {
+      const state = element.getWorkspaceSnapshot();
+      const { plans, queue } = state.resources;
+      const { target, ...lastRun } = state.lastRun;
+      element.replaceWorkspaceState({ ...state, lastRun,
+        resources: { ...state.resources,
+          plans: { ...plans, value: { ...plans.value, rooms: [] } },
+          queue: { ...queue, value: { ...queue.value, areas: keepAreas ? queue.value.areas : [],
+            steps: queue.value.steps.filter((step) => keepAreas && step.kind === "area") } } } });
+    };
+    await gallery.evaluate(withoutRooms, true);
+    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    await expect(queue.getByRole("listitem")).toHaveText([/Entryway/u, /Hall rug/u]);
+    await expect(queue.getByRole("combobox", { name: "Room or area" }).locator("option:checked")).toHaveText("Entryway");
+    await expect(queue.getByRole("group", { name: "Change Entryway" }).getByRole("button"))
+      .toHaveText(["Skip", "Clean again"]);
+    // With no room and no area, there is nothing to change.
+    await gallery.evaluate(withoutRooms, false);
+    await expect(queue).toHaveCount(0);
+  });
+
   test("labels the robot's queue followed by the plan's later parts", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-live-queue" });
     await gallery.evaluate((element) => {

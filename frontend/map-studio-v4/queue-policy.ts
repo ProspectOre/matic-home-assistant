@@ -31,3 +31,10 @@ export const queueTargetName = (
   return queue.areas.find((area) => area.id === id)?.name
     ?? queue.steps.find((step) => step.kind === "area" && step.id === id)?.name;
 };
+
+/** Whether the selected robot's confirmed queue names a custom area. */
+export const queueHasAreas = (state: WorkspaceState): boolean => {
+  const queue = state.resources.queue.value;
+  return queue?.entryId === state.selection.entryId
+    && (queue.areas.length > 0 || queue.steps.some((step) => step.kind === "area"));
+};

@@ -72,6 +72,7 @@ import {
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
 import type { DialogViewHost } from "./dialog-view";
+import { queueHasAreas } from "./queue-policy";
 import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 
@@ -1095,7 +1096,7 @@ export class MaticMapShellV4 extends LitElement {
     const plansReady = state.resources.plans.status === "ready";
     const activeArea = state.smartStop?.kind === "area" || state.lastRun?.target?.kind === "area";
     if (state.activity !== "cleaning") this.#queuePanel = null;
-    if (state.activity !== "cleaning" || (!activeArea && (state.smartStop || (plansReady && rooms.length === 0)))) {
+    if (state.activity !== "cleaning" || (!activeArea && (state.smartStop || (plansReady && rooms.length === 0 && !queueHasAreas(state))))) {
       return nothing;
     }
     if (!state.optionalUiReady) {
