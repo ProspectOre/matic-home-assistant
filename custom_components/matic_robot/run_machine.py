@@ -145,6 +145,18 @@ class QueueEdited:
 
 
 @dataclass(frozen=True, slots=True)
+class QueueEditFailed:
+    """The save of a queue change failed, so the change is taken back.
+
+    The queue returns to ``queue`` and ``skipped_room_id`` is no longer
+    settled. Anything else the run did while the save ran stays.
+    """
+
+    queue: RunQueue
+    skipped_room_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class AreaFinished:
     """A custom area's own mission ended; the last leg saves at once."""
 
@@ -192,6 +204,7 @@ type RunEvent = (
     | RoomVerified
     | RoomSettled
     | QueueEdited
+    | QueueEditFailed
     | AreaFinished
     | LegVerifying
     | LegVerified
@@ -292,6 +305,19 @@ def transition(run: Run, event: RunEvent) -> tuple[Run, CheckpointWrite]:
                         else {}
                     ),
                 },
+                save=False,
+            )
+        case QueueEditFailed(queue, skipped_room_id):
+            restored = replace(
+                run, settled_room_ids=run.settled_room_ids - {skipped_room_id}
+            )
+            still_settled = sorted(restored.settled_room_ids)
+            return restored, CheckpointWrite(
+                {
+                    **queue.stored(),
+                    **({"settled_room_ids": still_settled} if still_settled else {}),
+                },
+                drop=() if still_settled else ("settled_room_ids",),
                 save=False,
             )
         case AreaFinished(leg_index, last_leg):
