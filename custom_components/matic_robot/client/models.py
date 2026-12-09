@@ -265,6 +265,8 @@ class MapZone:
     class_value: int
     outline: tuple[tuple[float, float], ...]
     holes: tuple[tuple[tuple[float, float], ...], ...] = ()
+    # The entry's field numbers and wire types, for diagnostics; no geometry.
+    field_paths: tuple[str, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True, slots=True)

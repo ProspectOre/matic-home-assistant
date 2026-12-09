@@ -65,6 +65,37 @@ def test_decode_zone_reads_class_from_the_key_and_keeps_holes() -> None:
     assert decode_zone(HermesCollectionEntry(_key(41, 3), _value())).kind == "unknown"
 
 
+def test_decode_zone_names_its_fields_without_reading_the_border() -> None:
+    """Diagnostics get field numbers, wire types and small enum values only."""
+    value = (
+        _value()
+        # An enum-sized number keeps its value; a larger one does not.
+        + _vfield(3, 2)
+        + _vfield(4, 70000)
+        # Bytes that are not a message keep only their own path.
+        + _bfield(5, b"\xff")
+        # Nesting is followed two levels down and no further.
+        + _bfield(6, _bfield(1, _bfield(1, _vfield(1, 1))))
+    )
+    zone = decode_zone(HermesCollectionEntry(_key(42, 1), value))
+    assert zone.field_paths == (
+        "key/1:2",
+        "key/1:2/2:5",
+        "key/2:0=1",
+        "value/1:2",
+        "value/2:2",
+        "value/2:2/4:2",
+        "value/3:0=2",
+        "value/4:0",
+        "value/5:2",
+        "value/6:2",
+        "value/6:2/1:2",
+        "value/6:2/1:2/1:2",
+    )
+    # The paths are a diagnostics aid, not part of what makes two zones equal.
+    assert zone == MapZone(42, "no_go", 1, SQUARE)
+
+
 @pytest.mark.parametrize(
     "entry",
     [
