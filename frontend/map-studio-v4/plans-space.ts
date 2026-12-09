@@ -171,7 +171,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
           // As the area's screen reads it: changed, or unusable.
           const check = area.canRebind || area.status === "review";
           const redraw = !check && area.status !== "current";
-          const zoneNotes = zoneOverlapNotes(value?.zones ?? [], (zone) => zone.areaIds.includes(area.id), this.t);
+          const zoneNotes = zoneOverlapNotes(value?.zones ?? [], (zone) => zone.areaIds.includes(area.id), (key, fallback) => this.t(key, fallback));
           return html`<li><button
             class="ms-row"
             type="button"

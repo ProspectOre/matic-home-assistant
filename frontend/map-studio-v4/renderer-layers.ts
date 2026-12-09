@@ -7,6 +7,7 @@ import type { CanvasPalette } from "./theme-probe";
 import { rgba } from "./theme-probe";
 import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
+import { visibleZones } from "./renderer-overlays";
 
 export { OverlayGeometry } from "./overlay-geometry";
 export { mapLegends } from "./map-layers";
@@ -169,10 +170,57 @@ export function drawMapMarkers(
   camera: RendererCamera, inspected: MapPoint | null, lastSeenLabel: string,
 ): void {
   const project: ProjectMeters = (x, y, height, clip) => camera.projectMeters(x, y, height, clip);
+  drawStairMarks(context, state, project);
   drawViewpoints(context, state, palette, project);
   if (inspected) drawInspectMarker(context, inspected, palette, (x, y) => project(x, y, 0, false));
   if (state.seen) drawLastSeenDuringRun(context, state, palette, project, lastSeenLabel);
 }
+
+/**
+ * A stairs sign at each stair zone, as the Matic app labels stairs: dark
+ * steps on a light disc. Its place is the zone's area centroid.
+ */
+function drawStairMarks(context: CanvasRenderingContext2D, state: WorkspaceState, project: ProjectMeters): void {
+  for (const zone of visibleZones(state) ?? []) {
+    if (zone.kind !== "stairs") continue;
+    const centre = ringCentroid(zone.outline);
+    const mark = centre && project(centre[0], centre[1], 0, true);
+    if (!mark) continue;
+    context.save();
+    context.translate(mark.x, mark.y);
+    context.beginPath();
+    context.arc(0, 0, 11, 0, Math.PI * 2);
+    context.fillStyle = "#ffffff";
+    context.fill();
+    context.lineWidth = 1;
+    context.strokeStyle = "rgb(31 32 34 / .35)";
+    context.stroke();
+    context.beginPath();
+    context.moveTo(-6, 5);
+    for (const [x, y] of [[-2, 5], [-2, 1], [2, 1], [2, -3], [6, -3]] as const) context.lineTo(x, y);
+    context.lineWidth = 1.75;
+    context.lineJoin = "round";
+    context.lineCap = "round";
+    context.strokeStyle = "#1f2022";
+    context.stroke();
+    context.restore();
+  }
+}
+
+/** The area centroid of a closed ring, or null for one with no area. */
+const ringCentroid = (ring: readonly (readonly [number, number])[]): readonly [number, number] | null => {
+  let twiceArea = 0;
+  let x = 0;
+  let y = 0;
+  ring.forEach(([x0, y0], index) => {
+    const [x1, y1] = ring[(index + 1) % ring.length]!;
+    const cross = x0 * y1 - x1 * y0;
+    twiceArea += cross;
+    x += (x0 + x1) * cross;
+    y += (y0 + y1) * cross;
+  });
+  return Math.abs(twiceArea) < 1e-9 ? null : [x / (3 * twiceArea), y / (3 * twiceArea)];
+};
 
 export function drawLastSeenDuringRun(
   context: CanvasRenderingContext2D,

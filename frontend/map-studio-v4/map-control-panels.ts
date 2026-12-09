@@ -101,7 +101,7 @@ const layersGroup = ({ state, t, intent }: MapControlPanelsContext): TemplateRes
     ${state.dataMode === "live" ? layerRow("trail", t("v4_robot_trail", "Robot trail"), state.trail?.id === "live", "trail", () => intent({ type: "show-trail", trail: state.trail?.id === "live" ? null : "live" })) : nothing}
     ${state.resources.entry?.wifiHeatmapUrl ? layerRow("wifi", t("v4_wifi_signal", "Wi-Fi signal"), Boolean(state.wifiSignal), "wifi", () => intent({ type: "toggle-wifi-signal" }), wifiLayerNote(state, t)) : nothing}
     ${state.resources.entry?.floorTypesUrl ? layerRow("floor-types", t("v4_floor_types", "Carpet and vents"), Boolean(state.floorTypes), "carpet", () => intent({ type: "toggle-floor-types" }), floorTypesLayerNote(state, t)) : nothing}
-    ${state.dataMode === "live" && state.selection.floorId === "current" ? layerRow("zones", t("v4_no_go_zones", "No-go zones"), state.zonesVisible, "zones", () => intent({ type: "toggle-zones" }), t("v4_layer_no_go_note", "Shaded outline")) : nothing}
+    ${state.dataMode === "live" && state.selection.floorId === "current" ? layerRow("zones", t("v4_app_zones", "Zones"), state.zonesVisible, "zones", () => intent({ type: "toggle-zones" }), t("v4_layer_zones_note", "No-go, stairs and pass-through, from the Matic app")) : nothing}
     ${layerRow("labels", t("v4_room_names", "Room names"), state.labelsVisible, "labels", () => intent({ type: "toggle-labels" }), t("v4_layer_room_names_note", "Names shown on the map"))}
   </div>`;
 

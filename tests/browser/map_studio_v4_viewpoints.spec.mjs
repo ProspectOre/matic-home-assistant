@@ -103,7 +103,7 @@ test("Save explains what is missing and what the robot refused, and keeps the pl
   await page.evaluate(() => { window.__viewpointReply = { status: 400, body: { error: "viewpoint_in_no_go_zone" } }; });
   await view.getByRole("textbox", { name: "Name" }).fill("Desk");
   await view.getByRole("button", { name: "Save viewpoint" }).click();
-  await expect(view.getByRole("alert")).toHaveText("That spot is in or next to a no-go zone. Move it at least 25 cm away.");
+  await expect(view.getByRole("alert")).toHaveText("That spot is in or next to a no-go zone or stairs. Move it at least 25 cm away.");
   expect((await marks(panel)).draft.spot).not.toBeNull();
 
   // Move clears the spot, so the next tap places it again.

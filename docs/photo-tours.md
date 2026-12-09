@@ -20,8 +20,8 @@ shows that the integration and the simulator agree, nothing more.
 saves where the robot stands and the way it faces, so drive it there in the
 Matic app first. With `x`, `y` (metres on the map) and `heading` (degrees
 counter-clockwise from the map's x axis) it saves that spot instead. A
-viewpoint has to be inside a room, at least 25 cm from a no-go zone, and not in
-a no-photo room. `matic_robot.delete_photo_viewpoint` removes one by name or ID.
+viewpoint has to be inside a room, at least 25 cm from a no-go zone or stairs,
+and not in a no-photo room. `matic_robot.delete_photo_viewpoint` removes one by name or ID.
 Both are for administrators only. Viewpoints are kept in Home Assistant's
 private storage and erased when the robot is removed.
 

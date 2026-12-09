@@ -25,7 +25,7 @@ instead of answering.
 
 The read tools report robot status, a plan's next run, whether its saved areas
 are ready on the current map, robot-reported history, recent events, command
-activity, recent runs, the robot's own schedules and its no-go zones
+activity, recent runs, the robot's own schedules and its zones
 (`MaticGetOperations`, `MaticGetPlan`, `MaticGetPlanReadiness`,
 `MaticGetNativeHistory`, `MaticGetRecentEvents`, `MaticGetActivity`,
 `MaticGetRunHistory`, `MaticGetSchedules`, `MaticGetZones`,
