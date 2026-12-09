@@ -7,10 +7,12 @@ this checkout's simulator harness copied in. Phases share real store files:
 1. seed (older): save a plan with a room schedule, finish one run and leave a
    second one cleaning when Home Assistant stops. The stores are copied as
    the pre-upgrade backup.
-2. upgrade (this checkout): settle the interrupted run and run the plan.
-3. downgrade (older): start on the newer stores, list the converted area as
+2. migrate (this checkout): start on another copy against a robot with no
+   map, so only the migration can write the map cache.
+3. upgrade (this checkout): settle the interrupted run and run the plan.
+4. downgrade (older): start on the newer stores, list the converted area as
    invalid, and leave the version-2 history file unread and unchanged.
-4. restore (older): run the plan on the pre-upgrade version-1 backup.
+5. restore (older): run the plan on the pre-upgrade version-1 backup.
 
 Afterwards the saved plan and room/area history must survive. The SLAM history
 store must migrate with automatic, kept, and trash records, reject the old
@@ -26,12 +28,16 @@ runs the plan on those same files. See docs/upgrade-drill.md.
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -192,7 +198,94 @@ def plan_state(config: Path) -> dict[str, Any]:
             for area_id in robot.get("areas", {})
         },
         "slam_history": history,
+        "map_cache": map_cache(config),
     }
+
+
+LAYERS = (("tiles", 0), ("structure_tiles", 1))
+PAGE_LOG_HEADER = b"MATICPG\x01"
+PAGE_RECORD = struct.Struct("<HBHI")
+PAGE_MAGIC = 0x4750
+
+
+def map_cache(config: Path) -> dict[str, dict[str, str]]:
+    """Return the live map's pages in each format the phase left on disk.
+
+    0.5 keeps one JSON file of base64 pages; 0.6 keeps a JSON index naming
+    records in a binary log beside it. Each page maps ``layer:key`` to the
+    SHA-256 of its bytes, so phases compare page by page. A log record that
+    is missing or fails its checks maps to ``unreadable``.
+    """
+    storage = config / ".storage"
+    cache: dict[str, dict[str, str]] = {}
+    legacy = storage / f"matic_robot.slam_map.{ENTRY_ID}"
+    if legacy.exists():
+        data = json.loads(legacy.read_text())["data"]
+        cache["v1"] = {
+            f"{layer}:{base64.b64decode(item['key']).hex()}": hashlib.sha256(
+                base64.b64decode(item["value"])
+            ).hexdigest()
+            for name, layer in LAYERS
+            for item in data.get(name, ())
+        }
+    index = storage / f"matic_robot.slam_pages.{ENTRY_ID}"
+    if index.exists():
+        data = json.loads(index.read_text())["data"]
+        log = storage / f"matic_robot.slam_pages.{ENTRY_ID}.{data['generation']}.bin"
+        raw = log.read_bytes()[: data["length"]] if log.exists() else b""
+        pages: dict[str, str] = {}
+        for name, layer in LAYERS:
+            for number, (offset, length) in enumerate(data.get(name, ())):
+                page = page_record(raw, offset, length, layer)
+                if page is None:
+                    pages[f"{layer}:unreadable-{number}"] = "unreadable"
+                else:
+                    key, value = page
+                    pages[f"{layer}:{key.hex()}"] = hashlib.sha256(value).hexdigest()
+        cache["pages"] = pages
+    return cache
+
+
+def page_record(
+    log: bytes, offset: int, length: int, layer: int
+) -> tuple[bytes, bytes] | None:
+    """Read one page log record, or None when it fails its checks."""
+    if not log.startswith(PAGE_LOG_HEADER) or offset + length > len(log):
+        return None
+    record = log[offset : offset + length]
+    if length < PAGE_RECORD.size + 4:
+        return None
+    magic, stored_layer, key_length, value_length = PAGE_RECORD.unpack_from(record)
+    if (
+        magic != PAGE_MAGIC
+        or stored_layer != layer
+        or PAGE_RECORD.size + key_length + value_length + 4 != length
+        or zlib.crc32(record[:-4]) != int.from_bytes(record[-4:], "little")
+    ):
+        return None
+    start = PAGE_RECORD.size
+    return record[start : start + key_length], record[start + key_length : -4]
+
+
+def require_map_cache(states: dict[str, dict[str, Any]]) -> None:
+    """Check the migration moved every 0.5 page intact and the backup kept them.
+
+    The migrate phase starts this checkout on a copy of the seeded stores
+    against a robot with no map, so its pages can only come from the
+    migration. The upgrade, against the mapped robot, must keep them.
+    """
+    seed = states["seed"]["map_cache"]
+    if set(seed) != {"v1"} or not seed["v1"]:
+        raise DrillFailed(f"seed left no 0.5 map cache: {sorted(seed)}")
+    for phase in ("migrate", "upgrade"):
+        cache = states[phase]["map_cache"]
+        if set(cache) != {"pages"}:
+            raise DrillFailed(f"{phase} did not move the map cache: {sorted(cache)}")
+        if cache["pages"] != seed["v1"]:
+            changed = sorted(set(seed["v1"].items()) ^ set(cache["pages"].items()))
+            raise DrillFailed(f"{phase} changed the map's pages: {changed[:5]}")
+    if states["restore"]["map_cache"] != seed:
+        raise DrillFailed("the restored backup lost the 0.5 map cache")
 
 
 def seed_legacy_smart_stop(config: Path) -> None:
@@ -517,6 +610,10 @@ def drill(tag: str, work: Path) -> dict[str, dict[str, Any]]:
         seed_legacy_smart_stop(live)
         states["seed"] = plan_state(live)
         shutil.copytree(live, backup)
+        migrated = work / "migrated"
+        shutil.copytree(live, migrated)
+        run_phase(ROOT, "migrate", migrated)
+        states["migrate"] = plan_state(migrated)
         run_phase(ROOT, "upgrade", live)
         states["upgrade"] = plan_state(live)
         history = history_path(live).read_bytes()
@@ -532,6 +629,7 @@ def drill(tag: str, work: Path) -> dict[str, dict[str, Any]]:
             check=False,
         )
     require_area_evidence(states)
+    require_map_cache(states)
     compare(states)
     require_smart_stop_evidence(states)
     compare_floor_catalogs(states)
@@ -555,10 +653,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         slam_history = state["slam_history"]
         retentions = sorted(item["retention"] for item in slam_history["records"])
+        map_pages = {name: len(pages) for name, pages in state["map_cache"].items()}
         print(
             f"{phase:10} last run {state['last_run']:10} room runs {runs} "
             f"area runs {areas} plan history {state['run_history']} "
-            f"SLAM v{slam_history['version']} {retentions}"
+            f"SLAM v{slam_history['version']} {retentions} "
+            f"map pages {map_pages}"
         )
     if "upgrade" not in states:
         print(
@@ -569,7 +669,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     print(
         "passed: plan/area history survived; SLAM history migrated v1→v2, the "
-        "old reader left its bytes unchanged, and the restored v1 backup was usable"
+        "old reader left its bytes unchanged, and the restored v1 backup was "
+        "usable; every map page moved to its page log intact and the backup "
+        "kept 0.5's"
     )
     return 0
 

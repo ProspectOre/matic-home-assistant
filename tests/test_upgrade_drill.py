@@ -191,6 +191,7 @@ def test_plan_state_reads_the_drill_robot(tmp_path: Path) -> None:
                 }
             ],
         },
+        "map_cache": {},
     }
 
 
