@@ -498,13 +498,16 @@ def plan_legs(
     *,
     single_room_missions: bool = False,
     room_leg_breaks: Collection[str] = (),
+    dropped_room_ids: Collection[str] = (),
 ) -> list[PlanLeg]:
     """Split a run into its native missions, in entry order.
 
     Without area entries this is ``leg_groups``. Each area is a leg of its
     own, and the rooms between two areas group as ``leg_groups`` would. The
-    room entries must name ``rooms`` in the same order.
+    room entries must name ``rooms`` in the same order, leaving out the rooms
+    a queue change dropped from the run (``dropped_room_ids``).
     """
+    rooms = [room for room in rooms if room.room_id not in dropped_room_ids]
     if entries is None:
         return list(
             leg_groups(

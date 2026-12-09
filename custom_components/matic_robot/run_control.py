@@ -16,7 +16,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import timedelta
 from time import monotonic
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -24,16 +24,14 @@ from homeassistant.util import dt as dt_util
 
 from . import native_history, plan_storage, plan_timing
 from .const import DOMAIN
-from .plan_model import (
-    PlanStopDecision,
-    managed_stop_policy,
-)
+from .plan_model import PlanStopDecision, managed_stop_policy
 from .plan_records import ActivePlan
-from .plan_repository import (
-    PlanRepository,
-)
+from .plan_repository import PlanRepository
 from .plan_schema import SmartStopPhase
 from .run_stop_policy import ManagedStopPolicy
+
+if TYPE_CHECKING:
+    from .queue_edit import RunQueueEditor
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -90,6 +88,8 @@ class RobotActor:
     stop_fence: _StopFence | None = None
     # Unload cleanups that go on after their caller stopped waiting.
     teardowns: set[asyncio.Future[None]] = field(default_factory=set)
+    # Edits the running plan's legs that have not started, while it runs them.
+    queue_editor: RunQueueEditor | None = None
 
 
 class RunControl:
@@ -471,6 +471,13 @@ class RunControl:
         if task is None:
             raise RuntimeError("managed plan has no current task")
         self.actor(serial_number).run_task = task
+
+    @callback
+    def set_queue_editor(
+        self, serial_number: str, editor: RunQueueEditor | None
+    ) -> None:
+        """Publish or withdraw the running plan's queue editor."""
+        self.actor(serial_number).queue_editor = editor
 
     @callback
     def unregister_run_task(self, serial_number: str) -> None:

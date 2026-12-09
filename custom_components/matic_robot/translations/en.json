@@ -1813,6 +1813,7 @@
               "room_reconciled": "Room result confirmed after the clean",
               "area_started": "Plan area started",
               "area_finished": "Plan area finished",
+              "area_skipped": "Plan area skipped",
               "area_failed": "Plan area failed",
               "plan_finished": "Plan finished",
               "plan_docked": "Plan docked",
@@ -2042,6 +2043,18 @@
     },
     "queue_already_next": {
       "message": "{room} is already being cleaned or is next."
+    },
+    "queue_room_already_queued": {
+      "message": "{room} is already waiting in this clean."
+    },
+    "queue_area_not_queued": {
+      "message": "{room} isn't waiting in this clean."
+    },
+    "queue_area_already_queued": {
+      "message": "{room} is already waiting in this clean."
+    },
+    "queue_area_running": {
+      "message": "{room} is being cleaned now. Stop the clean to end it."
     },
     "queue_room_settings_unknown": {
       "message": "{room} isn't in this clean's plan anymore, so choose its cleaning mode and coverage to clean it again."
@@ -2466,31 +2479,31 @@
     },
     "skip_room": {
       "name": "Skip room",
-      "description": "Skips a room in the clean that is running. A skipped room in a plan run gets no completion credit and stays due in the plan's rotation.",
+      "description": "Skips a room, or a custom area waiting in a plan run, in the clean that is running. A skipped room or area in a plan run gets no completion credit and stays due in the plan's rotation.",
       "fields": {
         "room": {
           "name": "Room",
-          "description": "Room name or room ID. A name shared by two rooms is refused; use the room ID instead."
+          "description": "Room or custom area, by name or ID. A name shared by two of them is refused; use the ID instead."
         }
       }
     },
     "clean_room_next": {
       "name": "Clean room next",
-      "description": "Moves a waiting room to right after the room being cleaned.",
+      "description": "Moves a waiting room to right after the room being cleaned. In a plan run, a custom area or a room in a later part moves to the start of the parts still waiting.",
       "fields": {
         "room": {
           "name": "Room",
-          "description": "Room name or room ID. A name shared by two rooms is refused; use the room ID instead."
+          "description": "Room or custom area, by name or ID. A name shared by two of them is refused; use the ID instead."
         }
       }
     },
     "clean_room_again": {
       "name": "Clean room again",
-      "description": "Cleans a room again in the clean that is running. A waiting room gets new passes in its place; a finished room is added at the end.",
+      "description": "Cleans a room again in the clean that is running. A waiting room gets new passes in its place; a finished room is added at the end. In a plan run, a custom area that already ran is added at the end.",
       "fields": {
         "room": {
           "name": "Room",
-          "description": "Room name or room ID. A name shared by two rooms is refused; use the room ID instead."
+          "description": "Room or custom area, by name or ID. A name shared by two of them is refused; use the ID instead."
         },
         "cleaning_mode": {
           "name": "Cleaning mode",
@@ -2832,6 +2845,7 @@
       "room_reconciled": "Room result confirmed after the clean",
       "area_started": "Plan area started",
       "area_finished": "Plan area finished",
+      "area_skipped": "Plan area skipped",
       "area_failed": "Plan area failed",
       "plan_finished": "Plan finished",
       "plan_docked": "Plan docked",

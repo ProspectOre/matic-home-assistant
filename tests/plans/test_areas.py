@@ -542,7 +542,7 @@ async def test_area_history_baseline_failure_never_stops_or_credits(hass) -> Non
             run_id="run",
             checkpoint_dispatch=None,
             provenance="user",
-            settle_history=False,
+            settle_history=lambda: False,
         )
 
     assert sent == []
@@ -749,7 +749,7 @@ async def test_failed_area_stops_only_without_its_runs_own_stop(
             run_id="run",
             checkpoint_dispatch=AsyncMock(),
             provenance="user",
-            settle_history=False,
+            settle_history=lambda: False,
         )
     await hass.async_block_till_done()
 

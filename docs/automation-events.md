@@ -18,6 +18,7 @@ Each event's type is `matic_robot_` plus the name in the second column.
 | Room confirmed late | `room_reconciled` | `entity_id`, `plan_id`, `run_id`, `room_id`, `room`, `reason_code`, `cause` |
 | Plan area started | `area_started` | `entity_id`, `plan_id`, `run_id`, `area_id`, `area`, `cleaning_mode`, `coverage_setting`, `provenance` |
 | Plan area finished | `area_finished` | area fields |
+| Plan area skipped | `area_skipped` | area fields, `reason_code` (`owner_skipped`) |
 | Plan area failed | `area_failed` | area fields, `reason_code` |
 | Plan finished | `plan_finished` | `entity_id`, `plan_id`, `run_id`, `outcome`, `reason_code`, `cause`, `provenance`, `terminal_activity`, times, room counts, sometimes `missing_rooms` |
 | Plan docked | `plan_docked` | `entity_id`, `plan_id`, `run_id`, `outcome`, `reason_code`, `terminal_activity`, `docked_at`, `provenance` |

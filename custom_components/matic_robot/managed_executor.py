@@ -43,6 +43,7 @@ from .plan_model import (
 )
 from .plan_records import LastRun, RecoveryCheckpoint
 from .plans import CleaningPlanManager
+from .queue_edit import queue_editing
 from .robot_port import RobotPort
 from .run_control import ManagedMotionReplacedError
 from .run_history import smart_stop_target_snapshot
@@ -117,6 +118,8 @@ class _PlanRun:
         init=False
     )
     legs: list[PlanLeg] = field(default_factory=list)
+    # Set once the last leg's mission ended, so a queue change adds no leg.
+    legs_closed: bool = False
     # The outcome, reason code and cause the run ends with.
     ending: tuple[str, str, str] = ("failed", "run_not_finished", "unknown")
     shutdown_suspended: bool = False
@@ -245,6 +248,7 @@ class _PlanRun:
             # a recovered one keeps that grouping.
             single_room_missions=recovered and checkpoint.single_room_missions,
             room_leg_breaks=checkpoint.room_leg_breaks,
+            dropped_room_ids=checkpoint.dropped_room_ids,
         )
         if not recovered:
             self.run_started = True
@@ -360,6 +364,11 @@ class _PlanRun:
                 await self.progress.advance(
                     LegVerified(index + 1, handoff_keys, revision)
                 )
+
+    def more_legs(self, index: int) -> bool:
+        """Whether a leg follows ``index``; once none does, none can be added."""
+        self.legs_closed = index + 1 >= len(self.legs)
+        return not self.legs_closed
 
     async def async_read_handoff(
         self,
@@ -517,7 +526,7 @@ class _PlanRun:
                 checkpoint_dispatch=self.save_dispatch,
                 provenance=self.provenance,
                 # Later legs need the area's own record in history.
-                settle_history=index + 1 < len(self.legs),
+                settle_history=partial(self.more_legs, index),
             )
             await self.progress.advance(
                 AreaFinished(index, last_leg=index + 1 == len(self.legs))
@@ -969,7 +978,8 @@ async def async_execute_rooms(
             robot.set_activity_run_id(run_id)
             try:
                 await execution.async_start()
-                await execution.async_run_legs()
+                with queue_editing(execution):
+                    await execution.async_run_legs()
                 await execution.async_end()
             except PlanCancelledError as err:
                 execution.cancelled(err)

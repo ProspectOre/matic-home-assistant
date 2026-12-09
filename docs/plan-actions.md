@@ -75,5 +75,8 @@ See [how a plan runs](cleaning.md#how-a-plan-runs) for room and area ordering.
 Before an area starts, the run checks again that it is unchanged and on the
 current map. An area counts as finished when Home Assistant sees the robot end
 its part; the robot's own report for a drawn area carries no name and isn't
-used. Areas never change room schedules. The `area_started`, `area_finished`
-and `area_failed` [events](automation.md#events-and-observability) report each.
+used. Areas never change room schedules. The `area_started`, `area_finished`,
+`area_skipped` and `area_failed` [events](automation.md#events-and-observability)
+report each. During a run, a waiting area can be skipped or moved and a cleaned
+one added again; the area being cleaned can't be changed
+([changing a running clean](queue-changes.md)).

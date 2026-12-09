@@ -10,15 +10,17 @@ are its stored tally, which only ``count_room`` writes.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from collections.abc import Awaitable, Callable, Collection, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
 from .client import is_sha256_hex
 from .plan_model import AreaLeg, stored_count
+from .plan_queue import RunQueue
 from .plan_records import LastRun, RecoveryCheckpoint
 
 # Reason codes of a run whose every room and area has a result.
@@ -131,6 +133,30 @@ class RoomSettled:
 
 
 @dataclass(frozen=True, slots=True)
+class QueueEdited:
+    """The owner changed legs the run has not started.
+
+    ``skipped_room_id`` names a room the change took out of the run; it
+    settles without credit. The editor saves the change itself.
+    """
+
+    queue: RunQueue
+    skipped_room_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class QueueEditFailed:
+    """The save of a queue change failed, so the change is taken back.
+
+    The queue returns to ``queue`` and ``skipped_room_id`` is no longer
+    settled. Anything else the run did while the save ran stays.
+    """
+
+    queue: RunQueue
+    skipped_room_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class AreaFinished:
     """A custom area's own mission ended; the last leg saves at once."""
 
@@ -177,6 +203,8 @@ type RunEvent = (
     | DispatchRecorded
     | RoomVerified
     | RoomSettled
+    | QueueEdited
+    | QueueEditFailed
     | AreaFinished
     | LegVerifying
     | LegVerified
@@ -262,6 +290,36 @@ def transition(run: Run, event: RunEvent) -> tuple[Run, CheckpointWrite]:
                     "settled_room_ids": sorted(settled.settled_room_ids),
                 }
             )
+        case QueueEdited(queue, skipped_room_id):
+            edited = run
+            if skipped_room_id is not None:
+                edited = replace(
+                    run, settled_room_ids=run.settled_room_ids | {skipped_room_id}
+                )
+            return edited, CheckpointWrite(
+                {
+                    **queue.stored(),
+                    **(
+                        {"settled_room_ids": sorted(edited.settled_room_ids)}
+                        if edited.settled_room_ids
+                        else {}
+                    ),
+                },
+                save=False,
+            )
+        case QueueEditFailed(queue, skipped_room_id):
+            restored = replace(
+                run, settled_room_ids=run.settled_room_ids - {skipped_room_id}
+            )
+            still_settled = sorted(restored.settled_room_ids)
+            return restored, CheckpointWrite(
+                {
+                    **queue.stored(),
+                    **({"settled_room_ids": still_settled} if still_settled else {}),
+                },
+                drop=() if still_settled else ("settled_room_ids",),
+                save=False,
+            )
         case AreaFinished(leg_index, last_leg):
             finished = run.finished_area_legs | {leg_index}
             # No handoff save follows the last leg, so it saves now; a
@@ -295,12 +353,15 @@ def transition(run: Run, event: RunEvent) -> tuple[Run, CheckpointWrite]:
 class RunProgress:
     """A run and its checkpoint, which each event moves together.
 
-    ``save`` stores the checkpoint whenever a write asks for it.
+    ``save`` stores the checkpoint whenever a write asks for it. Saves take
+    ``lock`` and store the checkpoint as it is once they hold it, so a save
+    that waited never stores an older checkpoint over a newer one.
     """
 
     run: Run
     checkpoint: RecoveryCheckpoint
     save: Callable[[Mapping[str, Any]], Awaitable[None]]
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     def apply(self, event: RunEvent) -> CheckpointWrite:
         """Move the run and apply the write to the checkpoint, without saving."""
@@ -312,7 +373,8 @@ class RunProgress:
         """Move the run and save the checkpoint when its write asks."""
         write = self.apply(event)
         if write.save:
-            await self.save(self.checkpoint.stored())
+            async with self.lock:
+                await self.save(self.checkpoint.stored())
         return write
 
 
