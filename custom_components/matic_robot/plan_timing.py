@@ -90,6 +90,44 @@ def active_elapsed_seconds(active: ActivePlan, now: datetime) -> int:
     return max(0, math.floor(elapsed))
 
 
+def carry_room_clock(
+    rooms: dict[str, Any],
+    previous: ActivePlan | None,
+    room_id: str,
+    run_id: str | None,
+) -> dict[str, Any]:
+    """Keep each room's cleaning time while the robot moves between rooms.
+
+    The robot names the room it is in, and it can cross another room's
+    doorway and come back. Leaving a room keeps its time in that room's
+    record for this run; re-entering it in the same run returns that time.
+    """
+    if (
+        previous is not None
+        and run_id is not None
+        and previous.run_id == run_id
+        and previous.room_id not in (None, room_id)
+        and previous.cleaning_started is not None
+        and isinstance(left := rooms.get(previous.room_id), dict)
+    ):
+        left["run_clock"] = {
+            "run_id": run_id,
+            "started": previous.started,
+            "cleaning_started": previous.cleaning_started,
+            "active_elapsed_seconds": active_elapsed_seconds(
+                previous, dt_util.utcnow()
+            ),
+        }
+    # The caller has created this room's record.
+    record = rooms[room_id]
+    clock = record.get("run_clock")
+    if run_id is None or not isinstance(clock, dict) or clock.get("run_id") != run_id:
+        return {}
+    # The room is active again, so its live clock is the only one.
+    del record["run_clock"]
+    return {key: value for key, value in clock.items() if key != "run_id"}
+
+
 def _duration_history(record: Mapping[str, Any]) -> list[int]:
     """Return bounded positive successful samples from compatible settings."""
     raw = record.get("duration_history_seconds")
