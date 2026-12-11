@@ -98,8 +98,8 @@ The card's actions match what the robot is doing:
   its measured signal or a labeled estimate based on nearby readings in the
   same room, when available. The readout shows the number and age of the
   readings; the legend also lists summaries for surveyed rooms. Turn on the
-  robot's **Wi-Fi survey** switch first. The robot then scans every 30 seconds
-  while it's away from the dock. The colors are the signal the robot's own
+  robot's **Wi-Fi survey** switch first. While it's away from the dock, the
+  robot scans again 5 seconds after each scan ends, as the Matic app does. The colors are the signal the robot's own
   radio reports near the floor, not a phone or laptop reading.
   **Clear Wi-Fi survey** starts over, for example after you move your router.
 - **Carpet and vents** outlines the rugs and floor vents the robot has found,

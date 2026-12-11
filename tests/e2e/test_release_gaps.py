@@ -125,7 +125,7 @@ def short_wifi_sample_interval(
 ) -> None:
     """Let the scheduled Wi-Fi collector take one sample in its E2E case."""
     if request.node.name == "test_wifi_survey_records_only_the_signal_cell":
-        monkeypatch.setattr(wifi_survey_module, "SAMPLE_INTERVAL_SECONDS", 0.1)
+        monkeypatch.setattr(wifi_survey_module, "SCAN_REST_SECONDS", 0.1)
 
 
 async def _save_area(plan: PlanRun, area_id: str, name: str) -> list[dict[str, float]]:

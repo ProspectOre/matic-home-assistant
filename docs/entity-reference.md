@@ -49,8 +49,9 @@ are disabled by default; enable them from the device's entity list.
 | Support tunnel permission · Diagnostic upload | `binary_sensor.matic_ssh_tunnel_permission` · `_diagnostic_upload` | off |
 
 Wi-Fi survey is off until you turn it on. While it is on and the robot is
-off the dock, the robot runs one Wi-Fi scan every 30 seconds, the same scan the
-Matic app runs while its Wi-Fi screen is open. Each signal reading is stored
+off the dock, the robot runs a Wi-Fi scan, waits 5 seconds after it ends and
+scans again, the same scan and pace as the Matic app while its Wi-Fi screen is
+open. Each signal reading is stored
 against the robot's map position and shown in Matic Map: open **Map options** and turn on
 **Wi-Fi signal**. New readings require fresh positions and no more than one
 foot (30 cm) of movement during a scan, which takes about seven seconds. The map
