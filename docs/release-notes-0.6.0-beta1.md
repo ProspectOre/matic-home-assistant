@@ -47,7 +47,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   the map, read only, in the app's colours; stairs carry a stairs sign. A room
   or custom area that overlaps one says what the robot skips there.
 - **Wi-Fi signal.** Turn on the robot's **Wi-Fi survey** switch, and the robot
-  scans Wi-Fi every 30 seconds while it's away from the dock. In **Map
+  scans Wi-Fi again 5 seconds after each scan ends while it's away from the dock. In **Map
   options**, turn on **Wi-Fi signal** to see surveyed cells in four bands,
   from Strong to Very weak. Tap a spot for its reading or a labeled nearby
   estimate. **Clear Wi-Fi survey** starts over, for example after you move

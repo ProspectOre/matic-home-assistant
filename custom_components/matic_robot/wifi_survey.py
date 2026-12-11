@@ -43,7 +43,8 @@ _LOGGER = logging.getLogger(__name__)
 STORAGE_VERSION = 3
 SAVE_DELAY_SECONDS = 30
 CELL_SIZE_METERS = 0.3048  # One foot.
-SAMPLE_INTERVAL_SECONDS = 30
+# The Matic app's Wi-Fi screen waits 5 s after each scan before the next.
+SCAN_REST_SECONDS = 5
 # A scan may take several seconds. Reject readings whose location cannot be
 # bounded closely enough to be useful at the finer survey resolution.
 MAX_POSE_DRIFT_METERS = CELL_SIZE_METERS
@@ -241,13 +242,9 @@ class WifiSurveyStore:
         return signals
 
     async def async_collect(self, session: RobotSession) -> None:
-        """Scan at a fixed pace while the survey is on and the robot is out."""
-        loop = asyncio.get_running_loop()
-        deadline = loop.time()
+        """Scan at the Matic app's pace while the survey is on and the robot is out."""
         while not self._closed:
-            # Start scans on a fixed cadence; a slow scan never stacks up a backlog.
-            deadline = max(deadline + SAMPLE_INTERVAL_SECONDS, loop.time())
-            await asyncio.sleep(deadline - loop.time())
+            await asyncio.sleep(SCAN_REST_SECONDS)
             if self._enabled and not self._closed:
                 await self._async_sample(session)
 

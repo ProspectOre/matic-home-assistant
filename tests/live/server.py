@@ -499,7 +499,7 @@ def run(
     started_at: float,
 ) -> int:
     # Keep survey evidence deterministic and the live observation bounded.
-    wifi_survey_module.SAMPLE_INTERVAL_SECONDS = 0.25
+    wifi_survey_module.SCAN_REST_SECONDS = 0.25
     managed_observation.SESSION_HISTORY_TIMEOUT_SECONDS = 15
     robot, simulator = start_robot_thread(
         workspace,
