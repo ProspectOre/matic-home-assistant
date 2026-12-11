@@ -794,6 +794,8 @@ class PlanLedger:
                 and previous.run_id == run_id
                 else None
             )
+            rooms = self.rotation(serial_number, plan_id)["rooms"]
+            clock = plan_timing.carry_room_clock(rooms, previous, room.room_id, run_id)
             robot["active_plan"] = {
                 "plan_id": plan_id,
                 "plan_name": self.catalog.plan_name(serial_number, plan_id),
@@ -803,9 +805,8 @@ class PlanLedger:
                 "status": "starting",
                 "cleaning_started": None if same is None else same.cleaning_started,
                 "active_elapsed_seconds": 0 if same is None else same.elapsed_seconds,
-                "active_segment_started": (
-                    None if same is None else same.segment_started
-                ),
+                "active_segment_started": same and same.segment_started,
+                **clock,
             }
             stop_policy = (
                 run.stop_policy or (checkpoint.stop_policy if checkpoint else None)
