@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import type {
   AcknowledgeQueueUncertainAction,
   DateFormat,
@@ -51,6 +52,7 @@ const stepKey = (step: QueueStep) => JSON.stringify([step.kind, step.id, step.po
 
 export class LiveQueuePanel {
   #settingsFor = "";
+  #pass = "";
   #clean = "";
   #choice = "";
   #mode: CleaningMode | null = null;
@@ -68,7 +70,7 @@ export class LiveQueuePanel {
       return step ? JSON.stringify([key, step.cleaningMode, step.coverageSetting,
         steps.filter((item) => item.kind === step.kind && item.id === step.id).length]) : "";
     };
-    if (this.#choice.startsWith("[") && !fingerprint(this.#choice)) this.#choice = "removed";
+    if (this.#choice.startsWith("[") && this.#pass !== fingerprint(this.#choice)) this.#choice = "removed";
     if (clean !== this.#clean) {
       this.#clean = clean;
       this.#choice = "";
@@ -87,13 +89,14 @@ export class LiveQueuePanel {
       setChoice: (choice) => {
         const step = steps.find((item) => choiceKey(item.kind, item.id) === choice);
         this.#choice = step ? stepKey(step) : choice;
+        this.#pass = fingerprint(this.#choice);
         this.#mode = null;
         this.#setting = null;
         this.update();
       },
       setQueueSettings: (choice, mode, setting) => {
         this.#choice = choice;
-        this.#settingsFor = fingerprint(choice);
+        this.#pass = this.#settingsFor = fingerprint(choice);
         this.#mode = mode;
         this.#setting = setting;
         this.update();
@@ -310,11 +313,11 @@ export const queueControls = ({
       <p class="ms-meta">${areas.length > 0
         ? t("v4_queue_area_scope", "Skip and Clean next apply only to rooms and areas in the queue.")
         : t("v4_queue_room_scope", "Skip and Clean next apply only to rooms in the queue.")}</p>
-      <div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: selectedName })}>
+      ${keyed(JSON.stringify([selection, matching.length, selectedQueued?.cleaningMode, selectedQueued?.coverageSetting]), html`<div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: selectedName })}>
         ${repeatedArea && !selectedCurrent ? nothing : button("skip_room", t("v4_queue_skip", "Skip"))}
         ${selectedKind === "area" && selectedCurrent ? nothing : button("clean_room_next", t("v4_queue_next", "Clean next"))}
         ${repeatedArea ? nothing : button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : t("v4_queue_again", "Clean again"))}
-      </div>`}
+      </div>`)}`}
       ${state.queuePending ? html`<p class="ms-meta" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">
         <p>${t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.")}</p>

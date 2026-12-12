@@ -377,7 +377,16 @@ def repeat_target(record: CleaningSessionRecord | None) -> RepeatTarget | None:
             name = _name(result.room, "")
             if identities.setdefault(name, result.room_id) != result.room_id:
                 return None
-    scope = json.dumps([record.key.hex(), ended_at, rooms, identities], sort_keys=True)
+    scope = json.dumps(
+        [
+            record.key.hex(),
+            ended_at,
+            names,
+            identities,
+            record.session.legacy_scope_digest,
+        ],
+        sort_keys=True,
+    )
     return {"id": native_run_id(scope.encode()), "ended_at": ended_at, "rooms": rooms}
 
 

@@ -8,9 +8,41 @@ import pytest
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.matic_robot import vacuum
-from custom_components.matic_robot.client.models import CleaningModeResult
+from custom_components.matic_robot.client.cleaning_session import (
+    decode_cleaning_session,
+)
+from custom_components.matic_robot.client.models import (
+    CleaningModeResult,
+    CleaningSessionRecord,
+)
 from custom_components.matic_robot.run_history import native_run_id, repeat_target
 from tests.test_entities import _SESSION_KEY, _entry, _session_record
+from tests.wire_builders import _bfield, _vfield
+
+
+@pytest.mark.parametrize(("key", "suffix"), [(b"b", b"x"), (b"a", b"y")])
+async def test_repeat_checks_the_original_legacy_scope(key, suffix):
+    def record(room_key, ending):
+        detail = _bfield(3, b"A" * 128 + ending) + _vfield(5, 2)
+        room = _bfield(1, room_key) + _bfield(2, detail)
+        summary = _bfield(4, _bfield(1, _vfield(1, 1800000000))) + _bfield(
+            6, _bfield(1, room)
+        )
+        session = decode_cleaning_session(_bfield(5, summary))
+        assert session
+        return CleaningSessionRecord(_SESSION_KEY, session)
+
+    reviewed = repeat_target(record(b"a", b"x"))
+    assert reviewed
+    entry = _entry(idle=True)
+    client = entry.runtime_data.session.client
+    client.async_get_cleaning_session_records.return_value = (record(key, suffix),)
+    with pytest.raises(ServiceValidationError) as changed:
+        await vacuum.MaticVacuum(entry).async_send_command(
+            "redo_last_clean", {"expected_session_id": reviewed["id"]}
+        )
+    assert changed.value.translation_key == "redo_session_changed"
+    client.async_redo_clean.assert_not_awaited()
 
 
 def test_repeat_does_not_guess_an_incomplete_target() -> None:

@@ -405,6 +405,7 @@ class CleaningSession:
     stop_reason: str | None = None
     completion_kind: str | None = None
     room_scope_incomplete: bool = False
+    legacy_scope_digest: str | None = None
 
     def __post_init__(self) -> None:
         """Name the stop reason from its code when only the code is given."""

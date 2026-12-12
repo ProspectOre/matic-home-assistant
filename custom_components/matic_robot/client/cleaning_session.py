@@ -161,13 +161,14 @@ def decode_cleaning_session(payload: bytes) -> CleaningSession | None:
         if len(modern) != 1 or modern[0].wire_type != 2:
             return None
         return CleaningSession(started_at, ended_at, None, (), (), None)
-    return _legacy_cleaning_session(started_at, ended_at, fields)
+    return _legacy_cleaning_session(started_at, ended_at, fields, summary)
 
 
 def _legacy_cleaning_session(
     started_at: str | None,
     ended_at: str | None,
     fields: tuple[WireField, ...],
+    summary: bytes,
 ) -> CleaningSession | None:
     """Project a summary older than the semantic decoder from its room maps."""
     results = _legacy_room_results(fields)
@@ -209,6 +210,7 @@ def _legacy_cleaning_session(
         ),
         mode_results=mode_results,
         room_scope_incomplete=results.incomplete,
+        legacy_scope_digest=hashlib.sha256(summary).hexdigest(),
         stop_reason_code=_legacy_stop_reason_code(fields),
     )
 
@@ -219,6 +221,7 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
     statuses: dict[tuple[int, str], int | None] = {}
     durations: dict[tuple[int, str], int | None] = {}
     modes: set[int] = set()
+    key_types: set[int] = set()
     incomplete = False
     keys: dict[int, set[bytes | int | None]] = {}
     for group in fields:
@@ -229,7 +232,7 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
             continue
         modes.add(group.number)
         for name, detail_fields in _legacy_group_rooms(
-            group.value, keys.setdefault(group.number, set())
+            group.value, keys.setdefault(group.number, set()), key_types
         ):
             if sum(field.number == 3 for field in detail_fields) != 1:
                 incomplete = True
@@ -262,6 +265,7 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
 def _legacy_group_rooms(
     group: bytes,
     seen: set[bytes | int | None],
+    key_types: set[int],
 ) -> Iterator[tuple[str | None, tuple[WireField, ...]]]:
     """Keep unreadable entries visible to the scope check without losing history."""
     try:
@@ -277,9 +281,10 @@ def _legacy_group_rooms(
             continue
         try:
             entry = telemetry_fields(room_field.value)
+            key_types.update(field.wire_type for field in entry if field.number == 1)
             keys = [field.value for field in entry if field.number == 1]
             key = (keys[0] or None) if keys else None
-            if len(keys) > 1 or key in seen:
+            if len(key_types) > 1 or len(keys) > 1 or key in seen:
                 yield None, ()
             seen.add(key)
             details = field_bytes(entry, 2)

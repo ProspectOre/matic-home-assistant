@@ -86,6 +86,27 @@ test.describe("a plan run's areas in Change this clean", () => {
     ]);
   });
 
+  for (const explicit of [true, false]) test(`advancing the same area retires the focused action, explicit=${explicit}`, async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
+    await recordActions(page);
+    const advance = (waiting) => gallery.evaluate((element, add) => {
+      const state = element.getWorkspaceSnapshot();
+      const resource = state.resources.queue;
+      const current = resource.value.steps[0];
+      const steps = add ? [current, { ...current, position: "waiting" }] : [current];
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+        queue: { ...resource, value: { ...resource.value, steps } } } });
+    }, waiting);
+    await advance(true);
+    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    if (explicit) await queue.getByRole("button", { name: "Change Entryway" }).first().click();
+    await queue.getByRole("button", { name: "Skip", exact: true }).focus();
+    await advance(false);
+    await expect(queue.getByRole("listitem")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    expect(await actions(page)).toEqual([]);
+  });
+
   test("Clean again sends the current pass settings even when the original area used different ones", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);
@@ -99,6 +120,7 @@ test.describe("a plan run's areas in Change this clean", () => {
         queue: { ...resource, value: { ...resource.value, steps: [current, ...rest] } } } });
     });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
+    await queue.getByRole("button", { name: "Change Entryway" }).click();
     await expect(queue.getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("mop");
     await queue.getByRole("button", { name: "Clean again" }).click();
     expect(await actions(page)).toMatchObject([{ targetId: "area-entry", cleaningMode: "mop", coverageSetting: "quick" }]);

@@ -58,6 +58,16 @@ for (const workflow of ["none", "runs"]) test(`reattaching during a pending hist
   await page.evaluate(() => window.__heldRuns.forEach((finish) => finish()));
 });
 
+test("reopening Home reads a clean completed while disconnected", async ({ page }) => {
+  const panel = await mount(page);
+  await panel.evaluate((element) => {
+    element.remove();
+    window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
+    document.body.append(element);
+  });
+  await expect(panel.getByRole("button", { name: "Repeat", exact: true })).toHaveAccessibleDescription(/^Office · /);
+});
+
 test("Repeat reopens ready history after the panel is reattached", async ({ page }) => {
   const panel = await mount(page);
   await panel.evaluate((element) => {

@@ -1137,7 +1137,7 @@ export class EffectController {
     this.#storeUnsubscribe = null;
     this.#entry.dispose();
     this.#store.dispatch({ type: "result", manualRoomPreview: resource("idle", null), rechecking: false, queueControllerStatus: "idle",
-      resources: { runs: cancelLoading(this.#store.value.resources.runs) } });
+      resources: { runs: resource("idle", null) } });
     this.#catalog.stopPolling();
     this.#spatialResources.dispose();
     this.#cancelPinsAdmission?.();

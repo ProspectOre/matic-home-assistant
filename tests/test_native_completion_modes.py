@@ -65,6 +65,7 @@ def test_partial_legacy_history_is_readable_but_cannot_repeat(extra):
         (_bfield(1, b"a"), _bfield(1, b"a")),
         (b"", _bfield(1, b"")),
         (_vfield(1, 0), b""),
+        (_vfield(1, 7), _bfield(1, b"key")),
     ],
 )
 def test_legacy_duplicate_keys_preserve_names_without_repeat(first, second):
