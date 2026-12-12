@@ -179,7 +179,9 @@ export function mapControls(canvas: MaticMapCanvasV4) {
     const previous = sheet?.detent;
     const compact = sheet?.compact;
     const moved = sheet?.narrow && previous !== "peek" && !state.fullMap;
-    if (moved) sheet.setDetent("peek");
+    // Animating the sheet would keep resizing the fit camera after a
+    // view choice. Keep the floor still for the next tap on the map.
+    if (moved) sheet.setDetent("peek", true);
     const outside = (event: Event) => {
       if (!event.composedPath().includes(details)) details.open = false;
     };
@@ -191,7 +193,7 @@ export function mapControls(canvas: MaticMapCanvasV4) {
       doc.removeEventListener("focusin", outside, true);
       if (moved && previous && sheet.narrow && sheet.compact === compact && sheet.detent === "peek"
         && state.workflow === canvas.state.workflow && state.selection.entryId === canvas.state.selection.entryId) {
-        sheet.setDetent(previous);
+        sheet.setDetent(previous, true);
       }
     };
   };

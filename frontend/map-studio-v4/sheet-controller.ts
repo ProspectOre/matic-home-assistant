@@ -184,6 +184,10 @@ export class SheetController {
   resetForWorkflow(state: WorkspaceState, instant: boolean, only?: SheetDetent): void {
     const detent = startingDetent(state, this.#compact);
     if (detent === this.#detent || (only && detent !== only)) return;
+    this.#move(detent, instant);
+  }
+
+  #move(detent: SheetDetent, instant: boolean): void {
     if (instant) this.sheet()?.classList.add("instant");
     this.#detent = detent;
     this.#host.requestUpdate();
@@ -205,11 +209,10 @@ export class SheetController {
     }
   };
 
-  setDetent(detent: SheetDetent): void {
+  setDetent(detent: SheetDetent, instant = false): void {
     if (this.#callbacks.helpOpen() && this.#callbacks.helpReturnsFull()) detent = "peek";
     if (detent === this.#detent) return;
-    this.#detent = detent;
-    this.#host.requestUpdate();
+    this.#move(detent, instant);
     this.#callbacks.announce(detent);
   }
 

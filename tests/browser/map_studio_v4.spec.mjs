@@ -7901,6 +7901,14 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
     const gallery = await loadPhone(page, { scenario: "rooms" });
     await selectMapView(gallery, "2D photo");
     await fitMap(gallery);
+    const sheet = gallery.locator(".mobile-sheet");
+    await expect(sheet).toHaveAttribute("data-detent", "half");
+    // A temporary resize for map options must not leave the floor moving
+    // under a tap after Fit. Let ResizeObserver commit the new bounds.
+    expect(await sheet.evaluate((el) => el.getAnimations().some((animation) =>
+      animation instanceof CSSTransition && animation.playState === "running"))).toBe(false);
+    await expect.poll(() => sheetSeam(gallery)).toBeLessThanOrEqual(1);
+    await settleSheet(gallery);
     const root = gallery.locator(".map-root");
     const { x, y, roomId } = await findRoomPoint(page, gallery);
 
