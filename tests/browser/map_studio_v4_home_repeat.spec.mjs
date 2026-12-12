@@ -43,6 +43,17 @@ test("Repeat reopens ready history after the panel is reattached", async ({ page
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(
     (call) => call.data.params?.expected_session_id,
   ))).toEqual([TARGET.id]);
+  const activity = (state) => panel.evaluate((element, value) => {
+    element.hass = { ...element.hass, states: { ...element.hass.states,
+      "vacuum.synthetic": { state: value, attributes: { matic_entry_id: "synthetic-entry" } } } };
+  }, state);
+  await activity("cleaning");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().activity)).toBe("cleaning");
+  await page.evaluate(() => {
+    window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
+  });
+  await activity("docked");
+  await expect(panel.getByRole("button", { name: "Repeat", exact: true })).toHaveAccessibleDescription(/^Office · /);
 });
 
 test("Repeat dispatches only once while its service call is pending", async ({ page }) => {

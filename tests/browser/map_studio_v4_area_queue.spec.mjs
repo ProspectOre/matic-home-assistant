@@ -104,6 +104,26 @@ test.describe("a plan run's areas in Change this clean", () => {
     expect(await actions(page)).toMatchObject([{ targetId: "area-entry", cleaningMode: "mop", coverageSetting: "quick" }]);
   });
 
+  test("an unrelated queue update preserves the focused action and its target", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
+    await recordActions(page);
+    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    await queue.getByRole("button", { name: "Change Hall rug" }).click();
+    const skip = queue.getByRole("button", { name: "Skip", exact: true });
+    await skip.focus();
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const resource = state.resources.queue;
+      const steps = resource.value.steps.filter((step) => step.name !== "Office");
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+        queue: { ...resource, value: { ...resource.value, steps } } } });
+    });
+    await expect(queue.getByRole("listitem")).toHaveCount(2);
+    await expect(skip).toBeFocused();
+    await page.keyboard.press("Enter");
+    expect(await actions(page)).toMatchObject([{ targetId: "area-rug", change: "skip_room" }]);
+  });
+
   test("changes no row until the change is confirmed", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);

@@ -233,7 +233,11 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
             if not name:
                 incomplete = True
                 continue
-            if name not in rooms:
+            # Legacy map keys are not verified room IDs. A shared name alone
+            # cannot establish that two modes target the same physical room.
+            if name in rooms:
+                incomplete = True
+            else:
                 if len(rooms) >= _CLEANING_SESSION_MAX_ROOMS:
                     return None
                 rooms[name] = None

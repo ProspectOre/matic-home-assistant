@@ -47,7 +47,10 @@ interface QueueControlsOptions {
   retry: (event: Event) => void;
 }
 
+const stepKey = (step: QueueStep) => JSON.stringify([step.kind, step.id, step.position]);
+
 export class LiveQueuePanel {
+  #settingsFor = "";
   #clean = "";
   #choice = "";
   #mode: CleaningMode | null = null;
@@ -58,12 +61,20 @@ export class LiveQueuePanel {
   render(options: Omit<QueueControlsOptions, "choice" | "queueMode" | "queueSetting" | "setChoice" | "setQueueSettings">) {
     const { state } = options;
     const clean = JSON.stringify([state.owner, state.selection.entryId, state.selection.floorId,
-      state.lastRun?.outcome === "running" ? state.lastRun.runId : null,
-      state.resources.queue.value?.steps.map(({ kind, id, position, cleaningMode, coverageSetting }) =>
-        [kind, id, position, cleaningMode, coverageSetting])]);
-    if (clean !== this.#clean) {
+      state.lastRun?.outcome === "running" ? state.lastRun.runId : null]);
+    const steps = state.resources.queue.value?.steps ?? [];
+    const fingerprint = (key: string) => {
+      const step = steps.find((item) => stepKey(item) === key);
+      return step ? JSON.stringify([key, step.cleaningMode, step.coverageSetting,
+        steps.filter((item) => item.kind === step.kind && item.id === step.id).length]) : "";
+    };
+    if (clean !== this.#clean || (this.#choice.startsWith("[") && !fingerprint(this.#choice))) {
       this.#clean = clean;
       this.#choice = "";
+      this.#mode = null;
+      this.#setting = null;
+    }
+    if (this.#settingsFor !== fingerprint(this.#choice)) {
       this.#mode = null;
       this.#setting = null;
     }
@@ -80,6 +91,7 @@ export class LiveQueuePanel {
       },
       setQueueSettings: (choice, mode, setting) => {
         this.#choice = choice;
+        this.#settingsFor = fingerprint(choice);
         this.#mode = mode;
         this.#setting = setting;
         this.update();
@@ -157,7 +169,6 @@ export const queueControls = ({
   const find = (kind: TargetKind, id: string | undefined) =>
     id === undefined ? undefined : options.find((option) => option.kind === kind && option.id === id);
   const current = steps.find((step) => step.position === "current");
-  const stepKey = (step: QueueStep) => JSON.stringify([step.kind, step.id, step.position]);
   const chosenStep = steps.find((step) => stepKey(step) === choice);
   const selected = (chosenStep ? find(chosenStep.kind, chosenStep.id) : undefined)
     ?? options.find((option) => choiceKey(option.kind, option.id) === choice)

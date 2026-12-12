@@ -155,6 +155,12 @@ export class RunHistoryResources {
     this.#retireThumbnails();
   }
 
+  async watchHistory(): Promise<void> {
+    if (this.#unwatchRuns || this.#callbacks.disposed()) return;
+    const runs = await this.#runHistoryData();
+    if (!this.#callbacks.disposed()) this.#unwatchRuns ??= runs.watchRuns(this.#store, () => this.loadRuns());
+  }
+
   async loadRuns(): Promise<void> {
     await this.#runRead("runs", null);
   }
@@ -166,6 +172,9 @@ export class RunHistoryResources {
       || selection.entryId !== action.entryId || resources.entry?.entryId !== action.entryId
       || history.entryId !== action.entryId || resources.runs.status === "error"
       || !history.repeatTarget || history.repeatTarget.id !== action.token) return;
+    await this.watchHistory();
+    if (this.#callbacks.disposed() || !this.#callbacks.pageActive() || this.#store.value.resources.runs.value !== history
+      || this.#store.value.selection.entryId !== action.entryId) return;
     await motion.dispatch("vacuum", "send_command", {
       command: "redo_last_clean", params: { expected_session_id: action.token },
     });
@@ -297,7 +306,8 @@ export class RunHistoryResources {
       else if (entry && this.#callbacks.pageActive()) {
         this.#runs = await this.#runHistoryData();
         if (controller.signal.aborted || this.#callbacks.disposed()) return;
-        if (!this.#unwatchRuns && !this.#callbacks.disposed()) this.#unwatchRuns = this.#runs.watchRuns(this.#store, () => this.loadRuns());
+        await this.watchHistory();
+        if (controller.signal.aborted || this.#callbacks.disposed()) return;
         await this.#runs.readRuns(this.#store, this.#backend, entry, trail, controller.signal);
       }
     } finally {

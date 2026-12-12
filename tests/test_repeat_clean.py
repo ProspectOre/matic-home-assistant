@@ -8,6 +8,7 @@ import pytest
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.matic_robot import vacuum
+from custom_components.matic_robot.client.models import CleaningModeResult
 from custom_components.matic_robot.run_history import native_run_id, repeat_target
 from tests.test_entities import _SESSION_KEY, _entry, _session_record
 
@@ -32,6 +33,14 @@ async def test_repeat_sends_only_the_session_named_by_home() -> None:
     newer = _session_record(
         _SESSION_KEY[:-1] + b"\x01", "2026-10-30T10:00:00Z", "2026-10-30T10:30:00Z"
     )
+
+    def with_id(room_id):
+        result = CleaningModeResult("Kitchen", "vacuum", "completed", 60, room_id)
+        return replace(
+            current, session=replace(current.session, mode_results=(result,))
+        )
+
+    current = with_id("kitchen-a")
     reviewed = repeat_target(current)
     assert reviewed
     expected = reviewed["id"]
@@ -39,6 +48,7 @@ async def test_repeat_sends_only_the_session_named_by_home() -> None:
     for records, token in (
         ((newer, current), expected),
         ((corrected,), expected),
+        ((with_id("kitchen-b"),), expected),
         ((current,), native_run_id(_SESSION_KEY)),
         ((), expected),
         ((current,), None),

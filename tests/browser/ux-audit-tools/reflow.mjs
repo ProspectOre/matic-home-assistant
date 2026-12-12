@@ -6,7 +6,9 @@ import { launch, openScenario, inject } from "./common.mjs";
 
 const VIEWPORTS = [[320, 844], [320, 256], [640, 400], [720, 450]];
 const SCENARIOS = ["ready", "rooms", "draw", "plan-saved-intelligent", "plan-cadence-shared", "plan-schedule-available", "plan-schedule-joining", "plan-schedule-conflict", "history", "robot", "multi-robot", "plans", "area-review-new", "full-map", "problem", "draw-points", "draw-redraw", "area-review-saved", "area-review-stale", "history-floors", "full-map-cleaning"];
-const DIALOGS = [["confirmResetCadence", "plan-cadence-shared"], ["discardDraft", "plan-dirty"], ["confirmDeletePlan", "plan-saved-intelligent"]];
+const DIALOGS = [["confirmResetCadence", "plan-cadence-shared", ["Cancel", "Reset"]],
+  ["discardDraft", "plan-dirty", ["Keep editing", "Save", "Discard"]],
+  ["confirmDeletePlan", "plan-saved-intelligent", ["Cancel", "Delete"]]];
 
 const { browser, context } = await launch();
 const page = await context.newPage();
@@ -57,7 +59,7 @@ for (const [w, h] of VIEWPORTS) {
 
 console.log("\n== Dialog fit (rect vs viewport; is it reachable?)");
 for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
-  for (const [dialog, base] of DIALOGS) {
+  for (const [dialog, base, required] of DIALOGS) {
     await openScenario(page, base, {
       width: w, height: h,
       patch: { dialog, ...(dialog === "confirmResetCadence" ? { cadenceResetRequest: { planId: "daily", roomId: "room-a", mode: "mop" } } : {}) },
@@ -70,14 +72,18 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
     } catch (error) {
       if (!(error instanceof errors.TimeoutError)) throw error;
     }
-    const d = await page.evaluate(async () => {
+    const d = await page.evaluate(async (expected) => {
       const a = window.__uxAudit;
       const dlg = a.all().find((e) => e.matches("dialog:modal") && a.visible(e));
       if (!dlg) return null;
       const r = dlg.getBoundingClientRect();
-      const btns = [];
-      for (const button of dlg.querySelectorAll("button")) {
-        if (!button.getClientRects().length) continue;
+      const buttons = [...dlg.querySelectorAll("button")];
+      const btns = expected.filter((label) => !buttons.some((button) => button.textContent.trim() === label));
+      for (const button of buttons) {
+        if (!button.getClientRects().length || getComputedStyle(button).visibility !== "visible") {
+          btns.push(button.textContent.trim());
+          continue;
+        }
         // Scroll only containers a person can scroll. scrollIntoView also
         // moves overflow:hidden ancestors, masking inaccessible actions.
         for (let parent = button.parentElement; parent; parent = parent.parentElement) {
@@ -102,7 +108,7 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
       const backdrop = dlg.parentElement;
       const cs = getComputedStyle(dlg), bs = getComputedStyle(backdrop);
       return { left: r.left, right: r.right, vw: innerWidth, top: r.top, bottom: r.bottom, h: Math.round(r.height), w: Math.round(r.width), vh: innerHeight, overflowY: cs.overflowY, maxH: cs.maxBlockSize, backdropOverflow: bs.overflowY, btns };
-    });
+    }, required);
     if (!d) {
       console.log(`FAIL ${w}x${h} ${dialog}: not found`);
       process.exitCode = 1;
