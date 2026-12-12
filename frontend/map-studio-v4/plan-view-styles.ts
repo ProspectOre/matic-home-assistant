@@ -25,15 +25,25 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 /* Edit. */
 .edit { display: grid; gap: var(--ms-space-3); }
 .edit-group { min-inline-size: 0; }
-.edit-group > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); padding: var(--ms-space-1) var(--ms-space-2); border-radius: var(--ms-radius-sm); color: var(--ms-text); font-weight: var(--ms-w-medium); cursor: pointer; }
-.edit-group > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
-.edit-group > summary small { min-inline-size: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: 400; text-align: end; }
+.edit-group > summary, .plan-availability {
+  --ms-local: var(--ms-surface-card); background: var(--ms-local); border-radius: var(--ms-radius-md);
+}
+.plan-availability { margin-block-start: var(--ms-space-4); padding: var(--ms-space-3); }
+:host > .ms-meta { margin-block: var(--ms-space-2); }
+:is(.edit-group, .edit-group__nested) > summary::-webkit-details-marker { display: none; }
+:is(.edit-group, .edit-group__nested)[open] > summary .ms-icon { rotate: 180deg; }
+:is(.edit-group, .edit-group__nested) > summary > span { grid-column: 1; font-weight: var(--ms-w-medium); }
+:is(.edit-group, .edit-group__nested) > summary > small { grid-column: 1; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+:is(.edit-group, .edit-group__nested) > summary > .ms-icon { grid-column: 2; grid-row: 1 / 3; color: var(--ms-text-quiet); }
+.edit-group > summary, .edit-group__nested > summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.125rem var(--ms-space-2);
+  min-block-size: var(--ms-control); padding: var(--ms-space-3); overflow-wrap: anywhere; cursor: pointer;
+}
+:is(.edit-group, .edit-group__nested) > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
 .edit-group__body { display: grid; gap: var(--ms-space-3); padding-block-start: var(--ms-space-2); }
 .edit-group__body > .order { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
 .edit-group__body > .ms-group-title { margin-block: 0; }
 .edit-group__body > .edit-group__nested { padding-block-start: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); }
-.edit-group__nested > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
-.edit-group__nested > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
 .edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 .edit-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-d1) var(--ms-ease-out); }

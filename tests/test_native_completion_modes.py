@@ -28,9 +28,99 @@ from custom_components.matic_robot.native_completion import (
     match_single_room_completions,
 )
 from custom_components.matic_robot.plan_model import CleaningRoom
+from custom_components.matic_robot.run_history import repeat_target
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot
 from tests.wire_builders import _bfield, _vfield
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        _vfield(7, 1),
+        _bfield(7, b"\xff"),
+        _bfield(6, _vfield(1, 1)),
+        _bfield(6, _bfield(1, b"\xff")),
+        _bfield(6, _bfield(1, _vfield(2, 0))),
+        _bfield(6, _bfield(1, _bfield(2, b""))),
+        _bfield(6, _bfield(1, _bfield(2, _bfield(3, b"Study")))),
+    ],
+)
+def test_partial_legacy_history_is_readable_but_cannot_repeat(extra):
+    room = _bfield(3, b"Study") + _vfield(5, 2)
+    summary = _bfield(4, _bfield(1, _vfield(1, 1800000000))) + _bfield(
+        6, _bfield(1, _bfield(2, room)) + _vfield(9, 0)
+    )
+    complete = decode_cleaning_session(_bfield(5, summary))
+    assert complete and repeat_target(CleaningSessionRecord(b"key", complete))
+    partial = decode_cleaning_session(_bfield(5, summary + extra))
+    assert partial and partial.rooms == ("Study",)
+    assert partial.room_scope_incomplete
+    assert repeat_target(CleaningSessionRecord(b"key", partial)) is None
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (_bfield(1, b"a"), _bfield(1, b"a")),
+        (b"", _bfield(1, b"")),
+        (_vfield(1, 0), b""),
+        (_vfield(1, 7), _bfield(1, b"key")),
+    ],
+)
+def test_legacy_duplicate_keys_preserve_names_without_repeat(first, second):
+    def group(name, key):
+        return _bfield(
+            6,
+            _bfield(1, key + _bfield(2, _bfield(3, name) + _vfield(5, 2))),
+        )
+
+    summary = (
+        _bfield(4, _bfield(1, _vfield(1, 1800000000)))
+        + group(b"Hall", first)
+        + group(b"Study", second)
+    )
+    session = decode_cleaning_session(_bfield(5, summary))
+    assert session and session.rooms == ("Hall", "Study")
+    assert repeat_target(CleaningSessionRecord(b"key", session)) is None
+
+
+def test_same_name_across_legacy_modes_cannot_prove_room_identity():
+    def entry(key):
+        return _bfield(
+            1, _bfield(1, key) + _bfield(2, _bfield(3, b"Hall") + _vfield(5, 2))
+        )
+
+    summary = (
+        _bfield(4, _bfield(1, _vfield(1, 1800000000)))
+        + _bfield(6, entry(b"a"))
+        + _bfield(7, entry(b"b"))
+    )
+    session = decode_cleaning_session(_bfield(5, summary))
+    assert session and session.rooms == ("Hall",)
+    assert repeat_target(CleaningSessionRecord(b"key", session)) is None
+
+
+def test_conflicting_legacy_details_cannot_repeat():
+    entry = _bfield(2, _bfield(3, b"Study")) + _bfield(2, _bfield(3, b"Kitchen"))
+    summary = _bfield(4, _bfield(1, _vfield(1, 1800000000))) + _bfield(
+        6, _bfield(1, entry)
+    )
+    payload = _bfield(5, summary)
+    session = decode_cleaning_session(payload)
+    assert session and session.rooms == ("Study",)
+    assert repeat_target(CleaningSessionRecord(b"key", session)) is None
+    assert decode_cleaning_session(payload + payload) is None
+
+
+def test_conflicting_legacy_names_keep_history_without_repeat():
+    room = _bfield(3, b"Study") + _bfield(3, b"Kitchen") + _vfield(5, 2)
+    summary = _bfield(4, _bfield(1, _vfield(1, 1800000000))) + _bfield(
+        6, _bfield(1, _bfield(2, room))
+    )
+    session = decode_cleaning_session(_bfield(5, summary))
+    assert session and session.rooms == ("Study",)
+    assert repeat_target(CleaningSessionRecord(b"key", session)) is None
 
 
 def _session_payload(

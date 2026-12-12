@@ -19,9 +19,14 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Matic Map
 
-- **Activity.** Recent cleans, newest first, with each room and custom
-  area marked done, partly done, stopped or not started. Cleans started in the
-  Matic app or by a robot schedule are listed too.
+- **Choose rooms.** On phones, the floor picker and **Done** sit together above
+  the map so you can see the room names as you select them.
+- **Plans.** Preview the next clean before you start it. In **Edit**, expand
+  the rooms, cleaning order or rules to change those settings.
+- **Activity.** Browse cleans, photo tours and saved maps by day. Filter by
+  type, room or day, then choose **Clear filters** to see everything again.
+  Open a clean to see the result for each room and custom area. This includes
+  cleans started in the Matic app or by a schedule on the robot.
 - **How a clean ended.** Finished, stopped, ended after the current room by
   Smart Stop, low battery, a robot problem, or another task took over.
 - **What started a clean.** A clean from the robot's history says whether the

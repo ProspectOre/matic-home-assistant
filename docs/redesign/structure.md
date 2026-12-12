@@ -11,9 +11,13 @@
 | **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
 | **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
 
-The top bar shows **Settings** above the selected robot’s name. That button opens robot-wide
-cleaning settings, map storage, photo privacy, Wi-Fi survey, map details and
-setup links. They are settings, not places to visit.
+Home Assistant owns sidebar navigation. When its sidebar is hidden, the
+**Matic Map** title has a chevron and opens the Home Assistant drawer. The
+title stays plain when the sidebar is visible, the host provides its own
+sidebar, Full map is active or kiosk mode is on. The gear opens robot settings, including
+cleaning defaults, map storage, photo privacy, Wi-Fi survey, map details and
+setup links. Its accessible name identifies the selected robot. In homes with
+more than one robot, the name also appears beside the gear.
 
 The ten current workflows map onto these: `none`, `rooms` and the live queue
 → Home; `plans`, `plan`, `areas`, `draw`, `areaReview` → Plans; `runs`,
@@ -92,6 +96,6 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 
 Each space has one empty state with a single action: no robot → Open
 integration; no map yet → "Start a clean in the Matic app to map your home";
-no plans → Create a plan; no activity → "Your cleans and photos appear here."
+no plans → Create a plan; no activity → "Cleans, photo tours, and saved maps will appear here."
 Offline and access states keep the last known map, dated, and hide actions
 the household can't take, with the reason in the Now bar only.

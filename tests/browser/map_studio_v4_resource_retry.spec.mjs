@@ -170,7 +170,14 @@ test("the workspace snapshot leaves a failed live map's Try again while a saved 
   }, { ...catalogEntry(), history_count: 2 });
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.entry?.historyCount)).toBe(2);
   expect(await page.evaluate(() => window.__panelFixture.catalogReads)).toBe(catalogReads);
-  // Checked at once: a later live map read would bring the alert back.
-  expect(await panel.getByRole("alert").filter({ hasText: "Home Assistant couldn't load the map." }).isVisible()).toBe(true);
+  // The snapshot updates state before Home's lazy recovery row has painted.
+  // Check the failure immediately, then wait for the button. A second live
+  // read must not be what restored it.
+  expect(await panel.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    return [state.coherence, state.resources.scene.value?.source, state.floor.readOnly];
+  })).toEqual(["degraded", "history", true]);
+  const alert = panel.getByRole("alert").filter({ hasText: "Home Assistant couldn't load the map." });
+  await expect(alert.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__firstMap.reads)).toBe(1);
 });

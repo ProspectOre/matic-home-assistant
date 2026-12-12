@@ -2,9 +2,8 @@ import type { LayerChoice, WorkspaceIntent, WorkspaceState } from "./contracts";
 import type { WorkspaceStore } from "./state";
 
 // Layer choices live in this browser's map preferences (preferences.ts), keyed
-// by robot entry, beside the view and cameras they are shown with. A robot
-// with none saved starts with every layer off.
-const NONE: LayerChoice = { trail: false, wifi: false, floorTypes: false, zones: true, labels: true };
+// by robot entry. A new robot starts with room names and zones visible.
+export const DEFAULT_LAYERS: LayerChoice = { trail: false, wifi: false, floorTypes: false, zones: true, labels: true };
 const MAX_ROBOTS = 16;
 
 export const parseLayerChoices = (value: unknown): Readonly<Record<string, LayerChoice>> => {
@@ -18,7 +17,7 @@ export const parseLayerChoices = (value: unknown): Readonly<Record<string, Layer
   return Object.fromEntries(choices.slice(-MAX_ROBOTS));
 };
 
-const shownLayers = (state: WorkspaceState): LayerChoice => ({
+export const shownLayers = (state: WorkspaceState): LayerChoice => ({
   trail: state.trail?.id === "live", wifi: Boolean(state.wifiSignal), floorTypes: Boolean(state.floorTypes),
   zones: state.zonesVisible !== false, labels: state.labelsVisible !== false,
 });
@@ -44,7 +43,7 @@ export const rememberLayer = (
   if (!change) return null;
   const { [entryId]: saved, ...others } = state.layerChoices;
   // The open robot moves to the end, so the least recently changed ones drop first.
-  return Object.fromEntries([...Object.entries(others).slice(1 - MAX_ROBOTS), [entryId, { ...NONE, ...saved, ...change }]]);
+  return Object.fromEntries([...Object.entries(others).slice(1 - MAX_ROBOTS), [entryId, { ...DEFAULT_LAYERS, ...saved, ...change }]]);
 };
 
 /**
@@ -66,7 +65,7 @@ export class LayerRestore {
       if (!state.owner || !state.optionalUiReady || !state.map.available
         || !entry || entry.entryId !== state.selection.entryId) return;
       this.#restored = key;
-      const saved = state.layerChoices[entry.entryId] ?? NONE;
+      const saved = state.layerChoices[entry.entryId] ?? DEFAULT_LAYERS;
       const shown = shownLayers(state);
       if (saved.wifi !== shown.wifi && (shown.wifi || entry.wifiHeatmapUrl)) route({ type: "toggle-wifi-signal" });
       if (saved.floorTypes !== shown.floorTypes && (shown.floorTypes || entry.floorTypesUrl)) route({ type: "toggle-floor-types" });

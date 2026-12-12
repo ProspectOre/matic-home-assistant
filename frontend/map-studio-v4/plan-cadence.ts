@@ -12,7 +12,8 @@ import { CLEANING_MODES } from "./backend-contracts";
 import type { CadenceResetMode, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { formatNumber, type Translate } from "./plan-copy";
 import { roomBlockReason } from "./workflow-actions";
-import { icon, iconChevronRight, iconNoticeWarning, iconOverflow } from "./icons";
+import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
+import { iconOverflow } from "./workflow-icons";
 import type { MenuController } from "./menu-controller";
 import { MOP_INTERVAL_MIN, snapInterval, stepper } from "./stepper";
 

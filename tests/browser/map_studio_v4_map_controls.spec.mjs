@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loadGallery, snapshot } from "./map_studio_v4_gallery.mjs";
+import { GALLERY_TAG, loadGallery, snapshot } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const mount = async (page, options = {}) => {
@@ -16,6 +16,83 @@ const layerMenu = (panel) => panel.locator(".map-control-panel");
 const setWorkflow = (panel, workflow) => panel.locator("matic-map-shell-v4").evaluate((shell, value) => shell.dispatchEvent(
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: value }, bubbles: true, composed: true }),
 ), workflow);
+
+test("a read-only current floor hides the live trail", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "ready" });
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, floor: { ...state.floor, readOnly: true } });
+  });
+  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+  await expect(gallery.locator('[data-layer-control="labels"]')).toBeVisible();
+  await expect(gallery.locator('[data-layer-control="trail"]')).toHaveCount(0);
+});
+
+test("the map title opens the Home Assistant drawer only when the host needs it", async ({ page }) => {
+  const panel = await mount(page);
+  const title = panel.getByRole("heading", { name: "Matic Map", exact: true });
+  const trigger = title.getByRole("button", { name: "Matic Map · Open Home Assistant sidebar", exact: true });
+  await expect(title).toBeVisible();
+  await expect(trigger).toHaveCount(0);
+  await panel.evaluate((element) => {
+    window.drawerEvents = 0;
+    document.addEventListener("hass-toggle-menu", () => { window.drawerEvents += 1; });
+    element.narrow = true;
+  });
+  await expect(trigger).toHaveAttribute("title", "Open Home Assistant sidebar");
+  await trigger.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.drawerEvents)).toBe(1);
+  await panel.getByRole("button", { name: "Full map", exact: true }).click();
+  await expect(trigger).toHaveCount(0);
+  await panel.getByRole("button", { name: "Exit full map", exact: true }).click();
+  await expect(trigger).toBeVisible();
+  await panel.evaluate((element) => { element.narrow = false; });
+  await expect(trigger).toHaveCount(0);
+  const update = (fields) => panel.evaluate((element, values) => {
+    element.hass = { ...element.hass, ...values };
+  }, fields);
+  await update({ dockedSidebar: "always_hidden" });
+  await trigger.click();
+  await expect.poll(() => page.evaluate(() => window.drawerEvents)).toBe(2);
+  await update({ kioskMode: true });
+  await expect(trigger).toHaveCount(0);
+  await update({ kioskMode: false, auth: { external: { config: { hasSidebar: true } } } });
+  await expect(trigger).toHaveCount(0);
+  await update({ auth: {} });
+  await expect(trigger).toBeVisible();
+  await update({ dockedSidebar: "docked" });
+  await expect(trigger).toHaveCount(0);
+  await expect(title).toBeVisible();
+});
+
+test("the Home Assistant drawer stays reachable beside robot settings at 320px @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const panel = await mount(page);
+  await panel.evaluate((element) => {
+    element.narrow = true;
+    document.addEventListener("hass-toggle-menu", () => { window.drawerOpened = true; }, { once: true });
+  });
+  const title = panel.getByRole("button", { name: /Matic Map .*Open Home Assistant sidebar/ });
+  const settings = panel.getByRole("banner").getByRole("button", { name: /^Settings / });
+  // WebKit rounds intersection ratios for fractional text widths. Check
+  // the actual target edges and operate both controls before any scrolling.
+  for (const button of [title, settings]) {
+    await expect(button).toBeInViewport();
+    const { x, y, width, height } = await button.boundingBox();
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(x + width).toBeLessThanOrEqual(320);
+    expect(y + height).toBeLessThanOrEqual(568);
+  }
+  const bounds = await title.boundingBox();
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual((await settings.boundingBox()).x);
+  await title.tap();
+  await expect.poll(() => page.evaluate(() => window.drawerOpened)).toBe(true);
+  await settings.tap();
+  await expect.poll(async () => (await state(panel)).workflow).toBe("robot");
+});
 
 test("View and Layers bodies load on first opening and leave focus on their summaries", async ({ page }) => {
   const panel = await mount(page);
@@ -56,6 +133,12 @@ test("View offers three presets and remembers the household choice during a forc
   await setWorkflow(panel, "rooms");
   await expect.poll(async () => (await state(panel)).workflow).toBe("rooms");
   await map.getByRole("button", { name: "Map options", exact: true }).click();
+  const photo = map.getByRole("button", { name: "2D photo", exact: true });
+  await photo.click();
+  await expect.poll(async () => (await state(panel)).homePresentation?.appearance).toBe("photo");
+  await map.getByRole("button", { name: "Map options", exact: true }).click();
+  await expect(photo).toHaveAttribute("aria-pressed", "true");
+  await expect(map.getByRole("button", { name: "2D rooms", exact: true })).toHaveAttribute("aria-pressed", "false");
   const threeD = map.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true });
   await expect(threeD).toBeVisible();
   await threeD.click();
@@ -158,4 +241,65 @@ test("native floor keys and gestures do not drive the map", async ({ page }) => 
   await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId, state.places.home]; }).toEqual(["history", "saved-1", "rooms"]);
   await floor.selectOption("current");
   await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId, state.dataMode]; }).toEqual(["history", "current", "live"]);
+});
+
+test("a saved map keeps the date and the layer controls on screen @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "history-detail", narrow: true });
+  const map = canvas(gallery);
+  const button = map.getByRole("button", { name: "Map options", exact: true });
+  await button.tap();
+  const options = layerMenu(gallery);
+  await expect(options).toBeVisible();
+  const date = map.locator(".map-rail > .ms-chip");
+  await expect(date).toBeVisible();
+  await expect.poll(async () => options.evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    const date = el.getRootNode().querySelector(".map-rail > .ms-chip").getBoundingClientRect();
+    return bounds.top >= date.bottom && bounds.bottom <= innerHeight &&
+      bounds.left >= 0 && bounds.right <= innerWidth && bounds.height >= 100;
+  })).toBe(true);
+  await expect(options.locator("[data-layer-control=zones], [data-layer-control=trail]")).toHaveCount(0);
+  const names = options.locator("[data-layer-control=labels]");
+  await names.tap();
+  await expect(names).toHaveAttribute("aria-pressed", "false");
+  await button.tap();
+  await expect(options).toHaveCount(0);
+});
+
+for (const scenario of ["ready", "history-detail"]) {
+  test(`Map options leaves room to scroll at 400% zoom on ${scenario}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.goto(`/map-studio-v4-stage-frame#steps=${scenario}&w=320&h=256`);
+    await expect(page.locator("html[data-stage-ready]")).toBeAttached();
+    const gallery = page.locator(GALLERY_TAG);
+    const button = canvas(gallery).getByRole("button", { name: "Map options", exact: true });
+    await button.click();
+    const panel = layerMenu(gallery);
+    await expect(panel).toBeVisible();
+    await expect.poll(async () => {
+      const [box, close, sheet] = await Promise.all([panel.boundingBox(), button.boundingBox(), gallery.locator(".mobile-sheet").boundingBox()]);
+      return box.height >= 88 && box.x + box.width <= close.x && box.y >= 0 && box.y + box.height <= sheet.y + 1;
+    }).toBe(true);
+    const names = panel.locator("[data-layer-control=labels]");
+    await names.click();
+    await expect(names).toHaveAttribute("aria-pressed", "false");
+    await expect(panel.getByRole("button", { name: "Reset layers" })).toBeEnabled();
+    await button.click();
+    await expect(panel).toHaveCount(0);
+    if (scenario === "history-detail") await expect(canvas(gallery).locator(".map-rail > .ms-chip")).toBeVisible();
+  });
+}
+
+test("Escape closes Map options before open room settings", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready" });
+  const room = gallery.locator('[data-room-disclosure="room-a"]');
+  await room.click();
+  await expect(room).toHaveAttribute("aria-expanded", "true");
+  const options = gallery.getByRole("button", { name: "Map options", exact: true });
+  await options.click();
+  await gallery.getByRole("button", { name: "Zoom in", exact: true }).press("Escape");
+  await expect(options).toHaveAttribute("aria-expanded", "false");
+  await expect(room).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(room).toHaveAttribute("aria-expanded", "false");
 });

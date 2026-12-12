@@ -46,7 +46,7 @@ for (const scenario of SCENARIOS) {
         return (r.right > vw + 0.5 || r.left < -0.5) && !e.closest(".skip-link");
       }).map((e) => a.name(e) + ":" + Math.round(e.getBoundingClientRect().left) + ".." + Math.round(e.getBoundingClientRect().right));
       // overlap among top-chrome controls
-      const chrome = [["floor", floor], ["viewSwitch", viewSwitch], ["fit", fit], ["menu", q(".nav--menu")], ["toggle", toggle], ["overflow", overflow]]
+      const chrome = [["floor", floor], ["viewSwitch", viewSwitch], ["fit", fit], ["sidebar", q(".app-bar .title button")], ["settings", q(".robot-name")], ["toggle", toggle], ["overflow", overflow]]
         .filter(([, el]) => el).map(([n, el]) => [n, a.rect(el)]);
       const overlaps = [];
       for (let i = 0; i < chrome.length; i += 1) for (let j = i + 1; j < chrome.length; j += 1) {

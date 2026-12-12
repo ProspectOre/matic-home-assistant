@@ -139,6 +139,13 @@ export interface QueueChangeAction {
   };
 }
 
+/** The robot and native mission named when the user pressed Repeat. */
+export interface RepeatCleanAction {
+  readonly id: "repeat-clean";
+  readonly token: string;
+  readonly entryId: string;
+}
+
 export interface AcknowledgeQueueUncertainAction {
   readonly id: "acknowledge-queue-uncertain";
   /** Opaque operation token prevents a stale recovery button clearing newer work. */
@@ -149,7 +156,7 @@ export interface AcknowledgeQueueUncertainAction {
 /** Told once whether this save was acknowledged, so Discard changes? settles on its own save. */
 export type SaveSettled = (saved: boolean) => void;
 
-export type WorkspaceAction = { readonly id: string; readonly settled?: SaveSettled } | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction;
+export type WorkspaceAction = { readonly id: string; readonly settled?: SaveSettled } | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction;
 
 export interface ResourceStamp {
   readonly entryKey: string;
@@ -722,6 +729,8 @@ export interface HassLike {
   readonly connected?: boolean;
   readonly language?: string;
   readonly selectedLanguage?: string;
+  readonly dockedSidebar?: string;
+  readonly kioskMode?: boolean;
   /** The user's number and date formatting; `time_zone: "server"` means config.time_zone. */
   readonly locale?: { readonly language?: string; readonly time_zone?: string };
   readonly config?: { readonly time_zone?: string; readonly unit_system?: { readonly length?: string } };
@@ -739,6 +748,7 @@ export interface HassLike {
     readonly is_admin?: boolean;
   };
   readonly auth?: {
+    readonly external?: { readonly config?: { readonly hasSidebar?: boolean } };
     readonly accessToken?: string;
     readonly data?: { readonly access_token?: string };
   };

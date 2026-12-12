@@ -92,3 +92,9 @@ recent finished clean again, like **Clean again** in the Matic app's history.
 It starts only while the robot is docked or idle and, like any direct clean,
 ends a plan docked between rooms. Tried on a real robot, it started the same
 rooms as the previous clean within 10 seconds.
+
+A plan can span several robot sessions. To repeat only the session you
+reviewed, pass its `repeat_target.id` from `/api/matic_robot/runs/{entry_id}`
+as `params.expected_session_id`. If the session changed or is no longer
+available, the command returns `redo_session_changed` without starting a
+clean. Omit the parameter to repeat whichever session ended most recently.

@@ -1,7 +1,7 @@
 import { LitElement, adoptStyles, css, html, nothing } from "lit";
 import { controls } from "./controls";
 import type { renderDrawTools } from "./draw-tools";
-import { icon, iconHelp, iconMapOptions, iconOrbitLeft, iconOrbitRight, iconTiltDown, iconTiltUp } from "./icons";
+import { icon, iconClose, iconHelp, iconMapOptions, iconOrbit, iconTiltDown, iconTiltUp } from "./icons";
 import { RovingFocusController } from "./roving-focus";
 import { readCanvasPalette, watchTheme } from "./theme-probe";
 import { base, tokens } from "./tokens";
@@ -20,12 +20,12 @@ import {
   canFollowRobot,
   canShowExactPose,
   canShowLiveMap,
-  forcesTop,
   initialWorkspaceState,
   savedMapPosition,
 } from "./state";
 import { translate } from "./localize";
 import { chunkStatus, LazyChunk } from "./lazy-chunk";
+import type { SheetController } from "./sheet-controller";
 
 export const WORKSPACE_INTENT_EVENT = "matic-workspace-intent";
 export const WORKSPACE_ACTION_EVENT = "matic-workspace-action";
@@ -99,8 +99,6 @@ export class MaticMapCanvasV4 extends LitElement {
     }
 
 
-    button, input { font: inherit; }
-
     .map-root {
       position: relative;
       overflow: hidden;
@@ -111,7 +109,7 @@ export class MaticMapCanvasV4 extends LitElement {
       background: var(--ms-local);
       touch-action: none;
       cursor: grab;
-      container-type: inline-size;
+      container-type: size;
     }
 
     .map-root.navigating { cursor: grabbing; }
@@ -134,29 +132,27 @@ export class MaticMapCanvasV4 extends LitElement {
     ::slotted(.sheet-scrim) { pointer-events: auto; }
     .map-context { position: absolute; inset-block-start: 0; inset-inline-start: 0; display: flex; gap: var(--ms-space-2); align-items: center; max-inline-size: calc(100% - 60px); }
     ::slotted(select) { min-inline-size: 0; }
-    .map-tools { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: flex; flex-direction: row; align-items: start; gap: var(--ms-space-1); }
-    .map-control { position: relative; }
-    .map-control > summary { list-style: none; cursor: pointer; }
+    .map-tools { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: flex; align-items: start; gap: var(--ms-space-1); }
+    .map-control > summary { list-style: none; }
     .map-control > summary::-webkit-details-marker { display: none; }
     .map-controls-pending { position: absolute; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; z-index: 18; max-inline-size: min(20rem, calc(100vw - 1.5rem)); padding: var(--ms-space-2); }
     .camera-steps { position: absolute; inset-block-end: var(--map-sheet-offset, 0px); inset-inline-end: 0; }
-    .map-root:has(.ms-chip--selected) .camera-steps { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem); }
     :host([narrow]) .map-context { max-inline-size: calc(100% - 52px); gap: var(--ms-space-1); }
-    :host([narrow]) .map-tools { gap: 2px; }
-    :host([narrow]) .map-tools > .ms-btn, :host([narrow]) .map-control > summary { padding-inline: var(--ms-space-1); }
+    /* The orbit arrows describe physical motion, independent of text direction. */
+    .camera-steps .orbit-left .ms-icon { transform: scaleX(-1); }
     :host([data-short]) .camera-steps { display: none; }
     /* Touch rotates and tilts with two fingers; the steps are for a mouse or pen. */
     @media (hover: none) and (pointer: coarse) { .camera-steps { display: none; } }
 
 
     .map-message { position: absolute; z-index: 4; }
-    /* Both status chips sit below the first row of controls. */
-    .map-rail > .ms-chip, .choosing { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; }
+    /* Only the saved date needs a second row. Keep room selection above the labels. */
+    .map-rail > .ms-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; }
     .map-rail > .ms-chip { pointer-events: none; }
     .map-rail > .ms-chip > span { overflow: hidden; text-overflow: ellipsis; }
     .map-rail:has(> .ms-chip) .map-tools { inset-block-start: var(--row); }
-    /* Centred in the row beside the map tools' column (44px, its padding and the gap). */
-    .choosing { inset-inline-end: calc(44px + 2 * var(--ms-space-1) + var(--ms-space-2)); align-items: center; }
+    .choosing { align-items: center; min-inline-size: 0; }
+    .choosing .ms-chip { block-size: auto; min-block-size: 1.5rem; overflow-wrap: anywhere; }
     @media (any-pointer: coarse) { .choosing .ms-btn { min-inline-size: var(--ms-control); min-block-size: var(--ms-control); } }
 
     .scene-window {
@@ -205,9 +201,12 @@ export class MaticMapCanvasV4 extends LitElement {
   }
   .map-rail:has(> .ms-chip) .map-context { position: static; grid-area: 1 / 1; max-inline-size: 100%; }
   .map-rail:has(> .ms-chip) .map-tools { position: static; grid-area: 1 / 2; }
+  .map-rail:has(> .ms-chip) .map-tools:has(.map-controls-pending) { position: relative; inset: auto; }
   .map-rail > .ms-chip { position: static; grid-area: 2 / 1 / auto / -1; }
 }
 @container (max-width: 29rem) {
+/* Keep the top row of room labels below the selection controls. */
+.map-rail:has(.choosing) ~ .scene-window { inset-block-start: min(4.5rem, (100% - var(--map-sheet-offset, 0px)) / 3); }
 .map-tools > button { padding-inline: 0; inline-size: var(--ms-control); }
 }
 @media (forced-colors: active) {
@@ -236,8 +235,9 @@ export class MaticMapCanvasV4 extends LitElement {
   recipes: TemplateResult | null = null;
   scheme: ColorScheme = "";
   #renderer: RendererController | null = null;
+  optionsSheet?: Pick<SheetController, "narrow" | "compact" | "detent" | "setDetent">;
   #mapOptionsOpen = false;
-  readonly #mapControlPanels = new LazyChunk(this, () => import("./map-control-panels"));
+  readonly #mapControlPanels = new LazyChunk(this, async () => (await import("./map-control-panels")).mapControls(this));
   #rendererMode: RendererDiagnostics["mode"] | null = null;
   #gestures: GestureController | null = null;
   #rendererLayersStatus: RendererModuleStatus = "idle";
@@ -589,26 +589,11 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   #toggleHelp(event: Event): void {
-    // The menu closes before its click reaches the document's outside-click handler.
     event.stopPropagation();
     const control = event.currentTarget as HTMLElement;
-    const details = control.closest("details");
-    const launcher = details?.querySelector<HTMLElement>("summary") ?? control;
-    if (details) details.open = false;
+    const launcher = this.renderRoot.querySelector<HTMLElement>("[data-map-menu]") ?? control;
     launcher.focus({ preventScroll: true });
     launcher.dispatchEvent(new CustomEvent(MAP_HELP_EVENT, { bubbles: true, composed: true }));
-  }
-
-  #controlKeyDown(event: KeyboardEvent): void {
-    if (event.key !== "Escape") return;
-    const details = (event.currentTarget as HTMLElement).closest("details");
-    if (!details?.open) return;
-    event.preventDefault();
-    event.stopPropagation();
-    details.open = false;
-    this.#mapOptionsOpen = false;
-    this.requestUpdate();
-    details.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
   }
 
   #controlToggled(event: Event): void {
@@ -618,26 +603,17 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   #renderControlPanel(): TemplateResult {
-    const state = this.state;
-    const t = (key: string, fallback: string, placeholders?: NoticePlaceholders) => this.#t(key, fallback, placeholders);
     const controls = this.#mapControlPanels.value;
-    if (this.#mapControlPanels.status === "ready" && controls) {
-      const context = {
-        state,
-        taskView: forcesTop(state),
-        rideDisabled: !canFollowRobot(state, "ride") && state.followMode !== "ride",
-        helpOpen: this.help !== null,
-        t,
-        intent: (intent: WorkspaceIntent) => this.#intent(intent),
-        fit: () => { this.#unfollow(); this.#renderer?.fit(); this.#intent({ type: "fit-map" }); },
-        openHelp: (event: Event) => this.#toggleHelp(event),
-      };
-      return controls.renderMapPanel(context);
-    }
-    const status = this.#mapControlPanels.status === "idle" ? "loading" : this.#mapControlPanels.status;
+    if (controls) return controls({
+      t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders),
+      intent: (intent) => this.#intent(intent),
+      fit: () => { this.#unfollow(); this.#renderer?.fit(); this.#intent({ type: "fit-map" }); },
+      openHelp: (event) => this.#toggleHelp(event),
+    });
+    const status = this.#mapControlPanels.status;
     const retry = (event: Event) => this.retry ? this.retry(event) : window.location.reload();
     return html`<div class="map-controls-pending ms-surface ms-surface--overlay">
-      ${chunkStatus(status, this.localize, retry, {
+      ${chunkStatus(status === "idle" ? "loading" : status, this.localize, retry, {
         loading: { key: "v4_map_controls_loading", fallback: "Loading map controls…" },
         failed: { key: "v4_map_controls_failed", fallback: "Map controls didn't load. Reload the page to try again." },
       })}
@@ -661,6 +637,13 @@ export class MaticMapCanvasV4 extends LitElement {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape") {
       event.preventDefault();
+      const options = this.renderRoot.querySelector<HTMLDetailsElement>(".map-control[open]");
+      if (options) {
+        event.stopPropagation();
+        options.open = false;
+        options.querySelector("summary")?.focus({ preventScroll: true });
+        return;
+      }
       if (this.help !== null) {
         this.#toggleHelp(event);
         return;
@@ -740,26 +723,29 @@ export class MaticMapCanvasV4 extends LitElement {
             <span class="ms-sr-only">${this.#t("v4_history_chip_label", "Saved map, read only, {date}, {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
             <span aria-hidden="true">${this.#t("v4_saved_map", "Saved map")} · ${this.#t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
           </div>
-        ` : state.workflow === "rooms" ? html`
-          <div class="choosing ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_choosing_rooms", "Choosing rooms")}>
-            <span class="ms-chip ms-chip--selected" aria-hidden="true">${this.#t("v4_choosing_rooms", "Choosing rooms")}</span>
-            <button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
-          </div>
         ` : nothing}
-        <div class="map-context"><slot name="floor"></slot></div>
+        <div class="map-context">
+          <slot name="floor"></slot>
+          ${!saved && state.workflow === "rooms" ? html`
+            <div class="choosing ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_choosing_rooms", "Choosing rooms")}>
+              <span class="ms-chip ms-chip--selected" aria-hidden="true">${this.#t("v4_choosing_rooms", "Choosing rooms")}</span>
+              <button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
+            </div>
+          ` : nothing}
+        </div>
 
         ${showCamera ? html`
           <div class="camera-steps ms-cluster ms-surface ms-surface--floating" role="toolbar" aria-orientation="horizontal" aria-label=${this.#t("map_camera_controls", "Map camera controls")}>
-            <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_rotate_left", "Rotate left")} aria-keyshortcuts="[" @click=${() => this.#orbit(-52, 0)}>${icon(iconOrbitLeft)}</button>
+            <button class="ms-btn ms-btn--icon orbit-left" type="button" aria-label=${this.#t("map_rotate_left", "Rotate left")} aria-keyshortcuts="[" @click=${() => this.#orbit(-52, 0)}>${icon(iconOrbit)}</button>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_tilt_down", "Lower viewing angle")} aria-keyshortcuts="PageDown" @click=${() => this.#orbit(0, 30)}>${icon(iconTiltDown)}</button>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_tilt_up", "Raise viewing angle")} aria-keyshortcuts="PageUp" @click=${() => this.#orbit(0, -30)}>${icon(iconTiltUp)}</button>
-            <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_rotate_right", "Rotate right")} aria-keyshortcuts="]" @click=${() => this.#orbit(52, 0)}>${icon(iconOrbitRight)}</button>
+            <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_rotate_right", "Rotate right")} aria-keyshortcuts="]" @click=${() => this.#orbit(52, 0)}>${icon(iconOrbit)}</button>
           </div>
         ` : nothing}
 
         <div class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
-          ${showMapChoices ? html`<details name="map-controls" class="map-control ms-surface ms-surface--floating" ?open=${this.#mapOptionsOpen} @toggle=${(event: Event) => this.#controlToggled(event)} @keydown=${this.#controlKeyDown}>
-            <summary class="ms-btn ms-btn--icon" role="button" data-map-menu aria-expanded=${String(this.#mapOptionsOpen)} aria-label=${this.#t("v4_map_options", "Map options")} title=${this.#t("v4_map_options", "Map options")}>${icon(iconMapOptions)}</summary>
+          ${showMapChoices ? html`<details name="map-controls" class="map-control ms-surface ms-surface--floating" ?open=${this.#mapOptionsOpen} @toggle=${(event: Event) => this.#controlToggled(event)}>
+            <summary class="ms-btn ms-btn--icon" role="button" data-map-menu aria-expanded=${String(this.#mapOptionsOpen)} aria-label=${this.#t("v4_map_options", "Map options")} title=${this.#t("v4_map_options", "Map options")}>${icon(this.#mapOptionsOpen ? iconClose : iconMapOptions)}</summary>
             ${this.#mapOptionsOpen ? this.#renderControlPanel() : nothing}
           </details>` : nothing}
           ${!showMapChoices ? html`<button class="ms-btn ms-btn--icon ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_map_controls_help", "Map controls")} aria-expanded=${String(Boolean(this.help))} aria-controls="navigation-help" @click=${this.#toggleHelp}>${icon(iconHelp)}</button>` : nothing}

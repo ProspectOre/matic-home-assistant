@@ -54,7 +54,14 @@ interface RunTrailReference {
   readonly startedAt: string | null;
 }
 
+export interface RepeatTarget {
+  readonly id: string;
+  readonly endedAt: string;
+  readonly rooms: readonly string[];
+}
+
 export interface RunHistory {
+  readonly repeatTarget: RepeatTarget | null;
   readonly entryId: string;
   readonly mapSessionKey: string | null;
   /** False when the robot's own history could not be read this time. */
@@ -157,6 +164,17 @@ const trailReferences = (value: unknown): RunTrailReference[] => {
   });
 };
 
+// A missing or unusable shortcut must never prevent Activity from loading.
+const repeatTarget = (value: unknown): RepeatTarget | null => {
+  if (!value || typeof value !== "object") return null;
+  const { id, rooms, ended_at } = value as Unchecked<wire.RepeatTarget>;
+  const endedAt = time(ended_at);
+  if (typeof id !== "string" || !/^robot-[a-f0-9]{20}$/u.test(id) || !endedAt
+    || !Array.isArray(rooms) || !rooms.length || rooms.length > MAX_ITEMS
+    || !rooms.every((name) => typeof name === "string" && name.trim() && name.length <= 128)) return null;
+  return { id, endedAt, rooms };
+};
+
 export const parseRunHistory = (value: unknown): RunHistory => {
   const payload: Unchecked<wire.RunHistory> = record(value, "invalid-runs");
   if (!Array.isArray(payload.runs) || payload.runs.length > MAX_RUNS) return fail("invalid-runs");
@@ -164,6 +182,7 @@ export const parseRunHistory = (value: unknown): RunHistory => {
     entryId: text(payload.entry_id, 128, "invalid-runs"),
     mapSessionKey: optionalText(payload.map_session_key, 128, "invalid-runs"),
     robotHistory: payload.robot_history === true,
+    repeatTarget: payload.robot_history === true ? repeatTarget(payload.repeat_target) : null,
     runs: payload.runs.map((candidate) => {
       const run: Unchecked<wire.RunRecord> = record(candidate, "invalid-run");
       return {
@@ -418,7 +437,8 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
     const changed = shown !== undefined && key !== shown && Boolean(key)
       && (state.workflow === "runs" || state.resources.runs.status !== "idle");
     shown = key;
-    if (changed) refresh();
+    // Opening an archived trail uses its own read on the saved floor.
+    if (changed && state.selection.floorId === "current") refresh();
     schedule();
   });
   return () => {

@@ -935,8 +935,8 @@ test.describe("Precision", () => {
     const hint = panel.locator(".draw-hint");
     expect((await hint.boundingBox()).y).toBeLessThan(groupBox.y);
     await expect(group).toContainText("Strokes follow the map's resolution. Zooming changes the view, not the area.");
-    // Docked settings are a section, not a layer: the app bar keeps its menu.
-    await expect(gallery.getByRole("button", { name: "Open Home Assistant sidebar", exact: true })).toBeVisible();
+    // Docked settings are a section, not a layer: robot settings remain accessible.
+    await expect(gallery.getByRole("banner").getByRole("button", { name: /^Settings / })).toBeVisible();
     await brushField(group).press("Escape");
     await expect.poll(async () => (await snapshot(page)).precisionOpen).toBe(false);
     await expect(group).toHaveCount(0);
@@ -1046,7 +1046,7 @@ test.describe("Area review", () => {
     await expect(bar.getByRole("button")).toHaveText(["Redraw", "Save area", "Clean once"]);
     const save = bar.getByRole("button", { name: "Save area", exact: true });
     await expect(save).toHaveAttribute("aria-disabled", "true");
-    await expect(save).toHaveAccessibleDescription("Can't save until you name the area.");
+    await expect(save).toHaveAccessibleDescription("Enter a name to save this area.");
     await expect(bar.getByRole("button", { name: "Clean once", exact: true })).toBeEnabled();
     await expect(panel.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
     // Redraw lives in the bar, not the body, while the bar is Stop-free.
@@ -1303,7 +1303,7 @@ test.describe("History", () => {
     await expect(gallery.locator("matic-map-canvas-v4 .scene-window")).toHaveAttribute(
       "aria-label", "Saved read-only map for Saved floor 1. Live robot position is hidden.",
     );
-    await expect(panel.getByText(/never show where the robot is now/)).toHaveCount(1);
+    await expect(panel.getByText("Each saved map shows one floor at a point in time. You can't edit it or see the robot's live position.", { exact: true })).toHaveCount(1);
     await expect(panel.getByText(/Return to current floor/)).toHaveCount(0);
     await expect(panel.getByText("Current", { exact: true })).toHaveCount(0);
     await expect(panel.getByText("Read only", { exact: true })).toHaveCount(0);

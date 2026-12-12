@@ -12,7 +12,7 @@ integration has), **robot** (needs new robot evidence).
 | **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Room schedules and daily limits apply. | panel |
 | **Choose rooms** | Switches the map to 2D room colors and starts a selection. | panel |
 | **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
-| **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Names the latest ended clean with a robot record. Hidden until one is available. | panel |
+| **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Names the rooms in the robot’s latest ended session. A managed run can span several sessions. Hide Repeat when the target is unknown and recheck its ID before sending. | panel |
 
 Shortcuts sit under it as tiles (a plan or custom area with one Run button
 each; Run starts it at once). Then one line for the next scheduled run from

@@ -13,10 +13,9 @@ const active = () => page.evaluate(() => {
   if (!el || el === document.body) return { tag: "body", name: "", cls: "", inShell: false, rect: null };
   const label = (el.getAttribute("aria-label") || el.textContent || el.value || "").trim().replace(/\s+/g, " ").slice(0, 44);
   const r = el.getBoundingClientRect();
-  const root = el.getRootNode();
   return {
     tag: el.localName, cls: [...el.classList].slice(0, 3).join("."), name: label, id: el.id,
-    tabindex: el.getAttribute("tabindex"), inShell: true,
+    tabindex: el.getAttribute("tabindex"), inShell: true, inModal: Boolean(el.closest("dialog:modal")), role: el.getAttribute("role"),
     rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) },
     inViewport: r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1,
   };
@@ -68,30 +67,31 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   log(`K2d Focus returns to the "Choose rooms" launcher @${w}`, /Choose rooms/.test(a.name), `focus = ${fmt(a)}`);
 }
 
-// ---------- K3: plan editor heading focus + Escape ----------
+// ---------- K3: plan preview heading focus + Escape ----------
 for (const [w, h] of [[390, 844], [1440, 900]]) {
   console.log(`\n--- K3 plan editor @${w}x${h}`);
   await openScenario(page, "ready", { width: w, height: h });
   await inject(page);
   // The picker opens from the Plans tab, which keeps the focus.
-  let t = await tabTo((x) => /^Plans$/.test(x.name));
+  const tab = await tabTo((x) => x.role === "tab" ? x.name === "Home" : x.name === "Plans");
+  if (tab.a.role === "tab") await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await settleAll();
   let a = await active();
   log(`K3a Plans tab -> picker, focus stays on the tab @${w}`, (await snap()).workflow === "plans" && /^Plans/.test(a.name), `focus = ${fmt(a)}`);
-  t = await tabTo((x) => x.tag === "button" && !/Back|workspace|sidebar|Map options|Show|Fit|3D|2D/.test(x.name) && x.name.length > 3, 12);
-  console.log("   first plan-list control after heading:", fmt(t.a));
+  const t = await tabTo((x) => x.cls.includes("plan-open"));
+  console.log("   saved plan:", fmt(t.a));
   await page.keyboard.press("Enter");
   await settleAll();
   a = await active();
   const s = await snap();
-  log(`K3b Plan list -> plan editor heading focus @${w}`, s.workflow === "plan" && a.tag === "h2", `workflow=${s.workflow} focus = ${fmt(a)}`);
+  log(`K3b Plan list -> plan preview heading focus @${w}`, t.ok && s.workflow === "plan" && a.tag === "h2", `workflow=${s.workflow} focus = ${fmt(a)}`);
   await page.keyboard.press("Escape");
   await settleAll();
   a = await active();
   const s2 = await snap();
-  log(`K3c Escape from plan editor returns to plans list @${w}`, s2.workflow === "plans", JSON.stringify(s2));
-  log(`K3d Focus restored to the plan row that opened the editor @${w}`, a.tag !== "h2" && a.tag !== "body", `focus = ${fmt(a)}`);
+  log(`K3c Escape from plan preview returns to plans list @${w}`, s2.workflow === "plans", JSON.stringify(s2));
+  log(`K3d Focus restored to the plan row that opened the preview @${w}`, a.cls.includes("plan-open") && a.name === t.a.name, `focus = ${fmt(a)}`);
 }
 
 // ---------- K4: Escape ordering dialog -> precision -> Full map -> workflow ----------
@@ -116,11 +116,11 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   const dialogGone = order[0].dialog === null;
   const precisionNext = dialogGone && order[1].precisionOpen === false;
   const fullMapNext = order[2].fullMap === false;
-  const workflowNext = order[3].workflow === "none";
+  const draftProtected = order[3].workflow === "draw" && order[3].dialog === "discardDraft" && order[4].dialog === null && order[4].workflow === "draw";
   log(`K4 discardDraft @${w}: Esc1 closes dialog`, dialogGone, JSON.stringify(order[0]));
   log(`K4 discardDraft @${w}: Esc2 closes precision`, precisionNext, JSON.stringify(order[1]));
   log(`K4 discardDraft @${w}: Esc3 leaves Full map`, fullMapNext, JSON.stringify(order[2]));
-  log(`K4 discardDraft @${w}: Esc4 leaves workflow`, workflowNext, JSON.stringify(order[3]));
+  log(`K4 discardDraft @${w}: Esc4 asks before discarding and Esc5 keeps the draft`, draftProtected, JSON.stringify(order.slice(3)));
   log(`K4 discardDraft @${w}: focus stays inside the shell after every Esc (so the next Esc works)`, seq.every((x) => x.inShell), seq.map((x) => x.a).join(" | "));
 }
 
@@ -129,25 +129,24 @@ for (const [w, h] of [[390, 844]]) {
   await openScenario(page, "plan-dirty", { width: w, height: h, patch: { dialog: "discardDraft" } });
   await inject(page);
   await settleAll();
-  const seen = [];
-  let a = await active();
-  seen.push(fmt(a));
-  for (let i = 0; i < 4; i += 1) { await page.keyboard.press("Tab"); a = await active(); seen.push(fmt(a)); }
-  const inDialog = await page.evaluate(() => {
-    const shell = document.querySelector("matic-map-studio-gallery-v0-4-0").shadowRoot.querySelector(".stage").firstElementChild;
-    const dlg = shell.shadowRoot.querySelector(".dialog");
-    let el = shell.shadowRoot.activeElement;
-    return Boolean(dlg && el && dlg.contains(el));
-  });
-  log("K5a Tab cycles inside dialog (4 Tabs)", inDialog, seen.join(" -> "));
-  const inertApp = await page.evaluate(() => {
-    const shell = document.querySelector("matic-map-studio-gallery-v0-4-0").shadowRoot.querySelector(".stage").firstElementChild;
-    return shell.shadowRoot.querySelector(".app").hasAttribute("inert");
-  });
-  log("K5b Background .app is inert while dialog open", inertApp, `inert=${inertApp}`);
-  await page.keyboard.press("Shift+Tab");
-  a = await active();
-  log("K5c Shift+Tab stays in dialog", /Keep cleaning|Stop/.test(a.name), fmt(a));
+  // A native modal lets Tab visit browser chrome but keeps the page behind it inert.
+  const cycle = async key => {
+    const seen = [await active()];
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press(key);
+      seen.push(await active());
+    }
+    return seen;
+  };
+  const staysInModal = seen => seen.every(a => a.inModal || a.tag === "body")
+    && new Set(seen.filter(a => a.inModal).map(a => a.name)).size === 3;
+  const forward = await cycle("Tab");
+  log("K5a Tab reaches all three dialog actions", staysInModal(forward), forward.map(fmt).join(" -> "));
+  await page.locator("[data-map-menu]").focus();
+  const focused = await active();
+  log("K5b The modal blocks focus on the map", focused.inModal, fmt(focused));
+  const backward = await cycle("Shift+Tab");
+  log("K5c Shift+Tab stays out of the background", staysInModal(backward), backward.map(fmt).join(" -> "));
 }
 
 // ---------- K6: draw toolbar roving focus ----------
@@ -170,33 +169,26 @@ await inject(page);
 for (const [w, h] of [[1440, 900], [390, 844]]) {
   await openScenario(page, "ready", { width: w, height: h });
   await inject(page);
-  let t = await tabTo((x) => /Map options/.test(x.name));
+  const menu = page.locator("[data-map-menu]");
+  const toggle = await tabTo(x => x.name === "Map options");
   await page.keyboard.press("Enter");
   await settleAll();
-  let a = await active();
-  log(`K7a Map options opens and focus enters the menu @${w}`, /Map detail|Auto/.test(a.name) || a.tag === "select", fmt(a));
+  const expanded = () => menu.getAttribute("aria-expanded");
+  const onMenu = async () => (await active()).name === "Map options";
+  log(`K7a Map options opens with focus on its heading @${w}`, toggle.ok && await onMenu() && await expanded() === "true", fmt(await active()));
   await page.keyboard.press("Escape");
   await settleAll();
-  a = await active();
-  log(`K7b Escape closes menu, focus returns to Map options @${w}`, /Map options/.test(a.name), fmt(a));
-  // Help
-  const help = await page.evaluate(() => {
-    const a = window.__uxAudit; const el = a.all().find((e) => /How to move the map/.test(e.getAttribute("aria-label") || e.textContent || "") && e.localName === "button" && a.visible(e));
-    return el ? { name: el.getAttribute("aria-label") || el.textContent.trim() } : null;
-  });
-  if (help) {
-    t = await tabTo((x) => x.tag === "button" && /How to move the map/.test(x.name), 80);
-    await page.keyboard.press("Enter");
-    await settleAll();
-    a = await active();
-    log(`K7c Help opens, focus enters popover @${w}`, /Close/.test(a.name), fmt(a));
-    await page.keyboard.press("Escape");
-    await settleAll();
-    a = await active();
-    log(`K7d Escape closes help, focus returns to launcher @${w}`, /How to move the map/.test(a.name), fmt(a));
-  } else {
-    console.log(`   (help launcher not rendered @${w} state ready)`);
-  }
+  log(`K7b Escape closes Map options and restores focus @${w}`, await onMenu() && await expanded() === "false", fmt(await active()));
+  await page.keyboard.press("Enter");
+  await settleAll();
+  const help = await tabTo(x => x.name === "Map controls");
+  await page.keyboard.press("Enter");
+  await settleAll();
+  const dialog = page.getByRole("dialog", { name: "How to move the map" });
+  log(`K7c Help opens and takes focus @${w}`, help.ok && await dialog.isVisible() && await dialog.evaluate(el => el.matches(":focus-within")), fmt(await active()));
+  await page.keyboard.press("Escape");
+  await settleAll();
+  log(`K7d Escape closes help and returns to Map options @${w}`, await dialog.isHidden() && await onMenu(), fmt(await active()));
 }
 
 // ---------- K8: Full map enter/exit via keyboard ----------

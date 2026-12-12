@@ -1222,6 +1222,15 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
   }
 
+  test("the picker shows the order for mixed plans and for plans with only custom areas", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "home-shortcut-areas" });
+    await spaceTab(gallery, "Plans").click();
+    const daily = gallery.locator('[data-plan-row="daily"]');
+    const spots = gallery.locator('[data-plan-row="spots"]');
+    await expect(daily.getByText("3 rooms · 2 custom areas · Smart Order", { exact: true })).toBeVisible();
+    await expect(spots.getByText("2 custom areas · Saved order", { exact: true })).toBeVisible();
+  });
+
   // The picker: the default plan first, then catalog order; line 2 the
   // count and order; line 3 the due work or "Needs attention"; a paused plan
   // shows only its chip; Create a plan is the last, secondary row.
@@ -1239,14 +1248,14 @@ test.describe("Map Studio v0.4 foundation", () => {
     const daily = gallery.getByRole("button", { name: /^Daily clean/ });
     await expect(daily.getByText("Daily clean", { exact: true })).toBeVisible();
     await expect(daily.getByText("Default", { exact: true })).toBeVisible();
-    await expect(daily.getByText("Default", { exact: true })).toHaveAttribute("title", "Run plan in Home Assistant runs this plan.");
-    await expect(daily).toHaveAccessibleDescription("Run plan in Home Assistant runs this plan.");
+    await expect(daily.getByText("Default", { exact: true })).toHaveAttribute("title", "Home Assistant uses this plan when Run plan doesn't specify one.");
+    await expect(daily).toHaveAccessibleDescription("Home Assistant uses this plan when Run plan doesn't specify one.");
     await expect(daily.getByText("3 rooms · Smart Order", { exact: true })).toBeVisible();
     // Intl.ListFormat joins the rooms that share a due kind.
     await expect(daily.locator(".line")).toHaveText(["Mop due in Kitchen and Living room", "Optimal vacuum due in Kitchen"]);
     const weekend = gallery.getByRole("button", { name: /^Weekend refresh/ });
     await expect(weekend.locator(".ms-chip")).toHaveCount(0);
-    await expect(weekend.getByText("2 rooms · Top to bottom, as listed", { exact: true })).toBeVisible();
+    await expect(weekend.getByText("2 rooms · Saved order", { exact: true })).toBeVisible();
     await expect(weekend.locator(".line")).toHaveText("Needs attention before it can run");
     // Line 3 is one size whatever it says (--ms-t-meta).
     const size = (row) => row.locator(".line").first().evaluate((element) => getComputedStyle(element).fontSize);
@@ -1319,9 +1328,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans,
         value: { ...state.resources.plans.value, plans: [], selectedPlan: null } } } });
     });
-    await expect(gallery.getByText("Save a plan to repeat rooms or custom areas.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Create a plan to reuse your rooms, areas, and cleaning settings.", { exact: true })).toBeVisible();
     // The card stands alone: no "Tap a plan" description above it.
-    await expect(gallery.getByText("Tap a plan to see its next run.")).toHaveCount(0);
+    await expect(gallery.getByText("Open a plan to preview the next clean or edit its settings.")).toHaveCount(0);
     await expect(gallery.locator("[data-plan-row]")).toHaveCount(0);
     const create = gallery.getByRole("button", { name: "Create a plan", exact: true });
     await expect(create).toHaveClass(/ms-btn--primary/);
@@ -1375,7 +1384,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect(gallery.getByText("3 rooms · about 33 min", { exact: true })).toBeVisible();
       await expect(gallery.getByText("Mop due in Kitchen, Living room, and Office", { exact: true })).toBeVisible();
       await expect(gallery.getByRole("heading", { name: "Next run", level: 3 })).toBeVisible();
-      await expect(gallery.getByText("Smart Order cleans the rooms and areas that have waited longest first, checking again each time.", { exact: true })).toBeVisible();
+      await expect(gallery.getByText("Smart Order checks before each run and cleans the longest-waiting rooms and areas first.", { exact: true })).toBeVisible();
       // Smart Order: an unnumbered list, one setting string per row.
       // role=list covers ol and ul, so the tag carries "unnumbered".
       await expect(runList(gallery)).toHaveJSProperty("tagName", "UL");
@@ -1384,7 +1393,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect(rows.locator(".ms-chip.ms-num")).toHaveCount(0);
       const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
       await expect(enabled).toHaveAttribute("aria-checked", "true");
-      await expect(enabled).toHaveAccessibleDescription("When it's on, this plan can run from here, from automations and from Home Assistant actions.");
+      await expect(enabled).toHaveAccessibleDescription("Allow this plan to run here, in automations, and through Home Assistant actions.");
       await expect(gallery.getByText("Returns to the dock when finished", { exact: true })).toBeVisible();
       await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true })).toBeEnabled();
       await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
@@ -1395,7 +1404,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-ordered" });
     await settleWorkspace(gallery);
     await expect(runList(gallery).getByRole("listitem")).toHaveText(["1 Office Vacuum · Optimal", "2 Kitchen Vacuum · Optimal", "3 Living room Vacuum · Optimal"]);
-    await expect(gallery.getByText("Smart Order cleans the rooms and areas that have waited longest first, checking again each time.")).toHaveCount(0);
+    await expect(gallery.getByText("Smart Order checks before each run and cleans the longest-waiting rooms and areas first.")).toHaveCount(0);
 
     await gallery.evaluate((element) => element.setScenario("plan-run-areas"));
     await settleWorkspace(gallery);
@@ -1519,7 +1528,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
     await expect(enabled).not.toHaveAttribute("aria-disabled", "true");
     const base = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
-    const hint ="When it's on, this plan can run from here, from automations and from Home Assistant actions.";
+    const hint ="Allow this plan to run here, in automations, and through Home Assistant actions.";
     for (const [patch, reason] of [
       [{ command: "pending", pendingAction: "save-plan" }, "Waiting for Home Assistant to save the plan."],
       [{ command: "pending", pendingAction: "run-plan" }, "Waiting for Home Assistant to check the next run."],
@@ -1824,8 +1833,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     }, await gallery.evaluate((element) => element.getWorkspaceSnapshot()));
     // The failed check is one line above the rows with
     // its Try again button.
-    const problem = gallery.locator(".check-lines .line", { hasText: "room settings" });
-    await expect(problem).toContainText("Home Assistant couldn't check the room settings.");
+    const problem = gallery.locator(".check-lines .line").filter({ has: page.getByRole("button", { name: "Try again", exact: true }) });
+    await expect(problem).toContainText("Home Assistant couldn't confirm the cleaning settings for these rooms.");
     await expect(problem.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   });
 
@@ -6082,16 +6091,8 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("makes the first cleaning decision explicit without a phantom Run plan action", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
 
-    const navigation = gallery.getByRole("button", { name: "Open Home Assistant sidebar" });
-    await expect(navigation).toBeVisible();
-    await page.evaluate((tag) => {
-      window.__navigationToggles = 0;
-      document.querySelector(tag).addEventListener("hass-toggle-menu", () => {
-        window.__navigationToggles += 1;
-      });
-    }, GALLERY_TAG);
-    await navigation.click();
-    expect(await page.evaluate(() => window.__navigationToggles)).toBe(1);
+    await expect(gallery.getByRole("button", { name: "Open Home Assistant sidebar" })).toHaveCount(0);
+    await expect(gallery.getByRole("banner").getByRole("button", { name: /^Settings / })).toBeVisible();
 
     await expect(gallery.getByRole("heading", { name: "Home", level: 2 })).toBeVisible();
     await expect(gallery.getByRole("combobox", { name: "Robot", exact: true })).toHaveCount(0);
@@ -7900,6 +7901,14 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
     const gallery = await loadPhone(page, { scenario: "rooms" });
     await selectMapView(gallery, "2D photo");
     await fitMap(gallery);
+    const sheet = gallery.locator(".mobile-sheet");
+    await expect(sheet).toHaveAttribute("data-detent", "half");
+    // A temporary resize for map options must not leave the floor moving
+    // under a tap after Fit. Let ResizeObserver commit the new bounds.
+    expect(await sheet.evaluate((el) => el.getAnimations().some((animation) =>
+      animation instanceof CSSTransition && animation.playState === "running"))).toBe(false);
+    await expect.poll(() => sheetSeam(gallery)).toBeLessThanOrEqual(1);
+    await settleSheet(gallery);
     const root = gallery.locator(".map-root");
     const { x, y, roomId } = await findRoomPoint(page, gallery);
 
@@ -8284,12 +8293,13 @@ for (const width of [1024, 1100]) {
     await expect(chip).toBeVisible();
     await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
     const chipBox = await chip.boundingBox();
-    for (const selector of [".map-context", ".map-tools"]) {
-      const box = await gallery.locator(selector).boundingBox();
-      expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
-        && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y, selector).toBe(false);
-    }
-    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+    const floor = gallery.getByRole("combobox", { name: "Choose floor" });
+    const options = gallery.getByRole("button", { name: "Map options", exact: true });
+    await expect(floor).toBeVisible();
+    const floorBox = await floor.boundingBox();
+    expect(chipBox.x).toBeGreaterThanOrEqual(floorBox.x + floorBox.width);
+    expect(chipBox.x + chipBox.width).toBeLessThanOrEqual((await options.boundingBox()).x);
+    await options.click();
     const view = gallery.getByRole("group", { name: "View", exact: true });
     await expect(view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true })).toBeEnabled();
     await view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true }).click();
@@ -8672,7 +8682,7 @@ for (const flag of ["complete", "floorCoherent", "sessionVerified"]) test(`Name 
 });
 
 for (const [missing, reason] of [
-  ["name", "Can't save until you name the area."],
+  ["name", "Enter a name to save this area."],
   ["circles", "Can't save until you draw the area."],
 ]) test(`Save area names the missing ${missing} in its disabled reason`, async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "ready" });
@@ -9024,7 +9034,7 @@ test("companion safe areas keep navigation and drawing actions clear of system U
     element.style.setProperty("--safe-area-inset-top", "62px");
     element.style.setProperty("--safe-area-inset-bottom", "34px");
   });
-  const navigation = gallery.getByRole("button", { name: "Open Home Assistant sidebar", exact: true });
+  const navigation = gallery.getByRole("banner").getByRole("button", { name: /^Settings / });
   const bar = gallery.locator(".app-bar");
   await expect.poll(async () => (await navigation.boundingBox())?.y).toBeGreaterThanOrEqual(62);
   const initialHeight = (await bar.boundingBox()).height;
@@ -9283,7 +9293,20 @@ test.describe("plan primary action", () => {
       .toMatchObject({ label: "Done", enabled: false, reason: "Waiting for the map to be ready.", reasonKey: "v4_reason_save_plan_map" });
     expect(await primary(page, "plan-legacy-oversized"))
       .toMatchObject({ label: "Done", enabled: false, reasonKey: "v4_reason_save_plan_room_limit" });
-    expect(await primary(page, "plan-new")).toMatchObject({ enabled: false, reasonKey: "v4_reason_save_plan" });
+    expect(await primary(page, "plan-new")).toMatchObject({
+      enabled: false, reasonKey: "v4_reason_save_plan", reason: "Name your plan and choose at least one room or custom area.",
+    });
+  });
+
+  test("Save names only the missing detail once a draft has a name or a cleaning target", async ({ page }) => {
+    for (const [scenario, name] of [["plan-saved-intelligent", ""], ["plan-run-areas-only", "  "]]) {
+      expect(await primary(page, scenario, { state: { planView: "edit" }, draft: { name, dirty: true } })).toMatchObject({
+        id: "save-plan", label: "Save", enabled: false, reasonKey: "v4_reason_plan_name", reason: "Enter a plan name.",
+      });
+    }
+    expect(await primary(page, "plan-new", { draft: { name: "Morning", dirty: true } })).toMatchObject({
+      id: "save-plan", enabled: false, reasonKey: "v4_reason_plan_targets", reason: "Choose at least one room or custom area.",
+    });
   });
 
   test("Run plan waits for the next-run check or a plan save before the robot fallback", async ({ page }) => {
@@ -10049,7 +10072,7 @@ test.describe("plan shell", () => {
     await scenario(gallery, "plan-new");
     await expect(heading).toHaveText("New plan");
     await scenario(gallery, "plans");
-    await expect(gallery.locator(".panel-description")).toHaveText("Tap a plan to see its next run.");
+    await expect(gallery.locator(".panel-description")).toHaveText("Open a plan to preview the next clean or edit its settings.");
   });
 
   test("Run goes back to the picker; Edit has no back button", async ({ page }) => {

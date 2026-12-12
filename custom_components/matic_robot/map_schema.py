@@ -195,10 +195,19 @@ class RunRecord(RunEntry):
     trails: list[RunTrailReference]
 
 
+class RepeatTarget(TypedDict):
+    """The robot mission the Repeat shortcut can actually replay."""
+
+    id: str
+    ended_at: str
+    rooms: list[str]
+
+
 class RunHistory(TypedDict):
     entry_id: str
     map_session_key: str | None
     robot_history: bool
+    repeat_target: RepeatTarget | None
     runs: list[RunRecord]
 
 
