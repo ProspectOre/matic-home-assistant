@@ -133,3 +133,62 @@ test("Clear filters restores every activity type, room and day and returns keybo
   await expect(day).toHaveValue("");
   await expect(timeline.locator("[data-run]")).toHaveCount(3);
 });
+
+test("Activity keeps the selected room and day in sync while history refreshes @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
+  const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+  const room = timeline.getByRole("combobox", { name: "Room", exact: true });
+  const day = timeline.getByRole("combobox", { name: "Day", exact: true });
+  const refresh = (name) => gallery.evaluate((element, roomName) => {
+    const state = element.getWorkspaceSnapshot();
+    const resource = state.resources.runs;
+    const history = element.originalHistory ??= resource.value;
+    const run = {
+      ...history.runs[0], id: "filtered-clean", startedAt: "2026-03-12T12:00:00Z",
+      rooms: [{ ...history.runs[0].rooms[0], name: roomName }],
+    };
+    const runs = roomName ? [run, ...history.runs] : history.runs;
+    const next = roomName === null ? { ...resource, status: "loading", value: null }
+      : { ...resource, status: "ready", value: { ...history, runs } };
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources, runs: next } });
+  }, name);
+
+  await refresh("Library");
+  await room.selectOption("Library");
+  await day.selectOption("2026-03-12");
+  await expect(timeline.locator("[data-run]")).toHaveCount(1);
+  await refresh(null);
+  await expect(timeline.locator("[data-run]")).toHaveCount(0);
+  await refresh("LIBRARY");
+  await expect(timeline.locator('[data-run="filtered-clean"]')).toBeVisible();
+  await expect(room).toHaveValue("LIBRARY");
+  await expect(day).toHaveValue("2026-03-12");
+  await refresh("");
+  await expect(timeline.getByText("No activity matches these filters.")).toBeVisible();
+  await expect(room.locator("option:checked")).toHaveText(/^library$/i);
+  await expect(day).toHaveValue("2026-03-12");
+  await timeline.getByRole("button", { name: "Clear filters" }).click();
+  await expect(room).toHaveValue("");
+  await expect(day).toHaveValue("");
+  await expect(timeline.locator("[data-run]")).toHaveCount(3);
+});
+
+for (const change of ["switching robots", "losing administrator access"]) {
+  test(`Activity clears room and day filters when ${change}`, async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "runs" });
+    const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+    await timeline.getByRole("combobox", { name: "Room", exact: true }).selectOption({ index: 1 });
+    await timeline.getByRole("combobox", { name: "Day", exact: true }).selectOption({ index: 1 });
+    const clear = timeline.getByRole("button", { name: "Clear filters" });
+    await expect(clear).toBeVisible();
+    await gallery.evaluate((element, switchRobot) => {
+      const state = element.getWorkspaceSnapshot();
+      const entry = { ...state.resources.entry, entryId: "another-robot" };
+      element.replaceWorkspaceState(switchRobot
+        ? { ...state, resources: { ...state.resources, entry } }
+        : { ...state, host: { ...state.host, administrator: false } });
+    }, change === "switching robots");
+    await expect(clear).toHaveCount(0);
+    await expect(timeline.locator("option:checked:not([value=''])")).toHaveCount(0);
+  });
+}

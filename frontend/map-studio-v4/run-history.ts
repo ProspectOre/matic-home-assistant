@@ -123,6 +123,9 @@ class MaticRunHistoryV4 extends LitElement {
     if (changed.has("state") || changed.has("backend")) {
       const state = this.state;
       const entryId = state.resources.entry?.entryId;
+      const previous = changed.get("state");
+      if (previous && (previous.resources.entry?.entryId !== entryId
+        || (previous.host.administrator && !state.host.administrator))) this.#clearFilters();
       const key = state.host.administrator && state.host.connected && entryId ? entryId : "";
       if (key !== this.#galleryKey || this.backend !== this.#galleryBackend) {
         this.#galleryKey = key;
@@ -474,8 +477,16 @@ class MaticRunHistoryV4 extends LitElement {
       ? this.state.resources.history.value : null;
     const all = activityTimeline(history?.runs ?? [], this._gallery, maps,
       this.dates ?? { language: "en", timeZone: "UTC" }, new Date(), this.#t("v4_activity_no_date", "Date not reported"));
-    const rooms = activityRooms(all, this.dates?.language ?? "en");
-    const days = [...new Map(all.map((entry) => [entry.dayKey ?? "unknown", entry.dayHeading])).entries()];
+    // A refresh can temporarily drop the selected room or date. Keep both
+    // choices visible until the user clears them, even when no rows match.
+    const language = this.dates?.language ?? "en";
+    const rooms = activityRooms(all, language, this._room);
+    const selectedRoom = this._room?.toLocaleLowerCase();
+    const days = new Map(all.map((entry) => [entry.dayKey ?? "unknown", entry.dayHeading]));
+    if (this._day && !days.has(this._day)) {
+      days.set(this._day, this._day === "unknown" ? this.#t("v4_activity_no_date", "Date not reported")
+        : formatDateTime(this._day, { language, timeZone: "UTC" }, { dateStyle: "long" }));
+    }
     const filtered = filterActivityTimeline(all, this._kind, this._room, this._day);
     const grouped = groupActivityDays(filtered.slice(0, this._shown));
     return html`
@@ -492,17 +503,17 @@ class MaticRunHistoryV4 extends LitElement {
               @click=${() => { this._kind = kind; this._shown = 50; }}>${label}</button>`;
           })}
         </div>
-        ${rooms.length || days.length ? html`<div class="scope-filters">
+        ${rooms.length || days.size ? html`<div class="scope-filters">
           ${rooms.length ? html`<label class="room-filter ms-meta">${this.#t("v4_activity_filter_room", "Room")}
-            <select class="ms-select" .value=${this._room ?? ""} @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
-              <option value="">${this.#t("v4_activity_all_rooms", "All rooms")}</option>
-              ${rooms.map((room) => html`<option dir="auto" value=${room}>${room}</option>`)}
+            <select class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
+              <option value="" .selected=${!this._room}>${this.#t("v4_activity_all_rooms", "All rooms")}</option>
+              ${rooms.map((room) => html`<option dir="auto" value=${room} .selected=${room.toLocaleLowerCase() === selectedRoom}>${room}</option>`)}
             </select>
           </label>` : nothing}
-          ${days.length ? html`<label class="date-filter ms-meta">${this.#t("v4_activity_filter_day", "Day")}
-            <select class="ms-select" .value=${this._day ?? ""} @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
-              <option value="">${this.#t("v4_activity_all_days", "All days")}</option>
-              ${days.map(([key, heading]) => html`<option value=${key}>${heading}</option>`)}
+          ${days.size ? html`<label class="date-filter ms-meta">${this.#t("v4_activity_filter_day", "Day")}
+            <select class="ms-select" @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
+              <option value="" .selected=${!this._day}>${this.#t("v4_activity_all_days", "All days")}</option>
+              ${[...days].map(([key, heading]) => html`<option value=${key} .selected=${key === this._day}>${heading}</option>`)}
             </select>
           </label>` : nothing}
         </div>` : nothing}

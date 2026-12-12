@@ -68,6 +68,9 @@ test("kind and room filters use record evidence and expose stable room choices",
     run("kitchen", "2026-12-01T16:00:00Z", [{ name: "Kitchen", result: "completed" }]),
   ], gallery, history, dates, now);
   assert.deepEqual(activityRooms(entries, "en"), ["Hall", "Kitchen"]);
+  assert.deepEqual(activityRooms(entries, "en", "KITCHEN"), ["Hall", "Kitchen"]);
+  assert.deepEqual(activityRooms(entries, "en", "Den"), ["Den", "Hall", "Kitchen"]);
+  assert.deepEqual(activityRooms([], "en", "Den"), ["Den"]);
   assert.deepEqual(filterActivityTimeline(entries, "photos", null).map(({ id }) => id), ["album:tour"]);
   assert.deepEqual(filterActivityTimeline(entries, "all", "kitchen").map(({ id }) => id), ["run:kitchen", "album:tour"]);
   assert.deepEqual(filterActivityTimeline(entries, "maps", "Kitchen"), []);

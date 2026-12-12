@@ -144,13 +144,19 @@ export const filterActivityTimeline = (
     && (!room || entry.roomNames.some((name) => name.toLocaleLowerCase() === room.toLocaleLowerCase()))
     && (!day || (day === "unknown" ? entry.dayKey === null : entry.dayKey === day)));
 
-export const activityRooms = (items: readonly ActivityItem[], language: string): readonly string[] => {
+export const activityRooms = (
+  items: readonly ActivityItem[], language: string, selected: string | null = null,
+): readonly string[] => {
   const names = new Map<string, string>();
   for (const entry of items) {
     for (const name of entry.roomNames) {
       const key = name.toLocaleLowerCase();
       if (!names.has(key)) names.set(key, name);
     }
+  }
+  if (selected) {
+    const key = selected.toLocaleLowerCase();
+    if (!names.has(key)) names.set(key, selected);
   }
   return [...names.values()].sort((left, right) => left.localeCompare(right, language, { sensitivity: "base" }));
 };
