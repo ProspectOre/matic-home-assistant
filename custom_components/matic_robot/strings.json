@@ -808,6 +808,7 @@
     "v4_run_running": "In progress",
     "v4_run_finished": "Finished",
     "v4_repeat_clean": "Repeat",
+    "v4_repeat_changed": "The last clean changed. Nothing started. Check the rooms before trying again.",
     "v4_repeat_daily_limit": "A room has a daily clean limit. Choose rooms to start a clean that respects it.",
     "v4_last_clean": "Last clean",
     "v4_last_clean_accessible": "Last clean, {summary}",
@@ -2069,6 +2070,9 @@
     },
     "emote_kind_required": {
       "message": "Choose an emote: nod, shake, pirouette, or snap."
+    },
+    "redo_session_changed": {
+      "message": "The last clean changed. Check the rooms before trying again."
     },
     "redo_robot_busy": {
       "message": "The robot is busy. Clean again starts only while the robot is docked or idle."

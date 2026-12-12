@@ -105,7 +105,7 @@ for (const [label, viewport] of [["phone", { width: 390, height: 844 }], ["wide"
   });
 }
 
-test("Repeat and last clean use the newest ended run with a robot record", async ({ page }) => {
+test("Repeat needs an explicit robot session even when Last clean has a thumbnail", async ({ page }) => {
   const gallery = await stage(page, { width: 390, height: 844 });
   const run = { id: "robot-run", source: "home_assistant", startedAt: "2026-12-01T08:00:00Z",
     endedAt: "2026-12-01T08:30:00Z", planName: null, outcome: "finished", ending: "finished",
@@ -113,6 +113,13 @@ test("Repeat and last clean use the newest ended run with a robot record", async
   await patch(gallery, "state", { resources: { ...(await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources)),
     runs: { status: "ready", value: { entryId: "synthetic-entry", mapSessionKey: null, robotHistory: true, runs: [run] }, problem: null } } });
   const repeat = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Repeat", exact: true });
+  await expect(repeat).toHaveCount(0);
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const runs = state.resources.runs;
+    const repeatTarget = { id: "robot-01234567890123456789", endedAt: "2026-12-01T08:30:00Z", rooms: ["Kitchen"] };
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources, runs: { ...runs, value: { ...runs.value, repeatTarget } } } });
+  });
   await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
   const lastClean = gallery.getByRole("button", { name: /Last clean/ });
   await expect(lastClean).toBeVisible();
@@ -522,6 +529,7 @@ for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400%
       optionalUiReady: true,
       resources: { ...resources, runs: { status: "ready", value: {
         entryId: "synthetic-entry", mapSessionKey: "a".repeat(64), robotHistory: true,
+        repeatTarget: { id: "robot-01234567890123456789", endedAt: "2026-12-01T08:30:00Z", rooms: ["Kitchen"] },
         runs: [{ id: "recent-run", source: "home_assistant", startedAt: "2026-12-01T08:00:00Z",
           endedAt: "2026-12-01T08:30:00Z", planName: null, outcome: "finished", ending: "finished",
           rooms: [{ name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: "recent-run" }],

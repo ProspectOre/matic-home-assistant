@@ -4,12 +4,15 @@ import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 const COPY = "A room has a daily clean limit. Choose rooms to start a clean that respects it.";
 const LOCALIZED_COPY = "This daily limit needs a managed clean from Rooms.";
 const SHORTCUTS = { "matic_robot_home_shortcuts.synthetic-entry": { version: 2, pins: [], excluded: [] } };
+const TARGET = { id: "robot-12345678901234567890", ended_at: "2026-12-01T08:30:00Z", rooms: ["Kitchen"] };
 const RUNS = {
+  repeat_target: TARGET,
   entry_id: "synthetic-entry",
   robot_history: true,
   runs: [{ id: "robot-run", source: "home_assistant", started_at: "2026-12-01T08:00:00Z",
     ended_at: "2026-12-01T08:30:00Z", plan_name: null, outcome: "finished", ending: "finished",
-    rooms: [{ name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: "robot-run" }],
+    rooms: [{ name: "Hall", result: "unconfirmed" }, { name: "Den", result: "unconfirmed" },
+      { name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: "robot-run" }],
 };
 
 const mount = async (page) => {
@@ -39,10 +42,39 @@ test("Repeat dispatches only once while its service call is pending", async ({ p
   await repeat.dispatchEvent("click");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([{
-    domain: "vacuum", service: "send_command", data: { command: "redo_last_clean" },
+    domain: "vacuum", service: "send_command", data: { command: "redo_last_clean", params: { expected_session_id: TARGET.id } },
     target: { entity_id: "vacuum.synthetic" },
   }]);
   await page.evaluate(() => window.__panelFixture.releaseService());
+});
+
+test("Repeat names only the native mission and refreshes a stale record without sending again", async ({ page }) => {
+  const panel = await mount(page);
+  const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
+  await expect(repeat).toHaveAccessibleDescription(/^Kitchen · /);
+  await expect(panel.getByRole("button", { name: /Last clean/ })).toContainText("1 of 3 rooms");
+  await page.evaluate(() => {
+    window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
+    window.__panelFixture.failNextService("send_command", {
+      translation_domain: "matic_robot", translation_key: "redo_session_changed",
+    });
+  });
+  await repeat.click();
+  await expect(panel.getByRole("region", { name: "Notifications" }).getByText(/The last clean changed. Nothing started/)).toBeVisible();
+  await expect(repeat).toHaveAccessibleDescription(/^Office · /);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map((call) => call.data.params.expected_session_id))).toEqual([TARGET.id]);
+});
+
+test("a stale Repeat event cannot start a different session or robot", async ({ page }) => {
+  const panel = await mount(page);
+  await panel.evaluate((element, token) => {
+    const shell = [...element.shadowRoot.children].find((node) => node.localName.startsWith("matic-map-shell-v4"));
+    for (const detail of [{ id: "repeat-clean" }, { id: "repeat-clean", token, entryId: "other" },
+      { id: "repeat-clean", token: "robot-22222222222222222222", entryId: "synthetic-entry" }]) {
+      shell.dispatchEvent(new CustomEvent("matic-workspace-action", { detail, composed: true, bubbles: true }));
+    }
+  }, TARGET.id);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
 test("Home refreshes Repeat and Last clean as a new clean finishes", async ({ page }) => {
@@ -71,8 +103,11 @@ test("Home refreshes Repeat and Last clean as a new clean finishes", async ({ pa
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.runs.status)).toBe("ready");
   await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
   // The robot reports the final history after it has already gone back to the dock.
-  await page.evaluate(() => Object.assign(window.__runHistory.runs[0], { ended_at: "2026-12-02T08:30:00Z",
-    outcome: "finished", ending: "finished", rooms: [{ name: "Office", result: "completed" }] }));
+  await page.evaluate(() => {
+    Object.assign(window.__runHistory.runs[0], { ended_at: "2026-12-02T08:30:00Z",
+      outcome: "finished", ending: "finished", rooms: [{ name: "Office", result: "completed" }] });
+    window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
+  });
   await expect(repeat).toHaveAccessibleDescription(/Office/);
   await panel.getByRole("button", { name: /Last clean/ }).click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().selection.runId)).toBe("new-run");
@@ -92,7 +127,7 @@ test("a refused Repeat shows the verified daily-limit reason once and stays on H
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(({ domain, service, data, target }) =>
     ({ domain, service, data, target })))).toEqual([{
-    domain: "vacuum", service: "send_command", data: { command: "redo_last_clean" },
+    domain: "vacuum", service: "send_command", data: { command: "redo_last_clean", params: { expected_session_id: TARGET.id } },
     target: { entity_id: "vacuum.synthetic" },
   }]);
 });

@@ -21,6 +21,7 @@ from custom_components.matic_robot.client.models import (
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.managed_executor import async_finish_plan_run
 from custom_components.matic_robot.plan_model import MANUAL_ROOM_SEQUENCE_PLAN_ID
+from custom_components.matic_robot.run_history import native_run_id
 from custom_components.matic_robot.run_trails import LIVE_TRAIL_ID, RunTrails
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
 from custom_components.matic_robot.slam_view_data import observe_trail
@@ -106,6 +107,7 @@ async def test_history_view_lists_runs_with_trails_on_this_map(
     assert payload["entry_id"] == "entry"
     assert payload["map_session_key"] == key
     assert payload["robot_history"] is True
+    assert payload["repeat_target"] is None
     assert [run["trail"] for run in payload["runs"]] == [
         LIVE_TRAIL_ID,
         stored["id"],
@@ -185,6 +187,42 @@ async def test_archived_trails_are_readable_when_a_different_frame_is_live(
         await view.get(request, "entry")
 
 
+async def test_repeat_names_a_single_mission_inside_a_managed_run(
+    hass: HomeAssistant,
+) -> None:
+    runtime = _runtime()
+    runtime.run_trails = RunTrails(hass, "entry")
+    native = CleaningSessionRecord(
+        b"den", _session("2026-10-28T10:00:00Z", "2026-10-28T10:12:00Z")
+    )
+    runtime.client.async_get_cleaning_session_records = AsyncMock(
+        return_value=(
+            native,
+            CleaningSessionRecord(b"open", _session("2026-10-29T10:00:00Z", None)),
+        )
+    )
+    runtime.cleaning_plans.history.run_history = MagicMock(
+        return_value=[
+            {
+                "id": "managed",
+                "source": "home_assistant",
+                "rooms": [{"name": "Kitchen"}, {"name": "Hall"}, {"name": "Den"}],
+                "thumbnail": native_run_id(b"another-mission"),
+            }
+        ]
+    )
+    response = await MaticRunHistoryView().get(
+        _request(_hass(_entry(runtime))), "entry"
+    )
+    payload = json.loads(response.body)
+    assert len(payload["runs"][0]["rooms"]) == 3
+    assert payload["repeat_target"] == {
+        "id": native_run_id(b"den"),
+        "ended_at": "2026-10-28T10:12:00+00:00",
+        "rooms": ["Den"],
+    }
+
+
 async def test_history_view_still_lists_runs_when_robot_history_fails(
     hass: HomeAssistant,
 ) -> None:
@@ -200,6 +238,7 @@ async def test_history_view_still_lists_runs_when_robot_history_fails(
         )
         payload = json.loads(response.body)
         assert payload["robot_history"] is False
+        assert payload["repeat_target"] is None
         assert payload["runs"] == []
         runtime.cleaning_plans.history.run_history.assert_called_with(
             "synthetic-serial", ()

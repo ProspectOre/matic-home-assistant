@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import type { DateFormat, NoticePlaceholders, Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
+import type { DateFormat, NoticePlaceholders, RepeatCleanAction, Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { icon, iconHome, iconNewArea, iconRooms } from "./icons";
 import { homeState, readyPlans } from "./shell-presentation";
 import { canEditCoordinates, canShowLiveMap, canStartMotion } from "./state";
@@ -10,7 +10,7 @@ export interface HomeRootHost {
   readonly t: (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
   readonly dates: DateFormat | undefined;
   readonly dispatch: (intent: WorkspaceIntent) => void;
-  readonly dispatchAction: (id: string) => void;
+  readonly dispatchAction: (id: string | RepeatCleanAction) => void;
   /** A tap that opens `workflow` and records its launcher for focus return; inert while held. */
   readonly launch: (workflow: Workflow, held: boolean) => () => void;
   readonly openRobot: (event: Event) => void;

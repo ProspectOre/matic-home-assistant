@@ -125,3 +125,15 @@ test("relative headings use the local calendar across a short daylight-saving da
   assert.equal(entries[3].dayKey, "2026-03-07");
   assert.equal(entries[4].dayHeading, "Sin fecha");
 });
+
+test("only a complete robot target can enable Repeat, independent of the merged timeline", () => {
+  const target = { id: "robot-12345678901234567890", ended_at: "2026-12-01T08:30:00Z", rooms: ["Den"] };
+  const parse = (value, robot_history = true) =>
+    parseRunHistory({ entry_id: "entry", runs: [], robot_history, repeat_target: value }).repeatTarget;
+  assert.deepEqual(parse(target), { id: target.id, endedAt: target.ended_at, rooms: ["Den"] });
+  assert.equal(parse(target, false), null);
+  for (const value of [null, undefined, {}, { ...target, id: "managed" }, { ...target, ended_at: null },
+    { ...target, rooms: [] }, { ...target, rooms: ["Den", " "] }, { ...target, rooms: Array(65).fill("Hall") }]) {
+    assert.equal(parse(value), null);
+  }
+});

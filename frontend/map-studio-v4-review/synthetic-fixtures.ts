@@ -252,6 +252,7 @@ export const syntheticRuns = (): RunHistory => ({
   entryId: "synthetic-entry",
   mapSessionKey: SYNTHETIC_MAP_SESSION_KEY,
   robotHistory: true,
+  repeatTarget: { id: "robot-01234567890123456789", endedAt: "2026-10-27T09:30:00+00:00", rooms: ["Bedroom"] },
   runs: [
     {
       id: "run-3", source: "home_assistant", startedAt: "2026-10-29T16:05:00+00:00", endedAt: "2026-10-29T16:41:00+00:00",

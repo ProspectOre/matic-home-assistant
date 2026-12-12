@@ -3,18 +3,12 @@ import type { DateFormat } from "./contracts";
 import { formatRelativeDate } from "./localize";
 import type { Translate } from "./plan-copy";
 
-export const repeatableRun = (runs: readonly RunRecord[]): RunRecord | null =>
-  runs.find((run) => !!run.endedAt && !!run.thumbnail) ?? null;
-
 export const lastFinishedRun = (runs: readonly RunRecord[]): RunRecord | null =>
   runs.find((run) => !!run.endedAt) ?? null;
 
-export const roomsSummary = (run: RunRecord, t: Translate): string => {
-  const items = [...run.rooms, ...run.areas].map(({ name }) => name);
-  if (items.length > 1) return t("v4_repeat_rooms_more", "{name} + {count}", { name: items[0]!, count: items.length - 1 });
-  if (items.length === 1) return items[0]!;
-  return run.planName ?? t("v4_run_clean", "Clean");
-};
+export const roomsSummary = (rooms: readonly string[], t: Translate): string => rooms.length > 1
+  ? t("v4_repeat_rooms_more", "{name} + {count}", { name: rooms[0]!, count: rooms.length - 1 })
+  : rooms[0] ?? "";
 
 export const smartStopTargetName = (target: NonNullable<RunRecord["smartStopTarget"]>, t: Translate): string =>
   target.name || (target.kind === "room"

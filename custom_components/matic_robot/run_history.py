@@ -18,7 +18,7 @@ from .client import (
     is_sha256_hex,
     native_session_hash,
 )
-from .map_schema import RunEntry, RunItem, RunOutcome, SmartStopTarget
+from .map_schema import RepeatTarget, RunEntry, RunItem, RunOutcome, SmartStopTarget
 from .plan_records import LastRun, stored_last_run
 
 RUN_HISTORY_LIMIT = 50
@@ -333,6 +333,31 @@ def smart_stop_target_snapshot(value: object) -> SmartStopTarget | None:
 def native_run_id(key: bytes) -> str:
     """Return the public id of a robot history record, which also names its map."""
     return "robot-" + sha256(key).hexdigest()[:20]
+
+
+def last_ended_session(
+    records: Iterable[CleaningSessionRecord],
+) -> CleaningSessionRecord | None:
+    """Use the same robot history ordering for Home and redo_last_clean."""
+    return max(
+        (record for record in records if record.session.ended_at),
+        key=lambda record: record.session.ended_at or "",
+        default=None,
+    )
+
+
+def repeat_target(record: CleaningSessionRecord | None) -> RepeatTarget | None:
+    """Never infer a replayable mission from a managed run's thumbnail."""
+    if record is None or not record.key:
+        return None
+    ended_at = run_timestamp(record.session.ended_at)
+    names = record.session.rooms
+    if not ended_at or not names or len(names) > MAX_HISTORY_ROOMS:
+        return None
+    rooms = [_name(name, "") for name in names]
+    if not all(rooms):
+        return None
+    return {"id": native_run_id(record.key), "ended_at": ended_at, "rooms": rooms}
 
 
 def native_entry(record: CleaningSessionRecord) -> RunEntry:

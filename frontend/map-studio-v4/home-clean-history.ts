@@ -3,7 +3,7 @@ import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
 import { homeState } from "./shell-presentation";
 import { canStartMotion } from "./state";
-import { lastCleanParts, lastFinishedRun, repeatableRun, roomsSummary } from "./last-clean";
+import { lastCleanParts, lastFinishedRun, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { homeRetry } from "./home-retry";
 import { icon, iconChevronRight, iconHistory } from "./icons";
@@ -15,17 +15,17 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
   const history = state.resources.runs.value;
   const runs = history && history.entryId === state.resources.entry?.entryId ? history.runs : null;
   if (repeatOnly) {
-    const repeat = repeatableRun(runs ?? []);
+    if (!runs || !history?.robotHistory || !history.repeatTarget || state.resources.runs.status === "error") return nothing;
+    const repeat = history.repeatTarget;
     const disabled = !canStartMotion(state);
-    if (!repeat?.endedAt) return nothing;
-    const rooms = roomsSummary(repeat, t);
+    const rooms = roomsSummary(repeat.rooms, t);
     const date = formatRelativeDate(repeat.endedAt, dates, { dateStyle: "medium" });
     return html`<button class="ms-btn ms-btn--secondary" type="button" data-repeat-clean
       aria-label=${t("v4_repeat_clean", "Repeat")}
       aria-describedby=${disabled ? "home-repeat-description home-reason" : "home-repeat-description"}
       aria-disabled=${disabled ? "true" : nothing}
       @click=${() => {
-        if (!disabled) host.dispatchAction("repeat-clean");
+        if (!disabled) host.dispatchAction({ id: "repeat-clean", token: repeat.id, entryId: history.entryId });
       }}>${icon(iconHistory)}<span>${t("v4_repeat_clean", "Repeat")}<small id="home-repeat-description">${rooms}${rooms && date ? " · " : ""}<span>${date}</span></small></span></button>`;
   }
   const last = lastFinishedRun(runs ?? []);

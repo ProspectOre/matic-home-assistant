@@ -18,6 +18,7 @@ from .const import DOMAIN
 from .entity import MaticEntity
 from .managed_run import validation_error
 from .robot_controls import QUEUE_COMMANDS, RobotControls, queue_options
+from .run_history import last_ended_session, repeat_target
 from .stop_return import admit_stop, async_send_stop, schedule_dock_after_stop
 from .stores import Store
 from .vacuum_catalog import FloorSegmentCatalog
@@ -282,7 +283,9 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 run_id=run_id,
             )
 
-    async def async_redo_last_clean(self) -> None:
+    async def async_redo_last_clean(
+        self, *, expected_session_id: str | None = None
+    ) -> None:
         """Clean the most recent finished clean again, as the Matic app does."""
         serial_number = self.session.info.serial_number
         if self._plans.cadence.has_any_daily_limit(serial_number):
@@ -306,12 +309,18 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 translation_key="robot_command_failed",
             ) from err
         # A record with no end time is a clean still open on the robot.
-        finished = [record for record in records if record.session.ended_at]
-        if not finished:
+        latest = last_ended_session(records)
+        if expected_session_id is not None:
+            target = repeat_target(latest)
+            if target is None or target["id"] != expected_session_id:
+                raise validation_error(
+                    "The last clean changed. Check the rooms before trying again.",
+                    "redo_session_changed",
+                )
+        if latest is None:
             raise validation_error(
                 "The robot has no finished clean to repeat", "redo_no_previous_clean"
             )
-        latest = max(finished, key=lambda item: item.session.ended_at or "")
         # Like any direct clean, the new clean takes ownership from a plan.
         async with commands.motion_lease(fence):
             if commands.holds_task():
@@ -361,7 +370,14 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         """Run one of the documented Matic commands for scripts and dashboards."""
         normalized = command.strip().lower().replace("-", "_").replace(" ", "_")
         if normalized == "redo_last_clean":
-            await self.async_redo_last_clean()
+            if isinstance(params, dict) and "expected_session_id" in params:
+                expected = params["expected_session_id"]
+                await self.async_redo_last_clean(
+                    expected_session_id=expected if isinstance(expected, str) else ""
+                )
+            else:
+                # Existing scripts explicitly request the latest clean.
+                await self.async_redo_last_clean()
             return
         if normalized == "sink_summon":
             await self._commands.async_sink_summon()
