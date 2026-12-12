@@ -116,7 +116,9 @@ test("the layer toggles and key fit a phone", async ({ page }) => {
   const view = panel.getByRole("group", { name: "View", exact: true });
   const helpAction = view.getByRole("button", { name: "Map controls", exact: true });
   await expect(helpAction).toBeVisible();
-  expect((await helpAction.boundingBox()).width).toBeGreaterThan((await view.boundingBox()).width * 0.8);
+  const helpBox = await helpAction.boundingBox();
+  expect(helpBox.width).toBeGreaterThanOrEqual(44);
+  expect(helpBox.height).toBeGreaterThanOrEqual(44);
   await helpAction.click();
   const help = await panel.getByRole("dialog", { name: "How to move the map", exact: true }).boundingBox();
   const tools = await panel.locator(".map-tools").boundingBox();
@@ -134,7 +136,7 @@ const entry = (id, key, extra = {}) => ({
   floor_layers_url: "/api/matic_robot/floor_layers/synthetic", ...extra,
 });
 
-test("each robot keeps its own layers, and a robot with none saved starts with them off @household", async ({ page }) => {
+test("each robot keeps its own layers and a new robot starts with the defaults @household", async ({ page }) => {
   const panel = await mount(page, {
     initialCatalogEntries: [
       entry("synthetic-entry", "a", { wifi_heatmap_url: "/api/matic_robot/wifi_heatmap/synthetic" }),
@@ -151,6 +153,8 @@ test("each robot keeps its own layers, and a robot with none saved starts with t
 
   await (await robotPicker(panel)).selectOption("synthetic-entry-b");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.entry?.entryId)).toBe("synthetic-entry-b");
+  await expect(panel.locator("[data-map-panel]")).toHaveCount(0);
+  await openLayers(panel);
   await expect(quick(panel, "floor-types")).toHaveAttribute("aria-pressed", "false");
   expect(await shown(panel)).toMatchObject({ wifi: null, floorTypes: null });
   await quick(panel, "floor-types").click();
@@ -193,6 +197,8 @@ test("a late layer read for one robot never replaces the next robot's layers @ho
   await quick(panel, "floor-types").click();
   await expect.poll(content).toEqual({ entry: "synthetic-entry", wifi: [-48], carpet: 1, vent: 0 });
   await (await robot()).selectOption("synthetic-entry-b");
+  await expect(panel.locator("[data-map-panel]")).toHaveCount(0);
+  await openLayers(panel);
   await quick(panel, "wifi").click();
   await quick(panel, "floor-types").click();
   const b = { entry: "synthetic-entry-b", wifi: [-88], carpet: 0, vent: 1 };
@@ -207,4 +213,100 @@ test("a late layer read for one robot never replaces the next robot's layers @ho
   await page.evaluate(() => { window.__panelFixture.releaseLayerRead(); window.__panelFixture.releaseLayerRead(); });
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
   expect(await content()).toEqual(b);
+});
+
+test("Layers counts the switches on this map and resets only those choices", async ({ page }) => {
+  const panel = await mount(page);
+  await openLayers(panel);
+  const options = panel.locator("[data-map-panel]");
+  const count = options.locator(".layer-count");
+  const reset = options.getByRole("button", { name: "Reset layers" });
+  await expect(count).toHaveText("2 of 5 on");
+  await expect(reset).toBeDisabled();
+  for (const key of ["labels", "zones", "trail", "floor-types", "wifi"]) await quick(panel, key).click();
+  await expect(count).toHaveText("3 of 5 on");
+  await expect(reset).toBeEnabled();
+  await reset.click();
+  await expect(count).toHaveText("2 of 5 on");
+  await expect(reset).toBeDisabled();
+  for (const key of ["labels", "zones"]) await expect(quick(panel, key)).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => shown(panel)).toEqual({ trail: null, wifi: null, floorTypes: null });
+  await expect.poll(() => saved(page)).toEqual({ "synthetic-entry": {
+    trail: false, wifi: false, floorTypes: false, zones: true, labels: true,
+  } });
+  await expect(options).toBeVisible();
+});
+
+test("Map options makes room on a phone and returns the sheet without losing a selection @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const panel = await mount(page);
+  const menu = panel.getByRole("button", { name: "Map options", exact: true });
+  const sheet = panel.locator(".mobile-sheet");
+  const palette = panel.locator("[data-map-panel]");
+  await expect(sheet).toHaveAttribute("data-detent", "half");
+  await menu.tap();
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
+  await expect(palette).toBeVisible();
+  await expect.poll(() => palette.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const targets = [...node.querySelectorAll("[data-layer-control]")].map((button) => button.getBoundingClientRect());
+    return targets.length === 5 && targets.every((r) => r.height >= 44 && r.top >= box.top && r.bottom <= box.bottom);
+  })).toBe(true);
+  await quick(panel, "labels").tap();
+  await expect(quick(panel, "labels")).toHaveAttribute("aria-pressed", "false");
+  await menu.tap();
+  await expect(sheet).toHaveAttribute("data-detent", "half");
+  await menu.tap();
+  await expect(quick(panel, "labels")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(palette).toHaveCount(0);
+  await expect(sheet).toHaveAttribute("data-detent", "half");
+  await sheet.getByRole("button", { name: "Collapse panel" }).tap();
+  await menu.tap();
+  await expect(palette).toBeVisible();
+  await menu.tap();
+  await expect(palette).toHaveCount(0);
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
+});
+
+test("Zoom updates the camera in place and Fit restores the floor and launcher focus", async ({ page }) => {
+  const panel = await mount(page);
+  await openLayers(panel);
+  const controls = panel.locator("[data-map-panel]");
+  const percent = controls.locator("output");
+  await expect(percent).toHaveText("100%");
+  const decrease = controls.getByRole("button", { name: "Zoom out" });
+  await expect(decrease).toBeDisabled();
+  await controls.getByRole("button", { name: "Zoom in" }).click();
+  await expect(percent).toHaveText("125%");
+  await decrease.click();
+  await expect(percent).toHaveText("100%");
+  await controls.getByRole("button", { name: "Zoom in" }).click();
+  await controls.getByRole("button", { name: "Fit map" }).click();
+  const menu = panel.getByRole("button", { name: "Map options", exact: true });
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await openLayers(panel);
+  await expect(percent).toHaveText("100%");
+  await panel.getByRole("heading", { name: "Matic Map", exact: true }).click();
+  await expect(controls).toHaveCount(0);
+});
+
+test("short landscape keeps map controls usable above the robot status and restores the full sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const panel = await mount(page);
+  const sheet = panel.locator(".mobile-sheet");
+  await expect(sheet).toHaveAttribute("data-detent", "full");
+  await openLayers(panel);
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
+  const controls = panel.locator("[data-map-panel]");
+  await expect.poll(() => controls.evaluate((el) => el.clientHeight)).toBeGreaterThan(125);
+  expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await quick(panel, "wifi").click();
+  await expect(quick(panel, "wifi")).toHaveAttribute("aria-pressed", "true");
+  const box = await controls.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual((await sheet.boundingBox()).y);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveAttribute("data-detent", "full");
 });

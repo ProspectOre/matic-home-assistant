@@ -6091,16 +6091,8 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("makes the first cleaning decision explicit without a phantom Run plan action", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
 
-    const navigation = gallery.getByRole("button", { name: "Open Home Assistant sidebar" });
-    await expect(navigation).toBeVisible();
-    await page.evaluate((tag) => {
-      window.__navigationToggles = 0;
-      document.querySelector(tag).addEventListener("hass-toggle-menu", () => {
-        window.__navigationToggles += 1;
-      });
-    }, GALLERY_TAG);
-    await navigation.click();
-    expect(await page.evaluate(() => window.__navigationToggles)).toBe(1);
+    await expect(gallery.getByRole("button", { name: "Open Home Assistant sidebar" })).toHaveCount(0);
+    await expect(gallery.getByRole("banner").getByRole("button", { name: /^Settings / })).toBeVisible();
 
     await expect(gallery.getByRole("heading", { name: "Home", level: 2 })).toBeVisible();
     await expect(gallery.getByRole("combobox", { name: "Robot", exact: true })).toHaveCount(0);
@@ -9034,7 +9026,7 @@ test("companion safe areas keep navigation and drawing actions clear of system U
     element.style.setProperty("--safe-area-inset-top", "62px");
     element.style.setProperty("--safe-area-inset-bottom", "34px");
   });
-  const navigation = gallery.getByRole("button", { name: "Open Home Assistant sidebar", exact: true });
+  const navigation = gallery.getByRole("banner").getByRole("button", { name: /^Settings / });
   const bar = gallery.locator(".app-bar");
   await expect.poll(async () => (await navigation.boundingBox())?.y).toBeGreaterThanOrEqual(62);
   const initialHeight = (await bar.boundingBox()).height;

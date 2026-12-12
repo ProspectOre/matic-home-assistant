@@ -82,7 +82,7 @@ test("Layers turns on the Wi-Fi signal layer and reads the survey", async ({ pag
   const panel = await mountPanel(page, SURVEY);
   await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
   await panel.locator("[data-map-menu]").click();
-  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "false", text: "Wi-Fi signal The robot measures Wi-Fi while it cleans. Color shows the signal where it has been." });
+  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "false", text: "Wi-Fi signal Signal measured while cleaning" });
 
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toEqual({
@@ -91,10 +91,10 @@ test("Layers turns on the Wi-Fi signal layer and reads the survey", async ({ pag
     cells: SURVEY.cells.map(({ updated_at, ...cell }) => ({ ...cell, updatedAt: updated_at })),
     rooms: [{ name: "Office", dbm: -74.4, weakest: -88, samples: 4 }, { name: "Kitchen", dbm: -52, weakest: -60, samples: 9 }],
   });
-  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal The robot measures Wi-Fi while it cleans. Color shows the signal where it has been." });
+  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal Signal measured while cleaning" });
   // Home Assistant set to US customary units states the reach in feet.
   await panel.evaluate((element) => { element.hass = { ...element.hass, config: { unit_system: { length: "mi" } } }; });
-  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal The robot measures Wi-Fi while it cleans. Color shows the signal where it has been." });
+  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal Signal measured while cleaning" });
 
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toBeNull();
@@ -257,8 +257,13 @@ test("Layers explains empty and failed Wi-Fi reads while keeping the selected st
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal?.status)).toBe("failed");
   await expect.poll(() => wifiRow(panel)).toEqual({
     checked: "true",
-    text: "Wi-Fi signal Wi-Fi readings couldn't be loaded. Turn the layer off and on to try again.",
+    text: "Wi-Fi signal Wi-Fi readings couldn't be loaded.",
   });
+  await page.evaluate((data) => { window.__wifiSignalReply = data; }, SURVEY);
+  await panel.getByRole("button", { name: "Try again with Wi-Fi signal" }).click();
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal?.status)).toBe("ready");
+  await expect(panel.locator("[data-layer-control=wifi]")).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Try again with Wi-Fi signal" })).toHaveCount(0);
 });
 
 // The integration always sends the endpoint; this row is one without it.

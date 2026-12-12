@@ -159,3 +159,26 @@ test("native floor keys and gestures do not drive the map", async ({ page }) => 
   await floor.selectOption("current");
   await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId, state.dataMode]; }).toEqual(["history", "current", "live"]);
 });
+
+test("a saved map keeps the date and the layer controls on screen @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "history-detail", narrow: true });
+  const map = canvas(gallery);
+  const button = map.getByRole("button", { name: "Map options", exact: true });
+  await button.tap();
+  const options = layerMenu(gallery);
+  await expect(options).toBeVisible();
+  const date = map.locator(".map-rail > .ms-chip");
+  await expect(date).toBeVisible();
+  await expect.poll(async () => options.evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    const date = el.getRootNode().querySelector(".map-rail > .ms-chip").getBoundingClientRect();
+    return bounds.top >= date.bottom && bounds.bottom <= innerHeight &&
+      bounds.left >= 0 && bounds.right <= innerWidth && bounds.height >= 100;
+  })).toBe(true);
+  await expect(options.locator("[data-layer-control=zones], [data-layer-control=trail]")).toHaveCount(0);
+  const names = options.locator("[data-layer-control=labels]");
+  await names.tap();
+  await expect(names).toHaveAttribute("aria-pressed", "false");
+  await button.tap();
+  await expect(options).toHaveCount(0);
+});

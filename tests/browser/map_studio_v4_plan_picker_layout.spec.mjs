@@ -19,12 +19,12 @@ for (const width of [320, 390, 820, 1280]) {
           plans: { ...state.resources.plans, value: { ...state.resources.plans.value,
             plans: [plan, { ...plan, id: "second", name: "Evening routine", enabled: false }] } } } });
       });
-      const menu = gallery.getByRole("button", { name: "Open Home Assistant sidebar" });
+      const settings = gallery.getByRole("banner").getByRole("button", { name: /^Settings / });
       const title = gallery.getByRole("heading", { name: "Matic Map", exact: true });
       const toggle = gallery.getByRole("button", { name: "Full map", exact: true });
-      const [m, t, w] = await Promise.all([menu.boundingBox(), title.boundingBox(), toggle.boundingBox()]);
-      expect(m.x + m.width).toBeLessThanOrEqual(t.x);
-      expect(w.x).toBeGreaterThan(t.x);
+      const [s, t, w] = await Promise.all([settings.boundingBox(), title.boundingBox(), toggle.boundingBox()]);
+      expect(t.x + t.width).toBeLessThanOrEqual(s.x);
+      expect(s.x + s.width).toBeLessThanOrEqual(w.x);
       await openPlanPicker(gallery);
       await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
       await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(0);
@@ -57,7 +57,7 @@ for (const width of [320, 390, 820, 1280]) {
       else expect(appearance.background).toBeGreaterThan(.7);
       expect(appearance.contrast.length).toBeGreaterThanOrEqual(2);
       for (const contrast of appearance.contrast) expect(contrast).toBeGreaterThanOrEqual(4.5);
-      for (const control of [menu, create, choice, run]) {
+      for (const control of [settings, create, choice, run]) {
         const box = await control.boundingBox();
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);

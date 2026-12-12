@@ -17,7 +17,7 @@ import {
   mdiViewGridOutline,
   mdiInformationOutline,
   mdiLayersOutline,
-  mdiMenu,
+  mdiCog,
   mdiPlaylistCheck,
   mdiRotateLeft,
   mdiRotateRight,
@@ -32,7 +32,7 @@ import {
 // the canonical shape and a typo cannot silently render a wrong glyph. The
 // dependency is dev-only; the bundle inlines just the paths named above.
 export const iconBack = mdiArrowLeft;
-export const iconMenu = mdiMenu;
+export const iconSettings = mdiCog;
 export const iconFullMap = mdiFullscreen;
 export const iconExitFullMap = mdiFullscreenExit;
 export const iconChevronRight = mdiChevronRight;

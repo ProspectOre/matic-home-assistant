@@ -11,9 +11,10 @@
 | **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
 | **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
 
-The top bar shows **Settings** above the selected robot’s name. That button opens robot-wide
-cleaning settings, map storage, photo privacy, Wi-Fi survey, map details and
-setup links. They are settings, not places to visit.
+Home Assistant owns sidebar navigation. The gear opens robot settings, including
+cleaning defaults, map storage, photo privacy, Wi-Fi survey, map details and
+setup links. Its accessible name identifies the selected robot. In homes with
+more than one robot, the name also appears beside the gear.
 
 The ten current workflows map onto these: `none`, `rooms` and the live queue
 → Home; `plans`, `plan`, `areas`, `draw`, `areaReview` → Plans; `runs`,

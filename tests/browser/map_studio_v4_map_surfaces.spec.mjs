@@ -935,8 +935,8 @@ test.describe("Precision", () => {
     const hint = panel.locator(".draw-hint");
     expect((await hint.boundingBox()).y).toBeLessThan(groupBox.y);
     await expect(group).toContainText("Strokes follow the map's resolution. Zooming changes the view, not the area.");
-    // Docked settings are a section, not a layer: the app bar keeps its menu.
-    await expect(gallery.getByRole("button", { name: "Open Home Assistant sidebar", exact: true })).toBeVisible();
+    // Docked settings are a section, not a layer: robot settings remain accessible.
+    await expect(gallery.getByRole("banner").getByRole("button", { name: /^Settings / })).toBeVisible();
     await brushField(group).press("Escape");
     await expect.poll(async () => (await snapshot(page)).precisionOpen).toBe(false);
     await expect(group).toHaveCount(0);

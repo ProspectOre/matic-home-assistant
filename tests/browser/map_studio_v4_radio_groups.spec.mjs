@@ -23,8 +23,8 @@ test.describe("Map view", () => {
     await settleWorkspace(gallery);
     await gallery.getByRole("button", { name: "Map options", exact: true }).click();
     const group = gallery.getByRole("group", { name: "View", exact: true });
-    const choices = group.getByRole("button");
-    await expect(choices).toHaveText(["3D", "2D photo", "2D rooms", "Map controls", "Fit map", "Ride along in 3D"], { useInnerText: true });
+    const choices = group.locator("button[aria-pressed]");
+    await expect(choices).toHaveText(["3D", "2D photo", "2D rooms"], { useInnerText: true });
     await expect(group.getByRole("button", { name: "3D", exact: true })).toHaveAttribute("aria-pressed", "true");
     await group.getByRole("button", { name: "2D rooms", exact: true }).click();
     expect((await snapshot(page)).view).toBe("top");
