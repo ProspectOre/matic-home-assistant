@@ -6,20 +6,19 @@ Open **Matic Map** in the Home Assistant sidebar to plan, clean and browse maps.
 
 ## Saved plans
 
-Open **Plans** > **Create a plan**. Plans save ordered rooms/areas with mode, coverage
-and per-entry **Smart Stop** (off by default). Set **Cleaning order** (**Smart
-Order** or **Saved order**) and **Return to the dock when finished**. New rooms/entries omitting
-mode/coverage use **Default cleaning mode** and **Default vacuum coverage**.
+Open **Plans** > **Create a plan**. Name the plan, then open **Rooms** or **Rooms and custom areas**
+and choose at least one item. Open a room to change its cleaning mode, coverage or schedule.
+New rooms use the robot's defaults. **Smart Stop** is off by default for each room and custom area.
+Choose **Cleaning order** to use **Smart Order** or **Saved order**. With **Saved order**,
+use the arrows to rearrange the list. Under **Rules** > **When finished**, choose whether
+the robot returns to the dock. Select **Save**.
 
 <a id="run-and-edit"></a>
-The **Run** view previews the next run: its order, each room's settings and any
-work that's due. Use **Plan enabled** to pause or resume the plan; choose **Run
-plan** to start. **Show on home** adds the plan to **Home** as a
-[shortcut](#home-shortcuts). In **Edit**, tick rooms, open a room for its
-settings and schedule, add saved areas under **Custom areas**, and in **Saved
-order** use the arrows in **Rooms and custom areas** to reorder. **Save** keeps
-changes, **Cancel** asks before discarding them, and **More actions > Delete**
-removes the plan.
+Open a saved plan to preview its next run, including cleaning settings and work due.
+**Run plan** starts the clean. **Plan enabled** controls whether the plan can start here,
+in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
+In **Edit**, **Show on home** adds a [shortcut](#home-shortcuts). **Cancel** asks before
+discarding changes. **More actions** > **Delete** removes the plan.
 
 A plan defines what to clean; Home Assistant automations decide when it runs.
 **Matic settings** (Settings > Devices & services > Matic (Unofficial) >

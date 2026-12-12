@@ -8,16 +8,15 @@ Picture Entity card.
 
 ## Home, Plans and Activity
 
-Three tabs, under the [Now bar](#now-bar) or at the foot of a raised phone
-sheet, hold the panel. **Home** has **Clean everything**, **Choose rooms**
-and **Clean an area**. **Repeat** appears when the robot has a finished clean it can repeat. Below your shortcuts,
-Home shows the next robot schedule and last finished clean. Tap the clean for details. **Plans** holds your plans and **Custom areas**; **Activity** holds **Photos**,
-**Saved maps** and past [cleans](#activity). Each tab opens where you left it,
-and **Back** names the screen it returns to.
+Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the phone panel.
 
-The robot's name, at the top, opens its settings: **Robot** switches robots when
-you have more than one, and **Map diagnostics** checks the map and copies
-details for support. Robots sharing a name add their area, device or entity ID.
+- **Home** lets you clean everything, choose rooms or draw a one-time area. **Repeat** shows which clean you can run again. **Last clean** shows how the most recent clean ended.
+- **Plans** holds reusable cleaning settings and **Custom areas**. Open a plan to preview it or choose **Run plan** to start it.
+- **Activity** groups [cleans, photos, and saved maps](#activity) by day.
+
+Select the robot's name to open **Settings**. **Map display** shows the current detail level.
+Use **Maps and storage** to manage saved maps and **Map details** to copy information for support.
+If you have several robots, switch between them here. Robots sharing a name show their area, device or entity ID.
 
 ## Move around
 
@@ -41,13 +40,12 @@ load, **Try again** reads it again.
 
 ## Now bar
 
-The Now bar shows what the robot is doing and holds **Pause**, **Resume** and
-**Stop**. It sits at the top of the panel on a wide screen and at the top of
-the sheet on a phone, where it stays visible when the sheet is collapsed. The
-panel's own button keeps its place while the robot works and says
-"Stop the current clean first." when it has to wait. Without access, or with
-the robot offline, the Now bar offers no buttons and says why. A plan run that
-Home Assistant ends during a pause can't be resumed, so **Resume** goes away.
+The Now bar stays visible above the panel, even when you collapse the phone
+sheet. It shows the robot's status and, when idle, the battery level if available.
+During a clean, use **Pause**, **Resume** or **Stop** here. If Smart Stop is on,
+the button tells you which room or custom area the robot will finish first.
+The controls disappear when the robot is offline or you don't have access.
+If Home Assistant ends a paused plan run, you can no longer resume it.
 
 **Full map** hides the panel and keeps the Now bar and **Exit full map** in a
 small bar over the map.
@@ -110,16 +108,17 @@ colours. A room or area that overlaps one says what the robot skips there.
 
 ## Activity
 
-**Activity** lists recent cleans, newest first, with each room and
-custom area marked done, partly done, stopped or not started, and how the
-clean ended. Cleans started in the Matic app or by a robot schedule are listed
-too, and say what started them: the app, a schedule, the robot's button, voice,
-a gesture or Matter. A plan another clean took over names what started that
-clean once the robot has recorded it. Open a clean to see its map picture and trail. If it crossed maps, open
-each path in the same run. **Show on saved map** draws it on a matching map
-when available. The path preview works on its own.
-Home Assistant keeps up to 200 recent paths per robot, with up to 1,200 points
-per saved path. Gaps in the robot's location stay visible as breaks in the trail.
+**Activity** groups cleans, photo tours and map updates by day, newest first. Choose
+**Cleans**, **Photos** or **Maps** to narrow the list. Filter by room or day, or use
+**Clear filters** to see everything again.
+
+Open a clean to see how it ended, the result for each room and custom area,
+and any map picture or trail the robot recorded. When the robot reports what started a clean,
+you can see whether it came from the Matic app, a schedule, the robot's button,
+voice, a gesture or Matter. If another clean took over, the plan shows what started it.
+Open each path separately if a clean crossed maps. **Show on saved map** draws the
+path on a matching map when available. Home Assistant keeps up to 200 recent paths
+per robot and 1,200 points per path. Gaps in the robot's location stay visible.
 
 ## Saved maps
 

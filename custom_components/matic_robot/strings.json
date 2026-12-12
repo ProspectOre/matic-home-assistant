@@ -617,7 +617,7 @@
     "v4_plan_hold_occupied": "Hold occupied rooms",
     "v4_plan_hold_occupied_hint": "Leave out a room while an occupancy or presence sensor in its Home Assistant area is on. It stays first in line for the next run.",
     "v4_room_preview_loading": "Checking settings…",
-    "v4_room_preview_unavailable": "Home Assistant couldn't verify the cleaning settings for these rooms.",
+    "v4_room_preview_unavailable": "Home Assistant couldn't confirm the cleaning settings for these rooms.",
     "v4_room_preview_schedule_override": "Turn off \"Use room schedules\" to use this cleaning mode.",
     "v4_room_preview_blocked": "These rooms can't be cleaned with the current settings. Change the settings or the rooms, then try again.",
     "v4_room_cleaning_system_named": "Cleaning mode for {room}",

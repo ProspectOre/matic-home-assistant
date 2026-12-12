@@ -1825,7 +1825,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // The failed check is one line above the rows with
     // its Try again button.
     const problem = gallery.locator(".check-lines .line").filter({ has: page.getByRole("button", { name: "Try again", exact: true }) });
-    await expect(problem).toContainText("Home Assistant couldn't verify the cleaning settings for these rooms.");
+    await expect(problem).toContainText("Home Assistant couldn't confirm the cleaning settings for these rooms.");
     await expect(problem.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   });
 

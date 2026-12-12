@@ -53,15 +53,16 @@ a command is pending or the robot is offline, the last confirmed list stays
 visible. A custom area cleaned outside a plan run, for example one started in
 the Matic app, is named but can't be changed here.
 
-**Change this clean** lets someone pick a room, or during a plan run one of its
-custom areas, and choose Skip, Clean next or Clean again. For the area being
-cleaned it offers Skip, which stops that area and moves on, and Clean again,
-which adds it to the end of the run. When the selected room is not queued, the
-last action reads **Add room** and sends its selected cleaning mode and
-coverage through `clean_room_again`; Clean again on an area keeps the area's
-own settings unless others are chosen. The buttons wait for the confirmation,
-and the notice under the heading says what changed or why the change was
-refused.
+Under **Change this clean**, the current step says **Cleaning now**. Select the arrow
+beside another room or custom area to edit it. Check the name above the controls
+before choosing **Skip**, **Clean next** or **Clean again**. Selecting a row alone
+doesn't change the queue.
+
+For the custom area being cleaned, **Skip** moves on and **Clean again** adds it
+to the end of the run. A room outside the queue has **Add room** instead. It sends
+the selected cleaning mode and coverage through `clean_room_again`. A custom area
+keeps its own settings unless you change them. The controls wait for confirmation,
+then a notice explains what changed or why the robot refused the change.
 
 ## Plan runs
 

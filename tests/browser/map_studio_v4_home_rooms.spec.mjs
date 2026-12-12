@@ -1059,7 +1059,7 @@ for (const narrow of [true, false]) {
     test("a failed or blocked check shows one line above the rows (R4)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-failed", narrow });
       await expect(checkLines(gallery)).toHaveCount(1);
-      await expect(checkLines(gallery).first()).toContainText("Home Assistant couldn't verify the cleaning settings for these rooms.");
+      await expect(checkLines(gallery).first()).toContainText("Home Assistant couldn't confirm the cleaning settings for these rooms.");
       await expect(primaryReason(gallery)).toHaveText("Can't start until Home Assistant checks the room settings.");
       const retries = (await snapshot(page)).manualRoomPreviewRetry;
       await gallery.locator(".check-lines").getByRole("button", { name: "Try again" }).click();
