@@ -116,13 +116,6 @@ def _session_summary(payload: bytes) -> bytes:
     A large record repeats drawing geometry around it, so its envelope is read
     without copying and only the summary must fit the whole-record cap.
     """
-    if len(payload) <= _CLEANING_SESSION_MAX_BYTES:
-        return telemetry_bytes(
-            payload,
-            5,
-            max_bytes=_CLEANING_SESSION_MAX_BYTES,
-            max_fields=_CLEANING_SESSION_MAX_FIELDS,
-        )
     envelope = decode_fields(
         memoryview(payload), max_fields=_CLEANING_SESSION_MAX_FIELDS
     )
@@ -275,7 +268,14 @@ def _legacy_group_rooms(
             yield None, ()
             continue
         try:
-            detail_fields = telemetry_fields(telemetry_bytes(room_field.value, 2))
+            entry = telemetry_fields(room_field.value)
+            details = field_bytes(entry, 2)
+            if sum(field.number == 2 for field in entry) != 1:
+                yield None, ()
+            if not details:
+                yield None, ()
+                continue
+            detail_fields = telemetry_fields(details[0])
         except DecodeError:
             yield None, ()
             continue

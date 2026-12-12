@@ -41,6 +41,7 @@ from tests.wire_builders import _bfield, _vfield
         _bfield(7, b"\xff"),
         _bfield(6, _vfield(1, 1)),
         _bfield(6, _bfield(1, b"\xff")),
+        _bfield(6, _bfield(1, _vfield(2, 0))),
         _bfield(6, _bfield(1, _bfield(2, b""))),
         _bfield(6, _bfield(1, _bfield(2, _bfield(3, b"Study")))),
     ],
@@ -56,6 +57,18 @@ def test_partial_legacy_history_is_readable_but_cannot_repeat(extra):
     assert partial and partial.rooms == ("Study",)
     assert partial.room_scope_incomplete
     assert repeat_target(CleaningSessionRecord(b"key", partial)) is None
+
+
+def test_conflicting_legacy_details_cannot_repeat():
+    entry = _bfield(2, _bfield(3, b"Study")) + _bfield(2, _bfield(3, b"Kitchen"))
+    summary = _bfield(4, _bfield(1, _vfield(1, 1800000000))) + _bfield(
+        6, _bfield(1, entry)
+    )
+    payload = _bfield(5, summary)
+    session = decode_cleaning_session(payload)
+    assert session and session.rooms == ("Study",)
+    assert repeat_target(CleaningSessionRecord(b"key", session)) is None
+    assert decode_cleaning_session(payload + payload) is None
 
 
 def test_conflicting_legacy_names_keep_history_without_repeat():

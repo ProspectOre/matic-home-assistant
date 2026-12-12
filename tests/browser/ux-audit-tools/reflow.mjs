@@ -95,7 +95,9 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
           });
           observer.observe(button);
         });
-        if (!visible) btns.push(button.getAttribute("aria-label") || button.textContent.trim().slice(0, 32));
+        const rect = button.getBoundingClientRect();
+        const hit = button.getRootNode().elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        if (!visible || !button.contains(hit)) btns.push(button.getAttribute("aria-label") || button.textContent.trim().slice(0, 32));
       }
       const backdrop = dlg.parentElement;
       const cs = getComputedStyle(dlg), bs = getComputedStyle(backdrop);

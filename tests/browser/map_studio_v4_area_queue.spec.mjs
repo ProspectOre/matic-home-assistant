@@ -47,6 +47,7 @@ test.describe("a plan run's areas in Change this clean", () => {
     await expect(passes.last()).toHaveAttribute("aria-pressed", "true");
     const mode = queue.getByRole("combobox", { name: "Cleaning mode" });
     await expect(mode).toHaveValue("mop");
+    await expect(mode).toBeDisabled();
     await expect(queue.getByRole("group", { name: "Change Entryway" }).getByRole("button")).toHaveText(["Clean next"]);
     await passes.first().click();
     await expect(mode).toHaveValue("vacuum");
@@ -88,6 +89,7 @@ test.describe("a plan run's areas in Change this clean", () => {
   test("Clean again sends the current pass settings even when the original area used different ones", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);
+    await gallery.getByRole("combobox", { name: "Cleaning mode" }).selectOption("vacuum_and_mop");
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       const resource = state.resources.queue;

@@ -201,6 +201,7 @@ export class MaticMapCanvasV4 extends LitElement {
   }
   .map-rail:has(> .ms-chip) .map-context { position: static; grid-area: 1 / 1; max-inline-size: 100%; }
   .map-rail:has(> .ms-chip) .map-tools { position: static; grid-area: 1 / 2; }
+  .map-rail:has(> .ms-chip) .map-tools:has(.map-controls-pending) { position: relative; inset: auto; }
   .map-rail > .ms-chip { position: static; grid-area: 2 / 1 / auto / -1; }
 }
 @container (max-width: 29rem) {

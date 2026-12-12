@@ -58,7 +58,9 @@ export class LiveQueuePanel {
   render(options: Omit<QueueControlsOptions, "choice" | "queueMode" | "queueSetting" | "setChoice" | "setQueueSettings">) {
     const { state } = options;
     const clean = JSON.stringify([state.owner, state.selection.entryId, state.selection.floorId,
-      state.lastRun?.outcome === "running" ? state.lastRun.runId : null]);
+      state.lastRun?.outcome === "running" ? state.lastRun.runId : null,
+      state.resources.queue.value?.steps.map(({ kind, id, position, cleaningMode, coverageSetting }) =>
+        [kind, id, position, cleaningMode, coverageSetting])]);
     if (clean !== this.#clean) {
       this.#clean = clean;
       this.#choice = "";
@@ -266,7 +268,7 @@ export const queueControls = ({
       </label>
       <div class="ms-split">
         <label class="ms-field">${t("v4_queue_cleaning_mode", "Cleaning mode")}
-          <select class="ms-select" name="queue-cleaning-mode" .value=${cleaningMode}
+          <select class="ms-select" name="queue-cleaning-mode" ?disabled=${repeatedArea} .value=${cleaningMode}
             @change=${(event: Event) => {
               const value = (event.currentTarget as HTMLSelectElement).value as CleaningMode | "";
               setQueueSettings(selection, value || null, queueSetting);
@@ -278,7 +280,7 @@ export const queueControls = ({
           </select>
         </label>
         <label class="ms-field">${t("v4_queue_coverage", "Coverage")}
-          <select class="ms-select" name="queue-coverage-setting" .value=${coverageSetting}
+          <select class="ms-select" name="queue-coverage-setting" ?disabled=${repeatedArea} .value=${coverageSetting}
             @change=${(event: Event) => {
               const value = (event.currentTarget as HTMLSelectElement).value as CoverageSetting | "";
               setQueueSettings(selection, queueMode, value || null);

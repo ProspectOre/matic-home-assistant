@@ -1,6 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
+test("saved map retry stays reachable on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.route("**/map_studio_v4/chunks/map-control-panels-*.js", (route) => route.abort());
+  const fixture = await installPanelFixture(page, { moduleSource: "packaged" });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(fixture.panelTag);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.history.status)).toBe("ready");
+  await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(
+    new CustomEvent("matic-workspace-intent", {
+      detail: { type: "set-floor", floorId: "saved-1" }, bubbles: true, composed: true,
+    }),
+  ));
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingHistoryScenes.length)).toBe(1);
+  await page.evaluate(() => window.__panelFixture.pendingHistoryScenes[0]());
+  const canvas = panel.locator("matic-map-canvas-v4");
+  await expect(canvas.locator(".map-rail > .ms-chip")).toBeVisible();
+  await canvas.getByRole("button", { name: "Map options", exact: true }).click();
+  const retry = canvas.getByRole("button", { name: "Try again", exact: true });
+  await expect(retry).toBeInViewport({ ratio: 0.99 });
+  await retry.click({ trial: true });
+});
+
 test("View and Layers recover after their lazy control chunk fails to load", async ({ page }) => {
   let attempts = 0;
   await page.route("**/map_studio_v4/chunks/map-control-panels-*.js", async (route) => {
