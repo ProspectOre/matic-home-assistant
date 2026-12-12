@@ -45,9 +45,8 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .clean-bar:has([data-repeat-clean]) .ms-btn { gap: var(--ms-space-1); }
       .narrow .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
-      .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
-      .clean-bar small { display: block; font: var(--ms-t-meta); color: var(--ms-text-quiet); }
-      .clean-bar small > span { display: inline-block; max-inline-size: 100%; }
+      [data-repeat-clean] small { display: block; font: var(--ms-t-meta); color: var(--ms-text-quiet); }
+      [data-repeat-clean] small > span { display: inline-block; max-inline-size: 100%; }
       .last-clean small { text-wrap: balance; }
       .last-clean .ms-row__body > .ms-meta { display: block; margin-block-start: var(--ms-space-1); }
       .home-history { margin-block-start: var(--ms-space-4); }

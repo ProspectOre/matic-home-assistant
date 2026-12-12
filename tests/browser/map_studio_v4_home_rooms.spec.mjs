@@ -194,6 +194,18 @@ test.describe("home by state", () => {
     });
   }
 
+  test("Home action icons keep their color while optional actions load", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "ready" });
+    const icons = gallery.locator(".clean-bar [data-launcher] .ms-icon");
+    const colors = () => icons.evaluateAll((items) => items.map((item) => getComputedStyle(item).color));
+    await expect(cleanBar(gallery)).toHaveCount(4);
+    await expect(icons).toHaveCount(2);
+    const loaded = await colors();
+    await patchState(gallery, { optionalUiReady: false });
+    await expect(cleanBar(gallery)).toHaveCount(3);
+    expect(await colors()).toEqual(loaded);
+  });
+
   test("ready without named rooms holds the Clean bar and says why once (H2)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await gallery.evaluate((element) => {
