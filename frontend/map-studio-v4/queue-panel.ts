@@ -155,14 +155,24 @@ export const queueControls = ({
   const find = (kind: TargetKind, id: string | undefined) =>
     id === undefined ? undefined : options.find((option) => option.kind === kind && option.id === id);
   const current = steps.find((step) => step.position === "current");
-  const selected = options.find((option) => choiceKey(option.kind, option.id) === choice)
+  const stepKey = (step: QueueStep) => JSON.stringify([step.kind, step.id, step.position]);
+  const chosenStep = steps.find((step) => stepKey(step) === choice);
+  const selected = (chosenStep ? find(chosenStep.kind, chosenStep.id) : undefined)
+    ?? options.find((option) => choiceKey(option.kind, option.id) === choice)
     ?? (target ? find(target.kind, target.id) : undefined)
     ?? (current ? find(current.kind, current.id) : undefined)
     ?? find("room", currentRun?.estimate?.roomId)
     ?? (mappedRoom ? find("room", mappedRoom.roomId) : undefined)
     ?? options[0]!;
   const selectedKey = choiceKey(selected.kind, selected.id);
-  const selectedQueued = steps.find((step) => step.kind === selected.kind && step.id === selected.id);
+  const matching = steps.filter((step) => step.kind === selected.kind && step.id === selected.id);
+  const selectedQueued = chosenStep ?? matching[0];
+  const selection = selectedQueued ? stepKey(selectedQueued) : selectedKey;
+  const repeatedArea = selected.kind === "area" && matching.length > 1;
+  if (choice && !chosenStep && choice !== selectedKey) {
+    queueMode = null;
+    queueSetting = null;
+  }
   const selectedCurrent = selectedQueued?.position === "current";
   const addingRoom = selected.kind === "room" && queue?.source === "robot" && !selectedQueued;
   const cleaningMode = queueMode ?? selectedQueued?.cleaningMode ?? selected.cleaningMode ?? "";
@@ -223,8 +233,7 @@ export const queueControls = ({
       aria-pressed=${String(step === selectedQueued)}
       aria-label=${t("v4_queue_actions", "Change {room}", { room: step.name })}
       @click=${(event: Event) => {
-        const key = choiceKey(step.kind, step.id);
-        if (key !== selectedKey) setChoice(key);
+        if (step !== selectedQueued) setChoice(stepKey(step));
         (event.currentTarget as HTMLElement).closest("section")?.querySelector<HTMLSelectElement>('select[name="queue-room"]')?.focus();
       }}>${icon(iconChevronRight, { directional: true })}</button>` : nothing}
   </li>`;
@@ -258,7 +267,7 @@ export const queueControls = ({
           <select class="ms-select" name="queue-cleaning-mode" .value=${cleaningMode}
             @change=${(event: Event) => {
               const value = (event.currentTarget as HTMLSelectElement).value as CleaningMode | "";
-              setQueueSettings(selectedKey, value || null, queueSetting);
+              setQueueSettings(selection, value || null, queueSetting);
             }}>
             <option value="">${emptySetting}</option>
             <option value="vacuum">${t("v4_mode_vacuum", "Vacuum")}</option>
@@ -270,7 +279,7 @@ export const queueControls = ({
           <select class="ms-select" name="queue-coverage-setting" .value=${coverageSetting}
             @change=${(event: Event) => {
               const value = (event.currentTarget as HTMLSelectElement).value as CoverageSetting | "";
-              setQueueSettings(selectedKey, queueMode, value || null);
+              setQueueSettings(selection, queueMode, value || null);
             }}>
             <option value="">${emptySetting}</option>
             <option value="quick">${t("v4_coverage_quick", "Quick")}</option>
@@ -283,9 +292,9 @@ export const queueControls = ({
         ? t("v4_queue_area_scope", "Skip and Clean next apply only to rooms and areas in the queue.")
         : t("v4_queue_room_scope", "Skip and Clean next apply only to rooms in the queue.")}</p>
       <div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: selectedName })}>
-        ${button("skip_room", t("v4_queue_skip", "Skip"))}
+        ${repeatedArea && !selectedCurrent ? nothing : button("skip_room", t("v4_queue_skip", "Skip"))}
         ${selectedKind === "area" && selectedCurrent ? nothing : button("clean_room_next", t("v4_queue_next", "Clean next"))}
-        ${button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : t("v4_queue_again", "Clean again"))}
+        ${repeatedArea ? nothing : button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : t("v4_queue_again", "Clean again"))}
       </div>
       ${state.queuePending ? html`<p class="ms-meta" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">

@@ -40,7 +40,11 @@ function viewGroup({ canvas, state, taskView, t, intent, fit, helpOpen, openHelp
     const held = zoom === null || (increase ? zoom >= MAP_ZOOM_MAX : zoom <= MAP_ZOOM_MIN);
     const label = increase ? t("v4_zoom_in", "Zoom in") : t("v4_zoom_out", "Zoom out");
     return html`<button class="ms-btn ms-btn--icon" type="button" aria-label=${label} title=${label}
-      aria-disabled=${String(held)} @click=${() => { if (!held) canvas.zoomBy(increase ? 1.25 : .8); }}>
+      aria-disabled=${String(held)} @click=${() => { if (!held && camera) {
+        const actual = camera.fitDistance / camera.cameraDistance * 100;
+        const target = Math.max(MAP_ZOOM_MIN, Math.min(MAP_ZOOM_MAX, actual * (increase ? 1.25 : .8)));
+        canvas.zoomBy(target / actual);
+      } }}>
       ${icon(increase ? mdiPlus : mdiMinus)}
     </button>`;
   };

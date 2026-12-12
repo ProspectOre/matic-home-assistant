@@ -6,6 +6,7 @@ credits a room, changes a schedule or sends a command.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from hashlib import sha256
 from typing import Any, cast
@@ -376,7 +377,8 @@ def repeat_target(record: CleaningSessionRecord | None) -> RepeatTarget | None:
             name = _name(result.room, "")
             if identities.setdefault(name, result.room_id) != result.room_id:
                 return None
-    return {"id": native_run_id(record.key), "ended_at": ended_at, "rooms": rooms}
+    scope = json.dumps([record.key.hex(), ended_at, rooms, identities], sort_keys=True)
+    return {"id": native_run_id(scope.encode()), "ended_at": ended_at, "rooms": rooms}
 
 
 def native_entry(record: CleaningSessionRecord) -> RunEntry:

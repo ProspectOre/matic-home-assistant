@@ -675,7 +675,7 @@ RUNS = {
     "map_session_key": "KEY",
     "robot_history": True,
     "repeat_target": {
-        "id": "robot-18d63be10ad544a04a22",
+        "id": "robot-72a66b6face3cbd88408",
         "ended_at": "2026-07-27T09:20:00+00:00",
         "rooms": ["Hall"],
     },

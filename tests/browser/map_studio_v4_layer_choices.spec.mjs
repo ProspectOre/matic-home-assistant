@@ -270,6 +270,21 @@ test("Map options makes room on a phone and returns the sheet without losing a s
   await expect(sheet).toHaveAttribute("data-detent", "peek");
 });
 
+test("Zoom buttons stop at the limits after a gesture", async ({ page }) => {
+  const panel = await mount(page);
+  await openLayers(panel);
+  const canvas = panel.locator("matic-map-canvas-v4");
+  const controls = panel.locator("[data-map-panel]");
+  for (const [factor, start, label, end] of [[1.1, "110%", "Zoom out", "100%"], [9, "900%", "Zoom in", "1000%"]]) {
+    await canvas.evaluate((element, scale) => element.zoomBy(scale), factor);
+    await expect(controls.locator("output")).toHaveText(start);
+    const button = controls.getByRole("button", { name: label });
+    await button.click();
+    await expect(controls.locator("output")).toHaveText(end);
+    await expect(button).toBeDisabled();
+  }
+});
+
 test("Zoom updates the camera in place and Fit restores the floor and launcher focus", async ({ page }) => {
   const panel = await mount(page);
   await openLayers(panel);

@@ -32,9 +32,14 @@ async def test_repeat_sends_only_the_session_named_by_home() -> None:
     newer = _session_record(
         _SESSION_KEY[:-1] + b"\x01", "2026-10-30T10:00:00Z", "2026-10-30T10:30:00Z"
     )
-    expected = native_run_id(_SESSION_KEY)
+    reviewed = repeat_target(current)
+    assert reviewed
+    expected = reviewed["id"]
+    corrected = replace(current, session=replace(current.session, rooms=("Other",)))
     for records, token in (
         ((newer, current), expected),
+        ((corrected,), expected),
+        ((current,), native_run_id(_SESSION_KEY)),
         ((), expected),
         ((current,), None),
         ((current,), ""),

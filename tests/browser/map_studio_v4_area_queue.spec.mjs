@@ -30,6 +30,29 @@ test.describe("a plan run's areas in Change this clean", () => {
       .toEqual(["Rooms", "Custom areas"]);
   });
 
+  test("selecting a repeated area uses its waiting settings without skipping the active pass", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const resource = state.resources.queue;
+      const queue = resource.value;
+      const waiting = { ...queue.steps[0], position: "waiting", cleaningMode: "mop" };
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+        queue: { ...resource, value: { ...queue, steps: [...queue.steps, waiting] } } } });
+    });
+    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const passes = queue.getByRole("button", { name: "Change Entryway" });
+    await passes.last().click();
+    await expect(passes.first()).toHaveAttribute("aria-pressed", "false");
+    await expect(passes.last()).toHaveAttribute("aria-pressed", "true");
+    const mode = queue.getByRole("combobox", { name: "Cleaning mode" });
+    await expect(mode).toHaveValue("mop");
+    await expect(queue.getByRole("group", { name: "Change Entryway" }).getByRole("button")).toHaveText(["Clean next"]);
+    await passes.first().click();
+    await expect(mode).toHaveValue("vacuum");
+    await expect(queue.getByRole("group", { name: "Change Entryway" }).getByRole("button")).toHaveText(["Skip"]);
+  });
+
   test("offers Skip and Clean again for the area being cleaned, and all three for a waiting one", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);

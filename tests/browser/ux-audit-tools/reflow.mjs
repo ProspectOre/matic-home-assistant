@@ -78,7 +78,7 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
       const btns = [...dlg.querySelectorAll("button")].map((b) => { const q = b.getBoundingClientRect(); return { n: b.textContent.trim().slice(0, 18), top: Math.round(q.top), bottom: Math.round(q.bottom) }; });
       const backdrop = dlg.parentElement;
       const cs = getComputedStyle(dlg), bs = getComputedStyle(backdrop);
-      return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), w: Math.round(r.width), vh: innerHeight, overflowY: cs.overflowY, maxH: cs.maxBlockSize, backdropOverflow: bs.overflowY, btns };
+      return { left: r.left, right: r.right, vw: innerWidth, top: r.top, bottom: r.bottom, h: Math.round(r.height), w: Math.round(r.width), vh: innerHeight, overflowY: cs.overflowY, maxH: cs.maxBlockSize, backdropOverflow: bs.overflowY, btns };
     });
     if (!d) {
       console.log(`FAIL ${w}x${h} ${dialog}: not found`);
@@ -86,9 +86,9 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
       continue;
     }
     const clippedBtns = d.btns.filter((b) => b.bottom > d.vh || b.top < 0).map((b) => b.n);
-    const outside = d.top < 0 || d.bottom > d.vh;
+    const outside = d.left < 0 || d.right > d.vw || d.top < 0 || d.bottom > d.vh;
     if (outside) process.exitCode = 1;
-    console.log(`${outside ? "FAIL" : "ok  "} ${w}x${h} ${dialog.padEnd(20)} dialog ${d.w}x${d.h} y=${d.top}..${d.bottom} of vh ${d.vh} overflowY=${d.overflowY} maxBlock=${d.maxH} backdropOverflow=${d.backdropOverflow} buttonsOutsideViewport=${JSON.stringify(clippedBtns)}`);
+    console.log(`${outside ? "FAIL" : "ok  "} ${w}x${h} ${dialog.padEnd(20)} dialog ${d.w}x${d.h} x=${d.left}..${d.right} of vw ${d.vw} y=${d.top}..${d.bottom} of vh ${d.vh} overflowY=${d.overflowY} maxBlock=${d.maxH} backdropOverflow=${d.backdropOverflow} buttonsOutsideViewport=${JSON.stringify(clippedBtns)}`);
   }
 }
 await browser.close();
