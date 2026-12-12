@@ -131,6 +131,32 @@ test("the legend fits a narrow screen", async ({ page }) => {
   await page.screenshot({ path: test.info().outputPath("wifi-legend-mobile.png") });
 });
 
+test("@mobile tapping Wi-Fi headings opens the details without selecting a map spot", async ({ page }) => {
+  const panel = await mountPanel(page, SURVEY, "packaged");
+  await panel.locator("[data-map-menu]").tap();
+  await panel.locator("[data-layer-control=wifi]").tap();
+  await page.keyboard.press("Escape");
+  const wifi = panel.locator(".wifi-legend");
+  const title = wifi.locator(":scope > summary");
+  const rooms = wifi.locator("details > summary");
+  await expect(rooms).toBeVisible();
+  const hint = await wifi.locator("[data-wifi-spot]").innerText();
+  for (const heading of [rooms, title]) {
+    expect((await heading.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  await title.tap();
+  // WebKit can still report a box for a nested summary in a closed disclosure.
+  await expect(wifi).toHaveJSProperty("open", false);
+  await expect(rooms).not.toBeInViewport();
+  await title.tap();
+  await expect(wifi).toHaveJSProperty("open", true);
+  await rooms.scrollIntoViewIfNeeded();
+  await expect(rooms).toBeInViewport({ ratio: 0.95 });
+  await rooms.tap();
+  await expect(wifi.locator("table")).toBeVisible();
+  await expect(wifi.locator("[data-wifi-spot]")).toHaveText(hint);
+});
+
 test("the layer picks up new cells while it stays on", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, { enabled: true, cell_size: 0.5, cells: [] });

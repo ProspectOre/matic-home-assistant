@@ -46,7 +46,9 @@ for (const [w, h] of VIEWPORTS) {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     });
     const m = await measure();
-    const flag = m.pageHScroll > 0 || (m.sheetBodyHScroll ?? 0) > 0 || m.hscroll.length ? "FAIL" : "ok  ";
+    // A short landscape sheet intentionally keeps the draw tools on one scrollable row.
+    const toolbar = h < 480 && m.hscroll.length === 1 && m.hscroll[0].includes(".sheet-tools > div.draw-tools.");
+    const flag = m.pageHScroll > 0 || (m.sheetBodyHScroll ?? 0) > 0 || (m.hscroll.length && !toolbar) ? "FAIL" : toolbar ? "TOOL" : "ok  ";
     console.log(`${flag} ${w}x${h} ${scenario.padEnd(24)} pageH=${m.pageHScroll} pageV=${m.pageVScroll} bodyH=${m.sheetBodyHScroll} hscrollers=${m.hscroll.length} clipped=${m.clipped.length}${m.clipped.length ? " :: " + m.clipped.slice(0, 3).join(" | ") : ""}`);
   }
 }
@@ -59,9 +61,10 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
       patch: { dialog, ...(dialog === "confirmResetCadence" ? { cadenceResetRequest: { planId: "daily", roomId: "room-a", mode: "mop" } } : {}) },
     });
     await inject(page);
+    await page.locator("dialog:modal").waitFor({ state: "visible" });
     const d = await page.evaluate(() => {
       const a = window.__uxAudit;
-      const dlg = a.all().find((e) => e.classList?.contains("dialog") && a.visible(e));
+      const dlg = a.all().find((e) => e.matches("dialog:modal") && a.visible(e));
       if (!dlg) return null;
       const r = dlg.getBoundingClientRect();
       const btns = [...dlg.querySelectorAll("button")].map((b) => { const q = b.getBoundingClientRect(); return { n: b.textContent.trim().slice(0, 18), top: Math.round(q.top), bottom: Math.round(q.bottom) }; });

@@ -9,7 +9,7 @@ const SCENARIOS = process.argv.slice(4).length
   ? process.argv.slice(4)
   : ["plan-saved-intelligent", "rooms", "draw", "draw-points", "draw-redraw", "area-review-saved", "area-review-stale", "history-floors", "full-map-cleaning"];
 
-const { browser, context } = await launch();
+const { browser, context } = await launch({ hasTouch: true });
 const page = await context.newPage();
 const all = [];
 for (const scenario of SCENARIOS) {

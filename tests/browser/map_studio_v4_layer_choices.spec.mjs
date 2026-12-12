@@ -82,6 +82,20 @@ test("the key names each zone kind the Matic app draws, and a zone of unknown pu
   await page.screenshot({ path: test.info().outputPath("map-key.png") });
 });
 
+test("@mobile the full map key heading can be tapped to hide and show the legend", async ({ page }) => {
+  const panel = await mount(page, { initialAreasCatalog: AREAS });
+  const heading = panel.locator(".map-key > summary");
+  const rows = panel.locator(".map-key ul");
+  await expect(rows).toBeVisible();
+  for (const open of [true, false]) {
+    const box = await heading.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    await heading.tap({ position: { x: 8, y: box.height - 4 } });
+    await expect(rows).toBeVisible({ visible: !open });
+  }
+});
+
 test("the layer toggles and key fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const panel = await mount(page, { initialAreasCatalog: AREAS });
