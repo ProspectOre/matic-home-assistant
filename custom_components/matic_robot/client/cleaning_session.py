@@ -220,6 +220,7 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
     durations: dict[tuple[int, str], int | None] = {}
     modes: set[int] = set()
     incomplete = False
+    keys: dict[int, set[bytes | int | None]] = {}
     for group in fields:
         if group.number not in (6, 7):
             continue
@@ -227,7 +228,9 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
             incomplete = True
             continue
         modes.add(group.number)
-        for name, detail_fields in _legacy_group_rooms(group.value):
+        for name, detail_fields in _legacy_group_rooms(
+            group.value, keys.setdefault(group.number, set())
+        ):
             if sum(field.number == 3 for field in detail_fields) != 1:
                 incomplete = True
             if not name:
@@ -258,6 +261,7 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
 
 def _legacy_group_rooms(
     group: bytes,
+    seen: set[bytes | int | None],
 ) -> Iterator[tuple[str | None, tuple[WireField, ...]]]:
     """Keep unreadable entries visible to the scope check without losing history."""
     try:
@@ -273,6 +277,11 @@ def _legacy_group_rooms(
             continue
         try:
             entry = telemetry_fields(room_field.value)
+            keys = [field.value for field in entry if field.number == 1]
+            key = keys[0] if keys else None
+            if len(keys) > 1 or key in seen:
+                yield None, ()
+            seen.add(key)
             details = field_bytes(entry, 2)
             if sum(field.number == 2 for field in entry) != 1:
                 yield None, ()

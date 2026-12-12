@@ -68,7 +68,8 @@ export class LiveQueuePanel {
       return step ? JSON.stringify([key, step.cleaningMode, step.coverageSetting,
         steps.filter((item) => item.kind === step.kind && item.id === step.id).length]) : "";
     };
-    if (clean !== this.#clean || (this.#choice.startsWith("[") && !fingerprint(this.#choice))) {
+    if (this.#choice.startsWith("[") && !fingerprint(this.#choice)) this.#choice = "removed";
+    if (clean !== this.#clean) {
       this.#clean = clean;
       this.#choice = "";
       this.#mode = null;
@@ -84,7 +85,8 @@ export class LiveQueuePanel {
       queueMode: this.#mode,
       queueSetting: this.#setting,
       setChoice: (choice) => {
-        this.#choice = choice;
+        const step = steps.find((item) => choiceKey(item.kind, item.id) === choice);
+        this.#choice = step ? stepKey(step) : choice;
         this.#mode = null;
         this.#setting = null;
         this.update();
@@ -179,7 +181,8 @@ export const queueControls = ({
     ?? options[0]!;
   const selectedKey = choiceKey(selected.kind, selected.id);
   const matching = steps.filter((step) => step.kind === selected.kind && step.id === selected.id);
-  const selectedQueued = chosenStep ?? matching[0];
+  const removed = choice === "removed";
+  const selectedQueued = removed ? undefined : chosenStep ?? matching[0];
   const selection = selectedQueued ? stepKey(selectedQueued) : selectedKey;
   const repeatedArea = selected.kind === "area" && matching.length > 1;
   if (choice && !chosenStep && choice !== selectedKey) {
@@ -254,7 +257,7 @@ export const queueControls = ({
   </li>`;
   const option = (candidate: QueueChoice) => {
     const key = choiceKey(candidate.kind, candidate.id);
-    return html`<option value=${key} ?selected=${key === selectedKey}>${candidate.name}</option>`;
+    return html`<option value=${key} ?selected=${!removed && key === selectedKey}>${candidate.name}</option>`;
   };
   return html`
     <section class="queue" aria-labelledby="queue-heading">
@@ -270,14 +273,15 @@ export const queueControls = ({
         ? html`<p class="ms-meta" role="status">${t("v4_queue_unavailable", "The cleaning queue is unavailable right now.")}</p>`
         : nothing}
       <label class="ms-field">${areas.length > 0 ? t("v4_queue_room_or_area", "Room or area") : t("v4_queue_room", "Room")}
-        <select class="ms-select" name="queue-room" .value=${selectedKey}
+        <select class="ms-select" name="queue-room" .value=${removed ? "" : selectedKey}
           @change=${(event: Event) => setChoice((event.currentTarget as HTMLSelectElement).value)}
-        >${areas.length > 0
+        >${removed ? html`<option value="" disabled selected>${t("v4_queue_room_or_area", "Room or area")}</option>` : nothing}
+        ${areas.length > 0
           ? html`<optgroup label=${t("v4_queue_rooms", "Rooms")}>${options.filter((candidate) => candidate.kind === "room").map(option)}</optgroup>
             <optgroup label=${t("v4_queue_areas", "Custom areas")}>${areas.map(option)}</optgroup>`
           : options.map(option)}</select>
       </label>
-      <div class="ms-split">
+      ${removed ? nothing : html`<div class="ms-split">
         <label class="ms-field">${t("v4_queue_cleaning_mode", "Cleaning mode")}
           <select class="ms-select" name="queue-cleaning-mode" ?disabled=${repeatedArea} .value=${cleaningMode}
             @change=${(event: Event) => {
@@ -310,7 +314,7 @@ export const queueControls = ({
         ${repeatedArea && !selectedCurrent ? nothing : button("skip_room", t("v4_queue_skip", "Skip"))}
         ${selectedKind === "area" && selectedCurrent ? nothing : button("clean_room_next", t("v4_queue_next", "Clean next"))}
         ${repeatedArea ? nothing : button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : t("v4_queue_again", "Clean again"))}
-      </div>
+      </div>`}
       ${state.queuePending ? html`<p class="ms-meta" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">
         <p>${t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.")}</p>

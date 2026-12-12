@@ -59,6 +59,23 @@ def test_partial_legacy_history_is_readable_but_cannot_repeat(extra):
     assert repeat_target(CleaningSessionRecord(b"key", partial)) is None
 
 
+def test_legacy_duplicate_keys_preserve_names_without_repeat():
+    def group(name):
+        return _bfield(
+            6,
+            _bfield(1, _bfield(1, b"a") + _bfield(2, _bfield(3, name) + _vfield(5, 2))),
+        )
+
+    summary = (
+        _bfield(4, _bfield(1, _vfield(1, 1800000000)))
+        + group(b"Hall")
+        + group(b"Study")
+    )
+    session = decode_cleaning_session(_bfield(5, summary))
+    assert session and session.rooms == ("Hall", "Study")
+    assert repeat_target(CleaningSessionRecord(b"key", session)) is None
+
+
 def test_same_name_across_legacy_modes_cannot_prove_room_identity():
     def entry(key):
         return _bfield(

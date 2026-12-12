@@ -124,6 +124,26 @@ test.describe("a plan run's areas in Change this clean", () => {
     expect(await actions(page)).toMatchObject([{ targetId: "area-rug", change: "skip_room" }]);
   });
 
+  test("a removed target cannot redirect focused Skip to the current pass", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
+    await recordActions(page);
+    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    await queue.getByRole("button", { name: "Change Hall rug" }).click();
+    await queue.getByRole("button", { name: "Skip", exact: true }).focus();
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const resource = state.resources.queue;
+      const steps = resource.value.steps.filter((step) => step.name !== "Hall rug");
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+        queue: { ...resource, value: { ...resource.value, steps } } } });
+    });
+    await expect(queue.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    expect(await actions(page)).toEqual([]);
+    await queue.getByRole("button", { name: "Change Entryway" }).click();
+    await expect(queue.getByRole("button", { name: "Skip", exact: true })).toBeVisible();
+  });
+
   test("changes no row until the change is confirmed", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);

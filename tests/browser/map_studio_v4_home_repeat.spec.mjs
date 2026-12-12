@@ -33,6 +33,25 @@ const mount = async (page) => {
   return panel;
 };
 
+test("reattaching during a pending history read retries Home", async ({ page }) => {
+  await page.goto("/");
+  const fixture = await installPanelFixture(page, { moduleSource: "packaged", userData: SHORTCUTS });
+  await page.evaluate((runs) => {
+    window.__runHistory = runs;
+    window.__holdRuns = true;
+    document.body.append(window.__panelFixture.createPanel());
+  }, RUNS);
+  const panel = page.locator(fixture.panelTag);
+  await expect.poll(() => page.evaluate(() => window.__heldRuns?.length)).toBeGreaterThan(0);
+  await panel.evaluate((element) => {
+    element.remove();
+    window.__holdRuns = false;
+    document.body.append(element);
+  });
+  await expect(panel.getByRole("button", { name: "Repeat", exact: true })).toBeVisible();
+  await page.evaluate(() => window.__heldRuns.forEach((finish) => finish()));
+});
+
 test("Repeat reopens ready history after the panel is reattached", async ({ page }) => {
   const panel = await mount(page);
   await panel.evaluate((element) => {

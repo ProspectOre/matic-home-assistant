@@ -18,7 +18,7 @@ def test_repeat_does_not_guess_an_incomplete_target() -> None:
         _SESSION_KEY, "2026-10-29T10:00:00Z", "2026-10-29T11:00:00Z"
     )
     assert repeat_target(replace(current, key=b"")) is None
-    for rooms in ((), ("Hall", "  "), ("Room",) * 65):
+    for rooms in ((), ("Hall", "  "), tuple(f"Room {i}" for i in range(65))):
         unnamed = replace(current, session=replace(current.session, rooms=rooms))
         assert repeat_target(unnamed) is None
 
