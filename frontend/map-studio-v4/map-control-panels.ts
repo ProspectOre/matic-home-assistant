@@ -117,15 +117,15 @@ function layersGroup({ state, t, intent }: Context) {
   const layers: Layer[] = [
     { key: "labels", glyph: mdiLabelOutline, label: t("v4_room_names", "Room names"), action: { type: "toggle-labels" } },
   ];
-  if (state.dataMode === "live") {
-    if (state.selection.floorId === "current") layers.push({
+  const liveFloor = state.dataMode === "live" && !state.floor.readOnly && state.selection.floorId === "current";
+  if (state.dataMode === "live" && state.selection.floorId === "current") {
+    layers.push({
       key: "zones", glyph: mdiVectorPolygon, label: t("v4_app_zones", "Zones"),
       note: t("v4_layer_zones_note", "No-go, stairs and pass-through areas"), action: { type: "toggle-zones" },
     });
-    layers.push({ key: "trail", glyph: mdiMapMarkerPath, label: t("v4_robot_trail", "Robot trail"),
+    if (liveFloor) layers.push({ key: "trail", glyph: mdiMapMarkerPath, label: t("v4_robot_trail", "Robot trail"),
       action: { type: "show-trail", trail: shown.trail ? null : "live" } });
   }
-  const liveFloor = state.dataMode === "live" && !state.floor.readOnly && state.selection.floorId === "current";
   if (liveFloor && state.resources.entry?.floorTypesUrl) layers.push({
     key: "floorTypes", glyph: mdiGridLarge, label: t("v4_floor_types", "Carpet and vents"),
     note: floorTypesLayerNote(state, t), failed: state.floorTypes?.status === "failed", action: { type: "toggle-floor-types" },

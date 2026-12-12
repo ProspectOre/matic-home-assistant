@@ -1263,7 +1263,7 @@ export class MaticMapShellV4 extends LitElement {
     // Home stands in for the Run view while a shortcut's run starts (#pinRun).
     const state: WorkspaceState = this.#pinRun ? { ...this.state, workflow: "none" } : this.state;
     const title = this.#t("map_studio_title", "Matic Map");
-    const openDrawer = this.drawer ? this.#t("v4_open_navigation", "Open Home Assistant sidebar") : null;
+    const openDrawer = this.drawer && !state.fullMap ? this.#t("v4_open_navigation", "Open Home Assistant sidebar") : null;
     const narrow = this.#sheet.narrow ?? state.narrowHint;
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";

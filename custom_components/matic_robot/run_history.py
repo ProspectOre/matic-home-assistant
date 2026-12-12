@@ -360,6 +360,13 @@ def repeat_target(record: CleaningSessionRecord | None) -> RepeatTarget | None:
     # Native history can collapse two room IDs into one display name.
     identities: dict[str, str] = {}
     for result in record.session.mode_results:
+        # The legacy decoder folds duplicate room names into an unknown result.
+        if (
+            not result.room_id
+            and result.status is None
+            and result.duration_seconds is None
+        ):
+            return None
         if result.room_id:
             name = _name(result.room, "")
             if identities.setdefault(name, result.room_id) != result.room_id:

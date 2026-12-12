@@ -17,6 +17,17 @@ const setWorkflow = (panel, workflow) => panel.locator("matic-map-shell-v4").eva
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: value }, bubbles: true, composed: true }),
 ), workflow);
 
+test("a read-only current floor hides the live trail", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "ready" });
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, floor: { ...state.floor, readOnly: true } });
+  });
+  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+  await expect(gallery.locator('[data-layer-control="labels"]')).toBeVisible();
+  await expect(gallery.locator('[data-layer-control="trail"]')).toHaveCount(0);
+});
+
 test("the map title opens the Home Assistant drawer only when the host needs it", async ({ page }) => {
   const panel = await mount(page);
   const title = panel.getByRole("heading", { name: "Matic Map", exact: true });
@@ -31,6 +42,10 @@ test("the map title opens the Home Assistant drawer only when the host needs it"
   await expect(trigger).toHaveAttribute("title", "Open Home Assistant sidebar");
   await trigger.press("Enter");
   await expect.poll(() => page.evaluate(() => window.drawerEvents)).toBe(1);
+  await panel.getByRole("button", { name: "Full map", exact: true }).click();
+  await expect(trigger).toHaveCount(0);
+  await panel.getByRole("button", { name: "Exit full map", exact: true }).click();
+  await expect(trigger).toBeVisible();
   await panel.evaluate((element) => { element.narrow = false; });
   await expect(trigger).toHaveCount(0);
   const update = (fields) => panel.evaluate((element, values) => {

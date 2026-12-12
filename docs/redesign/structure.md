@@ -14,7 +14,7 @@
 Home Assistant owns sidebar navigation. When its sidebar is hidden, the
 **Matic Map** title has a chevron and opens the Home Assistant drawer. The
 title stays plain when the sidebar is visible, the host provides its own
-sidebar or kiosk mode is on. The gear opens robot settings, including
+sidebar, Full map is active or kiosk mode is on. The gear opens robot settings, including
 cleaning defaults, map storage, photo privacy, Wi-Fi survey, map details and
 setup links. Its accessible name identifies the selected robot. In homes with
 more than one robot, the name also appears beside the gear.

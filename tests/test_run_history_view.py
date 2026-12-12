@@ -203,6 +203,17 @@ def test_repeat_distinguishes_modes_from_same_named_rooms(second_id) -> None:
     assert (target is None) == (second_id != "a")
 
 
+@pytest.mark.parametrize("status", [None, "completed"])
+def test_repeat_requires_unambiguous_legacy_rooms(status) -> None:
+    session = replace(
+        _session("2026-10-28T10:00:00Z", "2026-10-28T10:12:00Z"),
+        rooms=("Kitchen",),
+        mode_results=(CleaningModeResult("Kitchen", "vacuum", status, None),),
+    )
+    target = repeat_target(CleaningSessionRecord(b"key", session))
+    assert (target is None) == (status is None)
+
+
 async def test_repeat_names_a_single_mission_inside_a_managed_run(
     hass: HomeAssistant,
 ) -> None:
