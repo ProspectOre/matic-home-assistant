@@ -1222,6 +1222,15 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
   }
 
+  test("the picker shows the order for mixed plans and for plans with only custom areas", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "home-shortcut-areas" });
+    await spaceTab(gallery, "Plans").click();
+    const daily = gallery.locator('[data-plan-row="daily"]');
+    const spots = gallery.locator('[data-plan-row="spots"]');
+    await expect(daily.getByText("3 rooms · 2 custom areas · Smart Order", { exact: true })).toBeVisible();
+    await expect(spots.getByText("2 custom areas · Saved order", { exact: true })).toBeVisible();
+  });
+
   // The picker: the default plan first, then catalog order; line 2 the
   // count and order; line 3 the due work or "Needs attention"; a paused plan
   // shows only its chip; Create a plan is the last, secondary row.
