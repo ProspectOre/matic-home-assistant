@@ -33,7 +33,7 @@ const mount = async (page) => {
   return panel;
 };
 
-test("reattaching during a pending history read retries Home", async ({ page }) => {
+for (const workflow of ["none", "runs"]) test(`reattaching during a pending history read retries ${workflow}`, async ({ page }) => {
   await page.goto("/");
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", userData: SHORTCUTS });
   await page.evaluate((runs) => {
@@ -43,12 +43,18 @@ test("reattaching during a pending history read retries Home", async ({ page }) 
   }, RUNS);
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => page.evaluate(() => window.__heldRuns?.length)).toBeGreaterThan(0);
+  if (workflow === "runs") {
+    await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(
+      new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "runs" }, bubbles: true, composed: true }),
+    ));
+    await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("runs");
+  }
   await panel.evaluate((element) => {
     element.remove();
     window.__holdRuns = false;
     document.body.append(element);
   });
-  await expect(panel.getByRole("button", { name: "Repeat", exact: true })).toBeVisible();
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.runs.status)).toBe("ready");
   await page.evaluate(() => window.__heldRuns.forEach((finish) => finish()));
 });
 
@@ -68,6 +74,11 @@ test("Repeat reopens ready history after the panel is reattached", async ({ page
   }, state);
   await activity("cleaning");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().activity)).toBe("cleaning");
+  await panel.evaluate((element) => {
+    element.remove();
+    document.body.append(element);
+  });
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().optionalUiReady)).toBe(true);
   await page.evaluate(() => {
     window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
   });

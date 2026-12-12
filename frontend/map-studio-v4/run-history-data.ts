@@ -437,7 +437,8 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
     const changed = shown !== undefined && key !== shown && Boolean(key)
       && (state.workflow === "runs" || state.resources.runs.status !== "idle");
     shown = key;
-    if (changed) refresh();
+    // Opening an archived trail uses its own read on the saved floor.
+    if (changed && state.selection.floorId === "current") refresh();
     schedule();
   });
   return () => {

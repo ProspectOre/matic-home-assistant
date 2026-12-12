@@ -251,7 +251,7 @@ export const queueControls = ({
       aria-pressed=${String(step === selectedQueued)}
       aria-label=${t("v4_queue_actions", "Change {room}", { room: step.name })}
       @click=${(event: Event) => {
-        if (step !== selectedQueued) setChoice(stepKey(step));
+        if (choice !== stepKey(step)) setChoice(stepKey(step));
         (event.currentTarget as HTMLElement).closest("section")?.querySelector<HTMLSelectElement>('select[name="queue-room"]')?.focus();
       }}>${icon(iconChevronRight, { directional: true })}</button>` : nothing}
   </li>`;

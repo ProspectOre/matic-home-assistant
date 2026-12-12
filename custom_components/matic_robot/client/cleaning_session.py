@@ -278,7 +278,7 @@ def _legacy_group_rooms(
         try:
             entry = telemetry_fields(room_field.value)
             keys = [field.value for field in entry if field.number == 1]
-            key = keys[0] if keys else None
+            key = (keys[0] or None) if keys else None
             if len(keys) > 1 or key in seen:
                 yield None, ()
             seen.add(key)

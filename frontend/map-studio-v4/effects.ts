@@ -303,9 +303,10 @@ export class EffectController {
       if (state.activity === "cleaning" && state.optionalUiReady
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
       this.#observeQueueLive(state);
-      if (state.workflow === "none" && state.optionalUiReady && state.activity !== "cleaning" && canReadFloorResources(state)) {
+      const activity = state.workflow === "runs";
+      if ((activity || (state.workflow === "none" && state.optionalUiReady)) && canReadFloorResources(state)) {
         const status = state.resources.runs.status;
-        if (status === "idle") void this.#runResources().then((runs) => runs?.loadRuns());
+        if (status === "idle" && (activity || state.activity !== "cleaning")) void this.#runResources().then((runs) => runs?.loadRuns());
         if (status === "ready") void this.#runResources().then((runs) => runs?.watchHistory());
       }
       this.#spatialResources.discoverFloors();

@@ -59,17 +59,25 @@ def test_partial_legacy_history_is_readable_but_cannot_repeat(extra):
     assert repeat_target(CleaningSessionRecord(b"key", partial)) is None
 
 
-def test_legacy_duplicate_keys_preserve_names_without_repeat():
-    def group(name):
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (_bfield(1, b"a"), _bfield(1, b"a")),
+        (b"", _bfield(1, b"")),
+        (_vfield(1, 0), b""),
+    ],
+)
+def test_legacy_duplicate_keys_preserve_names_without_repeat(first, second):
+    def group(name, key):
         return _bfield(
             6,
-            _bfield(1, _bfield(1, b"a") + _bfield(2, _bfield(3, name) + _vfield(5, 2))),
+            _bfield(1, key + _bfield(2, _bfield(3, name) + _vfield(5, 2))),
         )
 
     summary = (
         _bfield(4, _bfield(1, _vfield(1, 1800000000)))
-        + group(b"Hall")
-        + group(b"Study")
+        + group(b"Hall", first)
+        + group(b"Study", second)
     )
     session = decode_cleaning_session(_bfield(5, summary))
     assert session and session.rooms == ("Hall", "Study")
