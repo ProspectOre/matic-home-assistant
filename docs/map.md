@@ -14,14 +14,20 @@ Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the p
 - **Plans** holds reusable cleaning settings and **Custom areas**. Open a plan to preview it or choose **Run plan** to start it.
 - **Activity** groups [cleans, photos, and saved maps](#activity) by day.
 
-Select the robot's name to open **Settings**. **Map display** shows the current detail level.
-Use **Maps and storage** to manage saved maps and **Map details** to copy information for support.
-If you have several robots, switch between them here. Robots sharing a name show their area, device or entity ID.
+Select the gear at the top of the map to open **Robot settings**. Use **Map display** to
+adjust detail and zoom, **Maps and storage** to manage saved maps and **Map details**
+to copy information for support. If you have several robots, the selected name
+appears beside the gear. Switch robots in settings. The area, device or entity ID
+distinguishes robots with the same name.
+
+When the **Matic Map** title has a chevron, tap it to open the Home Assistant sidebar.
 
 ## Move around
 
-Choose **3D** for the photographic map or **2D** for a top-down view, which
-can show the photo or room colors. Neighbouring rooms use distinct colors. Names identify rooms that share a color.
+Select the layers icon on the map to open **Map options**. Under **View**, choose
+**3D** to look around, **2D photo** for a view from above or **2D rooms** to see
+room boundaries in color. If a task needs 2D, the map switches back
+to your preferred view when you finish.
 
 | Input | Move | Zoom | Turn or tilt |
 | --- | --- | --- | --- |
@@ -29,10 +35,12 @@ can show the photo or room colors. Neighbouring rooms use distinct colors. Names
 | Touch | Drag with one finger | Pinch | Twist two fingers to turn; drag two fingers up or down to tilt |
 
 A two-finger gesture keeps doing what it started until you lift your fingers.
-**Map zoom** takes 100 to 1000% or a preset, and **Fit map** recenters the
-floor. The **?** on the map lists the mouse, touch or keyboard controls for the
-input you're using, plus the drawing controls while you draw. Click a room on
-either view for its card. While choosing rooms, a tap toggles the room in your clean.
+In **Map options**, use **−** and **+** to zoom or **Fit map** to see the whole floor.
+For a preset or an exact percentage from 100% to 1000%, open the gear and choose
+**Map display**, then **Map zoom**. The question mark beside **View** opens gesture
+and keyboard help. While drawing, use the question mark on the map.
+
+Tap a room to see its details. While choosing rooms, tap to add or remove a room.
 
 In a home with more than one mapped floor, the floor menu on the map lists them
 and the live map follows the robot to the floor it is on. If the map doesn't
@@ -55,9 +63,17 @@ small bar over the map.
 In **Robot settings**, open **Map display** and choose **Maximum** to draw every point in the loaded photographic map.
 Without WebGL, it shows a preview while the higher-resolution map fills in.
 
-**Layers** controls the visible overlays, and on phones also offers 2D appearance and room names.
-On the live map, **Robot trail**, **Wi-Fi signal** and **Carpet and vents** are also available under **Fit map**.
-Each browser remembers those three switches for each robot. All three start off for a new robot.
+In **Map options**, **Layers** shows how many of the available layers are on.
+Changes appear immediately. Each browser remembers your choices for each robot.
+
+- **Room names** and **Zones** start on. Zones appear on the current live floor.
+  Hiding them leaves the robot’s restrictions in place.
+- **Robot trail**, **Carpet and vents** and **Wi-Fi signal** start off. The available
+  switches depend on the map and floor.
+- **Reset** restores the defaults for the layers in this list.
+
+To close **Map options**, select **×**, tap outside or press **Escape**. On a phone,
+the cleaning panel returns to its previous height.
 
 The **Map key** identifies the visible carpet, vent, zone and trail outlines.
 

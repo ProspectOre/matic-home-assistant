@@ -1,6 +1,7 @@
 // Zoom / reflow audit: 320 CSS px stands in for 400% zoom (WCAG 1.4.10: 320x256).
 // Reports horizontal page scroll, inner horizontal scrollers, clipped (ellipsized /
 // overflow:hidden) text, and dialog fit.   usage: node tests/browser/ux-audit-tools/reflow.mjs
+import { errors } from "@playwright/test";
 import { launch, openScenario, inject } from "./common.mjs";
 
 const VIEWPORTS = [[320, 844], [320, 256], [640, 400], [720, 450]];
@@ -61,7 +62,13 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
       patch: { dialog, ...(dialog === "confirmResetCadence" ? { cadenceResetRequest: { planId: "daily", roomId: "room-a", mode: "mop" } } : {}) },
     });
     await inject(page);
-    await page.locator("dialog:modal").waitFor({ state: "visible" });
+    // A dialog may load after its workflow. Report a missing dialog without
+    // losing the remaining viewport checks or masking browser errors.
+    try {
+      await page.locator("dialog:modal").waitFor({ state: "visible", timeout: 5000 });
+    } catch (error) {
+      if (!(error instanceof errors.TimeoutError)) throw error;
+    }
     const d = await page.evaluate(() => {
       const a = window.__uxAudit;
       const dlg = a.all().find((e) => e.matches("dialog:modal") && a.visible(e));
@@ -72,7 +79,11 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
       const cs = getComputedStyle(dlg), bs = getComputedStyle(backdrop);
       return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), w: Math.round(r.width), vh: innerHeight, overflowY: cs.overflowY, maxH: cs.maxBlockSize, backdropOverflow: bs.overflowY, btns };
     });
-    if (!d) { console.log(`  ${w}x${h} ${dialog}: not found`); continue; }
+    if (!d) {
+      console.log(`FAIL ${w}x${h} ${dialog}: not found`);
+      process.exitCode = 1;
+      continue;
+    }
     const clippedBtns = d.btns.filter((b) => b.bottom > d.vh || b.top < 0).map((b) => b.n);
     console.log(`${d.top < 0 || d.bottom > d.vh ? "FAIL" : "ok  "} ${w}x${h} ${dialog.padEnd(20)} dialog ${d.w}x${d.h} y=${d.top}..${d.bottom} of vh ${d.vh} overflowY=${d.overflowY} maxBlock=${d.maxH} backdropOverflow=${d.backdropOverflow} buttonsOutsideViewport=${JSON.stringify(clippedBtns)}`);
   }
