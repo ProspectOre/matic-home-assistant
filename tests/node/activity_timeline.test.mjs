@@ -109,3 +109,16 @@ test("run history keeps the start sources it has wording for", () => {
     ["schedule", null], [null, null], [null, null], [null, "voice"],
   ]);
 });
+
+test("relative headings use the local calendar across a short daylight-saving day", () => {
+  const entries = activityTimeline([
+    run("before", "2026-03-08T07:59:00Z"),
+    run("start", "2026-03-08T08:00:00Z"),
+    run("end", "2026-03-09T06:59:00Z"),
+    run("today", "2026-03-09T07:00:00Z"),
+    run("unknown", null),
+  ], null, null, { language: "es", timeZone: "America/Los_Angeles" }, new Date("2026-03-09T07:15:00Z"), "Sin fecha");
+  assert.deepEqual(entries.slice(0, 3).map(({ dayHeading }) => dayHeading), ["Hoy", "Ayer", "Ayer"]);
+  assert.equal(entries[3].dayKey, "2026-03-07");
+  assert.equal(entries[4].dayHeading, "Sin fecha");
+});

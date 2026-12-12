@@ -101,16 +101,16 @@ export const planRowLine2 = (t: Translate, locale: string, plan: SavedPlan): str
   const areas = planAreas(plan).length;
   if (areas) {
     return `${roomsAndAreas(t, locale, count, areas)} · ${ordered
-      ? t("v4_plan_order_ordered_hint", "Top to bottom, as listed")
-      : t("v4_plan_order_intelligent_hint", "Longest-waiting first")}`;
+      ? t("plan_ordered", "Saved order")
+      : t("plan_intelligent", "Smart Order")}`;
   }
   if (count === 1) {
     return ordered
-      ? t("v4_plan_row_ordered_one", "1 room · Top to bottom, as listed")
+      ? t("v4_plan_row_ordered_one", "1 room · Saved order")
       : t("v4_plan_row_rotation_one", "1 room · Smart Order");
   }
   return ordered
-    ? t("v4_plan_row_ordered", "{count} rooms · Top to bottom, as listed", { count: formatNumber(locale, count) })
+    ? t("v4_plan_row_ordered", "{count} rooms · Saved order", { count: formatNumber(locale, count) })
     : t("v4_plan_row_rotation", "{count} rooms · Smart Order", { count: formatNumber(locale, count) });
 };
 

@@ -45,6 +45,21 @@ const homeReason = (root) => root.locator("matic-map-shell-v4").locator("#home-r
 const follows = (first, second) => first.evaluate((element, other) =>
   Boolean(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), second);
 
+test("the idle battery indicator follows the reported charge and clears with missing data", async ({ page }) => {
+  const gallery = await stage(page, { width: 1280, height: 800 });
+  const status = nowBar(gallery);
+  const ring = status.locator(".battery-ring");
+  for (const batteryPercent of [0, 100]) {
+    await patch(gallery, "state", { batteryPercent });
+    await expect(status).toContainText(`${batteryPercent}% battery`);
+    await expect(ring).toHaveAttribute("aria-hidden", "true");
+    await expect(ring.locator("circle[stroke-dasharray]")).toHaveAttribute("stroke-dasharray", `${batteryPercent} 100`);
+  }
+  await patch(gallery, "state", { batteryPercent: null });
+  await expect(ring).toHaveCount(0);
+  await expect(status).not.toContainText("battery");
+});
+
 for (const [label, viewport] of [["phone", { width: 390, height: 844 }], ["wide", { width: 1280, height: 800 }]]) {
   test(`the Clean bar sits under the Now bar with three ways to start (${label})${label === "phone" ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await stage(page, viewport);

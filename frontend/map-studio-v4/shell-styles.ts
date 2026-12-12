@@ -98,6 +98,8 @@ export const shellStyles = [tokens, base, controls, css`
 
     /* The Now bar: the inspector's head, the top of the phone sheet and the Full map pill. */
     .now-bar { display: flex; flex: 1; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
+    .battery-ring { inline-size: 2.5rem; }
+    .compact .battery-ring { display: none; }
     .now-copy { flex: 1 1 8rem; min-inline-size: 0; }
     .now-title, .now-detail { display: block; overflow-wrap: anywhere; }
     .now-title { font: var(--ms-t-head); }
@@ -166,10 +168,7 @@ export const shellStyles = [tokens, base, controls, css`
 
     /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
     .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
-    .clean-bar:has([data-repeat-clean]),
-    .narrow .clean-bar:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: space-between; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
-    .narrow .clean-bar:has(> :nth-child(4)) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; justify-content: start; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
+    .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
     @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
@@ -264,7 +263,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .sheet-body { flex: 1; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
-    .narrow .ms-select[slot="floor"] { max-inline-size: 7rem; }
+    .narrow .ms-select[slot="floor"] { max-inline-size: 5.5rem; }
     .narrow .robot-name { flex: 0 1 auto; min-inline-size: max(var(--ms-control), 3.75rem); max-inline-size: 8rem; padding-inline: var(--ms-space-1); }
     .narrow .robot-name > bdi { min-inline-size: 0; }
     .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }

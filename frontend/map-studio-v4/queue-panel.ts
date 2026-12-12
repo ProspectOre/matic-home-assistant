@@ -208,7 +208,10 @@ export const queueControls = ({
       : source === "executor"
         ? t("v4_queue_source_executor", "Rest of the plan")
         : planFollows ? t("v4_queue_source_current_plan", "Current room, then the plan") : t("v4_queue_source_current", "Current room only");
-  const stepRow = (step: QueueStep, index: number) => html`<li class="ms-row" data-queue-source=${step.source} data-queue-kind=${step.kind}>
+  const stepRow = (step: QueueStep, index: number) => html`<li class="ms-row"
+    aria-current=${step.position === "current" ? "step" : nothing}
+    ?data-chosen=${step === selectedQueued && !selectedCurrent}
+    data-queue-source=${step.source} data-queue-kind=${step.kind}>
     <span class="ms-row__lead ms-num" aria-hidden="true">${index + 1}</span>
     <span class="ms-row__body"><strong><bdi>${step.name}</bdi></strong><small>${step.position === "current"
       ? t("v4_queue_current", "Cleaning now")
@@ -217,6 +220,7 @@ export const queueControls = ({
       ? ` · ${modeLabel(step.cleaningMode)}` : ""}${step.coverageSetting
       ? ` · ${settingLabel(step.coverageSetting)}` : ""}</small></span>
     ${find(step.kind, step.id) ? html`<button class="ms-btn ms-btn--icon" type="button"
+      aria-pressed=${String(step === selectedQueued)}
       aria-label=${t("v4_queue_actions", "Change {room}", { room: step.name })}
       @click=${(event: Event) => {
         const key = choiceKey(step.kind, step.id);
@@ -239,7 +243,7 @@ export const queueControls = ({
           ${steps.map(stepRow)}
         </ol>
       ` : queue?.source === "unavailable"
-        ? html`<p class="ms-meta" role="status">${t("v4_queue_unavailable", "This clean's queue isn't available yet.")}</p>`
+        ? html`<p class="ms-meta" role="status">${t("v4_queue_unavailable", "The cleaning queue is unavailable right now.")}</p>`
         : nothing}
       <label class="ms-field">${areas.length > 0 ? t("v4_queue_room_or_area", "Room or area") : t("v4_queue_room", "Room")}
         <select class="ms-select" name="queue-room" .value=${selectedKey}
@@ -276,8 +280,8 @@ export const queueControls = ({
         </label>
       </div>
       <p class="ms-meta">${areas.length > 0
-        ? t("v4_queue_area_scope", "Skip and Clean next work only for rooms and areas still in this clean.")
-        : t("v4_queue_room_scope", "Skip and Clean next work only for rooms still in this clean.")}</p>
+        ? t("v4_queue_area_scope", "Skip and Clean next apply only to rooms and areas in the queue.")
+        : t("v4_queue_room_scope", "Skip and Clean next apply only to rooms in the queue.")}</p>
       <div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: selectedName })}>
         ${button("skip_room", t("v4_queue_skip", "Skip"))}
         ${selectedKind === "area" && selectedCurrent ? nothing : button("clean_room_next", t("v4_queue_next", "Clean next"))}

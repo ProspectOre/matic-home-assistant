@@ -126,6 +126,7 @@ export class MaticRoomsViewV4 extends LitElement {
 .check-lines { display: grid; gap: var(--ms-space-2); }
 .line { display: flex; gap: var(--ms-space-2); align-items: flex-start; margin: 0; font: var(--ms-t-meta); }
 .line .ms-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; margin-block-start: 0.0625rem; }
+.line:not([data-tone="warning"]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
 .line > span { flex: 1; }
 .line .ms-btn { flex: none; }
@@ -395,7 +396,7 @@ export class MaticRoomsViewV4 extends LitElement {
         ${due.map((line) => html`<p class="line" data-tone="due">${icon(iconDue)}<span>${line}</span></p>`)}
         ${dailyHeldCopy ? html`<p class="line" data-tone="warning">${icon(iconNoticeWarning)}<span>${dailyHeldCopy}</span></p>` : nothing}
         ${failed ? html`
-          <p class="line" data-tone="warning">${icon(iconNoticeWarning)}<span>${t("v4_room_preview_unavailable", "Home Assistant couldn't check the room settings.")}</span>
+          <p class="line" data-tone="warning">${icon(iconNoticeWarning)}<span>${t("v4_room_preview_unavailable", "Home Assistant couldn't verify the cleaning settings for these rooms.")}</span>
             <button class="ms-btn ms-btn--sm ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "retry-room-preview" })}>${t("v4_retry", "Try again")}</button>
           </p>
         ` : nothing}
@@ -576,7 +577,7 @@ export class MaticRoomsViewV4 extends LitElement {
       ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
       : empty
         ? t("v4_no_rooms_plans", "This floor has no rooms yet. Name rooms in the Matic app to see them here.")
-        : t("v4_choose_rooms_detail", "Choose rooms on the map or in the list.");
+        : t("v4_choose_rooms_detail", "Select rooms on the map or in the list below.");
     return html`
       <div class="stack">
         <p class="ms-meta" id="rooms-description">${description}</p>

@@ -23,7 +23,7 @@ test.describe("a plan run's areas in Change this clean", () => {
       /Hall rug\s*Waiting · Custom area · Mop · Optimal/u,
     ]);
     await expect(queue).toContainText("Rest of the plan");
-    await expect(queue).toContainText("Skip and Clean next work only for rooms and areas still in this clean.");
+    await expect(queue).toContainText("Skip and Clean next apply only to rooms and areas in the queue.");
     const target = queue.getByRole("combobox", { name: "Room or area" });
     await expect(target.locator("option:checked")).toHaveText("Entryway");
     expect(await target.locator("optgroup").evaluateAll((groups) => groups.map((group) => group.label)))
@@ -41,6 +41,8 @@ test.describe("a plan run's areas in Change this clean", () => {
 
     await queue.getByRole("listitem").filter({ hasText: "Hall rug" }).getByRole("button", { name: "Change Hall rug" }).click();
     await expect(queue.getByRole("combobox", { name: "Room or area" })).toBeFocused();
+    await expect(queue.locator('[aria-current="step"]')).toContainText("Entryway");
+    await expect(queue.getByRole("button", { name: "Change Hall rug" })).toHaveAttribute("aria-pressed", "true");
     const waiting = queue.getByRole("group", { name: "Change Hall rug" }).getByRole("button");
     await expect(waiting).toHaveText(["Skip", "Clean next", "Clean again"]);
     await waiting.nth(1).click();

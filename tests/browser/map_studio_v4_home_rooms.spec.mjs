@@ -306,7 +306,7 @@ test.describe("home by state", () => {
 
   test("robot offline hides the Clean bar and keeps the tabs", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "robot-offline" });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Check that the robot is on and connected to your network. Cleaning comes back when it reconnects.");
+    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Check that the robot is on and connected to your network. You can start a clean once it reconnects.");
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(spaceTab(gallery, "Plans")).toBeVisible();
   });
@@ -792,6 +792,7 @@ test.describe("View, Layers and robot map settings", () => {
     await menu.getByRole("menuitemradio", { name: "Efficient" }).click();
     await expect.poll(async () => (await snapshotFor(gallery)).quality).toBe("efficient");
     await expect(menu).toBeVisible();
+    await expect(detailsButton(gallery)).toHaveAccessibleDescription("Efficient");
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(detailsButton(gallery)).toBeFocused();
@@ -858,7 +859,7 @@ for (const narrow of [true, false]) {
   test.describe(`the Rooms view (narrow: ${narrow})`, () => {
     test(`starts with no selection: header, collapsed settings, plain rows and a disabled Clean (R1)${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms", narrow });
-      await expect(description(gallery)).toHaveText("Choose rooms on the map or in the list.");
+      await expect(description(gallery)).toHaveText("Select rooms on the map or in the list below.");
       await expect(gallery.getByRole("heading", { level: 3, name: "Rooms to clean" })).toBeVisible();
       await expect(listHeader(gallery).getByText(/\d+ selected/)).toHaveCount(0);
       await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toHaveCount(0);
@@ -872,7 +873,7 @@ for (const narrow of [true, false]) {
       }
       await expect(gallery.getByRole("button", { name: /^Settings for / })).toHaveCount(0);
       await expect(primary(gallery)).toHaveAttribute("aria-disabled", "true");
-      await expect(primaryReason(gallery)).toHaveText("Can't start until you choose a named room.");
+      await expect(primaryReason(gallery)).toHaveText("Choose at least one named room to start cleaning.");
       for (const text of ["Ready", "Select rooms here", "Override shared schedule settings", "Effective cleaning preview"]) {
         await expect(panelOf(gallery).getByText(text)).toHaveCount(0);
       }
@@ -1058,7 +1059,7 @@ for (const narrow of [true, false]) {
     test("a failed or blocked check shows one line above the rows (R4)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-failed", narrow });
       await expect(checkLines(gallery)).toHaveCount(1);
-      await expect(checkLines(gallery).first()).toContainText("Home Assistant couldn't check the room settings.");
+      await expect(checkLines(gallery).first()).toContainText("Home Assistant couldn't verify the cleaning settings for these rooms.");
       await expect(primaryReason(gallery)).toHaveText("Can't start until Home Assistant checks the room settings.");
       const retries = (await snapshot(page)).manualRoomPreviewRetry;
       await gallery.locator(".check-lines").getByRole("button", { name: "Try again" }).click();
@@ -1153,7 +1154,7 @@ for (const narrow of [true, false]) {
       await patchState(gallery, { coherence: "verifying" });
       await expect(roomBox(gallery, "Kitchen")).toHaveAttribute("aria-disabled", "true");
       await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleDescription("Waiting for the map to be ready.");
-      await expect(description(gallery)).toHaveText("Choose rooms on the map or in the list.");
+      await expect(description(gallery)).toHaveText("Select rooms on the map or in the list below.");
     });
 
     test("empty, loading and failed catalogs take the description slot (R9)", async ({ page }) => {
@@ -1162,7 +1163,7 @@ for (const narrow of [true, false]) {
       await expect(gallery.getByRole("heading", { level: 3, name: "Rooms to clean" })).toHaveCount(0);
       await expect(settingsRow(gallery)).toHaveCount(0);
       await expect(listHeader(gallery)).toHaveCount(0);
-      await expect(primaryReason(gallery)).toHaveText("Can't start until you choose a named room.");
+      await expect(primaryReason(gallery)).toHaveText("Choose at least one named room to start cleaning.");
 
       await plansResource(gallery, { status: "loading", value: null });
       await expect(panelOf(gallery).getByRole("status").filter({ hasText: "Loading rooms and plans…" })).toBeVisible();
@@ -1692,7 +1693,7 @@ test.describe("change this clean", () => {
       document.addEventListener("matic-workspace-action", (event) => window.__queueActions.push(event.detail));
     });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
-    await expect(queue).toContainText("Skip and Clean next work only for rooms still in this clean.");
+    await expect(queue).toContainText("Skip and Clean next apply only to rooms in the queue.");
     const room = queue.getByRole("combobox", { name: "Room" });
     await expect(room.locator("option:checked")).toHaveText("Kitchen");
     const actions = queue.getByRole("group", { name: "Change Kitchen" }).getByRole("button");

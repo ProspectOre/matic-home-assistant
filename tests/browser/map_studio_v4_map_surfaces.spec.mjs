@@ -1046,7 +1046,7 @@ test.describe("Area review", () => {
     await expect(bar.getByRole("button")).toHaveText(["Redraw", "Save area", "Clean once"]);
     const save = bar.getByRole("button", { name: "Save area", exact: true });
     await expect(save).toHaveAttribute("aria-disabled", "true");
-    await expect(save).toHaveAccessibleDescription("Can't save until you name the area.");
+    await expect(save).toHaveAccessibleDescription("Enter a name to save this area.");
     await expect(bar.getByRole("button", { name: "Clean once", exact: true })).toBeEnabled();
     await expect(panel.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
     // Redraw lives in the bar, not the body, while the bar is Stop-free.

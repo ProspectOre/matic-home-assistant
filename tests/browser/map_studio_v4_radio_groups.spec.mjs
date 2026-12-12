@@ -65,7 +65,7 @@ for (const ordered of [false, true]) {
     await expect(choice).toBeChecked();
     await expect(order.getByRole("radio", { name: ordered ? "Smart Order" : "Saved order", exact: true })).not.toBeChecked();
     // The hint under the segment says what the order means.
-    await expect(gallery.getByText(ordered ? "Top to bottom, as listed" : "Longest-waiting first", { exact: true })).toBeVisible();
+    await expect(gallery.getByText(ordered ? "Follow the saved list from top to bottom." : "Clean the rooms that have waited longest first.", { exact: true })).toBeVisible();
     expect((await snapshot(page)).planDraft.runBehavior).toBe(ordered ? "ordered" : "intelligent");
     const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
     await expect(rooms.getByRole("button", { name: /^Move .* (earlier|later)$/ })).toHaveCount(ordered ? 6 : 0);

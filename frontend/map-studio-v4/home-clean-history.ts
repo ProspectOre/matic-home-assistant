@@ -3,7 +3,7 @@ import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
 import { homeState } from "./shell-presentation";
 import { canStartMotion } from "./state";
-import { lastCleanLine, lastFinishedRun, repeatableRun, roomsSummary } from "./last-clean";
+import { lastCleanParts, lastFinishedRun, repeatableRun, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { homeRetry } from "./home-retry";
 import { icon, iconChevronRight, iconHistory } from "./icons";
@@ -18,17 +18,18 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     const repeat = repeatableRun(runs ?? []);
     const disabled = !canStartMotion(state);
     if (!repeat?.endedAt) return nothing;
-    const summary = [roomsSummary(repeat, t), formatRelativeDate(repeat.endedAt, dates, { dateStyle: "medium" })].filter(Boolean).join(" · ");
+    const rooms = roomsSummary(repeat, t);
+    const date = formatRelativeDate(repeat.endedAt, dates, { dateStyle: "medium" });
     return html`<button class="ms-btn ms-btn--secondary" type="button" data-repeat-clean
       aria-label=${t("v4_repeat_clean", "Repeat")}
       aria-describedby=${disabled ? "home-repeat-description home-reason" : "home-repeat-description"}
       aria-disabled=${disabled ? "true" : nothing}
       @click=${() => {
         if (!disabled) host.dispatchAction("repeat-clean");
-      }}>${icon(iconHistory)}<span>${t("v4_repeat_clean", "Repeat")}<small id="home-repeat-description">${summary}</small></span></button>`;
+      }}>${icon(iconHistory)}<span>${t("v4_repeat_clean", "Repeat")}<small id="home-repeat-description">${rooms}${rooms && date ? " · " : ""}<span>${date}</span></small></span></button>`;
   }
   const last = lastFinishedRun(runs ?? []);
-  const line = last ? lastCleanLine(last, t, dates) : "";
+  const parts = last && lastCleanParts(last, t, dates);
   const kind = homeState(state);
   const failed = liveMapFailed(state);
   const { pins, status } = state.homePins;
@@ -41,7 +42,14 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
   return html`
     <style>
       ${rowContentStyles.cssText}
-      .clean-bar small { display: block; font: var(--ms-t-meta); }
+      .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .clean-bar:has([data-repeat-clean]) .ms-btn { gap: var(--ms-space-1); }
+      .narrow .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
+      .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
+      .clean-bar small { display: block; font: var(--ms-t-meta); color: var(--ms-text-quiet); }
+      .clean-bar small > span { display: inline-block; max-inline-size: 100%; }
+      .last-clean small { text-wrap: balance; }
+      .last-clean .ms-row__body > .ms-meta { display: block; margin-block-start: var(--ms-space-1); }
       .home-history { margin-block-start: var(--ms-space-4); }
       .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
       .home-history > .ms-row + .ms-row { border-block-start-color: var(--ms-line); border-start-start-radius: 0; border-start-end-radius: 0; }
@@ -58,10 +66,11 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
           <small>${formatDateTime(schedule.startsAt, dates)} · ${schedule.name}</small></span>
         ${icon(iconChevronRight, { directional: true })}
       </button>` : nothing}
-      ${last ? html`<button class="ms-row last-clean" type="button"
-        aria-label=${t("v4_last_clean_accessible", "Last clean, {summary}", { summary: line })}
+      ${last && parts ? html`<button class="ms-row last-clean" type="button"
+        aria-label=${t("v4_last_clean_accessible", "Last clean, {summary}", { summary: parts.line })}
         @click=${() => host.dispatch({ type: "open-run", runId: last.id })}>
-        <span class="ms-row__body"><strong>${t("v4_last_clean", "Last clean")}</strong><small>${line}</small></span>
+        <span class="ms-row__body"><strong>${t("v4_last_clean", "Last clean")}</strong><small>${parts.summary}</small>
+          ${parts.when ? html`<span class="ms-meta ms-num">${parts.when}</span>` : nothing}</span>
         ${icon(iconChevronRight, { directional: true })}
       </button>` : nothing}
     </div>` : nothing}

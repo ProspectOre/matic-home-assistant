@@ -3,7 +3,7 @@ import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { RovingFocusController } from "./roving-focus";
 import { mopControl } from "./mop-control";
-import { icon, iconChevronRight, iconDue, iconMoveDown, iconMoveUp, iconNewArea, iconNoticeWarning, iconPlus } from "./icons";
+import { icon, iconChevronDown, iconChevronRight, iconDue, iconMoveDown, iconMoveUp, iconNewArea, iconNoticeWarning, iconPlus } from "./icons";
 import { shelfRow } from "./shelf-row";
 import type { CadenceReason, CleaningMode, CoverageSetting, PlanRoom, SavedArea, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type PlanDraftArea, type WorkspaceIntent, type WorkspaceState } from "./contracts";
@@ -88,7 +88,7 @@ export class MaticPlanViewsV4 extends LitElement {
 
   #editGroup(id: string, title: string, summary: string, body: unknown) {
     return html`<details class="edit-group" data-plan-edit-group=${id}>
-      <summary><span>${title}</span><small><bdi dir="auto">${summary}</bdi></small></summary>
+      <summary><span>${title}</span><small><bdi dir="auto">${summary}</bdi></small>${icon(iconChevronDown)}</summary>
       <div class="edit-group__body">${body}</div>
     </details>`;
   }
@@ -182,7 +182,7 @@ export class MaticPlanViewsV4 extends LitElement {
       : "blocked" in third
         ? html`<span class="lines"><span class="line" data-tone="warning">${icon(iconNoticeWarning)}<span>${third.blocked}</span></span></span>`
         : this.#lines(third.due);
-    const hint = this.#t("v4_plan_default_hint", "Run plan in Home Assistant runs this plan.");
+    const hint = this.#t("v4_plan_default_hint", "Home Assistant uses this plan when Run plan doesn't specify one.");
     const planState: WorkspaceState = {
       ...this.state,
       workflow: "plan",
@@ -241,7 +241,7 @@ export class MaticPlanViewsV4 extends LitElement {
       this.#t("v4_custom_areas", "Custom areas"), iconNewArea, "areas", this.#t("v4_areas_quick_detail", "Draw or choose a custom area"))}</div>`;
     if (!catalog?.plans.length) {
       return html`<div class="ms-empty">
-        <p>${this.#t("v4_no_plans_hint", "Save a plan to repeat rooms or custom areas.")}</p>
+        <p>${this.#t("v4_no_plans_hint", "Create a plan to reuse your rooms, areas, and cleaning settings.")}</p>
         <button class="ms-btn ms-btn--primary" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>${create}</button>
       </div>${areas}`;
     }
@@ -281,7 +281,7 @@ export class MaticPlanViewsV4 extends LitElement {
       <label class="ms-switch-row">
         <span class="ms-row__body">
           <span id="enabled-label">${this.#t("v4_plan_can_run", "Plan enabled")}</span>
-          <small class="ms-meta" id="enabled-hint">${this.#t("v4_plan_can_run_on", "When it's on, this plan can run from here, from automations and from Home Assistant actions.")}</small>
+          <small class="ms-meta" id="enabled-hint">${this.#t("v4_plan_can_run_on", "Allow this plan to run here, in automations, and through Home Assistant actions.")}</small>
         </span>
         <button
           class="ms-switch"
@@ -389,7 +389,7 @@ export class MaticPlanViewsV4 extends LitElement {
         ))),
         this.#t,
       )}</p>` : nothing}
-      ${ready && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_rotation_settings", "Smart Order cleans the rooms and areas that have waited longest first, checking again each time.")}</p>` : nothing}
+      ${ready && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_rotation_settings", "Smart Order checks before each run and cleans the longest-waiting rooms and areas first.")}</p>` : nothing}
       ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "The robot cleans in {count} parts and may stop at the dock between parts.", {
         count: this.#count(boundaries.length + 1),
       })}</p>` : nothing}
@@ -400,8 +400,8 @@ export class MaticPlanViewsV4 extends LitElement {
             ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: null })}>${this.#t("v4_edit", "Edit")}</button>`
             : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
       ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ul>`}
-      ${this.#switch()}
       ${end ? html`<p class="ms-meta">${end}</p>` : nothing}
+      <div class="plan-availability">${this.#switch()}</div>
     `;
   }
 
@@ -925,7 +925,7 @@ export class MaticPlanViewsV4 extends LitElement {
       aria-describedby=${gate.described}
       @click=${() => this.#patch({ runBehavior: value })}
     >${label}</button>`;
-    const roomsGroup = this.#editGroup("rooms", this.#t("v4_rooms_heading", "Rooms"), roomsSummary, html`
+    const roomsGroup = this.#editGroup("rooms", roomsLabel, roomsSummary, html`
       <h3 class="ms-sr-only" id="edit-rooms">${roomsLabel}</h3>
       ${atLimit ? html`<p class="ms-meta" id="room-limit">${this.#t("v4_plan_room_limit", "Can't add more rooms until you remove one; a plan holds up to {limit}.", {
         limit: this.#count(MAX_ROOM_SEQUENCE_SIZE),
@@ -940,15 +940,15 @@ export class MaticPlanViewsV4 extends LitElement {
     `);
     const orderGroup = this.#editGroup("cleaning-order", this.#t("plan_run_behavior", "Cleaning order"), orderSummary, html`
       <div class="order">
-        <span id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
+        <span class="ms-sr-only" id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
         <div class="ms-cluster ms-segmented" role="radiogroup" aria-labelledby="order-label">
           ${order("intelligent", this.#t("plan_intelligent", "Smart Order"))}
           ${order("ordered", this.#t("plan_ordered", "Saved order"))}
         </div>
         <p class="ms-meta">${ordered
-          ? this.#t("v4_plan_order_ordered_hint", "Top to bottom, as listed")
-          : this.#t("v4_plan_order_intelligent_hint", "Longest-waiting first")}</p>
-        ${areas && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_areas_rotation_hint", "Smart Order chooses the longest-waiting rooms and areas first. Saved order follows your list.")}</p>` : nothing}
+          ? this.#t("v4_plan_order_ordered_hint", "Follow the saved list from top to bottom.")
+          : areas ? this.#t("v4_plan_areas_rotation_hint", "Smart Order chooses the longest-waiting rooms and areas first. Saved order follows your list.")
+            : this.#t("v4_plan_order_intelligent_hint", "Clean the rooms that have waited longest first.")}</p>
       </div>
     `);
     const rulesGroup = this.#editGroup("rules", this.#t("v4_plan_rules_heading", "Rules"), this.#rulesSummary(draft), html`
@@ -956,7 +956,7 @@ export class MaticPlanViewsV4 extends LitElement {
         this.#t("v4_plan_hold_occupied_hint", "Leave out a room while an occupancy or presence sensor in its Home Assistant area is on. It stays first in line for the next run."),
         draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
       <details class="edit-group__nested" data-plan-edit-group="when-finished">
-        <summary><span>${this.#t("v4_when_finished", "When finished")}</span><small>${finishedSummary}</small></summary>
+        <summary><span>${this.#t("v4_when_finished", "When finished")}</span><small>${finishedSummary}</small>${icon(iconChevronDown)}</summary>
         <div class="edit-group__body">
           ${this.#endSwitch("return-dock", this.#t("v4_plan_return_to_dock", "Return to the dock when finished"), null, draft.returnToBase, held,
             (on) => this.#patch({ returnToBase: on }))}

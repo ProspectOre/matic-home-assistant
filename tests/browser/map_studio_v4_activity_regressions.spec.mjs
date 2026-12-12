@@ -113,3 +113,23 @@ test("Activity keeps both filters within thumb reach and previews inside their r
   await tour.locator("img").first().click();
   await expect(gallery.getByRole("heading", { name: "Photos", exact: true })).toBeVisible();
 });
+
+test("Clear filters restores every activity type, room and day and returns keyboard focus", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs" });
+  const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+  const room = timeline.getByRole("combobox", { name: "Room", exact: true });
+  const day = timeline.getByRole("combobox", { name: "Day", exact: true });
+  await timeline.getByRole("button", { name: "Maps", exact: true }).click();
+  await room.selectOption({ index: 1 });
+  await day.selectOption({ index: 1 });
+  await expect(timeline.getByText("No activity matches these filters.")).toBeVisible();
+  const clear = timeline.getByRole("button", { name: "Clear filters" });
+  await clear.press("Enter");
+  await expect(clear).toHaveCount(0);
+  const all = timeline.getByRole("button", { name: "All", exact: true });
+  await expect(all).toBeFocused();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(room).toHaveValue("");
+  await expect(day).toHaveValue("");
+  await expect(timeline.locator("[data-run]")).toHaveCount(3);
+});

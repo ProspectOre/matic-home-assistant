@@ -140,7 +140,6 @@ export class MaticMapCanvasV4 extends LitElement {
     .map-control > summary::-webkit-details-marker { display: none; }
     .map-controls-pending { position: absolute; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; z-index: 18; max-inline-size: min(20rem, calc(100vw - 1.5rem)); padding: var(--ms-space-2); }
     .camera-steps { position: absolute; inset-block-end: var(--map-sheet-offset, 0px); inset-inline-end: 0; }
-    .map-root:has(.ms-chip--selected) .camera-steps { inset-block-end: calc(var(--map-sheet-offset, 0px) + 4rem); }
     :host([narrow]) .map-context { max-inline-size: calc(100% - 52px); gap: var(--ms-space-1); }
     :host([narrow]) .map-tools { gap: 2px; }
     :host([narrow]) .map-tools > .ms-btn, :host([narrow]) .map-control > summary { padding-inline: var(--ms-space-1); }
@@ -150,13 +149,13 @@ export class MaticMapCanvasV4 extends LitElement {
 
 
     .map-message { position: absolute; z-index: 4; }
-    /* Both status chips sit below the first row of controls. */
-    .map-rail > .ms-chip, .choosing { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; }
+    /* Only the saved date needs a second row. Keep room selection above the labels. */
+    .map-rail > .ms-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; }
     .map-rail > .ms-chip { pointer-events: none; }
     .map-rail > .ms-chip > span { overflow: hidden; text-overflow: ellipsis; }
     .map-rail:has(> .ms-chip) .map-tools { inset-block-start: var(--row); }
-    /* Centred in the row beside the map tools' column (44px, its padding and the gap). */
-    .choosing { inset-inline-end: calc(44px + 2 * var(--ms-space-1) + var(--ms-space-2)); align-items: center; }
+    .choosing { align-items: center; min-inline-size: 0; }
+    .choosing .ms-chip { block-size: auto; min-block-size: 1.5rem; overflow-wrap: anywhere; }
     @media (any-pointer: coarse) { .choosing .ms-btn { min-inline-size: var(--ms-control); min-block-size: var(--ms-control); } }
 
     .scene-window {
@@ -208,6 +207,8 @@ export class MaticMapCanvasV4 extends LitElement {
   .map-rail > .ms-chip { position: static; grid-area: 2 / 1 / auto / -1; }
 }
 @container (max-width: 29rem) {
+/* Keep the top row of room labels below the selection controls. */
+.map-rail:has(.choosing) ~ .scene-window { inset-block-start: min(4.5rem, (100% - var(--map-sheet-offset, 0px)) / 3); }
 .map-tools > button { padding-inline: 0; inline-size: var(--ms-control); }
 }
 @media (forced-colors: active) {
@@ -740,13 +741,16 @@ export class MaticMapCanvasV4 extends LitElement {
             <span class="ms-sr-only">${this.#t("v4_history_chip_label", "Saved map, read only, {date}, {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
             <span aria-hidden="true">${this.#t("v4_saved_map", "Saved map")} · ${this.#t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count })}</span>
           </div>
-        ` : state.workflow === "rooms" ? html`
-          <div class="choosing ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_choosing_rooms", "Choosing rooms")}>
-            <span class="ms-chip ms-chip--selected" aria-hidden="true">${this.#t("v4_choosing_rooms", "Choosing rooms")}</span>
-            <button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
-          </div>
         ` : nothing}
-        <div class="map-context"><slot name="floor"></slot></div>
+        <div class="map-context">
+          <slot name="floor"></slot>
+          ${!saved && state.workflow === "rooms" ? html`
+            <div class="choosing ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_choosing_rooms", "Choosing rooms")}>
+              <span class="ms-chip ms-chip--selected" aria-hidden="true">${this.#t("v4_choosing_rooms", "Choosing rooms")}</span>
+              <button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
+            </div>
+          ` : nothing}
+        </div>
 
         ${showCamera ? html`
           <div class="camera-steps ms-cluster ms-surface ms-surface--floating" role="toolbar" aria-orientation="horizontal" aria-label=${this.#t("map_camera_controls", "Map camera controls")}>

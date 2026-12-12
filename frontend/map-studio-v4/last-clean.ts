@@ -74,7 +74,7 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
     : t("v4_run_unknown", "Result not reported");
 };
 
-export const lastCleanLine = (run: RunRecord, t: Translate, dates?: DateFormat): string => {
+export const lastCleanParts = (run: RunRecord, t: Translate, dates?: DateFormat) => {
   const total = run.rooms.length + run.areas.length;
   const completed = [...run.rooms, ...run.areas].filter(({ result }) => result === "completed").length;
   let progress = "";
@@ -89,5 +89,6 @@ export const lastCleanLine = (run: RunRecord, t: Translate, dates?: DateFormat):
   }
   const ending = runOutcomeLabel(run, t);
   const when = run.endedAt ? formatRelativeDate(run.endedAt, dates) : "";
-  return [progress, ending, when].filter(Boolean).join(" · ");
+  const summary = [progress, ending].filter(Boolean).join(" · ");
+  return { summary, when, line: [summary, when].filter(Boolean).join(" · ") };
 };

@@ -165,7 +165,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
     }
     return html`<div class="stack">
       ${problem}
-      <p class="ms-meta">${this.t("v4_choose_area_detail", "Tap an area to clean it or change it.")}</p>
+      <p class="ms-meta">${this.t("v4_choose_area_detail", "Open an area to clean it or edit its boundaries and settings.")}</p>
       <ul class="ms-group" role="list">
         ${areas.map((area) => {
           // As the area's screen reads it: changed, or unusable.
