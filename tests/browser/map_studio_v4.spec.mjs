@@ -9284,7 +9284,20 @@ test.describe("plan primary action", () => {
       .toMatchObject({ label: "Done", enabled: false, reason: "Waiting for the map to be ready.", reasonKey: "v4_reason_save_plan_map" });
     expect(await primary(page, "plan-legacy-oversized"))
       .toMatchObject({ label: "Done", enabled: false, reasonKey: "v4_reason_save_plan_room_limit" });
-    expect(await primary(page, "plan-new")).toMatchObject({ enabled: false, reasonKey: "v4_reason_save_plan" });
+    expect(await primary(page, "plan-new")).toMatchObject({
+      enabled: false, reasonKey: "v4_reason_save_plan", reason: "Name your plan and choose at least one room or custom area.",
+    });
+  });
+
+  test("Save names only the missing detail once a draft has a name or a cleaning target", async ({ page }) => {
+    for (const [scenario, name] of [["plan-saved-intelligent", ""], ["plan-run-areas-only", "  "]]) {
+      expect(await primary(page, scenario, { state: { planView: "edit" }, draft: { name, dirty: true } })).toMatchObject({
+        id: "save-plan", label: "Save", enabled: false, reasonKey: "v4_reason_plan_name", reason: "Enter a plan name.",
+      });
+    }
+    expect(await primary(page, "plan-new", { draft: { name: "Morning", dirty: true } })).toMatchObject({
+      id: "save-plan", enabled: false, reasonKey: "v4_reason_plan_targets", reason: "Choose at least one room or custom area.",
+    });
   });
 
   test("Run plan waits for the next-run check or a plan save before the robot fallback", async ({ page }) => {
