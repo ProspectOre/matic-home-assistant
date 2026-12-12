@@ -169,6 +169,7 @@
     "v4_map_health": "Map health",
     "v4_map_history": "Map history",
     "v4_map_history_detail": "Each saved map shows one floor at a point in time. You can't edit it or see the robot's live position.",
+    "v4_open_navigation": "Open Home Assistant sidebar",
     "v4_map_state": "Map status",
     "v4_map_unavailable": "Map unavailable",
     "v4_map_unavailable_status": "Home Assistant can't show the map right now, so cleaning can't start.",

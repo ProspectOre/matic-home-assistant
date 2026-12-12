@@ -1,7 +1,7 @@
 import { LitElement, adoptStyles, css, html, nothing } from "lit";
 import { controls } from "./controls";
 import type { renderDrawTools } from "./draw-tools";
-import { icon, iconClose, iconHelp, iconMapOptions, iconOrbitLeft, iconOrbitRight, iconTiltDown, iconTiltUp } from "./icons";
+import { icon, iconClose, iconHelp, iconMapOptions, iconOrbit, iconTiltDown, iconTiltUp } from "./icons";
 import { RovingFocusController } from "./roving-focus";
 import { readCanvasPalette, watchTheme } from "./theme-probe";
 import { base, tokens } from "./tokens";
@@ -138,6 +138,8 @@ export class MaticMapCanvasV4 extends LitElement {
     .map-controls-pending { position: absolute; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; z-index: 18; max-inline-size: min(20rem, calc(100vw - 1.5rem)); padding: var(--ms-space-2); }
     .camera-steps { position: absolute; inset-block-end: var(--map-sheet-offset, 0px); inset-inline-end: 0; }
     :host([narrow]) .map-context { max-inline-size: calc(100% - 52px); gap: var(--ms-space-1); }
+    /* The orbit arrows describe physical motion, independent of text direction. */
+    .camera-steps .orbit-left .ms-icon { transform: scaleX(-1); }
     :host([data-short]) .camera-steps { display: none; }
     /* Touch rotates and tilts with two fingers; the steps are for a mouse or pen. */
     @media (hover: none) and (pointer: coarse) { .camera-steps { display: none; } }
@@ -733,10 +735,10 @@ export class MaticMapCanvasV4 extends LitElement {
 
         ${showCamera ? html`
           <div class="camera-steps ms-cluster ms-surface ms-surface--floating" role="toolbar" aria-orientation="horizontal" aria-label=${this.#t("map_camera_controls", "Map camera controls")}>
-            <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_rotate_left", "Rotate left")} aria-keyshortcuts="[" @click=${() => this.#orbit(-52, 0)}>${icon(iconOrbitLeft)}</button>
+            <button class="ms-btn ms-btn--icon orbit-left" type="button" aria-label=${this.#t("map_rotate_left", "Rotate left")} aria-keyshortcuts="[" @click=${() => this.#orbit(-52, 0)}>${icon(iconOrbit)}</button>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_tilt_down", "Lower viewing angle")} aria-keyshortcuts="PageDown" @click=${() => this.#orbit(0, 30)}>${icon(iconTiltDown)}</button>
             <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_tilt_up", "Raise viewing angle")} aria-keyshortcuts="PageUp" @click=${() => this.#orbit(0, -30)}>${icon(iconTiltUp)}</button>
-            <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_rotate_right", "Rotate right")} aria-keyshortcuts="]" @click=${() => this.#orbit(52, 0)}>${icon(iconOrbitRight)}</button>
+            <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("map_rotate_right", "Rotate right")} aria-keyshortcuts="]" @click=${() => this.#orbit(52, 0)}>${icon(iconOrbit)}</button>
           </div>
         ` : nothing}
 

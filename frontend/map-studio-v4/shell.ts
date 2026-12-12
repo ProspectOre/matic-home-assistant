@@ -97,6 +97,7 @@ export class MaticMapShellV4 extends LitElement {
   static override properties = {
     state: { attribute: false },
     backend: { attribute: false },
+    drawer: { attribute: false },
     localize: { attribute: false },
     dates: { attribute: false },
     scheme: { attribute: false },
@@ -118,6 +119,7 @@ export class MaticMapShellV4 extends LitElement {
 
   state: WorkspaceState = initialWorkspaceState();
   backend: MaticBackend | null = null;
+  drawer = false;
   localize?: Localize;
   /** How the panel shows timestamps; set by the panel, not part of the snapshot. */
   dates?: DateFormat;
@@ -1260,6 +1262,8 @@ export class MaticMapShellV4 extends LitElement {
   protected override render() {
     // Home stands in for the Run view while a shortcut's run starts (#pinRun).
     const state: WorkspaceState = this.#pinRun ? { ...this.state, workflow: "none" } : this.state;
+    const title = this.#t("map_studio_title", "Matic Map");
+    const openDrawer = this.drawer ? this.#t("v4_open_navigation", "Open Home Assistant sidebar") : null;
     const narrow = this.#sheet.narrow ?? state.narrowHint;
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
@@ -1318,7 +1322,10 @@ export class MaticMapShellV4 extends LitElement {
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToWorkspace}>${this.#t("v4_skip_to_workspace", "Skip to the panel")}</button>
         <div class="app">
           <header class="app-bar">
-            <h1 class="title">${this.#t("map_studio_title", "Matic Map")}</h1>
+            <h1 class="title" aria-label=${title}>${openDrawer ? html`<button
+              type="button" class="ms-btn" aria-label="${title} · ${openDrawer}" title=${openDrawer}
+              @click=${() => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }))}
+            ><span>${title}</span>${icon(iconChevronDown)}</button>` : title}</h1>
             ${robot === null ? nothing : html`<button
               class="robot-name ms-btn"
               aria-label=${this.#t("v4_settings_for_robot", "Settings {robot}", { robot })}

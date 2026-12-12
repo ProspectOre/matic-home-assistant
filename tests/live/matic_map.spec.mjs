@@ -843,3 +843,27 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
     expect((await robotState(robot)).commands).toHaveLength(commandCount);
   }
 });
+
+test("the map title opens the Home Assistant drawer on a phone", async ({ sharedPage: page }) => {
+  const desktop = page.viewportSize();
+  const drawer = page.getByRole("button", { name: "Matic Map · Open Home Assistant sidebar", exact: true });
+  const mapLink = page.getByRole("link", { name: "Matic Map", exact: true });
+  await expect(drawer).toHaveCount(0);
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(mapLink).not.toBeInViewport();
+    await drawer.click();
+    await expect(mapLink).toBeInViewport({ ratio: 1 });
+    // Outstanding repairs can add a count to the name of HA's Settings link.
+    const settings = page.getByRole("link", { name: /\bSettings\b/ });
+    await expect(settings).toBeVisible();
+    await settings.click();
+    await expect(page).toHaveURL(/\/config(?:\/|$)/);
+    await expect(mapLink).not.toBeInViewport();
+    await page.goBack();
+    await expect(drawer).toBeInViewport({ ratio: 1 });
+  } finally {
+    if (!page.isClosed()) await page.setViewportSize(desktop);
+  }
+  await expect(drawer).toHaveCount(0);
+});

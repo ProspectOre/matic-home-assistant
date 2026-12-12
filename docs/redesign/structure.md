@@ -11,7 +11,10 @@
 | **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
 | **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
 
-Home Assistant owns sidebar navigation. The gear opens robot settings, including
+Home Assistant owns sidebar navigation. When its sidebar is hidden, the
+**Matic Map** title has a chevron and opens the Home Assistant drawer. The
+title stays plain when the sidebar is visible, the host provides its own
+sidebar or kiosk mode is on. The gear opens robot settings, including
 cleaning defaults, map storage, photo privacy, Wi-Fi survey, map details and
 setup links. Its accessible name identifies the selected robot. In homes with
 more than one robot, the name also appears beside the gear.

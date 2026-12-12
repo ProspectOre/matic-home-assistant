@@ -17,6 +17,57 @@ const setWorkflow = (panel, workflow) => panel.locator("matic-map-shell-v4").eva
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: value }, bubbles: true, composed: true }),
 ), workflow);
 
+test("the map title opens the Home Assistant drawer only when the host needs it", async ({ page }) => {
+  const panel = await mount(page);
+  const title = panel.getByRole("heading", { name: "Matic Map", exact: true });
+  const trigger = title.getByRole("button", { name: "Matic Map · Open Home Assistant sidebar", exact: true });
+  await expect(title).toBeVisible();
+  await expect(trigger).toHaveCount(0);
+  await panel.evaluate((element) => {
+    window.drawerEvents = 0;
+    document.addEventListener("hass-toggle-menu", () => { window.drawerEvents += 1; });
+    element.narrow = true;
+  });
+  await expect(trigger).toHaveAttribute("title", "Open Home Assistant sidebar");
+  await trigger.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.drawerEvents)).toBe(1);
+  await panel.evaluate((element) => { element.narrow = false; });
+  await expect(trigger).toHaveCount(0);
+  const update = (fields) => panel.evaluate((element, values) => {
+    element.hass = { ...element.hass, ...values };
+  }, fields);
+  await update({ dockedSidebar: "always_hidden" });
+  await trigger.click();
+  await expect.poll(() => page.evaluate(() => window.drawerEvents)).toBe(2);
+  await update({ kioskMode: true });
+  await expect(trigger).toHaveCount(0);
+  await update({ kioskMode: false, auth: { external: { config: { hasSidebar: true } } } });
+  await expect(trigger).toHaveCount(0);
+  await update({ auth: {} });
+  await expect(trigger).toBeVisible();
+  await update({ dockedSidebar: "docked" });
+  await expect(trigger).toHaveCount(0);
+  await expect(title).toBeVisible();
+});
+
+test("the Home Assistant drawer stays reachable beside robot settings at 320px @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const panel = await mount(page);
+  await panel.evaluate((element) => {
+    element.narrow = true;
+    document.addEventListener("hass-toggle-menu", () => { window.drawerOpened = true; }, { once: true });
+  });
+  const title = panel.getByRole("button", { name: /Matic Map .*Open Home Assistant sidebar/ });
+  const settings = panel.getByRole("button", { name: /^Settings / });
+  await expect(title).toBeInViewport({ ratio: 1 });
+  await expect(settings).toBeInViewport({ ratio: 1 });
+  const bounds = await title.boundingBox();
+  expect(bounds.height).toBeGreaterThanOrEqual(44);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual((await settings.boundingBox()).x);
+  await title.tap();
+  await expect.poll(() => page.evaluate(() => window.drawerOpened)).toBe(true);
+});
+
 test("View and Layers bodies load on first opening and leave focus on their summaries", async ({ page }) => {
   const panel = await mount(page);
   const map = canvas(panel);

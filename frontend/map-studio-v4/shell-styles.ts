@@ -68,6 +68,10 @@ export const shellStyles = [tokens, base, controls, css`
       font: var(--ms-t-head);
     }
 
+    .title .ms-btn { max-inline-size: 100%; padding: 0; gap: var(--ms-space-1); color: inherit; font: inherit; }
+    .title .ms-btn:focus-visible { outline-color: currentColor; outline-offset: -2px; }
+    .title span { overflow: hidden; text-overflow: ellipsis; }
+
     .workspace {
       position: relative;
       display: grid;

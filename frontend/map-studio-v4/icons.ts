@@ -19,8 +19,7 @@ import {
   mdiLayersOutline,
   mdiCog,
   mdiPlaylistCheck,
-  mdiRotateLeft,
-  mdiRotateRight,
+  mdiRotate360,
   mdiShapePolygonPlus,
 } from "@mdi/js";
 
@@ -42,8 +41,7 @@ export const iconTiltUp = mdiChevronUp;
 export const iconTiltDown = mdiChevronDown;
 export const iconHelp = mdiHelpCircleOutline;
 export const iconMapOptions = mdiLayersOutline;
-export const iconOrbitLeft = mdiRotateLeft;
-export const iconOrbitRight = mdiRotateRight;
+export const iconOrbit = mdiRotate360;
 export const iconDone = mdiCheck;
 export const iconNewArea = mdiShapePolygonPlus;
 export const iconHistory = mdiHistory;

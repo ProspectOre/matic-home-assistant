@@ -729,6 +729,8 @@ export interface HassLike {
   readonly connected?: boolean;
   readonly language?: string;
   readonly selectedLanguage?: string;
+  readonly dockedSidebar?: string;
+  readonly kioskMode?: boolean;
   /** The user's number and date formatting; `time_zone: "server"` means config.time_zone. */
   readonly locale?: { readonly language?: string; readonly time_zone?: string };
   readonly config?: { readonly time_zone?: string; readonly unit_system?: { readonly length?: string } };
@@ -746,6 +748,7 @@ export interface HassLike {
     readonly is_admin?: boolean;
   };
   readonly auth?: {
+    readonly external?: { readonly config?: { readonly hasSidebar?: boolean } };
     readonly accessToken?: string;
     readonly data?: { readonly access_token?: string };
   };
