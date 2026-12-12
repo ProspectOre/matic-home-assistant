@@ -58,6 +58,16 @@ def test_partial_legacy_history_is_readable_but_cannot_repeat(extra):
     assert repeat_target(CleaningSessionRecord(b"key", partial)) is None
 
 
+def test_conflicting_legacy_names_keep_history_without_repeat():
+    room = _bfield(3, b"Study") + _bfield(3, b"Kitchen") + _vfield(5, 2)
+    summary = _bfield(4, _bfield(1, _vfield(1, 1800000000))) + _bfield(
+        6, _bfield(1, _bfield(2, room))
+    )
+    session = decode_cleaning_session(_bfield(5, summary))
+    assert session and session.rooms == ("Study",)
+    assert repeat_target(CleaningSessionRecord(b"key", session)) is None
+
+
 def _session_payload(
     statuses: bytes | None,
     global_status: bytes = b"",

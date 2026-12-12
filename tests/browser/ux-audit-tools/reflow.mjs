@@ -70,12 +70,33 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
     } catch (error) {
       if (!(error instanceof errors.TimeoutError)) throw error;
     }
-    const d = await page.evaluate(() => {
+    const d = await page.evaluate(async () => {
       const a = window.__uxAudit;
       const dlg = a.all().find((e) => e.matches("dialog:modal") && a.visible(e));
       if (!dlg) return null;
       const r = dlg.getBoundingClientRect();
-      const btns = [...dlg.querySelectorAll("button")].map((b) => { const q = b.getBoundingClientRect(); return { n: b.textContent.trim().slice(0, 18), top: Math.round(q.top), bottom: Math.round(q.bottom) }; });
+      const btns = [];
+      for (const button of dlg.querySelectorAll("button")) {
+        if (!button.getClientRects().length) continue;
+        // Scroll only containers a person can scroll. scrollIntoView also
+        // moves overflow:hidden ancestors, masking inaccessible actions.
+        for (let parent = button.parentElement; parent; parent = parent.parentElement) {
+          const style = getComputedStyle(parent);
+          const box = parent.getBoundingClientRect();
+          const rect = button.getBoundingClientRect();
+          if (/auto|scroll/.test(style.overflowY)) parent.scrollTop += rect.top - box.top + (rect.height - box.height) / 2;
+          if (/auto|scroll/.test(style.overflowX)) parent.scrollLeft += rect.left - box.left + (rect.width - box.width) / 2;
+          if (parent === dlg) break;
+        }
+        const visible = await new Promise((resolve) => {
+          const observer = new IntersectionObserver(([entry]) => {
+            observer.disconnect();
+            resolve(entry.intersectionRatio >= 0.99);
+          });
+          observer.observe(button);
+        });
+        if (!visible) btns.push(button.getAttribute("aria-label") || button.textContent.trim().slice(0, 32));
+      }
       const backdrop = dlg.parentElement;
       const cs = getComputedStyle(dlg), bs = getComputedStyle(backdrop);
       return { left: r.left, right: r.right, vw: innerWidth, top: r.top, bottom: r.bottom, h: Math.round(r.height), w: Math.round(r.width), vh: innerHeight, overflowY: cs.overflowY, maxH: cs.maxBlockSize, backdropOverflow: bs.overflowY, btns };
@@ -85,10 +106,9 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
       process.exitCode = 1;
       continue;
     }
-    const clippedBtns = d.btns.filter((b) => b.bottom > d.vh || b.top < 0).map((b) => b.n);
-    const outside = d.left < 0 || d.right > d.vw || d.top < 0 || d.bottom > d.vh;
+    const outside = d.btns.length > 0 || d.left < 0 || d.right > d.vw || d.top < 0 || d.bottom > d.vh;
     if (outside) process.exitCode = 1;
-    console.log(`${outside ? "FAIL" : "ok  "} ${w}x${h} ${dialog.padEnd(20)} dialog ${d.w}x${d.h} x=${d.left}..${d.right} of vw ${d.vw} y=${d.top}..${d.bottom} of vh ${d.vh} overflowY=${d.overflowY} maxBlock=${d.maxH} backdropOverflow=${d.backdropOverflow} buttonsOutsideViewport=${JSON.stringify(clippedBtns)}`);
+    console.log(`${outside ? "FAIL" : "ok  "} ${w}x${h} ${dialog.padEnd(20)} dialog ${d.w}x${d.h} x=${d.left}..${d.right} of vw ${d.vw} y=${d.top}..${d.bottom} of vh ${d.vh} overflowY=${d.overflowY} maxBlock=${d.maxH} backdropOverflow=${d.backdropOverflow} unreachableButtons=${JSON.stringify(d.btns)}`);
   }
 }
 await browser.close();

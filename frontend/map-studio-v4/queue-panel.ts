@@ -195,6 +195,8 @@ export const queueControls = ({
   const { kind: selectedKind, id: selectedId, name: selectedName } = selected;
   const button = (change: QueueChangeAction["change"], label: string) => {
     const cleanAgain = change === "clean_room_again";
+    const mode = selectedKind === "area" ? cleaningMode : queueMode;
+    const coverage = selectedKind === "area" ? coverageSetting : queueSetting;
     const needsSettings = cleanAgain && addingRoom && (!queueMode || !queueSetting);
     return html`<button class="ms-row" type="button" aria-disabled=${held || needsSettings ? "true" : nothing}
       @click=${() => {
@@ -205,8 +207,8 @@ export const queueControls = ({
           || latest.selection.entryId !== scope.entryId || latest.selection.floorId !== scope.floorId
           || latestCatalog !== catalog || queueTargetName(latest, selectedKind, selectedId) !== selectedName) return;
         dispatch({ id: "change-queue", change, kind: selectedKind, targetId: selectedId, name: selectedName,
-          ...(cleanAgain && queueMode ? { cleaningMode: queueMode } : {}),
-          ...(cleanAgain && queueSetting ? { coverageSetting: queueSetting } : {}),
+          ...(cleanAgain && mode ? { cleaningMode: mode } : {}),
+          ...(cleanAgain && coverage ? { coverageSetting: coverage } : {}),
           scope });
       }}
     ><span class="ms-row__body">${label}</span></button>`;

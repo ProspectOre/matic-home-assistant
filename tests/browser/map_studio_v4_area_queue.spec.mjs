@@ -80,9 +80,26 @@ test.describe("a plan run's areas in Change this clean", () => {
       { id: "change-queue", change: "skip_room", kind: "area", targetId: "area-entry", name: "Entryway" },
       { id: "change-queue", change: "clean_room_next", kind: "area", targetId: "area-rug", name: "Hall rug" },
       { id: "change-queue", change: "clean_room_again", kind: "area", targetId: "area-rug", name: "Hall rug",
-        coverageSetting: "heavy_duty" },
+        cleaningMode: "mop", coverageSetting: "heavy_duty" },
       { id: "change-queue", change: "skip_room", kind: "room", targetId: "room-c", name: "Office" },
     ]);
+  });
+
+  test("Clean again sends the current pass settings even when the original area used different ones", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
+    await recordActions(page);
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const resource = state.resources.queue;
+      const [first, ...rest] = resource.value.steps;
+      const current = { ...first, cleaningMode: "mop", coverageSetting: "quick" };
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+        queue: { ...resource, value: { ...resource.value, steps: [current, ...rest] } } } });
+    });
+    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    await expect(queue.getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("mop");
+    await queue.getByRole("button", { name: "Clean again" }).click();
+    expect(await actions(page)).toMatchObject([{ targetId: "area-entry", cleaningMode: "mop", coverageSetting: "quick" }]);
   });
 
   test("changes no row until the change is confirmed", async ({ page }) => {

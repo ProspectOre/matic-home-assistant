@@ -235,6 +235,8 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
             continue
         modes.add(group.number)
         for name, detail_fields in _legacy_group_rooms(group.value):
+            if sum(field.number == 3 for field in detail_fields) != 1:
+                incomplete = True
             if not name:
                 incomplete = True
                 continue
