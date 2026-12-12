@@ -58,14 +58,25 @@ test("the Home Assistant drawer stays reachable beside robot settings at 320px @
     document.addEventListener("hass-toggle-menu", () => { window.drawerOpened = true; }, { once: true });
   });
   const title = panel.getByRole("button", { name: /Matic Map .*Open Home Assistant sidebar/ });
-  const settings = panel.getByRole("button", { name: /^Settings / });
-  await expect(title).toBeInViewport({ ratio: 1 });
-  await expect(settings).toBeInViewport({ ratio: 1 });
+  const settings = panel.getByRole("banner").getByRole("button", { name: /^Settings / });
+  // WebKit rounds intersection ratios for fractional text widths. Check
+  // the actual target edges and operate both controls before any scrolling.
+  for (const button of [title, settings]) {
+    await expect(button).toBeInViewport();
+    const { x, y, width, height } = await button.boundingBox();
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(x + width).toBeLessThanOrEqual(320);
+    expect(y + height).toBeLessThanOrEqual(568);
+  }
   const bounds = await title.boundingBox();
-  expect(bounds.height).toBeGreaterThanOrEqual(44);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual((await settings.boundingBox()).x);
   await title.tap();
   await expect.poll(() => page.evaluate(() => window.drawerOpened)).toBe(true);
+  await settings.tap();
+  await expect.poll(async () => (await state(panel)).workflow).toBe("robot");
 });
 
 test("View and Layers bodies load on first opening and leave focus on their summaries", async ({ page }) => {
