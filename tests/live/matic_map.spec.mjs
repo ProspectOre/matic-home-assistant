@@ -678,8 +678,12 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await updatedWifi.click();
   await updatedWifi.click();
   await expect(updatedWifi).toHaveAttribute("aria-pressed", "true");
-  await expect(updatedWifi).toContainText("Color shows the signal where it has been.");
+  await expect(updatedWifi).toContainText("Signal measured while cleaning");
   await expect.poll(async () => (await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  const coverage = page.locator("[data-wifi-coverage]");
+  await expect(coverage).toBeVisible();
+  await expect(coverage).toContainText("Color shows the signal where it has been.");
 
   await step(robot, "finish_room");
   await step(robot, "finish_session");

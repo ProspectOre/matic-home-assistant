@@ -634,7 +634,7 @@ export class MaticMapCanvasV4 extends LitElement {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      const options = this.renderRoot.querySelector<HTMLDetailsElement>("details[open]");
+      const options = this.renderRoot.querySelector<HTMLDetailsElement>(".map-control[open]");
       if (options) {
         event.stopPropagation();
         options.open = false;

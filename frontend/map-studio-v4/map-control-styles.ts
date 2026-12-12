@@ -115,6 +115,22 @@ const layout = css`
     .map-control-panel > [role="group"] + [role="group"] { grid-column: 2; grid-row: 1 / span 2; margin: 0; border: 0; }
     .map-control-panel .ride { grid-column: 1; }
   }
+  /* At high zoom, reserve one column for Close and use the full height
+     above the robot status. The floor and date return with the map. */
+  @container (max-height: 22rem) {
+    .map-rail:has([data-map-panel]) > :is(.map-context, .ms-chip, .camera-steps),
+    .map-tools:has([data-map-panel]) > button { display: none; }
+    .map-rail:has(> .ms-chip) .map-tools:has([data-map-panel]) { inset-block-start: 0; }
+    .map-rail .map-tools .map-control-panel {
+      inset-block-start: -.375rem;
+      inset-inline-end: calc(var(--ms-control) + var(--ms-space-2));
+      max-inline-size: calc(100% - var(--ms-control) - var(--ms-space-2));
+      max-block-size: calc(100cqh - var(--map-sheet-offset, 0px) - .75rem);
+      padding: var(--ms-space-1) var(--ms-space-2);
+    }
+    .view-presets .ms-btn { padding-block: var(--ms-space-1); gap: 0; }
+    .view-sample { block-size: 1.5rem; }
+  }
   @media (forced-colors: active) {
     .view-presets .ms-btn[aria-pressed="true"] { border: 2px solid Highlight; }
     .map-control-panel .ms-row[aria-pressed="true"] { forced-color-adjust: auto; color: ButtonText; }

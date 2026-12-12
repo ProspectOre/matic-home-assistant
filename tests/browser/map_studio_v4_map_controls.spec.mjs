@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loadGallery, snapshot } from "./map_studio_v4_gallery.mjs";
+import { GALLERY_TAG, loadGallery, snapshot } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const mount = async (page, options = {}) => {
@@ -182,3 +182,27 @@ test("a saved map keeps the date and the layer controls on screen @mobile", asyn
   await button.tap();
   await expect(options).toHaveCount(0);
 });
+
+for (const scenario of ["ready", "history-detail"]) {
+  test(`Map options leaves room to scroll at 400% zoom on ${scenario}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.goto(`/map-studio-v4-stage-frame#steps=${scenario}&w=320&h=256`);
+    await expect(page.locator("html[data-stage-ready]")).toBeAttached();
+    const gallery = page.locator(GALLERY_TAG);
+    const button = canvas(gallery).getByRole("button", { name: "Map options", exact: true });
+    await button.click();
+    const panel = layerMenu(gallery);
+    await expect(panel).toBeVisible();
+    await expect.poll(async () => {
+      const [box, close, sheet] = await Promise.all([panel.boundingBox(), button.boundingBox(), gallery.locator(".mobile-sheet").boundingBox()]);
+      return box.height >= 88 && box.x + box.width <= close.x && box.y >= 0 && box.y + box.height <= sheet.y + 1;
+    }).toBe(true);
+    const names = panel.locator("[data-layer-control=labels]");
+    await names.click();
+    await expect(names).toHaveAttribute("aria-pressed", "false");
+    await expect(panel.getByRole("button", { name: "Reset layers" })).toBeEnabled();
+    await button.click();
+    await expect(panel).toHaveCount(0);
+    if (scenario === "history-detail") await expect(canvas(gallery).locator(".map-rail > .ms-chip")).toBeVisible();
+  });
+}
