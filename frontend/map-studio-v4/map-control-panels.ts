@@ -125,11 +125,12 @@ function layersGroup({ state, t, intent }: Context) {
     layers.push({ key: "trail", glyph: mdiMapMarkerPath, label: t("v4_robot_trail", "Robot trail"),
       action: { type: "show-trail", trail: shown.trail ? null : "live" } });
   }
-  if (state.resources.entry?.floorTypesUrl) layers.push({
+  const liveFloor = state.dataMode === "live" && !state.floor.readOnly && state.selection.floorId === "current";
+  if (liveFloor && state.resources.entry?.floorTypesUrl) layers.push({
     key: "floorTypes", glyph: mdiGridLarge, label: t("v4_floor_types", "Carpet and vents"),
     note: floorTypesLayerNote(state, t), failed: state.floorTypes?.status === "failed", action: { type: "toggle-floor-types" },
   });
-  if (state.resources.entry?.wifiHeatmapUrl) layers.push({
+  if (liveFloor && state.resources.entry?.wifiHeatmapUrl) layers.push({
     key: "wifi", glyph: mdiWifi, label: t("v4_wifi_signal", "Wi-Fi signal"),
     note: wifiLayerNote(state, t), failed: state.wifiSignal?.status === "failed", action: { type: "toggle-wifi-signal" },
   });

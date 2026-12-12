@@ -268,3 +268,17 @@ for (const scenario of ["ready", "history-detail"]) {
     if (scenario === "history-detail") await expect(canvas(gallery).locator(".map-rail > .ms-chip")).toBeVisible();
   });
 }
+
+test("Escape closes Map options before open room settings", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready" });
+  const room = gallery.locator('[data-room-disclosure="room-a"]');
+  await room.click();
+  await expect(room).toHaveAttribute("aria-expanded", "true");
+  const options = gallery.getByRole("button", { name: "Map options", exact: true });
+  await options.click();
+  await gallery.getByRole("button", { name: "Zoom in", exact: true }).press("Escape");
+  await expect(options).toHaveAttribute("aria-expanded", "false");
+  await expect(room).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(room).toHaveAttribute("aria-expanded", "false");
+});

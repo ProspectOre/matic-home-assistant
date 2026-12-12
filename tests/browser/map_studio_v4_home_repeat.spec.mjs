@@ -33,6 +33,18 @@ const mount = async (page) => {
   return panel;
 };
 
+test("Repeat reopens ready history after the panel is reattached", async ({ page }) => {
+  const panel = await mount(page);
+  await panel.evaluate((element) => {
+    element.remove();
+    document.body.append(element);
+  });
+  await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(
+    (call) => call.data.params?.expected_session_id,
+  ))).toEqual([TARGET.id]);
+});
+
 test("Repeat dispatches only once while its service call is pending", async ({ page }) => {
   const panel = await mount(page);
   await page.evaluate(() => window.__panelFixture.deferNextService());

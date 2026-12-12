@@ -1046,7 +1046,7 @@ export class EffectController {
         await (await this.#runResources())?.loadRuns();
         return;
       case "repeat-clean":
-        if (typeof idOrAction !== "string" && idOrAction.id === id) await this.#runs?.repeat(idOrAction, this.#motion);
+        if (typeof idOrAction !== "string" && idOrAction.id === id) await (await this.#runResources())?.repeat(idOrAction, this.#motion);
         return;
       case "run-plan":
         // Plans' effects hold the preflight; a plan only runs once its plans were read through them.

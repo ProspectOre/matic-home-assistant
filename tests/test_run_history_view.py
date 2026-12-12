@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from http import HTTPStatus
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -15,13 +16,14 @@ from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot.client.exceptions import CannotConnectError
 from custom_components.matic_robot.client.models import (
+    CleaningModeResult,
     CleaningSession,
     CleaningSessionRecord,
 )
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.managed_executor import async_finish_plan_run
 from custom_components.matic_robot.plan_model import MANUAL_ROOM_SEQUENCE_PLAN_ID
-from custom_components.matic_robot.run_history import native_run_id
+from custom_components.matic_robot.run_history import native_run_id, repeat_target
 from custom_components.matic_robot.run_trails import LIVE_TRAIL_ID, RunTrails
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
 from custom_components.matic_robot.slam_view_data import observe_trail
@@ -185,6 +187,20 @@ async def test_archived_trails_are_readable_when_a_different_frame_is_live(
     request["hass_user"] = SimpleNamespace(is_admin=False)
     with pytest.raises(Unauthorized):
         await view.get(request, "entry")
+
+
+@pytest.mark.parametrize("second_id", ["a", "b"])
+def test_repeat_distinguishes_modes_from_same_named_rooms(second_id) -> None:
+    session = replace(
+        _session("2026-10-28T10:00:00Z", "2026-10-28T10:12:00Z"),
+        rooms=("Kitchen",),
+        mode_results=(
+            CleaningModeResult("Kitchen", "vacuum", "completed", 10, "a"),
+            CleaningModeResult("Kitchen", "mop", "completed", 10, second_id),
+        ),
+    )
+    target = repeat_target(CleaningSessionRecord(b"key", session))
+    assert (target is None) == (second_id != "a")
 
 
 async def test_repeat_names_a_single_mission_inside_a_managed_run(

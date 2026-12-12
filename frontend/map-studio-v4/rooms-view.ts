@@ -193,7 +193,7 @@ export class MaticRoomsViewV4 extends LitElement {
     const shell = (panel.getRootNode() as ShadowRoot).host;
     if (!path.includes(shell)) return;
     const topLayer = (node: EventTarget): boolean => node instanceof HTMLElement && node.getRootNode() !== this.renderRoot
-      && (node.getAttribute("role") === "menu" || node.getAttribute("role") === "dialog" || node.getAttribute("aria-expanded") === "true");
+      && (node.matches("details.map-control[open]") || node.getAttribute("role") === "menu" || node.getAttribute("role") === "dialog" || node.getAttribute("aria-expanded") === "true");
     if (path.some(topLayer)) return;
     event.preventDefault();
     event.stopImmediatePropagation();

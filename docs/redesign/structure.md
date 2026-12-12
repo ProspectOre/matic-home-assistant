@@ -96,6 +96,6 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 
 Each space has one empty state with a single action: no robot → Open
 integration; no map yet → "Start a clean in the Matic app to map your home";
-no plans → Create a plan; no activity → "Your cleans and photos appear here."
+no plans → Create a plan; no activity → "Cleans, photo tours, and saved maps will appear here."
 Offline and access states keep the last known map, dated, and hide actions
 the household can't take, with the reason in the Now bar only.

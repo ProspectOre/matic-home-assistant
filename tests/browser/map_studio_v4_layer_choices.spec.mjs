@@ -310,3 +310,26 @@ test("short landscape keeps map controls usable above the robot status and resto
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveAttribute("data-detent", "full");
 });
+
+test("Reset on a saved map preserves hidden live layers", async ({ page }) => {
+  const panel = await mount(page);
+  await openLayers(panel);
+  for (const key of ["labels", "zones", "trail", "floor-types", "wifi"]) await quick(panel, key).click();
+  const live = { zones: false, trail: true, floorTypes: true, wifi: true };
+  const choices = async () => (await saved(page))?.["synthetic-entry"];
+  await expect.poll(choices).toEqual({ ...live, labels: false });
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.history.status)).toBe("ready");
+  await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(
+    new CustomEvent("matic-workspace-intent", {
+      detail: { type: "set-floor", floorId: "saved-1" }, bubbles: true, composed: true,
+    }),
+  ));
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingHistoryScenes.length)).toBe(1);
+  await page.evaluate(() => window.__panelFixture.pendingHistoryScenes[0]());
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await openLayers(panel);
+  await expect(panel.locator(".layer-count")).toHaveText("0 of 1 on");
+  await panel.getByRole("button", { name: "Reset layers" }).click();
+  await expect(panel.locator(".layer-count")).toHaveText("1 of 1 on");
+  await expect.poll(choices).toEqual({ ...live, labels: true });
+});

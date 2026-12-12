@@ -355,8 +355,15 @@ def repeat_target(record: CleaningSessionRecord | None) -> RepeatTarget | None:
     if not ended_at or not names or len(names) > MAX_HISTORY_ROOMS:
         return None
     rooms = [_name(name, "") for name in names]
-    if not all(rooms):
+    if not all(rooms) or len(set(rooms)) != len(rooms):
         return None
+    # Native history can collapse two room IDs into one display name.
+    identities: dict[str, str] = {}
+    for result in record.session.mode_results:
+        if result.room_id:
+            name = _name(result.room, "")
+            if identities.setdefault(name, result.room_id) != result.room_id:
+                return None
     return {"id": native_run_id(record.key), "ended_at": ended_at, "rooms": rooms}
 
 
