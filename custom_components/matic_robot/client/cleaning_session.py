@@ -51,6 +51,7 @@ class _LegacyRoomResults:
     modes: frozenset[int]
     statuses: dict[tuple[int, str], int | None]
     durations: dict[tuple[int, str], int | None]
+    incomplete: bool
 
 
 def native_history_collection_revision(
@@ -214,6 +215,7 @@ def _legacy_cleaning_session(
             name for name in vacuum_completed_rooms if name in mop_completed_rooms
         ),
         mode_results=mode_results,
+        room_scope_incomplete=results.incomplete,
         stop_reason_code=_legacy_stop_reason_code(fields),
     )
 
@@ -224,11 +226,18 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
     statuses: dict[tuple[int, str], int | None] = {}
     durations: dict[tuple[int, str], int | None] = {}
     modes: set[int] = set()
+    incomplete = False
     for group in fields:
-        if group.number not in (6, 7) or not isinstance(group.value, bytes):
+        if group.number not in (6, 7):
+            continue
+        if not isinstance(group.value, bytes):
+            incomplete = True
             continue
         modes.add(group.number)
         for name, detail_fields in _legacy_group_rooms(group.value):
+            if not name:
+                incomplete = True
+                continue
             if name not in rooms:
                 if len(rooms) >= _CLEANING_SESSION_MAX_ROOMS:
                     return None
@@ -236,33 +245,39 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
             key = (group.number, name)
             if key in statuses:
                 # Duplicate map entries cannot supply unambiguous room proof.
+                incomplete = True
                 statuses[key] = None
                 durations[key] = None
                 continue
             status = _omittable_varint(detail_fields, 5)
             statuses[key] = status if status in MODE_STATUSES else None
             durations[key] = _legacy_room_duration(detail_fields)
-    return _LegacyRoomResults(tuple(rooms), frozenset(modes), statuses, durations)
+    return _LegacyRoomResults(
+        tuple(rooms), frozenset(modes), statuses, durations, incomplete
+    )
 
 
 def _legacy_group_rooms(
     group: bytes,
-) -> Iterator[tuple[str, tuple[WireField, ...]]]:
-    """Yield the name and detail fields of each readable entry in one mode's map."""
+) -> Iterator[tuple[str | None, tuple[WireField, ...]]]:
+    """Keep unreadable entries visible to the scope check without losing history."""
     try:
         room_fields = telemetry_fields(group)
     except DecodeError:
+        yield None, ()
         return
     for room_field in room_fields:
-        if room_field.number != 1 or not isinstance(room_field.value, bytes):
+        if room_field.number != 1:
+            continue
+        if not isinstance(room_field.value, bytes):
+            yield None, ()
             continue
         try:
             detail_fields = telemetry_fields(telemetry_bytes(room_field.value, 2))
         except DecodeError:
+            yield None, ()
             continue
-        name = decode_text_from_fields(detail_fields, 3)
-        if name is not None:
-            yield name, detail_fields
+        yield decode_text_from_fields(detail_fields, 3), detail_fields
 
 
 def _legacy_room_duration(detail_fields: tuple[WireField, ...]) -> int | None:

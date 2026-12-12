@@ -28,9 +28,34 @@ from custom_components.matic_robot.native_completion import (
     match_single_room_completions,
 )
 from custom_components.matic_robot.plan_model import CleaningRoom
+from custom_components.matic_robot.run_history import repeat_target
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot
 from tests.wire_builders import _bfield, _vfield
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        _vfield(7, 1),
+        _bfield(7, b"\xff"),
+        _bfield(6, _vfield(1, 1)),
+        _bfield(6, _bfield(1, b"\xff")),
+        _bfield(6, _bfield(1, _bfield(2, b""))),
+        _bfield(6, _bfield(1, _bfield(2, _bfield(3, b"Study")))),
+    ],
+)
+def test_partial_legacy_history_is_readable_but_cannot_repeat(extra):
+    room = _bfield(3, b"Study") + _vfield(5, 2)
+    summary = _bfield(4, _bfield(1, _vfield(1, 1800000000))) + _bfield(
+        6, _bfield(1, _bfield(2, room)) + _vfield(9, 0)
+    )
+    complete = decode_cleaning_session(_bfield(5, summary))
+    assert complete and repeat_target(CleaningSessionRecord(b"key", complete))
+    partial = decode_cleaning_session(_bfield(5, summary + extra))
+    assert partial and partial.rooms == ("Study",)
+    assert partial.room_scope_incomplete
+    assert repeat_target(CleaningSessionRecord(b"key", partial)) is None
 
 
 def _session_payload(

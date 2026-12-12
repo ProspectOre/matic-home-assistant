@@ -352,7 +352,12 @@ def repeat_target(record: CleaningSessionRecord | None) -> RepeatTarget | None:
         return None
     ended_at = run_timestamp(record.session.ended_at)
     names = record.session.rooms
-    if not ended_at or not names or len(names) > MAX_HISTORY_ROOMS:
+    if (
+        record.session.room_scope_incomplete
+        or not ended_at
+        or not names
+        or len(names) > MAX_HISTORY_ROOMS
+    ):
         return None
     rooms = [_name(name, "") for name in names]
     if not all(rooms) or len(set(rooms)) != len(rooms):

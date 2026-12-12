@@ -50,6 +50,7 @@ for (const [w, h] of VIEWPORTS) {
     // A short landscape sheet intentionally keeps the draw tools on one scrollable row.
     const toolbar = h < 480 && m.hscroll.length === 1 && m.hscroll[0].includes(".sheet-tools > div.draw-tools.");
     const flag = m.pageHScroll > 0 || (m.sheetBodyHScroll ?? 0) > 0 || (m.hscroll.length && !toolbar) ? "FAIL" : toolbar ? "TOOL" : "ok  ";
+    if (flag === "FAIL") process.exitCode = 1;
     console.log(`${flag} ${w}x${h} ${scenario.padEnd(24)} pageH=${m.pageHScroll} pageV=${m.pageVScroll} bodyH=${m.sheetBodyHScroll} hscrollers=${m.hscroll.length} clipped=${m.clipped.length}${m.clipped.length ? " :: " + m.clipped.slice(0, 3).join(" | ") : ""}`);
   }
 }
@@ -85,7 +86,9 @@ for (const [w, h] of [[320, 844], [320, 256], [844, 390]]) {
       continue;
     }
     const clippedBtns = d.btns.filter((b) => b.bottom > d.vh || b.top < 0).map((b) => b.n);
-    console.log(`${d.top < 0 || d.bottom > d.vh ? "FAIL" : "ok  "} ${w}x${h} ${dialog.padEnd(20)} dialog ${d.w}x${d.h} y=${d.top}..${d.bottom} of vh ${d.vh} overflowY=${d.overflowY} maxBlock=${d.maxH} backdropOverflow=${d.backdropOverflow} buttonsOutsideViewport=${JSON.stringify(clippedBtns)}`);
+    const outside = d.top < 0 || d.bottom > d.vh;
+    if (outside) process.exitCode = 1;
+    console.log(`${outside ? "FAIL" : "ok  "} ${w}x${h} ${dialog.padEnd(20)} dialog ${d.w}x${d.h} y=${d.top}..${d.bottom} of vh ${d.vh} overflowY=${d.overflowY} maxBlock=${d.maxH} backdropOverflow=${d.backdropOverflow} buttonsOutsideViewport=${JSON.stringify(clippedBtns)}`);
   }
 }
 await browser.close();

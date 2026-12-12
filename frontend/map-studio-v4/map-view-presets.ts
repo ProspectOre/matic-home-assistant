@@ -35,7 +35,8 @@ export function viewPresets(
     ["photo", t("v4_view_2d_photo", "2D photo")],
     ["rooms", t("v4_view_2d_rooms", "2D rooms")],
   ] as const;
-  const selected = state.view === "three" ? "three" : state.appearance;
+  const saved = state.homePresentation ?? state;
+  const selected = saved.view === "three" ? "three" : saved.appearance;
   const rooms = taskView && state.workflow === "rooms";
   const choose = (choice: Preset, event: Event) => {
     intent({ type: "set-view", view: choice === "three" ? "three" : "top" });

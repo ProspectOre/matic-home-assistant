@@ -133,6 +133,12 @@ test("View offers three presets and remembers the household choice during a forc
   await setWorkflow(panel, "rooms");
   await expect.poll(async () => (await state(panel)).workflow).toBe("rooms");
   await map.getByRole("button", { name: "Map options", exact: true }).click();
+  const photo = map.getByRole("button", { name: "2D photo", exact: true });
+  await photo.click();
+  await expect.poll(async () => (await state(panel)).homePresentation?.appearance).toBe("photo");
+  await map.getByRole("button", { name: "Map options", exact: true }).click();
+  await expect(photo).toHaveAttribute("aria-pressed", "true");
+  await expect(map.getByRole("button", { name: "2D rooms", exact: true })).toHaveAttribute("aria-pressed", "false");
   const threeD = map.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true });
   await expect(threeD).toBeVisible();
   await threeD.click();
