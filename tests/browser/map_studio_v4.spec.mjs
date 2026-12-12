@@ -8284,12 +8284,13 @@ for (const width of [1024, 1100]) {
     await expect(chip).toBeVisible();
     await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
     const chipBox = await chip.boundingBox();
-    for (const selector of [".map-context", ".map-tools"]) {
-      const box = await gallery.locator(selector).boundingBox();
-      expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
-        && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y, selector).toBe(false);
-    }
-    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+    const floor = gallery.getByRole("combobox", { name: "Choose floor" });
+    const options = gallery.getByRole("button", { name: "Map options", exact: true });
+    await expect(floor).toBeVisible();
+    const floorBox = await floor.boundingBox();
+    expect(chipBox.x).toBeGreaterThanOrEqual(floorBox.x + floorBox.width);
+    expect(chipBox.x + chipBox.width).toBeLessThanOrEqual((await options.boundingBox()).x);
+    await options.click();
     const view = gallery.getByRole("group", { name: "View", exact: true });
     await expect(view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true })).toBeEnabled();
     await view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true }).click();

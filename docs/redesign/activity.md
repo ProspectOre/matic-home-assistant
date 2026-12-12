@@ -96,7 +96,7 @@ summary.
 
 ## Empty and limited states
 
-- No runs yet: "Your cleans appear here after the first one."
+- When Activity is empty, it says “Cleans, photo tours, and saved maps will appear here.”
 - Photos off: the Photos filter explains how to turn them on, in robot
   settings, instead of telling the household to press a button that isn't
   there.
