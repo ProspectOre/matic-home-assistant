@@ -698,7 +698,7 @@ export class MaticMapCanvasV4 extends LitElement {
         ? this.#t("v4_loading_saved_map", "Loading saved map")
         : this.#t("v4_saved_map_unavailable", "Saved map unavailable");
     }
-    if (!state.host.robotConnected) return this.#t("v4_robot_offline", "Robot offline");
+    if (!state.host.robotConnected) return this.#t("v4_map_unavailable", "Map unavailable");
     if (state.coherence === "verifying" || state.coherence === "booting") return this.#t("v4_locating_map", "Locating the current map");
     if (!state.map.available) return state.resources.scene.status === "loading"
       ? this.#t("v4_loading_verified_map", "Loading the current map")

@@ -134,3 +134,31 @@ test("Technical details distinguish unknown readings from zero failures @mobile"
     await expect(gallery.locator("dt").filter({ hasText: key }).locator("+ dd")).toHaveText("Unknown");
   }
 });
+
+test("offline Home keeps the map and restores cleaning after reconnecting @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "robot-offline", narrow: true });
+  await settleWorkspace(gallery);
+  await expect(gallery.locator(".now-title")).toHaveText("Robot offline");
+  await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
+  await expect(gallery.getByText("Last known map · read only", { exact: true })).toBeVisible();
+  await expect.poll(() => gallery.locator(".mobile-sheet").evaluate((sheet) => sheet.offsetHeight / innerHeight)).toBeLessThan(0.35);
+  await expect(gallery.getByRole("button", { name: "Activity" })).toBeInViewport();
+  await page.screenshot({ path: test.info().outputPath("robot-offline.png"), scale: "css", animations: "disabled" });
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, host: { ...state.host, robotConnected: true }, coherence: "current" });
+  });
+  await expect(gallery.getByRole("group", { name: "Ways to clean" })).toBeVisible();
+});
+
+test("offline Home never promises a missing map @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "robot-offline", narrow: true });
+  await settleWorkspace(gallery);
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, map: { ...state.map, available: false } });
+  });
+  await expect(gallery.getByText("Last known map · read only", { exact: true })).toHaveCount(0);
+  await expect(gallery.getByText("Map unavailable", { exact: true })).toBeVisible();
+  await expect(gallery.locator(".now-title")).toHaveText("Robot offline");
+});

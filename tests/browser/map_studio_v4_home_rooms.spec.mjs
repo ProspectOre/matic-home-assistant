@@ -295,11 +295,11 @@ test.describe("home by state", () => {
     test(`${scenario}: the map reason, Try again and demoted cards (H8)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
-      await expect(homeReason(gallery)).toHaveText("Home Assistant can't show the map right now, so cleaning can't start.");
+      await expect(homeReason(gallery)).toHaveText("Cleaning needs a live map.");
       await expect(homeCards(gallery)).toHaveCount(5);
       for (const card of await homeCards(gallery).all()) {
         await expect(card).toHaveAttribute("aria-disabled", "true");
-        await expect(card).toHaveAccessibleDescription(new RegExp("Home Assistant can't show the map right now, so cleaning can't start."));
+        await expect(card).toHaveAccessibleDescription(new RegExp("Cleaning needs a live map."));
       }
       await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
       await recordActions(page);
@@ -310,15 +310,15 @@ test.describe("home by state", () => {
 
   test("a limited map keeps its line and Try again under the heading", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
-    await expect(homeReason(gallery)).toHaveText("Home Assistant can show this map but can't confirm it well enough to start cleaning.");
+    await expect(homeReason(gallery)).toHaveText("Cleaning needs a verified map.");
     await expect(panelOf(gallery).getByRole("button", { name: "Try again", exact: true })).toBeVisible();
     await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
-    await expect(chooseRooms(gallery)).toHaveAccessibleDescription(/can't confirm it well enough/);
+    await expect(chooseRooms(gallery)).toHaveAccessibleDescription(/needs a verified map/);
   });
 
   test("robot offline hides the Clean bar and keeps the tabs", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "robot-offline" });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Check that the robot is on and connected to your network. You can start a clean once it reconnects.");
+    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Check that the robot is on and connected to Wi-Fi.");
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(spaceTab(gallery, "Plans")).toBeVisible();
   });
@@ -369,7 +369,7 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "ha-offline" });
     const state = await snapshot(page);
     await patchState(gallery, { map: { ...state.map, available: false } });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("You can start a clean once Home Assistant reconnects and the robot is ready.");
+    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Cleaning controls will return when connected.");
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(gallery.locator(".map-message")).toHaveText("Reconnecting");
   });

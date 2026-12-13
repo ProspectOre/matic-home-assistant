@@ -61,11 +61,6 @@ export const shellWorkflowStyles = css`
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
-    .narrow .mobile-sheet[data-workflow="none"][data-detent="half"]:has(.clean-bar) {
-      block-size: auto;
-      max-block-size: calc(min(56%, 30rem) + var(--ms-control) + 1px);
-      .sheet-panel, .sheet-body { flex: 1 1 auto; }
-    }
     .narrow .clean-bar:has(~ .home-shortcuts):not(:has(~ .home-shortcuts-heading)) { margin-block-end: var(--ms-space-3); }
     .narrow .home-shortcuts:last-child { margin-block-end: var(--ms-space-2); }
     .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; min-block-size: var(--ms-control-sm); margin-block: 0 var(--ms-space-1); }

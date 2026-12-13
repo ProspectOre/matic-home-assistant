@@ -633,7 +633,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     ]);
     await page.unroute("**/chunks/home-space-*.js");
     const limited = await loadGallery(page, { scenario: "map-limited" });
-    await expect(limited.locator("#home-reason")).toContainText("Home Assistant can show this map but can't confirm it well enough to start cleaning.");
+    await expect(limited.locator("#home-reason")).toContainText("Cleaning needs a verified map.");
     expect(await limited.evaluate((element) => {
       const { workflow, notice } = element.getWorkspaceSnapshot();
       return { workflow, notice };
@@ -2426,7 +2426,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
     await expect(gallery.locator(".now-title")).toHaveText("Map limited");
     await expect(gallery.locator(".now-detail")).toHaveText("Cleaning can't start");
-    await expect(gallery.locator("#home-reason")).toContainText("Home Assistant can show this map but can't confirm it well enough to start cleaning.");
+    await expect(gallery.locator("#home-reason")).toContainText("Cleaning needs a verified map.");
     // The Clean bar and the shortcut stay, held.
     await expect(gallery.locator('.clean-bar .ms-btn[aria-disabled="true"], .quick-actions .ms-row[aria-disabled="true"]')).toHaveCount(4);
     const retry = gallery.locator(".home-actions").getByRole("button", { name: "Try again", exact: true });
@@ -2473,14 +2473,14 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.evaluate((tag) => document.querySelector(tag).setScenario("unsupported"), GALLERY_TAG);
     await expect(gallery.locator(".action-bar button")).toHaveCount(0);
     await expect(gallery.locator(".now-title")).toHaveText("Map unavailable");
-    await expect(gallery.locator(".now-detail")).toContainText("Home Assistant can't show the map right now, so cleaning can't start.");
+    await expect(gallery.locator(".now-detail")).toContainText("Cleaning needs a live map.");
 
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, coherence: "unavailable", map: { ...state.map, available: false } });
     });
     await expect(gallery.locator(".now-title")).toHaveText("Map unavailable");
-    await expect(gallery.locator(".now-detail")).toContainText("Home Assistant can't show the map right now, so cleaning can't start.");
+    await expect(gallery.locator(".now-detail")).toContainText("Cleaning needs a live map.");
     await expect(gallery.locator(".now-title")).not.toHaveText("Locating");
 
     await gallery.evaluate((element) => {

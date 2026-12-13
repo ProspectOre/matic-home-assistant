@@ -1,7 +1,7 @@
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
-import { canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
+import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
 
 const problemTitle = (state: WorkspaceState, t: (key: string, fallback: string) => string): string =>
   state.robotAlert === "bag_full" ? t("v4_bag_full", "Bag is full")
@@ -77,7 +77,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (!state.host.administrator) return { title: t("v4_access_required", "Access required"), detail: t("v4_admin_only", "Administrator only") };
   if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "No robot"), detail: "" };
   if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
-  if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: t("v4_last_map_read_only", "Last known map · read only") };
+  if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
   // The alert is the title; Home's line under it says what to do.
   if (state.activity === "problem") return { title: problemTitle(state, t), detail: "" };
   // From the press until the robot or the backend's fence settles.
@@ -172,7 +172,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (state.activity === "returning") return { title: t("v4_returning", "Returning"), detail: t("v4_going_dock", "Going to the dock") };
   if (mapUnavailable) return {
     title: t("v4_map_unavailable", "Map unavailable"),
-    detail: t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start."),
+    detail: t("v4_map_unavailable_status", "Cleaning needs a live map."),
   };
   // A degraded map while idle can persist, so say so and
   // offer the recheck at once rather than a Ready beside "Finding the map".
@@ -250,10 +250,10 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
     case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
     case "problem": return t("v4_attention_body", "Check the robot or the Matic app, then start a new clean.");
-    case "map-unavailable": return t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.");
-    case "map-limited": return t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.");
-    case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to your network. You can start a clean once it reconnects.");
-    case "reconnecting": return t("v4_reconnecting_body", "You can start a clean once Home Assistant reconnects and the robot is ready.");
+    case "map-unavailable": return t("v4_map_unavailable_status", "Cleaning needs a live map.");
+    case "map-limited": return t("v4_map_limited_body", "Cleaning needs a verified map.");
+    case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to Wi-Fi.");
+    case "reconnecting": return t("v4_reconnecting_body", "Cleaning controls will return when connected.");
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.

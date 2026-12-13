@@ -217,6 +217,7 @@ export const shellStyles = [tokens, base, controls, css`
     /* SheetController #detentHeights (sheet-controller.ts) mirrors these detents for drag snapping. */
     /* Half keeps its content's room and adds the tab bar's: a control and its 1px rule. */
     .narrow .mobile-sheet[data-detent="half"] { block-size: calc(min(56%, 30rem) + var(--ms-control) + 1px); }
+    .mobile-sheet[data-detent="half"][data-workflow="none"] { block-size:auto; max-block-size:calc(min(56%, 30rem) + var(--ms-control) + 1px); }
     .narrow .mobile-sheet[data-detent="full"] { block-size: min(92%, calc(100% - 9rem)); }
     .narrow .mobile-sheet:is(.dragging, .instant) { transition: none; }
     .narrow .mobile-sheet[data-detent="peek"] .sheet-panel { display: none; }
@@ -247,10 +248,10 @@ export const shellStyles = [tokens, base, controls, css`
     }
     .narrow .sheet-tools { display: block; padding-block: var(--ms-space-1) var(--ms-space-2); }
     .sheet-tools > :is(.loading, .problem) { margin-block-end: var(--ms-space-2); }
-    .narrow .sheet-panel { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
+    .narrow .sheet-panel { display: flex; flex: auto; flex-direction: column; min-block-size: 0; }
     /* On a short sheet the pinned heading and notice give the body at least half. */
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
-    .narrow .sheet-body { flex: 1; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
+    .narrow .sheet-body { flex: auto; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
     .narrow .ms-select[slot="floor"] { max-inline-size: 5.5rem; }
     .narrow .robot-name { max-inline-size: min(8rem, 36%); }
