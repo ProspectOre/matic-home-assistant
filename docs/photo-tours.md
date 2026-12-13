@@ -2,19 +2,19 @@
 
 [Actions](actions.md#photo-tours) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
 
-`matic_robot.run_photo_tour` visits its stops in order, photographs each
-one and returns the photos, up to 12 photos in all. A stop is either:
+`matic_robot.run_photo_tour` visits stops in order and returns up to 12 photos.
 
-- a room, `room: Kitchen`. The robot stops where it chooses in that room and
-  faces whichever way it ends up.
-- a saved viewpoint, `viewpoint: Front door`. The robot parks on the saved spot
-  facing the saved direction. Add `look_around: 2` to `4` to turn in place and
-  take that many photos, an equal share of a full turn apart.
+- `room: Kitchen` lets Matic choose where to stop and face.
+- For one tour, an admin can send one robot a room ID and `pose` with `x` and `y` in metres, `heading` in radians and the current `map_session_key`.
+- `viewpoint: Front door` uses a saved position and direction. For either precise option, `look_around` takes 2 to 4 photos evenly spaced around a full turn.
 
-Viewpoints are in beta: no real robot has driven to one yet. A simulator run
-shows that the integration and the simulator agree, nothing more.
+Precise stops have been tested in simulation. Physical verification is still pending.
 
-In **Activity → Photos**, admins can **Take photo** where the robot stands or use **Photo tour** to add stops in order.
+In **Photos**, choose **Take photo** where Matic stands or open **Photo tour** and tap rooms in visit order.
+Tap a numbered room and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
+Aim with the dot or angle slider. The cone indicates direction only. Walls and the camera’s field of view affect the photo.
+Choose **Done** for this tour or **Save as viewpoint** to reuse the position.
+Use **Stop list** for saved viewpoints, repeated rooms and drag reordering. Each stop also offers **Earlier**, **Later** or **Remove**.
 Review **Photo privacy** for exclusions, tour permission and cooldown. Under **Ask AI about each photo**, choose a task
 and confirm sharing for this tour. Answers appear only while Photos stays open.
 Choose **Start tour** to begin and **Stop tour** to interrupt. Leaving Photos does not stop the robot.
@@ -124,10 +124,8 @@ door. Is a door closed?" Previews are pixelated unless **Send the full photo** i
 on, and **Time-sensitive notifications** marks them time sensitive on iPhone
 and high priority on Android.
 
-Administrators can also ask Assist or an MCP client: `MaticTakePhoto` returns
-a pixelated preview of one room or viewpoint, and `MaticInvestigate` adds a
-question for an AI Task entity you name. Both run a one-stop tour with
-every check above.
+Admins using Assist or MCP can request a pixelated preview with `MaticTakePhoto` or ask an AI Task entity a question with `MaticInvestigate`.
+Both run a one-stop tour with every check above.
 
 ## Stops and errors
 

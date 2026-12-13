@@ -39,12 +39,12 @@ from .media_source import PhotoAttachmentUnavailable, photo_attachment_source
 from .native_schedules import schedule_occurrences
 from .plan_model import resolve_room_reference
 from .robot_controls import RobotControls
-from .viewpoints import near_no_go_zone, readable_zones
+from .slam_view_data import map_session_key
+from .viewpoints import Viewpoint, near_no_go_zone, readable_zones
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
     from .photo_library import PhotoRecord
-    from .viewpoints import Viewpoint
 
 # The robot reports this code while it waits at a Go to room destination,
 # and starts a ten-minute countdown to dock on its own.
@@ -103,6 +103,7 @@ class TourStop:
     room: str | None = None
     viewpoint: str | None = None
     look_around: int = 1
+    pose: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -452,6 +453,8 @@ async def _async_photograph(
     photos = entry.runtime_data.photos
     state = await _async_state(client)
     _assert_photos_allowed(entry, [shot.room])
+    if shot.stop.pose is not None:
+        _shots(entry, [shot.stop])
     battery = state.battery_percentage
     if battery is None:
         raise _error("photo_tour_battery_unknown")
@@ -508,6 +511,12 @@ async def _async_photograph(
     # another command to move the robot or for its battery to fall.
     current = await _async_state(client)
     _assert_photos_allowed(entry, [shot.room])
+    if shot.stop.pose is not None:
+        _shots(entry, [shot.stop])
+        if shot.viewpoint is None or not _at_viewpoint(
+            _pose(entry, shot.viewpoint), shot
+        ):
+            raise _error("photo_tour_no_arrival", room=shot.label)
     if current.battery_percentage is None:
         raise _error("photo_tour_battery_unknown")
     if current.battery_percentage < MIN_BATTERY_PERCENT:
@@ -572,11 +581,33 @@ def _shots(entry: MaticConfigEntry, stops: list[TourStop]) -> list[_Shot]:
     floor_plan = entry.runtime_data.session.floor.value
     shots: list[_Shot] = []
     for stop in stops:
-        if stop.viewpoint is None:
+        if stop.pose is not None:
+            pose = stop.pose
+            if (
+                not stop.room
+                or floor_plan is None
+                or map_session_key(entry.runtime_data) != pose["map_session_key"]
+                or not all(math.isfinite(pose[k]) for k in ("x", "y", "heading"))
+            ):
+                raise _error("photo_tour_rooms_unavailable")
+            room = room_at(floor_plan, (pose["x"], pose["y"]))
+            if room is None or room.id != stop.room:
+                raise _error("photo_tour_viewpoint_room_gone", viewpoint=stop.room)
+            viewpoint = Viewpoint(
+                "",
+                room.name,
+                floor_plan.mission_id,
+                pose["x"],
+                pose["y"],
+                pose["heading"],
+                room.id,
+            )
+        elif stop.viewpoint is None:
             assert stop.room is not None
             shots.append(_Shot(stop, stop.room))
             continue
-        viewpoint = entry.runtime_data.viewpoints.find(stop.viewpoint)
+        else:
+            viewpoint = entry.runtime_data.viewpoints.find(stop.viewpoint)
         if floor_plan is None or floor_plan.mission_id != viewpoint.mission_id:
             raise _error("viewpoint_other_floor", viewpoint=viewpoint.name)
         # Rooms can be redrawn or removed after a viewpoint is saved.

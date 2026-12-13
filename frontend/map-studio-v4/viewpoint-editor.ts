@@ -12,7 +12,7 @@ export const VIEWPOINT_EDITOR_TAG = "matic-viewpoint-editor-v4";
 const TURN = Math.PI / 12;
 
 /** What the server's refusal means to someone placing a viewpoint. */
-const REFUSALS: Readonly<Record<string, readonly [string, string]>> = {
+export const REFUSALS: Readonly<Record<string, readonly [string, string]>> = {
   viewpoint_name_invalid: ["v4_viewpoint_name_invalid", "Give the viewpoint a name of up to 64 characters."],
   viewpoint_name_taken: ["v4_viewpoint_name_taken", "Another viewpoint already has this name."],
   viewpoint_name_is_room: ["v4_viewpoint_name_is_room", "A room has this name. Choose another, so a photo tour stop can't mean either."],

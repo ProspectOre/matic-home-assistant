@@ -97,7 +97,7 @@ def register_robot_action(
     async def async_call(entities: list[Entity], call: ServiceCall) -> Any:
         entity_ids = [entity.entity_id for entity in entities]
         if admin_only:
-            await _async_require_admin(hass, call, lambda: entity_ids)
+            await async_require_admin(hass, call, lambda: entity_ids)
         return await handler(call, entity_ids)
 
     service.async_register_batched_platform_entity_service(
@@ -149,7 +149,7 @@ def require_matic_admin[ServiceResult](
 
     @wraps(handler)
     async def async_authorized(call: ServiceCall) -> ServiceResult:
-        await _async_require_admin(
+        await async_require_admin(
             hass, call, lambda: resolve_loaded_matic_vacuums(hass, call.data)
         )
         return await handler(call)
@@ -157,7 +157,7 @@ def require_matic_admin[ServiceResult](
     return async_authorized
 
 
-async def _async_require_admin(
+async def async_require_admin(
     hass: HomeAssistant, call: ServiceCall, entity_ids: Callable[[], list[str]]
 ) -> None:
     """Refuse a call that no current administrator made."""

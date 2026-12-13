@@ -74,6 +74,10 @@ def register_photo_services(runtime: ServiceRuntime) -> None:
     ) -> ServiceResponse:
         """Run the tour's stops with every selected robot in turn."""
         stops = [TourStop(**stop) for stop in call.data["stops"]]
+        if any(stop.pose is not None for stop in stops):
+            # New coordinates require the same access as a saved viewpoint.
+            await context.async_require_admin(hass, call, lambda: entity_ids)
+            _one_robot(entity_ids)
         entries = [
             context.entry_for_entity(hass, entity_id) for entity_id in entity_ids
         ]

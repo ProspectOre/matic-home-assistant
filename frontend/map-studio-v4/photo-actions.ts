@@ -1,8 +1,10 @@
-import type { SceneRoom } from "./backend-contracts";
+import type { SceneMetadata } from "./backend-contracts";
 import { LitElement, html, svg, css, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
 import type { Localize } from "./contracts";
-import { mdiLockOutline } from "@mdi/js";
+import { camera, cameraStyles, locationAt, type Stop, type Pose } from "./tour-camera";
+import { REFUSALS } from "./viewpoint-editor";
+import { mdiFormatListNumbered, mdiLockOutline } from "@mdi/js";
 import { icon, iconClose, iconChevronDown } from "./icons";
 import { controls } from "./controls";
 import { formControls } from "./form-controls";
@@ -23,7 +25,7 @@ interface Settings {
   vacuum: string | null;
   button: string | null;
 }
-type Stop = { room: string } | { viewpoint: string; look_around: number };
+
 type Result = { entity_id: string; error?: { reason: string }; photos: { room: string; viewpoint?: string; analysis?: { summary: string } }[] };
 type Mode = "home" | "tour" | "privacy";
 
@@ -41,13 +43,13 @@ function settings(value: unknown): Settings {
 
 export class PhotoActions extends LitElement {
   static override properties = {
-    rooms: { attribute: false },
+    mapData: { attribute: false },
     backend: { attribute: false }, entryId: { attribute: false }, gallery: { attribute: false },
     localize: { attribute: false }, refresh: { attribute: false },
   };
-  rooms: readonly SceneRoom[] = [];
+  mapData: SceneMetadata | null = null;
 
-  static override styles = [tokens, base, controls, formControls, css`
+  static override styles = [tokens, base, controls, formControls, cameraStyles, css`
     :host { display:block; min-inline-size:0 }
     .stack, form, label { display:grid; gap:var(--ms-space-2); min-inline-size:0 }
     form { gap:var(--ms-space-3) }
@@ -85,6 +87,7 @@ export class PhotoActions extends LitElement {
     .tour summary { display:flex; align-items:center; justify-content:space-between; font:var(--ms-t-body); list-style:none }
     .tour summary::-webkit-details-marker { display:none }
     .tour details[open] summary .ms-icon { transform:rotate(180deg) }
+    .tour:has(.adjust) > .adjust ~ * { display:none }
     .tour .footer { background:transparent; position:static; padding:0 }
     .tour .footer button { min-block-size:3.125rem; border-radius:1rem }
     p,h3 { margin:0; overflow-wrap:anywhere }
@@ -112,6 +115,21 @@ export class PhotoActions extends LitElement {
   #returnTo: Mode = "home";
   #draft: Settings | null = null;
   #stops: Stop[] = [];
+  #selected: Stop | null = null;
+  #list = false;
+  #savingName = "";
+  #naming = false;
+  #waitingForSpot = false;
+  #saveError = "";
+  #dragged = false;
+  #choose(stop: Stop | null) {
+    this.#selected = stop;
+    this.#waitingForSpot = false;
+    this.#savingName = this.#saveError = "";
+    this.#naming = false;
+    this.requestUpdate();
+  }
+
   #task = "";
   #question = "";
   #consent = false;
@@ -130,6 +148,7 @@ export class PhotoActions extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has("mapData") && !this.mapData && this.#selected) this.#choose(null);
     if (changed.has("entryId") || changed.has("backend") || this.#life.signal.aborted) {
       window.clearTimeout(this.#timer);
       this.#life.abort();
@@ -157,6 +176,8 @@ export class PhotoActions extends LitElement {
   }
 
   #clear() {
+    this.#choose(null);
+    this.#list = false;
     this.#stops = [];
     this.#task = this.#question = this.#message = "";
     this.#consent = false;
@@ -218,6 +239,7 @@ export class PhotoActions extends LitElement {
       this.#returnTo = this.#mode;
       this.#consent = false;
     }
+    this.#choose(null);
     this.#mode = mode;
     if (mode === "privacy" && this.#state) this.#draft = structuredClone(this.#state);
     this.requestUpdate();
@@ -270,6 +292,9 @@ export class PhotoActions extends LitElement {
       case "photo_tour_robot_busy": return this.#t("v4_photo_busy", "Wait for the robot to finish its current task.");
       case "photo_tour_ai_failed":
       case "photo_tour_ai_unavailable": return this.#t("v4_photo_ai_failed", "No answer received. Check the AI task in Home Assistant. Any saved photos are below.");
+      case "photo_tour_viewpoint_in_no_go_zone": return this.#t(...REFUSALS.viewpoint_in_no_go_zone!);
+      case "photo_tour_zones_unavailable": return this.#t(...REFUSALS.viewpoint_zones_unavailable!);
+      case "photo_tour_viewpoint_room_gone": return this.#t("v4_camera_moved", "This spot is outside the room. Move the camera or choose Automatic.");
       case "photo_tour_rooms_unavailable":
       case "photo_tour_room_unknown": return this.#t("v4_photo_map", "Check the current map and excluded rooms in Photo privacy.");
       case "photo_tour_cooldown": return this.#t("v4_photo_wait", "Wait for the time between tours to pass.");
@@ -302,11 +327,11 @@ export class PhotoActions extends LitElement {
     }
   }
 
-  get #count() { return this.#stops.reduce((sum, s) => sum + ("room" in s ? 1 : s.look_around), 0); }
+  get #count() { return this.#stops.reduce((sum, s) => sum + (s.look_around ?? 1), 0); }
 
   #eligible(state: Settings) {
     return state.allowed && state.vacuum && !state.running && this.#count > 0 && this.#count <= 12 &&
-      this.#stops.every(stop => "room" in stop ? Object.hasOwn(state.rooms, stop.room) && !state.blocked.includes(stop.room)
+      this.#stops.every(stop => "room" in stop ? Object.hasOwn(state.rooms, stop.room) && !state.blocked.includes(stop.room) && (!stop.pose || (this.mapData && stop.pose.map_session_key === this.gallery.map?.mapSessionKey))
         : this.#views(state).some(v => v.id === stop.viewpoint)) &&
       (!this.#task || (Object.hasOwn(state.tasks, this.#task) && this.#question.trim() && this.#consent));
   }
@@ -409,7 +434,9 @@ export class PhotoActions extends LitElement {
   }
 
   #floor(s: Settings, edit: () => void, labeled: Set<string>) {
-    const rooms = this.rooms.filter(r => r.identityVerified && r.boundary.length >= 3 && Object.hasOwn(s.rooms, r.id));
+    const map = this.mapData;
+    if (!map) return nothing;
+    const rooms = map.rooms.filter(r => r.identityVerified && r.boundary.length >= 3 && Object.hasOwn(s.rooms, r.id));
     if (!rooms.length) return nothing;
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     for (const room of rooms) for (const [x, y] of room.boundary) {
@@ -420,15 +447,20 @@ export class PhotoActions extends LitElement {
     }
     const unit = Math.max((right - left) / 25, (bottom - top) / 17);
     if (!Number.isFinite(unit) || unit <= 0) return nothing;
+    const selectedStop = this.#selected;
+    const active = selectedStop && "room" in selectedStop ? selectedStop : null;
+    const target = rooms.find(room => room.id === active?.room);
     return html`<svg class="floor" viewBox=${[left-unit, top-unit, right-left+2*unit, bottom-top+2*unit].join(" ")}>
       ${rooms.map(({id, boundary, center}) => {
         const blocked = s.blocked.includes(id);
         const position = this.#stops.map(stop => "room" in stop ? stop.room : null).lastIndexOf(id);
-        const enabled = !blocked && !this.#busy && (position >= 0 || this.#count < 12);
+        const enabled = !blocked && !this.#busy && (position >= 0 || (!this.#selected && this.#count < 12));
         const add = () => {
           if (!enabled) return;
-          if (position >= 0) this.#stops.splice(position, 1);
-          else this.#stops.push({room:id});
+          if (this.#selected && position < 0) return;
+          if (position >= 0) { this.#choose(this.#stops[position]!); return; }
+          this.#choose(null);
+          this.#stops.push({room:id});
           edit();
         };
         const name = s.rooms[id]!;
@@ -442,12 +474,26 @@ export class PhotoActions extends LitElement {
         if (width > unit * 2 && name.length * unit * .6 < width) labeled.add(id);
         return svg`<g role=${enabled ? "button" : nothing} tabindex=${enabled ? "0" : nothing}
           aria-pressed=${enabled ? String(selected) : nothing} aria-label=${enabled ? name : nothing} class=${blocked ? "excluded" : selected ? "selected" : ""}
-          @click=${add} @keydown=${(e: KeyboardEvent) => {
+          @click=${(event: MouseEvent) => {
+            if (active && (active.pose || this.#waitingForSpot) && target?.id === id && enabled) {
+              const matrix = (event.currentTarget as SVGGElement).ownerSVGElement?.getScreenCTM();
+              if (!matrix) return;
+              const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+              const spot = locationAt(map, target, at.x, -at.y);
+              if (spot && this.gallery.map) {
+                active.pose = { ...spot, heading:active.pose?.heading ?? 0, map_session_key:this.gallery.map.mapSessionKey };
+                active.look_around ??= 1;
+                this.#waitingForSpot = false;
+                this.#saveError = "";
+                edit();
+              }
+            } else add();
+          }} @keydown=${(e: KeyboardEvent) => {
             if (enabled && !e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); add(); }
           }}>
           <title>${name}</title>
           <polygon points=${boundary.map(([x,y]) => x + "," + -y).join(" ")}/>
-          ${width > unit*2 ? svg`<g transform=${`translate(${center[0]} ${-center[1]})`} pointer-events="none" text-anchor="middle" dominant-baseline="central" font-size=${unit}>
+          ${width > unit*2 && !(active?.pose && target?.id === id) ? svg`<g transform=${`translate(${center[0]} ${-center[1]})`} pointer-events="none" text-anchor="middle" dominant-baseline="central" font-size=${unit}>
             ${selected ? svg`<circle class="badge" cy=${-unit} r=${unit}/>
               <text class="number" y=${-unit}>${position+1}</text>`
               : blocked ? svg`<g transform=${`translate(${-unit*.65} ${-unit*1.8}) scale(${unit/12})`}>
@@ -457,7 +503,100 @@ export class PhotoActions extends LitElement {
           </g>` : nothing}
         </g>`;
       })}
+      ${active?.pose && target && !this.#busy ? camera(map, target, active.pose, unit, active.look_around ?? 1,
+        pose => { active.pose = pose; edit(); }, this.#t("v4_camera_position", "Camera position"), this.#t("v4_camera_direction", "Camera direction")) : nothing}
     </svg>`;
+  }
+
+  #move(stop: Stop, to: number, edit: () => void) {
+    const from = this.#stops.indexOf(stop);
+    if (this.#busy || from < 0 || to < 0 || to >= this.#stops.length) return;
+    this.#stops.splice(from, 1);
+    this.#stops.splice(to, 0, stop);
+    edit();
+  }
+
+  async #saveCamera(pose: Pose) {
+    if (this.#busy || !this.#savingName.trim() || pose.map_session_key !== this.gallery.map?.mapSessionKey) return;
+    const { signal } = this.#life;
+    this.#busy = true;
+    this.#saveError = "";
+    this.requestUpdate();
+    try {
+      const saved = await this.backend.saveViewpoint(this.entryId, { ...pose, name:this.#savingName.trim() });
+      if (signal.aborted) return;
+      this.dispatchEvent(new CustomEvent("viewpoints-changed", {detail:[...this.gallery.viewpoints, saved]}));
+      this.#naming = false;
+      this.#savingName = "";
+      this.#saveError = this.#t("v4_camera_saved", "Viewpoint saved.");
+    } catch (error) {
+      if (signal.aborted) return;
+      const reason = error instanceof BackendError ? REFUSALS[error.code] : undefined;
+      this.#saveError = reason ? this.#t(...reason) : this.#t("v4_camera_save_error", "Couldn’t save this viewpoint. Your stop is still in the tour.");
+    } finally {
+      if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
+    }
+  }
+
+  #adjust(s: Settings, stop: Stop, edit: () => void) {
+    const index = this.#stops.indexOf(stop);
+    const saved = "viewpoint" in stop ? this.#views(s).find(v => v.id === stop.viewpoint) : null;
+    const id = "room" in stop ? stop.room : saved?.roomId;
+    const map = this.mapData;
+    const key = this.gallery.map?.mapSessionKey;
+    const room = map?.rooms.find(r => r.id === id && r.identityVerified && r.boundary.length >= 3);
+    const pose = "room" in stop ? stop.pose : null;
+    const count = stop.look_around ?? 1;
+    const replace = (next: Stop) => {
+      this.#stops[index] = next;
+      this.#choose(next);
+      edit();
+    };
+    const precise = () => {
+      if (!room || !map || !key) return;
+      const point = saved ?? locationAt(map, room, ...room.center);
+      if (!point) { this.#waitingForSpot = true; this.#saveError = this.#t("v4_camera_no_center", "Choose a spot inside this room on the map."); this.requestUpdate(); return; }
+      replace({room:room.id, pose:{x:point.x, y:point.y, heading:saved?.heading ?? 0, map_session_key:key}, look_around:count});
+    };
+    const degrees = pose ? Math.round(pose.heading*180/Math.PI + 3600)%360 : 0;
+    return html`<section class="adjust stack">
+      <div class="row"><bdi class="grow">${index+1}. ${saved?.name ?? s.rooms[id ?? ""]}</bdi>
+        <button class="ms-btn ms-btn--primary compact" ?disabled=${this.#busy} @click=${() => this.#choose(null)}>${this.#t("v4_camera_done", "Done")}</button></div>
+      ${room && key ? html`<div class="row ms-segmented">
+        <button class="ms-btn" aria-pressed=${String(!pose && !saved)} ?disabled=${this.#busy}
+          @click=${() => replace({room:room.id})}>${this.#t("v4_camera_auto", "Automatic")}</button>
+        <button class="ms-btn" aria-pressed=${String(!!pose)} ?disabled=${this.#busy}
+          @click=${() => { if (!pose) precise(); }}>${this.#t("v4_camera_precise", "Set position")}</button>
+      </div>` : nothing}
+      ${pose ? html`<p class="ms-meta">${this.#t("v4_camera_hint", "Drag the camera to move it. Drag the dot to aim.")}</p>
+        <div class="row"><input type="range" min="0" max="359" step="1" .value=${String(degrees)}
+          aria-label=${this.#t("v4_camera_direction", "Camera direction")} ?disabled=${this.#busy}
+          @input=${(e: Event) => { pose.heading = Number((e.target as HTMLInputElement).value)*Math.PI/180; edit(); }}>
+          <output>${degrees}°</output>
+          <select class="ms-select" style="width:auto" ?disabled=${this.#busy} aria-label=${this.#t("v4_photo_turns", "Photos at this viewpoint")}
+            @change=${(e: Event) => { stop.look_around = Number((e.target as HTMLSelectElement).value); edit(); }}>
+            ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${count === n} ?disabled=${this.#count-count+n>12}>
+              ${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", {count:n})}</option>`)}
+          </select></div>
+        ${this.#naming ? html`<form class="row" @submit=${(e: Event) => { e.preventDefault(); void this.#saveCamera(pose); }}>
+          <input type="text" class="grow" maxlength="64" required pattern=".*\\S.*" ?disabled=${this.#busy}
+            aria-label=${this.#t("v4_camera_name", "Viewpoint name")} placeholder=${this.#t("v4_camera_name", "Viewpoint name")}
+            .value=${this.#savingName} @input=${(e: Event) => { this.#savingName = (e.target as HTMLInputElement).value; }}>
+          <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy}>${this.#t("v4_camera_save", "Save")}</button>
+        </form>` : html`<button class="ms-btn" ?disabled=${this.#busy} @click=${async () => {
+          this.#naming = true; this.requestUpdate(); await this.updateComplete;
+          this.renderRoot.querySelector<HTMLInputElement>(".adjust input[type=text]")?.focus();
+        }}>${this.#t("v4_camera_keep", "Save as viewpoint")}</button>`}` : nothing}
+      ${this.#saveError ? html`<p role="status">${this.#saveError}</p>` : nothing}
+      <div class="row">
+        ${this.#stops.length > 1 ? html`<button class="ms-btn" ?disabled=${this.#busy || !index}
+          @click=${() => this.#move(stop,index-1,edit)}>${this.#t("v4_camera_earlier", "Earlier")}</button>
+          <button class="ms-btn" ?disabled=${this.#busy || index === this.#stops.length-1}
+          @click=${() => this.#move(stop,index+1,edit)}>${this.#t("v4_camera_later", "Later")}</button>` : nothing}
+        <button class="ms-btn" ?disabled=${this.#busy}
+          @click=${() => { this.#stops.splice(index,1); this.#choose(null); edit(); }}>${this.#t("v4_camera_remove", "Remove")}</button>
+      </div>
+    </section>`;
   }
 
   #builder(s: Settings) {
@@ -471,26 +610,43 @@ export class PhotoActions extends LitElement {
     const mapped = floor !== nothing && this.#stops.every((stop, i, stops) =>
       "room" in stop && !stops.slice(0, i).some(previous => "room" in previous && previous.room === stop.room)
       && labeled.has(stop.room));
+    const showList = !mapped || this.#list;
     return html`<div class="stack tour">
       <div class="row"><h3 class="grow" tabindex="-1">${this.#t("v4_photo_tour", "Photo tour")}</h3>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_cancel", "Cancel")} ?disabled=${this.#busy} @click=${() => { this.#clear(); this.#open("home"); }}>${icon(iconClose)}</button></div>
       ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.")}</p>`
         : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
-        : html`<p class="ms-meta">${this.#t("v4_photo_route", "Choose stops in order. Matic docks after the tour.")}</p>
+        : html`<p class="ms-meta">${this.#selected ? this.#t("v4_camera_edit", "Adjust this stop, then tap Done.")
+          : mapped && this.#stops.length ? this.#t("v4_camera_tap", "Tap a numbered room to adjust its camera.")
+          : this.#t("v4_photo_route", "Choose stops in order. Matic docks after the tour.")}</p>
         ${floor}
-        <div class="route" ?hidden=${mapped}>${this.#stops.map((stop, index) => {
+        ${this.#selected && this.#stops.includes(this.#selected) ? this.#adjust(s, this.#selected, edit) : nothing}
+        <div class="route" ?hidden=${!showList}>${this.#stops.map((stop, index) => {
           const name = "room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name;
-          return html`<div class="row stop"><span class="grow">${index + 1}. <bdi>${name}</bdi></span>
+          return html`<div class="row stop" data-stop=${index}>
+            <button type="button" class="grow handle" ?disabled=${this.#busy}
+              @pointerdown=${(e: PointerEvent) => { this.#dragged = false; if (e.isPrimary) (e.currentTarget as Element).setPointerCapture(e.pointerId); }}
+              @pointerup=${(e: PointerEvent) => {
+                const hit = this.shadowRoot?.elementFromPoint(e.clientX,e.clientY)?.closest("[data-stop]");
+                const to = Number(hit?.getAttribute("data-stop"));
+                if (hit && to !== index) { this.#dragged = true; this.#move(stop, to, edit); }
+              }}
+              @click=${(e: MouseEvent) => { if (!e.detail || !this.#dragged) this.#choose(stop); }}>${index + 1}. <bdi>${name}</bdi></button>
             ${"viewpoint" in stop ? html`<select class="ms-select" aria-label=${this.#t("v4_photo_turns", "Photos at this viewpoint")}
               ?disabled=${this.#busy} @change=${(e: Event) => { stop.look_around = Number((e.target as HTMLSelectElement).value); edit(); }}>
               ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${stop.look_around === n}
                 ?disabled=${this.#count - stop.look_around + n > 12}>${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: n })}</option>`)}
             </select>` : nothing}
             <button class="ms-btn compact" aria-label=${this.#t("v4_photo_remove", "Remove stop {number}", { number: index + 1 })}
-              ?disabled=${this.#busy} @click=${() => { this.#stops.splice(index, 1); edit(); }}>${icon(iconClose)}</button></div>`;
+              ?disabled=${this.#busy} @click=${() => { this.#stops.splice(index, 1); this.#choose(null); edit(); }}>${icon(iconClose)}</button></div>`;
         })}</div>
-        <div class="row">${this.#count < 12 ? html`<div class="picker"><select class="ms-select" aria-label=${this.#t("v4_photo_add", "Add a stop")} ?disabled=${this.#busy}
+        <div class="row">
+          ${mapped ? html`<button class="ms-btn route-toggle" aria-expanded=${String(showList)}
+            @click=${() => { this.#list = !this.#list; this.requestUpdate(); }}>${icon(mdiFormatListNumbered)}${this.#t("v4_camera_list", "Stop list")}</button>` : nothing}
+          <p class="ms-meta grow" role="status">${this.#t("v4_photo_budget", "{count} of 12 photos", { count: this.#count })}</p>
+        </div>
+        ${showList && this.#count < 12 ? html`<div class="picker"><select class="ms-select" aria-label=${this.#t("v4_photo_add", "Add a stop")} ?disabled=${this.#busy}
           @change=${(e: Event) => {
             const select = e.target as HTMLSelectElement;
             const id = select.value.slice(2);
@@ -502,8 +658,8 @@ export class PhotoActions extends LitElement {
           <optgroup label=${this.#t("v4_photo_rooms", "Rooms")}>${rooms.map(id => html`<option value=${"r:" + id}>${s.rooms[id]}</option>`)}</optgroup>
           ${views.length ? html`<optgroup label=${this.#t("v4_photo_views", "Viewpoints")}>${views.map(v => html`<option value=${"v:" + v.id}>${v.name}</option>`)}</optgroup>` : nothing}
         </select></div>` : nothing}
-        <p class="ms-meta" role="status">${this.#t("v4_photo_budget", "{count} of 12 photos", { count: this.#count })}</p></div>
-        ${this.#stops.some(stop => "viewpoint" in stop && stop.look_around > 1) ? html`<p>${this.#t("v4_photo_turn_warn", "The robot turns between photos. Check that it can’t see into private rooms.")}</p>` : nothing}
+
+        ${this.#stops.some(stop => (stop.look_around ?? 1) > 1) ? html`<p>${this.#t("v4_photo_turn_warn", "The robot turns between photos. Check that it can’t see into private rooms.")}</p>` : nothing}
         <details><summary>${this.#t("v4_photo_ask", "Ask AI about each photo")}${icon(iconChevronDown)}</summary>
         <div class="stack">
         ${Object.keys(s.tasks).length ? html`<label>${this.#t("v4_photo_task", "AI task")}

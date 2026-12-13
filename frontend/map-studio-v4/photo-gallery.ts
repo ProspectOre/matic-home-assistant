@@ -1,4 +1,4 @@
-import type { SceneRoom } from "./backend-contracts";
+import type { SceneMetadata } from "./backend-contracts";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
 import { controls } from "./controls";
@@ -42,7 +42,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
   static override properties = {
     backend: { attribute: false },
     sessionKey: { attribute: false },
-    rooms: { attribute: false },
+    mapData: { attribute: false },
     entryId: { attribute: false },
     localize: { attribute: false },
     dates: { attribute: false },
@@ -66,7 +66,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
   };
 
   sessionKey: string | null = null;
-  rooms: readonly SceneRoom[] = [];
+  mapData: SceneMetadata | null = null;
 
   static override styles = [tokens, base, controls, dialogStyles, css`
 :host { display: block; min-inline-size: 0; }
@@ -557,7 +557,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const photos = this.#filteredPhotos();
     const rooms = this.#roomOptions();
     return html`<div class="stack">
-      <matic-photo-actions-v4 .rooms=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.rooms : []} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
+      <matic-photo-actions-v4 @viewpoints-changed=${this.#viewpointsChanged}
+        .mapData=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.mapData : null} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
         .localize=${this.localize} .refresh=${this.#refreshPhotos}></matic-photo-actions-v4>
       ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}
       ${this.#photos().length ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
