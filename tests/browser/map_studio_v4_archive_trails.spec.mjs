@@ -66,7 +66,7 @@ test("Activity previews archived trails by frame and shows a verified matching s
   await expect(preview.locator("path")).toHaveCount(2);
   await expect(preview.locator("circle:not(.trail-position)")).toHaveCount(1);
   await expect(preview.locator("circle.trail-position")).toHaveCount(1);
-  await expect(detail.getByText("Recorded on another map.")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Hide preview" })).toBeVisible();
   await gallery.locator("matic-map-canvas-v4").evaluate((canvas) => canvas.inspectTrailPoint(0));
   await expect(gallery.getByRole("heading", { name: "Trail point", exact: true })).toHaveCount(0);
 
@@ -76,7 +76,7 @@ test("Activity previews archived trails by frame and shows a verified matching s
   await scrubber.fill("2");
   await expect(scrubber).toHaveAttribute("aria-valuetext", /2026/);
 
-  await trailGroup.getByRole("button", { name: /Show trail from .* on saved map/ }).first().click();
+  await trailGroup.getByRole("button", { name: "Show trail on saved map" }).first().click();
   expect(await gallery.evaluate(() => window.__trailIntents.at(-1))).toMatchObject({
     type: "show-trail",
     trail: "other-frame-trail",
@@ -213,4 +213,43 @@ test("trail replay shows elapsed recording time only with ordered timestamps @mo
   await expect(review.getByText("1:01:01 / 1:01:01")).toBeVisible();
   await setTimes([0, 2, 1, 3, 4, 5, 6, 7, 8]);
   await expect(review.getByText("Point 9 of 9")).toBeVisible();
+});
+
+test("a saved map opens directly and an unmatched trail still has a preview @mobile", async ({page}) => {
+  const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const runs = state.resources.runs;
+    const history = state.resources.history;
+    const floor = history.value.floors[0];
+    const frame = "e".repeat(64);
+    const snapshot = { ...floor.snapshots[0], id: "saved", imported: false, mapSessionKey: frame };
+    const run = { ...runs.value.runs[0], trail: null, trails: [{ id: "older", mapSessionKey: frame, startedAt: runs.value.runs[0].startedAt }] };
+    window.requests = [];
+    el.addEventListener("matic-workspace-intent", event => {
+      if (event.detail.type === "show-trail") window.requests.push(event.detail);
+    }, true);
+    el.replaceWorkspaceState({ ...state, trail: null, resources: { ...state.resources,
+      runs: { ...runs, value: { ...runs.value, runs: [run] } },
+      history: { ...history, value: { ...history.value, floors: [{ ...floor, snapshots: [snapshot] }] } },
+    } });
+  });
+  await gallery.getByRole("button", {name:"Cleans",exact:true}).click();
+  await gallery.locator('[data-run="run-3"]').click();
+  const actions = gallery.getByRole("group",{name:"Trails from this clean"});
+  const saved = actions.getByRole("button",{name:"Show trail on saved map"});
+  await expect(saved).toBeInViewport({ratio:1});
+  await page.screenshot({path:test.info().outputPath("saved-trail.png"), scale:"css"});
+  await saved.tap();
+  expect(await page.evaluate(() => window.requests.at(-1))).toMatchObject({ trail:"older", snapshotId:"saved" });
+  await actions.getByRole("button",{name:"Preview",exact:true}).tap();
+  expect(await page.evaluate(() => window.requests.at(-1))).toEqual({ type:"show-trail", trail:"older" });
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources, history: { ...state.resources.history, value:null } },
+      trail: { id:"older", mapSessionKey:"e".repeat(64), segments:[[[0,0],[1,1]]] } });
+  });
+  await expect(saved).toHaveCount(0);
+  await expect(actions.getByRole("slider")).toBeVisible();
+  await expect(actions.getByText("The map for this trail is unavailable.")).toBeVisible();
 });

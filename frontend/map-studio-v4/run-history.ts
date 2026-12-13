@@ -68,6 +68,10 @@ class MaticRunHistoryV4 extends LitElement {
 .entry > .ms-row { min-block-size:4.25rem; --ms-local: var(--ms-surface-card); min-inline-size: 0; flex-wrap: wrap; overflow-wrap: anywhere; border-radius: 0; }
 .entry:first-child > .ms-row { border-start-start-radius: var(--ms-radius-md); border-start-end-radius: var(--ms-radius-md); }
 .entry:last-child > .ms-row { border-end-start-radius: var(--ms-radius-md); border-end-end-radius: var(--ms-radius-md); }
+.trail-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ms-space-1); }
+.trail-actions button { min-inline-size:0; white-space:normal; overflow-wrap:anywhere; }
+.trail-actions .ms-btn--secondary { flex:1 1 11rem; }
+.trail-actions .ms-meta { flex-basis:100%; }
 .entry > .stack { padding: var(--ms-space-3); }
 @media (forced-colors: active) { .filters > [aria-pressed="true"] { color: HighlightText; background: Highlight; } }
 .entry .ms-row__body { flex: 1 1 8rem; }
@@ -450,27 +454,27 @@ class MaticRunHistoryV4 extends LitElement {
           const when = this.#trailWhen(run, choice.startedAt, index);
           const label = matchesFrame
             ? shown ? this.#t("v4_run_hide_trail", "Hide trail") : this.#t("v4_run_show_trail", "Show trail on map")
-            : shown
-              ? this.#t("v4_run_hide_trail_frame", "Hide trail from {date}", { date: when })
-              : this.#t("v4_run_show_trail_frame", "Show trail from {date}", { date: when });
+            : shown ? this.#t("v4_run_hide_preview", "Hide preview")
+              : savedMap ? this.#t("v4_run_preview", "Preview") : this.#t("v4_run_preview_trail", "Preview trail");
+          const change = (trail: string | null, snapshotId?: string) => {
+            this.#pause();
+            this._trailPosition = null;
+            this.emit({ type: "show-trail", trail, ...(snapshotId ? { snapshotId } : {}) });
+          };
           return html`<div class="stack">
-            <button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(shown)}
-              @click=${() => {
-                this.#pause();
-                this._trailPosition = null;
-                this.emit({ type: "show-trail", trail: shown ? null : choice.id });
-              }}>${label}</button>
-            ${savedMap ? html`<button class="ms-btn ms-btn--secondary" type="button"
-              aria-label=${this.#t("v4_run_show_trail_saved_map_named", "Show trail from {date} on saved map", { date: when })}
-              @click=${() => {
-                this.#pause();
-                this._trailPosition = null;
-                this.emit({ type: "show-trail", trail: choice.id, snapshotId: savedMap.id });
-              }}>${this.#t("v4_run_show_trail_saved_map", "Show on saved map")}</button>` : nothing}
+            <div class="trail-actions" role="group" aria-label=${when}>
+              ${choices.length > 1 ? html`<span class="ms-meta">${when}</span>` : nothing}
+              ${savedMap ? html`<button class="ms-btn ms-btn--secondary" type="button"
+                @click=${() => change(choice.id, savedMap.id)}>
+                ${this.#t("v4_run_show_trail_saved_map", "Show trail on saved map")}
+              </button>` : nothing}
+              <button class=${savedMap ? "ms-btn" : "ms-btn ms-btn--secondary"} type="button" aria-pressed=${String(shown)}
+                @click=${() => change(shown ? null : choice.id)}>${label}</button>
+            </div>
             ${shown && !matchesFrame && selected
               ? this.#trailPreview(selected, this.#t("v4_run_trail_preview", "Path preview from {date}", { date: when }), this._trailPosition)
               : nothing}
-            ${shown && !matchesFrame ? html`<p class="ms-meta">${this.#t("v4_run_trail_other_map", "Recorded on another map.")}</p>` : nothing}
+            ${shown && !matchesFrame && !savedMap ? html`<p class="ms-meta">${this.#t("v4_run_trail_other_map", "The map for this trail is unavailable.")}</p>` : nothing}
             ${shown && selected?.id === choice.id ? this.#trailScrubber() : nothing}
           </div>`;
         })}
