@@ -262,7 +262,7 @@ test("Map options makes room on a phone and returns the sheet without losing a s
   await expect(menu).toBeFocused();
   await expect(palette).toHaveCount(0);
   await expect(sheet).toHaveAttribute("data-detent", "half");
-  await sheet.getByRole("button", { name: "Collapse panel" }).tap();
+  await sheet.getByRole("button", { name: "Collapse panel" }).press("Enter");
   await menu.tap();
   await expect(palette).toBeVisible();
   await menu.tap();

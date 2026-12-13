@@ -304,7 +304,7 @@ test("@mobile info and warning notices toast only while the sheet is at peek", a
   await expect(gallery.locator("[data-notice-slot]")).toBeVisible();
   await expect(toast).toBeHidden();
 
-  await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).click();
+  await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "peek");
   await setGalleryNotice(page, sampleNotice("warning", "Warning at peek"));
   await expect(toast).toBeVisible();
@@ -321,7 +321,7 @@ test("@mobile info and warning notices toast only while the sheet is at peek", a
   await expect(toast).toBeVisible();
   await expect(toast).toContainText("Info at peek");
 
-  await gallery.getByRole("button", { name: "Expand panel" }).click();
+  await gallery.getByRole("button", { name: "Expand panel" }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "half");
   await expect(toast).toBeHidden();
   await expect(gallery.locator("[data-notice-slot]")).toContainText("Info at peek");
@@ -625,7 +625,7 @@ const readRegion = (page, name) => page.evaluate((region) => window.__regionChan
 
 test("@mobile the polite region holds only the newest message and a cleared notice writes nothing", async ({ page }) => {
   const gallery = await loadGallery(page, { narrow: true });
-  await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).click();
+  await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
   await expect(gallery.locator('.root > [aria-live="polite"]')).toHaveText("Cleaning panel, collapsed");
   await watchRegions(page);
 

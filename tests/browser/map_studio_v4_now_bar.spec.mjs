@@ -45,12 +45,12 @@ for (const narrow of [false, true]) {
       const sheet = gallery.locator(".mobile-sheet");
       const collapse = gallery.getByRole("button", { name: "Collapse panel", exact: true });
       const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
-      while (await collapse.isEnabled()) await collapse.click();
+      while (await collapse.isEnabled()) await collapse.press("Enter");
       for (const detent of ["peek", "half", "full"]) {
         await expect(sheet).toHaveAttribute("data-detent", detent);
         await expect(stopButton(gallery)).toBeVisible();
         await expect(stopButton(gallery)).toHaveClass(/ms-btn--danger/);
-        if (detent !== "full") await expand.click();
+        if (detent !== "full") await expand.press("Enter");
       }
     } else {
       await expect(stopButton(gallery)).toBeVisible();

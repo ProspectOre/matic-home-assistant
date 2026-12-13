@@ -264,7 +264,7 @@ test.describe("help", () => {
     const panel = panelOf(gallery);
     await expect(panel).toHaveAttribute("data-detent", "full");
 
-    await panel.getByRole("button", { name: "Collapse panel", exact: true }).click();
+    await panel.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
     await expect(panel).toHaveAttribute("data-detent", "peek");
     const help = await openHelp(gallery);
     const dialog = helpDialog(gallery);
@@ -799,7 +799,7 @@ test.describe("Draw tools", () => {
     await expect(hint).toHaveText("Drag to paint · two fingers to move the map");
     await gallery.getByRole("button", { name: "Points", exact: true }).click();
     await expect(hint).toHaveText("Tap to add points · two fingers to move the map");
-    await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+    await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
     await expect(hint).toHaveCount(1);
     await gallery.getByRole("button", { name: "Move map", exact: true }).click();
     await expect(hint).toHaveCount(0);
@@ -874,7 +874,7 @@ test.describe("Draw bar and Custom areas", () => {
   for (const narrow of [false, true]) {
     test(`held Draw controls say why while a command runs${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "draw", narrow });
-      if (narrow) await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+      if (narrow) await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
       const toolbar = toolbarOf(narrow ? gallery.locator(".sheet-tools") : canvasOf(gallery));
       const panel = narrow ? gallery.locator(".mobile-sheet") : panelOf(gallery);
       const before = (await snapshot(page)).draw;
@@ -1527,7 +1527,7 @@ test.describe("Announcements", () => {
     const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
     await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "half");
     await speakGerman(gallery);
-    await gallery.getByRole("button", { name: "Expand panel" }).click();
+    await gallery.getByRole("button", { name: "Expand panel" }).press("Enter");
     await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "full");
     await expect.poll(() => announced(page)).toEqual(["Bedienfeld, volle Höhe"]);
     await patchState(gallery, { activity: "cleaning" });

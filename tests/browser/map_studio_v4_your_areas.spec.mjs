@@ -239,8 +239,8 @@ test.describe("home shortcuts", () => {
     // A paused plan says so and its chip shows.
     const paused = await loadGallery(page, { scenario: "home-plan-paused" });
     await expect(shortcutTile(paused, "Daily clean").locator(".ms-chip")).toHaveText("Paused");
-    await expect(shortcutTile(paused, "Daily clean").locator(".line[data-tone=warning]")).toHaveText("Can't run this plan until you turn it on.");
-    await expect(runButton(paused, "Daily clean")).toHaveAccessibleDescription("Can't run this plan until you turn it on.");
+    await expect(shortcutTile(paused, "Daily clean").locator(".line[data-tone=warning]")).toHaveCount(0);
+    await expect(runButton(paused, "Daily clean")).toHaveCount(0);
   });
 
   test("while a run goes on, every shortcut waits with the home reason and Stop holds the bar", async ({ page }) => {

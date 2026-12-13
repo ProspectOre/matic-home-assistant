@@ -360,7 +360,7 @@ for (const [name, viewport, mobile] of [
     await fits(clean);
     // The header shows once the sheet is up from peek.
     const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
-    for (let step = 0; step < 2 && !(await listHeader(gallery).isVisible()); step += 1) await expand.click();
+    for (let step = 0; step < 2 && !(await listHeader(gallery).isVisible()); step += 1) await expand.press("Enter");
     await listHeader(gallery).scrollIntoViewIfNeeded();
     await fits(listHeader(gallery));
     await fits(listHeader(gallery).getByRole("button", { name: "More actions", exact: true }));
@@ -371,7 +371,7 @@ for (const [name, viewport, mobile] of [
     expect(await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth)).toBe(true);
     // Back at peek, Done is in reach above the sheet.
     const collapse = panelOf(gallery).getByRole("button", { name: "Collapse panel", exact: true });
-    for (let step = 0; step < 2 && await collapse.isVisible() && await collapse.isEnabled(); step += 1) await collapse.click();
+    for (let step = 0; step < 2 && await collapse.isVisible() && await collapse.isEnabled(); step += 1) await collapse.press("Enter");
     await done(gallery).click();
     expect((await snapshot(page)).workflow).toBe("none");
   });

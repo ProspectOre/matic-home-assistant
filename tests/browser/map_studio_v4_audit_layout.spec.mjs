@@ -27,13 +27,9 @@ for (const [scenario, multipleFloors] of [["history-comparison", false], ["histo
   });
 }
 
-test("Home spaces the last clean text and gives a single shortcut the whole row", async ({ page }) => {
+test("Home gives a single shortcut the whole row", async ({ page }) => {
   const gallery = await loadGallery(page, { viewport: { width: 1440, height: 900 } });
-  const lastClean = gallery.getByRole("button", { name: /^Last clean,/ });
-  await expect(lastClean).toBeVisible();
-  const heading = await lastClean.locator("strong").boundingBox();
-  const summary = await lastClean.locator("small").boundingBox();
-  expect(summary.y).toBeGreaterThan(heading.y + heading.height);
+  await expect(gallery.locator(".home-history .last-clean")).toHaveCount(0);
   const shortcuts = gallery.getByRole("group", { name: "Shortcuts" });
   const shortcut = shortcuts.locator(".shortcut");
   await expect(shortcut).toHaveCount(1);

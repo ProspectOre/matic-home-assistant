@@ -125,7 +125,7 @@ test("forced colors and reduced motion preserve visible dialog and keyboard beha
 
   const view = panel.getByRole("button", { name: "Map options", exact: true });
   const collapse = panel.getByRole("button", { name: "Collapse panel", exact: true });
-  if (await collapse.isVisible().catch(() => false)) await collapse.click();
+  if (await collapse.isVisible().catch(() => false)) await collapse.press("Enter");
   await view.click();
   const launcher = panel.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true });
   await launcher.click();

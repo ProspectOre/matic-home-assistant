@@ -187,7 +187,7 @@ test("a tab back to a drawing puts the sheet at peek, off the map @mobile", asyn
   await customAreas(gallery);
   await gallery.getByRole("button", { name: "New area" }).click();
   await expect(sheet).toHaveAttribute("data-detent", "peek");
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "half");
   await tab(gallery, "Home").click();
   await expect(sheet).toHaveAttribute("data-detent", "half");
@@ -203,13 +203,13 @@ test("peek shows the Now bar and hides the tabs @mobile", async ({ page }) => {
   await expect(tabBar(gallery).getByRole("button")).toHaveCount(3);
   await expect(tab(gallery, "Home")).toHaveAttribute("aria-current", "page");
   await expect(tab(gallery, "Plans")).not.toHaveAttribute("aria-current", /.*/);
-  await gallery.getByRole("button", { name: "Collapse panel", exact: true }).click();
+  await gallery.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "peek");
   await expect(nowBar(gallery)).toBeVisible();
   await expect(tabBar(gallery)).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "full");
   await expect(tabBar(gallery)).toBeInViewport();
 });
@@ -217,7 +217,7 @@ test("peek shows the Now bar and hides the tabs @mobile", async ({ page }) => {
 test("a room picked on the map at full sets the sheet to half @mobile", async ({ page }) => {
   const gallery = await stage(page, "steps=rooms", { width: 390, height: 844 });
   const sheet = gallery.locator(".mobile-sheet");
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "full");
   const room = await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.value.rooms[0].roomId);
   // The gesture controller's room tap, as the canvas sends it.
@@ -236,7 +236,7 @@ for (const [name, viewport, mobile] of [
     const stop = nowBar(gallery).getByRole("button", { name: "Stop cleaning", exact: true });
     await expect(stop).toBeInViewport();
     const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
-    while (await sheet.getAttribute("data-detent") !== "full") await expand.click();
+    while (await sheet.getAttribute("data-detent") !== "full") await expand.press("Enter");
     await expect(stop).toBeInViewport();
     for (const space of ["Home", "Plans", "Activity"]) await expect(tab(gallery, space)).toBeInViewport();
     await tab(gallery, "Plans").click();

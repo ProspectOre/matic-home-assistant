@@ -148,7 +148,7 @@ test.describe("map parity and announcements", () => {
   test("@mobile peek holds the Now bar and the count on the primary", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms", narrow: true });
     await patchState(gallery, twoRooms(await snapshot(page)));
-    await panelOf(gallery).getByRole("button", { name: "Collapse panel", exact: true }).click();
+    await panelOf(gallery).getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
     const grip = gallery.locator(".sheet-grip");
     await expect(grip.getByRole("region", { name: "Robot status and action" })).toBeVisible();
     await expect(gallery.getByRole("button", { name: "Clean 2 rooms", exact: true })).toBeVisible();

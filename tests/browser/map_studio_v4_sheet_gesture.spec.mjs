@@ -184,7 +184,7 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
     await dispatchTouchDrag(page.locator(`${GALLERY_TAG} .panel-heading h2`), 100, 170);
     await expect(sheet).toHaveAttribute("data-detent", "peek");
 
-    await sheet.getByRole("button", { name: "Expand panel" }).click();
+    await sheet.getByRole("button", { name: "Expand panel" }).press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "half");
     await dispatchTouchDrag(page.locator(`${GALLERY_TAG} [data-notice-slot] .notice-text`), 100, 170);
     await expect(sheet).toHaveAttribute("data-detent", "peek");
@@ -306,7 +306,7 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
       window.releaseResizeObservers();
     });
     await expect(sheet).toHaveAttribute("data-detent", "peek");
-    await sheet.getByRole("button", { name: "Expand panel", exact: true }).click();
+    await sheet.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "full");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(sheet).toHaveAttribute("data-detent", "half");
@@ -361,7 +361,7 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
           composed: true,
         }));
       } else {
-        sheet.querySelector('button[aria-label="Collapse panel"]').click();
+        sheet.querySelector('.sheet-grip > button:last-child').click();
       }
       await gallery.updateComplete;
       await shell.updateComplete;
@@ -414,7 +414,7 @@ test("the draw sheet keeps its task and controls visible at tablet width @mobile
   expect(buttons.length).toBeGreaterThan(0);
   expect(buttons.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true);
 
-  await sheet.getByRole("button", { name: "Expand panel" }).tap();
+  await sheet.getByRole("button", { name: "Expand panel" }).press("Enter");
   await expect(title).toHaveCount(1);
   await expect(title).toBeVisible();
   await expect(tools).toBeVisible();

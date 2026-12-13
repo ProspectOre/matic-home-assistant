@@ -241,14 +241,12 @@ export const shellStyles = [tokens, base, controls, css`
       -webkit-user-select: none;
     }
     .narrow .sheet-grip:active { cursor: grabbing; }
-    /* The step buttons are compact in the grip but still touch targets:
-       full control height (44px) on a phone, not the 36px --sm size. */
-    .narrow .sheet-grip .ms-btn--sm { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); }
+    .sheet-grip .battery-ring + .now-copy { justify-content: space-between; }
     .narrow .sheet-handle {
       position: absolute;
       inset-block-start: var(--ms-space-1);
       inset-inline-start: 50%;
-      inline-size: 2.5rem;
+      inline-size: 3rem;
       block-size: 0.25rem;
       border-radius: var(--ms-radius-pill);
       background: var(--ms-line-strong);
@@ -301,7 +299,7 @@ export const shellStyles = [tokens, base, controls, css`
       .compact .sheet-grip > .now-bar { flex-basis: 100%; }
     }
     /* The Now bar's status and detail share one line when they fit, so peek keeps the map. */
-    .compact .now-copy { display: flex; flex-wrap: wrap; column-gap: var(--ms-space-2); align-items: baseline; }
+    .sheet-grip .battery-ring + .now-copy, .compact .now-copy { display: flex; flex-wrap: wrap; column-gap: var(--ms-space-2); align-items: baseline; }
     .compact .now-title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
     /* Draw at peek: the grip row and one 44 px tool row. */
     .compact .sheet-tools { padding-block: var(--ms-space-1) 0; }

@@ -5050,19 +5050,19 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(showMore).toHaveAttribute("aria-controls", "sheet-panel");
     await expect(showMore).toBeEnabled();
     await expect(showLess).toBeEnabled();
-    await showMore.click();
+    await showMore.press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "full");
     await expect(showMore).toBeDisabled();
     await expect(showLess).toBeEnabled();
     await expect(live).toContainText("Cleaning panel, full height");
-    await showLess.click();
+    await showLess.press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "half");
-    await showLess.click();
+    await showLess.press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     await expect(showLess).toBeDisabled();
     await expect(live).toContainText("Cleaning panel, collapsed");
     await expect(gallery.locator("#sheet-panel")).toBeHidden();
-    await showMore.click();
+    await showMore.press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "half");
     await expect(live).toContainText("Cleaning panel, half height");
     await expect(gallery.locator("#sheet-panel")).toBeVisible();
@@ -7722,10 +7722,10 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
     };
 
     // A third of half to full (about 35 px on an iPhone 15) is nowhere near full, but in 48 ms it is a flick.
-    await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+    await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
     const step = Math.round(((await settleSheet(gallery)) - half) / 3);
     const flick = (sign) => [0, 1, 2, 3].map((index) => [160, 20 + (sign * step * index) / 3]);
-    await sheet.getByRole("button", { name: "Collapse panel", exact: true }).click();
+    await sheet.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
     await settleSheet(gallery);
     await fastFlick(flick(-1));
     await expect(sheet).toHaveAttribute("data-detent", "full");
@@ -7998,7 +7998,7 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
       const sweep = async (label) => {
         // Open the sheet fully so the panel's own buttons are on screen too.
         for (let step = 0; step < 2; step += 1) {
-          if (await showMore.isEnabled()) await showMore.click();
+          if (await showMore.isEnabled()) await showMore.press("Enter");
         }
         const buttons = gallery.locator("button:visible");
         const count = await buttons.count();
@@ -8064,7 +8064,7 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
     const showMore = gallery.getByRole("button", { name: "Expand panel" });
     await expect(gallery.locator("matic-map-canvas-v4").getByRole("button", { name: "Collapse panel", exact: true })).toHaveCount(0);
     await expect(sheet).toHaveAttribute("data-detent", "half");
-    await showMore.click();
+    await showMore.press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "full");
     const scrim = gallery.locator("matic-map-canvas-v4").getByRole("button", { name: "Collapse panel", exact: true });
     await expect(scrim).toBeVisible();
@@ -8227,12 +8227,12 @@ for (const width of [320, 390, 820, 1280]) {
     await check();
     const more = gallery.getByRole("button", { name: "Expand panel" });
     if (await more.count()) {
-      await more.click();
+      await more.press("Enter");
       // The expanded panel leaves a map preview with no camera toolbar.
       await expect(camera).toBeHidden();
       await expect(view).toBeVisible();
       await expect(floor).toBeVisible();
-      await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).click();
+      await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
       await check();
     }
     await page.screenshot({ path: testInfo.outputPath(`synthetic-corners-${width}.png`) });
@@ -8367,8 +8367,8 @@ for (const width of [320, 390]) {
     const more = gallery.getByRole("button", { name: "Expand panel" });
     const less = gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true });
     for (const detent of ["full", "half", "peek"]) {
-      if (detent === "full") await more.click();
-      else await less.click();
+      if (detent === "full") await more.press("Enter");
+      else await less.press("Enter");
       await expect(sheet).toHaveAttribute("data-detent", detent);
       await settleSheet(gallery);
       const floor = gallery.getByRole("combobox", { name: "Choose floor", exact: true });
@@ -8385,8 +8385,8 @@ for (const width of [320, 390]) {
       await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toBeHidden();
       await expect(sheet).toHaveAttribute("data-detent", detent);
     }
-    await more.click();
-    await more.click();
+    await more.press("Enter");
+    await more.press("Enter");
     await settleSheet(gallery);
     const selection = (await snapshot(page)).selection.roomIds;
     const scrim = gallery.locator("matic-map-canvas-v4").getByRole("button", { name: "Collapse panel", exact: true });
@@ -10408,7 +10408,7 @@ test.describe("Map Studio accessibility baselines", () => {
       if (label === "RTL") await setup(page);
       await settleWorkspace(gallery);
       await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).direction)).toBe(label === "RTL" ? "rtl" : "ltr");
-      await gallery.getByRole("button", { name: "Expand panel" }).click();
+      await gallery.getByRole("button", { name: "Expand panel" }).press("Enter");
       const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
       await expect(kitchen).toBeVisible();
       // The row is a bare li with no role of its own: the listitem that holds the button.

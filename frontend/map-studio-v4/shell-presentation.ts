@@ -15,8 +15,8 @@ export interface StatusPresentation {
   readonly estimate?: string | undefined;
   /** True for the idle "Map limited" row, whose sheet body offers Try again. */
   readonly recheck?: boolean;
-  /** True for the last-run row, which links to Cleaning history. */
-  readonly history?: boolean;
+  /** Run ID for the last-run row, which links to Cleaning history. */
+  readonly history?: string;
 }
 
 // Success and error always toast. Info and warning toast only when the inline
@@ -186,7 +186,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     return {
       title: run.outcome === "unverified" ? t("v4_last_run_unverified", "Last run unverified") : t("v4_last_run_partial", "Last run did not finish"),
       detail: run.roomCount ? confirmedRooms(run) : "",
-      history: true,
+      history: run.runId,
     };
   }
   return {

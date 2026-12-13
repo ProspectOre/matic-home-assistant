@@ -814,7 +814,7 @@
     "v4_repeat_changed": "The last clean changed. Nothing started. Check the rooms before trying again.",
     "v4_repeat_daily_limit": "A room has a daily clean limit. Choose rooms to start a clean that respects it.",
     "v4_last_clean": "Last clean",
-    "v4_last_clean_accessible": "Last clean, {summary}",
+    "v4_last_clean_low_battery": "Low battery",
     "v4_repeat_rooms_more": "{name} + {count}",
     "v4_run_single_room_progress": "{completed} of 1 room",
     "v4_run_room_progress": "{completed} of {total} rooms",

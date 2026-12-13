@@ -40,7 +40,6 @@ import {
   icon,
   iconBack,
   iconChevronDown,
-  iconChevronUp,
   iconClose,
   iconDiagnostics,
   iconSettings,
@@ -1121,7 +1120,6 @@ export class MaticMapShellV4 extends LitElement {
       state,
       t: this.#t,
       dates: this.dates,
-      dispatch: this.#intent,
       dispatchAction: (id) => this.#dispatchAction(id),
       launch: (workflow, held) => this.#launch(workflow, held),
       openRobot: this.#openRobot,
@@ -1265,10 +1263,11 @@ export class MaticMapShellV4 extends LitElement {
     const narrow = this.#sheet.narrow ?? state.narrowHint;
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
-    const status = statusCopy(state, this.localize, this.dates);
+    const liveStatus = statusCopy(state, this.localize, this.dates);
+    const status = this.#homeExtras.value?.homeAlert(state, liveStatus, this.#t, this.localize) ?? liveStatus;
     const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
       onAction: (id: NowActionId) => this.#dispatchAction(id),
-      onOpen: status.history && state.lastRun ? () => this.#intent({ type: "open-run", runId: state.lastRun!.runId }) : null };
+      onOpen: status.history ? () => this.#intent({ type: "open-run", runId: status.history! }) : null };
     const now = nowBar(nowParts);
     // No access, no robot or the selected one gone: Home says so, and no space opens.
     const tabs = spacesClosed(state) ? nothing : spaceTabs(activeSpace(state), narrow, this.#t, this.#openSpace);
@@ -1412,13 +1411,12 @@ export class MaticMapShellV4 extends LitElement {
                   ${state.fullMap ? nothing : now}
                   ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
-                    class="ms-btn ms-btn--icon ms-btn--sm"
+                    class="skip-link ms-btn ms-btn--primary"
                     type="button"
-                    aria-label=${step < 0 ? this.#t("v4_show_less", "Collapse panel") : this.#t("v4_show_more", "Expand panel")}
                     aria-controls="sheet-panel"
                     ?disabled=${this.#helpReturnsFull || this.#sheet.detent === (step < 0 ? "peek" : "full")}
                     @click=${() => this.#sheet.step(step)}
-                  >${icon(step < 0 ? iconChevronDown : iconChevronUp)}</button>`)}
+                  >${step < 0 ? this.#t("v4_show_less", "Collapse panel") : this.#t("v4_show_more", "Expand panel")}</button>`)}
                 </div>
                 ${showDrawTools ? html`
                   <div class="sheet-tools">

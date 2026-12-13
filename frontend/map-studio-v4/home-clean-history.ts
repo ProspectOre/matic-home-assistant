@@ -1,11 +1,12 @@
 import { html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
+import type { Localize } from "./contracts";
 import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
-import { homeState } from "./shell-presentation";
+import { homeState, statusCopy, type StatusPresentation } from "./shell-presentation";
 import { canStartMotion } from "./state";
-import { lastCleanParts, lastFinishedRun, roomsSummary } from "./last-clean";
+import { lastCleanParts, lastCleanProblem, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { homeRetry } from "./home-retry";
 import { icon, iconChevronRight, iconHistory } from "./icons";
@@ -52,6 +53,22 @@ const trackRecentCleans = () => {
       window.removeEventListener("resize", update);
     };
   };
+};
+
+export const homeAlert = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], localize: Localize | undefined) => {
+  if (!status.history && status.batteryPercent === undefined) return;
+  const { runs, entry } = state.resources;
+  if (state.workflow !== "none" || state.fullMap || homeState(state) !== "ready" ||
+      runs.status !== "ready" || !runs.value || runs.value.entryId !== entry?.entryId) return;
+  const run = lastCleanProblem(runs.value.runs);
+  if (status.history) {
+    const latest = runs.value.runs[0];
+    if (!latest?.endedAt || latest.id !== status.history) return;
+    if (!run) return statusCopy({ ...state, lastRun: null }, localize);
+  }
+  if (!run) return;
+  const ending = run.ending === "low_battery" ? t("v4_last_clean_low_battery", "Low battery") : undefined;
+  return { title: t("v4_last_clean", "Last clean"), detail: lastCleanParts(run, t, undefined, ending).summary, history: run.id };
 };
 
 /** Render the optional Home actions after the map's first frame. */
@@ -106,8 +123,6 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
         </button>`)}
       </div>`);
   }
-  const last = lastFinishedRun(runs ?? []);
-  const parts = last && lastCleanParts(last, t, dates);
   const kind = homeState(state);
   const failed = liveMapFailed(state);
   const { pins, status } = state.homePins;
@@ -131,35 +146,28 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       #recent-cleans:not([data-above]) { border-start-end-radius: 0; }
       #recent-cleans > strong { display: block; padding: var(--ms-space-2); }
       #recent-cleans .ms-row { border-radius: 0; --ms-local: var(--ms-surface-card); min-block-size: 56px; padding: var(--ms-space-2); gap: var(--ms-space-3); }
-      #recent-cleans .ms-row + .ms-row { border-block-start: 1px solid var(--ms-line); }
       #recent-cleans small { display: block; color: var(--ms-text-quiet); }
       #recent-cleans bdi { overflow-wrap: anywhere; }
       .repeat-run { font-weight: var(--ms-w-medium); color: var(--ms-resolved-indicator, var(--ms-accent)); }
-      .last-clean small { text-wrap: balance; }
-      .last-clean .ms-row__body > .ms-meta { display: block; margin-block-start: var(--ms-space-1); }
+      /* The whole result opens Activity. The grabber above it still moves the sheet. */
+      .now-bar:not(.now-pill):has(> .ms-btn--icon) { position: relative; }
+      .now-bar:not(.now-pill) > .ms-btn--icon { position: static; }
+      .now-bar:not(.now-pill) > .ms-btn--icon::after { content: ""; position: absolute; inset: 0; }
       .home-history { margin-block-start: var(--ms-space-4); }
       .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
-      .home-history > .ms-row + .ms-row { border-block-start-color: var(--ms-line); border-start-start-radius: 0; border-start-end-radius: 0; }
       .home-history .ms-icon { color: var(--ms-text-quiet); }
     </style>
     ${failed || kind === "map-unavailable" || kind === "map-limited"
       ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
       : host.shortcuts(held)}
-    ${schedule || last ? html`<div class="home-history ms-surface">
-      ${schedule ? html`<button class="ms-row home-schedule" type="button" data-launcher="runs"
+    ${schedule ? html`<div class="home-history ms-surface">
+      <button class="ms-row home-schedule" type="button" data-launcher="runs"
         @click=${host.launch("runs", false)}>
         <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Matic app schedule")}</strong>
           <small>${formatDateTime(schedule.startsAt, dates)} · ${schedule.name}</small></span>
         ${icon(iconChevronRight, { directional: true })}
-      </button>` : nothing}
-      ${last && parts ? html`<button class="ms-row last-clean" type="button"
-        aria-label=${t("v4_last_clean_accessible", "Last clean, {summary}", { summary: parts.line })}
-        @click=${() => host.dispatch({ type: "open-run", runId: last.id })}>
-        <span class="ms-row__body"><strong>${t("v4_last_clean", "Last clean")}</strong><small>${parts.summary}</small>
-          ${parts.when ? html`<span class="ms-meta ms-num">${parts.when}</span>` : nothing}</span>
-        ${icon(iconChevronRight, { directional: true })}
-      </button>` : nothing}
+      </button>
     </div>` : nothing}
     ${runs === null && state.resources.runs.status !== "loading" ? html`<button class="ms-btn ms-btn--secondary" type="button"
       @click=${() => host.dispatchAction("load-runs")}>${t("v4_load_last_clean", "Load cleaning history")}</button>` : nothing}

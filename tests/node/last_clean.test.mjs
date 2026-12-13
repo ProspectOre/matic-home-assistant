@@ -7,14 +7,19 @@ const { outputFiles } = await build({
   stdin: { contents: 'export * from "./last-clean";', resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)), loader: "ts" },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { lastFinishedRun, roomsSummary, lastCleanParts, runOutcomeLabel, runStarterLabel } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
+const { lastCleanProblem, roomsSummary, lastCleanParts, runOutcomeLabel, runStarterLabel } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 const run = (id, overrides = {}) => ({ id, source: "robot", startedAt: "2026-12-01T08:00:00Z", endedAt: "2026-12-01T08:30:00Z", planName: null, outcome: "finished", ending: "finished", rooms: [], areas: [], trail: null, thumbnail: id, ...overrides });
 const t = (_key, fallback, values = {}) => fallback.replace(/\{(\w+)\}/gu, (_, name) => String(values[name]));
 
-test("the last clean can show an ended record without a repeatable thumbnail", () => {
-  const ended = run("ended", { thumbnail: null });
-  assert.equal(lastFinishedRun([run("running", { endedAt: null }), ended]), ended);
-  assert.equal(lastFinishedRun([]), null);
+test("Home shows only the latest unexpected stop or unknown result", () => {
+  const problem = run("low", { outcome: "not_finished", ending: "low_battery" });
+  assert.equal(lastCleanProblem([problem]), problem);
+  assert.equal(lastCleanProblem([run("unknown", { outcome: "unknown", ending: "unknown" })]).id, "unknown");
+  for (const newer of [run("done"), run("running", { endedAt: null }),
+    ...["stopped", "smart_stop", "replaced", "taken_over"].map(ending => ({ ...problem, ending }))]) {
+    assert.equal(lastCleanProblem([newer, problem]), null);
+  }
+  assert.equal(lastCleanProblem([]), null);
 });
 
 test("Repeat names the robot rooms, including the additional room count", () => {

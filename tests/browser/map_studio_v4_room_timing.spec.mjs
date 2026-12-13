@@ -61,7 +61,7 @@ for (const [viewport, fontSize] of [
 
     const sheet = shell.getByRole("complementary", { name: "Cleaning panel" });
     const collapse = sheet.getByRole("button", { name: "Collapse panel", exact: true });
-    if (await collapse.isVisible()) await collapse.click();
+    if (await collapse.isVisible()) await collapse.press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     await expect(status).toContainText("In Master Bedroom");
     await expect(status.locator(".now-detail")).toContainText("Estimated room progress: 35% (based on time)");
@@ -220,7 +220,7 @@ for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     const sheet = shell.getByRole("complementary", { name: "Cleaning panel" });
     const collapse = sheet.getByRole("button", { name: "Collapse panel", exact: true });
-    if (await collapse.isVisible()) await collapse.click();
+    if (await collapse.isVisible()) await collapse.press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     await expect(status).toContainText("Finishing Master Bedroom, then returning to the dock.");
     await expect(stop).toBeVisible();

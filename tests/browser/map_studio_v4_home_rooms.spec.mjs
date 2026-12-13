@@ -447,7 +447,7 @@ test.describe("home by state", () => {
         const heading = gallery.locator(".panel-heading");
         await expect(slot).toHaveJSProperty("previousElementSibling.className", await heading.evaluate((element) => element.className));
         if (narrow) {
-          await panelOf(gallery).getByRole("button", { name: "Collapse panel", exact: true }).click();
+          await panelOf(gallery).getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
           await expect(panelOf(gallery)).toHaveAttribute("data-detent", "peek");
           await page.evaluate(({ tag, detail }) => {
             const shell = document.querySelector(tag).shadowRoot.querySelector("matic-map-shell-v4");
@@ -517,12 +517,15 @@ test.describe("the plan card", () => {
     await expect(planRun(gallery)).toHaveAccessibleDescription(/^Can't run this plan until/);
   });
 
-  test("shows a paused plan's chip, no due work and why it can't run", async ({ page }) => {
+  test("a paused shortcut opens settings without a warning or Run button", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-paused" });
     await expect(planCard(gallery).locator(".ms-chip")).toHaveText("Paused");
-    await expect(planCard(gallery).locator(".line")).toHaveText(["Can't run this plan until you turn it on."]);
+    await expect(planCard(gallery).locator(".line")).toHaveCount(0);
     await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
-    await expect(planRun(gallery)).toHaveAccessibleDescription("Can't run this plan until you turn it on.");
+    await expect(planRun(gallery)).toHaveCount(0);
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleDescription("Paused");
+    await planCard(gallery).locator(".shortcut-open").click();
+    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit" });
   });
 
   test("a plan shortcut opens settings and returns by Cancel or Escape", async ({ page }) => {

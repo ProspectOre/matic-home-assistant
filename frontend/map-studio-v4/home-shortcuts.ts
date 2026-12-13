@@ -51,13 +51,13 @@ const areaShortcutAction = (state: WorkspaceState, area: SavedArea) => selectPri
 // the shortcut says what to do instead.
 const CHECK_AREA = { label: "", kind: "primary", enabled: false, id: "check-area", reason: "Can't clean this area until you check it.", reasonKey: "v4_reason_check_area" } as const;
 
-const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown, action: PrimaryAction | null, run: string, chip: unknown, position: number, total: number) => {
+const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown, action: PrimaryAction | null, run: string, paused: boolean, position: number, total: number) => {
   const { t, held } = host;
   const enabled = !held && action?.id === run && action.enabled;
-  const reasonAction = held || enabled ? null : action;
+  const reasonAction = paused || held || enabled ? null : action;
   const reasonId = `shortcut-reason-${position}`;
   const body = html`${host.editing ? nothing : html`<span class="ms-row__lead">${icon(pin.kind === "plan" ? iconPlan : iconArea)}</span>`}<span class="ms-row__body">
-    <strong class="card-title"><span class="card-name"><bdi>${name}</bdi></span>${chip}</strong>
+    <strong class="card-title"><span class="card-name"><bdi>${name}</bdi></span>${paused ? html`<span class="ms-chip" id=${reasonId}>${t("v4_paused", "Paused")}</span>` : nothing}</strong>
     ${lines}
     ${reasonAction?.reason ? html`<span class="card-lines"><span class="line" id=${reasonId} data-tone="warning">${icon(iconNoticeWarning)}${actionReason(t, reasonAction, false, host.emit)}</span></span>` : nothing}
   </span>`;
@@ -88,10 +88,10 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     </span>` : nothing}</div>`;
   }
   return html`<article class="ms-row ms-row--card shortcut">
-    <button class="ms-row shortcut-open" aria-label=${name} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${() => host.open(pin)}>${body}</button>
-    <button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
+    <button class="ms-row shortcut-open" aria-label=${name} aria-describedby=${paused ? reasonId : nothing} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${() => host.open(pin)}>${body}</button>
+    ${paused ? nothing : html`<button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
       aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}
-      aria-describedby=${held ? "home-reason" : reasonAction?.reason ? reasonId : nothing} @click=${() => { if (enabled) host.run(pin); }}>${t("v4_run", "Run")}</button>
+      aria-describedby=${held ? "home-reason" : reasonAction?.reason ? reasonId : nothing} @click=${() => { if (enabled) host.run(pin); }}>${t("v4_run", "Run")}</button>`}
   </article>`;
 };
 
@@ -100,14 +100,14 @@ const planShortcut = (host: ShortcutHost, pin: HomePin, plan: SavedPlan, positio
   const action = planShortcutAction(state, plan);
   return shortcut(host, pin, plan.name,
     html`<small><bdi dir="auto">${planRowLine2(t, state.locale, plan)}</bdi></small>`,
-    "label" in action ? action : null, "run-plan", plan.enabled ? nothing : html`<span class="ms-chip">${t("v4_paused", "Paused")}</span>`, position, total);
+    "label" in action ? action : null, "run-plan", !plan.enabled, position, total);
 };
 
 const areaShortcut = (host: ShortcutHost, pin: HomePin, area: SavedArea, position: number, total: number) => {
   const { t, state } = host;
   const action = areaShortcutAction(state, area);
   return shortcut(host, pin, area.name, html`<small>${settingLabel(t, area)}</small>`,
-    !("label" in action) ? null : action.id === "save-area" ? CHECK_AREA : action, "run-area", nothing, position, total);
+    !("label" in action) ? null : action.id === "save-area" ? CHECK_AREA : action, "run-area", false, position, total);
 };
 
 /** The ordered home shortcuts and their accessible edit/reorder controls. */
