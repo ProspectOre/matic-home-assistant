@@ -29,6 +29,7 @@ const mount = async (page, photoGallery = GALLERY) => {
     { detail: { type: "set-view", view: "top" }, bubbles: true, composed: true })));
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().view)).toBe("top");
   await openPhotos(panel);
+  await panel.getByRole("button", { name: "Saved viewpoints" }).click();
   await expect(panel.getByRole("heading", { level: 2, name: "Photos" })).toBeVisible();
   // Frame after the sheet opens, so the floor sits in the map that is left.
   await canvas.evaluate((element) => element.rendererController.setCamera({ ...element.rendererController.camera,
@@ -122,8 +123,7 @@ test("Save explains what is missing and what the robot refused, and keeps the pl
   await view.getByRole("button", { name: "Cancel" }).click();
   expect((await marks(panel)).draft).toBeNull();
   await expect(view.getByRole("button", { name: "Add viewpoint" })).toBeFocused();
-  // Without a viewpoint being placed, a tap opens the map's details card again.
-  await tap(page, panel, 0.5, 0.9);
+  await expect(panel.locator("matic-map-canvas-v4")).toBeHidden();
   expect((await marks(panel)).draft).toBeNull();
 });
 
@@ -192,11 +192,10 @@ test("a viewpoint left half placed is gone when Photos opens again", async ({ pa
   await editor(panel).getByRole("button", { name: "Add viewpoint" }).click();
   await tap(page, panel, 0.5, 0.9);
   expect((await marks(panel)).draft.spot).not.toBeNull();
-  // Escape steps up to Cleaning history, Photos' parent; the Home tab leaves it.
-  await page.keyboard.press("Escape");
-  await expect(panel.getByRole("heading", { level: 2, name: "Photos" })).toHaveCount(0);
   await spaceTab(panel, "Home").click();
+  await expect(panel.getByRole("heading", { level: 2, name: "Photos" })).toHaveCount(0);
   await openPhotos(panel);
+  await panel.getByRole("button", { name: "Saved viewpoints" }).click();
   await expect(editor(panel).getByRole("button", { name: "Add viewpoint" })).toBeVisible();
   expect((await marks(panel)).draft).toBeNull();
 });

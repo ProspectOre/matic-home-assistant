@@ -392,14 +392,14 @@ test("layerDepth counts the dismiss steps back to the space's root", () => {
 const WORKFLOW_SPACES = [
   ["none", "home"], ["rooms", "home"],
   ["plans", "plans"], ["plan", "plans"], ["areas", "plans"], ["draw", "plans"], ["areaReview", "plans"],
-  ["runs", "activity"], ["photos", "activity"], ["history", "activity"],
+  ["runs", "activity"], ["photos", "photos"], ["history", "activity"],
 ];
 
 test("spaceOf maps every workflow", () => {
   for (const [workflow, space] of WORKFLOW_SPACES) assert.equal(spaceOf(workflow, { robotReturn: "home" }), space, workflow);
   // Robot settings belong to the space they were opened from.
-  for (const space of ["home", "plans", "activity"]) assert.equal(spaceOf("robot", { robotReturn: space }), space);
-  assert.deepEqual(SPACE_ROOT, { home: "none", plans: "plans", activity: "runs" });
+  for (const space of ["home", "plans", "photos", "activity"]) assert.equal(spaceOf("robot", { robotReturn: space }), space);
+  assert.deepEqual(SPACE_ROOT, { home: "none", plans: "plans", photos: "photos", activity: "runs" });
 });
 
 test("parentOf gives one Back rule", () => {
@@ -414,7 +414,7 @@ test("parentOf gives one Back rule", () => {
     [at("draw", { areaDraft: { ...ready.areaDraft, id: "entryway" } }), "areaReview"],
     [at("draw", { selection: { ...ready.selection, areaId: "entryway" }, areaDraft: { ...ready.areaDraft, id: null } }), "areas"],
     [at("areaReview"), "areas"],
-    [at("photos"), "runs"],
+    [at("photos"), null], [at("photos", { photoFromActivity: true }), "runs"],
     [at("history"), "runs"],
     [at("robot", { robotReturn: "home" }), "none"],
     [at("robot", { robotReturn: "plans" }), "plans"],
@@ -422,7 +422,7 @@ test("parentOf gives one Back rule", () => {
     // Robot settings go back to the place they were opened from, not its root.
     [at("robot", { robotReturn: "home", places: { ...ready.places, home: "rooms" } }), "rooms"],
     [at("robot", { robotReturn: "plans", places: { ...ready.places, plans: "areas" } }), "areas"],
-    [at("robot", { robotReturn: "activity", places: { ...ready.places, activity: "photos" } }), "photos"],
+    [at("robot", { robotReturn: "photos" }), "photos"],
     [at("none"), null],
     [at("plans"), null],
     [at("runs"), null],
@@ -440,7 +440,7 @@ test("open-space keeps each space's place", () => {
   assert.equal(store.value.workflow, "runs");
   store.dispatch({ type: "open-space", space: "plans" });
   assert.deepEqual([store.value.workflow, store.value.selection.planId], ["plan", "daily"]);
-  assert.deepEqual(store.value.places, { home: "none", plans: "plan", activity: "runs" });
+  assert.deepEqual(store.value.places, { home: "none", plans: "plan", photos: "photos", activity: "runs" });
   // A new plan has no Run view to come back to, so its space opens at the picker.
   store.dispatch({ type: "select-plan", planId: null });
   store.dispatch({ type: "open-space", space: "home" });
@@ -491,6 +491,8 @@ test("robot settings return to the space they were opened from", () => {
   store.dispatch({ type: "open-robot-settings" });
   store.dispatch({ type: "open-space", space: "home" });
   store.dispatch({ type: "open-space", space: "activity" });
+  assert.equal(store.value.workflow, "runs");
+  store.dispatch({ type: "open-space", space: "photos" });
   assert.equal(store.value.workflow, "photos");
 });
 

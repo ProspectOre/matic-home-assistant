@@ -39,6 +39,7 @@ export class MaticViewpointEditorV4 extends LitElement {
     emit: { attribute: false },
     viewpoints: { attribute: false },
     marks: { attribute: false },
+    _expanded: { state: true },
     _name: { state: true },
     _error: { state: true },
     _busy: { state: true },
@@ -48,6 +49,10 @@ export class MaticViewpointEditorV4 extends LitElement {
   static override styles = [tokens, base, controls, css`
 :host { display: block; }
 section { display: grid; gap: var(--ms-space-2); }
+h3 button { display:flex; align-items:center; justify-content:space-between; min-block-size:var(--ms-control); inline-size:100%;
+  background:transparent; padding:0; border:none; border-block-start:1px solid var(--ms-line); font:inherit; color:inherit; cursor:pointer; }
+h3 button::after { content:"+"; font-size:1.25rem; }
+h3 button[aria-expanded=true]::after { content:"−"; }
 h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 p { margin: 0; font: var(--ms-t-meta); }
 ul { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; list-style: none; }
@@ -67,6 +72,7 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
   viewpoints: readonly GalleryViewpoint[] = [];
   /** The marks on the map Photos shows; null while that map is unknown. */
   marks: PhotoMarks | null = null;
+  _expanded = false;
   _name = "";
   _error: string | null = null;
   _busy = false;
@@ -218,13 +224,16 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
   protected override render() {
     const placing = !!this.marks?.draft;
     return html`<section>
-      <h3>${this.#t("v4_photos_viewpoints", "Saved viewpoints")}</h3>
+      <h3><button type="button" aria-expanded=${String(placing || this._expanded)} ?disabled=${placing || this._busy}
+        @click=${() => { this._expanded = !this._expanded; this._confirm = null; }}>${this.#t("v4_photos_viewpoints", "Saved viewpoints")}</button></h3>
+      ${placing || this._expanded ? html`
       ${this.viewpoints.length ? html`<ul>${this.viewpoints.map((viewpoint) => this.#row(viewpoint))}</ul>`
         : html`<p class="ms-meta">${this.#t("v4_viewpoint_none", "A viewpoint is a spot and direction a photo tour can stop at to take a photo.")}</p>`}
       ${this._error && !placing ? html`<p role="alert">${this._error}</p>` : nothing}
       ${placing ? this.#draft()
         : this.marks ? html`<div><button class="ms-btn ms-btn--secondary add" type="button" @click=${() => this.#start()}>${this.#t("v4_viewpoint_add", "Add viewpoint")}</button></div>`
         : html`<p class="ms-meta">${this.#t("v4_viewpoint_no_map", "Viewpoints can be added once the robot's current map is shown.")}</p>`}
+      ` : nothing}
     </section>`;
   }
 }

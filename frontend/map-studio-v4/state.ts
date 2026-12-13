@@ -485,7 +485,7 @@ const reduceIntent = (
       }
       return {
         ...state,
-        workflow: spaceTarget(state, intent),
+        workflow: spaceTarget(state, intent), photoFromActivity: intent.type === "open-space" ? false : Boolean(state.photoFromActivity),
         ...(intent.type === "open-run" ? { selection: { ...state.selection, runId: intent.runId } } : {}),
         notice: state.notice?.tone === "success" ? null : state.notice,
         // The place opens in the panel, which Full map hides. One transition
@@ -496,7 +496,7 @@ const reduceIntent = (
     case "open-workflow":
       return {
         ...state,
-        workflow: intent.workflow,
+        workflow: intent.workflow, photoFromActivity: intent.workflow === "photos" && state.workflow === "runs",
         ...(intent.workflow === "draw" && state.workflow === "none"
           ? {
             areaOrigin: "home" as const,

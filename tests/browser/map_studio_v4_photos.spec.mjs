@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
-import { openPhotos as openPhotosRow } from "./map_studio_v4_space_nav.mjs";
+import { openPhotos as openPhotosRow, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // Photos in Matic Map: albums newest first with pixelated previews, a
 // full-screen viewer that steps through every photo by button, arrow key or
@@ -54,6 +54,8 @@ test("Photos lists albums newest first and the viewer steps through every photo"
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery.locator("h3")).toHaveText([/^Photo tour, /, "Single photos", "Saved viewpoints"]);
+  await expect(gallery.getByRole("button", { name: "Delete Back door" })).toHaveCount(0);
+  await gallery.getByRole("button", { name: "Saved viewpoints" }).click();
   await expect(gallery.getByRole("listitem").filter({ hasText: "Back door" })).toHaveCount(1);
   // The viewpoints on this floor's map go to the map canvas.
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().photoMarks)).toEqual({
@@ -154,7 +156,7 @@ test("Photos explains an empty library and offers Try again after a failed read"
       url: "/api/elsewhere/p1", preview_url: `${route}/preview/p1`,
     }] }] };
   }, ROUTE);
-  await panel.getByRole("button", { name: "Back to Activity" }).click();
+  await spaceTab(panel, "Activity").click();
   await openPhotosRow(panel);
   await expect(gallery.getByRole("alert")).toHaveText("Couldn't load the photos.");
   expect(await photoReads(page)).toEqual([]);
@@ -511,7 +513,7 @@ test("a cooldown on reopening Photos holds Start while keeping manual capture av
   const controls = await photoActions(page);
   await page.evaluate(() => { window.__photoControls.wait = 180; });
   const panel = page.locator("[data-test-panel=true]");
-  await panel.getByRole("button", { name: "Back to Activity" }).click();
+  await spaceTab(panel, "Activity").click();
   await openPhotos(panel);
   await expect(controls.getByRole("button", { name: "Take photo" })).toBeEnabled();
   await controls.getByRole("button", { name: "Photo tour" }).click();

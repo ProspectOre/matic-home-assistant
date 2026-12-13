@@ -1,9 +1,9 @@
 import type { Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
 
-/** The panel's three places (docs/redesign/structure.md). */
-export type Space = "home" | "plans" | "activity";
+/** The panel's four places (docs/redesign/structure.md). */
+export type Space = "home" | "plans" | "photos" | "activity";
 
-export const SPACE_ROOT: Readonly<Record<Space, Workflow>> = { home: "none", plans: "plans", activity: "runs" };
+export const SPACE_ROOT: Readonly<Record<Space, Workflow>> = { home: "none", plans: "plans", photos: "photos", activity: "runs" };
 
 const SPACE: Readonly<Record<Exclude<Workflow, "robot">, Space>> = {
   none: "home",
@@ -14,7 +14,7 @@ const SPACE: Readonly<Record<Exclude<Workflow, "robot">, Space>> = {
   draw: "plans",
   areaReview: "plans",
   runs: "activity",
-  photos: "activity",
+  photos: "photos",
   history: "activity",
 };
 
@@ -35,7 +35,7 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
     case "areas": return "plans";
     case "draw": return state.areaDraft.id !== null ? "areaReview" : state.areaOrigin === "home" ? "none" : "areas";
     case "areaReview": return state.areaDraft.id === null && state.areaOrigin === "home" ? "none" : "areas";
-    case "photos":
+    case "photos": return state.photoFromActivity ? "runs" : null;
     case "history": return "runs";
     case "robot": return spacePlace(state, state.robotReturn);
     default: return null;

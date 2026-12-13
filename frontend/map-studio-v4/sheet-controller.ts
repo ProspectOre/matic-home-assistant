@@ -350,6 +350,8 @@ export class SheetController {
   }
 
   readonly bodyDown = (event: PointerEvent): void => {
+    const state = this.#callbacks.state();
+    if (state.workflow === "photos" && !state.photoMarks?.draft) return;
     if (event.pointerType === "mouse") return;
     if (this.#startsOnInteractiveSheetDescendant(event)) return;
     const scroller = this.#swipeScroller(event);

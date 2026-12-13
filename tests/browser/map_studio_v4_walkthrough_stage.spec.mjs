@@ -160,8 +160,16 @@ test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
 test("Photos walkthrough covers populated, empty and forbidden libraries", async ({ page }) => {
   await openFrame(page, "steps=photos");
   let gallery = page.locator("matic-photo-gallery-v4");
-  await expect(gallery.getByRole("heading", { name: "Photos" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Photos", exact: true })).toBeVisible();
   await expect(gallery.getByRole("group", { name: "Filter photos" })).toBeVisible();
+
+  await gallery.getByRole("button", { name: "Photo tour", exact: true }).click();
+  const floor = gallery.locator("svg.floor");
+  await expect(floor.getByRole("button", { name: "Bedroom" })).toHaveCount(0);
+  await floor.getByRole("button", { name: "Kitchen" }).click();
+  await floor.getByRole("button", { name: "Office" }).press("Enter");
+  await expect(gallery.locator(".stop bdi")).toHaveText(["Kitchen", "Office"]);
+  await expect(gallery.getByText("2 of 12 photos")).toBeVisible();
 
   await openFrame(page, "steps=photos,photos-empty&step=2");
   gallery = page.locator("matic-photo-gallery-v4");

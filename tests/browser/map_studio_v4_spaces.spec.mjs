@@ -162,6 +162,8 @@ test("Tab into the wide tab list lands on the selected tab", async ({ page }) =>
   const panel = await mountPanel(page);
   await tab(panel, "Plans").click();
   await page.keyboard.press("ArrowRight");
+  await expect(tab(panel, "Photos")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
   await expect(tab(panel, "Activity")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
@@ -200,7 +202,7 @@ test("peek shows the Now bar and hides the tabs @mobile", async ({ page }) => {
   const gallery = await stage(page, "steps=cleaning", { width: 390, height: 844 });
   const sheet = gallery.locator(".mobile-sheet");
   await expect(sheet).toHaveAttribute("data-detent", "half");
-  await expect(tabBar(gallery).getByRole("button")).toHaveCount(3);
+  await expect(tabBar(gallery).getByRole("button")).toHaveCount(4);
   await expect(tab(gallery, "Home")).toHaveAttribute("aria-current", "page");
   await expect(tab(gallery, "Plans")).not.toHaveAttribute("aria-current", /.*/);
   await gallery.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
@@ -238,7 +240,7 @@ for (const [name, viewport, mobile] of [
     const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
     while (await sheet.getAttribute("data-detent") !== "full") await expand.press("Enter");
     await expect(stop).toBeInViewport();
-    for (const space of ["Home", "Plans", "Activity"]) await expect(tab(gallery, space)).toBeInViewport();
+    for (const space of ["Home", "Plans", "Photos", "Activity"]) await expect(tab(gallery, space)).toBeInViewport();
     await tab(gallery, "Plans").click();
     await expect(stop).toBeInViewport();
     await expect(tab(gallery, "Plans")).toHaveAttribute("aria-current", "page");

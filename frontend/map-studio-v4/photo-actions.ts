@@ -1,6 +1,8 @@
-import { LitElement, html, css, nothing, type PropertyValues } from "lit";
+import type { SceneRoom } from "./backend-contracts";
+import { LitElement, html, svg, css, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
 import type { Localize } from "./contracts";
+import { icon, iconSettings } from "./icons";
 import { controls } from "./controls";
 import { formControls } from "./form-controls";
 import { translate } from "./localize";
@@ -38,9 +40,12 @@ function settings(value: unknown): Settings {
 
 export class PhotoActions extends LitElement {
   static override properties = {
+    rooms: { attribute: false },
     backend: { attribute: false }, entryId: { attribute: false }, gallery: { attribute: false },
     localize: { attribute: false }, refresh: { attribute: false },
   };
+  rooms: readonly SceneRoom[] = [];
+
   static override styles = [tokens, base, controls, formControls, css`
     :host { display:block; min-inline-size:0 }
     .stack, form, label { display:grid; gap:var(--ms-space-2); min-inline-size:0 }
@@ -53,6 +58,13 @@ export class PhotoActions extends LitElement {
       .footer { position:sticky; inset-block-end:0; background:var(--ms-surface-app); padding-block:var(--ms-space-1); z-index:1 }
       input, textarea, summary, select { scroll-margin-block-end:4rem }
     }
+    .floor { display:block; inline-size:100%; max-block-size:16rem; color:var(--ms-text) }
+    .floor polygon { fill:var(--ms-surface-card); stroke:var(--ms-line); stroke-width:2; vector-effect:non-scaling-stroke }
+    .floor [role=button] { cursor:pointer }
+    .floor [role=button]:is(:hover,:focus) polygon { stroke:var(--ms-accent); stroke-width:3 }
+    .floor .selected polygon { fill:color-mix(in srgb, var(--ms-accent) 22%, var(--ms-surface-card)); stroke:var(--ms-accent) }
+    .floor .excluded { opacity:.4 }
+    .floor text { fill:currentColor; pointer-events:none; font-weight:var(--ms-w-medium) }
     .stop { border-block-end:1px solid var(--ms-line) }
     .stop .ms-select { inline-size:auto; max-inline-size:46%; min-block-size:var(--ms-control) }
     .stop .grow { flex:1 1 4rem }
@@ -374,6 +386,45 @@ export class PhotoActions extends LitElement {
     </form>`;
   }
 
+  #floor(s: Settings, edit: () => void) {
+    const rooms = this.rooms.filter(r => r.identityVerified && r.boundary.length >= 3 && Object.hasOwn(s.rooms, r.id));
+    if (!rooms.length) return nothing;
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const room of rooms) for (const [x, y] of room.boundary) {
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, -y);
+      bottom = Math.max(bottom, -y);
+    }
+    const unit = Math.max((right - left) / 25, (bottom - top) / 17);
+    if (!Number.isFinite(unit) || unit <= 0) return nothing;
+    return html`<svg class="floor" viewBox=${[left-unit, top-unit, right-left+2*unit, bottom-top+2*unit].join(" ")}>
+      ${rooms.map(({id, boundary, center}) => {
+        const blocked = s.blocked.includes(id);
+        const enabled = !blocked && !this.#busy && this.#count < 12;
+        const add = () => {
+          if (blocked || this.#busy || this.#count >= 12) return;
+          this.#stops.push({room:id});
+          edit();
+        };
+        const numbers = this.#stops.flatMap((stop,i) => "room" in stop && stop.room === id ? [i+1] : []);
+        const name = s.rooms[id]!;
+        const label = numbers.length ? numbers.join(", ") : name;
+        const width = 2 * Math.min(center[0]-Math.min(...boundary.map(p=>p[0])), Math.max(...boundary.map(p=>p[0]))-center[0]);
+        return svg`<g role=${enabled ? "button" : nothing} tabindex=${enabled ? "0" : nothing}
+          aria-label=${enabled ? name : nothing} class=${blocked ? "excluded" : numbers.length ? "selected" : ""}
+          @click=${add} @keydown=${(e: KeyboardEvent) => {
+            if (enabled && !e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); add(); }
+          }}>
+          <title>${name}</title>
+          <polygon points=${boundary.map(([x,y]) => x + "," + -y).join(" ")}/>
+          ${width > unit*2 ? svg`<text x=${center[0]} y=${-center[1]} dominant-baseline="central"
+            text-anchor="middle" font-size=${unit}>${blocked ? "×" : label.length * unit * .65 < width ? label : "…"}</text>` : nothing}
+        </g>`;
+      })}
+    </svg>`;
+  }
+
   #builder(s: Settings) {
     const views = this.#views(s);
     const rooms = Object.keys(s.rooms).filter(id => !s.blocked.includes(id));
@@ -385,6 +436,7 @@ export class PhotoActions extends LitElement {
       ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.")}</p>`
         : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
         : html`<p class="ms-meta">${this.#t("v4_photo_route", "Matic visits each stop in order, then docks.")}</p>
+        ${this.#floor(s, edit)}
         ${this.#stops.map((stop, index) => {
           const name = "room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name;
           return html`<div class="row stop"><span class="grow">${index + 1}. <bdi>${name}</bdi></span>
@@ -445,7 +497,7 @@ export class PhotoActions extends LitElement {
         : html`<div class="row">
           <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
           <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#open("tour")}>${this.#t("v4_photo_tour", "Photo tour")}</button>
-          <button class="ms-btn" ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${this.#t("v4_photo_privacy", "Photo privacy")}</button>
+          <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(iconSettings)}</button>
         </div>${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
       ${!this.#busy && !s.running && (!s.button || !s.vacuum || !Object.keys(s.rooms).length) && this.#mode !== "privacy"
         ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}

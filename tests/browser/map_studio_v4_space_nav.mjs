@@ -13,12 +13,9 @@ export async function openCustomAreas(root) {
   await root.getByRole("button", { name: /^Custom areas/ }).click();
 }
 
-// Photos: the Activity root's Photos row.
+// Photos opens directly from the main navigation.
 export async function openPhotos(root) {
-  await spaceTab(root, "Activity").click();
-  const timeline = root.getByRole("region", { name: "Activity timeline" });
-  await timeline.getByRole("button", { name: "Photos", exact: true }).click();
-  await timeline.getByRole("button", { name: "Open Photos", exact: true }).click();
+  await spaceTab(root, "Photos").click();
 }
 
 // Map history: a saved-map item in the Activity timeline.

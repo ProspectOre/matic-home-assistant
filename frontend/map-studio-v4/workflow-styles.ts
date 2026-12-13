@@ -8,6 +8,24 @@ import { css } from "lit";
 export const shellWorkflowStyles = css`
 
     .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
+    /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
+    .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
+    .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
+    .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
+    @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
+    .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
+    .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
+
+    .gallery:not(.full-map) > .canvas { visibility: hidden; grid-area: 1 / 1; }
+    .gallery .sheet-handle, .gallery .sheet-grip > .skip-link { display: none; }
+    .gallery > .inspector, .narrow .gallery > .mobile-sheet[data-detent] {
+      grid-area: 1 / 1 / 2 / -1; position: relative; inset: auto; transform: none; border: 0;
+      block-size: 100%; max-block-size: 100%; border-radius: 0; box-shadow: none;
+    }
+    .gallery .workflow { inline-size: min(100%, 72rem); margin-inline: auto; }
+    .gallery.quiet .sheet-grip:not(:has(.now-actions, .action-bar)), .gallery.quiet .now-bar:not(:has(button)) { display:none; }
+    .gallery .sheet-grip { pointer-events: none; }
+    .gallery .sheet-grip button { pointer-events: auto; }
     .workspace.comparison { grid-template-columns: minmax(0, 1fr); }
     .workspace.comparison > .canvas { display: none; }
     .workspace.comparison > .inspector,

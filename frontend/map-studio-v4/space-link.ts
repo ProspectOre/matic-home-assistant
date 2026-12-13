@@ -8,11 +8,12 @@ import type { WorkspaceStore } from "./state";
 
 /**
  * A link into the panel (docs/redesign/structure.md): `#home`, `#plans`,
- * `#plans/{id}`, `#activity`, `#activity/{run id}` or `#room/{id}`. Repairs
+ * `#plans/{id}`, `#photos`, `#activity`, `#activity/{run id}` or `#room/{id}`. Repairs
  * and the device page open them. The review stage's `#w=…&h=…&step=N` is none.
  */
 export type SpaceLink =
   | { readonly kind: "home" }
+  | { readonly kind: "photos" }
   | { readonly kind: "plans"; readonly planId: string | null }
   | { readonly kind: "activity"; readonly runId: string | null }
   | { readonly kind: "room"; readonly roomId: string };
@@ -26,6 +27,7 @@ const LINK = /^#(?:(home)|(plans|activity)(?:\/(.+))?|room\/(.+))$/u;
 export const parseSpaceLink = (hash: string): SpaceLink | null => {
   const [, home, space, id, room] = LINK.exec(hash) ?? [];
   try {
+    if (hash === "#photos") return { kind: "photos" };
     if (home) return { kind: "home" };
     if (room) return { kind: "room", roomId: decodeURIComponent(room) };
     const decoded = id === undefined ? null : decodeURIComponent(id);

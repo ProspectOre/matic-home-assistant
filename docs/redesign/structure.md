@@ -3,12 +3,13 @@
 [Redesign](README.md) · [Cleaning](cleaning.md) · [Map](map.md) ·
 [Activity](activity.md)
 
-## Three spaces
+## Four spaces
 
 | Space | Answers | Holds |
 | --- | --- | --- |
 | **Home** | What is the robot doing, and what should it do now? | The live map, the Now bar, the Clean bar, shortcuts, the next scheduled run, an interrupted clean when relevant. While cleaning: the live queue. |
 | **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
+| **Photos** | What can I see? | Gallery, camera, photo tours, saved viewpoints and privacy. Select a room on the map or choose a stop from the list. |
 | **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
 
 Home Assistant owns sidebar navigation. When its sidebar is hidden, the
@@ -20,8 +21,8 @@ setup links. Its accessible name identifies the selected robot. In homes with
 more than one robot, the name also appears beside the gear.
 
 The ten current workflows map onto these: `none`, `rooms` and the live queue
-→ Home; `plans`, `plan`, `areas`, `draw`, `areaReview` → Plans; `runs`,
-`photos`, `history` and comparison → Activity; `support` and the archive's
+→ Home; `plans`, `plan`, `areas`, `draw`, `areaReview` → Plans; `photos` → Photos;
+`runs`, `history` and comparison → Activity; `support` and the archive's
 storage tools → robot settings.
 
 ## Layout

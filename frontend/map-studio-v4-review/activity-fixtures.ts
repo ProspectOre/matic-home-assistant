@@ -57,7 +57,23 @@ export const setActivityFixtureScenario = (scenario: string): void => {
   captured = false;
 };
 
-const image = new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="18"><rect width="24" height="18" fill="#c9dbe2"/><circle cx="12" cy="9" r="5" fill="#738b9a"/></svg>`], { type: "image/svg+xml" });
+// Fictional room illustrations for the walkthrough. No household images.
+const image = (path: string) => {
+  const kitchen = path.endsWith("tour-new");
+  const study = path.endsWith("tour-old");
+  const furnishings = kitchen
+    ? '<path fill="#668885" d="M0 64H160V95H0Z"/><path stroke="#334e4c" d="M30 65V95M60 65V95M90 65V95M120 65V95"/><path stroke="#fcf5e8" stroke-width="5" d="M0 63H160"/><path fill="#aa774d" d="M0 7H54V42H0ZM116 7H160V42H116Z"/><path fill="#405456" d="M34 45H48L46 61H36Z"/>'
+    : study
+      ? '<path fill="#8e6149" d="M0 5H45V94H0ZM54 57H149V64H54ZM57 64H62V94H57ZM141 64H146V94H141Z"/><path stroke="#dec4a1" stroke-width="3" d="M0 28H45M0 51H45M0 74H45"/><path fill="#33424a" d="M86 30H128V54H86Z"/><rect x="72" y="55" width="31" height="34" rx="8" fill="#657977"/>'
+      : '<rect x="10" y="52" width="118" height="42" rx="10" fill="#c58662"/><rect x="21" y="59" width="45" height="18" rx="4" fill="#e9cdb2"/><rect x="70" y="59" width="45" height="18" rx="4" fill="#e9cdb2"/><path fill="#7e4e33" d="M56 85H137V92H56ZM62 92H67V106H62ZM128 92H133V106H128Z"/>';
+  return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 160 120">
+    <rect width="160" height="120" fill="${study ? "#b6c4bd" : "#ede2ce"}"/>
+    <path fill="#c49e78" d="M0 88H160V120H0Z"/><path fill="#efe3ce" d="M30 97H130L150 117H10Z"/>
+    <path fill="#c5e1ec" stroke="white" stroke-width="3" d="M60 10H110V52H60ZM85 10V52M60 31H110"/>
+    ${furnishings}<path fill="#a55d3f" d="M136 77H155L152 99H139Z"/>
+    <path fill="#47674e" d="M145 78Q117 71 124 48Q143 51 145 78Q136 55 148 34Q160 58 145 78Q148 58 160 60Q160 77 145 78"/>
+  </svg>`], { type: "image/svg+xml" });
+};
 
 const scene = (revision: number, source: "live" | "history"): SceneModel => ({
   ...syntheticScene(), revision, source, etag: null,
@@ -75,7 +91,7 @@ export const activityFixtureBackend = {
       tasks: { "ai_task.example": "Example task" }, allowed: true, blocked: ["room-d"], seconds: 900,
       ...(init.body ? JSON.parse(String(init.body)) : {}) };
   },
-  photo: async () => image,
+  photo: async (path: string) => image(path),
   scene: async (_url: string, revision: number) => ({
     scene: scene(revision, "history"), floorCoherent: true, revision, notModified: false,
   }),

@@ -506,6 +506,7 @@ export interface ReportedState {
 /** What the user has open: the workflow, its drafts and selection, and the cameras. */
 export interface ViewState {
   readonly workflow: Workflow;
+  readonly photoFromActivity?: boolean;
   /** The last workflow open in each space; a space opens where it was left. */
   readonly places: Readonly<Record<Space, Workflow>>;
   /** The space robot settings were opened from, and return to. */

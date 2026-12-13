@@ -254,7 +254,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   readonly #views = (state = this.state): LazyChunk<SpaceModule> =>
-    ({ home: this.#home, plans: this.#plans, activity: this.#activity, robot: this.#robot })[chunkOf(state)];
+    ({ home: this.#home, plans: this.#plans, photos: this.#activity, activity: this.#activity, robot: this.#robot })[chunkOf(state)];
   // Shared space code (space-shell.ts): the open space's, or any loaded one's, so Home keeps a visited space's lines.
   readonly #shared = (state = this.state): SpaceModule | undefined => this.#views(state).value ?? [this.#home, this.#plans, this.#activity, this.#robot].find((chunk) => chunk.value)?.value;
 
@@ -1346,7 +1346,7 @@ export class MaticMapShellV4 extends LitElement {
             ` : nothing}
           </header>
 
-          <main class=${`workspace ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
+          <main class=${`workspace ${state.workflow === "photos" && !state.photoMarks?.draft ? state.activity === "docked" || state.activity === "idle" ? "gallery quiet" : "gallery" : ""} ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
             <div class="canvas">
               <${mapCanvasTag}
                 class="map-canvas"

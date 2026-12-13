@@ -1,3 +1,4 @@
+import type { SceneRoom } from "./backend-contracts";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
 import { controls } from "./controls";
@@ -40,6 +41,8 @@ const photoMarks = ({ map, viewpoints }: PhotoGallery, draft: ViewpointDraft | n
 export class MaticPhotoGalleryV4 extends LitElement {
   static override properties = {
     backend: { attribute: false },
+    sessionKey: { attribute: false },
+    rooms: { attribute: false },
     entryId: { attribute: false },
     localize: { attribute: false },
     dates: { attribute: false },
@@ -62,6 +65,9 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _linkMissing: { state: true },
   };
 
+  sessionKey: string | null = null;
+  rooms: readonly SceneRoom[] = [];
+
   static override styles = [tokens, base, controls, dialogStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
@@ -70,7 +76,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ms-space-2); }
 .filters label { display: grid; flex: 1 1 9rem; gap: var(--ms-space-1); }
 .filters select, .filters button { min-block-size: 2.75rem; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 13rem), 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
 .shot { position: relative; display: grid; align-content: start; inline-size: 100%; min-block-size: 2.75rem; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; color: inherit; text-align: start; cursor: pointer; }
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
 .shot img { display: block; inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
@@ -551,12 +557,12 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const photos = this.#filteredPhotos();
     const rooms = this.#roomOptions();
     return html`<div class="stack">
-      <matic-photo-actions-v4 .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
+      <matic-photo-actions-v4 .rooms=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.rooms : []} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
         .localize=${this.localize} .refresh=${this.#refreshPhotos}></matic-photo-actions-v4>
       ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}
       ${this.#photos().length ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
-        ${rooms.length ? html`<label>${this.#t("v4_photos_filter_room", "Room or viewpoint")}
-          <select class="ms-select" .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
+        ${rooms.length ? html`<label>
+          <select class="ms-select" aria-label=${this.#t("v4_photos_filter_room", "Room or viewpoint")} .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
             <option value="">${this.#t("v4_photos_all_rooms", "All rooms and viewpoints")}</option>
             ${rooms.map((room) => html`<option dir="auto" value=${room}>${room}</option>`)}
           </select>

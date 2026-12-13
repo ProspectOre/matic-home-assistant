@@ -18,7 +18,7 @@ const layerDepth = (state: WorkspaceState): number =>
   + (state.dialog ? 1 : 0);
 
 /** A hash shaped as a link into the panel (space-link.ts parses it). */
-export const LINK_HASH = /^#(?:home|plans|activity|room)\b/u;
+export const LINK_HASH = /^#(?:home|plans|photos|activity|room)\b/u;
 
 interface LayerMarker {
   readonly owner: string;
