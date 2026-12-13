@@ -81,7 +81,7 @@ test("Map details prioritizes status and offers selectable text if both copy met
   });
   await expect(gallery.getByText(/The robot is offline\. Map updates/)).toBeVisible();
   await expect(gallery.getByText("Your map is up to date.")).toHaveCount(0);
-  await expect(manual).toHaveValue(/Home Assistant: Connected\nRobot: Offline/);
+  await expect(manual).toHaveValue(/Home Assistant: Connected\nRobot: Offline\n\nLast known map/);
   await gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     element.replaceWorkspaceState({ ...state, host: { ...state.host, connected: false } });
@@ -113,4 +113,24 @@ test("Map history settings show the policy without individual map controls @mobi
   await expect(gallery.getByText(/Up to 12 maps/)).toBeInViewport();
   await expect(gallery.locator("article.record")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("map-settings.png"), scale: "css", animations: "disabled" });
+});
+
+test("Technical details distinguish unknown readings from zero failures @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "robot-map-details", narrow: true });
+  await settleWorkspace(gallery);
+  await gallery.getByRole("button", { name: /^Map details/ }).click();
+  const summary = gallery.getByText("Technical details", { exact: true });
+  await summary.click();
+  await expect(gallery.getByRole("heading", { name: "Live map", exact: true })).toBeVisible();
+  await expect(gallery.getByText("Photo layer", { exact: true })).toBeInViewport();
+  await expect(gallery.getByText("Blocked by", { exact: true })).toHaveCount(0);
+  await expect(gallery.getByText("Startup failures", { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("map-technical.png"), scale: "css", animations: "disabled" });
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources, entry: null } });
+  });
+  for (const key of ["Startup failures", "Stream failures", "Photo layer", "Structure layer"]) {
+    await expect(gallery.locator("dt").filter({ hasText: key }).locator("+ dd")).toHaveText("Unknown");
+  }
 });

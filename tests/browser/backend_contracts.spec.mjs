@@ -241,13 +241,17 @@ test("catalog ignores the retired live workspace flag; scene revision is optiona
     };
     // 0.5 servers and a 0.6 server before this field was retired still send it.
     const parse = value => parseCatalog({ entries: [value] })[0];
+    const startup = ({ bootstrapState, bootstrapPhotoSeen, bootstrapStructureSeen, bootstrapFailures }) =>
+      [bootstrapState, bootstrapPhotoSeen, bootstrapStructureSeen, bootstrapFailures];
+    const legacy = Object.fromEntries(Object.entries(entry).filter(([key]) => !key.startsWith("bootstrap_")));
     const sceneRevision = value => parse(value).sceneRevision;
-    return { sameRow: [true, false].map(flag =>
+    return { readings: [startup(parse(entry)), startup(parse(legacy))], sameRow: [true, false].map(flag =>
         JSON.stringify(parse({ ...entry, live_workspace_transport_enabled: flag })) === JSON.stringify(parse(entry))),
       sceneRevisions: [sceneRevision(entry), sceneRevision({ ...entry, scene_revision: 8 })] };
   });
 
-  expect(result).toEqual({ sameRow: [true, true], sceneRevisions: [null, 8] });
+  expect(result).toEqual({ sameRow: [true, true], sceneRevisions: [null, 8],
+    readings: [["not_started", false, false, 0], [null, null, null, null]] });
 });
 
 test("catalog accepts the optional queue route from current and older servers", async ({ page }) => {

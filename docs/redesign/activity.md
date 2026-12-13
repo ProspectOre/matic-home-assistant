@@ -82,7 +82,7 @@ Administrators can turn **Save map history** on or off. Turning it off pauses ca
 ## Map details
 
 The first line reports the live map’s status. **Copy summary** copies the
-diagnostic values shown under **Technical details**. If clipboard access fails,
+readings grouped under **Technical details**, including zero failure counts and the absence of a blocker. The screen hides these routine results. If clipboard access fails,
 the summary appears with its text selected for manual copying. The summary reports Home Assistant and robot connectivity separately. If Home Assistant disconnects, the robot’s connection is unknown.
 
 ## Empty and limited states

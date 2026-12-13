@@ -64,10 +64,10 @@ export interface MapEntry {
   readonly historyFloorCount: number;
   readonly health: MapHealth;
   readonly streamFailures: number;
-  readonly bootstrapState: MapBootstrapState;
-  readonly bootstrapPhotoSeen: boolean;
-  readonly bootstrapStructureSeen: boolean;
-  readonly bootstrapFailures: number;
+  readonly bootstrapState: MapBootstrapState | null;
+  readonly bootstrapPhotoSeen: boolean | null;
+  readonly bootstrapStructureSeen: boolean | null;
+  readonly bootstrapFailures: number | null;
 }
 
 /** One room or custom area left in the running clean. */
@@ -592,8 +592,8 @@ const blockReason = (value: unknown): MapBlockReason => {
   throw new ContractError("invalid-map-block-reason");
 };
 
-const bootstrapState = (value: unknown): MapBootstrapState => {
-  if (value === undefined) return "not_started";
+const bootstrapState = (value: unknown): MapBootstrapState | null => {
+  if (value === undefined) return null;
   if (
     value === "not_started"
     || value === "running"
@@ -679,13 +679,13 @@ export const parseCatalog = (value: unknown): readonly MapEntry[] => {
       streamFailures: boundedInteger(entry.stream_failures, 0, Number.MAX_SAFE_INTEGER, "invalid-stream-failures"),
       bootstrapState: bootstrapState(entry.bootstrap_state),
       bootstrapPhotoSeen: entry.bootstrap_photo_seen === undefined
-        ? false
+        ? null
         : booleanValue(entry.bootstrap_photo_seen, "invalid-bootstrap-photo"),
       bootstrapStructureSeen: entry.bootstrap_structure_seen === undefined
-        ? false
+        ? null
         : booleanValue(entry.bootstrap_structure_seen, "invalid-bootstrap-structure"),
       bootstrapFailures: entry.bootstrap_failures === undefined
-        ? 0
+        ? null
         : boundedInteger(entry.bootstrap_failures, 0, 2, "invalid-bootstrap-failures"),
     } satisfies MapEntry;
   });
