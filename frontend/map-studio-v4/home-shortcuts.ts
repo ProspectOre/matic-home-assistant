@@ -54,11 +54,17 @@ const CHECK_AREA = { label: "", kind: "primary", enabled: false, id: "check-area
 const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown, action: PrimaryAction | null, run: string, paused: boolean, position: number, total: number) => {
   const { t, held } = host;
   const enabled = !held && action?.id === run && action.enabled;
-  const reasonAction = paused || held || enabled ? null : action;
+  const status = host.state.resources.plans.status;
+  const check = pin.kind === "plan" && !held && !paused &&
+    (action?.reasonKey === "v4_reason_run_plan_preview" || action?.id === "plans-unavailable");
+  const checking = check && status === "loading";
+  const reasonAction = check || paused || held || enabled ? null : action;
   const reasonId = `shortcut-reason-${position}`;
   const body = html`${host.editing ? nothing : html`<span class="ms-row__lead">${icon(pin.kind === "plan" ? iconPlan : iconArea)}</span>`}<span class="ms-row__body">
     <strong class="card-title"><span class="card-name"><bdi>${name}</bdi></span>${paused ? html`<span class="ms-chip" id=${reasonId}>${t("v4_paused", "Paused")}</span>` : nothing}</strong>
-    ${lines}
+    ${check ? html`<small id=${reasonId} role="status">${checking
+      ? t("v4_checking_schedule", "Checking schedule…")
+      : t("v4_reason_run_plan_preview", "Couldn’t confirm the next run")}</small>` : lines}
     ${reasonAction?.reason ? html`<span class="card-lines"><span class="line" id=${reasonId} data-tone="warning">${icon(iconNoticeWarning)}${actionReason(t, reasonAction, false, host.emit)}</span></span>` : nothing}
   </span>`;
   if (host.editing) {
@@ -88,8 +94,10 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     </span>` : nothing}</div>`;
   }
   return html`<article class="ms-row ms-row--card shortcut">
-    <button class="ms-row shortcut-open" aria-label=${name} aria-describedby=${paused ? reasonId : nothing} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${() => host.open(pin)}>${body}</button>
-    ${paused ? nothing : html`<button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
+    <button class="ms-row shortcut-open" aria-label=${name} aria-describedby=${paused || check ? reasonId : nothing} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${() => host.open(pin)}>${body}</button>
+    ${paused || checking ? nothing : check ? html`<button class="ms-btn ms-btn--secondary" type="button"
+      aria-describedby=${reasonId} @click=${() => host.emit({ type: "reload-plans" })}>${t("v4_retry", "Try again")}</button>`
+      : html`<button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
       aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}
       aria-describedby=${held ? "home-reason" : reasonAction?.reason ? reasonId : nothing} @click=${() => { if (enabled) host.run(pin); }}>${t("v4_run", "Run")}</button>`}
   </article>`;
@@ -139,7 +147,7 @@ const homeShortcuts = (host: ShortcutHost) => {
         @click=${host.toggleEditing}>${editing ? t("v4_action_done", "Done") : t("v4_reorder", "Reorder")}</button>` : nothing}
     </div>
     <div class="quick-actions home-shortcuts" role="group" aria-labelledby="shortcuts-heading">${rows}${state.homePins.status === "error" ? html`<p class="pins-error">${t("v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button></p>` : nothing}
-      ${planError ? html`<p class="pins-error">${t("v4_shortcuts_plans_unavailable", "Saved plan shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "plans" })}>${t("v4_shortcuts_open_plans", "Open Plans")}</button></p>` : nothing}
+      ${planError && !visiblePins.some(pin => pin.kind === "plan" && plans.some(plan => plan.id === pin.id && plan.enabled)) ? html`<p class="pins-error">${t("v4_shortcuts_plans_unavailable", "Saved plan shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "plans" })}>${t("v4_shortcuts_open_plans", "Open Plans")}</button></p>` : nothing}
       ${areaError ? html`<p class="pins-error">${t("v4_shortcuts_areas_unavailable", "Saved area shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "areas" })}>${t("v4_shortcuts_open_areas", "Open Areas")}</button></p>` : nothing}
     </div>`;
 };

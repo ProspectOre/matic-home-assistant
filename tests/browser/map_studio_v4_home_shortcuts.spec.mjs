@@ -9,6 +9,10 @@ const dailyPlan = {
   rooms: [{ room_id: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard" }],
   room_order: ["room-a"], return_to_base: true, finish_current_room: false,
   finish_current_room_threshold: 50,
+  next_run_preview: {
+    preview_token: "e".repeat(64), blocker: null, mission_boundaries: [],
+    entries: [{ kind: "room", room_id: "room-a", name: "Kitchen", cleaning_mode: "vacuum", coverage_setting: "standard", cadence_reasons: [] }],
+  },
 };
 const PLAN_CATALOG = {
   rooms: [{ room_id: "room-a", name: "Kitchen" }],

@@ -1253,7 +1253,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(weekend.locator(".ms-chip")).toHaveCount(0);
     await expect(weekend.getByText("Next run unavailable", { exact: true })).toBeVisible();
     await expect(weekend.locator(".line")).toHaveCount(0);
-    await expect(weekend).toHaveAccessibleDescription(/checks its next run/);
+    await expect(weekend).toHaveAccessibleDescription(/Couldn’t confirm the next run/);
     await expect(gallery.getByRole("button", { name: "Run plan Weekend refresh" })).toHaveCount(0);
     const paused = gallery.getByRole("button", { name: /^Guest prep/ });
     await expect(paused.getByText("Paused", { exact: true })).toBeVisible();
@@ -9319,7 +9319,7 @@ test.describe("plan primary action", () => {
       reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused", jump: undefined,
     });
     expect(await primary(page, "plan-saved-intelligent", { preview: { previewToken: "not-a-token" } })).toMatchObject({
-      enabled: false, reason: "Can't run this plan until Home Assistant checks its next run.", reasonKey: "v4_reason_run_plan_preview",
+      enabled: false, reason: "Couldn’t confirm the next run", reasonKey: "v4_reason_run_plan_preview",
     });
   });
 

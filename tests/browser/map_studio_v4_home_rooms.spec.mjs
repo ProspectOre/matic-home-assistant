@@ -506,15 +506,14 @@ test.describe("the plan card", () => {
     await expect(gallery.getByText("Heavy duty vacuum due in Living room", { exact: true })).toBeVisible();
   });
 
-  // A shortcut that can't run gives Run plan's own reason.
-  test("shows a blocked plan's one line with the warning glyph", async ({ page }) => {
+  test("a plan without a verified next run offers a retry instead of Run", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-blocked" });
-    const line = planCard(gallery).locator(".line");
-    await expect(line).toHaveText([/^Can't run this plan until/]);
-    await expect(line).toHaveAttribute("data-tone", "warning");
-    await expect(line.locator("svg")).toHaveCount(1);
-    await expect(planRun(gallery)).toHaveAttribute("aria-disabled", "true");
-    await expect(planRun(gallery)).toHaveAccessibleDescription(/^Can't run this plan until/);
+    const card = planCard(gallery);
+    await expect(card.locator(".line")).toHaveCount(0);
+    await expect(planRun(gallery)).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription("Couldn’t confirm the next run");
+    await card.locator(".shortcut-open").click();
+    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit" });
   });
 
   test("a paused shortcut opens settings without a warning or Run button", async ({ page }) => {

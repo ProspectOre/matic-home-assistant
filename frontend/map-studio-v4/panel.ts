@@ -478,6 +478,10 @@ class MaticMapPanelV4 extends LitElement {
       void this.#effects?.showTrail(intent.trail, intent.snapshotId);
       return;
     }
+    if (intent.type === "reload-plans") {
+      void this.#effects?.loadPlans();
+      return;
+    }
     if (intent.type === "reload-home-pins") {
       void this.#effects?.loadHomePins();
       return;

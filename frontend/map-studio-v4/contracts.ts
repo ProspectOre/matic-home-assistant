@@ -657,6 +657,7 @@ export type WorkspaceIntent =
   | { readonly type: "dismiss-top-layer" }
   | { readonly type: "set-home-pin"; readonly pin: HomePin; readonly pinned: boolean }
   | { readonly type: "move-home-pin"; readonly pin: HomePin; readonly direction: -1 | 1 }
+  | { readonly type: "reload-plans" }
   | { readonly type: "reload-home-pins" }
   /** Draws a trail on the map, `live` for the run in progress; null hides it. */
   | { readonly type: "show-trail"; readonly trail: string | null; readonly snapshotId?: string }
@@ -916,6 +917,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "dismiss-top-layer": true,
   "set-home-pin": true,
   "move-home-pin": true,
+  "reload-plans": true,
   "reload-home-pins": true,
   "show-trail": true,
   "inspect-trail-point": true,
