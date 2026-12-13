@@ -53,7 +53,7 @@ test("Photos lists albums newest first and the viewer steps through every photo"
   const panel = await mountPanel(page, GALLERY);
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
-  await expect(gallery.locator("h3")).toHaveText([/^Photo tour, /, "Single photos", "Saved viewpoints"]);
+  await expect(gallery.locator("h3")).toHaveText([/Nov 19, 2026.*Photo tour/, /Nov 18, 2026.*Single photos/, "Saved viewpoints"]);
   await expect(gallery.getByRole("button", { name: "Delete Back door" })).toHaveCount(0);
   await gallery.getByRole("button", { name: "Saved viewpoints" }).click();
   await expect(gallery.getByRole("listitem").filter({ hasText: "Back door" })).toHaveCount(1);
@@ -62,7 +62,7 @@ test("Photos lists albums newest first and the viewer steps through every photo"
     mapSessionKey: "a".repeat(64), viewpoints: [{ id: "v1", name: "Back door", x: 1, y: 2, heading: 0.5 }], draft: null,
   });
   await expect(gallery.locator(".shot img")).toHaveCount(3);
-  await expect(gallery.locator(".caption")).toHaveText([/^Hall · /, /^Kitchen · /, /^From the Matic app · /]);
+  await expect(gallery.locator(".caption bdi")).toHaveText(["Hall", "Kitchen", "Matic app"]);
   expect((await photoReads(page)).sort()).toEqual([`${ROUTE}/preview/p1`, `${ROUTE}/preview/p2`, `${ROUTE}/preview/p3`]);
 
   const shots = gallery.locator(".shot");
@@ -102,7 +102,7 @@ test("the photo grid filters by room and star without losing captions", async ({
   const room = gallery.getByLabel("Room or viewpoint");
   await room.selectOption("Kitchen");
   await expect(shots).toHaveCount(1);
-  await expect(gallery.locator(".caption")).toHaveText(/^Kitchen · /);
+  await expect(gallery.locator(".caption bdi")).toHaveText("Kitchen");
   await gallery.getByRole("button", { name: "Starred only" }).click();
   await expect(shots).toHaveCount(1);
   await expect(shots.first()).toHaveAccessibleName(/^Kitchen · .*starred$/);
@@ -192,7 +192,7 @@ test("the grid shows sixty photos at a time and reads previews only for those sh
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery.locator(".shot img")).toHaveCount(60);
   await expect(gallery.locator(".shot")).toHaveCount(60);
-  await expect(gallery.locator("h3")).toHaveText([/^Photo tour, /, "Single photos", "Saved viewpoints"]);
+  await expect(gallery.locator("h3")).toHaveText([/Nov 19, 2026.*Photo tour/, /Nov 19, 2026.*Single photos/, "Saved viewpoints"]);
   expect((await photoReads(page)).length).toBe(60);
   await gallery.getByRole("button", { name: "Show older photos" }).click();
   await expect(gallery.locator(".shot img")).toHaveCount(65);
@@ -246,7 +246,7 @@ test("photos run newest first by time when single photos straddle a photo tour",
   ] });
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
-  await expect(gallery.locator("h3")).toHaveText(["Single photos", /^Photo tour, /, "Single photos", "Saved viewpoints"]);
+  await expect(gallery.locator("h3")).toHaveText([/Nov 10, 2026.*Single photos/, /Nov 5, 2026.*Photo tour/, /Nov 1, 2026.*Single photos/, "Saved viewpoints"]);
   for (const [index, name] of [/^Den · /, /^Hall · /, /^Porch · /].entries()) {
     await expect(gallery.locator(".shot").nth(index)).toHaveAccessibleName(name);
   }
@@ -824,4 +824,33 @@ test("suggestions only draft questions and retries require an explicit send", as
   await expect(viewer).toHaveCount(0);
   await expect(gallery.locator(".shot")).toHaveCount(3);
   expect(await page.evaluate(() => window.__questions)).toHaveLength(3);
+});
+
+test("a missing preview keeps its space and opens the full photo on request", async ({page}) => {
+  const panel = await mountPanel(page, GALLERY);
+  await page.evaluate(path => { window.__photoFailures = [path]; }, `${ROUTE}/preview/p3`);
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  const fallback = gallery.getByText("Open photo", {exact:true});
+  await expect(fallback).toBeVisible();
+  const sizes = await gallery.locator(".preview").evaluateAll(items => items.map(item => item.clientHeight));
+  expect(sizes[0]).toBeGreaterThan(0);
+  expect(sizes[0]).toBe(sizes[1]);
+  expect(await photoReads(page)).not.toContain(`${ROUTE}/p3`);
+  await fallback.click();
+  await expect(gallery.getByRole("dialog").getByRole("img")).toHaveAccessibleName(/^Hall · /);
+});
+
+test("one tour across local midnight groups each photo under its own day", async ({page}) => {
+  const panel = await mountPanel(page, {map:null, viewpoints:[], albums:[{album:"tour-3", photos:[
+    shot("a", "2026-11-19T08:01:00Z"), shot("b", "2026-11-19T07:59:00Z"),
+  ]}]});
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.evaluate(el => { el.dates = { language:"en-US", timeZone:"America/Los_Angeles" }; });
+  await expect(gallery.locator(".album-heading")).toHaveText([/Nov 19, 2026.*Photo tour/, /Nov 18, 2026.*Photo tour/]);
+  await expect(gallery.locator(".caption time")).toHaveText(["12:01 AM","11:59 PM"]);
+  await gallery.evaluate(el => { el.dates = { language:"en-US", timeZone:"UTC" }; });
+  await expect(gallery.locator(".album-heading")).toHaveCount(1);
+  await expect(gallery.locator(".caption time")).toHaveText(["8:01 AM","7:59 AM"]);
 });

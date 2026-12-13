@@ -84,13 +84,26 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .empty-library p { margin:0; max-inline-size:32ch; }
 .empty-library button { min-block-size:2.75rem; }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ms-space-2); }
-.filters label { display: grid; flex: 1 1 9rem; gap: var(--ms-space-1); }
-.filters select, .filters button { min-block-size: 2.75rem; }
+.filters label { min-inline-size:0; display: grid; flex: 1 1 9rem; gap: var(--ms-space-1); }
+.filters select, .filters button { min-block-size: 2.75rem; border-radius:.875rem; }
+.filters button { gap:.375rem; }
+.filters .ms-icon { inline-size:1.125rem; block-size:1.125rem; }
+.album-heading { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:.25rem; }
+.album-heading span { font:var(--ms-t-meta); color:var(--ms-text-quiet); }
+.grid li { min-inline-size:0; display:grid; }
+.preview { display:grid; place-items:center; aspect-ratio:4/3; inline-size:100%; background:var(--ms-surface-sunken); color:var(--ms-text-quiet); font:var(--ms-t-meta); }
+.preview span { display:grid; justify-items:center; gap:.375rem; }
+.shot .preview img { block-size:100%; }
+
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 13rem), 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
-.shot { position: relative; display: grid; align-content: start; inline-size: 100%; min-block-size: 2.75rem; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; color: inherit; text-align: start; cursor: pointer; }
+.shot { position: relative; display: grid; align-content: start; inline-size: 100%; min-block-size: 2.75rem; padding: 0; border:0; border-radius:.875rem; background:var(--ms-surface-card); overflow: hidden; color: inherit; text-align: start; cursor: pointer; }
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
 .shot img { display: block; inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.caption { display: block; padding: var(--ms-space-1); font: var(--ms-t-meta); overflow-wrap: anywhere; }
+.caption { display:flex; flex-wrap:wrap; gap:.125rem .375rem; align-items:baseline; justify-content:space-between; padding:.625rem; font:var(--ms-t-meta); overflow-wrap:anywhere; }
+.caption bdi { font-weight:var(--ms-w-medium); }
+.caption time { color:var(--ms-text-quiet); }
+.shot .favorite { position:absolute; inset-block-start:.5rem; inset-inline-end:.5rem; display:grid; place-items:center; inline-size:1.625rem; block-size:1.625rem; border-radius:50%; background:#101214cf; color:#ffcf51; }
+.favorite .ms-icon { inline-size:1rem; block-size:1rem; }
 /* The backdrop fills the screen, and the dialog scrolls within the safe area. */
 .viewer { inset: var(--ms-safe-top) var(--ms-safe-right) var(--ms-safe-bottom) var(--ms-safe-left); inline-size: auto; max-inline-size: none; block-size: auto; max-block-size: none; margin: 0; padding: var(--ms-space-3); border: 0; border-radius: 0; box-shadow: none; background: transparent; color: #fff; overflow: auto; touch-action: pan-y; transition-property: opacity; }
 .viewer[open] { display: grid; grid-template-rows: auto minmax(var(--ms-control), 1fr) auto auto; gap: var(--ms-space-2); }
@@ -136,7 +149,6 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   .viewer .pair figure { gap:.125rem; }
 }
 .viewer .tools [role="alert"] { flex-basis: 100%; text-align: center; }
-.shot .ms-chip { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); }
 @starting-style { .viewer { translate: 0; } }
 .viewer::backdrop { background: #090a0b; }
 .viewer header, .viewer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
@@ -161,7 +173,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   _load: Load = "loading";
   _gallery: PhotoGallery | null = null;
   /** Object URLs of fetched previews, by photo ID. */
-  _previews: Readonly<Record<string, string>> = {};
+  _previews: Readonly<Record<string, string | null>> = {};
   /** The photo open in the viewer. */
   _open: GalleryPhoto | null = null;
   _full: string | null = null;
@@ -196,6 +208,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   #compareRead: AbortController | null = null;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("dates")) this.#labels = new WeakMap();
     if (!this.hasUpdated || changed.has("entryId") || changed.has("backend")) {
       this._roomFilter = null;
       this._starredOnly = false;
@@ -236,7 +249,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this._tasks = {};
     this.#controller?.abort();
     this.#controller = null;
-    for (const url of Object.values(this._previews)) URL.revokeObjectURL(url);
+    for (const url of Object.values(this._previews)) if (url) URL.revokeObjectURL(url);
     this._previews = {};
     this.#dropFull();
     this.#dropCompare();
@@ -265,7 +278,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._gallery = gallery;
       this._load = "ready";
       this.emit({ type: "show-photo-marks", marks: photoMarks(gallery) });
-      const previews = this.#readPreviews(this.#photos().slice(0, PAGE));
+      const previews = this.#readPreviews(this.#filteredPhotos().slice(0, this._shown));
       void this.#openLinked(true);
       await previews;
     } catch {
@@ -296,22 +309,24 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._gallery = gallery;
       this.emit({ type: "show-photo-marks", marks: photoMarks(gallery, this.marks?.draft ?? null) });
       if (manual && added) { this._roomFilter = null; this._starredOnly = false; }
-      void this.#readPreviews(this.#photos().slice(0, PAGE));
+      void this.#readPreviews(this.#filteredPhotos().slice(0, this._shown));
       return added;
     }
     return false;
   };
 
-  /** Reads the previews of one page of photos, a few at a time; a failed one leaves its tile blank. */
+  /** Reads the previews of one page of photos, a few at a time; failed previews can still open the original. */
   async #readPreviews(photos: readonly GalleryPhoto[]): Promise<void> {
     const { backend } = this;
     const signal = this.#controller?.signal;
     if (!backend || !signal) return;
-    const queue = photos.filter((photo) => !(photo.id in this._previews));
+    const queue = photos.filter((photo) => !Object.hasOwn(this._previews, photo.id) || this._previews[photo.id] === null);
     const reader = async (): Promise<void> => {
       for (let photo = queue.shift(); photo && !signal.aborted; photo = queue.shift()) {
         const blob = await readPhotoPreview(backend, photo.previewUrl, signal).catch(() => null);
-        if (blob && !signal.aborted && !(photo.id in this._previews)) this._previews = { ...this._previews, [photo.id]: URL.createObjectURL(blob) };
+        if (!signal.aborted && (!Object.hasOwn(this._previews, photo.id) || !this._previews[photo.id])) {
+          this._previews = { ...this._previews, [photo.id]: blob ? URL.createObjectURL(blob) : null };
+        }
       }
     };
     await Promise.all(Array.from({ length: PREVIEW_READS }, reader));
@@ -359,14 +374,15 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   /** The newest `_shown` photos, in runs of consecutive photos from one album. */
-  #sections(): readonly { album: PhotoAlbum; photos: GalleryPhoto[] }[] {
+  #sections(photos: readonly GalleryPhoto[]) {
     const albumOf = new Map(this._gallery?.albums.flatMap((album) => album.photos.map((photo) => [photo.id, album] as const)));
-    const sections: { album: PhotoAlbum; photos: GalleryPhoto[] }[] = [];
-    for (const photo of this.#filteredPhotos().slice(0, this._shown)) {
+    const sections: { album: PhotoAlbum; day: string; photos: GalleryPhoto[] }[] = [];
+    for (const photo of photos.slice(0, this._shown)) {
       const album = albumOf.get(photo.id)!;
       const last = sections.at(-1);
-      if (last?.album === album) last.photos.push(photo);
-      else sections.push({ album, photos: [photo] });
+      const { day } = this.#when(photo);
+      if (last?.album === album && last.day === day) last.photos.push(photo);
+      else sections.push({ album, day, photos: [photo] });
     }
     return sections;
   }
@@ -509,32 +525,48 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     event.stopPropagation();
   }
 
-  #albumTitle(album: PhotoAlbum): string {
-    if (album.id === MANUAL_ALBUM) return this.#t("v4_photos_single", "Single photos");
-    const first = album.photos.at(-1);
-    return first
-      ? this.#t("v4_photos_tour_at", "Photo tour, {time}", { time: formatDateTime(first.capturedAt, this.dates) })
-      : this.#t("v4_photos_tour", "Photo tour");
+  #labels = new WeakMap<GalleryPhoto, { day:string; time:string; full:string }>();
+
+  #when(photo: GalleryPhoto) {
+    let labels = this.#labels.get(photo);
+    if (!labels) {
+      labels = {
+        day:formatDateTime(photo.capturedAt, this.dates, { dateStyle:"medium" }),
+        time:formatDateTime(photo.capturedAt, this.dates, { timeStyle:"short" }),
+        full:formatDateTime(photo.capturedAt, this.dates),
+      };
+      this.#labels.set(photo, labels);
+    }
+    return labels;
   }
 
-  #caption(photo: GalleryPhoto, compact = false): string {
-    const when = compact ? formatDateTime(photo.capturedAt, this.dates, { hour: "numeric", minute: "2-digit" })
-      : formatDateTime(photo.capturedAt, this.dates);
-    const where = photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_from_app", "From the Matic app") : null);
+  #location(photo: GalleryPhoto) {
+    return photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_from_app", "From the Matic app") : null);
+  }
+
+  #caption(photo: GalleryPhoto): string {
+    const when = this.#when(photo).full;
+    const where = this.#location(photo);
     return where ? `${where} · ${when}` : when;
   }
 
-  #album(album: PhotoAlbum, photos: readonly GalleryPhoto[]) {
+  #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[]) {
     return html`<section>
-      <h3>${this.#albumTitle(album)}</h3>
-      <ul class="grid">${photos.map((photo) => html`<li>
+      <h3 class="album-heading">${day} <span>${album.id === MANUAL_ALBUM
+        ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_photos_tour", "Photo tour")}</span></h3>
+      <ul class="grid">${photos.map((photo) => {
+        const preview = Object.hasOwn(this._previews, photo.id) ? this._previews[photo.id] : undefined;
+        const location = photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_app_short", "Matic app") : null);
+        return html`<li>
         <button class="shot" type="button" aria-label=${photo.starred
           ? this.#t("v4_photos_starred_caption", "{caption}, starred", { caption: this.#caption(photo) }) : this.#caption(photo)}
           @click=${(event: Event) => void this.#show(photo, event.currentTarget as HTMLElement)}>
-          ${this._previews[photo.id] ? html`<img src=${this._previews[photo.id]} alt="">` : nothing}
-          <span class="caption">${this.#caption(photo, album.id !== MANUAL_ALBUM)}</span>
-          ${photo.starred ? html`<span class="ms-chip" aria-hidden="true">★</span>` : nothing}
-        </button></li>`)}</ul>
+          <span class="preview">${preview ? html`<img src=${preview} alt="">`
+            : preview === null ? html`<span>${icon(mdiImageOutline)}${this.#t("v4_photos_open", "Open photo")}</span>` : nothing}</span>
+          <span class="caption">${location ? html`<bdi>${location}</bdi>` : nothing}
+            <time datetime=${photo.capturedAt}>${this.#when(photo).time}</time></span>
+          ${photo.starred ? html`<span class="favorite" aria-hidden="true">${icon(mdiStar)}</span>` : nothing}
+        </button></li>`; })}</ul>
     </section>`;
   }
 
@@ -729,14 +761,14 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       ${hasPhotos ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
         ${rooms.length ? html`<label>
           <select class="ms-select" aria-label=${this.#t("v4_photos_filter_room", "Room or viewpoint")} .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
-            <option value="">${this.#t("v4_photos_all_rooms", "All rooms and viewpoints")}</option>
+            <option value="">${this.#t("v4_photos_all_rooms", "All locations")}</option>
             ${rooms.map((room) => html`<option dir="auto" value=${room}>${room}</option>`)}
           </select>
         </label>` : nothing}
-        <button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(this._starredOnly)}
-          @click=${() => this.#filterChanged(this._roomFilter, !this._starredOnly)}>${this.#t("v4_photos_filter_starred", "Starred only")}</button>
+        <button class="ms-btn ms-btn--secondary" type="button" aria-label=${this.#t("v4_photos_filter_starred", "Starred only")} aria-pressed=${String(this._starredOnly)}
+          @click=${() => this.#filterChanged(this._roomFilter, !this._starredOnly)}>${icon(this._starredOnly ? mdiStar : mdiStarOutline)}${this.#t("v4_photos_starred", "Starred")}</button>
       </div>` : nothing}
-      ${this.#sections().map(({ album, photos: sectionPhotos }) => this.#album(album, sectionPhotos))}
+      ${this.#sections(photos).map(({ album, day, photos: sectionPhotos }) => this.#album(album, day, sectionPhotos))}
       ${!photos.length ? html`<div class="empty-library">
         <p role="status">${hasPhotos ? this.#t("v4_photos_no_matches", "No photos match these filters.")
           : this.#t("v4_photos_empty", "No photos yet.")}</p>
