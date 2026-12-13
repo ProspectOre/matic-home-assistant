@@ -1,3 +1,4 @@
+import { dragShortcut } from "./shortcut-drag";
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { icon, iconNoticeWarning } from "./icons";
@@ -25,7 +26,7 @@ interface ShortcutHost {
   readonly editing: boolean;
   readonly canReorder: boolean;
   readonly toggleEditing: () => void;
-  readonly move: (pin: HomePin, direction: -1 | 1) => Promise<void>;
+  readonly move: (pin: HomePin, direction: number) => Promise<void>;
   readonly run: (pin: HomePin) => void;
   readonly open: (pin: HomePin) => void;
   readonly emit: (intent: WorkspaceIntent) => void;
@@ -94,7 +95,9 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     };
     const atStart = position === 0;
     const atEnd = position === total - 1;
-    return html`<div class="ms-row ms-row--card shortcut shortcut-edit">${body}${host.canReorder ? html`<span class="shortcut-order">
+    return html`<div class="ms-row ms-row--card shortcut shortcut-edit">
+      <span class="shortcut-grip" aria-hidden="true" @pointerdown=${(event: PointerEvent) =>
+        dragShortcut(event, distance => { void host.move(pin, distance); })}>${icon(iconReorder)}</span>${body}${host.canReorder ? html`<span class="shortcut-order">
       <button class="ms-btn ms-btn--icon" type="button" data-shortcut-kind=${pin.kind} data-shortcut-id=${pin.id} data-move-direction="up" aria-label=${t("v4_move_shortcut_up", "Move {shortcut} up", { shortcut: name })} aria-disabled=${String(atStart)} @click=${(event: Event) => { if (!atStart) move(event, -1); }}>${icon(iconMoveUp)}</button>
       <button class="ms-btn ms-btn--icon" type="button" data-shortcut-kind=${pin.kind} data-shortcut-id=${pin.id} data-move-direction="down" aria-label=${t("v4_move_shortcut_down", "Move {shortcut} down", { shortcut: name })} aria-disabled=${String(atEnd)} @click=${(event: Event) => { if (!atEnd) move(event, 1); }}>${icon(iconMoveDown)}</button>
     </span>` : nothing}</div>`;

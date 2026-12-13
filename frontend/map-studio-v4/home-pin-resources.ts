@@ -153,7 +153,7 @@ export class HomePinResources {
     this.#homePinsPersistence?.savePin(pin, pinned, previous);
   }
 
-  moveHomePin(pin: HomePin, direction: -1 | 1): void {
+  moveHomePin(pin: HomePin, direction: number): void {
     this.#homePinsPersistence?.move(pin, direction);
   }
 }

@@ -193,18 +193,23 @@ test.describe("home shortcuts", () => {
   });
 
   test("on the walkthrough stage, Stop during a start cancels it for good", async ({ page }) => {
+    const now = Date.now();
+    await page.clock.install({ time: now });
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await gallery.evaluate((element) => { element.simulateMotion = true; });
+    // Hold the simulated start window open even on a busy browser worker.
+    await page.clock.pauseAt(now + 60_000);
     await runButton(gallery, "Daily clean").click();
-    await expect.poll(async () => (await snapshot(page)).command).toBe("starting");
+    await page.clock.runFor(500);
+    expect((await snapshot(page)).command).toBe("starting");
     await gallery.getByRole("button", { name: /^Stop/ }).first().click();
-    // Stop plays settling, returning, docked; the start's cleaning never lands.
-    const seen = new Set();
-    for (const deadline = Date.now() + 4_000; Date.now() < deadline;) {
-      seen.add((await snapshot(page)).activity);
-      await page.waitForTimeout(100);
-    }
-    expect(seen.has("cleaning")).toBe(false);
+    expect((await snapshot(page)).command).toBe("settling");
+    await page.clock.runFor(900);
+    expect((await snapshot(page)).activity).toBe("returning");
+    // Cross the cancelled start deadline before the return completes.
+    await page.clock.runFor(200);
+    expect((await snapshot(page)).activity).toBe("returning");
+    await page.clock.runFor(2900);
     expect((await snapshot(page)).activity).toBe("docked");
   });
 
@@ -709,6 +714,40 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     await expect.poll(() => page.evaluate((key) => window.__panelFixture.userData()[key], KEY)).toEqual({ version: 2, pins: [{ kind: "plan", id: "x" }, { kind: "plan", id: "daily" }], excluded: [] });
     await panel.getByRole("button", { name: "Done reordering shortcuts" }).click();
     await expect(panel.locator(".home-shortcuts .shortcut:not(.shortcut-edit)")).toHaveCount(2);
+  });
+
+  test("dragging a shortcut saves on release, cancels with Escape and restores failed moves", async ({ page }) => {
+    const [daily] = PLAN_CATALOG.plans;
+    const initialPlanCatalog = { ...PLAN_CATALOG, plans: [daily, { ...daily, id: "x", name: "Plan X" }, { ...daily, id: "y", name: "Plan Y" }] };
+    const order = ["daily", "x", "y"].map(id => ({ kind: "plan", id }));
+    const panel = await mountPanel(page, { initialPlanCatalog, userData: { [KEY]: { version: 2, pins: order, excluded: [] } } });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await panel.getByRole("button", { name: "Reorder shortcuts" }).click();
+    const grips = panel.locator(".shortcut-grip");
+    await expect(grips).toHaveCount(3);
+    const drag = async (from, to) => {
+      const source = await grips.nth(from).boundingBox();
+      const target = await grips.nth(to).boundingBox();
+      await page.mouse.move(source.x + 20, source.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(target.x + 20, target.y + 20, { steps: 6 });
+    };
+    await drag(0, 2);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    expect((await pins(page)).pins).toEqual(order);
+    await drag(0, 2);
+    expect((await stored(page))[KEY].pins).toEqual(order);
+    await page.mouse.up();
+    const moved = [order[1], order[2], order[0]];
+    await expect.poll(async () => (await stored(page))[KEY].pins).toEqual(moved);
+    await page.evaluate(() => window.__panelFixture.failNextUserData("frontend/set_user_data"));
+    await drag(2, 0);
+    await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().notice?.key)).toBe("v4_notice_shortcuts_save_failed");
+    await expect.poll(async () => (await pins(page)).pins).toEqual(moved);
+    expect((await stored(page))[KEY].pins).toEqual(moved);
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   });
 
   test("keyboard focus follows one shortcut through repeated reorder moves", async ({ page }) => {

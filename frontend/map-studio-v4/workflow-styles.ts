@@ -48,7 +48,15 @@ export const shellWorkflowStyles = css`
     .home-shortcuts article.shortcut > .ms-btn { position: relative; z-index: 1; }
     .home-shortcuts .shortcut-open { position: static; --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
     .shortcut > .ms-btn { border-color: transparent; border-radius: var(--ms-radius-pill); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
-    .shortcut-order { display: flex; justify-content: space-between; }
+    .home-shortcuts .shortcut-edit {
+      grid-template: auto / auto minmax(0, 1fr) auto; align-items: center;
+      min-block-size: 3.25rem; padding: 2px var(--ms-space-1); gap: var(--ms-space-1);
+    }
+    .shortcut-grip { display: grid; place-items: center; inline-size: var(--ms-control); min-block-size: var(--ms-control);
+      touch-action: none; user-select: none; cursor: grab; }
+    .shortcut-edit[data-dragging] { z-index: 1; border-color: var(--ms-accent); box-shadow: 0 3px 12px rgb(0 0 0 / 15%); }
+    .shortcut-edit[data-dragging] .shortcut-grip { cursor: grabbing; }
+    .shortcut-order { display: flex; }
     .pins-error { grid-column: 1 / -1; }
     .quick-actions .card-title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; }
     .quick-actions .card-name { min-inline-size: 0; overflow-wrap: anywhere; }

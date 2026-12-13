@@ -656,7 +656,7 @@ export type WorkspaceIntent =
   | { readonly type: "open-dialog"; readonly dialog: DialogKind }
   | { readonly type: "dismiss-top-layer" }
   | { readonly type: "set-home-pin"; readonly pin: HomePin; readonly pinned: boolean }
-  | { readonly type: "move-home-pin"; readonly pin: HomePin; readonly direction: -1 | 1 }
+  | { readonly type: "move-home-pin"; readonly pin: HomePin; readonly direction: number }
   | { readonly type: "reload-plans" }
   | { readonly type: "reload-home-pins" }
   /** Draws a trail on the map, `live` for the run in progress; null hides it. */

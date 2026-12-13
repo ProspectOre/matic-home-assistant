@@ -145,4 +145,5 @@ Assistant; automations need only the saved name.
 
 New plans and areas appear on **Home** by default. Turn off **Show on home** to hide one.
 Tap a plan to edit it or **Run** to start. If shortcuts don’t load, tap **Try again** in settings.
-Choose **Reorder**, move shortcuts, then tap **Done**. Each user has a separate order per robot.
+Tap the dotted handle beside **Shortcuts**. Drag a row by its handle or use the arrows.
+Each move saves automatically for you and this robot. Tap **Done** to exit.

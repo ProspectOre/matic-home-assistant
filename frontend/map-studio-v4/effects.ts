@@ -164,7 +164,7 @@ export class EffectController {
     this.#pins.saveHomePin(pin, pinned, previous);
     return true;
   }
-  moveHomePin(pin: HomePin, direction: -1 | 1): void {
+  moveHomePin(pin: HomePin, direction: number): void {
     if (!this.#pins || this.#store.value.homePins.status !== "ready") {
       this.#store.dispatch({ type: "result", notice: notice("warning", "v4_pins_unavailable", "Home shortcuts are still loading. Try again shortly.") });
       return;
