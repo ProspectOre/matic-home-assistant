@@ -584,3 +584,14 @@ for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400%
     await expect(bar(gallery).getByRole("button").nth(2)).toHaveText("Clean an area");
   });
 }
+
+test("Home fits one shortcut without a redundant heading and keeps the group named", async ({ page }) => {
+  const gallery = await stage(page, { width: 390, height: 844 });
+  const group = gallery.getByRole("group", { name: "Shortcuts", exact: true });
+  await expect(group.getByRole("button", { name: "Run Daily clean", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("heading", { name: "Shortcuts" })).toHaveCount(0);
+  const sheet = gallery.locator('.mobile-sheet[data-detent="half"]');
+  await expect.poll(async () => (await sheet.boundingBox())?.height).toBeLessThan(380);
+  const body = sheet.locator(".sheet-body");
+  expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+});

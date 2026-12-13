@@ -148,13 +148,13 @@ const homeShortcuts = (host: ShortcutHost) => {
   const areaError = state.homePins.status === "ready" && state.homePins.pins.some((pin) => pin.kind === "area") && state.resources.areas.status === "error";
   if (!visiblePins.length && state.homePins.status !== "error" && !planError && !areaError) return nothing;
   const heading = t("v4_shortcuts_heading", "Shortcuts");
-  return html`<div class="home-shortcuts-heading">
+  return html`${visiblePins.length === 1 ? nothing : html`<div class="home-shortcuts-heading">
       <h3 class="ms-section-heading" id="shortcuts-heading">${heading}</h3>
       ${canReorder ? html`<button class="ms-btn" type="button"
         aria-label=${editing ? t("v4_done_reordering_home_shortcuts", "Done reordering shortcuts") : t("v4_reorder_home_shortcuts", "Reorder shortcuts")}
         @click=${host.toggleEditing}>${editing ? t("v4_action_done", "Done") : t("v4_reorder", "Reorder")}</button>` : nothing}
-    </div>
-    <div class="quick-actions home-shortcuts" role="group" aria-labelledby="shortcuts-heading">${rows}${state.homePins.status === "error" ? html`<p class="pins-error">${t("v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button></p>` : nothing}
+    </div>`}
+    <div class="quick-actions home-shortcuts" role="group" aria-label=${heading}>${rows}${state.homePins.status === "error" ? html`<p class="pins-error">${t("v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button></p>` : nothing}
       ${planError && !visiblePins.some(pin => pin.kind === "plan" && plans.some(plan => plan.id === pin.id && plan.enabled)) ? html`<p class="pins-error">${t("v4_shortcuts_plans_unavailable", "Saved plan shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "plans" })}>${t("v4_shortcuts_open_plans", "Open Plans")}</button></p>` : nothing}
       ${areaError ? html`<p class="pins-error">${t("v4_shortcuts_areas_unavailable", "Saved area shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "areas" })}>${t("v4_shortcuts_open_areas", "Open Areas")}</button></p>` : nothing}
     </div>`;
