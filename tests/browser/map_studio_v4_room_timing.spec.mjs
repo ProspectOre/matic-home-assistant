@@ -337,7 +337,7 @@ for (const smartStopEnabled of [false, true]) {
       element.hass = { ...element.hass, states };
     });
     await page.clock.runFor(15_000);
-    await expect(shell.locator(".now-copy")).toContainText("Last run did not finish");
+    await expect(shell.locator(".now-title")).toHaveText("Docked");
     await expect(shell.locator(".now-copy")).not.toContainText("Finishing Entry rug");
   });
 }
@@ -382,6 +382,21 @@ for (const mobile of [false, true]) test(`Smart Stop shows paused and return pha
   await expect(shell.locator(".now-bar").getByRole("button", { name: "Resume" })).toHaveCount(0);
   await panel.evaluate((element) => { element.hass = { ...element.hass, connected: false }; });
   await expect(shell.locator(".now-copy")).toContainText("Reconnecting to Home Assistant");
+  await panel.evaluate((element) => {
+    const states = structuredClone(element.hass.states);
+    states["vacuum.synthetic"].state = "returning";
+    element.hass = { ...element.hass, connected: true, states };
+  });
+  await expect(shell.locator(".now-title")).toHaveText("Returning to the dock");
+  await panel.evaluate((element) => {
+    const states = structuredClone(element.hass.states);
+    states["vacuum.synthetic"].state = "docked";
+    Object.assign(states["sensor.synthetic_history"].attributes.run, { outcome: "stopped_docked", smart_stop_phase: null });
+    element.hass = { ...element.hass, states };
+  });
+  await expect(shell.locator(".now-title")).toHaveText("Docked");
+  if (mobile) await shell.locator(".now-bar").screenshot({ path: test.info().outputPath("recovered.png"), scale: "css", animations: "disabled" });
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {

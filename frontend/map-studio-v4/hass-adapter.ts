@@ -121,15 +121,15 @@ const PARTIAL_OUTCOMES: ReadonlySet<unknown> = new Set(["stopped_docked", "faile
 
 /**
  * The history sensor's `run` attribute (plan_history.run_summary), checked
- * field by field. A running run of rooms shows from its start to its end; its
- * room or area is detail that is absent between them.
+ * field by field. Keep the terminal run while paused to guard against stale Resume.
  */
-const runProjection = (value: unknown, timing: HassEntityLike | undefined) => {
+const runProjection = (value: unknown, timing: HassEntityLike | undefined, docked: boolean) => {
   if (!isRecord(value)) return {};
   const { run_id: runId, outcome, room_count: rooms, completed_room_count: completed, target: rawTarget,
     smart_stop_phase: rawPhase } = value as Unchecked<RunSummary>;
   if (typeof runId !== "string" || !RUN_ID.test(runId) || !Number.isSafeInteger(rooms) || !Number.isSafeInteger(completed)
     || (completed as number) < 0 || (completed as number) > (rooms as number)) return {};
+  if (docked && outcome === "stopped_docked") return {};
   const raw = isRecord(rawTarget) ? rawTarget as Unchecked<RunTarget> : null;
   const target = raw && (raw.kind === "room" || raw.kind === "area") && typeof raw.id === "string"
     ? raw as RunTarget : null;
@@ -283,7 +283,7 @@ export class HassAdapter {
     const choices = robotChoices(hass, robots, language);
     const robotLabel = choices.find((choice) => choice.entryId === selectedEntryKey && selectedVacuum)?.label ?? "Robot";
     const history = histories.get(selectedEntryKey ?? "");
-    const { lastRun = null, smartStop = null } = runProjection(history?.run, metrics.get("current_room_estimated_progress"));
+    const { lastRun = null, smartStop = null } = runProjection(history?.run, metrics.get("current_room_estimated_progress"), activity === "docked");
     const projection: HassProjection = {
       deepMop,
       host,
