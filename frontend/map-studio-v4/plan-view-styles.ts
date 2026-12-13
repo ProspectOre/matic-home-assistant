@@ -94,6 +94,11 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .advanced > summary:dir(rtl) .ms-icon { scale: -1 1; }
 .advanced[open] > summary:dir(rtl) .ms-icon { rotate: -90deg; }
 .advanced > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; border-radius: var(--ms-radius-xs); }
+.frequency-choice > summary { display: flex; align-items: center; list-style: none; cursor: pointer; height: auto; min-height: var(--ms-control); }
+.frequency-choice > summary::-webkit-details-marker { display: none; }
+.frequency-choice > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); }
+.frequency-choice[open] > summary { font-weight: var(--ms-w-medium); }
+.frequency-choice:not([open]) > summary span:last-child, .frequency-choice[open] > summary span:first-child { display: none; }
 .scope { display: grid; margin: 0 0 var(--ms-space-2); padding: 0; border: 0; }
 .scope legend { padding: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 .schedule-note { margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }

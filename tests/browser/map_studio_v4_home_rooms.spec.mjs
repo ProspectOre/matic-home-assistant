@@ -299,7 +299,7 @@ test.describe("home by state", () => {
 
   test("a limited map keeps the reason and one map check", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
-    await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Cleaning needs a verified map.");
+    await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Wait for Matic to confirm the map before cleaning.");
     await expect(panelOf(gallery).getByRole("button", { name: "Check map again", exact: true })).toBeVisible();
     await expect(chooseRooms(gallery)).toHaveCount(0);
     await expect(homeCards(gallery)).toHaveCount(0);
@@ -935,7 +935,7 @@ for (const narrow of [true, false]) {
       await expect(body).toBeVisible();
       await expect(body.getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("vacuum");
       await expect(body.getByRole("combobox", { name: "Vacuum coverage" })).toHaveValue("standard");
-      const due = body.getByRole("switch", { name: "Use room schedules" });
+      const due = body.getByRole("switch", { name: "Use room defaults" });
       await expect(due).toHaveAttribute("aria-checked", "true");
       await expect(due).toHaveAccessibleDescription(/Completed work still counts/);
       await due.click();
@@ -1082,10 +1082,10 @@ for (const narrow of [true, false]) {
           roomSettings: state.selection.roomSettings.map((room) => room.roomId === "room-a" ? { ...room, cleaningMode: "mop" } : room) } },
         { blocker: "invalid_cadence_policy" }));
       });
-      await expect(checkLines(blocked).last()).toHaveText("Turn off \"Use room schedules\" to use this cleaning mode.");
+      await expect(checkLines(blocked).last()).toHaveText("Turn off \"Use room defaults\" to use this cleaning mode.");
       await expect(primaryReason(blocked)).toHaveText("Can't start until you change the settings noted above.");
       await settingsRow(blocked).click();
-      await blocked.getByRole("switch", { name: "Use room schedules" }).click();
+      await blocked.getByRole("switch", { name: "Use room defaults" }).click();
       await expect(checkLines(blocked).last()).toHaveText("These rooms can't be cleaned with the current settings. Change the settings or the rooms, then try again.");
     });
 
@@ -1145,7 +1145,7 @@ for (const narrow of [true, false]) {
       await expect(mode).toHaveAccessibleDescription(busy);
       await forceSelect(mode, "mop");
       await expect(mode).toHaveValue("vacuum");
-      const due = dialog.getByRole("switch", { name: "Use room schedules" });
+      const due = dialog.getByRole("switch", { name: "Use room defaults" });
       await expect(due).toHaveAttribute("aria-disabled", "true");
       await due.dispatchEvent("click");
       await dialog.getByRole("button", { name: "Done" }).click();

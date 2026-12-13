@@ -187,7 +187,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     title: t("v4_map_limited", "Map is read-only"),
     detail: state.rechecking
       ? t("v4_locating_rechecking", "Checking again")
-      : t("v4_map_limited_body", "Cleaning needs a verified map."),
+      : t("v4_map_limited_body", "Wait for Matic to confirm the map before cleaning."),
   };
   if (state.lastRun && state.lastRun.outcome !== "running" && (state.activity === "docked" || state.activity === "idle" || pausedRunEnded(state))) {
     const run = state.lastRun;

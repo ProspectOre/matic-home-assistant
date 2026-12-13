@@ -30,7 +30,7 @@ unlinked screens. The [audit](audit.md) has the evidence.
    repeats) and Activity (what happened). Everything else is a detail of one
    of these or a robot setting.
 4. **Defaults first, rules on request.** A clean starts with sensible settings
-   in one or two taps. Room schedules and holds are rules you add to a plan;
+   in one or two taps. Plans can include cleaning frequency rules and holds.
    Smart Stop and the daily clean limit are set per room. Each reads as one
    line.
 5. **Say less, show more.** Status is a sentence of at most eight words. A row
@@ -54,7 +54,7 @@ From the 0.5 overhaul, PRO-138's map design (October 31, 2026) and
 - Every map action has a list or form equivalent.
 - Start never asks for a second confirmation. Stop never asks either; it
   stays in one fixed place and works without a usable map.
-- Room schedule progress is shared across plans by default.
+- Only plans using room defaults share cleaning frequency progress.
 - Saved maps, history and comparison never show a live robot position.
 - The startup bundle stays within 96 KiB gzip. There is no slack today (about
   180 bytes), so this design moves views out of the startup graph before it

@@ -42,7 +42,7 @@ export const cadenceProblem = (t: Translate, reasons: readonly CadenceReason[]):
     return t("v4_cadence_identity_blocked", "This room's schedule was set up on a different map, so it can't run. Review the room's schedule before cleaning.");
   }
   if (reasons.includes("shared_schedule_unavailable")) {
-    return t("v4_cadence_shared_unavailable", "The shared room schedule is unavailable. Review its settings before cleaning.");
+    return t("v4_cadence_shared_unavailable", "Room defaults are unavailable. Review this room before cleaning.");
   }
   if (reasons.includes("mop_progress_unverified") || reasons.includes("coverage_progress_unverified")) {
     const unverified: string[] = [];
@@ -58,7 +58,7 @@ export const cadenceProblem = (t: Translate, reasons: readonly CadenceReason[]):
     return t("v4_cadence_progress_unverified", "Reset schedule progress to resume this schedule.");
   }
   if (reasons.includes("invalid_cadence_policy")) {
-    return t("v4_cadence_policy_invalid", "The room schedule needs review before it can be applied.");
+    return t("v4_cadence_policy_invalid", "Check the cleaning frequency for this room.");
   }
   return null;
 };
@@ -316,7 +316,7 @@ const explanation = (t: Translate, f: Facts, name: string): string | null => {
     return t("v4_cadence_existing_effect", "Changing the frequency keeps your progress. Turning the schedule off pauses the count.");
   }
   return participating
-    ? t("v4_cadence_shared_edit_effect", "Changes affect all plans that share this schedule for {room}.", { room: name })
+    ? t("v4_cadence_shared_edit_effect", "Changes apply to every plan using {room}’s defaults.", { room: name })
     : null;
 };
 
@@ -394,7 +394,8 @@ const joined = (f: Facts): RoomCadencePolicy | null =>
  * broken, would fail the save once the backend adopts it (plans.py:2384-2398),
  * so the room counts in this plan only.
  */
-const unjoinable = (f: Facts): boolean => f.sharedExists && (!f.sharedFits || f.sharedBroken) && !f.participating;
+const unjoinable = (f: Facts): boolean => f.sharedExists && (!f.sharedFits || f.sharedBroken)
+  && (!f.participating || f.policy.scope !== "shared");
 
 /** The room's next cadence for a new "how often", or null when nothing may change. */
 export const withInterval = (input: ScheduleInput, kind: ScheduleKind, every: number | null): RoomCadencePolicy | null => {
@@ -472,6 +473,7 @@ interface ScheduleContext {
   /** The shared reason's id while every Edit control is held, else null. */
   readonly held: string | null;
   readonly intervals: Map<string, number>;
+  readonly choices: Map<string, RoomCadencePolicy>;
   /** The room's "More for {room}" menu. */
   readonly menu: MenuController;
 }
@@ -508,6 +510,14 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     ? html`<p class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></p>`
     : html`<small class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></small>`;
   const { policy, next } = model;
+  const fixed = !room.cadence || (policy.scope === "plan" && !hasSchedule(policy)
+    && !context.intervals.get(room.roomId + ":custom"));
+  const choice = fixed ? "fixed" : policy.scope;
+  const choices = [
+    ["shared", t("v4_cadence_shared", "Use room defaults")],
+    ["plan", t("v4_cadence_this_plan", "Customize for this plan")],
+    ["fixed", t("v4_frequency_fixed", "Always use plan settings")],
+  ] as const;
   const sharedDeleteToken = /^[0-9a-f]{64}$/u.test(input.catalogRoom?.sharedDeleteToken ?? "")
     ? input.catalogRoom?.sharedDeleteToken ?? null
     : null;
@@ -600,11 +610,12 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     const lineId = data.reason || data.status ? `${id}-status` : null;
     const active = data.every !== null;
     const lock = held ?? (model.joinPending ? "sched-join" : data.blocked && !active ? lineId : null);
-    const key = room.roomId + ":" + kind;
+    const key = room.roomId + ":" + policy.scope + ":" + kind;
     const title = kind === "mop" ? t("v4_cadence_mop_off", "Occasional mopping") : t("v4_rotation_title", "Vacuum rotation");
     const toggle = () => {
       if (lock) return;
       if (data.every !== null) context.intervals.set(key, data.every);
+      if (policy.scope === "plan") context.intervals.set(room.roomId + ":custom", 1);
       if (kind === "coverage" && model.legacyCoverage) patch(withoutLegacyCoverage(policy));
       else patch(withInterval(input, kind, active ? null : context.intervals.get(key) ?? (kind === "mop" ? 2 : 1)));
     };
@@ -660,23 +671,59 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         select.value = model.level;
         return;
       }
-      // While on, the draft carries the choice and an older one remembered
-      // from Off is forgotten, so turning off shows the latest level.
       const chosen = select.value as CoverageSetting;
       const next = withLevel(input, chosen);
 
       if (next) patch(next);
     }}
   >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${coverageLabel(t, option)}</option>`)}</select>`;
-  return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Room schedule for {room}", { room: name })}>
-    <div class="schedule-head"><div><h3>${t("v4_room_schedule", "Room schedule")}</h3>
-    <p class="schedule-note">${t("v4_cadence_smart_intro", "Choose how often to mop or change vacuum coverage during a clean.")}</p></div>${overflow}</div>
+  return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Cleaning frequency for {room}", { room: name })}>
+    <div class="schedule-head"><div><h3>${t("v4_room_schedule", "Cleaning frequency")}</h3>
+    <p class="schedule-note">${t("v4_cadence_smart_intro", "Choose when to mop or change vacuum coverage.")}</p></div>${overflow}</div>
+    <details class="frequency-choice">
+      <summary class="ms-select"><span>${choices.find(([key]) => key === choice)?.[1]}</span><span>${t("v4_cadence_scope", "Count completed cleans")}</span></summary>
+      <fieldset class="scope">
+        <legend class="ms-sr-only">${t("v4_cadence_scope", "Count completed cleans")}</legend>
+        ${choices.map(([scope, label]) => {
+          const prior = context.choices.get(room.roomId + ":" + scope);
+          const incompatible = prior && ((prior.mopEveryN !== null && room.cleaningMode !== "vacuum")
+            || (prior.coverageEveryN !== null && room.cleaningMode === "mop"));
+          const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
+          return html`<label class="ms-switch-row"><span class="ms-row__body">${label}</span><input
+            type="radio"
+            name="sched-scope"
+            value=${scope}
+            .checked=${choice === scope}
+            aria-disabled=${off ? "true" : nothing}
+            aria-describedby=${off ?? nothing}
+            @change=${(event: Event) => {
+              // A held choice shows the draft's scope again and changes nothing.
+              const field = (event.currentTarget as HTMLElement).closest("details");
+              const selected = off ? null : scope === "fixed" ? { ...OFF, scope: "plan" as const }
+                : (incompatible ? null : prior) ?? withScope(input, scope);
+              if (selected) {
+                if (choice !== "fixed") context.choices.set(room.roomId + ":" + choice, policy);
+                context.intervals.set(room.roomId + ":custom", Number(scope === "plan"));
+                patch(selected);
+                if (field) {
+                  field.open = false;
+                  field.querySelector("summary")?.focus({ preventScroll: true });
+                }
+              }
+              else (event.currentTarget as HTMLElement).closest("fieldset")?.querySelectorAll<HTMLInputElement>("input").forEach((radio) => { radio.checked = radio.value === choice; });
+            }}
+          ></label>`;
+        })}
+        ${model.sharedReason ? reasonLine("sched-scope-reason", model.sharedReason, "p") : nothing}
+      </fieldset>
+    </details>
     ${model.roomReason ? reasonLine(null, withRoom(model.roomReason, name), "p") : nothing}
     ${model.resettable.both && draft.id ? html`${resetButton("both", "ms-btn ms-btn--secondary", "sched-reset-reason")}
       ${block ? reasonLine("sched-reset-reason", block, "p") : nothing}` : nothing}
-    ${model.sharedHint ? html`<p class="schedule-note">${withRoom(input.catalogRoom?.sharedCadence?.mopEveryN === 1
-      ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. New room schedules stay in this plan; open Which cleans count? to join the existing setting.", { room: ROOM_MARK })
-      : t("v4_cadence_shared_available", "{room} has a shared schedule, and turning on a row uses it.", { room: ROOM_MARK }), name)}</p>` : nothing}
+    ${fixed && model.sharedHint ? html`<p class="schedule-note">${withRoom(input.catalogRoom?.sharedCadence?.mopEveryN === 1
+      ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. Choose Use room defaults to apply it.", { room: ROOM_MARK })
+      : t("v4_cadence_shared_available", "{room} has room defaults. Choose Use room defaults to apply them.", { room: ROOM_MARK }), name)}</p>` : nothing}
+    ${fixed ? html`<p class="schedule-note">${t("v4_frequency_fixed_help", "Every run uses the mode and coverage above. Room defaults stay unchanged.")}</p>` : html`
     <div class="ms-group">
       ${row("mop", model.mop, nothing)}
       ${row("coverage", model.coverage, level)}
@@ -697,35 +744,15 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         @click=${() => { if (!next.blocked) patch(withNextClean(input, !next.on)); }}
       ></button>
     </label>` : nothing}
-    ${model.joinPending ? html`<p class="schedule-note" id="sched-join">${withRoom(t("v4_cadence_join_pending", "Uses {room}'s shared schedule; change it after you save, or choose \"In this plan only\" under Which cleans count?", { room: ROOM_MARK }), name)}</p>` : nothing}
-    ${model.explanation ? html`<p class="schedule-note">${withRoom(model.explanation, name)}</p>` : nothing}
+    `}
+    ${model.joinPending ? html`<p class="schedule-note" id="sched-join">${withRoom(t("v4_cadence_join_pending", "Uses {room}'s shared schedule; change it after you save, or choose \"Customize for this plan\" in Cleaning frequency.", { room: ROOM_MARK }), name)}</p>` : nothing}
+    ${!fixed && model.explanation ? html`<p class="schedule-note">${withRoom(model.explanation, name)}</p>` : nothing}
     <details class="advanced">
       <summary>${t("v4_schedule_counts", "Which cleans count?")}${icon(iconChevronRight)}</summary>
-      <fieldset class="scope">
-        <legend class="ms-sr-only">${t("v4_cadence_scope", "Count completed cleans")}</legend>
-        ${([["shared", t("v4_cadence_shared", "Plans that share this schedule")], ["plan", t("v4_cadence_this_plan", "In this plan only")]] as const).map(([scope, label]) => {
-          const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
-          return html`<label class="ms-switch-row"><span class="ms-row__body">${label}</span><input
-            type="radio"
-            name="sched-scope"
-            value=${scope}
-            .checked=${model.scope === scope}
-            aria-disabled=${off ? "true" : nothing}
-            aria-describedby=${off ?? nothing}
-            @change=${(event: Event) => {
-              // A held choice shows the draft's scope again and changes nothing.
-              const next = off ? null : withScope(input, scope);
-              if (next) patch(next);
-              else (event.currentTarget as HTMLElement).closest("fieldset")?.querySelectorAll<HTMLInputElement>("input").forEach((radio) => { radio.checked = radio.value === model.scope; });
-            }}
-          ></label>`;
-        })}
-        ${model.sharedReason ? reasonLine("sched-scope-reason", model.sharedReason, "p") : nothing}
-      </fieldset>
-      ${model.scope === "shared" ? html`
+      ${choice === "fixed" ? html`<p class="schedule-note">${t("v4_frequency_no_count", "Cleans in this plan leave shared counts unchanged.")}</p>` : choice === "shared" ? html`
         <p class="schedule-note"><strong>${t("v4_source_map", "Matic Map")}</strong> ${t("v4_count_map", "Shared plans and one-time room cleans count together.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "These runs keep their own settings. Verified room cleans count if App-started cleanings is on.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count when they use room schedules. Custom areas never count.")}</p>`
+        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "These runs keep their own settings. Confirmed room cleans count if App-started cleanings is on.")}</p>
+        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count when they use room defaults. Custom areas never count.")}</p>`
         : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Other plans, one-time cleans and starts from the Matic app or robot leave this count unchanged.")}</p>`}
       <p class="schedule-note">${t("v4_cadence_description", "Skipped work stays due until Matic confirms it.")}</p>
     </details>

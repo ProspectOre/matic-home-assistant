@@ -2259,7 +2259,7 @@ async def test_clean_room_sequence_schedule_selection_controls_shared_accounting
     assert snapshot["coverage_due"] is use_room_schedule
     expected_progress = (
         {"mop": 0, "coverage": 1}
-        if use_room_schedule and effective_mode == "vacuum_and_mop"
+        if use_room_schedule and effective_mode in {"mop", "vacuum_and_mop"}
         else {"mop": 1, "coverage": 1}
     )
     assert (

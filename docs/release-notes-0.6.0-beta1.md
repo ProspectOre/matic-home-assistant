@@ -19,6 +19,14 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Matic Map
 
+- **[Cleaning frequency](room-schedules.md).** Choose room defaults, customize
+  a single plan or always use its usual settings. An early confirmed mop starts
+  the mop count over. The vacuum count stays independent. Previous results
+  keep their original credit.
+- **[Smart Stop](cleaning.md#stopping-a-plan).** Set a separate percentage for
+  each room in a plan or one-time clean. If the room’s progress is unknown,
+  Smart Stop finishes that room before docking.
+
 - **Choose rooms.** On phones, the floor picker and **Done** sit together above
   the map so you can see the room names as you select them.
 - **Plans.** Preview the next clean before you start it. In **Edit**, expand
@@ -268,7 +276,7 @@ and the first use of each logs a warning. Matic 0.7 removes them.
 - **Old custom areas.** Custom areas saved before 0.5 that 0.5 never updated
   must be redrawn. A Repair lists them, and plans that use them won't run until
   they are.
-- **What carries over.** Your plans, room schedules and saved maps carry over.
+- **What carries over.** Your plans, cleaning frequency rules and saved maps carry over.
 - **Install.** HACS installs `matic_robot.zip` from the release. For a manual
   install, unpack that zip into `custom_components/matic_robot`.
 

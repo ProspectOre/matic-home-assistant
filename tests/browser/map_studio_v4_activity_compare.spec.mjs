@@ -15,7 +15,7 @@ test("Diagnostic Compare with now uses the capture catalog and opens the compari
   await compare.click();
 
   await expect(gallery.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
-  await expect(gallery.getByText("Matic can't verify alignment. Compare the maps visually.", { exact: true })).toBeVisible();
+  await expect(gallery.getByText("The maps may not line up. Compare them visually.", { exact: true })).toBeVisible();
   await expect(gallery.getByRole("region", { name: "Room changes" })).toHaveCount(0);
   // Each preview is named by its Map A or Map B choice, so it carries no chip or map tools.
   await expect(gallery.locator(".map-preview .ms-chip, .map-preview .map-tools")).toHaveCount(0);
@@ -487,4 +487,6 @@ test("one-time Smart Stop uses the room slider and remembers limits @mobile", as
   await slider.scrollIntoViewIfNeeded();
   await settleWorkspace(gallery);
   await page.screenshot({ path: test.info().outputPath("smart-stop-room.png"), scale: "css", animations: "disabled" });
+  await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+  await expect(gallery.locator("[data-smart-stop]")).toContainText("Smart Stop at 65% or more");
 });

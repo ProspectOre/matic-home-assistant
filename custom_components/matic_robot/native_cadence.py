@@ -293,6 +293,7 @@ def _record_admission(
     )
     snapshot.update(
         schedule_active=True,
+        credit_mop=True,
         normal_cleaning_mode="vacuum",
         normal_coverage_setting="standard",
     )

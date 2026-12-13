@@ -20,7 +20,7 @@ import { ROOMS_VIEW_TAG } from "./element-tags";
 import { isNativeSelectControl } from "./gesture-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { formatList, translate } from "./localize";
-import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, settingLabel } from "./plan-cadence";
+import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
 import { dueLines, formatNumber, roomsAndAreas, type Translate } from "./plan-copy";
 import { admittedManualRoomPreview, canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
 import {
@@ -357,8 +357,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           ${anyDue ? html`
             <label class="ms-switch-row">
               <span class="ms-row__body">
-                <span id="due-label">${t("v4_include_due_schedule", "Use room schedules")}</span>
-                <small class="ms-meta" id="due-help">${t("v4_count_once", "Turn off to skip due work this time. Completed work still counts toward shared schedules.")}</small>
+                <span id="due-label">${t("v4_include_due_schedule", "Use room defaults")}</span>
+                <small class="ms-meta" id="due-help">${t("v4_count_once", "Turn off to skip extra work this time. Completed work still counts toward room defaults.")}</small>
               </span>
               <button
                 class="ms-switch"
@@ -441,7 +441,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         ? t("v4_daily_limit_blocker", "Can't run while daily limits hold the selected rooms. Review the reasons, refresh the plan, or change the room limits.")
       : blocker === "invalid_cadence_policy" && state.selection.useRoomSchedule
         && state.selection.roomSettings.some((room) => room.cleaningMode !== "vacuum")
-        ? t("v4_room_preview_schedule_override", "Turn off \"Use room schedules\" to use this cleaning mode.")
+        ? t("v4_room_preview_schedule_override", "Turn off \"Use room defaults\" to use this cleaning mode.")
         : t("v4_room_preview_blocked", "These rooms can't be cleaned with the current settings. Change the settings or the rooms, then try again.");
     if (!due.length && !failed && !blockedLine && !dailyHeldCopy) return nothing;
     return html`
@@ -478,6 +478,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         : addsMop(state, room, settings, previewRoom) ? t("v4_compose_mop_due", "Mop due")
           : differs(effective, state.selection) ? settingLabel(t, effective) : null;
     const open = this._open === room.roomId;
+    const defaults = open && !problem ? scheduleLine(t, state.locale, room.sharedCadence) : null;
     const bodyId = `room-settings-${index}`;
     const mop = settings.cleaningMode === "mop";
     return html`
@@ -494,6 +495,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           <span class="ms-row__body">
             <span class="ms-row__title"><bdi>${room.name}</bdi></span>
             ${detail ? html`<span class="ms-row__detail">${detail}</span>` : nothing}
+            ${checked && !open && settings.smartStop ? html`<small data-smart-stop>${t("v4_smart_stop_room_row", "Smart Stop at {percent}% or more", { percent: formatNumber(state.locale, settings.smartStopThreshold ?? 50) })}</small>` : nothing}
             ${problem ? html`<small class="problem-line">${icon(iconNoticeWarning)}<span>${problem}</span></small>` : nothing}
             ${dailyLimit?.reached ? html`<small class="problem-line" data-daily-limit-reached>${icon(iconNoticeWarning)}<span>${dailyLimitStatusCopy(
               dailyLimit, t, (value) => formatNumber(state.locale, value),
@@ -538,7 +540,12 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
               </label>`}
             </div>
             ${roomSmartStop(t, state.locale, room.name, settings, held, (patch) =>
-              this.#intent({ type: "patch-room-settings", roomId: room.roomId, ...patch }))}
+              this.#intent({ type: "patch-room-settings", roomId: room.roomId, ...patch }), "once")}
+            ${defaults ? html`<div class="ms-row__body" data-room-frequency>
+              <span class="ms-row__title">${t("v4_room_schedule", "Cleaning frequency")}</span>
+              <small class="ms-meta">${defaults}</small>
+              ${!state.selection.useRoomSchedule ? html`<small class="ms-meta">${t("v4_frequency_skip", "Using your settings for this clean.")}</small>` : nothing}
+            </div>` : nothing}
             <label class="ms-field">${t("v4_daily_limit_title", "Daily clean limit")}
               <select
                 class="ms-select"

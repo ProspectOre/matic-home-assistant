@@ -427,3 +427,22 @@ async def test_malformed_revision_retracts_cached_canonical_statistics(hass):
         "robot_last_completed"
         not in manager.repository.robot("serial")["rooms"]["room-a"]
     )
+
+
+def test_early_mop_restarts_only_mopping_and_replays_corrections():
+    floor, record, schedule, robot = scenario()
+    schedule["progress"]["mop"] = 1
+    mop = replace(
+        record,
+        session=replace(
+            record.session,
+            mode_results=(
+                CleaningModeResult("Kitchen", "mop", "completed", 60, "room-proto"),
+            ),
+        ),
+    )
+    assert import_native_cadence(robot, floor, [mop])
+    assert schedule["progress"] == {"mop": 0, "coverage": 1}
+    assert not import_native_cadence(robot, floor, [mop])
+    assert import_native_cadence(robot, floor, [record])
+    assert schedule["progress"] == {"mop": 2, "coverage": 1}

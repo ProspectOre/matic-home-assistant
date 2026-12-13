@@ -29,17 +29,41 @@ their `smart_stop` is on. The legacy plan inputs `finish_current_room` and
 `finish_current_room_threshold` remain accepted but are deprecated. They seed
 entry settings only where those settings were not explicitly supplied.
 
-Set `smart_stop` on each room or custom area where the robot should finish
-before docking. Rooms also take `smart_stop_threshold`, a whole percent from
-0 to 100 (default 50). New entries start with Smart Stop off. For example,
-`{room: Kitchen, smart_stop: true, smart_stop_threshold: 80}` finishes
-Kitchen when it is at least 80% done or its progress is unknown.
-`{area: Entry rug, smart_stop: false}` docks immediately on Stop.
-Omitting these fields on a replacement preserves each matching entry's settings.
+### Cleaning frequency and Smart Stop
 
-The plan-wide `finish_current_room` and `finish_current_room_threshold` fields
-are deprecated. In 0.6 an explicit legacy field supplies only the corresponding
-value an entry omits. Replace those fields with entry settings in your automations.
+These controls are independent. Frequency selects work before dispatch.
+Smart Stop decides what to do if you stop the active room.
+
+The following is a **room entry** in the `rooms` list for `matic_robot.save_plan`.
+Saving replaces the whole list, so include every room and custom area to keep.
+
+```yaml
+- room: Kitchen
+  cleaning_mode: vacuum
+  coverage_setting: standard
+  smart_stop: true
+  smart_stop_threshold: 80
+  cadence:
+    scope: plan
+    mop_every_n: 3
+    coverage_every_n: 2
+    periodic_coverage_setting: heavy_duty
+```
+
+- **Customize for this plan** uses `scope: plan`, the action default. This example
+  adds mopping every third clean and Heavy duty every second clean.
+- **Use room defaults** uses `scope: shared`. Joining an existing shared room
+  adopts its rules and progress. Preview the plan before running it.
+- **Always use plan settings** uses `cadence: {scope: plan}` with no intervals.
+  Omitting `cadence` on replacement can preserve the old policy.
+- **Smart Stop** in this example finishes Kitchen if progress is at least 80%
+  or unknown. Otherwise Matic docks immediately. Omitting Smart Stop fields on
+  replacement preserves matching entries unless legacy inputs supply them.
+
+For `matic_robot.clean_room_sequence`, `use_room_schedule: true` enables shared
+tracking. Add `override_room_schedule: true` to keep your requested settings
+while crediting compatible work. Only include each room once. See
+[Which cleans count?](room-schedules.md#which-cleans-count).
 
 Matic 0.6 removed `select_plan`, `save_plan_room`, `move_plan_room` and
 `delete_plan_room`. To change a plan's rooms, save the plan again with its whole
@@ -51,8 +75,7 @@ list or edit it in Matic Map. To change the default plan, use
 
 Each item of `rooms` names either a `room` or a saved custom `area`, never
 both. An area item takes optional `cleaning_mode` and `coverage_setting`
-overrides, as Clean custom area does, and no room schedule: an area runs every
-time the plan runs. A plan can hold only areas. Saving checks that each area
+overrides, as Clean custom area does, and runs every time the plan runs. A plan can hold only areas. Saving checks that each area
 exists and was drawn on the current map.
 
 ```yaml
@@ -75,7 +98,7 @@ See [how a plan runs](cleaning.md#how-a-plan-runs) for room and area ordering.
 Before an area starts, the run checks again that it is unchanged and on the
 current map. An area counts as finished when Home Assistant sees the robot end
 its part; the robot's own report for a drawn area carries no name and isn't
-used. Areas never change room schedules. The `area_started`, `area_finished`,
+used. Areas never change room frequency counts. The `area_started`, `area_finished`,
 `area_skipped` and `area_failed` [events](automation.md#events-and-observability)
 report each. During a run, a waiting area can be skipped or moved and a cleaned
 one added again; skipping the area being cleaned stops it and the run goes on

@@ -671,7 +671,7 @@ test("Check map again on a limited map rereads the catalog once and is disabled 
   // The fixture panel fills a 1280 px page, so the strip is the inspector's.
   const strip = panel.locator(".now-copy");
   await expect(strip).toContainText("Map is read-only");
-  await expect(strip).toContainText("Cleaning needs a verified map.");
+  await expect(strip).toContainText("Wait for Matic to confirm the map before cleaning.");
   const retry = panel.locator(".home-actions").getByRole("button", { name: "Check map again", exact: true });
   await expect(retry).not.toHaveAttribute("aria-disabled", "true");
 
@@ -686,7 +686,7 @@ test("Check map again on a limited map rereads the catalog once and is disabled 
 
   await page.evaluate(() => window.__panelFixture.releaseCatalog());
   await expect(retry).not.toHaveAttribute("aria-disabled", "true");
-  await expect(strip).toContainText("Cleaning needs a verified map.");
+  await expect(strip).toContainText("Wait for Matic to confirm the map before cleaning.");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 
   // The controller that set the flag clears it when it ends: a detach in
@@ -972,7 +972,7 @@ test("the heading and notice slot stay put while the plan editor body scrolls", 
     await setGalleryNotice(page, sampleNotice("warning", `Pinned at ${width}`));
     await expect(gallery.locator("[data-notice-slot]")).toBeVisible();
     // The body holds only "Loading…" until the workflow views chunk arrives.
-    await expect(gallery.getByRole("group", { name: "Room schedule for Kitchen" })).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "Cleaning frequency for Kitchen" })).toBeVisible();
     const moved = await gallery.getByRole("heading", { level: 2 }).evaluate(async (heading) => {
       const root = heading.getRootNode();
       const body = root.querySelector(".workflow-body, .sheet-body");

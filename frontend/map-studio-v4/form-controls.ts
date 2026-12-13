@@ -30,6 +30,7 @@ font: var(--ms-t-meta);
 .stop-adjust .ms-btn { font-size: 1.25rem; padding: 0; }
 .room-stop { min-inline-size: 0; }
 .stop-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ms-space-2); }
+.stop-title #stop-scope { display: inline; margin-inline-start: var(--ms-space-1); }
 .stop-title strong { font: var(--ms-t-head); color: var(--ms-text); }
 .room-stop .ms-meta { margin: 0; overflow-wrap: anywhere; }
 /* .ms-range: 44 px tall, no UA margin (MS-RESP-09), the indicator colour. */

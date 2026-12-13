@@ -21,10 +21,9 @@ in automations or through Home Assistant actions. Use **Pause** in the Now bar t
 In **Edit**, **Show on home** adds a [shortcut](#home-shortcuts). **Cancel** asks before
 discarding changes. **More actions** > **Delete** removes the plan.
 
-A plan defines what to clean; Home Assistant automations decide when it runs.
 **Matic settings** (Settings > Devices & services > Matic (Unofficial) >
 Configure) sets the default plan and resets room cleaning history. Rooms can
-also have [room schedules](room-schedules.md) for mopping or deeper vacuuming.
+also have [cleaning frequency rules](room-schedules.md).
 
 <a id="how-a-plan-runs"></a>
 ### How a plan runs
@@ -71,8 +70,10 @@ every room is held and the plan has no custom areas, the run does not start.
 
 ### Stopping a plan
 
-Stop uses the Smart Stop setting for the current room or custom area in this
-plan:
+Open **Plans > your plan > Rooms**, choose a room and turn on **Smart Stop**.
+Drag the slider or use **−** and **+** to adjust by one percentage point.
+Each room in each plan has its own setting. For one run, use **Choose rooms**.
+The Matic app and physical robot controls keep their own stop behavior.
 
 - **Off** sends the robot to the dock immediately, without checking progress.
 - **On for a room** finishes the room before docking when its estimated
@@ -96,16 +97,15 @@ and saved maps.
 
 For a spill, choose **Home** > **Clean an area**, draw on the current floor, review the spot and tap **Clean once**. There is no need to name or save it.
 
-On **Home**, **Clean everything** uses the robot's defaults, room schedules and daily limits for every room on its floor.
-Tap **Repeat** to see which of the robot's last five cleans you can run again.
-Check the rooms and time, then tap the clean to run it again. Tap outside to cancel.
+On **Home**, **Clean everything** uses the robot's defaults, shared frequency rules and daily limits for every room on its floor.
+Tap **Repeat** to pick from the last five cleans. Tap outside to cancel.
 **Choose rooms** selects rooms from the map or list.
 **Cleaning settings** starts from robot defaults; set mode and coverage for the whole clean.
 **Set per room** changes one room and its [daily clean limit](room-schedules.md#daily-clean-limit).
 Coverage is **Quick**, **Optimal** or **Heavy duty** and doesn't change mopping;
 the robot's **Double-pass mopping** setting adds a mop pass. When a room's
-schedule has work due, **Use room schedules** includes it; turn it off to use
-only your settings ([room schedules](room-schedules.md#one-time-room-cleans)).
+schedule has work due, **Use room defaults** includes it; turn it off to use
+only your settings ([cleaning frequency rules](room-schedules.md#one-time-room-cleans)).
 The line above the button lists the rooms in order, then "back to the dock",
 and says when the clean needs more than one part. Pause, Resume and Stop are in
 the [Now bar](map.md#now-bar).

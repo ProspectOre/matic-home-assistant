@@ -9,7 +9,7 @@
 | --- | --- |
 | Rotate fairly through rooms and save per-room settings | [Plans and Smart Order](cleaning.md#saved-plans) |
 | Mix rooms and custom areas, and know when the robot docks | [How a plan runs](cleaning.md#how-a-plan-runs) |
-| Mop or deep-clean a room every few cleans | [Room schedules](room-schedules.md) |
+| Mop or deep-clean a room every few cleans | [Cleaning frequency](room-schedules.md) |
 | Clean when I leave or another device triggers it | [Automations and blueprints](automation.md) |
 | Finish the current room before docking | [Smart Stop](cleaning.md#stopping-a-plan) |
 | Skip a room, clean one next or clean one again mid-clean | [Changing a running clean](queue-changes.md) |

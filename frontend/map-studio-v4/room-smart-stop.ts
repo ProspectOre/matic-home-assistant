@@ -7,7 +7,7 @@ type Stop = Pick<PlanRoom, "smartStop" | "smartStopThreshold">;
 /** The saved plan and one-time picker use the same percentage and Stop behavior. */
 export const roomSmartStop = (
   t: Translate, locale: string, name: string, setting: Stop, held: string | null,
-  patch: (change: Stop) => void,
+  patch: (change: Stop) => void, scope: "plan" | "once",
 ) => {
   const enabled = setting.smartStop === true;
   const value = setting.smartStopThreshold ?? 50;
@@ -24,15 +24,16 @@ export const roomSmartStop = (
     @click=${() => change(value + delta)}>${delta < 0 ? "−" : "+"}</button>`;
   return html`<div class="room-stop">
     <label class="ms-switch-row">
-      <span class="ms-row__body"><span class="stop-title">${title}${enabled ? html`<strong class="ms-num">${percent}%</strong>` : nothing}</span>
+      <span class="ms-row__body"><span class="stop-title"><span>${title} <small class="ms-meta" id="stop-scope">${scope === "plan"
+        ? t("v4_stop_plan_scope", "This plan") : t("v4_stop_once_scope", "This clean")}</small></span>${enabled ? html`<strong class="ms-num">${percent}%</strong>` : nothing}</span>
         <small id=${id} class="ms-meta">${enabled
           ? value === 0 ? t("v4_smart_stop_always", "When you tap Stop, always finish this room.")
-            : t("v4_smart_stop_room_threshold", "Finish the room at this progress or higher.")
+            : t("v4_smart_stop_room_threshold", "Finish the room if it’s this far along.")
           : t("v4_smart_stop_room_off", "Stop sends Matic straight to the dock.")}</small>
       </span>
       <button type="button" class="ms-switch" role="switch" aria-label=${label}
         aria-checked=${String(enabled)} aria-disabled=${held ? "true" : nothing}
-        aria-describedby=${[id, enabled && value > 0 && id + "-detail", held].filter(Boolean).join(" ")}
+        aria-describedby=${["stop-scope", id, enabled && value > 0 && id + "-detail", held].filter(Boolean).join(" ")}
         @click=${() => { if (!held) patch({ smartStop: !enabled }); }}></button>
     </label>
     ${enabled ? html`<div class="stop-adjust">

@@ -314,3 +314,17 @@ def test_progress_is_clamped_before_calculating_due_work() -> None:
         verified_mode="vacuum",
         verified_coverage="quick",
     ) == {"mop": 0, "coverage": 0}
+
+
+@pytest.mark.parametrize("mode", ["mop", "vacuum_and_mop"])
+def test_verified_early_mop_restarts_interval_without_rewriting_old_events(
+    mode: str,
+) -> None:
+    state = {"mop_every_n": 4, "mop_due": False, "coverage_every_n": 3}
+    before = {"mop": 1, "coverage": 0}
+    assert advance_cadence(
+        state, before, verified_mode=mode, verified_coverage=None
+    ) == {"mop": 0, "coverage": 1}
+    assert advance_cadence(
+        state, before, verified_mode=mode, verified_coverage=None, credit_mop=False
+    ) == {"mop": 2, "coverage": 1}

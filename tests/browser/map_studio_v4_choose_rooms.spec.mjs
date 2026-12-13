@@ -282,11 +282,11 @@ test("what wins is shown", async ({ page }) => {
   const why = "Also mopping Kitchen.";
   await expect(settingsDialog(gallery)).toContainText(why);
   // Without room schedules nothing is added.
-  await settingsDialog(gallery).getByRole("switch", { name: "Use room schedules" }).click();
+  await settingsDialog(gallery).getByRole("switch", { name: "Use room defaults" }).click();
   await expect.poll(async () => (await snapshot(page)).selection.useRoomSchedule).toBe(false);
   await expect(settingsDialog(gallery)).not.toContainText(why);
   await expect(rooms.nth(0)).toHaveAccessibleName("Kitchen");
-  await settingsDialog(gallery).getByRole("switch", { name: "Use room schedules" }).click();
+  await settingsDialog(gallery).getByRole("switch", { name: "Use room defaults" }).click();
   // A clean that already mops has nothing added.
   await settingsDialog(gallery).getByRole("combobox", { name: "Cleaning mode", exact: true }).selectOption("vacuum_and_mop");
   await expect(settingsDialog(gallery)).not.toContainText(why);
@@ -396,6 +396,8 @@ test("the chip, the composer and its settings pass axe", async ({ page }) => {
 
 test("the room selector leaves the fitted map clear on a small phone @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+  await expect(chip(gallery)).toBeHidden();
+  await gallery.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
   const controls = chip(gallery);
   const scene = canvas(gallery).locator(".scene-window");
   await expect(controls).toBeVisible();

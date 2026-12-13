@@ -125,6 +125,7 @@ def apply_verified_cadence(
     current_identity: str | None = None,
     validate_current_identity: bool = False,
     verified_coverage: str | None = None,
+    partial: bool = False,
 ) -> bool:
     """Credit a managed completion; coverage stays due without causal proof."""
     if (
@@ -175,15 +176,27 @@ def apply_verified_cadence(
         progress if isinstance(progress, Mapping) else None,
         verified_mode=room.cleaning_mode,
         verified_coverage=verified_coverage,
+        credit_mop=not partial,
     )
     if scope == "shared":
         if completion_id is not None and completed_at is not None:
+            # Older events must retain their original replay semantics. Mark
+            # only completions for which verified mopping changes the result.
+            evidence = cadence_state
+            if not partial and (
+                room.cleaning_mode == "mop"
+                or (
+                    room.cleaning_mode == "vacuum_and_mop"
+                    and not cadence_state.get("mop_due")
+                )
+            ):
+                evidence = {**cadence_state, "credit_mop": True}
             if not record_completion(
                 schedule,
                 completion_id,
                 at=completed_at,
                 source="managed",
-                snapshot=cadence_state,
+                snapshot=evidence,
                 mode=room.cleaning_mode,
                 coverage=verified_coverage,
             ):
@@ -193,10 +206,10 @@ def apply_verified_cadence(
     else:
         record["progress"] = next_progress
     if isinstance(policy, dict):
-        if (
-            cadence_state.get("mop_due") is True
-            and room.cleaning_mode == "vacuum_and_mop"
-        ):
+        if cadence_state.get("mop_due") is True and room.cleaning_mode in {
+            "mop",
+            "vacuum_and_mop",
+        }:
             policy["do_mop_next"] = False
         if (
             cadence_state.get("coverage_due") is True

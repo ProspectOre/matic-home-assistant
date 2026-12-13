@@ -283,7 +283,7 @@ export class MaticMapComparisonV4 extends LitElement {
           ? { key: "v4_comparison_unknown_coverage", fallback: "Map coverage details are unavailable or incomplete, so differences are unknown." }
           : this.#registered
           ? { key: "v4_comparison_aligned_no_shared", fallback: "These maps don't share enough floor to count changes." }
-          : { key: "v4_comparison_unaligned", fallback: "Matic can't verify alignment. Compare the maps visually." });
+          : { key: "v4_comparison_unaligned", fallback: "The maps may not line up. Compare them visually." });
       this.requestUpdate();
       await this.updateComplete;
       this.#publishPreviews();

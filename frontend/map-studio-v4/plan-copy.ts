@@ -104,7 +104,7 @@ export const shortcutSummary = (t: Translate, locale: string, plan: SavedPlan): 
     const scope = roomsAndAreas(t, locale, rooms, steps.length - rooms, "home");
     const vacuum = steps.some(step => step.cleaningMode !== "mop");
     const mop = steps.some(step => step.cleaningMode !== "vacuum" || step.cadenceReasons.includes("mop_due"));
-    const mode = vacuum && mop ? t("v4_home_vacuum_mop", "Vacuum + mop")
+    const mode = vacuum && mop ? t("v4_home_vacuum_mop", "Vacuum and mop")
       : vacuum ? t("v4_mode_vacuum", "Vacuum") : t("v4_mode_mop", "Mop");
     return `${scope} · ${mode}`;
   }

@@ -633,7 +633,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     ]);
     await page.unroute("**/chunks/home-space-*.js");
     const limited = await loadGallery(page, { scenario: "map-limited" });
-    await expect(limited.locator(".now-detail")).toContainText("Cleaning needs a verified map.");
+    await expect(limited.locator(".now-detail")).toContainText("Wait for Matic to confirm the map before cleaning.");
     expect(await limited.evaluate((element) => {
       const { workflow, notice } = element.getWorkspaceSnapshot();
       return { workflow, notice };
@@ -781,7 +781,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // A room's schedule is inside its settings.
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     // Reset lives in the room's "More for {room}" menu.
-    const more = inspector.getByRole("group", { name: "Room schedule for Kitchen" }).getByRole("button", { name: "More for Kitchen" });
+    const more = inspector.getByRole("group", { name: "Cleaning frequency for Kitchen" }).getByRole("button", { name: "More for Kitchen" });
     await more.click();
     await expect(inspector.getByRole("menuitem", { name: "Reset vacuum rotation progress for Kitchen" })).toBeVisible();
     const reset = inspector.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" });
@@ -841,7 +841,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const inspector = gallery.locator(".inspector");
     await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-    await expect(inspector.getByRole("group", { name: "Room schedule for Kitchen" })).toBeVisible();
+    await expect(inspector.getByRole("group", { name: "Cleaning frequency for Kitchen" })).toBeVisible();
     await expect(inspector).toContainText("Reset mopping progress to resume this schedule.");
     await expect(inspector).toContainText("Reset vacuum rotation progress to resume this schedule.");
     await expect(inspector.getByRole("button", { name: "Reset mopping progress for Kitchen" })).toBeVisible();
@@ -1166,12 +1166,12 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: "Choose rooms", exact: true }).click();
     const roomList = gallery.getByRole("list", { name: "Rooms to clean", exact: true });
     // Due work: the shared schedule's due work puts the
-    // "Use room schedules" switch in the settings row, on by
+    // "Use room defaults" switch in the settings row, on by
     // default; off sends the user's settings alone and keeps the switch.
     await expect(gallery.getByRole("switch")).toHaveCount(0);
     await roomList.getByRole("checkbox").first().check();
     await gallery.getByRole("button", { name: /^Cleaning settings/ }).click();
-    const useSchedule = gallery.getByRole("switch", { name: "Use room schedules" });
+    const useSchedule = gallery.getByRole("switch", { name: "Use room defaults" });
     await expect(useSchedule).toHaveAttribute("aria-checked", "true");
     expect((await snapshot(page)).selection.useRoomSchedule).toBe(true);
     await useSchedule.click();
@@ -2425,7 +2425,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("a limited map while idle offers one map check", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
     await expect(gallery.locator(".now-title")).toHaveText("Map is read-only");
-    await expect(gallery.locator(".now-detail")).toHaveText("Cleaning needs a verified map.");
+    await expect(gallery.locator(".now-detail")).toHaveText("Wait for Matic to confirm the map before cleaning.");
     await expect(gallery.locator("#home-reason, .clean-bar, .home-shortcuts")).toHaveCount(0);
     const retry = gallery.locator(".home-actions").getByRole("button", { name: "Check map again", exact: true });
     await expect(retry).not.toHaveAttribute("aria-disabled", "true");
@@ -2446,7 +2446,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         resources: { ...state.resources, catalog: { ...state.resources.catalog, status: "loading" } },
       });
     });
-    await expect(gallery.locator(".now-detail")).toHaveText("Cleaning needs a verified map.");
+    await expect(gallery.locator(".now-detail")).toHaveText("Wait for Matic to confirm the map before cleaning.");
     await expect(retry).not.toHaveAttribute("aria-disabled", "true");
 
     // While the user's recheck runs the button stays, disabled, and the strip says so.
@@ -5413,12 +5413,12 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(kitchen).toHaveAttribute("aria-expanded", "true");
     await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(1);
     // The open room shows its Schedule group, headed, not a disclosure.
-    const cadenceSettings = list.getByRole("group", { name: "Room schedule for Kitchen" });
+    const cadenceSettings = list.getByRole("group", { name: "Cleaning frequency for Kitchen" });
     await expect(cadenceSettings).toHaveCount(1);
-    await expect(cadenceSettings.getByRole("heading", { level: 3, name: "Room schedule" })).toBeVisible();
+    await expect(cadenceSettings.getByRole("heading", { level: 3, name: "Cleaning frequency" })).toBeVisible();
     await expect(cadenceSettings.getByRole("spinbutton")).toHaveCount(0);
-    await expect(cadenceSettings.getByRole("switch", { name: "Occasional mopping" })).not.toBeChecked();
-    await expect(cadenceSettings.getByRole("switch", { name: "Vacuum rotation" })).not.toBeChecked();
+    await expect(cadenceSettings.locator(".frequency-choice > summary")).toHaveAccessibleName("Always use plan settings");
+    await expect(cadenceSettings.getByRole("switch")).toHaveCount(0);
     const second = list.getByRole("button", { name: /^Settings for / }).nth(1);
     await second.click();
     await expect(second).toHaveAttribute("aria-expanded", "true");
@@ -5649,7 +5649,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
       const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
       await rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-      const cadence = rooms.getByRole("group", { name: "Room schedule for Kitchen" });
+      const cadence = rooms.getByRole("group", { name: "Cleaning frequency for Kitchen" });
       const mopInterval = cadence.getByRole("spinbutton", { name: "Mop every 100 cleans" });
       const coverageInterval = cadence.getByRole("spinbutton", { name: "Heavy duty vacuum every 2 cleans" });
       const coverage = cadence.getByLabel("Vacuum level for Kitchen");
@@ -10373,7 +10373,7 @@ test.describe("Map Studio accessibility baselines", () => {
     await settleWorkspace(gallery);
     await gallery.getByRole("button", { name: /^Cleaning settings/ }).click();
     const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
-    await expect(dialog.getByRole("switch", { name: "Use room schedules" })).toBeVisible();
+    await expect(dialog.getByRole("switch", { name: "Use room defaults" })).toBeVisible();
     await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
     const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
     expect(axeFindings(violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);

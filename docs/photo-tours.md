@@ -8,7 +8,7 @@
 - For one tour, an admin can send one robot a room ID and `pose` with `x` and `y` in metres, `heading` in radians and the current `map_session_key`.
 - `viewpoint: Front door` uses a saved position and direction. For either precise option, `look_around` takes 2 to 4 photos evenly spaced around a full turn.
 
-Precise stops have been tested in simulation. Physical verification is still pending.
+Precise stops have been tested in simulation. Testing on a robot is still pending.
 In **Photos**, choose **Take photo** where Matic stands or open **Photo tour** and tap rooms in visit order.
 Tap a numbered room and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
 Aim with the dot or angle slider. The cone indicates direction only. Walls and the camera’s field of view affect the photo.

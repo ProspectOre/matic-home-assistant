@@ -9,7 +9,7 @@ integration has), **robot** (needs new robot evidence).
 
 | Button | Does | Tag |
 | --- | --- | --- |
-| **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Room schedules and daily limits apply. | panel |
+| **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Shared frequency rules and daily limits apply. | panel |
 | **Choose rooms** | Switches the map to 2D room colors and starts a selection. | panel |
 | **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
 | **Repeat** | Opens a list of up to five recent cleans. Check the rooms and date before choosing a clean. | panel |
@@ -130,16 +130,14 @@ one-line summary:
    first. New rooms use robot defaults for mode and vacuum coverage. Room daily
    clean limits apply across plans and one-time cleans. A row shows differences.
 2. **Cleaning order**: Smart Order or Saved order.
-3. **Rules**, summarized from the saved plan: room schedules, Hold occupied
+3. **Rules**, summarized from the saved plan: cleaning frequency, Hold occupied
    rooms and When finished. When finished contains only Return to the dock;
    its summary can include the enabled Smart Stop room and area counts.
 4. **On Home**: show this plan as a Home shortcut.
 
-Open a room’s settings to schedule mopping or change vacuum coverage every
-few completed cleans. Each row shows when the work is due. Turning off a switch clears
-only that row, including its next-clean override. Save the plan to apply changes.
-Schedules count cleans across plans by default. Choose **Which cleans count?** to count
-only this plan, or use the room menu to reset progress.
+**Cleaning frequency** offers **Use room defaults**, **Customize for this plan**
+and **Always use plan settings**. [Which cleans count?](../room-schedules.md#which-cleans-count)
+explains shared progress, manual starts and the Matic app.
 
 Drawing an area from Plans or a room card moves through Draw and Review. Review
 shows the circles the robot can clean, approximate size and the map rooms they touch.

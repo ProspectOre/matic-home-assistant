@@ -6,7 +6,7 @@ import { roomSmartStop } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconNewArea, iconNoticeWarning } from "./icons";
 import { iconDue, iconMoveDown, iconMoveUp, iconPlus } from "./workflow-icons";
 import { shelfRow } from "./shelf-row";
-import type { CadenceReason, CleaningMode, CoverageSetting, PlanRoom, SavedArea, SavedPlan } from "./backend-contracts";
+import type { CadenceReason, CleaningMode, CoverageSetting, RoomCadencePolicy, PlanRoom, SavedArea, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type PlanDraftArea, type WorkspaceIntent, type WorkspaceState } from "./contracts";
 import { COVERAGES, MODES, coverageLabel, modeLabel, scheduleBlock } from "./plan-cadence";
 import { PLAN_VIEWS_TAG } from "./element-tags";
@@ -65,6 +65,7 @@ export class MaticPlanViewsV4 extends LitElement {
   /** The control a move or an area change was made from, focused again once the rows have moved. */
   #refocus: string | null = null;
   /** Restore a toggled interval only within this edit session. */
+  readonly #choices = new Map<string, RoomCadencePolicy>();
   readonly #intervals = new Map<string, number>();
   /** The open room's "More for {room}" menu. */
   readonly #roomMenu = new MenuController(this, ".room-more", "> button");
@@ -377,7 +378,7 @@ export class MaticPlanViewsV4 extends LitElement {
     // The menu belongs to the open room; it closes with it, and while a save holds Edit.
     const previous = changed.get("state") as WorkspaceState | undefined;
     if (previous && (previous.expandedRoom !== this.state.expandedRoom || this.state.planView !== "edit" || this.state.dialog || this.#held())) this.#roomMenu.open = false;
-    if (previous && (previous.planDraft.id !== this.state.planDraft.id || previous.workflow !== this.state.workflow || this.state.planView !== "edit")) this.#intervals.clear();
+    if (previous && (previous.planDraft.id !== this.state.planDraft.id || previous.workflow !== this.state.workflow || this.state.planView !== "edit")) { this.#intervals.clear(); this.#choices.clear(); }
   }
 
   // A keyed move re-inserts the row, which drops focus, so the arrow takes it
@@ -601,14 +602,14 @@ export class MaticPlanViewsV4 extends LitElement {
             >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === room.coverageSetting}>${coverageLabel(this.#t, option)}</option>`)}</select>
           </label>`}
         </div>
-        ${roomSmartStop(this.#t, this.state.locale, name, room, held, (patch) => this.#patchRoom(index, patch))}
+        ${roomSmartStop(this.#t, this.state.locale, name, room, held, (patch) => this.#patchRoom(index, patch), "plan")}
         ${modeLocked ? html`<p class="schedule-note" id="mode-reason"><span>${this.#t("v4_cadence_clear_mop_to_change_normal", "Turn the mopping schedule off to change the cleaning mode.")}</span></p>` : nothing}
         ${scheduleBlock({
           t: this.#t,
           state: this.state,
           intent: (intent) => this.#intent(intent),
           held,
-          intervals: this.#intervals,
+          intervals: this.#intervals, choices: this.#choices,
           menu: this.#roomMenu,
         }, room, index, name)}
       </div>` : nothing}

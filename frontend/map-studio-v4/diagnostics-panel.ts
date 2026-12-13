@@ -91,7 +91,7 @@ textarea { inline-size:100%; min-block-size:9rem; font:var(--ms-t-meta); }
         [this.#t("v4_map_health", "Map health"), label(entry?.health)],
         [this.#t("v4_blocked_by", "Blocked by"), !entry ? unknown : entry.mapBlockReason ? label(entry.mapBlockReason) : this.#t("v4_nothing", "Nothing"), !entry?.mapBlockReason],
         [this.#t("v4_floor_verified", "Floor confirmed"), this.state.map.floorCoherent ? yes : no],
-        [this.#t("v4_session_verified", "Session verified"), this.state.map.sessionVerified ? yes : no],
+        [this.#t("v4_session_verified", "Map connection confirmed"), this.state.map.sessionVerified ? yes : no],
         [this.#t("v4_map_complete", "Map complete"), this.state.map.complete ? yes : no],
         [this.#t("v4_saved_floor_count", "Saved floors"), String(this.state.floor.classifiedCount)],
         [this.#t("v4_stream_failures", "Stream failures"), String(entry?.streamFailures ?? unknown), entry?.streamFailures === 0],

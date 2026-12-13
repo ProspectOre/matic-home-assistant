@@ -118,12 +118,12 @@ per robot and 1,200 points per path. Gaps in the robot's location stay visible.
 
 ## Saved maps
 
-**Activity → Maps → Map history** lists saved maps by date, each
+**Activity > Maps > Map history** lists saved maps by date, each
 showing one floor, read only and never where the robot is now. With three or
 more, a slider runs from **Oldest** to **Live**. **Mapped floors** appears when
 another floor is mapped. Going back to **Activity** returns to the live floor.
 
-Open **Settings → Maps and storage** to see how many maps you have and how
+Open **Settings > Maps and storage** to see how many maps you have and how
 much space they use. Tap a map’s name to rename, keep or delete it.
 Select checkboxes to work with multiple maps.
 

@@ -30,7 +30,7 @@ These change defaults; existing installs keep what they have.
   firmware Repair says what changed and what still works, in the three-part
   form, and offers one action or none.
 - **One vocabulary**, from [copy style](../copy-style.md#vocabulary): Smart
-  Order and Smart Stop are the feature names; "room schedule" everywhere
+  Order and Smart Stop are the feature names; "Cleaning frequency" in room settings
   ("Smart cleaning" and "cadence" go); "Matic app schedules", not "Robot
   schedules"; "Cleaning history" for past runs across the entity, panel and
   docs. Action IDs, fields and wire values keep their names.

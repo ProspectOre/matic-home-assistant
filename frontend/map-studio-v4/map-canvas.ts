@@ -51,7 +51,8 @@ export const describeMap = (state: WorkspaceState, localize?: Localize): string 
     );
   }
   // The missing-map message or Home status already explains a pending or unavailable map.
-  if (!canShowLiveMap(state)) return "";
+  if (!canShowLiveMap(state)) return state.coherence === "verifying"
+    ? t("v4_map_transition_hint", "Room selection is not available yet.") : "";
   const pose = canShowExactPose(state)
     ? t("v4_robot_position_verified", "The robot's position is confirmed.")
     : state.seen
@@ -146,14 +147,12 @@ export class MaticMapCanvasV4 extends LitElement {
     @media (hover: none) and (pointer: coarse) { .camera-steps { display: none; } }
 
 
-    .map-message { position: absolute; z-index: 4; }
     /* Only the saved date needs a second row. Keep room selection above the labels. */
     .map-rail > .ms-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; pointer-events: none; }
     .map-rail > .ms-chip > span { overflow: hidden; text-overflow: ellipsis; }
     .map-rail:has(> .ms-chip) .map-tools { inset-block-start: var(--row); }
     .choosing { align-items: center; min-inline-size: 0; }
     .choosing .ms-chip { block-size: auto; min-block-size: 1.5rem; overflow-wrap: anywhere; }
-    @media (any-pointer: coarse) { .choosing .ms-btn { min-inline-size: var(--ms-control); min-block-size: var(--ms-control); } }
 
     .scene-window {
       position: absolute;
@@ -162,7 +161,6 @@ export class MaticMapCanvasV4 extends LitElement {
       overflow: hidden;
     }
 
-    .scene-window[hidden] { display: none; }
 
     .scene-canvas,
     .overlay-canvas {
@@ -172,10 +170,10 @@ export class MaticMapCanvasV4 extends LitElement {
       block-size: 100%;
     }
 
-    .scene-canvas { z-index: 0; }
     .overlay-canvas { z-index: 1; pointer-events: none; }
 
     .map-message {
+      position: absolute; z-index: 4;
       inset: calc((100% - var(--map-sheet-offset, 0px)) / 2) auto auto 50%;
       translate: -50% -50%;
       inline-size: min(22rem, calc(100% - 2rem));
@@ -735,7 +733,7 @@ export class MaticMapCanvasV4 extends LitElement {
           ${!saved && state.workflow === "rooms" ? html`
             <div part="room-mode" class="choosing ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_choosing_rooms", "Choosing rooms")}>
               <span class="ms-chip ms-chip--selected" aria-hidden="true">${this.#t("v4_choosing_rooms", "Choosing rooms")}</span>
-              <button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
+              <button class="ms-btn" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
             </div>
           ` : nothing}
         </div>
@@ -826,7 +824,7 @@ export class MaticMapCanvasV4 extends LitElement {
         ${showScene ? this.#legends() : nothing}
 
         ${message ? html`
-          <div role="status" part="missing-map" class="map-message ms-surface ms-surface--floating"><strong part="map-message-text">${message}</strong></div>
+          <div part="missing-map" class="map-message ms-surface ms-surface--floating"><strong part="map-message-text">${message}</strong></div>
         ` : nothing}
         ${this.#rendererStatus(showScene)}
         <div class="ms-sr-only" aria-live="polite" aria-atomic="true">

@@ -316,7 +316,7 @@ test("@safety opening comparison releases the main scene and closing re-admits t
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
   await expect.poll(() => page.evaluate(() => window.archiveRun.mainCanvas.rendererDiagnostics()?.sourcePoints)).toBe(0);
   await expect(page.getByRole("button", { name: "Close comparison", exact: true })).toBeVisible();
-  await expect(page.getByText("Matic can't verify alignment. Compare the maps visually.", { exact: true })).toBeVisible();
+  await expect(page.getByText("The maps may not line up. Compare them visually.", { exact: true })).toBeVisible();
   const reads = await page.evaluate(() => window.archiveRun.control.sceneReads.length);
   await page.evaluate(async () => { await window.archiveRun.effects.refreshCatalog(true); });
   expect(await page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
@@ -333,7 +333,7 @@ test("@safety revoked access clears both loaded comparison panes", async ({ page
   await page.getByRole("checkbox", { name: "Saved 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Saved 2", exact: true }).check();
   await page.getByRole("button", { name: "Compare selected", exact: true }).click();
-  await expect(page.getByText("Matic can't verify alignment. Compare the maps visually.", { exact: true })).toBeVisible();
+  await expect(page.getByText("The maps may not line up. Compare them visually.", { exact: true })).toBeVisible();
   await page.evaluate(() => {
     const store = window.archiveRun.store;
     store.replace({ ...store.value, host: { ...store.value.host, administrator: false } });

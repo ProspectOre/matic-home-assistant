@@ -197,7 +197,7 @@ for (const mobile of [false, true]) {
     const coverage = settings.getByRole("combobox", { name: "Vacuum coverage", exact: true });
     // The fixture has scheduled mopping due even though its base mode is Vacuum.
     await expect(settings.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
-    await settings.getByRole("switch", { name: "Use room schedules" }).click();
+    await settings.getByRole("switch", { name: "Use room defaults" }).click();
     await expect(settings.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
     await coverage.selectOption("heavy_duty");
     await mode.selectOption("mop");
