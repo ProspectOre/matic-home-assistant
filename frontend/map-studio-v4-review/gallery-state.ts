@@ -760,7 +760,9 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         nextRunEstimateSeconds: null,
       }]));
     case "home-plan-blocked":
-      return withPlans(state, catalogWith([planWithRooms(savedDailyPlan(), savedDailyPlan().rooms, {
+      return withPlans(state, catalogWith([planWithRooms(savedDailyPlan(), savedDailyPlan().rooms.map((room, index): PlanRoom => index === 0
+        ? { ...room, cadence: { ...sharedCadencePolicy(), scope: "plan" }, cadenceReasons: ["cadence_progress_unverified"] }
+        : room), {
         nextRunPreview: previewFor([], { blocker: "cadence_progress_unverified" }),
         nextRunEstimateSeconds: null,
       })]));

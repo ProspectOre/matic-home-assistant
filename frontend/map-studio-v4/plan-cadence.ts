@@ -47,15 +47,15 @@ export const cadenceProblem = (t: Translate, reasons: readonly CadenceReason[]):
   if (reasons.includes("mop_progress_unverified") || reasons.includes("coverage_progress_unverified")) {
     const unverified: string[] = [];
     if (reasons.includes("mop_progress_unverified")) {
-      unverified.push(t("v4_cadence_mop_progress_unverified", "Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm."));
+      unverified.push(t("v4_cadence_mop_progress_unverified", "Reset mopping progress to resume this schedule."));
     }
     if (reasons.includes("coverage_progress_unverified")) {
-      unverified.push(t("v4_cadence_coverage_progress_unverified", "Can't run this schedule until you reset its vacuum rotation progress, which Home Assistant can't confirm."));
+      unverified.push(t("v4_cadence_coverage_progress_unverified", "Reset vacuum rotation progress to resume this schedule."));
     }
     return unverified.join(" ");
   }
   if (reasons.includes("cadence_progress_unverified")) {
-    return t("v4_cadence_progress_unverified", "Can't run this schedule until you reset its progress, which Home Assistant can't confirm.");
+    return t("v4_cadence_progress_unverified", "Reset schedule progress to resume this schedule.");
   }
   if (reasons.includes("invalid_cadence_policy")) {
     return t("v4_cadence_policy_invalid", "The room schedule needs review before it can be applied.");
@@ -359,7 +359,7 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
       label: mopLabel(t, locale, policy.mopEveryN),
       status: statusLine(t, locale, f, "mop"),
       reason: mopUnverified
-        ? t("v4_cadence_mop_progress_unverified", "Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.")
+        ? t("v4_cadence_mop_progress_unverified", "Reset mopping progress to resume this schedule.")
         : mopBlocked ? t("v4_cadence_mop_requires_vacuum", "This mode already mops every clean. Choose Vacuum above for occasional mopping.") : null,
       blocked: mopBlocked,
       unverified: mopUnverified,
@@ -369,7 +369,7 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
       label: rotationLabel(t, locale, level, policy.coverageEveryN),
       status: statusLine(t, locale, f, "coverage"),
       reason: coverageUnverified
-        ? t("v4_cadence_coverage_progress_unverified", "Can't run this schedule until you reset its vacuum rotation progress, which Home Assistant can't confirm.")
+        ? t("v4_cadence_coverage_progress_unverified", "Reset vacuum rotation progress to resume this schedule.")
         : legacyCoverage
           ? coverageNeedsVacuum(t)
           : coverageBlocked

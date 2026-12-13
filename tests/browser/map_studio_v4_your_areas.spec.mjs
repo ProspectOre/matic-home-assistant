@@ -87,8 +87,8 @@ test.describe("the plan shortcut opens the full due list", () => {
   test("a blocked plan's reason shows whole too", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-blocked", viewport: { width: 1440, height: 900 } });
     const card = shortcutTile(gallery, "Daily clean");
-    await expect(card.locator(".shortcut-open")).toHaveAccessibleDescription("Couldn’t confirm the next run");
-    await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(card.locator(".shortcut-open")).toHaveAccessibleDescription("Reset Kitchen’s schedule progress to run this plan.");
+    await expect(card.getByRole("button", { name: "Review" })).toBeVisible();
     await expect(runButton(gallery, "Daily clean")).toHaveCount(0);
     expect(await card.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(false);
   });
@@ -369,8 +369,8 @@ test.describe("home shortcuts: review fixes", () => {
         bottom = bounds.y + bounds.height;
         const title = await card.locator(".shortcut-open").boundingBox();
         const action = card.locator(":scope > button.ms-btn");
-        if (await card.getByRole("status").count()) {
-          await expect(action).toHaveAccessibleName("Try again");
+        if (await card.getByRole("button", { name: "Review" }).count()) {
+          await expect(action).toHaveAccessibleName("Review");
           await expect(action).toBeEnabled();
         } else {
           await expect(action).toHaveAttribute("aria-disabled", "true");
@@ -410,7 +410,7 @@ test.describe("home shortcuts: review fixes", () => {
     for (const status of ["loading", "error"]) {
       await patchState(gallery, { resources: { ...(await snapshot(page)).resources, plans: { ...plans, status } } });
       await expect(runButton(gallery, "Daily clean")).toHaveCount(0);
-      await expect(card.getByRole("status")).toHaveText(status === "loading" ? "Checking schedule…" : "Couldn’t confirm the next run");
+      await expect(card.getByRole("status")).toHaveText(status === "loading" ? "Loading plan…" : "Couldn’t load plan details");
       await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(status === "loading" ? 0 : 1);
     }
   });
@@ -655,7 +655,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
       window.__panelFixture.deferNextPlansRead();
     }, PLAN_CATALOG);
     await retry.click();
-    await expect(card.getByRole("status")).toHaveText("Checking schedule…");
+    await expect(card.getByRole("status")).toHaveText("Loading plan…");
     await expect(retry).toHaveCount(0);
     await page.evaluate(() => window.__panelFixture.releasePlansRead());
     await expect(card.getByRole("button", { name: "Run Daily clean" })).toBeEnabled();

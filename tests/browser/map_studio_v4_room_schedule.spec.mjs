@@ -428,8 +428,8 @@ test.describe("room schedule model", () => {
         turnOff: m.withoutLegacyCoverage(p({ scope: "shared", coverageEveryN: 3, periodicCoverageSetting: "heavy_duty", doCoverageNext: true })),
       };`);
     expect(result).toEqual({
-      unverified: ["Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.", true, false,
-        "Can't run this schedule until you reset its vacuum rotation progress, which Home Assistant can't confirm.", true,
+      unverified: ["Reset mopping progress to resume this schedule.", true, false,
+        "Reset vacuum rotation progress to resume this schedule.", true,
         "Can't run this plan until you review Kitchen's schedule on this map."],
       mopMode: ["This mode already mops every clean. Choose Vacuum above for occasional mopping.", true,
         "Can't add a vacuum rotation until this room's cleaning mode includes vacuuming.", true, false],
@@ -1142,7 +1142,7 @@ test.describe("room menu and Reset", () => {
     const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     await expect(schedule.getByText("Can't run this plan until you fix Kitchen's schedule.", { exact: true })).toBeVisible();
     const mop = schedule.getByRole("spinbutton", { name: /^Mop/ });
-    await expect(mop).toHaveAccessibleDescription("Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.");
+    await expect(mop).toHaveAccessibleDescription("Reset mopping progress to resume this schedule.");
     const reset = schedule.getByRole("button", { name: "Reset mopping progress for Kitchen" });
     await expect(reset).toHaveText("Reset mopping");
     await reset.click();

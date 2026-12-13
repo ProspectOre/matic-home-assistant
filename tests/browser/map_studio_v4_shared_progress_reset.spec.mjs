@@ -32,7 +32,7 @@ test("a shared schedule's unverified progress loads and resets both modes", asyn
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
   await panel.locator("[data-plan-preview]").click();
-  const reason = "Can't run this plan until you reset Kitchen's schedule progress, which Home Assistant can't confirm.";
+  const reason = "Reset Kitchen’s schedule progress to run this plan.";
   await expect(panel.getByRole("button", { name: "Run plan Daily clean" })).toBeDisabled();
   await expect(panel.getByRole("paragraph").filter({ hasText: reason })).toBeVisible();
   await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
@@ -69,7 +69,7 @@ test("the Rooms line names the reset, and only a saved room offers it", async ({
   }, ["cadence_progress_unverified"]);
 
   expect(result).toEqual({
-    line: "Can't run this schedule until you reset its progress, which Home Assistant can't confirm.",
+    line: "Reset schedule progress to resume this schedule.",
     saved: { mop: false, coverage: false, both: true },
     unsaved: false,
   });

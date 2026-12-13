@@ -842,8 +842,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     await expect(inspector.getByRole("group", { name: "Room schedule for Kitchen" })).toBeVisible();
-    await expect(inspector).toContainText("Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.");
-    await expect(inspector).toContainText("Can't run this schedule until you reset its vacuum rotation progress, which Home Assistant can't confirm.");
+    await expect(inspector).toContainText("Reset mopping progress to resume this schedule.");
+    await expect(inspector).toContainText("Reset vacuum rotation progress to resume this schedule.");
     await expect(inspector.getByRole("button", { name: "Reset mopping progress for Kitchen" })).toBeVisible();
     await expect(inspector.getByRole("button", { name: "Reset vacuum rotation progress for Kitchen" })).toBeVisible();
   });
@@ -1251,9 +1251,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator("[data-plan-run]")).toHaveText(["Run"]);
     const weekend = gallery.getByRole("button", { name: /^Weekend refresh/ });
     await expect(weekend.locator(".ms-chip")).toHaveCount(0);
-    await expect(weekend.getByText("Next run unavailable", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Reset schedule progress to run this plan.", { exact: true })).toBeVisible();
     await expect(weekend.locator(".line")).toHaveCount(0);
-    await expect(weekend).toHaveAccessibleDescription(/Couldn’t confirm the next run/);
+    await expect(weekend).toHaveAccessibleDescription(/Reset schedule progress to run this plan/);
     await expect(gallery.getByRole("button", { name: "Run plan Weekend refresh" })).toHaveCount(0);
     const paused = gallery.getByRole("button", { name: /^Guest prep/ });
     await expect(paused.getByText("Paused", { exact: true })).toBeVisible();
@@ -1492,7 +1492,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByText("Needs attention", { exact: true })).toHaveCount(1);
     await expect(gallery.locator(".problem")).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
-    await expect(gallery.getByText("Can't run this plan until you reset Living room's schedule progress, which Home Assistant can't confirm.").first()).toBeVisible();
+    await expect(gallery.getByText("Reset Living room’s schedule progress to run this plan.").first()).toBeVisible();
     await gallery.getByRole("button", { name: "Review Living room", exact: true }).click();
     expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot().planView)).toBe("edit");
     // Edit opens with that room's settings open and focused.
@@ -9319,7 +9319,7 @@ test.describe("plan primary action", () => {
       reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused", jump: undefined,
     });
     expect(await primary(page, "plan-saved-intelligent", { preview: { previewToken: "not-a-token" } })).toMatchObject({
-      enabled: false, reason: "Couldn’t confirm the next run", reasonKey: "v4_reason_run_plan_preview",
+      enabled: false, reason: "Couldn’t load plan details", reasonKey: "v4_reason_run_plan_preview",
     });
   });
 
@@ -9327,7 +9327,7 @@ test.describe("plan primary action", () => {
     // plan-cadence-blocked: Kitchen holds invalid_cadence_policy and mop_progress_unverified; progress wins.
     expect(await primary(page, "plan-cadence-blocked", { state: run })).toEqual({
       id: "run-plan", label: "Run plan", labelKey: "v4_action_run_plan", enabled: false,
-      reason: "Can't run this plan until you reset {room}'s schedule progress, which Home Assistant can't confirm.",
+      reason: "Reset {room}’s schedule progress to run this plan.",
       reasonKey: "v4_reason_plan_room_progress",
       reasonPlaceholders: { room: "Kitchen" },
       jump: { label: "Review {room}", labelKey: "v4_review_room", labelPlaceholders: { room: "Kitchen" }, roomId: "room-a" },
@@ -9389,7 +9389,7 @@ test.describe("plan primary action", () => {
     }, GALLERY_TAG);
     // The reason ends in the link that opens that room.
     await expect(gallery.locator(".action-reason")).toHaveText(
-      "Can't run this plan until you reset Kitchen's schedule progress, which Home Assistant can't confirm. Review Kitchen",
+      "Reset Kitchen’s schedule progress to run this plan. Review Kitchen",
     );
   });
 });
@@ -10191,7 +10191,7 @@ test.describe("plan shell", () => {
     const gallery = await wide(page, "plan-cadence-blocked");
     await intent(page, { type: "set-plan-view", view: "run" });
     const reason = gallery.locator(".workflow > .action-bar .action-reason");
-    await expect(reason).toContainText("Can't run this plan until you reset Kitchen's schedule progress, which Home Assistant can't confirm.");
+    await expect(reason).toContainText("Reset Kitchen’s schedule progress to run this plan.");
     await expect(reason.locator("bdi").first()).toHaveText("Kitchen");
     const review = reason.getByRole("button", { name: "Review Kitchen", exact: true });
     await expect(review.locator("bdi")).toHaveText("Kitchen");

@@ -43,7 +43,7 @@ const motionBlockReason = (state: WorkspaceState): Reason => {
 const PLAN_PAUSED: Reason = { reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused" };
 
 const PLAN_PREVIEW: Reason = {
-  reason: "Couldn’t confirm the next run",
+  reason: "Couldn’t load plan details",
   reasonKey: "v4_reason_run_plan_preview",
 };
 const PLAN_IDENTITY: Reason = {
@@ -52,6 +52,7 @@ const PLAN_IDENTITY: Reason = {
 };
 /** Run plan's reason for a preview blocker that names no room; others retry the preview. */
 export const PLAN_BLOCKERS: Partial<Record<NextRunPreviewBlocker, Reason>> = {
+  cadence_progress_unverified: { reason: "Reset schedule progress to run this plan.", reasonKey: "v4_plan_progress_reset_needed" },
   area_map_changed: { reason: "Can't run this plan until you review its custom areas on the current map.", reasonKey: "v4_preview_area_changed" },
   cadence_identity_unavailable: PLAN_IDENTITY,
   cadence_identity_changed: PLAN_IDENTITY,
@@ -66,7 +67,7 @@ export const PLAN_BLOCKERS: Partial<Record<NextRunPreviewBlocker, Reason>> = {
 export const roomBlockReason = (reasons: readonly CadenceReason[], room: string) => {
   const has = (...blocking: CadenceReason[]): boolean => blocking.some((reason) => reasons.includes(reason));
   return has("mop_progress_unverified", "coverage_progress_unverified", "cadence_progress_unverified")
-    ? { reason: "Can't run this plan until you reset {room}'s schedule progress, which Home Assistant can't confirm.", reasonKey: "v4_reason_plan_room_progress", reasonPlaceholders: { room } }
+    ? { reason: "Reset {room}’s schedule progress to run this plan.", reasonKey: "v4_reason_plan_room_progress", reasonPlaceholders: { room } }
     : has("identity_changed")
       ? { reason: "Can't run this plan until you review {room}'s schedule on this map.", reasonKey: "v4_reason_plan_room_map", reasonPlaceholders: { room } }
       : has("room_not_on_current_map")

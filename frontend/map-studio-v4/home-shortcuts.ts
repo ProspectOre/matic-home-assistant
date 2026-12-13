@@ -55,16 +55,22 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
   const { t, held } = host;
   const enabled = !held && action?.id === run && action.enabled;
   const status = host.state.resources.plans.status;
+  const review = action?.reasonKey === "v4_reason_plan_room_progress" || action?.reasonKey === "v4_plan_progress_reset_needed";
+  const open = () => {
+    host.open(pin);
+    if (review && action.jump) host.emit({ type: "set-plan-view", view: "edit", roomId: action.jump.roomId });
+  };
   const check = pin.kind === "plan" && !held && !paused &&
     (action?.reasonKey === "v4_reason_run_plan_preview" || action?.id === "plans-unavailable");
   const checking = check && status === "loading";
-  const reasonAction = check || paused || held || enabled ? null : action;
+  const reasonAction = review || check || paused || held || enabled ? null : action;
   const reasonId = `shortcut-reason-${position}`;
   const body = html`${host.editing ? nothing : html`<span class="ms-row__lead">${icon(pin.kind === "plan" ? iconPlan : iconArea)}</span>`}<span class="ms-row__body">
     <strong class="card-title"><span class="card-name"><bdi>${name}</bdi></span>${paused ? html`<span class="ms-chip" id=${reasonId}>${t("v4_paused", "Paused")}</span>` : nothing}</strong>
-    ${check ? html`<small id=${reasonId} role="status">${checking
-      ? t("v4_checking_schedule", "Checking schedule…")
-      : t("v4_reason_run_plan_preview", "Couldn’t confirm the next run")}</small>` : lines}
+    ${review ? html`<small id=${reasonId}>${actionReason(t, action, false, host.emit)}</small>`
+      : check ? html`<small id=${reasonId} role="status">${checking
+      ? t("v4_checking_schedule", "Loading plan…")
+      : t("v4_reason_run_plan_preview", "Couldn’t load plan details")}</small>` : lines}
     ${reasonAction?.reason ? html`<span class="card-lines"><span class="line" id=${reasonId} data-tone="warning">${icon(iconNoticeWarning)}${actionReason(t, reasonAction, false, host.emit)}</span></span>` : nothing}
   </span>`;
   if (host.editing) {
@@ -94,8 +100,10 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     </span>` : nothing}</div>`;
   }
   return html`<article class="ms-row ms-row--card shortcut">
-    <button class="ms-row shortcut-open" aria-label=${name} aria-describedby=${paused || check ? reasonId : nothing} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${() => host.open(pin)}>${body}</button>
-    ${paused || checking ? nothing : check ? html`<button class="ms-btn ms-btn--secondary" type="button"
+    <button class="ms-row shortcut-open" aria-label=${name} aria-describedby=${paused || review || check ? reasonId : nothing} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${open}>${body}</button>
+    ${paused || checking ? nothing : review ? html`<button class="ms-btn ms-btn--secondary" type="button"
+      aria-describedby=${reasonId} @click=${open}>${t("v4_review_shortcut", "Review")}</button>`
+      : check ? html`<button class="ms-btn ms-btn--secondary" type="button"
       aria-describedby=${reasonId} @click=${() => host.emit({ type: "reload-plans" })}>${t("v4_retry", "Try again")}</button>`
       : html`<button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
       aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}

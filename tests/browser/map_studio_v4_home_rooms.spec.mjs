@@ -506,14 +506,16 @@ test.describe("the plan card", () => {
     await expect(gallery.getByText("Heavy duty vacuum due in Living room", { exact: true })).toBeVisible();
   });
 
-  test("a plan without a verified next run offers a retry instead of Run", async ({ page }) => {
+  test("Review opens the room whose schedule needs a reset", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-blocked" });
     const card = planCard(gallery);
     await expect(card.locator(".line")).toHaveCount(0);
     await expect(planRun(gallery)).toHaveCount(0);
-    await expect(card.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription("Couldn’t confirm the next run");
-    await card.locator(".shortcut-open").click();
-    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit" });
+    const review = card.getByRole("button", { name: "Review" });
+    await expect(review).toHaveAccessibleDescription("Reset Kitchen’s schedule progress to run this plan.");
+    await review.click();
+    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", expandedRoom: "room-a" });
+    await expect(gallery.getByRole("button", { name: "Reset schedule progress for Kitchen" })).toBeVisible();
   });
 
   test("a paused shortcut opens settings without a warning or Run button", async ({ page }) => {
