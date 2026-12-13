@@ -16,7 +16,7 @@ import { canEditCoordinates, draftForPlan, hasStoppableWork, initialWorkspaceSta
 import { actionReason, PLAN_BLOCKERS, roomBlocker, selectPrimaryAction } from "./workflow-actions";
 import { formatDuration, formatList, translate } from "./localize";
 import {
-  draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, planRowLine3, roomsAndAreas, withPlanAreas,
+  draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
@@ -167,15 +167,6 @@ export class MaticPlanViewsV4 extends LitElement {
   }
 
   #planRow(plan: SavedPlan, isDefault: boolean, position: number) {
-    // The home plan card shares these lines.
-    const line2 = planRowLine2(this.#t, this.state.locale, plan);
-    const third = planRowLine3(this.#t, this.state.locale, plan);
-    // A paused plan shows one status, its chip.
-    const line3 = third === null
-      ? nothing
-      : "blocked" in third
-        ? html`<span class="lines"><span class="line" data-tone="warning">${icon(iconNoticeWarning)}<span>${third.blocked}</span></span></span>`
-        : this.#lines(third.due);
     const hint = this.#t("v4_plan_default_hint", "Home Assistant uses this plan when Run plan doesn't specify one.");
     const planState: WorkspaceState = {
       ...this.state,
@@ -187,7 +178,11 @@ export class MaticPlanViewsV4 extends LitElement {
     const action = selectPrimaryAction(planState);
     const runAction = "label" in action && action.id === "run-plan" ? action : null;
     const runnable = Boolean(runAction?.enabled);
-    const reason = runAction && !runAction.enabled && runAction.reason
+    const previewUnavailable = runAction?.reasonKey === "v4_reason_run_plan_preview";
+    const line2 = previewUnavailable
+      ? this.#t("v4_plan_preview_pending", "Next run unavailable")
+      : planRowLine2(this.#t, this.state.locale, plan);
+    const reason = plan.enabled && runAction && !runAction.enabled && runAction.reason
       ? actionReason(this.#t, runAction, false, (intent) => this.#intent(intent)) : null;
     const reasonId = `plan-run-reason-${position}`;
     return html`<li class="plan-list-item">
@@ -201,28 +196,25 @@ export class MaticPlanViewsV4 extends LitElement {
       >
         <span class="ms-row__body">
           <span class="ms-row__title"><bdi>${plan.name}</bdi>${isDefault
-            ? html`<span class="ms-chip ms-chip--selected" title=${hint}>${this.#t("v4_plan_default", "Default")}</span>`
+            ? html`<span class="ms-chip" title=${hint}>${this.#t("v4_plan_default", "Default")}</span>`
             : nothing}${plan.enabled ? nothing : html`<span class="ms-chip">${this.#t("v4_paused", "Paused")}</span>`}</span>
           <span class="ms-row__detail"><bdi dir="auto">${line2}</bdi></span>
-          ${reason && third && "blocked" in third ? nothing : line3}
         </span>
-        <span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>
+        ${runnable ? nothing : html`<span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>`}
       </button>
-      ${runAction ? html`<button
-        class="ms-btn ms-btn--secondary plan-run"
+      ${runnable ? html`<button
+        class="ms-btn ms-btn--primary plan-run"
         type="button"
         data-plan-run=${plan.id}
         aria-label=${this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: plan.name })}
-        aria-disabled=${runnable ? nothing : "true"}
-        aria-describedby=${reason ? reasonId : nothing}
         @click=${() => {
           if (runnable) this.dispatchEvent(new CustomEvent("matic-plan-run", {
             detail: { planId: plan.id }, bubbles: true, composed: true,
           }));
         }}
-      >${this.#t("v4_action_run_plan", "Run plan")}</button>` : nothing}
+      >${this.#t("v4_run", "Run")}</button>` : nothing}
       </div>
-      ${reason ? html`<small class="plan-run-reason" id=${reasonId}>${reason}</small>` : nothing}
+      ${reason ? html`<small class=${previewUnavailable ? "ms-sr-only" : "plan-run-reason"} id=${reasonId}>${reason}</small>` : nothing}
       ${isDefault ? html`<span class="ms-sr-only" id="default-hint">${hint}</span>` : nothing}
     </li>`;
   }
@@ -232,7 +224,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const catalog = this.state.resources.plans.value;
     const create = this.#t("v4_create_plan", "Create a plan");
     const areas = html`<div class="ms-group areas-row">${shelfRow(() => this.#intent({ type: "open-workflow", workflow: "areas" }),
-      this.#t("v4_custom_areas", "Custom areas"), iconNewArea, "areas", this.#t("v4_areas_quick_detail", "Draw or choose a custom area"))}</div>`;
+      this.#t("v4_custom_areas", "Custom areas"), iconNewArea, "areas")}</div>`;
     if (!catalog?.plans.length) {
       return html`<div class="ms-empty">
         <p>${this.#t("v4_no_plans_hint", "Create a plan to reuse your rooms, areas, and cleaning settings.")}</p>

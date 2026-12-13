@@ -1231,10 +1231,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(spots.getByText("2 custom areas · Saved order", { exact: true })).toBeVisible();
   });
 
-  // The picker: the default plan first, then catalog order; line 2 the
-  // count and order; line 3 the due work or "Needs attention"; a paused plan
-  // shows only its chip; Create a plan is the last, secondary row.
-  test("the picker shows each plan's order, default and due work, and Create a plan last", async ({ page }) => {
+  test("the picker keeps due work in the preview and offers Run only for ready plans", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plans" });
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -1251,14 +1248,14 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(daily.getByText("Default", { exact: true })).toHaveAttribute("title", "Home Assistant uses this plan when Run plan doesn't specify one.");
     await expect(daily).toHaveAccessibleDescription("Home Assistant uses this plan when Run plan doesn't specify one.");
     await expect(daily.getByText("3 rooms · Smart Order", { exact: true })).toBeVisible();
-    // Intl.ListFormat joins the rooms that share a due kind.
-    await expect(daily.locator(".line")).toHaveText(["Mop due in Kitchen and Living room", "Optimal vacuum due in Kitchen"]);
+    await expect(daily.locator(".line")).toHaveCount(0);
+    await expect(gallery.locator("[data-plan-run]")).toHaveText(["Run"]);
     const weekend = gallery.getByRole("button", { name: /^Weekend refresh/ });
     await expect(weekend.locator(".ms-chip")).toHaveCount(0);
-    await expect(weekend.getByText("2 rooms · Saved order", { exact: true })).toBeVisible();
+    await expect(weekend.getByText("Next run unavailable", { exact: true })).toBeVisible();
     await expect(weekend.locator(".line")).toHaveCount(0);
     await expect(weekend).toHaveAccessibleDescription(/checks its next run/);
-    await expect(gallery.getByRole("button", { name: "Run plan Weekend refresh" })).toHaveAccessibleDescription(/checks its next run/);
+    await expect(gallery.getByRole("button", { name: "Run plan Weekend refresh" })).toHaveCount(0);
     const paused = gallery.getByRole("button", { name: /^Guest prep/ });
     await expect(paused.getByText("Paused", { exact: true })).toBeVisible();
     await expect(paused.getByText("1 room · Smart Order", { exact: true })).toBeVisible();
@@ -10073,7 +10070,7 @@ test.describe("plan shell", () => {
     await scenario(gallery, "plan-new");
     await expect(heading).toHaveText("New plan");
     await scenario(gallery, "plans");
-    await expect(gallery.locator(".panel-description")).toHaveText("Open a plan to preview the next clean or edit its settings.");
+    await expect(gallery.locator(".panel-description")).toHaveCount(0);
   });
 
   test("Run goes back to the picker; Edit has no back button", async ({ page }) => {

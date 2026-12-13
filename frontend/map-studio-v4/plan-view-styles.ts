@@ -9,16 +9,16 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 :host { display: block; }
 .ms-chip--attention { gap: var(--ms-space-1); background: color-mix(in srgb, var(--ms-warning) 14%, var(--ms-surface-sunken)); }
 .ms-chip--attention .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
-/* Line 3 keeps the text colour; the glyph carries the tone. */
 .lines { display: grid; gap: 0.125rem; margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; margin: 0; color: var(--ms-text); }
 .line .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
-.line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
 .summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
 .ms-group:has(> .plan-list-item) { border: 1px solid var(--ms-line); }
 .plan-list-row { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; padding: var(--ms-space-1) var(--ms-space-2) var(--ms-space-1) var(--ms-space-4); }
+.plan-open .ms-row__body { gap: var(--ms-space-1); }
+.plan-open .ms-row__detail { color: var(--ms-text-quiet); }
 .plan-list-row > .plan-open { --ms-local: inherit; flex: 1; min-inline-size: 0; padding-inline: 0; }
-.plan-list-row > .plan-run { border-radius: var(--ms-radius-pill); flex: none; min-inline-size: var(--ms-control); min-block-size: var(--ms-control); padding-inline: var(--ms-space-2); }
+.plan-list-row > .plan-run { border-radius: var(--ms-radius-pill); flex: none; min-inline-size: var(--ms-control); min-block-size: var(--ms-control); padding-inline: var(--ms-space-4); }
 .plan-run-reason { display: block; margin: 0 var(--ms-space-4) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
 .areas-row { margin-block-start: var(--ms-space-3); }

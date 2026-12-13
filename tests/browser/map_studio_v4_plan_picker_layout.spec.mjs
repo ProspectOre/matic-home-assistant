@@ -28,14 +28,14 @@ for (const width of [320, 390, 820, 1280]) {
       await openPlanPicker(gallery);
       await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
       await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(0);
-      await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(2);
+      await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(1);
       await expect(gallery.getByRole("button", { name: "Run plan Evening routine", exact: true }))
-        .toHaveAttribute("aria-disabled", "true");
+        .toHaveCount(0);
       await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true }))
         .not.toHaveAttribute("aria-disabled", "true");
       const create = gallery.getByRole("button", { name: "Create a plan", exact: true });
       const choice = gallery.getByRole("button", { name: /^Evening routine.*Paused/ });
-      const run = gallery.getByRole("button", { name: "Run plan Evening routine", exact: true });
+      const run = gallery.getByRole("button", { name: "Run plan Daily clean", exact: true });
       const appearance = await choice.evaluate((element) => {
         const context = document.createElement("canvas").getContext("2d");
         const luminance = color => {

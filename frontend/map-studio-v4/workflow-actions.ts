@@ -236,7 +236,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
     case "draw": return { title: t("v4_draw_area", "Draw an area"), description: state.areaOrigin === "home"
       ? t("v4_draw_area_once_detail", "Mark the area on the map, then review it before cleaning.")
       : t("v4_draw_area_detail", "Outline or paint the area, then review it before saving.") };
-    case "plans": return { title: t("v4_space_plans", "Plans"), description: state.resources.plans.value?.plans.length === 0 ? "" : t("v4_choose_plan_detail", "Open a plan to preview the next clean or edit its settings.") };
+    case "plans": return { title: t("v4_space_plans", "Plans"), description: "" };
     case "areas": return { title: t("v4_your_areas", "Your areas"), description: "" };
     case "plan": return { title: state.planView === "run" ? state.planDraft.name : state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"), description: "" };
     case "areaReview": {

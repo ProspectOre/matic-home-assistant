@@ -113,17 +113,3 @@ export const planRowLine2 = (t: Translate, locale: string, plan: SavedPlan): str
     ? t("v4_plan_row_ordered", "{count} rooms · Saved order", { count: formatNumber(locale, count) })
     : t("v4_plan_row_rotation", "{count} rooms · Smart Order", { count: formatNumber(locale, count) });
 };
-
-type PlanRowLine3 = { readonly blocked: string } | { readonly due: readonly string[] } | null;
-
-/**
- * A plan row's third line: the due work, or the one blocked line. A paused
- * plan shows only its chip, so it has none.
- */
-export const planRowLine3 = (t: Translate, locale: string, plan: SavedPlan): PlanRowLine3 => {
-  if (!plan.enabled) return null;
-  const blocker = plan.nextRunPreview?.blocker;
-  if (blocker && blocker !== "plan_disabled") return { blocked: t("v4_plan_row_blocked", "Needs attention before it can run") };
-  const due = dueLines(t, locale, plan.nextRunPreview?.steps ?? []);
-  return due.length ? { due } : null;
-};
