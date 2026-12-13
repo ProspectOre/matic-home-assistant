@@ -67,7 +67,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     const area = roomKey(state.currentArea);
     return state.activity === "cleaning" && state.coherence === "current" && timing && area
       && (area === roomKey(timing.room) || area === roomKey(timing.roomId))
-      ? t("v4_room_estimated_time_progress", "Estimated room progress: {percent}% (based on time)", { percent: timing.percent }) : undefined;
+      ? t("v4_room_estimate", "About {percent}% done", { percent: timing.percent }) : undefined;
   };
   if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
   if (!state.host.administrator) return { title: t("v4_access_required", "Access required"), detail: t("v4_admin_only", "Administrator only") };
@@ -89,20 +89,20 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (state.command === "settling" || state.activity === "stopping" || state.resources.entry?.stopSettlePending) {
     return { title: t("v4_stopping", "Stopping"), detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
-  if (state.smartStop) {
-    const detail = state.smartStop.phase === "returning_to_dock"
-      ? t("v4_smart_stop_returning_detail", "Smart Stop is returning to the dock.")
-      : state.smartStop.phase === "verifying_completion"
-      ? t("v4_smart_stop_checking_reason", "Checking the result before docking.")
-      : state.activity === "paused"
-      ? t("v4_smart_stop_paused_detail", "Resume to finish this clean, or stop now and dock.")
-      : state.smartStop.target
-        ? t("v4_smart_stop_named_detail", "Finishing {target}, then returning to the dock.", { target: state.smartStop.target })
-        : state.smartStop.kind === "area"
-          ? t("v4_smart_stop_area_detail", "Finishing this area, then returning to the dock.")
-          : t("v4_smart_stop_room_detail", "Finishing this room, then returning to the dock.");
-    return { title: t("v4_smart_stop", "Smart Stop"), detail,
-      estimate: state.smartStop.phase === "finishing_room" ? roomProgressEstimate() : undefined };
+  const stop = state.smartStop;
+  if (stop) {
+    const detail = t("v4_smart_stop", "Smart Stop");
+    if (stop.phase === "returning_to_dock") return { title: t("v4_stop_return", "Returning to the dock"), detail };
+    if (stop.phase === "verifying_completion") return { title: t("v4_stop_check", "Checking the result before docking"), detail };
+    if (state.activity === "paused") return {
+      title: t("v4_paused", "Paused"), detail: t("v4_stop_paused", "Resume to finish, or dock now."),
+    };
+    const title = stop.target
+      ? t("v4_stop_target", "Finishing {target}", { target: stop.target })
+      : stop.kind === "area" ? t("v4_stop_area", "Finishing this area")
+        : t("v4_stop_room", "Finishing this room");
+    return { title, detail: t("v4_dock_next", "Smart Stop · Docking next"),
+      estimate: stop.phase === "finishing_room" && stop.runId === state.lastRun?.runId ? roomProgressEstimate() : undefined };
   }
   // A saved map or a comparison names itself only while the robot is not working.
   const working = hasStoppableWork(state) || state.activity === "starting";

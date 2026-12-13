@@ -372,3 +372,14 @@ test("Finish after this area uses the named active area and immediate Stop stays
   await expect(nowBar(gallery).getByRole("button", { name: "Stop now and dock", exact: true })).toBeVisible();
   await expect(nowBar(gallery).getByRole("button", { name: "Finish after this area", exact: true })).toHaveCount(0);
 });
+
+test("Smart Stop only shows progress belonging to its run", async ({ page }) => {
+  const gallery = await loadGallery(page, "cleaning", false);
+  const lastRun = { runId: "run-new", outcome: "running", roomCount: 1, completedRoomCount: 0,
+    estimate: { roomId: "room-kitchen", room: "Kitchen", percent: 76 } };
+  const smartStop = { runId: "run-new", target: "Kitchen", kind: "room", phase: "finishing_room" };
+  await patchState(gallery, { currentArea: "Kitchen", lastRun, smartStop });
+  await expect(nowBar(gallery)).toContainText("About 76% done");
+  await patchState(gallery, { lastRun: { ...lastRun, runId: "run-old" } });
+  await expect(nowBar(gallery)).not.toContainText("76%");
+});

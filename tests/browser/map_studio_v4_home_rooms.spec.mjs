@@ -411,14 +411,14 @@ test.describe("home by state", () => {
     });
     await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
     await expect(gallery.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("Cleaning is unavailable while the map is read only.");
-    await expect(gallery.getByText("Finishing Master Bedroom, then returning to the dock.", { exact: true })).toBeVisible();
+    await expect(gallery.locator(".now-title")).toHaveText("Finishing Master Bedroom");
     await expect(gallery.getByRole("button", { name: "Stop now and dock", exact: true })).toBeEnabled();
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, activity: "paused" });
     });
     await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
-    await expect(gallery.getByText("Resume to finish this clean, or stop now and dock.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Resume to finish, or dock now.", { exact: true })).toBeVisible();
   });
 
   // MS-HOME-01 / MS-STATUS-02: a notice is visible on home, under the heading,
