@@ -1,6 +1,7 @@
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
-import { icon, iconMinus, iconPlus } from "./icons";
+import { icon } from "./icons";
+import { iconMinus, iconPlus } from "./workflow-icons";
 import type { Translate } from "./plan-copy";
 
 const INTERVAL_MIN = 1;

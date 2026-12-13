@@ -68,6 +68,9 @@ test("kind and room filters use record evidence and expose stable room choices",
     run("kitchen", "2026-12-01T16:00:00Z", [{ name: "Kitchen", result: "completed" }]),
   ], gallery, history, dates, now);
   assert.deepEqual(activityRooms(entries, "en"), ["Hall", "Kitchen"]);
+  assert.deepEqual(activityRooms(entries, "en", "KITCHEN"), ["Hall", "Kitchen"]);
+  assert.deepEqual(activityRooms(entries, "en", "Den"), ["Den", "Hall", "Kitchen"]);
+  assert.deepEqual(activityRooms([], "en", "Den"), ["Den"]);
   assert.deepEqual(filterActivityTimeline(entries, "photos", null).map(({ id }) => id), ["album:tour"]);
   assert.deepEqual(filterActivityTimeline(entries, "all", "kitchen").map(({ id }) => id), ["run:kitchen", "album:tour"]);
   assert.deepEqual(filterActivityTimeline(entries, "maps", "Kitchen"), []);
@@ -108,4 +111,29 @@ test("run history keeps the start sources it has wording for", () => {
   assert.deepEqual(parsed.runs.map(({ startedBy, takenOverBy }) => [startedBy, takenOverBy]), [
     ["schedule", null], [null, null], [null, null], [null, "voice"],
   ]);
+});
+
+test("relative headings use the local calendar across a short daylight-saving day", () => {
+  const entries = activityTimeline([
+    run("before", "2026-03-08T07:59:00Z"),
+    run("start", "2026-03-08T08:00:00Z"),
+    run("end", "2026-03-09T06:59:00Z"),
+    run("today", "2026-03-09T07:00:00Z"),
+    run("unknown", null),
+  ], null, null, { language: "es", timeZone: "America/Los_Angeles" }, new Date("2026-03-09T07:15:00Z"), "Sin fecha");
+  assert.deepEqual(entries.slice(0, 3).map(({ dayHeading }) => dayHeading), ["Hoy", "Ayer", "Ayer"]);
+  assert.equal(entries[3].dayKey, "2026-03-07");
+  assert.equal(entries[4].dayHeading, "Sin fecha");
+});
+
+test("only a complete robot target can enable Repeat, independent of the merged timeline", () => {
+  const target = { id: "robot-12345678901234567890", ended_at: "2026-12-01T08:30:00Z", rooms: ["Den"] };
+  const parse = (value, robot_history = true) =>
+    parseRunHistory({ entry_id: "entry", runs: [], robot_history, repeat_target: value }).repeatTarget;
+  assert.deepEqual(parse(target), { id: target.id, endedAt: target.ended_at, rooms: ["Den"] });
+  assert.equal(parse(target, false), null);
+  for (const value of [null, undefined, {}, { ...target, id: "managed" }, { ...target, ended_at: null },
+    { ...target, rooms: [] }, { ...target, rooms: ["Den", " "] }, { ...target, rooms: Array(65).fill("Hall") }]) {
+    assert.equal(parse(value), null);
+  }
 });

@@ -55,6 +55,10 @@ actions:
       ordered: true
 ```
 
+When a script uses [`redo_last_clean`](robot-command-actions.md#repeat-the-last-clean),
+set `params.expected_session_id` to the ID of the clean you reviewed. If the
+command returns `redo_session_changed`, check the rooms again before retrying.
+
 ## Saved plans
 
 Create a plan in [Matic Map](cleaning.md#saved-plans), then call Run plan

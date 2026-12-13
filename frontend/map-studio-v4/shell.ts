@@ -6,6 +6,7 @@ import type { PropertyValues } from "lit";
 
 import type {
   DateFormat,
+  RepeatCleanAction,
   AcknowledgeQueueUncertainAction,
   DeleteSharedCadenceAction,
   Localize,
@@ -42,7 +43,7 @@ import {
   iconChevronUp,
   iconClose,
   iconDiagnostics,
-  iconMenu,
+  iconSettings,
   iconNoticeError,
   iconNoticeSuccess,
   iconNoticeWarning,
@@ -96,6 +97,7 @@ export class MaticMapShellV4 extends LitElement {
   static override properties = {
     state: { attribute: false },
     backend: { attribute: false },
+    drawer: { attribute: false },
     localize: { attribute: false },
     dates: { attribute: false },
     scheme: { attribute: false },
@@ -117,6 +119,7 @@ export class MaticMapShellV4 extends LitElement {
 
   state: WorkspaceState = initialWorkspaceState();
   backend: MaticBackend | null = null;
+  drawer = false;
   localize?: Localize;
   /** How the panel shows timestamps; set by the panel, not part of the snapshot. */
   dates?: DateFormat;
@@ -223,7 +226,6 @@ export class MaticMapShellV4 extends LitElement {
   #toastFocus = false;
   #unwatchTheme: (() => void) | null = null;
   #dialogLauncher: HTMLElement | null = null;
-  #workspaceLauncher: HTMLElement | null = null;
   // What Discard goes on to: the intent that asked, or Try again's reload.
   #pendingNavigation: WorkspaceIntent | "reload" | null = null;
   #reloadWorkflow: Workflow | null = null;
@@ -496,32 +498,18 @@ export class MaticMapShellV4 extends LitElement {
       if (this._helpOpen && previous && (previous.workflow !== this.state.workflow || previous.fullMap !== this.state.fullMap)) {
         this.#closeHelp(false);
       }
-      if (previous?.fullMap && !this.state.fullMap) {
-        if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-        const launcher = this.#workspaceLauncher;
-        this.#workspaceLauncher = null;
-        // Left for another place (robot settings, a run, state.ts open-run),
-        // that place's focus rule below decides.
-        if (previous.workflow === this.state.workflow) void this.updateComplete.then(() => {
-          requestAnimationFrame(() => {
+      if (previous && previous.fullMap !== this.state.fullMap) {
+        if (!this.state.fullMap && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+        // Safari doesn't focus a tapped button. Keep Escape in the shell unless
+        // another workflow opened and owns focus (settings or a run).
+        if (this.state.fullMap || previous.workflow === this.state.workflow) {
+          void this.updateComplete.then(() => requestAnimationFrame(() => {
             const target = this.renderRoot.querySelector<HTMLElement>(".workspace-toggle")
-              ?? this.renderRoot.querySelector<HTMLElement>(".nav--menu")
-              ?? (launcher?.isConnected ? launcher : null);
+              ?? this.renderRoot.querySelector<HTMLElement>(".robot-name")
+              ?? this.renderRoot.querySelector<HTMLElement>(".skip-link");
             target?.focus({ preventScroll: true });
-          });
-        });
-      }
-      if (previous && !previous.fullMap && this.state.fullMap) {
-        // Pointer activation does not focus buttons in Safari. Keep keyboard
-        // dismissal inside this shell after the layout changes to full map.
-        void this.updateComplete.then(() => {
-          const launcher = this.#workspaceLauncher;
-          requestAnimationFrame(() => {
-            const target = this.renderRoot.querySelector<HTMLElement>(".workspace-toggle")
-              ?? (launcher?.isConnected ? launcher : null);
-            target?.focus({ preventScroll: true });
-          });
-        });
+          }));
+        }
       }
       if (!previous?.dialog && this.state.dialog) {
         this.#afterDialog = null;
@@ -826,7 +814,7 @@ export class MaticMapShellV4 extends LitElement {
     if (launcher) requestAnimationFrame(() => launcher.focus({ preventScroll: true }));
   }
 
-  #dispatchAction(action: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction, settled?: SaveSettled): void {
+  #dispatchAction(action: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction, settled?: SaveSettled): void {
     this.dispatchEvent(new CustomEvent(WORKSPACE_ACTION_EVENT, {
       detail: typeof action === "string" ? { id: action, settled } : action,
       bubbles: true,
@@ -844,15 +832,7 @@ export class MaticMapShellV4 extends LitElement {
 
   // ---- App bar ------------------------------------------------------------
 
-  #toggleNavigation(): void {
-    this.dispatchEvent(new CustomEvent("hass-toggle-menu", {
-      bubbles: true,
-      composed: true,
-    }));
-  }
-
-  #toggleWorkspace(event: Event): void {
-    this.#workspaceLauncher = event.currentTarget as HTMLElement;
+  #toggleWorkspace(): void {
     if (this.state.fullMap) {
       this.#intent({ type: "exit-full-map" });
       return;
@@ -1282,6 +1262,8 @@ export class MaticMapShellV4 extends LitElement {
   protected override render() {
     // Home stands in for the Run view while a shortcut's run starts (#pinRun).
     const state: WorkspaceState = this.#pinRun ? { ...this.state, workflow: "none" } : this.state;
+    const title = this.#t("map_studio_title", "Matic Map");
+    const openDrawer = this.drawer && !state.fullMap ? this.#t("v4_open_navigation", "Open Home Assistant sidebar") : null;
     const narrow = this.#sheet.narrow ?? state.narrowHint;
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
@@ -1340,21 +1322,18 @@ export class MaticMapShellV4 extends LitElement {
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToWorkspace}>${this.#t("v4_skip_to_workspace", "Skip to the panel")}</button>
         <div class="app">
           <header class="app-bar">
-            <button
-              class="nav nav--menu ms-btn ms-btn--icon"
-              type="button"
-              aria-label=${this.#t("v4_open_navigation", "Open Home Assistant sidebar")}
-              title=${this.#t("v4_open_navigation", "Open Home Assistant sidebar")}
-              @click=${this.#toggleNavigation}
-            >${icon(iconMenu)}</button>
-            <h1 class="title">${this.#t("map_studio_title", "Matic Map")}</h1>
+            <h1 class="title" aria-label=${title}>${openDrawer ? html`<button
+              type="button" class="ms-btn" aria-label="${title} · ${openDrawer}" title=${openDrawer}
+              @click=${() => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }))}
+            ><span>${title}</span>${icon(iconChevronDown)}</button>` : title}</h1>
             ${robot === null ? nothing : html`<button
               class="robot-name ms-btn"
+              aria-label=${this.#t("v4_settings_for_robot", "Settings {robot}", { robot })}
               type="button"
               title=${this.#t("v4_robot_settings", "Robot settings")}
               data-dialog-launcher="discardDraft"
               @click=${this.#openRobot}
-            ><small>${this.#t("v4_settings", "Settings")}</small> <bdi>${robot}</bdi></button>`}
+            >${icon(iconSettings)}${state.robots.length > 1 ? html`<bdi>${robot}</bdi>` : nothing}</button>`}
 
             ${canToggleWorkspace ? html`
               <button
@@ -1387,6 +1366,7 @@ export class MaticMapShellV4 extends LitElement {
                 .narrow=${narrow}
                 ?data-short=${compact && fullSheet}
                 ?data-sheet-full=${fullSheet}
+                .optionsSheet=${this.#sheet}
                 .help=${help}
                 .recipes=${state.workflow === "draw" ? this.#plans.value?.drawRecipes(this.#t) ?? null : null}
               >${this.#floorSwitcher(state)}

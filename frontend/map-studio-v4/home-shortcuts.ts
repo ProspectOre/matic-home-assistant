@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { icon, iconCleaning, iconMoveDown, iconMoveUp, iconDue, iconNoticeWarning } from "./icons";
+import { icon, iconNoticeWarning } from "./icons";
+import { iconCleaning, iconDue, iconMoveDown, iconMoveUp } from "./workflow-icons";
 import type { SavedArea, SavedPlan } from "./backend-contracts";
 import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { areaSelection, draftForPlan } from "./state";

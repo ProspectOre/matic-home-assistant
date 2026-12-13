@@ -134,7 +134,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         : { label: "Clean {count} rooms", labelKey: "v4_action_clean_rooms_count", labelPlaceholders: { count } }),
       kind: "primary",
       enabled: ready,
-      ...(ready ? {} : !count ? { reason: "Can't start until you choose a named room.", reasonKey: "v4_reason_clean_rooms_empty" }
+      ...(ready ? {} : !count ? { reason: "Choose at least one named room to start cleaning.", reasonKey: "v4_reason_clean_rooms_empty" }
         : !canStartMotion(state) ? motionBlockReason(state)
           : state.manualRoomPreview.status === "error" ? { reason: "Can't start until Home Assistant checks the room settings.", reasonKey: "v4_reason_room_preview_unavailable" }
             : previewCurrent && admitted.preview.blocker ? { reason: "Can't start until you change the settings noted above.", reasonKey: "v4_reason_room_preview_blocked" }
@@ -148,8 +148,9 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
       const editable = canEditCoordinates(state);
       const areaAttention = state.planDraft.dirty && Boolean(state.resources.areas.value?.areas
         .some((area) => area.status !== "current" && state.planDraft.areas.some(({ areaId }) => areaId === area.id)));
-      const enabled = editable && state.planDraft.name.trim().length > 0
-        && (state.planDraft.rooms.length > 0 || state.planDraft.areas.length > 0)
+      const named = Boolean(state.planDraft.name.trim());
+      const hasTargets = state.planDraft.rooms.length > 0 || state.planDraft.areas.length > 0;
+      const enabled = editable && named && hasTargets
         && withinRoomLimit && !areaAttention && state.command !== "pending";
       return {
         id: "save-plan",
@@ -161,7 +162,9 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
           ? { reason: "Waiting for the map to be ready.", reasonKey: "v4_reason_save_plan_map" }
           : !withinRoomLimit ? { reason: "Can't save until the plan has 100 rooms or fewer.", reasonKey: "v4_reason_save_plan_room_limit" }
             : areaAttention ? { reason: "Can't save until you remove the custom areas that need attention.", reasonKey: "v4_reason_save_plan_areas" }
-              : { reason: "Can't save until the plan has a name and at least one room or custom area.", reasonKey: "v4_reason_save_plan" }),
+              : !named && !hasTargets ? { reason: "Name your plan and choose at least one room or custom area.", reasonKey: "v4_reason_save_plan" }
+                : !named ? { reason: "Enter a plan name.", reasonKey: "v4_reason_plan_name" }
+                  : { reason: "Choose at least one room or custom area.", reasonKey: "v4_reason_plan_targets" }),
       };
     }
     const plan = state.resources.plans.value?.plans.find((candidate) => candidate.id === state.planDraft.id);
@@ -202,7 +205,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         id: "save-area", ...label, kind: "primary", enabled: editable && drawn && named,
         ...(!editable ? { reason: "Can't save until Home Assistant can confirm this map.", reasonKey: "v4_reason_save_area_map" }
           : !drawn ? { reason: "Can't save until you draw the area.", reasonKey: "v4_reason_save_area_draw" }
-            : !named ? { reason: "Can't save until you name the area.", reasonKey: "v4_reason_save_area_details" } : {}),
+            : !named ? { reason: "Enter a name to save this area.", reasonKey: "v4_reason_save_area_details" } : {}),
       };
     }
     const current = state.areaDraft.status === "current";
@@ -231,19 +234,19 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
   switch (state.workflow) {
     case "rooms": return { title: t("v4_choose_rooms", "Choose rooms"), description: "" };
     case "draw": return { title: t("v4_draw_area", "Draw an area"), description: state.areaOrigin === "home"
-      ? t("v4_draw_area_once_detail", "Draw the spot, then review its coverage before cleaning.")
+      ? t("v4_draw_area_once_detail", "Mark the area on the map, then review it before cleaning.")
       : t("v4_draw_area_detail", "Outline or paint the area, then review it before saving.") };
-    case "plans": return { title: t("v4_space_plans", "Plans"), description: state.resources.plans.value?.plans.length === 0 ? "" : t("v4_choose_plan_detail", "Tap a plan to see its next run.") };
+    case "plans": return { title: t("v4_space_plans", "Plans"), description: state.resources.plans.value?.plans.length === 0 ? "" : t("v4_choose_plan_detail", "Open a plan to preview the next clean or edit its settings.") };
     case "areas": return { title: t("v4_your_areas", "Your areas"), description: "" };
     case "plan": return { title: state.planView === "run" ? state.planDraft.name : state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"), description: "" };
     case "areaReview": {
       const draft = state.areaDraft;
       if (draft.id === null) return { title: t("v4_review_area", "Review area"), description: state.areaOrigin === "home"
-        ? t("v4_review_area_once_detail", "Check the coverage, then clean once.")
+        ? t("v4_review_area_once_detail", "Check the highlighted area before starting this one-time clean.")
         : t("v4_review_area_detail", "Check its coverage and cleaning settings. Name it only if you want to save it.") };
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
-    case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Saved maps show one floor each. They can't be edited and never show where the robot is now.") };
+    case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Each saved map shows one floor at a point in time. You can't edit it or see the robot's live position.") };
     case "robot": return { title: robotName(state) ?? t("v4_robot_settings", "Robot settings"), description: "" };
     case "runs": return { title: t("v4_space_activity", "Activity"), description: "" };
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };

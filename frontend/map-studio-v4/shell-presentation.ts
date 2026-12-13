@@ -9,6 +9,7 @@ const problemTitle = (state: WorkspaceState, t: (key: string, fallback: string) 
       : t("v4_needs_attention", "Needs attention");
 
 export interface StatusPresentation {
+  readonly batteryPercent?: number | null;
   readonly title: string;
   readonly detail: string;
   readonly estimate?: string | undefined;
@@ -191,6 +192,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   return {
     title: state.activity === "docked" ? t("v4_docked", "Docked") : t("v4_ready", "Ready"),
     detail: battery,
+    batteryPercent: state.batteryPercent,
   };
 };
 
@@ -248,7 +250,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "problem": return t("v4_attention_body", "Check the robot or the Matic app, then start a new clean.");
     case "map-unavailable": return t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.");
     case "map-limited": return t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.");
-    case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to your network. Cleaning comes back when it reconnects.");
+    case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to your network. You can start a clean once it reconnects.");
     case "reconnecting": return t("v4_reconnecting_body", "Waiting for Home Assistant to reconnect.");
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");

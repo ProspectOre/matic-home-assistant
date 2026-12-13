@@ -8,7 +8,7 @@ import { isSelectedRobotUnavailable } from "./state";
 import { MapOptions } from "./map-options";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 
-// Robot settings' chunk, opened from the robot's name in the app bar and
+// Robot settings' chunk, opened from the gear in the app bar and
 // belonging to the space it was opened from (spaces.ts spaceOf).
 export * from "./space-shell";
 

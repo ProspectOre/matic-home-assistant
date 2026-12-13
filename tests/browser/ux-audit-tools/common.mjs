@@ -20,13 +20,13 @@ export const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 export const NARROW_BELOW_WIDTH = 1024;
 export const NARROW_BELOW_HEIGHT = 480;
 
-export async function launch() {
+export async function launch({ hasTouch = false } = {}) {
   const browser = await chromium.launch();
-  const context = await browser.newContext({ baseURL: GALLERY_ORIGIN });
+  const context = await browser.newContext({ baseURL: GALLERY_ORIGIN, hasTouch });
   return { browser, context };
 }
 
-export async function openScenario(page, scenario, { width, height, theme = "light", dir = "ltr", forced = false, reduced = null, patch = null, touch = false }) {
+export async function openScenario(page, scenario, { width, height, theme = "light", dir = "ltr", forced = false, reduced = null, patch = null }) {
   await page.setViewportSize({ width, height });
   await page.emulateMedia({
     colorScheme: theme,

@@ -39,8 +39,13 @@ export class MapOptions {
     const radio = (checked: boolean, label: string, select: () => void) => html`
       <button class="ms-row ms-row--menu" type="button" role="menuitemradio" aria-checked=${String(checked)} data-selected=${checked ? "true" : nothing} tabindex="-1" @click=${select}><span>${label}</span>${checked ? icon(iconDone) : nothing}</button>
     `;
-    const detail = (quality: WorkspaceState["quality"], label: string) =>
-      radio(state.quality === quality, label, () => intent({ type: "set-quality", quality }));
+    const choices = [
+      ["auto", t("map_quality_auto", "Auto detail")],
+      ["efficient", t("map_quality_efficient", "Efficient")],
+      ["balanced", t("map_quality_balanced", "Balanced")],
+      ["maximum", t("map_quality_maximum", "Maximum")],
+    ] as const;
+    const current = choices.find(([quality]) => quality === state.quality)?.[1];
     return html`<div class="map-details" @keydown=${this.menu.keydown} @focusout=${this.menu.focusout}>
       <style>
     .overflow-menu {
@@ -57,7 +62,7 @@ export class MapOptions {
       padding: var(--ms-space-1);
     }
     @media (max-height: 479px) {
-      .map-details .overflow-menu { position: static; min-inline-size: 0; inline-size: 100%; max-block-size: 40dvh; }
+      .map-details .overflow-menu { position: static; min-inline-size: 0; inline-size: 100%; max-block-size: calc(40dvh - var(--ms-space-2)); }
     }
     .map-details { position: relative; }
     .map-details .map-details-button { inline-size: 100%; }
@@ -67,18 +72,17 @@ export class MapOptions {
     .menu-heading { margin: 0; padding: var(--ms-space-2) var(--ms-space-3) var(--ms-space-1); color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 
       </style>
-      <button class="map-details-button ms-row" type="button" aria-haspopup=${this.popupRole} aria-expanded=${String(this.menu.open)} aria-controls="map-details" @click=${() => this.toggle()}>
-        <span class="ms-row__body"><strong>${t("v4_map_display", "Map display")}</strong></span>
+      <button class="map-details-button ms-row" type="button" aria-haspopup=${this.popupRole} aria-expanded=${String(this.menu.open)} aria-controls="map-details" aria-labelledby="display-title" aria-describedby="display-quality" @click=${() => this.toggle()}>
+        <span class="ms-row__body"><strong id="display-title">${t("v4_map_display", "Map display")}</strong>
+          <small id="display-quality">${current}</small></span>
         <span class="ms-row__trail">${icon(this.menu.open ? iconChevronUp : iconChevronDown)}</span>
       </button>
       ${this.menu.open ? this.#zoom.open ? this.#zoom.render(t) : html`<div id="map-details" class="overflow-menu ms-surface ms-surface--overlay" role="menu" tabindex="0" aria-label=${t("v4_map_display", "Map display")}>
         <p class="menu-heading" role="presentation">${t("v4_map_display", "Map display")}</p>
         <div role="group" aria-labelledby="menu-detail">
           <p class="menu-heading" id="menu-detail" role="presentation">${t("map_quality_label", "Map detail")}</p>
-          ${detail("auto", t("map_quality_auto", "Auto detail"))}
-          ${detail("efficient", t("map_quality_efficient", "Efficient"))}
-          ${detail("balanced", t("map_quality_balanced", "Balanced"))}
-          ${detail("maximum", t("map_quality_maximum", "Maximum"))}
+          ${choices.map(([quality, label]) =>
+            radio(state.quality === quality, label, () => intent({ type: "set-quality", quality })))}
         </div>
         ${this.#zoom.available() ? html`<button class="ms-row ms-row--menu" type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" @click=${() => this.#zoom.show()}>${t("v4_map_zoom", "Map zoom")}</button>` : nothing}
       </div>` : nothing}

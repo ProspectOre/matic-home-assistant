@@ -352,8 +352,8 @@ test.describe("plan Edit with custom areas", () => {
     await list.getByRole("checkbox", { name: "Include Entryway", exact: true }).click();
     expect(await primary(page)).toMatchObject({ label: "Save", enabled: true });
     await list.getByRole("checkbox", { name: "Include Under the dining table", exact: true }).click();
-    expect(await primary(page)).toMatchObject({ label: "Save", enabled: false, reasonKey: "v4_reason_save_plan",
-      reason: "Can't save until the plan has a name and at least one room or custom area." });
+    expect(await primary(page)).toMatchObject({ label: "Save", enabled: false, reasonKey: "v4_reason_plan_targets",
+      reason: "Choose at least one room or custom area." });
   });
 
   test("an area deleted or drawn on another map needs attention, and one drawn elsewhere holds Save", async ({ page }) => {
@@ -498,7 +498,7 @@ test.describe("Run and home with custom areas", () => {
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), planView: "run" }));
     await settleWorkspace(gallery);
     await expect(runList(gallery).locator("bdi")).toHaveText(["Under the dining table", "Office", "Entryway", "Living room", "Kitchen"]);
-    await expect(gallery.getByText("Smart Order cleans the rooms and areas that have waited longest first, checking again each time.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Smart Order checks before each run and cleans the longest-waiting rooms and areas first.", { exact: true })).toBeVisible();
     await expect(partBreaks(gallery)).toHaveCount(3);
   });
 

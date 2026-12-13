@@ -3,34 +3,23 @@ import { html, type TemplateResult } from "lit";
 import {
   mdiAlert,
   mdiAlertCircle,
-  mdiArrowDown,
-  mdiArrowExpandAll,
   mdiArrowLeft,
-  mdiArrowUp,
-  mdiCalendarCheck,
   mdiCheck,
   mdiChevronDown,
   mdiChevronRight,
   mdiChevronUp,
   mdiClose,
-  mdiDotsVertical,
   mdiFullscreen,
   mdiFullscreenExit,
-  mdiFormatText,
   mdiHelpCircleOutline,
   mdiHistory,
   mdiHomeOutline,
   mdiViewGridOutline,
-  mdiImageMultipleOutline,
   mdiInformationOutline,
   mdiLayersOutline,
-  mdiMenu,
-  mdiMinus,
+  mdiCog,
   mdiPlaylistCheck,
-  mdiPlay,
-  mdiPlus,
-  mdiRotateLeft,
-  mdiRotateRight,
+  mdiRotate360,
   mdiShapePolygonPlus,
 } from "@mdi/js";
 
@@ -42,8 +31,7 @@ import {
 // the canonical shape and a typo cannot silently render a wrong glyph. The
 // dependency is dev-only; the bundle inlines just the paths named above.
 export const iconBack = mdiArrowLeft;
-export const iconOverflow = mdiDotsVertical;
-export const iconMenu = mdiMenu;
+export const iconSettings = mdiCog;
 export const iconFullMap = mdiFullscreen;
 export const iconExitFullMap = mdiFullscreenExit;
 export const iconChevronRight = mdiChevronRight;
@@ -51,29 +39,18 @@ export const iconChevronUp = mdiChevronUp;
 export const iconChevronDown = mdiChevronDown;
 export const iconTiltUp = mdiChevronUp;
 export const iconTiltDown = mdiChevronDown;
-export const iconFit = mdiArrowExpandAll;
-export const iconRoomNames = mdiFormatText;
 export const iconHelp = mdiHelpCircleOutline;
 export const iconMapOptions = mdiLayersOutline;
-export const iconOrbitLeft = mdiRotateLeft;
-export const iconOrbitRight = mdiRotateRight;
+export const iconOrbit = mdiRotate360;
 export const iconDone = mdiCheck;
-export const iconPlus = mdiPlus;
-export const iconMinus = mdiMinus;
-export const iconMoveUp = mdiArrowUp;
-export const iconMoveDown = mdiArrowDown;
 export const iconNewArea = mdiShapePolygonPlus;
 export const iconHistory = mdiHistory;
 export const iconHome = mdiHomeOutline;
 export const iconRooms = mdiViewGridOutline;
-export const iconPhotos = mdiImageMultipleOutline;
 export const iconPlan = mdiPlaylistCheck;
 export const iconDiagnostics = mdiInformationOutline;
 export { iconRobot } from "./robot-icon";
-export const iconCleaning = mdiPlay;
 export const iconClose = mdiClose;
-// Due work: the due glyph.
-export const iconDue = mdiCalendarCheck;
 // Notice tones: info reuses iconDiagnostics.
 export const iconNoticeSuccess = mdiCheck;
 export const iconNoticeWarning = mdiAlert;

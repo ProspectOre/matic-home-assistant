@@ -73,9 +73,10 @@ export const mapLegends = (context: MapLegendsContext) => {
     <style>
       .map-legends { position: absolute; z-index: 4; inset-inline-start: max(0.75rem, var(--ms-safe-left, 0px)); inset-block-end: calc(4.5rem + var(--map-sheet-offset, 0px)); display: flex; flex-direction: column; align-items: start; gap: var(--ms-space-2); inline-size: min(17rem, calc(100% - 1.5rem)); max-block-size: calc(100% - 9rem - var(--map-sheet-offset, 0px)); overflow-y: auto; pointer-events: none; }
       .map-legends > * { pointer-events: auto; max-inline-size: 100%; box-sizing: border-box; }
-      .map-key { padding: var(--ms-space-2) var(--ms-space-3); font: var(--ms-t-meta); }
-      .map-key > summary { font-weight: var(--ms-w-medium); cursor: pointer; }
-      .map-key ul { display: grid; gap: var(--ms-space-1); margin: var(--ms-space-1) 0 0; padding: 0; list-style: none; }
+      .map-key { font: var(--ms-t-meta); }
+      .map-legends summary { line-height: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
+      .map-key > summary { padding-inline: var(--ms-space-3); }
+      .map-key ul { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0 var(--ms-space-3) var(--ms-space-2); list-style: none; }
       .map-key li { display: flex; align-items: center; gap: var(--ms-space-2); }
       .key-swatch { flex: none; box-sizing: border-box; inline-size: 1.25rem; block-size: 0.625rem; border-radius: 0.125rem; }
       [data-key=trail] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(to right, var(--trail-colours)); box-shadow: 0 0 0 1px #111827; }
@@ -88,6 +89,6 @@ export const mapLegends = (context: MapLegendsContext) => {
         [data-key=backing] .key-swatch { background: linear-gradient(CanvasText 0 33%, Canvas 33% 67%, CanvasText 67%); }
       }
     </style>
-    <div class="map-legends">${inspect}${key}${wifi}</div>
+    <div class="map-legends" data-map-control>${inspect}${key}${wifi}</div>
   `;
 };

@@ -456,7 +456,7 @@ test.describe("Your areas", () => {
 
   test("rows show each area's name, its setting and what a changed map needs; New area is last", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "areas-list" });
-    await expect(gallery.getByText("Tap an area to clean it or change it.")).toBeVisible();
+    await expect(gallery.getByText("Open an area to clean it or edit its boundaries and settings.")).toBeVisible();
     const list = gallery.getByRole("list");
     await expect.poll(() => texts(list.getByRole("button"))).toEqual([
       "Entryway Vacuum · Optimal",
@@ -541,7 +541,7 @@ test.describe("Your areas", () => {
     const gallery = await loadGallery(page, { scenario: "areas-empty" });
     await expect(gallery.getByText("Draw an area on the map to clean just that spot.", { exact: true })).toBeVisible();
     await expect(gallery.getByRole("heading", { name: "No custom areas yet" })).toHaveCount(0);
-    await expect(gallery.getByText("Tap an area to clean it or change it.")).toHaveCount(0);
+    await expect(gallery.getByText("Open an area to clean it or edit its boundaries and settings.")).toHaveCount(0);
     await gallery.getByRole("button", { name: "New area" }).click();
     await expect(heading(gallery, "Draw an area")).toBeVisible();
   });

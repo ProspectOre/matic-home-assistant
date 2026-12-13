@@ -8,7 +8,8 @@ import { deleteSubject } from "./state";
 import { formatList } from "./localize";
 import { COVERAGES, MODES, coverageLabel, modeLabel, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
-import { icon, iconChevronRight, iconNoticeWarning, iconPlus } from "./icons";
+import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
+import { iconPlus } from "./workflow-icons";
 import { formatNumber, plansWithArea, type Translate } from "./plan-copy";
 import { circleUnionArea, roomsTouchedByCircles } from "./area-review-metrics";
 import { SpaceView } from "./space-view";
@@ -165,7 +166,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
     }
     return html`<div class="stack">
       ${problem}
-      <p class="ms-meta">${this.t("v4_choose_area_detail", "Tap an area to clean it or change it.")}</p>
+      <p class="ms-meta">${this.t("v4_choose_area_detail", "Open an area to clean it or edit its boundaries and settings.")}</p>
       <ul class="ms-group" role="list">
         ${areas.map((area) => {
           // As the area's screen reads it: changed, or unusable.

@@ -10,6 +10,7 @@ import {
   type ResourceStamp,
   type ResetCadenceAction,
   type DeleteSharedCadenceAction,
+  type RepeatCleanAction,
   type AcknowledgeQueueUncertainAction,
   type QueueChangeAction,
   type SaveSettled,
@@ -264,12 +265,8 @@ export class EffectController {
       disposed: () => this.#disposed,
       refreshCatalog: () => { void this.refreshCatalog(true); },
       failureNotice: async (error, request) => {
-        const refusal = (error ?? {}) as Record<string, unknown>;
-        if (request.domain === "vacuum" && request.service === "send_command"
-          && request.data.command === "redo_last_clean"
-          && refusal.translation_domain === "matic_robot"
-          && refusal.translation_key === "daily_room_limit_requires_managed") {
-          return (await this.#actionNotices())?.repeatDailyLimit ?? actionUnconfirmedNotice;
+        if (request.data.command === "redo_last_clean") {
+          return this.#runs?.repeatFailure(error) ?? actionUnconfirmedNotice;
         }
         const writes = await this.#catalogWritesModule();
         return writes?.coverageGuardNotice(CATALOG_WRITE_HELPERS.notice, error)
@@ -306,9 +303,11 @@ export class EffectController {
       if (state.activity === "cleaning" && state.optionalUiReady
         && state.resources.plans.status === "idle" && canReadFloorResources(state)) void this.loadPlans();
       this.#observeQueueLive(state);
-      if (state.workflow === "none" && state.optionalUiReady && state.activity !== "cleaning"
-        && state.resources.runs.status === "idle" && canReadFloorResources(state)) {
-        void this.#runResources().then((resources) => resources?.loadRuns());
+      const activity = state.workflow === "runs";
+      if ((activity || (state.workflow === "none" && state.optionalUiReady)) && canReadFloorResources(state)) {
+        const status = state.resources.runs.status;
+        if (status === "idle" && (activity || state.activity !== "cleaning")) void this.#runResources().then((runs) => runs?.loadRuns());
+        if (status === "ready") void this.#runResources().then((runs) => runs?.watchHistory());
       }
       this.#spatialResources.discoverFloors();
       if (this.#roomPreview) this.#roomPreview.reconcile();
@@ -987,8 +986,8 @@ export class EffectController {
   }
 
   executeAction(id: string, settled?: SaveSettled): Promise<void>;
-  executeAction(action: ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction): Promise<void>;
-  async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction, settled?: SaveSettled): Promise<void> {
+  executeAction(action: ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction): Promise<void>;
+  async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction, settled?: SaveSettled): Promise<void> {
     const id = typeof idOrAction === "string" ? idOrAction : idOrAction.id;
     if (this.#disposed || (this.#accessDenied && id !== "recheck-status")) return;
     if (id === "clean-rooms" || id === "clean-area-once") return cleanAdmittedSelection(id, this.#store, {
@@ -1049,7 +1048,7 @@ export class EffectController {
         await (await this.#runResources())?.loadRuns();
         return;
       case "repeat-clean":
-        await this.#motion.dispatch("vacuum", "send_command", { command: "redo_last_clean" });
+        if (typeof idOrAction !== "string" && idOrAction.id === id) await (await this.#runResources())?.repeat(idOrAction, this.#motion);
         return;
       case "run-plan":
         // Plans' effects hold the preflight; a plan only runs once its plans were read through them.
@@ -1137,7 +1136,8 @@ export class EffectController {
     this.#storeUnsubscribe?.();
     this.#storeUnsubscribe = null;
     this.#entry.dispose();
-    this.#store.dispatch({ type: "result", manualRoomPreview: resource("idle", null), rechecking: false, queueControllerStatus: "idle" });
+    this.#store.dispatch({ type: "result", manualRoomPreview: resource("idle", null), rechecking: false, queueControllerStatus: "idle",
+      resources: { runs: resource("idle", null) } });
     this.#catalog.stopPolling();
     this.#spatialResources.dispose();
     this.#cancelPinsAdmission?.();

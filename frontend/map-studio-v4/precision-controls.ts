@@ -10,7 +10,8 @@ import {
   type WorkspaceIntent,
   type WorkspaceState,
 } from "./contracts";
-import { icon, iconMinus, iconPlus } from "./icons";
+import { icon } from "./icons";
+import { iconMinus, iconPlus } from "./workflow-icons";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { PRECISION_CONTROLS_TAG } from "./element-tags";
 import { initialWorkspaceState } from "./state";

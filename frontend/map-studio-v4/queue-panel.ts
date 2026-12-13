@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import type {
   AcknowledgeQueueUncertainAction,
   DateFormat,
@@ -47,7 +48,11 @@ interface QueueControlsOptions {
   retry: (event: Event) => void;
 }
 
+const stepKey = (step: QueueStep) => JSON.stringify([step.kind, step.id, step.position]);
+
 export class LiveQueuePanel {
+  #settingsFor = "";
+  #pass = "";
   #clean = "";
   #choice = "";
   #mode: CleaningMode | null = null;
@@ -59,9 +64,20 @@ export class LiveQueuePanel {
     const { state } = options;
     const clean = JSON.stringify([state.owner, state.selection.entryId, state.selection.floorId,
       state.lastRun?.outcome === "running" ? state.lastRun.runId : null]);
+    const steps = state.resources.queue.value?.steps ?? [];
+    const fingerprint = (key: string) => {
+      const step = steps.find((item) => stepKey(item) === key);
+      return step ? JSON.stringify([key, step.cleaningMode, step.coverageSetting,
+        steps.filter((item) => item.kind === step.kind && item.id === step.id).length]) : "";
+    };
+    if (this.#choice.startsWith("[") && this.#pass !== fingerprint(this.#choice)) this.#choice = "removed";
     if (clean !== this.#clean) {
       this.#clean = clean;
       this.#choice = "";
+      this.#mode = null;
+      this.#setting = null;
+    }
+    if (this.#settingsFor !== fingerprint(this.#choice)) {
       this.#mode = null;
       this.#setting = null;
     }
@@ -71,13 +87,16 @@ export class LiveQueuePanel {
       queueMode: this.#mode,
       queueSetting: this.#setting,
       setChoice: (choice) => {
-        this.#choice = choice;
+        const step = steps.find((item) => choiceKey(item.kind, item.id) === choice);
+        this.#choice = step ? stepKey(step) : choice;
+        this.#pass = fingerprint(this.#choice);
         this.#mode = null;
         this.#setting = null;
         this.update();
       },
       setQueueSettings: (choice, mode, setting) => {
         this.#choice = choice;
+        this.#pass = this.#settingsFor = fingerprint(choice);
         this.#mode = mode;
         this.#setting = setting;
         this.update();
@@ -155,14 +174,24 @@ export const queueControls = ({
   const find = (kind: TargetKind, id: string | undefined) =>
     id === undefined ? undefined : options.find((option) => option.kind === kind && option.id === id);
   const current = steps.find((step) => step.position === "current");
-  const selected = options.find((option) => choiceKey(option.kind, option.id) === choice)
+  const chosenStep = steps.find((step) => stepKey(step) === choice);
+  const selected = (chosenStep ? find(chosenStep.kind, chosenStep.id) : undefined)
+    ?? options.find((option) => choiceKey(option.kind, option.id) === choice)
     ?? (target ? find(target.kind, target.id) : undefined)
     ?? (current ? find(current.kind, current.id) : undefined)
     ?? find("room", currentRun?.estimate?.roomId)
     ?? (mappedRoom ? find("room", mappedRoom.roomId) : undefined)
     ?? options[0]!;
   const selectedKey = choiceKey(selected.kind, selected.id);
-  const selectedQueued = steps.find((step) => step.kind === selected.kind && step.id === selected.id);
+  const matching = steps.filter((step) => step.kind === selected.kind && step.id === selected.id);
+  const removed = choice === "removed";
+  const selectedQueued = removed ? undefined : chosenStep ?? matching[0];
+  const selection = selectedQueued ? stepKey(selectedQueued) : selectedKey;
+  const repeatedArea = selected.kind === "area" && matching.length > 1;
+  if (choice && !chosenStep && choice !== selectedKey) {
+    queueMode = null;
+    queueSetting = null;
+  }
   const selectedCurrent = selectedQueued?.position === "current";
   const addingRoom = selected.kind === "room" && queue?.source === "robot" && !selectedQueued;
   const cleaningMode = queueMode ?? selectedQueued?.cleaningMode ?? selected.cleaningMode ?? "";
@@ -185,6 +214,8 @@ export const queueControls = ({
   const { kind: selectedKind, id: selectedId, name: selectedName } = selected;
   const button = (change: QueueChangeAction["change"], label: string) => {
     const cleanAgain = change === "clean_room_again";
+    const mode = selectedKind === "area" ? cleaningMode : queueMode;
+    const coverage = selectedKind === "area" ? coverageSetting : queueSetting;
     const needsSettings = cleanAgain && addingRoom && (!queueMode || !queueSetting);
     return html`<button class="ms-row" type="button" aria-disabled=${held || needsSettings ? "true" : nothing}
       @click=${() => {
@@ -195,8 +226,8 @@ export const queueControls = ({
           || latest.selection.entryId !== scope.entryId || latest.selection.floorId !== scope.floorId
           || latestCatalog !== catalog || queueTargetName(latest, selectedKind, selectedId) !== selectedName) return;
         dispatch({ id: "change-queue", change, kind: selectedKind, targetId: selectedId, name: selectedName,
-          ...(cleanAgain && queueMode ? { cleaningMode: queueMode } : {}),
-          ...(cleanAgain && queueSetting ? { coverageSetting: queueSetting } : {}),
+          ...(cleanAgain && mode ? { cleaningMode: mode } : {}),
+          ...(cleanAgain && coverage ? { coverageSetting: coverage } : {}),
           scope });
       }}
     ><span class="ms-row__body">${label}</span></button>`;
@@ -208,7 +239,10 @@ export const queueControls = ({
       : source === "executor"
         ? t("v4_queue_source_executor", "Rest of the plan")
         : planFollows ? t("v4_queue_source_current_plan", "Current room, then the plan") : t("v4_queue_source_current", "Current room only");
-  const stepRow = (step: QueueStep, index: number) => html`<li class="ms-row" data-queue-source=${step.source} data-queue-kind=${step.kind}>
+  const stepRow = (step: QueueStep, index: number) => html`<li class="ms-row"
+    aria-current=${step.position === "current" ? "step" : nothing}
+    ?data-chosen=${step === selectedQueued && !selectedCurrent}
+    data-queue-source=${step.source} data-queue-kind=${step.kind}>
     <span class="ms-row__lead ms-num" aria-hidden="true">${index + 1}</span>
     <span class="ms-row__body"><strong><bdi>${step.name}</bdi></strong><small>${step.position === "current"
       ? t("v4_queue_current", "Cleaning now")
@@ -217,16 +251,16 @@ export const queueControls = ({
       ? ` · ${modeLabel(step.cleaningMode)}` : ""}${step.coverageSetting
       ? ` · ${settingLabel(step.coverageSetting)}` : ""}</small></span>
     ${find(step.kind, step.id) ? html`<button class="ms-btn ms-btn--icon" type="button"
+      aria-pressed=${String(step === selectedQueued)}
       aria-label=${t("v4_queue_actions", "Change {room}", { room: step.name })}
       @click=${(event: Event) => {
-        const key = choiceKey(step.kind, step.id);
-        if (key !== selectedKey) setChoice(key);
+        if (choice !== stepKey(step)) setChoice(stepKey(step));
         (event.currentTarget as HTMLElement).closest("section")?.querySelector<HTMLSelectElement>('select[name="queue-room"]')?.focus();
       }}>${icon(iconChevronRight, { directional: true })}</button>` : nothing}
   </li>`;
   const option = (candidate: QueueChoice) => {
     const key = choiceKey(candidate.kind, candidate.id);
-    return html`<option value=${key} ?selected=${key === selectedKey}>${candidate.name}</option>`;
+    return html`<option value=${key} ?selected=${!removed && key === selectedKey}>${candidate.name}</option>`;
   };
   return html`
     <section class="queue" aria-labelledby="queue-heading">
@@ -239,22 +273,23 @@ export const queueControls = ({
           ${steps.map(stepRow)}
         </ol>
       ` : queue?.source === "unavailable"
-        ? html`<p class="ms-meta" role="status">${t("v4_queue_unavailable", "This clean's queue isn't available yet.")}</p>`
+        ? html`<p class="ms-meta" role="status">${t("v4_queue_unavailable", "The cleaning queue is unavailable right now.")}</p>`
         : nothing}
       <label class="ms-field">${areas.length > 0 ? t("v4_queue_room_or_area", "Room or area") : t("v4_queue_room", "Room")}
-        <select class="ms-select" name="queue-room" .value=${selectedKey}
+        <select class="ms-select" name="queue-room" .value=${removed ? "" : selectedKey}
           @change=${(event: Event) => setChoice((event.currentTarget as HTMLSelectElement).value)}
-        >${areas.length > 0
+        >${removed ? html`<option value="" disabled selected>${t("v4_queue_room_or_area", "Room or area")}</option>` : nothing}
+        ${areas.length > 0
           ? html`<optgroup label=${t("v4_queue_rooms", "Rooms")}>${options.filter((candidate) => candidate.kind === "room").map(option)}</optgroup>
             <optgroup label=${t("v4_queue_areas", "Custom areas")}>${areas.map(option)}</optgroup>`
           : options.map(option)}</select>
       </label>
-      <div class="ms-split">
+      ${removed ? nothing : html`<div class="ms-split">
         <label class="ms-field">${t("v4_queue_cleaning_mode", "Cleaning mode")}
-          <select class="ms-select" name="queue-cleaning-mode" .value=${cleaningMode}
+          <select class="ms-select" name="queue-cleaning-mode" ?disabled=${repeatedArea} .value=${cleaningMode}
             @change=${(event: Event) => {
               const value = (event.currentTarget as HTMLSelectElement).value as CleaningMode | "";
-              setQueueSettings(selectedKey, value || null, queueSetting);
+              setQueueSettings(selection, value || null, queueSetting);
             }}>
             <option value="">${emptySetting}</option>
             <option value="vacuum">${t("v4_mode_vacuum", "Vacuum")}</option>
@@ -263,10 +298,10 @@ export const queueControls = ({
           </select>
         </label>
         <label class="ms-field">${t("v4_queue_coverage", "Coverage")}
-          <select class="ms-select" name="queue-coverage-setting" .value=${coverageSetting}
+          <select class="ms-select" name="queue-coverage-setting" ?disabled=${repeatedArea} .value=${coverageSetting}
             @change=${(event: Event) => {
               const value = (event.currentTarget as HTMLSelectElement).value as CoverageSetting | "";
-              setQueueSettings(selectedKey, queueMode, value || null);
+              setQueueSettings(selection, queueMode, value || null);
             }}>
             <option value="">${emptySetting}</option>
             <option value="quick">${t("v4_coverage_quick", "Quick")}</option>
@@ -276,13 +311,13 @@ export const queueControls = ({
         </label>
       </div>
       <p class="ms-meta">${areas.length > 0
-        ? t("v4_queue_area_scope", "Skip and Clean next work only for rooms and areas still in this clean.")
-        : t("v4_queue_room_scope", "Skip and Clean next work only for rooms still in this clean.")}</p>
-      <div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: selectedName })}>
-        ${button("skip_room", t("v4_queue_skip", "Skip"))}
+        ? t("v4_queue_area_scope", "Skip and Clean next apply only to rooms and areas in the queue.")
+        : t("v4_queue_room_scope", "Skip and Clean next apply only to rooms in the queue.")}</p>
+      ${keyed(JSON.stringify([selection, matching.length, selectedQueued?.cleaningMode, selectedQueued?.coverageSetting]), html`<div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: selectedName })}>
+        ${repeatedArea && !selectedCurrent ? nothing : button("skip_room", t("v4_queue_skip", "Skip"))}
         ${selectedKind === "area" && selectedCurrent ? nothing : button("clean_room_next", t("v4_queue_next", "Clean next"))}
-        ${button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : t("v4_queue_again", "Clean again"))}
-      </div>
+        ${repeatedArea ? nothing : button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : t("v4_queue_again", "Clean again"))}
+      </div>`)}`}
       ${state.queuePending ? html`<p class="ms-meta" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">
         <p>${t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.")}</p>

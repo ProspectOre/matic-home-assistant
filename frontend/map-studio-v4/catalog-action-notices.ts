@@ -2,7 +2,6 @@ import { notice } from "./contracts";
 
 // A failed catalog write can still report which operation needs retrying.
 export const catalogActionNotices = {
-  repeatDailyLimit: notice("error", "v4_repeat_daily_limit", "A room has a daily clean limit. Choose rooms to start a clean that respects it."),
   planSaveFailed: notice("error", "v4_notice_plan_save_failed", "Home Assistant can't confirm the plan was saved, so check your plans, then try again."),
   planDeleteFailed: notice("error", "v4_notice_plan_delete_failed", "The plan wasn't deleted; try again."),
   areaSaveFailed: notice("error", "v4_notice_area_save_failed", "Home Assistant can't confirm the area was saved, so try again."),

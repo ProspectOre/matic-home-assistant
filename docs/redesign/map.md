@@ -16,29 +16,28 @@ the task chooses the view, and the few remaining controls sit together.
 | A past clean (Activity) | 2D photo of that day's map, if kept | That clean's trail, rooms by outcome |
 | A saved map | 2D or 3D, dated | No robot |
 
-When the task ends, the view returns to the one the household chose. Today
-choosing disables 3D; instead, the view switch stays enabled and says what it
-does ("3D view · choose rooms in 2D").
+The panel remembers the household’s preferred view. When a task needs 2D,
+the view choices explain when the preferred view will return.
 
-## One control cluster
+## Map options
 
-Four buttons at the top end of the map, never more:
+Open the layers icon on the map. On phones, the cleaning panel
+temporarily makes room for the controls. The robot’s status and Stop stay
+reachable. Close the controls with the same button, Escape or a tap outside.
 
-1. **View**: one menu with 3D, 2D photo and 2D rooms. Replaces the 3D | 2D
-   switch and the separate Photo | Room colors switch.
-2. **Layers**: one sheet listing Trail, Wi-Fi signal, Carpet and vents,
-   No-go zones and Room names, each with its legend inline. Replaces the rail
-   toggles and the mixed "Layers" menu. Detail level and zoom percentage move
-   to robot settings under map details; Fit becomes a double-tap on empty map
-   and a "Fit" item in View.
-3. **Follow** appears on the map only while the robot reports a position and
-   is moving. Long-press or its menu offers Ride along. Panning turns it off
-   and the button shows "Follow" again.
-4. **Compass** appears only while the 3D view is rotated; tapping it resets
-   north. It makes tilt and rotation discoverable.
-
-Help (?) moves into View's menu as "Map controls". The floor picker stays in
-the top bar and appears only with more than one floor.
+* **View** shows the same sample floor in 3D, 2D photo and 2D rooms. Choose a
+  view to return to the map. The question mark opens gesture and keyboard help.
+* **Fit map** frames the floor. The minus and plus buttons zoom around the
+  center. For a precise percentage or detail level, open the gear and choose
+  **Map display**.
+* **Layers** counts only the switches offered for this map. Changes appear on
+  the map immediately. **Reset** restores the defaults for the available layers.
+  Room names and zones start on. Trail, floor types and Wi-Fi start off. Each
+  robot keeps its own choices in this browser. Changing zone visibility leaves
+  the robot’s restrictions in place.
+* **Ride along in 3D** needs a live position and heading. **Follow** appears on
+  the map while the robot is moving. Panning stops following. **North** resets
+  the compass after rotating the 3D view.
 
 ## One meaning for a tap
 

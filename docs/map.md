@@ -2,66 +2,55 @@
 
 [Cleaning and plans](cleaning.md) · [Entities](entities.md#maps) · [Privacy](privacy.md#map-access)
 
-Matic Map is the sidebar page for the robot's map. It needs a Home Assistant
-administrator; for a dashboard anyone can see, add `camera.matic_map` to a
-Picture Entity card.
+Home Assistant administrators can open **Matic Map** in the sidebar.
+For a shared dashboard, add `camera.matic_map` to a Picture Entity card.
 
 ## Home, Plans and Activity
 
-Three tabs, under the [Now bar](#now-bar) or at the foot of a raised phone
-sheet, hold the panel. **Home** has **Clean everything**, **Choose rooms**
-and **Clean an area**. **Repeat** appears when the robot has a finished clean it can repeat. Below your shortcuts,
-Home shows the next robot schedule and last finished clean. Tap the clean for details. **Plans** holds your plans and **Custom areas**; **Activity** holds **Photos**,
-**Saved maps** and past [cleans](#activity). Each tab opens where you left it,
-and **Back** names the screen it returns to.
+Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the phone panel.
 
-The robot's name, at the top, opens its settings: **Robot** switches robots when
-you have more than one, and **Map diagnostics** checks the map and copies
-details for support. Robots sharing a name add their area, device or entity ID.
+- **Home** lets you clean everything, choose rooms or draw a one-time area. **Repeat** shows which clean you can run again. **Last clean** shows how the most recent clean ended.
+- **Plans** holds reusable cleaning settings and **Custom areas**. Open a plan to preview it or choose **Run plan** to start it.
+- **Activity** groups [cleans, photos, and saved maps](#activity) by day.
+
+The gear opens **Robot settings**. Change **Map display**, manage **Maps and storage** or copy **Map details** for support.
+With multiple robots, the name appears beside the gear. Switch robots in settings. The area, device or entity ID distinguishes matching names.
+If the **Matic Map** title has a chevron, tap it to open the Home Assistant sidebar.
 
 ## Move around
 
-Choose **3D** for the photographic map or **2D** for a top-down view, which
-can show the photo or room colors. Neighbouring rooms use distinct colors. Names identify rooms that share a color.
+The layers icon opens **Map options**. Choose **3D**, **2D photo** or **2D rooms** for color-coded rooms.
+Your preferred view returns after tasks that require 2D.
 
 | Input | Move | Zoom | Turn or tilt |
 | --- | --- | --- | --- |
 | Mouse | Drag | Scroll | Right-drag or Shift-drag turns the 3D view |
 | Touch | Drag with one finger | Pinch | Twist two fingers to turn; drag two fingers up or down to tilt |
 
-A two-finger gesture keeps doing what it started until you lift your fingers.
-**Map zoom** takes 100 to 1000% or a preset, and **Fit map** recenters the
-floor. The **?** on the map lists the mouse, touch or keyboard controls for the
-input you're using, plus the drawing controls while you draw. Click a room on
-either view for its card. While choosing rooms, a tap toggles the room in your clean.
+A two-finger gesture keeps its starting action until you lift your fingers.
+Tap a room for details. While choosing rooms, tap to add or remove a room.
 
-In a home with more than one mapped floor, the floor menu on the map lists them
-and the live map follows the robot to the floor it is on. If the map doesn't
-load, **Try again** reads it again.
+The floor menu lists mapped floors. The live map follows the robot between floors.
+If the map fails to load, select **Try again**.
 
 ## Now bar
 
-The Now bar shows what the robot is doing and holds **Pause**, **Resume** and
-**Stop**. It sits at the top of the panel on a wide screen and at the top of
-the sheet on a phone, where it stays visible when the sheet is collapsed. The
-panel's own button keeps its place while the robot works and says
-"Stop the current clean first." when it has to wait. Without access, or with
-the robot offline, the Now bar offers no buttons and says why. A plan run that
-Home Assistant ends during a pause can't be resumed, so **Resume** goes away.
-
-**Full map** hides the panel and keeps the Now bar and **Exit full map** in a
-small bar over the map.
+The Now bar shows robot status and, when idle, battery level. It stays visible in **Full map** and above the collapsed phone panel.
+During a clean, choose **Pause**, **Resume** or **Stop**. Smart Stop names the room or area the robot will finish first.
+Controls disappear when the robot is offline or you lose access. You can’t resume a paused plan once Home Assistant ends it.
+Select **Exit full map** to bring back the panel.
 
 ## Map options
 
-In **Robot settings**, open **Map display** and choose **Maximum** to draw every point in the loaded photographic map.
-Without WebGL, it shows a preview while the higher-resolution map fills in.
+- Use **−** and **+** to zoom or **Fit map** to see the whole floor. The question mark opens gesture and keyboard help.
+- For a preset or a precise zoom from 100% to 1000%, open the gear, then **Map display** and **Map zoom**.
+  In **Map display**, **Maximum** draws every point. Without WebGL, a preview appears while the detail fills in.
+- **Layers** counts the visible layers. Each browser remembers your choices per robot.
+  **Room names** and **Zones** start on. Hiding zones leaves the robot’s restrictions in place.
+  **Robot trail**, **Carpet and vents** and **Wi-Fi signal** start off. **Reset** restores defaults for the layers listed.
+- **Map key** identifies carpet, vent, zone and trail outlines.
 
-**Layers** controls the visible overlays, and on phones also offers 2D appearance and room names.
-On the live map, **Robot trail**, **Wi-Fi signal** and **Carpet and vents** are also available under **Fit map**.
-Each browser remembers those three switches for each robot. All three start off for a new robot.
-
-The **Map key** identifies the visible carpet, vent, zone and trail outlines.
+To close **Map options**, select **×**, tap outside or press **Escape**. On a phone, the panel returns to its previous height.
 
 ## Details
 
@@ -110,16 +99,17 @@ colours. A room or area that overlaps one says what the robot skips there.
 
 ## Activity
 
-**Activity** lists recent cleans, newest first, with each room and
-custom area marked done, partly done, stopped or not started, and how the
-clean ended. Cleans started in the Matic app or by a robot schedule are listed
-too, and say what started them: the app, a schedule, the robot's button, voice,
-a gesture or Matter. A plan another clean took over names what started that
-clean once the robot has recorded it. Open a clean to see its map picture and trail. If it crossed maps, open
-each path in the same run. **Show on saved map** draws it on a matching map
-when available. The path preview works on its own.
-Home Assistant keeps up to 200 recent paths per robot, with up to 1,200 points
-per saved path. Gaps in the robot's location stay visible as breaks in the trail.
+**Activity** groups cleans, photo tours and map updates by day, newest first. Choose
+**Cleans**, **Photos** or **Maps** to narrow the list. Filter by room or day, or use
+**Clear filters** to see everything again.
+
+Open a clean to see how it ended, the result for each room and custom area,
+and any map picture or trail the robot recorded. When the robot reports what started a clean,
+you can see whether it came from the Matic app, a schedule, the robot's button,
+voice, a gesture or Matter. If another clean took over, the plan shows what started it.
+Open each path separately if a clean crossed maps. **Show on saved map** draws the
+path on a matching map when available. Home Assistant keeps up to 200 recent paths
+per robot and 1,200 points per path. Gaps in the robot's location stay visible.
 
 ## Saved maps
 

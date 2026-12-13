@@ -554,20 +554,25 @@ async def test_scene_read_budget_holds_until_cancelled_decode_finishes(hass) -> 
     await store.async_load()
     assert await store.async_add(_scene(), 1)
     record_id = store.catalog()[0].record_id
-    started_count = 0
+    decodes = []
     first_started = asyncio.Event()
     all_started = asyncio.Event()
-    release_decode = asyncio.Event()
+    release_first = asyncio.Event()
+    release_others = asyncio.Event()
     executor = hass.async_add_executor_job
 
     async def delayed_decompression(function, *args):
-        nonlocal started_count
         if function.__name__ == "decompress_scene":
-            started_count += 1
-            first_started.set()
-            if started_count == MAX_ACTIVE_HISTORY_READS:
-                all_started.set()
-            await release_decode.wait()
+            task = asyncio.current_task()
+            assert task is not None
+            decodes.append(task)
+            if len(decodes) == 1:
+                first_started.set()
+                await release_first.wait()
+            else:
+                if len(decodes) == MAX_ACTIVE_HISTORY_READS:
+                    all_started.set()
+                await release_others.wait()
         return await executor(function, *args)
 
     with patch.object(hass, "async_add_executor_job", delayed_decompression):
@@ -588,9 +593,14 @@ async def test_scene_read_budget_holds_until_cancelled_decode_finishes(hass) -> 
         with pytest.raises(HistoryReadCapacityError):
             await store.async_scene(record_id)
 
-        release_decode.set()
+        # Finish the second read first. Cancelling the first caller must
+        # leave exactly one lease until its own executor job has finished.
+        release_others.set()
         assert await read == _scene()
-        await asyncio.sleep(0)
+        assert store.usage()["active_read_count"] == 1
+        assert store.usage()["active_read_bytes"] == MAX_SCENE_BYTES
+        release_first.set()
+        await asyncio.gather(*decodes)
 
     assert store.usage()["active_read_count"] == 0
     assert store.usage()["active_read_bytes"] == 0

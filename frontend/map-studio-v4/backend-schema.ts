@@ -161,10 +161,18 @@ export interface RunRecord extends RunEntry {
   readonly trails: readonly RunTrailReference[];
 }
 
+/** The robot mission the Repeat shortcut can actually replay. */
+export interface RepeatTarget {
+  readonly id: string;
+  readonly ended_at: string;
+  readonly rooms: readonly string[];
+}
+
 export interface RunHistory {
   readonly entry_id: string;
   readonly map_session_key: string | null;
   readonly robot_history: boolean;
+  readonly repeat_target: RepeatTarget | null;
   readonly runs: readonly RunRecord[];
 }
 

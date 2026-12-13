@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { Localize, WorkspaceState } from "./contracts";
-import { icon, iconChevronRight } from "./icons";
+import { icon, iconChevronRight, iconRobot } from "./icons";
 import { translate } from "./localize";
 import { roomKey, type StatusPresentation } from "./shell-presentation";
 import { canPauseMotion, canResumeMotion, canStopMotion, hasStoppableWork, hostCanMove, pausedRunEnded } from "./state";
@@ -88,6 +88,14 @@ export const nowBar = (p: {
   // Pause and Stop share one wrapper so they wrap as a pair: Stop never sits alone under the status.
   // A pair too wide for the bar, such as Pause and Finish after this room, wraps inside it.
   return html`<section class=${p.pillExit ? "now-bar now-pill ms-surface ms-surface--floating" : "now-bar"} aria-label=${t("v4_robot_status_and_action", "Robot status and action")}>
+    ${p.status.batteryPercent != null && !p.pillExit && !p.actions.length
+      ? html`<svg class="battery-ring" aria-hidden="true" viewBox="0 0 40 40" fill="none">
+          <circle cx="20" cy="20" r="18.5" stroke-width="3" stroke="var(--ms-line)"/>
+          <circle cx="20" cy="20" r="18.5" stroke-width="3" stroke="var(--ms-accent)" transform="rotate(-90 20 20)"
+            pathLength="100" stroke-dasharray=${`${p.status.batteryPercent} 100`}/>
+          <path d=${iconRobot} fill="currentColor" transform="translate(8 8)"/>
+        </svg>`
+      : nothing}
     <span class="now-copy">
       <span class="now-title" id="now-status">${p.status.title}</span>
       ${detail ? html`<span class="now-detail ms-meta ms-num" id="now-detail">${detail}</span>` : nothing}

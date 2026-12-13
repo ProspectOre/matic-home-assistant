@@ -31,6 +31,12 @@ import { initialWorkspaceState, WorkspaceStore } from "./state";
 import { editViewpoint, placeViewpoint } from "./viewpoint-draft";
 
 const shellTag = unsafeStatic(SHELL_TAG);
+// Match HA's own menu visibility. The drawer belongs to HA, and the panel
+// can be narrower than HA's viewport when the sidebar is docked.
+const needsDrawer = (hass: HassLike | undefined, narrow: boolean) =>
+  !hass?.kioskMode && !hass?.auth?.external?.config?.hasSidebar
+    && (narrow || hass?.dockedSidebar === "always_hidden");
+
 type RoomSelectionModule = typeof import("./room-selection");
 type RoomSelectionContext = Readonly<{
   workflow: Workflow;
@@ -171,7 +177,8 @@ class MaticMapPanelV4 extends LitElement {
     // Connection replacement requires new HA subscriptions even when the
     // visible projection is unchanged. Localization can also change while the
     // selected language string remains stable.
-    if (previousHass?.connection !== this.hass?.connection
+    if (needsDrawer(previousHass, this.narrow) !== needsDrawer(this.hass, this.narrow)
+      || previousHass?.connection !== this.hass?.connection
       || previousHass?.localize !== this.hass?.localize) return true;
     return this.#project() !== this.#projection;
   }
@@ -564,6 +571,7 @@ class MaticMapPanelV4 extends LitElement {
       <${shellTag}
         .state=${this._workspace}
         .backend=${this.#backend}
+        .drawer=${needsDrawer(this.hass, this.narrow)}
         .localize=${this.hass?.localize}
         .dates=${this.#projection?.dates}
         .scheme=${this.#scheme}

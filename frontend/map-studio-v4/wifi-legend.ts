@@ -66,12 +66,13 @@ export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLege
     : null;
   return html`
     <style>
-      .wifi-legend { inline-size: 100%; max-inline-size: 19rem; padding: var(--ms-space-2) var(--ms-space-3); font: var(--ms-t-meta); }
+      .wifi-legend { inline-size: 100%; max-inline-size: 19rem; padding-inline: var(--ms-space-3); font: var(--ms-t-meta); }
       .wifi-legend:not([open]) { inline-size: fit-content; }
       .wifi-legend > * + * { margin-block-start: var(--ms-space-2); }
-      .wifi-legend > summary + * { margin-block-start: var(--ms-space-1); }
+      .wifi-legend > summary + * { margin-block-start: 0; }
       .wifi-legend :is(p, ul, table) { margin-inline: 0; margin-block-end: 0; }
-      .wifi-legend > summary { font-weight: var(--ms-w-medium); cursor: pointer; }
+      .wifi-legend summary { margin-inline: calc(-1 * var(--ms-space-3)); padding-inline: var(--ms-space-3); }
+      .wifi-legend > :last-child:not(summary) { padding-block-end: var(--ms-space-2); }
       .wifi-bands { display: grid; grid-template-columns: 1.25rem 1fr auto; align-items: center; gap: 0.125rem var(--ms-space-2); padding: 0; list-style: none; }
       .wifi-bands li { display: contents; }
       .wifi-swatch { block-size: 0.625rem; border-radius: 0.25rem; background: var(--swatch); }

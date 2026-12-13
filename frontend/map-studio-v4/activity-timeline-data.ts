@@ -45,36 +45,35 @@ const validTime = (value: string | null): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-const dayParts = (value: Date, format: DateFormat): Record<string, string> =>
-  Object.fromEntries(new Intl.DateTimeFormat(format.language, {
-    calendar: "gregory",
-    numberingSystem: "latn",
-    timeZone: format.timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(value).map(({ type, value: part }) => [type, part]));
-
-const dayKey = (epoch: number, format: DateFormat): string => {
-  const parts = dayParts(new Date(epoch), format);
-  return `${parts.year}-${parts.month}-${parts.day}`;
-};
-
-const dayHeading = (key: string | null, format: DateFormat, now: Date): string => {
-  if (!key) return "Date not reported";
-  const today = dayKey(now.getTime(), format);
-  if (key === today) return "Today";
-  const [year = 0, month = 1, day = 1] = today.split("-").map(Number);
-  const yesterday = Date.UTC(year, month - 1, day - 1, 12);
-  if (key === dayKey(yesterday, { ...format, timeZone: "UTC" })) return "Yesterday";
-  const [keyYear = 0, keyMonth = 1, keyDay = 1] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat(format.language, {
-    timeZone: "UTC",
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(Date.UTC(keyYear, keyMonth - 1, keyDay, 12)));
+// One calendar per timeline. A photo preview update can redraw many records
+// on the same day, so format each heading only once.
+const calendar = (format: DateFormat, now: Date, unknown: string) => {
+  const parts = new Intl.DateTimeFormat(format.language, {
+    calendar: "gregory", numberingSystem: "latn", timeZone: format.timeZone,
+    year: "numeric", month: "2-digit", day: "2-digit",
+  });
+  const keyFor = (epoch: number) => {
+    const { year, month, day } = Object.fromEntries(parts.formatToParts(epoch).map(({ type, value }) => [type, value]));
+    return `${year}-${month}-${day}`;
+  };
+  const absolute = new Intl.DateTimeFormat(format.language, {
+    timeZone: format.timeZone, weekday: "long", month: "long", day: "numeric", year: "numeric",
+  });
+  const relative = new Intl.RelativeTimeFormat(format.language, { numeric: "auto" });
+  const label = (offset: number) => {
+    const value = relative.format(offset, "day");
+    return value.charAt(0).toLocaleUpperCase(format.language) + value.slice(1);
+  };
+  const today = keyFor(now.getTime());
+  const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
+  const headings = new Map([[today, label(0)], [yesterday, label(-1)]]);
+  return (epoch: number | null) => {
+    if (epoch === null) return { dayKey: null, dayHeading: unknown };
+    const dayKey = keyFor(epoch);
+    const dayHeading = headings.get(dayKey) ?? absolute.format(epoch);
+    headings.set(dayKey, dayHeading);
+    return { dayKey, dayHeading };
+  };
 };
 
 const item = (
@@ -82,18 +81,15 @@ const item = (
   kind: ActivityBase["kind"],
   occurredAt: string | null,
   roomNames: readonly string[],
-  format: DateFormat,
-  now: Date,
+  day: ReturnType<typeof calendar>,
 ): ActivityBase => {
   const epoch = validTime(occurredAt);
-  const key = epoch === null ? null : dayKey(epoch, format);
   return {
     id,
     kind,
     occurredAt,
     epoch,
-    dayKey: key,
-    dayHeading: dayHeading(key, format, now),
+    ...day(epoch),
     roomNames: [...new Set(roomNames.filter(Boolean))],
   };
 };
@@ -107,11 +103,13 @@ export const activityTimeline = (
   history: HistoryCatalog | null,
   format: DateFormat,
   now = new Date(),
+  unknown = "Date not reported",
 ): readonly ActivityItem[] => {
+  const day = calendar(format, now, unknown);
   const items: ActivityItem[] = [
     ...runs.map((run): CleanActivity => ({
       ...item(`run:${run.id}`, "cleans", run.startedAt ?? run.endedAt,
-        [...run.rooms, ...run.areas].map(({ name }) => name), format, now),
+        [...run.rooms, ...run.areas].map(({ name }) => name), day),
       kind: "cleans",
       run,
     })),
@@ -119,13 +117,13 @@ export const activityTimeline = (
       const newest = lastPhoto(album);
       return {
         ...item(`album:${album.id}`, "photos", newest?.capturedAt ?? null,
-          album.photos.map((photo) => photo.area ?? ""), format, now),
+          album.photos.map((photo) => photo.area ?? ""), day),
         kind: "photos",
         album,
       };
     }),
     ...(history?.floors ?? []).flatMap((floor) => floor.snapshots.map((snapshot): MapActivity => ({
-      ...item(`map:${floor.id}:${snapshot.id}`, "maps", snapshot.createdAt, [], format, now),
+      ...item(`map:${floor.id}:${snapshot.id}`, "maps", snapshot.createdAt, [], day),
       kind: "maps",
       floor,
       snapshot,
@@ -146,13 +144,19 @@ export const filterActivityTimeline = (
     && (!room || entry.roomNames.some((name) => name.toLocaleLowerCase() === room.toLocaleLowerCase()))
     && (!day || (day === "unknown" ? entry.dayKey === null : entry.dayKey === day)));
 
-export const activityRooms = (items: readonly ActivityItem[], language: string): readonly string[] => {
+export const activityRooms = (
+  items: readonly ActivityItem[], language: string, selected: string | null = null,
+): readonly string[] => {
   const names = new Map<string, string>();
   for (const entry of items) {
     for (const name of entry.roomNames) {
       const key = name.toLocaleLowerCase();
       if (!names.has(key)) names.set(key, name);
     }
+  }
+  if (selected) {
+    const key = selected.toLocaleLowerCase();
+    if (!names.has(key)) names.set(key, selected);
   }
   return [...names.values()].sort((left, right) => left.localeCompare(right, language, { sensitivity: "base" }));
 };

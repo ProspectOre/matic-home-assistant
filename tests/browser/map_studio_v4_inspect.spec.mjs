@@ -26,8 +26,6 @@ const mount = async (page, options = {}) => {
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
-  // Open the current View and Layers controls; Trail is no longer permanently shown.
-  await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
   const mapKey = panel.locator(".map-key");
   const narrow = (page.viewportSize()?.width ?? 0) <= 600;
@@ -128,6 +126,9 @@ test("Enter on the focused map inspects its middle, Escape closes the card, and 
   const panel = await mount(page);
   const map = panel.locator(".map-root");
   await expect(map).toHaveAttribute("aria-keyshortcuts", "Enter");
+  // The passive map key is independent of the open inspection card.
+  const key = panel.locator(".map-key");
+  if (!await key.evaluate((element) => element.open)) await key.locator("summary").click();
   await map.focus();
   await page.keyboard.press("Enter");
   await expect(card(panel)).toBeVisible();
@@ -135,6 +136,7 @@ test("Enter on the focused map inspects its middle, Escape closes the card, and 
   await page.keyboard.press("Escape");
   await expect(card(panel)).toHaveCount(0);
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
+  await expect(key).toHaveJSProperty("open", true);
 
   // Escape from inside the card closes it too.
   await page.keyboard.press("Enter");

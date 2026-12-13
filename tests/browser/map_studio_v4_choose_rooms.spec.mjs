@@ -388,3 +388,21 @@ test("the chip, the composer and its settings pass axe", async ({ page }) => {
   await settingsDialog(gallery).evaluate((dialog) => Promise.all(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)));
   expect(await serious()).toEqual([]);
 });
+
+test("the room selector leaves the fitted map clear on a small phone @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+  const controls = chip(gallery);
+  const scene = canvas(gallery).locator(".scene-window");
+  await expect(controls).toBeVisible();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [selection, map, floor, tools] = await Promise.all([
+      controls.boundingBox(), scene.boundingBox(),
+      gallery.getByRole("combobox", { name: "Choose floor" }).boundingBox(),
+      gallery.getByRole("button", { name: "Map options", exact: true }).boundingBox(),
+    ]);
+    expect(selection.y + selection.height).toBeLessThanOrEqual(map.y);
+    expect(selection.x).toBeGreaterThanOrEqual(floor.x + floor.width);
+    expect(selection.x + selection.width).toBeLessThanOrEqual(tools.x);
+  }
+});

@@ -51,6 +51,7 @@ class _LegacyRoomResults:
     modes: frozenset[int]
     statuses: dict[tuple[int, str], int | None]
     durations: dict[tuple[int, str], int | None]
+    incomplete: bool
 
 
 def native_history_collection_revision(
@@ -115,13 +116,6 @@ def _session_summary(payload: bytes) -> bytes:
     A large record repeats drawing geometry around it, so its envelope is read
     without copying and only the summary must fit the whole-record cap.
     """
-    if len(payload) <= _CLEANING_SESSION_MAX_BYTES:
-        return telemetry_bytes(
-            payload,
-            5,
-            max_bytes=_CLEANING_SESSION_MAX_BYTES,
-            max_fields=_CLEANING_SESSION_MAX_FIELDS,
-        )
     envelope = decode_fields(
         memoryview(payload), max_fields=_CLEANING_SESSION_MAX_FIELDS
     )
@@ -167,13 +161,14 @@ def decode_cleaning_session(payload: bytes) -> CleaningSession | None:
         if len(modern) != 1 or modern[0].wire_type != 2:
             return None
         return CleaningSession(started_at, ended_at, None, (), (), None)
-    return _legacy_cleaning_session(started_at, ended_at, fields)
+    return _legacy_cleaning_session(started_at, ended_at, fields, summary)
 
 
 def _legacy_cleaning_session(
     started_at: str | None,
     ended_at: str | None,
     fields: tuple[WireField, ...],
+    summary: bytes,
 ) -> CleaningSession | None:
     """Project a summary older than the semantic decoder from its room maps."""
     results = _legacy_room_results(fields)
@@ -214,6 +209,8 @@ def _legacy_cleaning_session(
             name for name in vacuum_completed_rooms if name in mop_completed_rooms
         ),
         mode_results=mode_results,
+        room_scope_incomplete=results.incomplete,
+        legacy_scope_digest=hashlib.sha256(summary).hexdigest(),
         stop_reason_code=_legacy_stop_reason_code(fields),
     )
 
@@ -224,45 +221,83 @@ def _legacy_room_results(fields: tuple[WireField, ...]) -> _LegacyRoomResults | 
     statuses: dict[tuple[int, str], int | None] = {}
     durations: dict[tuple[int, str], int | None] = {}
     modes: set[int] = set()
+    key_types: set[int] = set()
+    incomplete = False
+    keys: dict[int, set[bytes | int | None]] = {}
     for group in fields:
-        if group.number not in (6, 7) or not isinstance(group.value, bytes):
+        if group.number not in (6, 7):
+            continue
+        if not isinstance(group.value, bytes):
+            incomplete = True
             continue
         modes.add(group.number)
-        for name, detail_fields in _legacy_group_rooms(group.value):
-            if name not in rooms:
+        for name, detail_fields in _legacy_group_rooms(
+            group.value, keys.setdefault(group.number, set()), key_types
+        ):
+            if sum(field.number == 3 for field in detail_fields) != 1:
+                incomplete = True
+            if not name:
+                incomplete = True
+                continue
+            # Legacy map keys are not verified room IDs. A shared name alone
+            # cannot establish that two modes target the same physical room.
+            if name in rooms:
+                incomplete = True
+            else:
                 if len(rooms) >= _CLEANING_SESSION_MAX_ROOMS:
                     return None
                 rooms[name] = None
             key = (group.number, name)
             if key in statuses:
                 # Duplicate map entries cannot supply unambiguous room proof.
+                incomplete = True
                 statuses[key] = None
                 durations[key] = None
                 continue
             status = _omittable_varint(detail_fields, 5)
             statuses[key] = status if status in MODE_STATUSES else None
             durations[key] = _legacy_room_duration(detail_fields)
-    return _LegacyRoomResults(tuple(rooms), frozenset(modes), statuses, durations)
+    return _LegacyRoomResults(
+        tuple(rooms), frozenset(modes), statuses, durations, incomplete
+    )
 
 
 def _legacy_group_rooms(
     group: bytes,
-) -> Iterator[tuple[str, tuple[WireField, ...]]]:
-    """Yield the name and detail fields of each readable entry in one mode's map."""
+    seen: set[bytes | int | None],
+    key_types: set[int],
+) -> Iterator[tuple[str | None, tuple[WireField, ...]]]:
+    """Keep unreadable entries visible to the scope check without losing history."""
     try:
         room_fields = telemetry_fields(group)
     except DecodeError:
+        yield None, ()
         return
     for room_field in room_fields:
-        if room_field.number != 1 or not isinstance(room_field.value, bytes):
+        if room_field.number != 1:
+            continue
+        if not isinstance(room_field.value, bytes):
+            yield None, ()
             continue
         try:
-            detail_fields = telemetry_fields(telemetry_bytes(room_field.value, 2))
+            entry = telemetry_fields(room_field.value)
+            key_types.update(field.wire_type for field in entry if field.number == 1)
+            keys = [field.value for field in entry if field.number == 1]
+            key = (keys[0] or None) if keys else None
+            if len(key_types) > 1 or len(keys) > 1 or key in seen:
+                yield None, ()
+            seen.add(key)
+            details = field_bytes(entry, 2)
+            if sum(field.number == 2 for field in entry) != 1:
+                yield None, ()
+            if not details:
+                yield None, ()
+                continue
+            detail_fields = telemetry_fields(details[0])
         except DecodeError:
+            yield None, ()
             continue
-        name = decode_text_from_fields(detail_fields, 3)
-        if name is not None:
-            yield name, detail_fields
+        yield decode_text_from_fields(detail_fields, 3), detail_fields
 
 
 def _legacy_room_duration(detail_fields: tuple[WireField, ...]) -> int | None:

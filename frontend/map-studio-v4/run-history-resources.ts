@@ -1,6 +1,7 @@
 import type { PoseModel } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
-import type { WorkspaceState } from "./contracts";
+import { notice, type RepeatCleanAction, type WorkspaceState } from "./contracts";
+import type { RobotMotionController } from "./robot-motion-controller";
 import type { WorkspaceStore } from "./state";
 import { canShowExactPose } from "./state";
 import type { ResourceRequests } from "./resource-requests";
@@ -154,8 +155,42 @@ export class RunHistoryResources {
     this.#retireThumbnails();
   }
 
+  async watchHistory(): Promise<void> {
+    if (this.#unwatchRuns || this.#callbacks.disposed()) return;
+    const runs = await this.#runHistoryData();
+    if (!this.#callbacks.disposed()) this.#unwatchRuns ??= runs.watchRuns(this.#store, () => this.loadRuns());
+  }
+
   async loadRuns(): Promise<void> {
     await this.#runRead("runs", null);
+  }
+
+  async repeat(action: RepeatCleanAction, motion: RobotMotionController): Promise<void> {
+    const { resources, selection } = this.#store.value;
+    const history = resources.runs.value;
+    if (this.#callbacks.disposed() || !this.#callbacks.pageActive() || !history?.robotHistory
+      || selection.entryId !== action.entryId || resources.entry?.entryId !== action.entryId
+      || history.entryId !== action.entryId || resources.runs.status === "error"
+      || !history.repeatTarget || history.repeatTarget.id !== action.token) return;
+    await this.watchHistory();
+    if (this.#callbacks.disposed() || !this.#callbacks.pageActive() || this.#store.value.resources.runs.value !== history
+      || this.#store.value.selection.entryId !== action.entryId) return;
+    await motion.dispatch("vacuum", "send_command", {
+      command: "redo_last_clean", params: { expected_session_id: action.token },
+    });
+  }
+
+  repeatFailure(error: unknown) {
+    const refusal = (error ?? {}) as Record<string, unknown>;
+    if (refusal.translation_domain !== "matic_robot") return undefined;
+    if (refusal.translation_key === "daily_room_limit_requires_managed") {
+      return notice("error", "v4_repeat_daily_limit", "A room has a daily clean limit. Choose rooms to start a clean that respects it.");
+    }
+    if (refusal.translation_key === "redo_session_changed") {
+      void this.loadRuns();
+      return notice("error", "v4_repeat_changed", "The last clean changed. Nothing started. Check the rooms before trying again.");
+    }
+    return undefined;
   }
 
   async loadLastSeenDuringRun(): Promise<void> {
@@ -271,7 +306,8 @@ export class RunHistoryResources {
       else if (entry && this.#callbacks.pageActive()) {
         this.#runs = await this.#runHistoryData();
         if (controller.signal.aborted || this.#callbacks.disposed()) return;
-        if (!this.#unwatchRuns && !this.#callbacks.disposed()) this.#unwatchRuns = this.#runs.watchRuns(this.#store, () => this.loadRuns());
+        await this.watchHistory();
+        if (controller.signal.aborted || this.#callbacks.disposed()) return;
         await this.#runs.readRuns(this.#store, this.#backend, entry, trail, controller.signal);
       }
     } finally {
