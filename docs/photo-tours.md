@@ -9,12 +9,13 @@
 - `viewpoint: Front door` uses a saved position and direction. For either precise option, `look_around` takes 2 to 4 photos evenly spaced around a full turn.
 
 Precise stops have been tested in simulation. Physical verification is still pending.
-
 In **Photos**, choose **Take photo** where Matic stands or open **Photo tour** and tap rooms in visit order.
 Tap a numbered room and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
 Aim with the dot or angle slider. The cone indicates direction only. Walls and the camera’s field of view affect the photo.
 Choose **Done** for this tour or **Save as viewpoint** to reuse the position.
 Use **Stop list** for saved viewpoints, repeated rooms and drag reordering. Each stop also offers **Earlier**, **Later** or **Remove**.
+**Save tour** keeps a named route in this browser for your account, robot and map. **Run again** opens the last successful tour for review.
+Both keep positions and angles without AI questions or consent. Check the route and choose **Start tour** to send it.
 Review **Photo privacy** for exclusions, tour permission and cooldown. Under **Ask AI about each photo**, choose a task
 and confirm sharing for this tour. Answers appear only while Photos stays open.
 Choose **Start tour** to begin and **Stop tour** to interrupt. Leaving Photos does not stop the robot.

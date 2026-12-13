@@ -4,12 +4,13 @@ import { BackendError, type MaticBackend } from "./backend";
 import type { Localize } from "./contracts";
 import { camera, cameraPreview, cameraStyles, locationAt, type Stop, type Pose } from "./tour-camera";
 import { REFUSALS } from "./viewpoint-editor";
-import { mdiFormatListNumbered, mdiLockOutline } from "@mdi/js";
+import { mdiReplay, mdiFormatListNumbered, mdiLockOutline } from "@mdi/js";
 import { icon, iconClose, iconChevronDown } from "./icons";
 import { controls } from "./controls";
 import { formControls } from "./form-controls";
 import { translate } from "./localize";
 import { base, tokens } from "./tokens";
+import { tourKey, readTours, writeTours, type Route, type Tours } from "./tour-library";
 import type { PhotoGallery } from "./photo-gallery-data";
 
 interface Progress {
@@ -60,10 +61,13 @@ function settings(value: unknown): Settings {
 
 export class PhotoActions extends LitElement {
   static override properties = {
+    userKey: {attribute:false}, mapKey: {attribute:false},
     mapData: { attribute: false },
     backend: { attribute: false }, entryId: { attribute: false }, gallery: { attribute: false },
     localize: { attribute: false }, refresh: { attribute: false },
   };
+  userKey: string | null = null;
+  mapKey: string | null = null;
   mapData: SceneMetadata | null = null;
 
   static override styles = [tokens, base, controls, formControls, cameraStyles, css`
@@ -78,6 +82,23 @@ export class PhotoActions extends LitElement {
       .footer { position:sticky; inset-block-end:0; background:var(--ms-surface-app); padding-block:var(--ms-space-1); z-index:1 }
       input, textarea, summary, select { scroll-margin-block-end:4rem }
     }
+    .library { padding-inline:.625rem; background:var(--ms-surface-card); border-radius:1rem }
+    .library .ms-btn { background:transparent; text-align:start; padding-inline:.5rem }
+    .library .review { display:grid; gap:.25rem; justify-content:start; padding-block:.75rem; overflow-wrap:anywhere }
+    .library .review .ms-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-inline-size:100% }
+    .library .shelf { flex:none; gap:.25rem; justify-content:space-between; padding-inline:.5rem }
+    .library .library-top { display:flex; align-items:center; gap:.25rem; flex-wrap:wrap }
+    .library .quick { flex:1 1 8rem; gap:.5rem; justify-content:start; padding-block:.75rem }
+    .library .quick .ms-icon { flex:none; color:var(--ms-accent) }
+    .library .quick span { display:grid; min-inline-size:0; gap:.125rem }
+    .library .quick small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--ms-text-quiet); font:var(--ms-t-meta) }
+    .library .shelf:only-child { inline-size:100% }
+    .library .tool { color:var(--ms-text-quiet) }
+    .library .tool .ms-icon { inline-size:1.125rem }
+    .library .shelf[aria-expanded=true] .ms-icon { transform:rotate(180deg) }
+    .library > * + * { border-block-start:1px solid var(--ms-line) }
+    .name-tour { flex:1 1 100%; padding:.75rem; background:var(--ms-surface-card); border-radius:1rem }
+    .name-tour input { inline-size:100%; min-block-size:var(--ms-control); border:1px solid var(--ms-line); border-radius:.625rem; padding:.625rem; background:var(--ms-surface-sunken) }
     .live { display:grid; gap:.6rem; padding:1rem; background:var(--ms-surface-card); border-radius:1rem }
     .live .destination { font:var(--ms-t-title); overflow-wrap:anywhere }
     .live .row { justify-content:space-between }
@@ -154,6 +175,123 @@ export class PhotoActions extends LitElement {
     this.requestUpdate();
   }
 
+  #tours: Tours = {saved:[], last:null};
+  #libraryKey: string | null = null;
+  #libraryOpen = false;
+  #editingRoute: Route | null = null;
+  #deleting: Route | null = null;
+  #routeName = "";
+  #showSave = false;
+
+  #storeTours(tours: Tours) {
+    if (!this.#libraryKey || !this.mapKey) return false;
+    const current = readTours(this.#libraryKey, this.mapKey);
+    if (tours.saved === this.#tours.saved && tours.last) {
+      // A tour may have run for several minutes while another tab saved a route.
+      tours = {...tours, saved:current.saved};
+    } else if (JSON.stringify(current) !== JSON.stringify(this.#tours)) {
+      this.#tours = current;
+      this.#editingRoute = this.#deleting = null;
+      this.#message = this.#t("v4_tours_changed", "Saved tours changed in another tab. Review the updated list before saving.");
+      this.requestUpdate();
+      return false;
+    }
+    if (!writeTours(this.#libraryKey, this.mapKey, tours)) {
+      this.#message = this.#t("v4_tours_storage", "Couldn’t save changes on this device. Check browser storage and try again.");
+      this.requestUpdate();
+      return false;
+    }
+    this.#tours = readTours(this.#libraryKey, this.mapKey);
+    this.#message = "";
+    this.requestUpdate();
+    return true;
+  }
+
+  #saveRoute(event: Event) {
+    event.preventDefault();
+    const name = this.#routeName.trim();
+    if (!name || this.#busy || !this.#state || !this.#validRoute(this.#state,this.#stops)) return;
+    const other = this.#tours.saved.filter(route => route !== this.#editingRoute);
+    if (other.some(route => route.name.toLowerCase() === name.toLowerCase())) {
+      this.#message = this.#t("v4_tours_duplicate", "That name is already in use. Choose another name.");
+      this.requestUpdate();
+      return;
+    }
+    const route = {name, stops:structuredClone(this.#stops)};
+    if (!this.#storeTours({...this.#tours, saved:[route,...other]})) return;
+    this.#editingRoute = this.#tours.saved[0] ?? null;
+    this.#showSave = false;
+    this.#message = this.#t("v4_tours_saved", "Tour saved on this device.");
+  }
+
+  #reviewRoute(route: Route) {
+    if (this.#busy) return;
+    this.#clear();
+    this.#answers = [];
+    this.#editingRoute = route === this.#tours.last ? null : route;
+    this.#stops = structuredClone(route.stops);
+    this.#open("tour");
+  }
+
+  #library(s: Settings) {
+    const {last, saved} = this.#tours;
+    if (!last && !saved.length) return nothing;
+    const namesFor = (route: Route) => {
+      if (!this.#validRoute(s,route.stops)) return this.#t("v4_tours_review", "Review unavailable stops");
+      const views = this.#views(s);
+      return route.stops.map(stop => "room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name).join(" → ");
+    };
+    const match = last && saved.find(r => JSON.stringify(r.stops) === JSON.stringify(last.stops));
+    const row = (route: Route) => {
+      const title = route === last ? this.#t("v4_tours_recent", "Last tour") : route.name;
+      return html`<div class="row saved-route">
+        <button class="ms-btn grow review" ?disabled=${this.#busy} @click=${() => this.#reviewRoute(route)}>
+          <bdi>${title}</bdi><span class="ms-meta">${namesFor(route)}</span>
+        </button>
+        ${this.#deleting === route ? html`<button class="ms-btn compact" @click=${() => { this.#deleting = null; this.requestUpdate(); }}>
+          ${this.#t("v4_photo_cancel", "Cancel")}</button>
+          <button class="ms-btn compact ms-btn--danger" @click=${() => {
+            if (this.#storeTours(route === last ? {saved,last:null} : {last,saved:saved.filter(r => r !== route)})) this.#deleting = null;
+          }}>${this.#t("v4_tours_delete", "Remove")}</button>`
+          : html`<button class="ms-btn compact tool" ?disabled=${this.#busy}
+            aria-label=${this.#t("v4_tours_forget", "Remove {name}", {name:title})}
+            @click=${() => { this.#deleting = route; this.requestUpdate(); }}>${icon(iconClose)}</button>`}
+      </div>`;
+    };
+    return html`<div class="library">
+      <div class="library-top">
+        ${last ? html`<button class="ms-btn quick" ?disabled=${this.#busy} @click=${() => this.#reviewRoute(last)}>
+          ${icon(mdiReplay)}<span>${this.#t("v4_tours_again", "Run again")}
+            <small>${match && this.#validRoute(s,last.stops) ? match.name : namesFor(last)}</small></span></button>` : nothing}
+        <button class="ms-btn shelf" aria-expanded=${String(this.#libraryOpen)}
+          @click=${() => { this.#libraryOpen = !this.#libraryOpen; this.#deleting = null; this.requestUpdate(); }}>
+          ${saved.length ? this.#t("v4_tours_title", "Saved tours") : this.#t("v4_tours_recent", "Last tour")} ${icon(iconChevronDown)}</button>
+      </div>
+      ${this.#libraryOpen ? html`${saved.map(row)}${last ? row(last) : nothing}` : nothing}
+    </div>`;
+  }
+
+  #saveControls(s: Settings) {
+    if (!this.#libraryKey || !this.#validRoute(s,this.#stops)) return nothing;
+    if (!this.#showSave) return html`<button class="ms-btn compact save-route" ?disabled=${this.#busy} @click=${async () => {
+      this.#routeName = this.#editingRoute?.name ?? "";
+      this.#showSave = true;
+      this.#message = "";
+      this.requestUpdate();
+      await this.updateComplete;
+      this.renderRoot.querySelector<HTMLInputElement>(".name-tour input")?.focus();
+    }}>${this.#editingRoute ? this.#t("v4_tours_update", "Update tour") : this.#t("v4_tours_save", "Save tour")}</button>`;
+    return html`<form class="name-tour stack" @submit=${this.#saveRoute}>
+      <input type="text" required maxlength="64" pattern=".*\\S.*" .value=${this.#routeName}
+        placeholder=${this.#t("v4_tours_name", "Tour name")} aria-label=${this.#t("v4_tours_name", "Tour name")}
+        @input=${(e: Event) => { this.#routeName = (e.target as HTMLInputElement).value; }}>
+      <p class="ms-meta">${this.#t("v4_tours_local", "Saves stops and camera angles on this device. AI questions aren’t saved.")}</p>
+      <div class="row"><button type="button" class="ms-btn" @click=${() => { this.#showSave = false; this.#message = ""; this.requestUpdate(); }}>
+        ${this.#t("v4_photo_cancel", "Cancel")}</button>
+        <button class="ms-btn ms-btn--primary">${this.#t("v4_camera_save", "Save")}</button></div>
+    </form>`;
+  }
+
   #task = "";
   #question = "";
   #consent = false;
@@ -174,7 +312,11 @@ export class PhotoActions extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("mapData") && !this.mapData && this.#selected) this.#choose(null);
-    if (changed.has("entryId") || changed.has("backend") || this.#life.signal.aborted) {
+    const key = tourKey(this.userKey, this.entryId, this.mapKey);
+    if (key !== this.#libraryKey || changed.has("entryId") || changed.has("userKey") || changed.has("backend") || this.#life.signal.aborted) {
+      this.#libraryKey = key;
+      this.#tours = readTours(key,this.mapKey ?? "");
+      this.#libraryOpen = this.#failed = false;
       window.clearTimeout(this.#timer);
       this.#life.abort();
       this.#life = new AbortController();
@@ -201,6 +343,9 @@ export class PhotoActions extends LitElement {
   }
 
   #clear() {
+    this.#editingRoute = this.#deleting = null;
+    this.#routeName = "";
+    this.#showSave = false;
     this.#choose(null);
     this.#list = false;
     this.#stops = [];
@@ -273,6 +418,7 @@ export class PhotoActions extends LitElement {
       this.#consent = false;
     }
     this.#choose(null);
+    this.#showSave = false;
     this.#mode = mode;
     if (mode === "privacy" && this.#state) this.#draft = structuredClone(this.#state);
     this.requestUpdate();
@@ -368,10 +514,15 @@ export class PhotoActions extends LitElement {
 
   get #count() { return this.#stops.reduce((sum, s) => sum + (s.look_around ?? 1), 0); }
 
+  #validRoute(state: Settings, stops: Stop[]) {
+    return stops.length > 0 && stops.reduce((n,stop) => n + (stop.look_around ?? 1),0) <= 12 &&
+      stops.every(stop => "room" in stop ? Object.hasOwn(state.rooms, stop.room) && !state.blocked.includes(stop.room)
+        && (!stop.pose || (this.mapData && stop.pose.map_session_key === this.mapKey))
+        : this.#views(state).some(v => v.id === stop.viewpoint));
+  }
+
   #eligible(state: Settings) {
-    return state.allowed && state.vacuum && !state.running && this.#count > 0 && this.#count <= 12 &&
-      this.#stops.every(stop => "room" in stop ? Object.hasOwn(state.rooms, stop.room) && !state.blocked.includes(stop.room) && (!stop.pose || (this.mapData && stop.pose.map_session_key === this.gallery.map?.mapSessionKey))
-        : this.#views(state).some(v => v.id === stop.viewpoint)) &&
+    return state.allowed && state.vacuum && !state.running && this.#validRoute(state, this.#stops) &&
       (!this.#task || (Object.hasOwn(state.tasks, this.#task) && this.#question.trim() && this.#consent));
   }
 
@@ -428,10 +579,13 @@ export class PhotoActions extends LitElement {
         }
         this.#message = this.#reason(robot?.error?.reason);
       } else {
+        const last = {name:"", stops:structuredClone(this.#stops)};
         this.#answers = robot.photos.flatMap(p => p.analysis?.summary ? [`${p.viewpoint || p.room} — ${p.analysis.summary}`] : []);
         this.#clear();
         this.#open("home");
-        this.#message = this.#t("v4_photo_complete", "Photo tour complete.");
+        if (this.#libraryKey && !this.#storeTours({...this.#tours, last})) {
+          this.#message = this.#t("v4_tours_last_failed", "Tour complete. This device couldn’t remember the route.");
+        } else this.#message = this.#t("v4_photo_complete", "Photo tour complete.");
       }
       await this.refresh(false);
     } catch (error) {
@@ -667,9 +821,10 @@ export class PhotoActions extends LitElement {
     const mapped = floor !== nothing && this.#stops.every((stop, i, stops) =>
       "room" in stop && !stops.slice(0, i).some(previous => "room" in previous && previous.room === stop.room)
       && labeled.has(stop.room));
-    const showList = floor === nothing || this.#list;
+    const valid = this.#validRoute(s,this.#stops);
+    const showList = floor === nothing || this.#list || (!!this.#stops.length && !valid);
     return html`<div class="stack tour">
-      <div class="row"><h3 class="grow" tabindex="-1">${this.#t("v4_photo_tour", "Photo tour")}</h3>
+      <div class="row"><h3 class="grow" tabindex="-1">${this.#editingRoute?.name || this.#t("v4_photo_tour", "Photo tour")}</h3>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_cancel", "Cancel")} ?disabled=${this.#busy} @click=${() => { this.#clear(); this.#open("home"); }}>${icon(iconClose)}</button></div>
       ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.")}</p>`
@@ -679,8 +834,10 @@ export class PhotoActions extends LitElement {
           : this.#t("v4_photo_route", "Choose stops in order. Matic docks after the tour.")}</p>
         ${floor}
         ${this.#selected && this.#stops.includes(this.#selected) ? this.#adjust(s, this.#selected, edit) : nothing}
+        ${this.#stops.length && !valid ? html`<p role="alert">${this.#t("v4_tours_stale", "Remove unavailable stops or check Photo privacy before starting.")}</p>` : nothing}
         <div class="route" ?hidden=${mapped && !showList}>${this.#stops.map((stop, index) => {
-          const name = "room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name;
+          const name = this.#validRoute(s,[stop]) ? ("room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name)
+            : this.#t("v4_tours_missing", "Unavailable stop");
           return html`<div class="row stop" data-stop=${index}>
             <button type="button" class="grow handle" ?disabled=${this.#busy}
               @pointerdown=${(e: PointerEvent) => { this.#dragged = false; if (e.isPrimary) (e.currentTarget as Element).setPointerCapture(e.pointerId); }}
@@ -733,7 +890,8 @@ export class PhotoActions extends LitElement {
         ${wait > 0 ? html`<p role="status">${this.#t("v4_photo_delay", "Next tour available in about {minutes} min.", { minutes: wait })}</p>` : nothing}
         `}
       <div class="row footer">
-        ${s.allowed && s.vacuum && rooms.length ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || wait > 0 || !this.#eligible(s)}
+        ${s.allowed && rooms.length ? this.#saveControls(s) : nothing}
+        ${s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || wait > 0 || !this.#eligible(s)}
           @click=${() => void this.#start(true)}>${this.#t("v4_photo_start", "Start tour")}</button>` : nothing}
       </div>
     </div>`;
@@ -771,7 +929,7 @@ export class PhotoActions extends LitElement {
           <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
           <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#open("tour")}>${this.#t("v4_photo_tour", "Photo tour")}</button>
           <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
-        </div>${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
+        </div>${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
       ${!this.#busy && !s.running && (!s.button || !s.vacuum || !Object.keys(s.rooms).length) && this.#mode !== "privacy"
         ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
       ${this.#message ? html`<p class="feedback" role="status">${this.#message}</p>` : nothing}

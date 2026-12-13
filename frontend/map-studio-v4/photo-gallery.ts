@@ -43,6 +43,7 @@ const photoMarks = ({ map, viewpoints }: PhotoGallery, draft: ViewpointDraft | n
 export class MaticPhotoGalleryV4 extends LitElement {
   static override properties = {
     backend: { attribute: false },
+    userKey: {attribute:false},
     sessionKey: { attribute: false },
     mapData: { attribute: false },
     entryId: { attribute: false },
@@ -69,6 +70,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _linkMissing: { state: true },
   };
 
+  userKey: string | null = null;
   sessionKey: string | null = null;
   mapData: SceneMetadata | null = null;
 
@@ -677,7 +679,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const photos = this.#filteredPhotos();
     const rooms = this.#roomOptions();
     return html`<div class="stack">
-      <matic-photo-actions-v4 @photo-tasks=${(e: CustomEvent<Record<string,string>>) => { this._tasks = e.detail; }} @viewpoints-changed=${this.#viewpointsChanged}
+      <matic-photo-actions-v4 .userKey=${this.userKey}
+        .mapKey=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.sessionKey : null}
+        @photo-tasks=${(e: CustomEvent<Record<string,string>>) => { this._tasks = e.detail; }} @viewpoints-changed=${this.#viewpointsChanged}
         .mapData=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.mapData : null} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
         .localize=${this.localize} .refresh=${this.#refreshPhotos}></matic-photo-actions-v4>
       ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}
