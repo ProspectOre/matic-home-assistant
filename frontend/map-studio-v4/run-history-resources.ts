@@ -108,7 +108,14 @@ export class RunHistoryResources {
 
   /** Reattached panels can already be showing a live trail. */
   async extendLiveTrail(pose: PoseModel, runContext?: Pick<WorkspaceState, "activity" | "lastRun">): Promise<void> {
-    if (!this.#callbacks.disposed() && this.#store.value.trail?.id === "live") runData.extendLiveTrail(this.#store, pose, runContext);
+    const { generation, trail } = this.#store.value;
+    const owner = this.#owner;
+    if (trail?.id !== "live") return;
+    // Let synchronous robot and floor changes settle before accepting a queued pose.
+    await Promise.resolve();
+    const now = this.#store.value;
+    if (this.#callbacks.disposed() || now.generation !== generation || this.#owner !== owner || now.trail?.id !== "live") return;
+    runData.extendLiveTrail(this.#store, pose, runContext);
   }
 
   receivePose(pose: PoseModel): void {
@@ -229,6 +236,8 @@ export class RunHistoryResources {
     if (!entry || this.#callbacks.disposed()) return;
     const scope = this.#thumbnails;
     const retired = (): boolean => this.#callbacks.disposed() || this.#thumbnails !== scope;
+    // A view can retire the entire thumbnail batch during the same render.
+    await Promise.resolve();
     if (retired()) return;
     await runData.readRunThumbnail(this.#store, this.#backend, entry.entryId, id, scope, retired, scope.controller.signal);
   }
