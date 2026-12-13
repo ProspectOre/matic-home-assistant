@@ -130,6 +130,7 @@ class PhotoTours:
 
     def __init__(self) -> None:
         self._closed = False
+        self._active_tour: _Tour | None = None
         self._task: asyncio.Task[Any] | None = None
         self._finishing = False
         self._stop_requested = False
@@ -139,6 +140,21 @@ class PhotoTours:
     def running(self) -> bool:
         """Whether a tour owns this runner, including its return trip."""
         return self._task is not None
+
+    @property
+    def progress(self) -> dict[str, Any] | None:
+        """Expose only confirmed saves and display labels for this active tour."""
+        tour = self._active_tour
+        if tour is None:
+            return None
+        return {
+            "id": tour.album,
+            "phase": tour.phase,
+            "saved": tour.saved,
+            "total": len(tour.shots),
+            "current": tour.current,
+            "next": tour.upcoming,
+        }
 
     def stop(self) -> None:
         """End the robot's tour before another command is sent.
@@ -208,12 +224,14 @@ class PhotoTours:
                 _check_tour_start(entry, stops, skip_cooldown=skip_cooldown),
                 deadline=monotonic() + MAX_TOUR_SECONDS,
             )
+            self._active_tour = tour
             return await tour.async_run()
         except asyncio.CancelledError:
             if self._cancelled and task.uncancel() == 0:
                 raise _error("photo_tour_stopped") from None
             raise
         finally:
+            self._active_tour = None
             self._task = None
             self._finishing = self._stop_requested = self._cancelled = False
 
@@ -266,6 +284,16 @@ class _Tour:
     # The area the robot reported at each stop it reached.
     arrivals: list[str] = field(default_factory=list)
 
+    phase: str = "preparing"
+    saved: int = 0
+    current: str | None = None
+    upcoming: str | None = None
+
+    def _label(self, shot: _Shot) -> str:
+        if shot.viewpoint is not None:
+            return shot.viewpoint.name
+        return _room_area_name(self.entry, shot.room)
+
     async def async_visit(self, shot: _Shot) -> dict[str, Any]:
         """Send the robot to one stop, photograph it and announce the photo."""
         entry = self.entry
@@ -276,6 +304,9 @@ class _Tour:
                 photo = await _async_photograph(
                     self.hass, entry, self.entity_id, shot, self.arrivals, self.album
                 )
+                self.saved += 1
+                if self.question is not None:
+                    self.phase = "analyzing"
                 analysis = await self._async_answer(photo.photo_id, shot.label)
         except TimeoutError as err:
             raise _error("photo_tour_timeout") from err
@@ -321,6 +352,8 @@ class _Tour:
         A command that stopped the tour decides where the robot goes. A dock
         that fails is reported only when nothing else failed first.
         """
+        self.phase = "finishing"
+        self.current = self.upcoming = None
         self.runner.begin_finishing()
         if not self.arrivals or self.runner.stop_requested:
             return
@@ -335,6 +368,7 @@ class _Tour:
             return
         try:
             async with asyncio.timeout(self._remaining("docking")):
+                self.phase = "requesting_dock"
                 await self.hass.services.async_call(
                     VACUUM_DOMAIN,
                     SERVICE_RETURN_TO_BASE,
@@ -356,7 +390,19 @@ class _Tour:
             raise _error("photo_tour_timeout") from err
         _last_tour_started[self.entry.entry_id] = monotonic()
         try:
-            results = [await self.async_visit(shot) for shot in self.shots]
+            results = []
+            for index, shot in enumerate(self.shots):
+                self.phase = "visiting"
+                self.current = self._label(shot)
+                self.upcoming = next(
+                    (
+                        self._label(candidate)
+                        for candidate in self.shots[index + 1 :]
+                        if candidate.stop is not shot.stop
+                    ),
+                    None,
+                )
+                results.append(await self.async_visit(shot))
         except BaseException:
             await self.async_finish(failed=True)
             raise

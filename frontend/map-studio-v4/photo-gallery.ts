@@ -260,10 +260,12 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   // Recheck the library without discarding an open viewer or repeating a capture.
+  #refreshVersion = 0;
   readonly #refreshPhotos = async (manual: boolean): Promise<boolean> => {
     const { backend, entryId } = this;
     const signal = this.#controller?.signal;
     if (!backend || !entryId || !signal || signal.aborted) return false;
+    const version = ++this.#refreshVersion;
     const before = new Set(this.#photos().map(photo => photo.id));
     for (const delay of manual ? [1000, 3000, 8000, 9000] : [0]) {
       if (delay) await new Promise<void>(resolve => {
@@ -273,13 +275,13 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       });
       if (signal.aborted) return false;
       const gallery = await backend.photoGallery(entryId, signal).catch(() => null);
-      if (!gallery || signal.aborted) return false;
+      if (!gallery || signal.aborted || version !== this.#refreshVersion) return false;
       const added = gallery.albums.some(a => (!manual || a.id === MANUAL_ALBUM) &&
         a.photos.some(p => !before.has(p.id) && !p.fromMaticApp));
       if (manual && !added) continue;
       this._gallery = gallery;
       this.emit({ type: "show-photo-marks", marks: photoMarks(gallery, this.marks?.draft ?? null) });
-      if (added) { this._roomFilter = null; this._starredOnly = false; }
+      if (manual && added) { this._roomFilter = null; this._starredOnly = false; }
       void this.#readPreviews(this.#photos().slice(0, PAGE));
       return added;
     }

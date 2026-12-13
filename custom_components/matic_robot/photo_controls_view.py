@@ -89,6 +89,7 @@ def _controls(hass: HomeAssistant, entry: MaticConfigEntry) -> dict[str, Any]:
         "vacuum": entry_vacuum_entity_id(hass, entry.entry_id),
         "button": button,
         "running": runtime.photo_tours.running,
+        "progress": runtime.photo_tours.progress,
         "wait": tour_wait_seconds(entry),
         "tasks": _image_tasks(hass),
     }

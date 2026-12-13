@@ -12,7 +12,17 @@ import { translate } from "./localize";
 import { base, tokens } from "./tokens";
 import type { PhotoGallery } from "./photo-gallery-data";
 
+interface Progress {
+  id: string;
+  phase: "preparing" | "visiting" | "analyzing" | "finishing" | "requesting_dock";
+  saved: number;
+  total: number;
+  current: string | null;
+  next: string | null;
+}
+
 interface Settings {
+  progress?: Progress | null;
   revision: string;
   allowed: boolean;
   blocked: string[];
@@ -38,6 +48,13 @@ function settings(value: unknown): Settings {
     !Number.isInteger(s.seconds) || !Number.isInteger(s.wait) ||
     (s.vacuum !== null && !/^vacuum\.[a-z0-9_]+$/.test(s.vacuum)) ||
     (s.button !== null && !/^button\.[a-z0-9_]+$/.test(s.button))) throw new Error("invalid-controls");
+  const p = s.progress;
+  if (p && (typeof p.id !== "string" || !p.id || !Number.isInteger(p.saved) || !Number.isInteger(p.total)
+    || p.total < 1 || p.total > 12 || p.saved < 0 || p.saved > p.total
+    || ![p.current, p.next].every(label => label === null || typeof label === "string")
+    || !["preparing","visiting","analyzing","finishing","requesting_dock"].includes(p.phase))) {
+    return {...s, progress:null};
+  }
   return s;
 }
 
@@ -61,6 +78,13 @@ export class PhotoActions extends LitElement {
       .footer { position:sticky; inset-block-end:0; background:var(--ms-surface-app); padding-block:var(--ms-space-1); z-index:1 }
       input, textarea, summary, select { scroll-margin-block-end:4rem }
     }
+    .live { display:grid; gap:.6rem; padding:1rem; background:var(--ms-surface-card); border-radius:1rem }
+    .live .destination { font:var(--ms-t-title); overflow-wrap:anywhere }
+    .live .row { justify-content:space-between }
+    .live .label { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
+    .live .track { block-size:.375rem; border-radius:1rem; overflow:hidden; background:var(--ms-line) }
+    .live .track span { display:block; block-size:100%; background:var(--ms-accent); border-radius:inherit }
+    .live .ms-btn { flex:none; border-radius:1.5rem }
     .tour { inline-size:100%; max-inline-size:42rem; margin-inline:auto; gap:var(--ms-space-3) }
     .tour h3 { font:var(--ms-t-title) }
     .tour .tool { padding:0; inline-size:var(--ms-control); background:transparent }
@@ -139,6 +163,7 @@ export class PhotoActions extends LitElement {
   #answers: string[] = [];
   #life = new AbortController();
   #timer = 0;
+  #readVersion = 0;
   #until = 0;
   #failed = false;
   #tour = false;
@@ -190,14 +215,14 @@ export class PhotoActions extends LitElement {
     this.#until = Date.now() + state.wait * 1000;
     window.clearTimeout(this.#timer);
     const tick = () => {
-      if (state.running) {
-        if (!this.#tour) void this.#load();
+      if (state.running || this.#tour) {
+        void this.#load();
         return;
       }
       this.requestUpdate();
       if (this.#until > Date.now()) this.#timer = window.setTimeout(tick, Math.min(60_000, this.#until - Date.now() + 100));
     };
-    if (state.running || state.wait) this.#timer = window.setTimeout(tick, state.running ? 5000 : Math.min(60_000, state.wait * 1000 + 100));
+    if (state.running || this.#tour || state.wait) this.#timer = window.setTimeout(tick, state.running || this.#tour ? 3000 : Math.min(60_000, state.wait * 1000 + 100));
     this.requestUpdate();
   }
 
@@ -208,16 +233,23 @@ export class PhotoActions extends LitElement {
 
   async #load() {
     const { signal } = this.#life;
-    this.#failed = false;
-    this.requestUpdate();
+    const version = ++this.#readVersion;
+    window.clearTimeout(this.#timer);
     try {
       const state = await this.#request();
-      if (signal.aborted) return;
-      const finished = this.#state?.running && !state.running;
+      if (signal.aborted || version !== this.#readVersion) return;
+      const previous = this.#state;
+      const finished = previous?.running && !state.running;
+      const added = state.running && state.progress && state.progress.saved > 0 &&
+        (previous?.progress?.id !== state.progress.id || previous.progress.saved !== state.progress.saved);
+      this.#failed = false;
       this.#set(state);
-      if (finished) await this.refresh(false);
+      if (added || (finished && !this.#tour)) await this.refresh(false);
     } catch {
-      if (!signal.aborted) { this.#failed = true; this.requestUpdate(); }
+      if (signal.aborted || version !== this.#readVersion) return;
+      this.#failed = true;
+      if (this.#tour || this.#state?.running) this.#timer = window.setTimeout(() => void this.#load(), 5000);
+      this.requestUpdate();
     }
   }
 
@@ -306,12 +338,18 @@ export class PhotoActions extends LitElement {
   async #stop() {
     if (this.#stopping) return;
     const { signal } = this.#life;
+    const expected = this.#state?.progress?.id;
     this.#stopping = true;
     this.#message = "";
     this.requestUpdate();
     try {
       const current = await this.#request();
       if (signal.aborted) return;
+      if (expected && current.progress?.id !== expected) {
+        this.#message = this.#t("v4_live_changed", "The tour changed. Check the current tour before stopping it.");
+        await this.#load();
+        return;
+      }
       if (this.#tour && !current.running) {
         this.#message = this.#t("v4_photo_stop_check", "The robot hasn’t confirmed this tour. Check its status and try Stop again if needed.");
         return;
@@ -373,6 +411,8 @@ export class PhotoActions extends LitElement {
         return;
       }
       this.#tour = true;
+      window.clearTimeout(this.#timer);
+      this.#timer = window.setTimeout(() => void this.#load(), 600);
       this.requestUpdate();
       const data = { stops: this.#stops, report_failures: true, ...(this.#task
         ? { question: this.#question.trim(), ai_task_entity_id: this.#task } : {}) };
@@ -699,14 +739,33 @@ export class PhotoActions extends LitElement {
     </div>`;
   }
 
+  #live(s: Settings) {
+    const p = s.running && !this.#failed ? s.progress : null;
+    const title = this.#failed ? this.#t("v4_live_reconnect", "Reconnecting to Matic…")
+      : p?.phase === "requesting_dock" ? this.#t("v4_live_dock", "Requesting return to dock")
+      : p?.phase === "finishing" ? this.#t("v4_live_finish", "Finishing tour")
+      : p?.phase === "analyzing" ? this.#t("v4_live_ai", "Analyzing photo")
+      : p?.current || (s.running ? this.#t("v4_photo_running", "Tour in progress") : this.#t("v4_live_start", "Waiting for Matic…"));
+    return html`<section class="live">
+      <div class="row label"><span>${this.#t("v4_photo_tour", "Photo tour")}</span>
+        ${p ? html`<span>${this.#t("v4_live_count", "{saved} of {total} saved", {saved:p.saved,total:p.total})}</span>` : nothing}</div>
+      <div class="row"><p class="destination grow" role="status" dir="auto">${title}</p>
+        <button class="ms-btn ms-btn--secondary" ?disabled=${this.#stopping} @click=${this.#stop}>
+          ${this.#stopping ? this.#t("v4_live_stopping", "Stopping…") : this.#t("v4_photo_stop", "Stop tour")}</button></div>
+      ${p ? html`<div class="track" role="progressbar" aria-label=${this.#t("v4_live_saved", "Photos saved")}
+        aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>
+        <span style=${`inline-size:${100*p.saved/p.total}%`}></span></div>
+        ${p.next ? html`<p class="label">${this.#t("v4_live_next", "Next up · {place}", {place:p.next})}</p>` : nothing}` : nothing}
+    </section>`;
+  }
+
   protected override render() {
     const s = this.#state;
     if (this.#failed && !this.#tour && !s?.running) return html`<p class="ms-meta">${this.#t("v4_photo_controls_failed", "Couldn’t load photo controls.")}
       <button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button></p>`;
     if (!s) return nothing;
     return html`<div class="stack">
-      ${this.#tour || s.running ? html`<div class="row"><p class="grow" role="status">${this.#t("v4_photo_running", "Tour in progress")}</p>
-        <button class="ms-btn ms-btn--secondary" ?disabled=${this.#stopping} @click=${this.#stop}>${this.#t("v4_photo_stop", "Stop tour")}</button></div>`
+      ${this.#tour || s.running ? this.#live(s)
         : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
         : html`<div class="row">
           <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
@@ -716,7 +775,7 @@ export class PhotoActions extends LitElement {
       ${!this.#busy && !s.running && (!s.button || !s.vacuum || !Object.keys(s.rooms).length) && this.#mode !== "privacy"
         ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
       ${this.#message ? html`<p class="feedback" role="status">${this.#message}</p>` : nothing}
-      ${s.running && this.#failed ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
+      ${(this.#tour || s.running) && this.#failed ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
       ${this.#answers.map(answer => html`<p class="summary">${answer}</p>`)}
     </div>`;
   }

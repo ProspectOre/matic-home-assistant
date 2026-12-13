@@ -473,7 +473,12 @@ test("Stop tour remains available during the service wait and never repeats the 
   });
   await controls.getByRole("button", { name: "Start tour" }).click();
   await expect(controls.getByRole("button", { name: "Stop tour" })).toBeVisible();
-  await page.evaluate(() => { window.__photoControls.running = true; });
+  await page.evaluate(() => {
+    window.__photoControls.running = true;
+    window.__photoControls.progress = {id:"active", phase:"visiting", current:"Kitchen", next:null, saved:0, total:1};
+  });
+  await expect(controls.getByRole("progressbar")).toHaveAttribute("aria-valuenow","0");
+  await expect(controls.getByRole("status")).toHaveText("Kitchen");
   await controls.getByRole("button", { name: "Stop tour" }).click();
   await expect(controls.getByText("Tour stopped.")).toBeVisible();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(c => c.service))).toEqual(["run_photo_tour", "stop"]);
@@ -599,4 +604,34 @@ test("multiple AI tasks require a choice and unsupported tasks stay out of the v
   await gallery.locator(".shot").first().click();
   await expect(viewer.getByRole("link", {name:"Download"})).toBeVisible();
   await expect(viewer.getByRole("button", {name:"Ask AI", exact:true})).toHaveCount(0);
+});
+
+test("Photos resumes a tour, updates saved shots and refuses to stop a replacement tour", async ({ page }) => {
+  const panel = await mountPanel(page, GALLERY);
+  await page.evaluate(() => {
+    window.__photoControls = {
+      revision:"v", vacuum:"vacuum.synthetic", button:"button.snap", rooms:{r1:"Kitchen"},
+      tasks:{}, allowed:true, blocked:[], seconds:900, wait:0, running:true,
+      progress:{id:"one",phase:"visiting",saved:1,total:3,current:"Kitchen",next:"Hall"},
+    };
+  });
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  const progress = actions.getByRole("progressbar", {name:"Photos saved"});
+  await expect(progress).toHaveAttribute("aria-valuenow","1");
+  await expect(actions.getByText("Next up · Hall")).toBeVisible();
+  await expect(actions.getByRole("button", {name:"Take photo"})).toHaveCount(0);
+  const reply = structuredClone(GALLERY);
+  reply.albums[0].photos.unshift(shot("newest","2026-12-01T13:05:00Z"));
+  await page.evaluate(data => {
+    window.__photoGalleryReply = data;
+    Object.assign(window.__photoControls.progress, {saved:2, current:"Hall", next:null});
+  }, reply);
+  await expect(progress).toHaveAttribute("aria-valuenow","2",{timeout:8000});
+  await expect(panel.locator(".shot")).toHaveCount(4);
+  await expect(actions.getByRole("status")).toHaveText("Hall");
+  await page.evaluate(() => { window.__photoControls.progress.id = "two"; });
+  await actions.getByRole("button", {name:"Stop tour"}).click();
+  await expect(actions.getByText(/The tour changed/)).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

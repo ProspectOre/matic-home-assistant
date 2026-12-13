@@ -30,6 +30,7 @@ def controls():
     runtime.session.floor.value = SimpleNamespace(rooms=[room], mission_id=1)
     runtime.session.info.serial_number = "robot"
     runtime.photo_tours.running = False
+    runtime.photo_tours.progress = None
     entry = SimpleNamespace(entry_id="e", runtime_data=runtime, options={"other": 1})
     hass = Mock()
     hass.config_entries.async_get_entry.return_value = entry
