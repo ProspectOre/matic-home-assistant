@@ -80,7 +80,7 @@ export const roomTapAnnouncement = (t: Translate, before: WorkspaceState, after:
   return is ? t("v4_room_added", "{room} added", { room: name }) : t("v4_room_removed", "{room} removed", { room: name });
 };
 
-const eventValue = (event: Event): string => (event.currentTarget as HTMLSelectElement).value;
+const eventValue = (event: Event): string => (event.currentTarget as HTMLSelectElement | HTMLInputElement).value;
 
 type Setting = Pick<PlanRoom, "cleaningMode" | "coverageSetting">;
 
@@ -109,13 +109,29 @@ export class MaticRoomsViewV4 extends LitElement {
     state: { attribute: false },
     localize: { attribute: false },
     _open: { state: true },
+    _query: { state: true },
+    _selectedOnly: { state: true },
   };
 
   static override styles = [tokens, base, controls, dialogStyles, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
-.stack { display: grid; gap: var(--ms-space-3); }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
 .list-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
-.list-header h3, .list-header .ms-meta { flex: 1; margin: 0; }
+.room-defaults { flex: 1 1 8rem; min-inline-size: 0; }
+.list-header .ms-row { padding-inline: var(--ms-space-2); gap: var(--ms-space-1); }
+.list-header .ms-row__title { font: var(--ms-t-meta); overflow-wrap: anywhere; }
+.selection-action { border: 0; padding-inline: var(--ms-space-1); background: transparent; }
+.room-filter { display: flex; align-items: center; gap: var(--ms-space-2); flex-wrap: wrap; }
+.room-filter .ms-field { flex: 1 1 8rem; min-inline-size: 0; }
+.room-filter input { min-inline-size: 0; font-size: 1rem; }
+.room-filter button { min-block-size: var(--ms-control); }
+ul.ms-group > li.ms-row { padding-block: 0; }
+ul.ms-group .ms-check { min-block-size: 48px; }
+ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
+@media (min-height: 640px) {
+  .room-filter { position: sticky; inset-block-start: 0; z-index: 2; background: var(--ms-surface-app); padding-block: 2px; }
+  ul.ms-group > li { scroll-margin-block-start: 4rem; }
+}
 @media (any-pointer: coarse) { .selection-action { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
 /* The overflow: one menu under its button (plan-heading.ts). */
 .more { position: relative; }
@@ -144,6 +160,8 @@ export class MaticRoomsViewV4 extends LitElement {
   state: WorkspaceState = initialWorkspaceState();
   localize?: Localize;
   /** The open disclosure: "settings" or a selected room id, one at a time (§5). */
+  protected _query = "";
+  protected _selectedOnly = false;
   protected _open: string | null = null;
 
   readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders);
@@ -155,9 +173,19 @@ export class MaticRoomsViewV4 extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("state")) return;
+    const previous = changed.get("state");
+    if (previous?.owner?.userKey !== this.state.owner?.userKey || previous?.selection.entryId !== this.state.selection.entryId || previous?.selection.floorId !== this.state.selection.floorId
+      || previous?.draftFloorOrdinal !== this.state.draftFloorOrdinal || (this.state.resources.plans.value?.rooms.length ?? 0) < 8) {
+      this._query = "";
+      this._selectedOnly = false;
+    }
+
     // A deselected room's disclosure closes with it, and the overflow with the last room.
     if (this._open && this._open !== "settings" && !this.state.selection.roomIds.includes(this._open)) this._open = null;
-    if (!this.state.selection.roomIds.length) this.#menu.open = false;
+    if (!this.state.selection.roomIds.length) {
+      this._selectedOnly = false;
+      this.#menu.open = false;
+    }
   }
 
   override connectedCallback(): void {
@@ -186,6 +214,12 @@ export class MaticRoomsViewV4 extends LitElement {
   // top layer outside this view (a menu, a dialog, an expanded launcher) is on
   // the path. A native select keeps Escape.
   readonly #keydown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" && this._query && event.composedPath()[0] === this.renderRoot.querySelector('input[type="search"]')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this._query = "";
+      return;
+    }
     if (event.key !== "Escape" || this._open === null || this.#menu.open || isNativeSelectControl(event)) return;
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const path = event.composedPath();
@@ -208,6 +242,7 @@ export class MaticRoomsViewV4 extends LitElement {
 
   // Opens `open` (or closes everything) and moves focus to `selector` once rendered.
   #focusAfter(selector: string, open: string | null): void {
+    if (open && open !== "settings") this._query = "";
     this._open = open;
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(selector)?.focus());
   }
@@ -256,7 +291,7 @@ export class MaticRoomsViewV4 extends LitElement {
   #settingsRow(state: WorkspaceState) {
     const t = this.#t;
     return html`
-      <div class="ms-group"><button
+      <div class="ms-group room-defaults"><button
         class="ms-row"
         type="button"
         data-disclosure="settings"
@@ -565,6 +600,12 @@ export class MaticRoomsViewV4 extends LitElement {
     // The shared description while work runs, else an sr-only reason.
     const held = locked ? (busy ? "rooms-description" : "rooms-held") : null;
     const count = state.selection.roomIds.length;
+    const query = this._query.trim().toLocaleLowerCase(state.locale);
+    const byId = this._selectedOnly ? new Map(rooms.map((room) => [room.roomId, room])) : null;
+    const visible = byId
+      ? state.selection.roomIds.flatMap((id) => byId.get(id) ?? [])
+      : query ? rooms.filter((room) => room.name.toLocaleLowerCase(state.locale).includes(query)) : rooms;
+    const search = t("v4_search_rooms", "Find a room");
     const atLimit = count >= MAX_ROOM_SEQUENCE_SIZE;
     const canAddAll = rooms.length <= MAX_ROOM_SEQUENCE_SIZE && rooms.some(({ roomId }) => !state.selection.roomIds.includes(roomId));
     const admitted = admittedManualRoomPreview(state)?.preview ?? null;
@@ -585,19 +626,30 @@ export class MaticRoomsViewV4 extends LitElement {
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
-            ${!busy ? html`<p class=${count ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}
-            <h3 class=${count || busy ? "ms-section-heading" : "ms-sr-only"}>${count
+            ${!busy ? html`<p class="ms-sr-only" id="rooms-description">${description}</p>` : nothing}
+            <h3 class="ms-sr-only">${count
               ? html`<bdi dir="auto">${roomsAndAreas(t, state.locale, count, 0)}</bdi>`
               : t("v4_rooms_to_clean", "Rooms to clean")}</h3>
-            ${canAddAll || count ? this.#selectionAction(canAddAll ? "select-all-rooms" : "clear-selection", locked, held) : nothing}
-            ${canAddAll && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
+            ${this.#settingsRow(state)}
+            ${!query && !this._selectedOnly && canAddAll ? this.#selectionAction("select-all-rooms", locked, held) : nothing}
+            ${!query && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
             ${count ? this.#more() : nothing}
           </div>
           ${atLimit ? html`<p class="ms-meta" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
-          ${this.#settingsRow(state)}
           ${this.#checkLines(state, preview, admitted?.blocker ?? null)}
+          ${rooms.length >= 8 ? html`
+            <div class="room-filter">
+              <label class="ms-field"><input type="search" aria-label=${search} placeholder=${search}
+                .value=${this._query} @input=${(event: Event) => { this._selectedOnly = false; this._query = eventValue(event); }}></label>
+              ${count ? html`<button type="button" class="ms-btn ms-btn--sm ms-btn--secondary"
+                aria-pressed=${String(this._selectedOnly)}
+                @click=${() => { this._selectedOnly = !this._selectedOnly; this._query = ""; }}
+              >${t("v4_selected_rooms_count", "Selected ({count})", { count: formatNumber(state.locale, count) })}</button>` : nothing}
+            </div>
+            ${!visible.length ? html`<span class="ms-meta" role="status">${t("v4_room_search_empty", "No matching rooms")}</span>` : nothing}
+          ` : nothing}
           <ul class="ms-group" role="list" aria-label=${t("v4_rooms_to_clean", "Rooms to clean")}>
-            ${rooms.map((room, index) => this.#row(state, room, index, held, atLimit, previewRoom(room.roomId)))}
+            ${visible.map((room, index) => this.#row(state, room, index, held, atLimit, previewRoom(room.roomId)))}
           </ul>
           ${this._open === "settings" ? this.#settingsDialog(state, rooms, held, anyDue, preview, previewRoom) : nothing}
         `}

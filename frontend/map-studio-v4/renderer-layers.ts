@@ -81,6 +81,19 @@ export function drawRoomNames(
     // Search nearby slots in both axes, keeping each complete plate on screen.
     // Never paint a colliding fallback when the viewport is full.
     const width = badgeSpace + context.measureText(room.name).width + 12;
+    // On dense picker maps, keep labels inside their rooms. Selected rooms
+    // and the robot's room still get callouts. Zooming in reveals more names.
+    if (state.workflow === "rooms" && rooms.length >= 8 && !priority(room) && room.boundary.length) {
+      let left = Infinity, rightEdge = -Infinity;
+      for (const [x, y] of room.boundary) {
+        const point = project(x, y, 1, false);
+        if (!point) continue;
+        left = Math.min(left, point.x);
+        rightEdge = Math.max(rightEdge, point.x);
+        if (rightEdge - left >= width) break;
+      }
+      if (rightEdge - left < width) continue;
+    }
     // Keep plates clear of the canvas edge, even if the anchor just left it.
     const inset = 4;
     const right = bounds.width - width - inset;

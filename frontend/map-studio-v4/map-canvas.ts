@@ -733,7 +733,7 @@ export class MaticMapCanvasV4 extends LitElement {
         <div class="map-context">
           <slot name="floor"></slot>
           ${!saved && state.workflow === "rooms" ? html`
-            <div class="choosing ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_choosing_rooms", "Choosing rooms")}>
+            <div part="room-mode" class="choosing ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_choosing_rooms", "Choosing rooms")}>
               <span class="ms-chip ms-chip--selected" aria-hidden="true">${this.#t("v4_choosing_rooms", "Choosing rooms")}</span>
               <button class="ms-btn ms-btn--sm" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
             </div>

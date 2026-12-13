@@ -12,6 +12,12 @@ export const shellWorkflowStyles = css`
     .mobile-sheet[data-workflow="rooms"] .panel-top { flex-shrink: 0; }
     .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
 
+    /* Back and the title already identify an open picker. Restore Done when collapsed. */
+    .narrow .workspace:not(.full-map):has(.mobile-sheet[data-workflow="rooms"]:not([data-detent="peek"])) .map-canvas::part(room-mode) { display:none; }
+    .inspector[data-workflow="rooms"] .action-bar:has(.ms-btn--secondary) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+    .inspector[data-workflow="rooms"] .action-bar > :is(.action-summary, .action-reason) { grid-column: 1 / -1; }
+    .mobile-sheet[data-workflow="rooms"] .panel-heading { margin-block-end: var(--ms-space-1); }
+
     /* The map already shows its saved date above the half-height sheet. */
     .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .now-bar:not(:has(button)) { display:none; }
     .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }

@@ -359,3 +359,71 @@ test("room picker supports selecting and clearing a room without starting a clea
   await expect(kitchen).not.toBeChecked();
   await expect(clean).toBeDisabled();
 });
+
+for (const width of [320, 390]) {
+  test(`room picker finds and reviews selections across 20 rooms at ${width}px @mobile`, async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "rooms", narrow: true });
+    await page.setViewportSize({ width, height: 844 });
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const { plans } = state.resources;
+      const extra = ["Dining room", "Hall", "Studio", "Den", "Entry", "Garage", "Laundry", "Pantry",
+        "Library", "Playroom", "Guest suite", "Nursery", "Sunroom", "Mudroom", "Upstairs bathroom", "Guest bedroom"];
+      const { scene } = state.resources;
+      const rooms = [...plans.value.rooms.map((room) => ({ ...room })), ...extra.map((name, i) => ({ ...plans.value.rooms[0], roomId: "extra-" + i, name }))];
+      const mapped = rooms.map((room, i) => {
+        const x = 10 + i % 5 * 32;
+        const y = 10 + Math.floor(i / 5) * 30;
+        const boundary = [[x, y], [x + 30, y], [x + 30, y + 28], [x, y + 28]];
+        room.boundary = boundary.map(([a, b]) => [a * 0.05, b * 0.05]);
+        return { id: room.roomId, name: room.name, identityVerified: true, boundary, center: [x + 15, y + 14] };
+      });
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+        scene: { ...scene, value: { ...scene.value, metadata: { ...scene.value.metadata, rooms: mapped } } },
+        plans: { ...plans, value: { ...plans.value, rooms } },
+      } });
+    });
+    await settleWorkspace(gallery);
+    const search = gallery.getByRole("searchbox", { name: "Find a room" });
+    const boxes = gallery.getByRole("list", { name: "Rooms to clean" }).getByRole("checkbox");
+    await expect(boxes).toHaveCount(20);
+    const overlay = gallery.locator("canvas.overlay-canvas");
+    await overlay.evaluate((canvas) => {
+      const context = canvas.getContext("2d");
+      const draw = context.fillText.bind(context);
+      canvas.labels = new Set();
+      context.fillText = (text, ...args) => { canvas.labels.add(text); draw(text, ...args); };
+    });
+    await boxes.first().check();
+    await expect.poll(() => overlay.evaluate((canvas) => canvas.labels.has("Kitchen"))).toBe(true);
+    expect(await overlay.evaluate((canvas) => canvas.labels.has("Guest bedroom"))).toBe(false);
+    await search.fill("GUEST");
+    await expect(boxes).toHaveCount(2);
+    await expect(gallery.getByRole("button", { name: "Select all" })).toHaveCount(0);
+    await boxes.last().check();
+    await expect.poll(() => overlay.evaluate((canvas) => canvas.labels.has("Guest bedroom"))).toBe(true);
+    await search.fill("does not exist");
+    await expect(gallery.getByText("No matching rooms")).toBeVisible();
+    await search.press("Escape");
+    await expect(boxes).toHaveCount(20);
+    await boxes.last().scrollIntoViewIfNeeded();
+    await expect(search).toBeInViewport();
+    const selected = gallery.getByRole("button", { name: "Selected (2)", exact: true });
+    await selected.click();
+    await expect(boxes).toHaveCount(2);
+    await expect(boxes.first()).toHaveAccessibleName(/^Kitchen/);
+    await expect(boxes.last()).toHaveAccessibleName(/^Guest bedroom/);
+    await expect(gallery.getByRole("button", { name: "Clean 2 rooms" })).toBeEnabled();
+    const body = gallery.locator(".sheet-body");
+    expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`pick-20-${width}.png`), scale: "css", animations: "disabled" });
+    await search.fill("Pantry");
+    await expect(boxes).toHaveCount(1);
+    await expect(boxes.first()).toHaveAccessibleName("Pantry");
+    await selected.click();
+    await boxes.last().uncheck();
+    await boxes.first().uncheck();
+    await expect(boxes).toHaveCount(20);
+    await expect(gallery.getByRole("button", { name: "Clean rooms" })).toBeDisabled();
+  });
+}

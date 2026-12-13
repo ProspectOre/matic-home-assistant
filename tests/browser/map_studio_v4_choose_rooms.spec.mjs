@@ -66,7 +66,7 @@ const focusedText = (page) => page.evaluate(() => {
 const mapPolite = (root) => canvas(root).locator(".map-root > [aria-live=polite]");
 
 for (const narrow of [false, true]) {
-  test(`the map says Choosing rooms with Done${narrow ? " @mobile" : ""}`, async ({ page }) => {
+  test(`room mode has one exit on the open phone sheet and Done on the wide map${narrow ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", narrow });
     await expect(chip(gallery)).toHaveCount(0);
     await expect(mapPolite(gallery)).not.toContainText("Choosing rooms");
@@ -76,12 +76,15 @@ for (const narrow of [false, true]) {
         .observe(region, { childList: true, characterData: true, subtree: true });
     });
     await patchState(gallery, { workflow: "rooms" });
-    await expect(chip(gallery)).toBeVisible();
-    await expect(chip(gallery)).toContainText("Choosing rooms");
-    await expect(done(gallery)).toBeVisible();
-    // At the top of the map, above its middle.
-    const [box, map] = await Promise.all([chip(gallery).boundingBox(), canvas(gallery).boundingBox()]);
-    expect(box.y).toBeLessThan(map.y + map.height / 3);
+    if (narrow) {
+      await expect(chip(gallery)).toBeHidden();
+      await expect(gallery.getByRole("button", { name: "Back to Home" })).toBeVisible();
+    } else {
+      await expect(chip(gallery)).toContainText("Choosing rooms");
+      await expect(done(gallery)).toBeVisible();
+      const [box, map] = await Promise.all([chip(gallery).boundingBox(), canvas(gallery).boundingBox()]);
+      expect(box.y).toBeLessThan(map.y + map.height / 3);
+    }
     // Announced once on entry; choosing rooms says nothing more here.
     await expect(mapPolite(gallery)).toContainText("Choosing rooms");
     await withSelection(page, gallery, threeRooms);
@@ -92,6 +95,8 @@ for (const narrow of [false, true]) {
     await expect(canvas(gallery).getByText(/selected/)).toHaveCount(0);
     await expect(canvas(gallery).getByRole("button", { name: "Clear" })).toHaveCount(0);
     if (narrow) {
+      await gallery.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
+      await expect(done(gallery)).toBeVisible();
       const target = await done(gallery).boundingBox();
       expect(target.height).toBeGreaterThanOrEqual(44);
       expect(target.width).toBeGreaterThanOrEqual(44);
@@ -356,7 +361,7 @@ for (const [name, viewport, mobile] of [
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5);
     };
-    await fits(chip(gallery));
+    if (await chip(gallery).isVisible()) await fits(chip(gallery));
     await fits(clean);
     // The header shows once the sheet is up from peek.
     const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
@@ -372,6 +377,7 @@ for (const [name, viewport, mobile] of [
     // Back at peek, Done is in reach above the sheet.
     const collapse = panelOf(gallery).getByRole("button", { name: "Collapse panel", exact: true });
     for (let step = 0; step < 2 && await collapse.isVisible() && await collapse.isEnabled(); step += 1) await collapse.press("Enter");
+    await fits(chip(gallery));
     await done(gallery).click();
     expect((await snapshot(page)).workflow).toBe("none");
   });
