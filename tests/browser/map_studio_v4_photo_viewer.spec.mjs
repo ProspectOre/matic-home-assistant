@@ -222,3 +222,38 @@ test("Compare skips photos taken at the same instant or on another floor with th
   await expect(viewer.locator("figcaption").first()).toContainText("Nov 18");
   expect(await page.evaluate(() => window.__photoReads)).not.toContain(ROUTE + "/other");
 });
+
+test("the viewer stays in the selected room and ignores vertical drags", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await mount(page);
+  await gallery.getByLabel("Room or viewpoint").selectOption("Den");
+  const viewer = await open(gallery, 0);
+  await expect(viewer.locator(".position")).toHaveText("1 of 2");
+  await page.mouse.move(250, 260);
+  await page.mouse.down();
+  await page.mouse.move(160, 540, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.press("ArrowLeft");
+  await expect(viewer.locator(".position")).toHaveText("1 of 2");
+  await page.keyboard.press("ArrowRight");
+  await expect(viewer.locator(".position")).toHaveText("2 of 2");
+  await expect(viewer).toHaveAccessibleName(/^Den/);
+});
+
+test("unstar in a filtered viewer keeps the photo open and skips unstarred comparisons", async ({ page }) => {
+  const data = structuredClone(GALLERY);
+  data.albums[0].photos[0].starred = true;
+  const gallery = await mount(page, data);
+  await gallery.getByRole("button", { name: "Starred only" }).click();
+  const viewer = await open(gallery, 0);
+  await viewer.getByRole("button", { name: "Compare with earlier" }).click();
+  await expect(viewer.locator("figcaption").first()).toContainText("Nov 18");
+  await viewer.getByRole("button", { name: "Show one photo" }).click();
+  await viewer.getByRole("button", { name: "Star", exact: true }).click();
+  await expect(viewer.getByRole("button", { name: "Star", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await viewer.getByRole("button", { name: "Older" }).click();
+  await expect(viewer).toHaveAccessibleName(/Nov 18/);
+  await expect(viewer.getByRole("button", { name: "Newer" })).toHaveAttribute("aria-disabled", "true");
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(gallery.locator(".shot")).toHaveCount(1);
+});

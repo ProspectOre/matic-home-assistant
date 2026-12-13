@@ -137,6 +137,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .viewer header, .viewer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
 .viewer header .ms-btn { flex-shrink: 0; }
 .viewer footer { flex-wrap: wrap; }
+.viewer .position { font:var(--ms-t-meta); color:#bec4cb; font-variant-numeric:tabular-nums; }
+@media (max-height:430px) { .viewer .position { display:none; } }
 .viewer p { min-inline-size: 0; margin: 0; font: var(--ms-t-meta); overflow-wrap: anywhere; }
 .viewer .media { display: grid; grid-template-rows: minmax(0, 1fr); min-block-size: 0; min-inline-size: 0; }
 .viewer .failed { display: grid; place-content: center; justify-items: center; gap: var(--ms-space-2); }
@@ -184,7 +186,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   #timeline: readonly GalleryPhoto[] = [];
   #timelineOf: PhotoGallery | null = null;
   #opener: HTMLElement | null = null;
-  #swipeX: number | null = null;
+  #swipe: PointerEvent | null = null;
   #compareRead: AbortController | null = null;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -333,9 +335,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     return this.#timeline;
   }
 
-  #filteredPhotos(): readonly GalleryPhoto[] {
+  #filteredPhotos(keep?: GalleryPhoto): readonly GalleryPhoto[] {
     return this.#photos().filter((photo) => (!this._roomFilter || photo.area === this._roomFilter)
-      && (!this._starredOnly || photo.starred));
+      && (!this._starredOnly || photo.starred || photo.id === keep?.id));
   }
 
   #roomOptions(): readonly string[] {
@@ -432,7 +434,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   /** Shows the newest earlier photo of the same place beside the open one; a second press shows one photo again. */
   async #toggleCompare(photo: GalleryPhoto): Promise<void> {
     if (this._compare) return this.#dropCompare();
-    const earlier = earlierOfSamePlace(this.#photos(), photo);
+    const earlier = earlierOfSamePlace(this.#filteredPhotos(photo), photo);
     if (!earlier) return;
     await this.#readEarlier(earlier);
   }
@@ -475,19 +477,18 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.#dropFull();
     this.#dropCompare();
     this._open = null;
-    this.#opener?.focus();
+    const target = this.#opener?.isConnected ? this.#opener
+      : this.renderRoot.querySelector<HTMLElement>(".empty-library button, .shot, .filters button");
+    target?.focus();
     this.#opener = null;
   }
 
-  /** The photo `offset` places from the open one, newest first. */
-  #neighbour(offset: number): GalleryPhoto | undefined {
-    const photos = this.#photos();
-    const index = photos.findIndex((photo) => photo.id === this._open?.id);
-    return index < 0 ? undefined : photos[index + offset];
-  }
-
   #step(offset: number): void {
-    const next = this.#neighbour(offset);
+    if (!this._open) return;
+    // Keep the current photo as an anchor if it was just unstarred.
+    const photos = this.#filteredPhotos(this._open);
+    const index = photos.findIndex(photo => photo.id === this._open?.id);
+    const next = index < 0 ? undefined : photos[index + offset];
     if (next) void this.#show(next);
   }
 
@@ -532,10 +533,12 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   #swipeEnd(event: PointerEvent): void {
-    const start = this.#swipeX;
-    this.#swipeX = null;
-    if (start === null || Math.abs(event.clientX - start) < SWIPE) return;
-    this.#step(event.clientX < start ? 1 : -1);
+    const start = this.#swipe;
+    this.#swipe = null;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const dx = event.clientX - start.clientX;
+    if (Math.abs(dx) < SWIPE || Math.abs(dx) <= Math.abs(event.clientY - start.clientY)) return;
+    this.#step(dx < 0 ? 1 : -1);
   }
 
   #photo(photo: GalleryPhoto, url: string | null, failed: boolean, retry: () => void) {
@@ -631,14 +634,17 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   // and closes on Escape; closing returns focus to the photo that opened it.
   // The ends use aria-disabled so buttons can keep focus in the unscrolled viewer.
   #viewer(photo: GalleryPhoto) {
+    const photos = this.#filteredPhotos(photo);
+    const index = photos.findIndex(item => item.id === photo.id);
     const tasks = this._tasks;
     const star = this.#t("v4_photos_star", "Star");
     const download = this.#t("v4_photos_download", "Download");
     const close = this.#t("v4_close", "Close");
     return html`<dialog class="ms-modal viewer" aria-label=${this.#caption(photo)} @keydown=${this.#keydown}
       @cancel=${(event: Event) => { event.preventDefault(); this._ask ? this.#backToPhoto() : this.#close(); }}
-      @pointerdown=${(event: PointerEvent) => { if (event.isPrimary && !this._ask) this.#swipeX = event.clientX; }}
-      @pointerup=${this.#swipeEnd} @pointercancel=${() => { this.#swipeX = null; }}>
+      @pointerdown=${(event: PointerEvent) => { this.#swipe = event.isPrimary && !this._ask && event.target instanceof Element &&
+        event.target.closest(".media") && !event.target.closest("button") ? event : null; }}
+      @pointerup=${this.#swipeEnd} @pointercancel=${() => { this.#swipe = null; }}>
       <header>
         <p>${this._compare && photo.area ? photo.area : this.#caption(photo)}</p>
         <button class="ms-btn glyph" type="button" autofocus aria-label=${close} title=${close} @click=${() => this.#close()}>${icon(iconClose)}</button>
@@ -655,13 +661,16 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         <button class="ms-btn glyph" type="button" title=${star} aria-label=${star} aria-pressed=${String(photo.starred)} aria-disabled=${String(this._starring)} @click=${() => void this.#star(photo)}>
           ${icon(photo.starred ? mdiStar : mdiStarOutline)}</button>
         ${this._full ? html`<a class="ms-btn glyph" title=${download} aria-label=${download} href=${this._full} download=${downloadName(photo)}>${icon(mdiDownloadOutline)}</a>` : nothing}
-        ${this._compare || earlierOfSamePlace(this.#photos(), photo) ? html`<button class="ms-btn" type="button" @click=${() => void this.#toggleCompare(photo)}>
-          ${icon(this._compare ? mdiImageOutline : mdiCompareHorizontal)}${this._compare ? this.#t("v4_photos_compare_end", "Show one photo") : this.#t("v4_photos_compare", "Compare with earlier")}</button>` : nothing}
+        ${this._compare || earlierOfSamePlace(photos, photo) ? html`<button class="ms-btn" type="button"
+          aria-label=${this._compare ? this.#t("v4_photos_compare_end", "Show one photo") : this.#t("v4_photos_compare", "Compare with earlier")}
+          @click=${() => void this.#toggleCompare(photo)}>
+          ${icon(this._compare ? mdiImageOutline : mdiCompareHorizontal)}${this._compare ? this.#t("v4_photos_compare_end", "Show one photo") : this.#t("v4_photos_compare_short", "Compare")}</button>` : nothing}
         ${this._viewerError ? html`<p role="alert">${this._viewerError}</p>` : nothing}
       </div>
       <footer>
-        <button class="ms-btn" type="button" aria-disabled=${String(!this.#neighbour(-1))} @click=${() => this.#step(-1)}>${icon(mdiChevronLeft)}${this.#t("v4_photos_newer", "Newer")}</button>
-        <button class="ms-btn" type="button" aria-disabled=${String(!this.#neighbour(1))} @click=${() => this.#step(1)}>${this.#t("v4_photos_older", "Older")}${icon(mdiChevronRight)}</button>
+        <button class="ms-btn" type="button" aria-disabled=${String(index <= 0)} @click=${() => this.#step(-1)}>${icon(mdiChevronLeft)}${this.#t("v4_photos_newer", "Newer")}</button>
+        ${index >= 0 && photos.length > 1 ? html`<span class="position" role="status">${this.#t("v4_history_position", "{position} of {count}", { position:index + 1, count:photos.length })}</span>` : nothing}
+        <button class="ms-btn" type="button" aria-disabled=${String(index < 0 || index + 1 >= photos.length)} @click=${() => this.#step(1)}>${this.#t("v4_photos_older", "Older")}${icon(mdiChevronRight)}</button>
       </footer>`}
     </dialog>`;
   }
