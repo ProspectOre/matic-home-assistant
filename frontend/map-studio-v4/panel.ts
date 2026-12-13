@@ -431,7 +431,7 @@ class MaticMapPanelV4 extends LitElement {
       return;
     }
     if (intent.type === "select-plan") {
-      this.#effects?.selectPlan(intent.planId, false, intent.origin);
+      this.#effects?.selectPlan(intent.planId, false, intent.origin, intent.edit);
       return;
     }
     if (intent.type === "set-plan-enabled") {

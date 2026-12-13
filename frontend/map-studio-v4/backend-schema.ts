@@ -173,6 +173,7 @@ export interface RunHistory {
   readonly map_session_key: string | null;
   readonly robot_history: boolean;
   readonly repeat_target: RepeatTarget | null;
+  readonly repeat_targets: readonly RepeatTarget[];
   readonly runs: readonly RunRecord[];
 }
 

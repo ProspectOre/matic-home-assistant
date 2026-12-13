@@ -188,8 +188,6 @@ export const shellStyles = [tokens, base, controls, css`
       inset-inline-end: var(--ms-space-3);
       inset-block-end: max(var(--ms-space-3), var(--ms-safe-bottom));
       display: flex;
-      /* One row, content-sized: the status shrinks before anything wraps. */
-      flex-wrap: nowrap;
       gap: var(--ms-space-3);
       align-items: center;
       inline-size: fit-content;
@@ -200,8 +198,7 @@ export const shellStyles = [tokens, base, controls, css`
     .now-pill .now-copy { flex: 0 1 auto; }
     .now-exit { flex: none; gap: var(--ms-space-1); }
 
-    .sheet-scrim { display: none; }
-    .sheet-grip, .sheet-tools { display: none; }
+    .sheet-scrim, .sheet-grip, .sheet-tools { display: none; }
 
     /* Programmatic focus after a workflow change is for assistive tech; a ring on a heading reads as a control. */
     h2[tabindex="-1"]:focus { outline: 0; }

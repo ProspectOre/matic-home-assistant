@@ -774,7 +774,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     }, GALLERY_TAG);
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const inspector = gallery.locator(".inspector");
     const roomsGroup = inspector.locator('[data-plan-edit-group="rooms"]');
     await roomsGroup.locator(" > summary").click();
@@ -839,7 +838,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     }, GALLERY_TAG);
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const inspector = gallery.locator(".inspector");
     await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
@@ -872,6 +870,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }, GALLERY_TAG);
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
+    await gallery.locator("[data-plan-preview]").click();
     // Run: server order, one setting string per row, due lines
     // above, `v4_room_parts` and a named divider at each boundary.
     const rows = runList(gallery).getByRole("listitem");
@@ -998,6 +997,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       return { status: plans?.status, count: plans?.value?.plans[0]?.rooms.length };
     })).toEqual({ status: "ready", count: 102 });
     await gallery.getByRole("button", { name: /^Legacy plan/ }).click();
+    await gallery.locator("[data-plan-preview]").click();
 
     await expect(gallery.getByRole("button", { name: "Run plan Legacy plan", exact: true })).toBeDisabled();
     // A saved plan opens in Run; its rooms change in Edit.
@@ -1065,7 +1065,6 @@ test.describe("Map Studio v0.4 foundation", () => {
 
     await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
     await gallery.getByRole("button", { name: /^Legacy plan/ }).click();
-    await gallery.getByRole("button", { name: "Edit Legacy plan", exact: true }).click();
     await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     await expect(gallery.getByRole("list", { name: "Rooms", exact: true })
       .getByRole("checkbox", { checked: true })).toHaveCount(100);
@@ -1574,6 +1573,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     const panel = page.locator(fixture.panelTag);
     await openPlanPicker(panel);
     await panel.getByRole("button", { name: /^Daily clean/ }).click();
+    await panel.locator("[data-plan-preview]").click();
+    await expect(panel.getByRole("button", { name: "Edit Daily clean", exact: true })).toBeFocused();
     const enabled = panel.getByRole("switch", { name: "Plan enabled" });
     await expect(enabled).toHaveAttribute("aria-checked", "true");
     // From the keyboard, so every engine gives the switch focus (Safari does not on a click).
@@ -5097,7 +5098,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     }, GALLERY_TAG);
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     // Delete is in the heading's More actions, which takes focus back.
     const more = gallery.getByRole("button", { name: "More actions" });
     await expect(more).toBeVisible();
@@ -5140,7 +5140,6 @@ test.describe("Map Studio v0.4 foundation", () => {
 
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     // Exactly one panel: two meant the launcher lookup could pick the hidden one.
     await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(1);
     const more = gallery.getByRole("button", { name: "More actions" });
@@ -5396,7 +5395,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const inspector = gallery.locator(".inspector");
     await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     // Edit: one list named by its visible "Rooms" heading, the
@@ -5650,7 +5648,6 @@ test.describe("Map Studio v0.4 foundation", () => {
       }, GALLERY_TAG);
       await openPlanPicker(gallery);
       await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-      await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
       await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
       const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
       await rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
@@ -8260,8 +8257,6 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   await gallery.locator(".stage").evaluate((stage) => { stage.style.minBlockSize = "0"; stage.style.blockSize = "568px"; });
   await openPlanPicker(gallery);
   await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-  // Run rests at half; Edit's long form opens at full.
-  await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   await settleSheet(gallery);
   const sheet = gallery.locator(".mobile-sheet");
   await expect(sheet).toHaveAttribute("data-detent", "full");
@@ -10050,7 +10045,6 @@ test.describe("plan shell", () => {
     const panel = page.locator(fixture.panelTag);
     await openPlanPicker(panel);
     await panel.getByRole("button", { name: /^Daily/ }).click();
-    await panel.getByRole("button", { name: "Edit Daily", exact: true }).click();
     // Edit focuses its heading before its first paint; a fill sooner types into the heading.
     await expect(panel.getByRole("heading", { level: 2, name: "Edit plan" })).toBeFocused();
     return { panel, fixture };
@@ -10298,13 +10292,14 @@ test.describe("plan shell", () => {
     expect(await page.evaluate(() => window.__actions)).toEqual(["save-plan", "save-plan"]);
   });
 
-  test("Save in Discard changes? saves the plan and goes on to Run", async ({ page }) => {
+  test("Save in Discard changes? returns to Plans with the updated name", async ({ page }) => {
     const { panel } = await openPanelPlan(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
     await panel.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Save", exact: true }).click();
     await expect(panel.getByRole("dialog")).toHaveCount(0);
-    await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Daily tidy");
+    await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Plans");
+    await expect(panel.locator('[data-plan-row="daily"]')).toContainText("Daily tidy");
     await expect(panel.locator("[data-notice-slot]")).toHaveText("Plan saved");
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data.name])))
       .toEqual([["save_plan", "Daily tidy"]]);

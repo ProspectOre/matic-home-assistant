@@ -192,7 +192,7 @@ export class MaticPlanViewsV4 extends LitElement {
         type="button"
         data-plan-row=${plan.id}
         aria-describedby=${[isDefault && "default-hint", reason && reasonId].filter(Boolean).join(" ") || nothing}
-        @click=${() => this.#intent({ type: "select-plan", planId: plan.id })}
+        @click=${() => this.#intent({ type: "select-plan", planId: plan.id, edit: true })}
       >
         <span class="ms-row__body">
           <span class="ms-row__title"><bdi>${plan.name}</bdi>${isDefault
@@ -868,6 +868,23 @@ export class MaticPlanViewsV4 extends LitElement {
   }
 
   /** The Edit view. */
+  #editorPreview() {
+    const { planDraft } = this.state;
+    if (planDraft.dirty) return nothing;
+    const action = selectPrimaryAction({ ...this.state, planView: "run" });
+    const problem = planDraft.enabled && "label" in action && action.id === "run-plan"
+      && !action.enabled && action.reason && action.reasonKey
+      ? this.#t(action.reasonKey, action.reason) : null;
+    return html`<button type="button" class="ms-row" data-plan-preview
+      @click=${() => this.#intent({ type: "set-plan-view", view: "run" })}>
+      <span class="ms-row__body">
+        ${planDraft.enabled ? this.#t("v4_next_run_preview", "Next run") : this.#t("v4_plan_rooms_heading", "In this plan")}
+        ${problem ? html`<small class="ms-row__detail">${problem}</small>` : nothing}
+      </span>
+      ${icon(iconChevronRight, { directional: true })}
+    </button>`;
+  }
+
   #edit() {
     const state = this.state;
     const draft = state.planDraft;
@@ -975,6 +992,11 @@ export class MaticPlanViewsV4 extends LitElement {
           @input=${(event: Event) => this.#patch({ name: (event.currentTarget as HTMLInputElement).value })}
         >
       </label>
+      ${state.directPlanEdit && draft.id !== null ? html`
+        ${this.#endSwitch("edit-enabled", this.#t("v4_plan_can_run", "Plan enabled"), null,
+          draft.enabled, held, (enabled) => this.#patch({ enabled }))}
+        ${this.#editorPreview()}
+      ` : nothing}
       ${roomsGroup}
       ${orderGroup}
       ${rulesGroup}

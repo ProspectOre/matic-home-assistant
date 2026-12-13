@@ -48,14 +48,12 @@ const choices = (gallery) => gallery.locator(".quick-actions");
 const cleanBar = (gallery) => gallery.getByRole("group", { name: "Ways to clean" });
 const shortcutTile = (root, name) => root.locator(".shortcut").filter({ hasText: name });
 const runButton = (gallery, name) => shortcutTile(choices(gallery), name).locator('button[data-launcher^="run:"]');
-// Changing a pinned plan goes through Plans; the home title opens its run view.
 const openPlan = async (root, name) => {
   await spaceTab(root, "Plans").click();
   await root.getByRole("button", { name: new RegExp(`^${name}`) }).click();
 };
 const openPlanPinSettings = async (root, name) => {
   await openPlan(root, name);
-  await root.getByRole("button", { name: `Edit ${name}`, exact: true }).click();
   await root.locator('[data-plan-edit-group="on-home"] > summary').click();
 };
 const heading = (gallery, name) => gallery.getByRole("heading", { level: 2, name, exact: true });
@@ -70,33 +68,21 @@ const ALL_DUE = [
   "Heavy duty vacuum due in Office and Bedroom",
 ];
 
-test.describe("the plan shortcut shows every due line in full", () => {
+test.describe("the plan shortcut opens the full due list", () => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
     test(`four due kinds, none cut, at ${viewport.width}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "home-plan-due-full", viewport });
       const card = shortcutTile(gallery, "Daily clean");
-      const lines = card.locator(".line");
+      await expect(card.locator(".line")).toHaveCount(0);
+      await card.locator(".shortcut-open").click();
+      await gallery.locator("[data-plan-preview]").click();
+      const lines = gallery.locator("matic-map-plan-views-v4 .lines .line");
       await expect(lines).toHaveText(ALL_DUE);
-      expect(await card.locator(".card-lines").evaluate((element) => getComputedStyle(element).webkitLineClamp)).toBe("none");
-      const box = await card.boundingBox();
       for (const line of await lines.all()) {
-        const lineBox = await line.boundingBox();
-        expect(lineBox.y).toBeGreaterThanOrEqual(box.y);
-        expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
-        expect(lineBox.height).toBeGreaterThan(0);
+        expect(await line.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       }
-      const clipped = await card.evaluate((element) => element.scrollHeight > element.clientHeight + 1);
-      expect(clipped).toBe(false);
-      await expect(card.locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
     });
   }
-
-  test("the walkthrough's case at 1440: the second line no longer vanishes", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "home-plan-due", viewport: { width: 1440, height: 900 } });
-    const lines = shortcutTile(gallery, "Daily clean").locator(".line");
-    await expect(lines).toHaveText(["Mop due in Kitchen and Living room", "Heavy duty vacuum due in Living room"]);
-    await expect(lines.nth(1)).toBeVisible();
-  });
 
   test("a blocked plan's reason shows whole too", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-blocked", viewport: { width: 1440, height: 900 } });
@@ -123,7 +109,7 @@ test.describe("home shortcuts", () => {
     await expect(gallery.getByRole("button", { name: "Reorder shortcuts" })).toHaveCount(0);
     await expect(runButton(gallery, "Daily clean")).toBeEnabled();
     await gallery.getByRole("button", { name: "Daily clean", exact: true }).click();
-    await expect(heading(gallery, "Daily clean")).toBeVisible();
+    await expect(heading(gallery, "Edit plan")).toBeVisible();
   });
 
   test("home lists the shortcuts in pin order under Shortcuts, below the Clean bar", async ({ page }) => {
@@ -278,12 +264,10 @@ test.describe("home shortcuts", () => {
   test("a pinned plan and area change through Plans and Your areas", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await openPlan(gallery, "Daily clean");
-    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "plans" });
-    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "plans" });
     await gallery.locator('[data-plan-edit-group="on-home"] > summary').click();
     await expect(gallery.getByRole("switch", { name: "Show on home" })).toHaveAttribute("aria-checked", "true");
     await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
-    await gallery.getByRole("button", { name: "Back to Plans" }).click();
     await openCustomAreas(gallery);
     await gallery.getByRole("button", { name: /^Entryway/ }).click();
     await expect(heading(gallery, "Entryway")).toBeVisible();
@@ -303,7 +287,6 @@ test.describe("home shortcuts", () => {
   test("Show on home in Edit pins and unpins a plan in the order pinned", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await openPlan(gallery, "Daily clean");
-    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     await gallery.locator('[data-plan-edit-group="on-home"] > summary').click();
     const pin = gallery.getByRole("switch", { name: "Show on home" });
     await expect(pin).toHaveAttribute("aria-checked", "true");

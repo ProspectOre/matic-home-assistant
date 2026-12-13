@@ -171,12 +171,14 @@ export class RunHistoryResources {
     if (this.#callbacks.disposed() || !this.#callbacks.pageActive() || !history?.robotHistory
       || selection.entryId !== action.entryId || resources.entry?.entryId !== action.entryId
       || history.entryId !== action.entryId || resources.runs.status === "error"
-      || !history.repeatTarget || history.repeatTarget.id !== action.token) return;
+      || !(history.repeatTargets
+        ? history.repeatTargets.some((item) => item.id === action.token)
+        : history.repeatTarget?.id === action.token)) return;
     await this.watchHistory();
     if (this.#callbacks.disposed() || !this.#callbacks.pageActive() || this.#store.value.resources.runs.value !== history
       || this.#store.value.selection.entryId !== action.entryId) return;
     await motion.dispatch("vacuum", "send_command", {
-      command: "redo_last_clean", params: { expected_session_id: action.token },
+      command: history.repeatTargets ? "redo_recent_clean" : "redo_last_clean", params: { expected_session_id: action.token },
     });
   }
 

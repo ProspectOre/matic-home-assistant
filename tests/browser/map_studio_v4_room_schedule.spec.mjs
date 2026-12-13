@@ -992,7 +992,6 @@ test.describe("saving next to a shared schedule", () => {
     const panel = page.locator(fixture.panelTag);
     await openPlanPicker(panel);
     await panel.getByRole("button", { name: /^Daily clean/ }).click();
-    await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     await panel.locator('[data-plan-edit-group="rooms"] > summary').click();
     await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     return { panel, schedule: panel.getByRole("group", { name: "Room schedule for Kitchen" }) };
@@ -1178,7 +1177,6 @@ test.describe("Reset through Home Assistant", () => {
       const panel = page.locator(fixture.panelTag);
       await openPlanPicker(panel);
       await panel.getByRole("button", { name: /^Daily clean/ }).click();
-      await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
       await panel.locator('[data-plan-edit-group="rooms"] > summary').click();
       await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
       if (failing) await page.evaluate(() => window.__panelFixture.failNextService("reset_room_cadence"));

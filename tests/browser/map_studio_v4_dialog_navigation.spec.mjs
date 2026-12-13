@@ -18,6 +18,8 @@ async function setup(page, plans = [plan("daily", "Daily")]) {
   const panel = page.locator(fixture.panelTag);
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: new RegExp(`^${plans[0].name}`) }).click();
+  // Exercise the separate preview-to-editor history path.
+  await panel.locator("[data-plan-preview]").click();
   await panel.getByRole("button", { name: `Edit ${plans[0].name}`, exact: true }).click();
   // Opening Edit moves focus to its heading a frame later; typing before
   // that would lose the keystrokes to the focus move.

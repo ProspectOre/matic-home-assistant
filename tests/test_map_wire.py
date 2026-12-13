@@ -679,6 +679,13 @@ RUNS = {
         "ended_at": "2026-07-27T09:20:00+00:00",
         "rooms": ["Hall"],
     },
+    "repeat_targets": [
+        {
+            "id": "robot-8a4e5efe7e7db43f1b30",
+            "ended_at": "2026-07-27T09:20:00+00:00",
+            "rooms": ["Hall"],
+        }
+    ],
     "runs": [
         {
             "id": "robot-18d63be10ad544a04a22",

@@ -390,6 +390,23 @@ def repeat_target(record: CleaningSessionRecord | None) -> RepeatTarget | None:
     return {"id": native_run_id(scope.encode()), "ended_at": ended_at, "rooms": rooms}
 
 
+def recent_repeat_sessions(
+    records: Iterable[CleaningSessionRecord],
+) -> list[tuple[CleaningSessionRecord, RepeatTarget]]:
+    """Return verified targets from the five most recent ended robot sessions."""
+    ended = sorted(
+        (record for record in records if record.session.ended_at),
+        key=lambda record: record.session.ended_at or "",
+        reverse=True,
+    )
+    return [
+        (record, target)
+        for record in ended[:5]
+        if (target := repeat_target(record)) is not None
+        and sum(other.key == record.key for other in ended) == 1
+    ]
+
+
 def native_entry(record: CleaningSessionRecord) -> RunEntry:
     """Project one robot history record for a run started outside Home Assistant."""
     session = record.session

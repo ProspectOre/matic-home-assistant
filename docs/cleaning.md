@@ -14,8 +14,9 @@ use the arrows to rearrange the list. Under **Rules** > **When finished**, choos
 the robot returns to the dock. Select **Save**.
 
 <a id="run-and-edit"></a>
-Open a saved plan to preview its next run, including cleaning settings and work due.
-**Run plan** starts the clean. **Plan enabled** controls whether the plan can start here,
+Tap a saved plan anywhere except **Run** to edit its settings. Choose **Next run**
+to preview the saved cleaning order and work due before you make changes.
+**Run** starts the clean directly from the list. **Plan enabled** controls whether the plan can start here,
 in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
 In **Edit**, **Show on home** adds a [shortcut](#home-shortcuts). **Cancel** asks before
 discarding changes. **More actions** > **Delete** removes the plan.
@@ -96,7 +97,9 @@ and saved maps.
 For a spill, choose **Home** > **Clean an area**, draw on the current floor, review the spot and tap **Clean once**. There is no need to name or save it.
 
 On **Home**, **Clean everything** uses the robot's defaults, room schedules and daily limits for every room on its floor.
-**Repeat** starts the named clean; **Choose rooms** selects rooms from the map or list.
+Tap **Repeat** to see which of the robot's last five cleans you can run again.
+Check the rooms and time, then tap the clean to run it again. Tap outside to cancel.
+**Choose rooms** selects rooms from the map or list.
 **Cleaning settings** starts from robot defaults; set mode and coverage for the whole clean.
 **Set per room** changes one room and its [daily clean limit](room-schedules.md#daily-clean-limit).
 Coverage is **Quick**, **Optimal** or **Heavy duty** and doesn't change mopping;
@@ -141,8 +144,7 @@ Assistant; automations need only the saved name.
 ## Home shortcuts
 
 New plans and custom areas show on **Home** under **Shortcuts** until you turn
-**Show on home** off on their screen. Tap a name to review its settings or
-**Run** to start cleaning. If a shortcut can’t run, the reason appears beside it.
+**Show on home** off on their screen. Tap a plan to edit it, or tap **Run** to start cleaning. If a shortcut can’t run, the reason appears beside it.
 
 When you have two or more shortcuts, choose **Reorder**, move items up or down,
 then choose **Done**. Home Assistant saves the order separately for each user

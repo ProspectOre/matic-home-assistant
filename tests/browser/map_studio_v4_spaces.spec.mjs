@@ -148,7 +148,6 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
     } });
     await tab(panel, "Plans").click();
     await panel.getByRole("button", { name: /^Daily/ }).click();
-    await panel.getByRole("button", { name: "Edit Daily", exact: true }).click();
     await expect(heading(panel, "Edit plan")).toBeFocused();
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
     await panel.locator(".robot-name").click();

@@ -61,7 +61,7 @@ import { translate } from "./localize";
 import { homeOffersRooms, renderHomeRoot } from "./home-root";
 import type { RendererModuleStatus } from "./renderer-controller";
 
-import { needsDraftConfirmation } from "./draft-navigation";
+import { leavePlanEditor, needsDraftConfirmation } from "./draft-navigation";
 import { activeSpace, parentOf, spaceOf, spaceTarget, type Space } from "./spaces";
 import { spaceTabs } from "./space-tabs";
 import {
@@ -517,9 +517,7 @@ export class MaticMapShellV4 extends LitElement {
           // Browser Back opens this dialog in the history controller, outside
           // #intent. Capture the view Back was leaving before a save changes it.
           if (previous.workflow === "plan") {
-            this.#pendingNavigation = previous.planDraft.id !== null && previous.planView === "edit"
-              ? { type: "set-plan-view", view: "run" }
-              : { type: "open-workflow", workflow: "plans" };
+            this.#pendingNavigation = leavePlanEditor(previous);
           } else {
             this.#pendingNavigation = { type: "dismiss-top-layer" };
           }

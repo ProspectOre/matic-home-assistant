@@ -1,3 +1,4 @@
+import { leavePlanEditor } from "./draft-navigation";
 import type { RoomPreviewController } from "./room-preview-controller";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
@@ -265,7 +266,7 @@ export class EffectController {
       disposed: () => this.#disposed,
       refreshCatalog: () => { void this.refreshCatalog(true); },
       failureNotice: async (error, request) => {
-        if (request.data.command === "redo_last_clean") {
+        if (request.data.command === "redo_last_clean" || request.data.command === "redo_recent_clean") {
           return this.#runs?.repeatFailure(error) ?? actionUnconfirmedNotice;
         }
         const writes = await this.#catalogWritesModule();
@@ -863,8 +864,8 @@ export class EffectController {
   }
 
   // The home plan card passes origin "home".
-  selectPlan(planId: string | null, preserveNotice = false, origin?: PlanOrigin): void {
-    this.#store.dispatch({ type: "transition", ...planSelection(this.#store.value, planId, preserveNotice, origin) });
+  selectPlan(planId: string | null, preserveNotice = false, origin?: PlanOrigin, edit = false): void {
+    this.#store.dispatch({ type: "transition", ...planSelection(this.#store.value, planId, preserveNotice, origin, edit) });
     // Edit offers the saved custom areas, so a plan reads them as Your areas does.
     if (this.#store.value.resources.areas.status === "idle") void this.loadAreas();
   }
@@ -1082,9 +1083,9 @@ export class EffectController {
         await this.saveArea(settled);
         return;
       case "save-plan":
-        // A clean saved plan has nothing to write: Done returns to Run.
+        // A clean saved plan has nothing to write: Done returns to the editor’s launcher.
         if (this.#store.value.planDraft.id && !this.#store.value.planDraft.dirty) {
-          this.#store.dispatch({ type: "set-plan-view", view: "run" });
+          this.#store.dispatch(leavePlanEditor(this.#store.value));
           settled?.(true);
         } else await this.savePlan(settled);
         return;

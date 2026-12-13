@@ -259,7 +259,8 @@ test("shortcut tiles separate navigation from their named Run action", async ({ 
     return { workflow, planId: selection.planId, areaId: selection.areaId };
   });
   await expect.poll(snapshot).toMatchObject({ workflow: "plan", planId: "daily" });
-  await panel.locator("button.panel-back").click();
+  await expect(panel.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily clean");
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(openPlan).toBeFocused();
   const openArea = panel.getByRole("button", { name: "Entryway", exact: true });
   await openArea.click();

@@ -351,6 +351,7 @@ export const planSelection = (
   planId: string | null,
   preserveNotice: boolean,
   origin: PlanOrigin = "plans",
+  edit = false,
 ): Partial<WorkspaceState> => {
   const plan = state.resources.plans.value?.plans.find((candidate) => candidate.id === planId);
   const reselect = planId !== null && state.workflow === "plan" && state.selection.planId === planId;
@@ -359,18 +360,26 @@ export const planSelection = (
     notice: !preserveNotice && state.notice?.tone === "success" ? null : state.notice,
     selection: { ...state.selection, planId },
     planDraft: plan ? draftForPlan(plan) : initialWorkspaceState().planDraft,
-    planView: reselect ? state.planView : planId === null ? "edit" : "run",
+    planView: edit ? "edit" : reselect ? state.planView : planId === null ? "edit" : "run",
+    directPlanEdit: edit || (reselect && Boolean(state.directPlanEdit)),
     planOrigin: reselect ? state.planOrigin : origin,
     expandedRoom: reselect ? state.expandedRoom : null,
   };
 };
 
-// Discarding a saved plan's edits returns to its Run view; a new plan has
-// none, so it returns to the picker.
+const runView = { planView: "run", directPlanEdit: false, expandedRoom: null } as const;
+
+const closePlanEditor = (state: WorkspaceState): WorkspaceState => ({
+  ...state,
+  workflow: state.directPlanEdit ? (parentOf(state) ?? "plans") : "plan",
+  ...runView,
+});
+
+// Restore saved values before returning to the editor’s launcher.
 const discardPlanDraft = (state: WorkspaceState): WorkspaceState => {
   const saved = state.resources.plans.value?.plans.find((plan) => plan.id === state.planDraft.id);
   return saved
-    ? { ...state, planDraft: draftForPlan(saved), planView: "run", expandedRoom: null, dialog: null, precisionOpen: false }
+    ? { ...closePlanEditor(state), planDraft: draftForPlan(saved), dialog: null, precisionOpen: false }
     : {
       ...state,
       planDraft: initialWorkspaceState().planDraft,
@@ -508,7 +517,8 @@ const reduceIntent = (
             } : {}),
         ...(intent.workflow === "rooms" && state.workflow !== "rooms" && !state.selection.roomIds.length
           ? { selection: { ...state.selection, ...state.resources.plans.value?.cleaningDefaults } } : {}),
-        notice: state.notice?.tone === "success" ? null : state.notice,
+        notice: state.notice?.tone === "success"
+          && !(state.notice.key === "v4_notice_plan_saved" && parentOf(state) === intent.workflow) ? null : state.notice,
         precisionOpen: false,
       };
     case "enter-full-map":
@@ -737,7 +747,7 @@ const reduceIntent = (
         selection: { ...state.selection, historyId: intent.historyId },
       };
     case "select-plan":
-      return { ...state, ...planSelection(state, intent.planId, false, intent.origin ?? "plans") };
+      return { ...state, ...planSelection(state, intent.planId, false, intent.origin ?? "plans", intent.edit) };
     case "set-plan-view":
       if (state.workflow !== "plan") return state;
       if (intent.view === "edit") return {
@@ -747,7 +757,7 @@ const reduceIntent = (
       };
       // Run never shows a dirty or unsaved draft: Save or discard first.
       return state.planDraft.id !== null && !state.planDraft.dirty
-        ? { ...state, planView: "run", expandedRoom: null }
+        ? { ...state, ...runView }
         : state;
     case "set-plan-enabled":
       // Reflects the Run switch; the effect owns the request.
@@ -797,10 +807,9 @@ const reduceIntent = (
       if (state.dialog) return { ...state, dialog: null };
       if (state.precisionOpen) return { ...state, precisionOpen: false };
       if (state.fullMap) return { ...state, fullMap: false };
-      // A saved plan's Edit steps back to its Run view; every other workflow
-      // steps back to its parent (spaces.ts), and a space's root stays.
+      // Direct edits return to their launcher. Edits from a preview return there.
       if (state.workflow === "plan" && state.planView === "edit" && state.planDraft.id !== null) {
-        return { ...state, planView: "run", expandedRoom: null };
+        return closePlanEditor(state);
       }
       const parent = parentOf(state);
       return parent === null ? state : { ...state, workflow: parent, precisionOpen: false };
@@ -930,7 +939,7 @@ export class WorkspaceStore {
     const settled = exitedRooms.pendingAction && exitedRooms.command !== "pending" ? { ...exitedRooms, pendingAction: null } : exitedRooms;
     const left = settled.workflow !== "plan"
       && (settled.planView !== "run" || settled.expandedRoom !== null || settled.planOrigin !== "plans")
-      ? { ...settled, planView: "run" as const, planOrigin: "plans" as const, expandedRoom: null }
+      ? { ...settled, ...runView, planOrigin: "plans" as const }
       : settled;
     const noticed = left.notice && left.notice !== this.#state.notice
       ? { ...left, notice: readWorkspaceNotice(left.notice) ?? this.#state.notice }

@@ -1,12 +1,12 @@
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { icon, iconNoticeWarning, iconPlan } from "./icons";
-import { iconArea, iconDue, iconMoveDown, iconMoveUp } from "./workflow-icons";
+import { iconArea, iconMoveDown, iconMoveUp } from "./workflow-icons";
 import type { SavedArea, SavedPlan } from "./backend-contracts";
 import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { areaSelection, draftForPlan } from "./state";
 import { actionReason, selectPrimaryAction } from "./workflow-actions";
-import { dueLines, planRowLine2, type Translate } from "./plan-copy";
+import { planRowLine2, type Translate } from "./plan-copy";
 import { settingLabel } from "./plan-cadence";
 
 /**
@@ -98,9 +98,8 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
 const planShortcut = (host: ShortcutHost, pin: HomePin, plan: SavedPlan, position: number, total: number) => {
   const { t, state } = host;
   const action = planShortcutAction(state, plan);
-  const due = plan.enabled ? dueLines(t, state.locale, plan.nextRunPreview?.steps ?? []) : [];
   return shortcut(host, pin, plan.name,
-    html`<small><bdi dir="auto">${planRowLine2(t, state.locale, plan)}</bdi></small>${due.length ? html`<span class="card-lines">${due.map((line) => html`<span class="line">${icon(iconDue)}${line}</span>`)}</span>` : nothing}`,
+    html`<small><bdi dir="auto">${planRowLine2(t, state.locale, plan)}</bdi></small>`,
     "label" in action ? action : null, "run-plan", plan.enabled ? nothing : html`<span class="ms-chip">${t("v4_paused", "Paused")}</span>`, position, total);
 };
 
@@ -174,7 +173,7 @@ export class HomeShortcutList {
         ? { key: `run:plan:${pin.id}`, intent: { type: "select-plan", planId: pin.id, origin: "home" }, planRun: pin.id, action: "run-plan" }
         : { key: `run:area:${pin.id}`, intent: { type: "select-area", areaId: pin.id }, action: "run-area" }),
       open: (pin) => host.launch({ key: `open:${pin.kind}:${pin.id}`,
-        intent: pin.kind === "plan" ? { type: "select-plan", planId: pin.id, origin: "home" }
+        intent: pin.kind === "plan" ? { type: "select-plan", planId: pin.id, origin: "home", edit: true }
           : { type: "select-area", areaId: pin.id, workflow: "areaReview" },
       }),
     });

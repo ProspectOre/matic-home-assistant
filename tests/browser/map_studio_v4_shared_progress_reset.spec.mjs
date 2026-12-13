@@ -31,6 +31,7 @@ test("a shared schedule's unverified progress loads and resets both modes", asyn
   const panel = page.locator(fixture.panelTag);
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
+  await panel.locator("[data-plan-preview]").click();
   const reason = "Can't run this plan until you reset Kitchen's schedule progress, which Home Assistant can't confirm.";
   await expect(panel.getByRole("button", { name: "Run plan Daily clean" })).toBeDisabled();
   await expect(panel.getByRole("paragraph").filter({ hasText: reason })).toBeVisible();

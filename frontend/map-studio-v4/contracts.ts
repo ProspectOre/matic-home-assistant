@@ -544,6 +544,7 @@ export interface ViewState {
   readonly planDraft: PlanDraft;
   /** Inside the plan workflow: the saved plan's Run view or the draft's Edit view. */
   readonly planView: PlanView;
+  readonly directPlanEdit?: boolean;
   /** Where the open plan was opened from; Back and Escape from Run return there. */
   readonly planOrigin: PlanOrigin;
   /** The Edit row whose settings are open; one at a time. */
@@ -645,7 +646,7 @@ export type WorkspaceIntent =
   | { readonly type: "invalidate-history"; readonly historyIds: readonly string[] }
   | { readonly type: "archive-access-denied" }
   | { readonly type: "set-comparison-active"; readonly value: boolean }
-  | { readonly type: "select-plan"; readonly planId: string | null; readonly origin?: "home" }
+  | { readonly type: "select-plan"; readonly planId: string | null; readonly origin?: "home"; readonly edit?: boolean }
   | { readonly type: "select-area"; readonly areaId: string | null; readonly workflow?: "areaReview" }
   | { readonly type: "set-plan-view"; readonly view: PlanView; readonly roomId?: string | null }
   | { readonly type: "set-plan-enabled"; readonly enabled: boolean }

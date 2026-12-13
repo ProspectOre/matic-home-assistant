@@ -12,7 +12,12 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 from .client import CleaningSessionRecord, MaticError
 from .http import PRIVATE_NO_STORE_HEADERS, RUNS_API_URL, runtime_for_entry
 from .map_schema import RunEntry, RunHistory, RunRecord, RunTrail
-from .run_history import RUN_HISTORY_LIMIT, last_ended_session, repeat_target
+from .run_history import (
+    RUN_HISTORY_LIMIT,
+    last_ended_session,
+    recent_repeat_sessions,
+    repeat_target,
+)
 from .run_trails import LIVE_TRAIL_ID, RunTrails
 from .slam_view_data import map_session_key
 
@@ -78,6 +83,7 @@ class MaticRunHistoryView(HomeAssistantView):
             "map_session_key": map_key,
             "robot_history": robot_history,
             "repeat_target": repeat_target(last_ended_session(native)),
+            "repeat_targets": [target for _, target in recent_repeat_sessions(native)],
             "runs": runs,
         }
         return self.json(history, headers=PRIVATE_NO_STORE_HEADERS)

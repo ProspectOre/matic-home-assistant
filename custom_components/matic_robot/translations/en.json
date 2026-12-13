@@ -810,6 +810,7 @@
     "v4_run_running": "In progress",
     "v4_run_finished": "Finished",
     "v4_repeat_clean": "Repeat",
+    "v4_recent_cleans": "Recent cleans",
     "v4_repeat_changed": "The last clean changed. Nothing started. Check the rooms before trying again.",
     "v4_repeat_daily_limit": "A room has a daily clean limit. Choose rooms to start a clean that respects it.",
     "v4_last_clean": "Last clean",

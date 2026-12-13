@@ -44,6 +44,7 @@ async function mount(page, initialPlanCatalog = catalog) {
   const panel = page.locator(fixture.panelTag);
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily/ }).click();
+  await panel.locator("[data-plan-preview]").click();
   return panel;
 }
 
@@ -195,6 +196,7 @@ test("a switch on a plan deleted elsewhere goes back to Plans and sends nothing"
   const panel = page.locator(fixture.panelTag);
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily/ }).click();
+  await panel.locator("[data-plan-preview]").click();
   await page.evaluate(() => { window.__planGone.armed = true; });
   await panel.getByRole("switch", { name: "Plan enabled", exact: true }).click();
   await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();

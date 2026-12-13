@@ -1,3 +1,4 @@
+import { leavePlanEditor } from "./draft-navigation";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
@@ -167,7 +168,7 @@ export const planCancel = (
       aria-disabled=${busy ? "true" : nothing}
       aria-describedby=${busy ? reasonId : nothing}
       @click=${(event: Event) => {
-        if (!busy) leave(state.planDraft.id ? { type: "set-plan-view", view: "run" } : { type: "open-workflow", workflow: "plans" }, event.currentTarget);
+        if (!busy) leave(leavePlanEditor(state), event.currentTarget);
       }}
     >${t("v4_cancel", "Cancel")}</button>
     ${busy && reasonId === "cancel-reason" ? html`<p class="action-reason" id=${reasonId}>${t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.")}</p>` : nothing}

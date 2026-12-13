@@ -124,6 +124,7 @@ test("Repeat needs an explicit robot session even when Last clean has a thumbnai
   const lastClean = gallery.getByRole("button", { name: /Last clean/ });
   await expect(lastClean).toBeVisible();
   await repeat.click();
+  await gallery.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.__actions)).toContain("repeat-clean");
   await lastClean.click();
   await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().selection.runId)).toBe("robot-run");
@@ -547,7 +548,7 @@ for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400%
       return {
         overflow: group.scrollWidth - group.clientWidth,
         page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        buttons: [...group.querySelectorAll("button")].map((button) => {
+        buttons: [...group.querySelectorAll(":scope > button")].map((button) => {
           const own = button.getBoundingClientRect();
           return { clipped: button.scrollWidth - button.clientWidth, start: own.left - box.left, end: box.right - own.right };
         }),

@@ -161,7 +161,7 @@ const cleanEverything = (gallery) => gallery.getByRole("group", { name: "Ways to
 const chooseRooms = (gallery) => gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Choose rooms", exact: true });
 const shortcutsGroup = (gallery) => gallery.getByRole("group", { name: "Shortcuts" });
 // Every control on home that starts a clean: the Clean bar, then shortcuts.
-const homeCards = (gallery) => panelOf(gallery).locator('.clean-bar button, .quick-actions button[data-launcher^="run:"]');
+const homeCards = (gallery) => panelOf(gallery).locator('.clean-bar > button, .quick-actions button[data-launcher^="run:"]');
 const home = (gallery) => gallery.getByRole("heading", { name: "Home", level: 2 });
 const LOCATING = "Waiting for the robot to confirm which floor it is on.";
 const BUSY = "You can start a new clean when it's done.";
@@ -497,14 +497,13 @@ test.describe("the plan card", () => {
     await expect(planCard(gallery).locator(".line")).toHaveCount(0);
   });
 
-  // Every due line shows in full (no clamp).
-  test("shows due work below, every line in full, all of it in the name", async ({ page }) => {
+  test("the shortcut keeps due work in the next run preview", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-due" });
-    const lines = planCard(gallery).locator(".line");
-    await expect(lines).toHaveText(["Mop due in Kitchen and Living room", "Heavy duty vacuum due in Living room"]);
-    await expect(lines.first().locator("svg")).toHaveCount(1);
-    expect(await planCard(gallery).locator(".card-lines").evaluate((element) => getComputedStyle(element).webkitLineClamp)).toBe("none");
-    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
+    await expect(planCard(gallery).locator(".line")).toHaveCount(0);
+    await planCard(gallery).locator(".shortcut-open").click();
+    await gallery.locator("[data-plan-preview]").click();
+    await expect(gallery.getByText("Mop due in Kitchen and Living room", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Heavy duty vacuum due in Living room", { exact: true })).toBeVisible();
   });
 
   // A shortcut that can't run gives Run plan's own reason.
@@ -526,16 +525,16 @@ test.describe("the plan card", () => {
     await expect(planRun(gallery)).toHaveAccessibleDescription("Can't run this plan until you turn it on.");
   });
 
-  test("a shortcut held on Run comes back to the shortcut by Back and by Escape", async ({ page }) => {
+  test("a plan shortcut opens settings and returns by Cancel or Escape", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await planCard(gallery).locator(".shortcut-open").click();
-    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "home" });
-    await gallery.getByRole("button", { name: "Back to Home" }).click();
+    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "home" });
+    await gallery.getByRole("button", { name: "Cancel" }).click();
     expect((await snapshot(page)).workflow).toBe("none");
     await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
 
     await page.keyboard.press("Enter");
-    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "home" });
+    expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "home" });
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("none");
     await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
@@ -609,7 +608,7 @@ test.describe("the plan card", () => {
       // A plan opened from the picker still returns to the picker, and the picker to home.
       await gallery.getByRole("button", { name: /^Daily clean/ }).click();
       expect((await snapshot(page)).planOrigin).toBe("plans");
-      await gallery.getByRole("button", { name: "Back to Plans" }).click();
+      await gallery.getByRole("button", { name: "Cancel" }).click();
       await expect(gallery.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
       await spaceTab(gallery, "Home").click();
       expect((await snapshot(page)).workflow).toBe("none");
@@ -640,7 +639,7 @@ test.describe("the plan card", () => {
     await expect(gallery.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     expect((await snapshot(page)).planOrigin).toBe("plans");
-    await gallery.getByRole("button", { name: "Back to Plans" }).click();
+    await gallery.getByRole("button", { name: "Cancel" }).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
   });
@@ -665,6 +664,7 @@ test.describe("the plan card", () => {
   test("Escape from a Run whose plan is gone returns home with focus on the card or heading", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await planCard(gallery).getByRole("button", { name: "Daily clean", exact: true }).click();
+    await gallery.locator("[data-plan-preview]").click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Daily clean" })).toBeVisible();
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();

@@ -17,7 +17,6 @@ async function home(page, scenario = "home-daily-summary") {
 
 for (const [scenario, name, action] of [
   ["home-daily-summary", "Clean everything", "clean-everything"],
-  ["home-daily-summary", "Repeat", "repeat-clean"],
   ["cleaning", "Stop cleaning", "stop"],
 ]) {
   test(`${name} takes one tap from Home at 390 px`, async ({ page }) => {
@@ -71,4 +70,12 @@ test("the walkthrough opens the same Kitchen card as a map tap", async ({ page }
   const panel = await home(page, "home-room-card");
   const card = panel.locator(".inspect");
   await expect(card.getByRole("heading", { name: "Kitchen" })).toBeVisible();
+});
+
+test("Repeat waits for a recent clean selection at 390 px", async ({ page }) => {
+  const panel = await home(page, "home-daily-summary");
+  await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  expect(await page.evaluate(() => window.homeActions)).toEqual([]);
+  await panel.locator("[data-repeat-option]").first().click();
+  await expect.poll(() => page.evaluate(() => window.homeActions)).toEqual(["repeat-clean"]);
 });

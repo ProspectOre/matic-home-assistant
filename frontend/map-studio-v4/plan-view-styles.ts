@@ -14,6 +14,10 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .line .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
 .ms-group:has(> .plan-list-item) { border: 1px solid var(--ms-line); }
+.plan-list-item { position: relative; isolation: isolate; }
+.plan-list-row > .plan-open { position: static; }
+.plan-open::after { content: ""; position: absolute; inset: 0; }
+.plan-list-row > .plan-run, .plan-run-reason :is(button, a) { position: relative; z-index: 1; }
 .plan-list-row { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; padding: var(--ms-space-1) var(--ms-space-2) var(--ms-space-1) var(--ms-space-4); }
 .plan-open .ms-row__body { gap: var(--ms-space-1); }
 .plan-open .ms-row__detail { color: var(--ms-text-quiet); }

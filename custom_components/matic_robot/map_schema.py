@@ -208,6 +208,7 @@ class RunHistory(TypedDict):
     map_session_key: str | None
     robot_history: bool
     repeat_target: RepeatTarget | None
+    repeat_targets: list[RepeatTarget]
     runs: list[RunRecord]
 
 

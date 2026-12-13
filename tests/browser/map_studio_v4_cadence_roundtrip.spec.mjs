@@ -100,23 +100,20 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
   if ((page.viewportSize()?.width ?? Infinity) <= 600) {
     const sheet = panel.locator(".mobile-sheet");
     await expect(sheet).toBeVisible();
-    // A saved plan opens in Run, at half height.
-    await expect(sheet).toHaveAttribute("data-detent", "half");
+    await expect(sheet).toHaveAttribute("data-detent", "full");
     await expect(sheet.locator(".sheet-body")).toBeVisible();
   }
 
   const rooms = panel.getByRole("list", { name: "Rooms", exact: true });
   const schedule = rooms.getByRole("group", { name: "Room schedule for Kitchen" });
-  // A saved plan opens in Run, and Save returns there; its
-  // schedules change in Edit, inside the room's settings.
-  const openSchedule = async () => {
-    await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+  const openSchedule = async (fromPreview = true) => {
+    if (fromPreview) await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     await openPlanRooms(panel);
     const settings = rooms.getByRole("button", { name: "Settings for Kitchen", exact: true });
     if ((await settings.getAttribute("aria-expanded")) !== "true") await settings.click();
     await expect(schedule).toBeVisible();
   };
-  await openSchedule();
+  await openSchedule(false);
   await expectNoSeriousAccessibilityViolations(page, "plan cadence editor");
   // "Count completed cleans" lives under Advanced.
   const scopeRadio = (label) => schedule.getByRole("radio", { name: label, exact: true, includeHidden: true });
@@ -186,7 +183,6 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
   await panel.getByRole("button", { name: "Back to Plans" }).click();
   await expect(panel.getByRole("button", { name: /^Daily clean/ })).toBeVisible();
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
-  await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   await openPlanRooms(panel);
   await rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
   const reopenedSchedule = rooms.getByRole("group", { name: "Room schedule for Kitchen" });
@@ -273,6 +269,7 @@ test("mop-only legacy vacuum rules stay visible and can leave shared participati
   const panel = page.locator(fixture.panelTag);
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
+  await panel.locator("[data-plan-preview]").click();
   await expect(panel.getByRole("button", { name: "Run plan Daily clean", exact: true })).toBeDisabled();
   // The schedule changes in Edit, which opens at full height.
   await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
@@ -323,7 +320,6 @@ const sharedScheduleCatalog = (paused = false) => {
 const openSharedDeleteDialog = async (page, panel) => {
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
-  await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   await openPlanRooms(panel);
   const rooms = panel.getByRole("list", { name: "Rooms", exact: true });
   const settings = rooms.getByRole("button", { name: "Settings for Kitchen", exact: true });
@@ -470,7 +466,6 @@ test("a private-only room has no shared schedule delete action @safety", async (
   const panel = page.locator(fixture.panelTag);
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
-  await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   await openPlanRooms(panel);
   await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
   const schedule = panel.getByRole("group", { name: "Room schedule for Kitchen" });

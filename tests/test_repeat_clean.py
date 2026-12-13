@@ -99,3 +99,29 @@ async def test_repeat_sends_only_the_session_named_by_home() -> None:
         "redo_last_clean", {"expected_session_id": expected}
     )
     client.async_redo_clean.assert_awaited_once_with(_SESSION_KEY)
+
+
+async def test_recent_repeat_rechecks_the_selected_session_and_five_run_window():
+    entry = _entry(idle=True)
+    client = entry.runtime_data.session.client
+    entity = vacuum.MaticVacuum(entry)
+    records = tuple(
+        _session_record(
+            _SESSION_KEY[:-1] + bytes([day]),
+            f"2026-10-0{day}T10:00:00Z",
+            f"2026-10-0{day}T11:00:00Z",
+        )
+        for day in range(1, 7)
+    )
+    client.async_get_cleaning_session_records.return_value = records
+    chosen = repeat_target(records[1])
+    expired = repeat_target(records[0])
+    assert chosen and expired
+    for params in (None, {}, {"expected_session_id": expired["id"]}):
+        with pytest.raises(ServiceValidationError):
+            await entity.async_send_command("redo_recent_clean", params)
+    client.async_redo_clean.assert_not_awaited()
+    await entity.async_send_command(
+        "redo_recent_clean", {"expected_session_id": chosen["id"]}
+    )
+    client.async_redo_clean.assert_awaited_once_with(records[1].key)
