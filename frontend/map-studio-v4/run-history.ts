@@ -335,7 +335,7 @@ class MaticRunHistoryV4 extends LitElement {
 
   // One next step, only where the record supports it.
   #nextStep(run: RunRecord): string | null {
-    if (run.ending === "low_battery" && [...run.rooms, ...run.areas].some(item => !["completed","unknown","unconfirmed"].includes(item.result))) return this.#t("v4_run_next_battery", "After Matic charges, clean the remaining areas.");
+    if (run.ending === "low_battery") return null;
     if (run.ending === "robot_problem") return this.#t("v4_run_next_problem", "Check the robot, then clean the rest.");
     const unfinished = [...run.rooms, ...run.areas].some((item) => item.result !== "completed");
     return run.source === "home_assistant" && run.outcome === "not_finished" && unfinished

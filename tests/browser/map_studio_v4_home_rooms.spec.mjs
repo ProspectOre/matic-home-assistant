@@ -1382,7 +1382,8 @@ test.describe("cleaning history", () => {
     await expect(timeline.locator(".entry")).toHaveCount(2);
     const currentRun = timeline.locator('[data-run="run-3"]');
     await currentRun.click();
-    await expect(timeline).toContainText("After Matic charges, clean the remaining areas.");
+    await expect(currentRun).toHaveAttribute("aria-expanded", "true");
+    await expect(timeline.locator(".guidance")).toHaveCount(0);
     await expect(timeline.locator("dt")).toHaveText(["Kitchen", "Living room", "Office"]);
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
