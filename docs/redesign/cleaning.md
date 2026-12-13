@@ -135,8 +135,11 @@ one-line summary:
    its summary can include the enabled Smart Stop room and area counts.
 4. **On Home**: show this plan as a Home shortcut.
 
-Room schedules keep "Across all plans" as the default; Joining, leaving and
-Reset stay in the schedule sheet, while the plan form shows only the summary.
+Open a room’s settings to schedule mopping or change vacuum coverage every
+few completed cleans. Each row shows when the work is due. **Turn off** clears
+only that row, including its next-clean override. Save the plan to apply changes.
+Schedules count cleans across plans by default. Choose **Advanced** to count
+only this plan, or use the room menu to reset progress.
 
 Drawing an area from Plans or a room card moves through Draw and Review. Review
 shows the circles the robot can clean, approximate size and the map rooms they touch.

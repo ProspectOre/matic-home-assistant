@@ -63,12 +63,17 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
    by space and a heading. */
 .schedule { display: grid; gap: var(--ms-space-3); min-inline-size: 0; margin-block-start: var(--ms-space-2); }
 .schedule-head { display: flex; align-items: center; gap: var(--ms-space-2); }
-.schedule-head h3 { flex: 1; margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-/* Each row is a label line, a control line and a status line. */
+.schedule-head > div:first-child { flex: 1; }
+.schedule-head h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.sched-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); width: 100%; }
+.sched-summary > div { display: grid; min-width: 0; }
+.sched-clear { flex: none; color: var(--ms-text); text-decoration: underline; text-underline-offset: 3px; font: var(--ms-t-meta); padding-inline: var(--ms-space-2); }
 .sched-body { display: grid; gap: var(--ms-space-1); justify-items: start; min-inline-size: 0; }
 /* Row 2's level select (9 rem) leads and the stepper (170 px) follows on the
    same line when the content is at least 326 px wide, else it wraps below. */
 .sched-controls { display: flex; flex-wrap: wrap; gap: var(--ms-space-3); align-items: center; }
+.sched-controls { inline-size: 100%; }
+.sched-controls .ms-stepper:not(.ms-stepper--readonly) { flex: 1 0 170px; grid-template-columns: var(--ms-control) 1fr var(--ms-control); }
 .sched-level { flex: none; inline-size: 9rem; block-size: var(--ms-control); font: var(--ms-t-body); }
 /* Reasons keep the text colour; the glyph carries the tone. */
 .sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }

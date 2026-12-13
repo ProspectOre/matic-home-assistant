@@ -557,7 +557,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   const ids = (...list: (string | null)[]): string | null => list.filter(Boolean).join(" ") || null;
   const line = (id: string, row: ScheduleRow) => row.reason
     ? reasonLine(id, row.reason)
-    : row.status ? html`<small class="ms-meta" id=${id}>${row.status}</small>` : nothing;
+    : row.status ? html`<small class=${row.every === null || row.every === 1 ? "ms-sr-only" : "ms-meta"} id=${id}>${row.status}</small>` : nothing;
   // Reset: a clean draft, an idle robot and a live map,
   // else held with its reason. No launcher mark: focus returns to the room.
   const block = resetBlock(t, state);
@@ -634,7 +634,23 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     const id = `sched-${kind}`;
     const lineId = data.reason || data.status ? `${id}-status` : null;
     return html`<div class="ms-row"><div class="ms-row__body sched-body">
-      <label class="ms-row__title" id=${`${id}-label`} for=${id}>${data.label}</label>
+      <div class="sched-summary">
+        <div>
+          <label class="ms-row__title" id=${`${id}-label`} for=${id}>${data.label}</label>
+          ${line(`${id}-status`, data)}
+        </div>
+        ${data.every !== null && !model.joinPending && !data.blocked ? html`<button
+          type="button" class="ms-btn sched-clear" id=${id + "-clear"}
+          aria-labelledby=${id + "-clear " + id + "-label"}
+          aria-disabled=${gate.disabled} aria-describedby=${gate.described}
+          @click=${(event: Event) => {
+            if (held) return;
+            const field = (event.currentTarget as HTMLElement).closest(".sched-body")?.querySelector("input");
+            patch(withInterval(input, kind, null));
+            field?.focus({ preventScroll: true });
+          }}
+        >${t("v4_cadence_clear_room_coverage", "Turn off")}</button>` : nothing}
+      </div>
       <div class="sched-controls">
         ${level}
         ${stepper({
@@ -650,10 +666,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           commit: (every) => patch(withInterval(input, kind, every)),
         })}
       </div>
-      ${line(`${id}-status`, data)}
-      ${kind === "mop" ? html`<small class="ms-meta" id="sched-mop-guide">${policy.mopEveryN === 1
-        ? t("v4_cadence_mop_legacy_hint", "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum and mop above.")
-        : t("v4_cadence_mop_smart_hint", "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum and mop above.")}</small>` : nothing}
+      ${kind === "mop" && policy.mopEveryN === 1 ? html`<small class="ms-meta" id="sched-mop-guide">${t("v4_cadence_mop_legacy_hint", "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum and mop above.")}</small>` : nothing}
       ${data.unverified && draft.id ? html`${resetButton(kind, "ms-btn ms-btn--secondary", `${id}-reset-reason`)}
         ${block ? reasonLine(`${id}-reset-reason`, block, "p") : nothing}` : nothing}
     </div></div>`;
@@ -680,8 +693,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     }}
   >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${coverageLabel(t, option)}</option>`)}</select>`;
   return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Room schedule for {room}", { room: name })}>
-    <div class="schedule-head"><h3>${t("v4_room_schedule", "Room schedule")}</h3>${overflow}</div>
-    <p class="schedule-note">${t("v4_cadence_smart_intro", "Add mopping or vary vacuum coverage automatically, based on completed cleans.")}</p>
+    <div class="schedule-head"><div><h3>${t("v4_room_schedule", "Room schedule")}</h3>
+    <p class="schedule-note">${t("v4_cadence_smart_intro", "Only completed cleans count.")}</p></div>${overflow}</div>
     ${model.roomReason ? reasonLine(null, withRoom(model.roomReason, name), "p") : nothing}
     ${model.resettable.both && draft.id ? html`${resetButton("both", "ms-btn ms-btn--secondary", "sched-reset-reason")}
       ${block ? reasonLine("sched-reset-reason", block, "p") : nothing}` : nothing}
@@ -703,7 +716,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     ${next ? html`<label class="ms-switch-row">
       <span class="ms-row__body">
         <span id="sched-next-label">${next.label}</span>
-        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Do it once on the next clean, then resume the usual pattern.")}</small>
+        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Your usual schedule resumes afterward.")}</small>
       </span>
       <button
         class="ms-switch"

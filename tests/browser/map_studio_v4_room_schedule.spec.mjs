@@ -650,7 +650,7 @@ test.describe("Schedule block", () => {
     // Codex P2 (#253): the switch can't bring forward work its row holds.
     const next = schedule.getByRole("switch", { name: "Heavy duty vacuum on the next clean" });
     await expect(next).toHaveAttribute("aria-disabled", "true");
-    await expect(next).toHaveAccessibleDescription("Do it once on the next clean, then resume the usual pattern. The vacuum rotation needs a cleaning mode that includes vacuuming, so change the mode or turn the rotation off.");
+    await expect(next).toHaveAccessibleDescription("Your usual schedule resumes afterward. The vacuum rotation needs a cleaning mode that includes vacuuming, so change the mode or turn the rotation off.");
     await next.click({ force: true });
     await expect(next).toHaveAttribute("aria-checked", "false");
     expect((await snapshot(page)).planDraft.dirty).toBe(false);
@@ -826,7 +826,7 @@ test.describe("next clean, Advanced and joining", () => {
     const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
     await expect(schedule.getByText("Changes affect all plans that share this schedule for Kitchen.", { exact: true })).toBeVisible();
     const next = schedule.getByRole("switch", { name: "Mop on the next clean" });
-    await expect(next).toHaveAccessibleDescription("Do it once on the next clean, then resume the usual pattern.");
+    await expect(next).toHaveAccessibleDescription("Your usual schedule resumes afterward.");
     await expect(next).toHaveAttribute("aria-checked", "false");
     await next.click();
     expect((await snapshot(page)).planDraft.rooms[0].cadence).toMatchObject({ doMopNext: true, doCoverageNext: false });
@@ -1191,4 +1191,17 @@ test.describe("Reset through Home Assistant", () => {
       await expect(panel.getByRole("button", { name: "Done", exact: true })).toBeVisible();
     });
   }
+});
+
+test("turn off one room interval in one tap without changing the other @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow: true });
+  const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
+  const mop = schedule.getByRole("spinbutton", { name: /^Mop/ });
+  await schedule.evaluate(el => el.scrollIntoView({ block: "start" }));
+  await schedule.screenshot({ scale: "css", path: info.outputPath("room-schedule.png") });
+  await mop.fill("100");
+  await mop.press("Tab");
+  await schedule.getByRole("button", { name: "Turn off Mop every 100 cleans" }).click();
+  await expect(schedule.getByRole("spinbutton", { name: "Occasional mopping" })).toBeFocused();
+  expect((await snapshot(page)).planDraft.rooms[0].cadence).toMatchObject({ mopEveryN: null, coverageEveryN: 2 });
 });
