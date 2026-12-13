@@ -247,7 +247,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
         : t("v4_review_area_detail", "Check its coverage and cleaning settings. Name it only if you want to save it.") };
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
-    case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Each saved map shows one floor at a point in time. You can't edit it or see the robot's live position.") };
+    case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Saved maps are read-only. The robot’s live position is hidden.") };
     case "robot": return { title: robotName(state) ?? t("v4_robot_settings", "Robot settings"), description: "" };
     case "runs": return { title: t("v4_space_activity", "Activity"), description: "" };
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };

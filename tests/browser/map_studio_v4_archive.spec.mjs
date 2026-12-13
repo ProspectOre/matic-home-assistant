@@ -68,7 +68,7 @@ test("@safety a changed catalog cancels confirmation and clears old targets", as
   await page.getByRole("button", { name: "Select all automatic maps", exact: true }).click();
   await page.getByRole("button", { name: "Move selected to Recently deleted", exact: true }).click();
   await page.evaluate(async () => { window.archive.catalog = { ...window.archive.catalog, generation: 8 }; await window.archive.updateComplete; });
-  await expect(page.getByRole("region", { name: "Move these saved maps to Recently deleted?" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Move this map to Recently deleted?" })).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "Map 1", exact: true })).not.toBeChecked();
   await expect(page.getByRole("status")).toContainText("Saved maps changed");
   expect(await page.evaluate(() => window.actions)).toEqual([]);
@@ -102,7 +102,7 @@ test("@safety empty trash confirms only deleted IDs and does not touch kept hist
   expect(await page.evaluate(() => window.actions[0])).toMatchObject({ action: "permanent_delete", recordIds: [id(3)], expectedGeneration: 7 });
 });
 
-test("keep, naming, pause, import and compare are explicit typed intents", async ({ page }) => {
+test("storage actions work without offering comparison", async ({ page }) => {
   const first = page.locator("article.record").first();
   await first.getByRole("button", { name: "Keep", exact: true }).click();
   await first.getByRole("textbox", { name: "Name", exact: true }).fill("Before the move");
@@ -111,13 +111,13 @@ test("keep, naming, pause, import and compare are explicit typed intents", async
   await first.getByRole("button", { name: "Export", exact: true }).click();
   await page.getByRole("checkbox", { name: "Map 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Map 2", exact: true }).check();
-  await page.getByRole("button", { name: "Compare selected", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Compare selected" })).toHaveCount(0);
   await page.locator("input[type=file]").setInputFiles({ name: "maps.json", mimeType: "application/json", buffer: Buffer.from("{}") });
   expect(await page.evaluate(() => window.actions.map(({ action, recordIds, name }) => ({ action, recordIds, ...(name === undefined ? {} : { name }) })))).toEqual([
     { action: "keep", recordIds: [id(1)] }, { action: "rename", recordIds: [id(1)], name: "Before the move" }, { action: "pause_capture", recordIds: [] },
   ]);
   expect(await page.evaluate(() => window.exports)).toEqual([[id(1)]]);
-  expect(await page.evaluate(() => window.comparisons)).toEqual([[id(1), id(2)]]);
+  expect(await page.evaluate(() => window.comparisons)).toEqual([]);
   expect(await page.evaluate(() => window.imports)).toEqual([{ name: "maps.json", size: 2 }]);
 });
 
@@ -179,4 +179,20 @@ test("@mobile archive controls keep contrast across themes, access and mixed ret
     await confirmation.getByRole("checkbox", { name: /Include 1/ }).check();
     await expectColorContrast(page);
   }
+});
+
+test("Map history offers recovery without a selected map and keeps deletion reversible @mobile", async ({ page }) => {
+  await page.evaluate(() => { window.archive.historyMode = true; });
+  await page.locator("summary").click();
+  await expect(page.getByText(/Your live map stays the same/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete permanently" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  expect(await page.evaluate(() => window.actions.map(({ action, recordIds }) => [action, recordIds]))).toEqual([["restore", [id(3)]]]);
+  await page.evaluate((value) => { window.archive.detailId = value; }, id(1));
+  const remove = page.getByRole("button", { name: "Delete", exact: true });
+  await remove.click();
+  await expect(page.getByText(/restore deleted maps.*24 hours/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(remove).toBeFocused();
+  expect(await page.evaluate(() => window.actions.length)).toBe(1);
 });

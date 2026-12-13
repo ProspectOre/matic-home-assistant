@@ -617,6 +617,8 @@ class MaticRunHistoryV4 extends LitElement {
         ${this.state.host.administrator && this.state.host.connected &&
           (this._kind === "photos" || (photos && this._galleryStatus === "error")) ? html`
           <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button>` : nothing}
+        ${this._kind === "maps" && this.state.host.administrator && this.state.host.connected ? html`
+          <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
         ${rooms.length || days.size ? html`<div class="scope-filters">
           ${rooms.length ? html`<label class="room-filter ms-meta">
             <select aria-label=${this.#t("v4_activity_filter_room", "Room")} class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>

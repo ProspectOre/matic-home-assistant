@@ -29,7 +29,7 @@ const ambiguousMutationFailure = (error: unknown): boolean => {
 class MaticArchiveWorkspaceV4 extends LitElement {
   static override properties = {
     state: { attribute: false }, backend: { attribute: false }, localize: { attribute: false },
-    dates: { attribute: false }, emit: { attribute: false }, detailId: { attribute: false },
+    dates: { attribute: false }, emit: { attribute: false }, detailId: { attribute: false }, historyMode: { attribute: false },
     _catalog: { state: true }, _busy: { state: true }, _message: { state: true },
     _error: { state: true }, _pair: { state: true },
   };
@@ -38,6 +38,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   localize?: Localize;
   dates?: DateFormat;
   emit: (intent: WorkspaceIntent) => void = () => {};
+  historyMode = false;
   detailId = "";
   _catalog: ArchiveCatalog | null = null;
   _busy = false;
@@ -288,7 +289,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
       ${!this._pair ? html`<${archiveTag} .catalog=${this._catalog} .entryId=${this.state.selection.entryId ?? ""}
         .busy=${this._busy} .authorized=${authorized} .message=${this._message} .error=${this._error}
         .localize=${this.localize} .dates=${this.dates} .detailId=${this.detailId}
-        .showView=${this.state.workflow === "history"}
+        .historyMode=${this.historyMode} .showView=${this.state.workflow === "history"}
         .onAction=${this.#mutate} .onImport=${this.#import}
         .onExport=${this.#export} .onView=${(id: string) => this.state.workflow === "history"
           ? this.#refreshHistoryView(id) : this.emit({ type: "set-history", historyId: id })}

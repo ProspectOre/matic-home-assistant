@@ -113,7 +113,7 @@ per robot and 1,200 points per path. Gaps in the robot's location stay visible.
 
 ## Saved maps
 
-**Saved maps**, in Activity, opens **Map history**: saved maps by date, each
+**Activity → Maps → Map history** lists saved maps by date, each
 showing one floor, read only and never where the robot is now. With three or
 more, a slider runs from **Oldest** to **Live**. **Mapped floors** appears when
 another floor is mapped. Going back to **Activity** returns to the live floor.
@@ -130,9 +130,9 @@ another floor is mapped. Going back to **Activity** returns to the live floor.
 - **Export** downloads an archive of the maps you select. It contains your
   home's layout and imagery, so store it as carefully as a backup. **Import an
   archive** accepts a file of up to 68 MiB; imported maps are for viewing only.
-- **Compare with now** saves the current floor first. An identical map keeps its original date.
-  Compare two saved dates to see which rooms changed. **Unknown** means the maps could not be
-  lined up, a room has an incomplete outline, or the robot did not see it on both dates.
+- In **Activity → Map history**, choose a date to view a saved map. **Keep**
+  protects it from automatic replacement. **Recently deleted → Restore**
+  returns a deleted map to history, even if you deleted the last saved map.
 
 None of this changes the robot's own map, your plans, custom areas, cleaning
 history or photos. Deleting a floor or resetting the robot's map stays in the

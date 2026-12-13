@@ -15,15 +15,15 @@ below. The [redesign](README.md#reading-the-evidence) defines the evidence tags.
 | 3 | **Home**: Clean bar (Clean everything, Choose rooms, Repeat), shortcut tiles, next Matic app schedule, last clean row, room card actions, the "Choosing rooms" chip and composer. | 2 | panel |
 | 4 | **Map controls**: View menu, Layers sheet with inline legends, on-map Follow, compass, one legend area, consistent keys. | 2 | panel |
 | 5 | **Plans**: list with Run, plan next-run view, grouped edit form with Rules summaries, custom areas list, draw flow with Review. | 2, 9 (robot cleaning defaults) | panel |
-| 6 | **Activity**: day-grouped timeline and filters, run detail with trail scrubber, Clean again and photos from the clean, saved-map detail with Compare with now, photo grid with captions; robot settings with Maps and storage and Map details. | 2 | panel |
+| 6 | **Activity**: day-grouped timeline and filters, run detail with trail scrubber, Clean again and photos from the clean, saved maps with Keep, Delete and Restore, photo grid with captions; robot settings with Maps and storage and Map details. | 2 | panel |
 | 7 | **Live queue**: the robot's own queue in the panel, room menus, Add a room. Plan runs first from the executor's remaining rooms. A current custom area is read-only and named in the queue; Smart Stop labels and status follow the stored run policy and robot readback. | 3 | backend |
 | 8 | **One model for a clean**: plan options for one-time cleans; Clean once for an unsaved area outline. | 3, 5 | backend |
 | 9 | **Home Assistant screens**: `configuration_url`, Repair deep links, vocabulary, trigger names, setup and options tidy; new-install entity defaults. | 2 (deep links) | backend |
-| 10 | **Map changes**: on-demand map save before Compare with now; room-level change summary in Activity. | 6 | backend |
+| 10 | **Map diagnostics** can capture a map and check room changes outside the everyday Activity flow. | 6 | backend |
 
 After the shell, Home, map controls, Activity and Home Assistant screens can
 proceed together. Plans uses the robot defaults from slice 9. The live queue
-builds on Home, one-time cleans use Home and Plans, and map comparison uses
+builds on Home, one-time cleans use Home and Plans, and map recovery uses
 Activity.
 
 ## Core jobs on a 390 px phone
@@ -39,7 +39,7 @@ Activity.
 | Skip a room while cleaning | 3 | 2 (row menu → Skip) |
 | Find a photo of the kitchen | 3 + scrolling | 2 (tap Kitchen → Photos) |
 | Change a plan's rooms | 5+ | 3 (Plans → plan → Edit, tap rooms, Save) |
-| Compare the home with a month ago | 6+, administrators only | 3 (Activity → saved map → Compare with…) |
+| Recover a deleted map | Administrators only | 5 (Activity → Maps → Map history → Recently deleted → Restore) |
 
 Treat the counts as design targets. Record taps, scrolling and the visible
 result in each journey. For plan edits, count selecting the rooms and saving

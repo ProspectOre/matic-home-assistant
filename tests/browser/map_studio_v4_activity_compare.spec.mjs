@@ -1,10 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { loadGallery, settleWorkspace } from "./map_studio_v4_gallery.mjs";
 
-test("Activity Compare with now uses the capture catalog and opens the comparison", async ({ page }) => {
+test("Diagnostic Compare with now uses the capture catalog and opens the comparison", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "history-detail" });
   await settleWorkspace(gallery);
   await expect(gallery.getByRole("region", { name: "Saved map details" })).toBeVisible();
+  const details = gallery.getByRole("region", { name: "Saved map details" });
+  await expect(details).toBeVisible();
+  await expect(details.getByText(/Compare/)).toHaveCount(0);
+  await details.evaluate((node) => { node.getRootNode().host.diagnostics = true; });
   const compare = gallery.getByRole("button", { name: "Compare with now", exact: true });
   await expect(compare).toBeEnabled();
 
@@ -21,6 +25,10 @@ test("Activity Compare with now uses the capture catalog and opens the compariso
 test("both saved maps render above the tabs and close back to details @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "history-detail", narrow: true });
   await settleWorkspace(gallery);
+  const details = gallery.getByRole("region", { name: "Saved map details" });
+  await expect(details).toBeVisible();
+  await expect(details.getByText(/Compare/)).toHaveCount(0);
+  await details.evaluate((node) => { node.getRootNode().host.diagnostics = true; });
   const compare = gallery.getByRole("button", { name: "Compare with now", exact: true });
   await compare.click();
   const scenes = gallery.locator(".workspace.comparison .map-preview .scene-canvas");
@@ -30,6 +38,16 @@ test("both saved maps render above the tabs and close back to details @mobile", 
     await expect.poll(() => scene.evaluate((canvas) => canvas.clientHeight)).toBeGreaterThan(140);
   }
   await gallery.getByRole("button", { name: "Close comparison" }).click();
-  await expect(compare).toBeVisible();
+  await expect(details.getByRole("button", { name: "Keep", exact: true })).toBeVisible();
+  await expect(compare).toHaveCount(0);
   await expect(gallery.locator(".workspace.comparison")).toHaveCount(0);
+});
+
+test("Map history stays reachable when Activity has no saved maps @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "activity-empty", narrow: true });
+  await settleWorkspace(gallery);
+  await gallery.getByRole("button", { name: "Maps", exact: true }).click();
+  await gallery.getByRole("button", { name: "Map history", exact: true }).click();
+  await expect(gallery.getByRole("heading", { name: "Map history", exact: true })).toBeVisible();
+  await expect(gallery.getByText("Maps and storage", { exact: true })).toHaveCount(0);
 });

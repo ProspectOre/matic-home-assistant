@@ -39,7 +39,7 @@ test("@safety revoked archive authorization clears catalog and main-scene resour
 test("@safety a destructive acknowledgement invalidates the selected main history even when readback fails", async ({ page }) => {
   await page.evaluate(() => { window.archiveRun.control.failReadback = true; });
   await page.locator("article.record").first().getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
-  await page.getByRole("region", { name: "Move these saved maps to Recently deleted?" }).getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
+  await page.getByRole("region", { name: "Move this map to Recently deleted?" }).getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.archiveRun.control.acknowledged)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
   await expect.poll(() => page.evaluate(() => window.archiveRun.mainCanvas.rendererDiagnostics()?.sourcePoints)).toBe(0);
@@ -52,7 +52,7 @@ test("@safety a destructive acknowledgement invalidates the selected main histor
 test("@safety an ambiguous destructive response invalidates selected history and reconciles the catalog", async ({ page }) => {
   await page.evaluate(() => { window.archiveRun.control.ambiguousDelete = true; });
   await page.locator("article.record").first().getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
-  await page.getByRole("region", { name: "Move these saved maps to Recently deleted?" }).getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
+  await page.getByRole("region", { name: "Move this map to Recently deleted?" }).getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.archiveRun.control.deleteApplied)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.archiveRun.element._catalog?.records.map((row) => row.id))).toEqual([id(2)]);
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
@@ -127,7 +127,7 @@ test("history invalidation immediately reads back simultaneous saved-map metadat
   });
   await expect.poll(() => page.evaluate(() => window.archiveRun.element._catalog?.generation)).toBe(8);
   await expect(page.getByRole("checkbox", { name: "Renamed map", exact: true })).toBeVisible();
-  await expect(page.locator("article.record").getByRole("button", { name: "Unkeep", exact: true })).toBeVisible();
+  await expect(page.locator("article.record").getByRole("button", { name: "Allow replacement", exact: true })).toBeVisible();
   await expect(page.getByText("Automatic history will resume when space is available.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.archiveRun.element._catalog.records.map((row) => [row.name, row.retention])))
     .toEqual([["Renamed map", "kept"]]);
@@ -310,6 +310,7 @@ test("@safety opening comparison releases the main scene and closing re-admits t
   await expect.poll(() => page.evaluate(() => window.archiveRun.mainCanvas.rendererDiagnostics()?.sourcePoints || 0)).toBeGreaterThan(0);
   await page.getByRole("checkbox", { name: "Saved 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Saved 2", exact: true }).check();
+  await page.locator("article.record").first().evaluate((node) => { node.getRootNode().host.diagnostics = true; });
   await page.getByRole("button", { name: "Compare selected", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.comparisonActive)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
@@ -330,6 +331,7 @@ test("@safety opening comparison releases the main scene and closing re-admits t
 test("@safety revoked access clears both loaded comparison panes", async ({ page }) => {
   await page.getByRole("checkbox", { name: "Saved 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Saved 2", exact: true }).check();
+  await page.locator("article.record").first().evaluate((node) => { node.getRootNode().host.diagnostics = true; });
   await page.getByRole("button", { name: "Compare selected", exact: true }).click();
   await expect(page.getByText("Matic can't verify alignment. Compare the maps visually.", { exact: true })).toBeVisible();
   await page.evaluate(() => {

@@ -97,7 +97,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
     // The live map could not be shown, so the last saved one is, until the
     // live map recovers by itself; the body says so once.
     const readOnlyLive = this.state.dataMode === "live" && this.state.floor.readOnly;
-    const detail = this.state.host.administrator && this.state.host.connected && this.state.selection.historyId
+    const detail = this.state.host.administrator && this.state.host.connected
       ? this.#savedMapDetail() : nothing;
     return html`${detail}${this.state.comparisonActive ? nothing : this.resource(resource, html`
       <div class="stack">
@@ -169,7 +169,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
     if (this.#archive.status !== "ready") return chunkStatus(this.#archive.status, this.localize, this.retry);
     return staticHtml`<${archiveWorkspaceTag} .state=${this.state} .backend=${this.backend}
       .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}
-      .detailId=${this.state.selection.historyId ?? ""}></${archiveWorkspaceTag}>`;
+      .historyMode=${true} .detailId=${this.state.selection.historyId ?? ""}></${archiveWorkspaceTag}>`;
   }
 
   // Activity's root is one timeline; filters open the same photo and map details.
