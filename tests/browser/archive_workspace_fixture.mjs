@@ -114,7 +114,7 @@ export async function mountArchive(page, { detail = false } = {}) {
   if (detail) {
     await expect(page.getByRole("region", { name: "Saved map details" })).toBeVisible();
   } else {
-    await expect(page.getByRole("checkbox", { name: "Saved 1", exact: true })).toBeVisible();
+    await expect(page.locator("article.record summary").filter({ hasText: "Saved 1" })).toBeVisible();
   }
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.resources.scene.value?.source)).toBe("history");
 }

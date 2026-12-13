@@ -69,8 +69,8 @@ These are proposals for the owner to accept or reject one by one:
   Activity.
 - Cleaning history, Photos, Map history and Map diagnostics merge into
   Activity and robot settings.
-- Map history's storage tools (Keep, Pause, Export, Import, Recently deleted)
-  move to robot settings; Compare moves to any saved map.
+- Robot settings control automatic map history. Saved maps open in Activity.
+  Comparison is available in diagnostics.
 - Robot-wide settings (Double-pass mopping, Wi-Fi survey, photo privacy)
   leave the cleaning screens.
 - Owner decisions of 2026-12-01: the feature names are Smart Order and Smart

@@ -10,6 +10,7 @@ const problemTitle = (state: WorkspaceState, t: (key: string, fallback: string) 
 
 export interface StatusPresentation {
   readonly batteryPercent?: number | null;
+  readonly saved?: boolean;
   readonly title: string;
   readonly detail: string;
   readonly estimate?: string | undefined;
@@ -105,6 +106,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     // The date and place of the saved map, as the chip says.
     const saved = savedMapPosition(state);
     return {
+      saved: !!saved && state.map.available,
       title: t("v4_saved_map", "Saved map"),
       detail: saved ? t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count }) : "",
     };

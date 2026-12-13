@@ -1,3 +1,4 @@
+import { statusCopy } from "./shell-presentation";
 import { html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { PropertyValues } from "lit";
@@ -47,6 +48,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
   #historyRequestKey = "";
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    this.toggleAttribute("saved-status", this.state?.workflow === "history" && !!statusCopy(this.state).saved);
     if (!changed.has("state")) return;
     const { workflow, selection } = this.state;
     if (workflow !== "runs" || !this.state.trail) this.removeAttribute("trail-review");
@@ -117,7 +119,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
               >
                 <span>${candidate.label || (candidate.active
                   ? this.t("v4_current_floor", "Current floor")
-                  : this.t("v4_saved_floor", "Saved floor {number}", { number: candidate.ordinal ?? index }))}</span>
+                  : this.t("v4_saved_floor", "Saved floor {number}", { number: candidate.ordinal ?? index + 1 }))}</span>
                 <small>${candidate.active ? live : this.t("v4_saved_map", "Saved map")}</small>
               </button>
             `)}
@@ -151,10 +153,13 @@ export class MaticActivitySpaceV4 extends SpaceView {
             </label>
             <p class="timeline-ends" aria-hidden="true"><span>${this.t("map_timeline_oldest", "Oldest")}</span><span>${liveEnd ? live : this.t("map_timeline_newest", "Newest")}</span></p>
           ` : nothing}
+          ${snapshots.length > 0 && snapshots.length < 3 ? html`<h3 class="ms-section-heading">${this.t("v4_map_versions", "Saved versions")}</h3>` : nothing}
           <div class="list">
             ${snapshots.map((snapshot, index) => html`
               <button class="snapshot ms-row" type="button" aria-current=${String(snapshot.id === this.state.selection.historyId)} aria-disabled=${disabled} aria-describedby=${heldBy} @click=${() => { if (!held) this.emit({ type: "set-history", historyId: snapshot.id }); }}>
-                <span>${formatDateTime(snapshot.createdAt, this.dates)}</span><small>${this.t("v4_history_position", "{position} of {count}", { position: index + 1, count: snapshots.length })}</small>
+                <span>${formatDateTime(snapshot.createdAt, this.dates)}</span>${snapshots.length < 3
+                  ? snapshot.id === this.state.selection.historyId ? html`<small>${this.t("v4_map_selected", "Selected")}</small>` : nothing
+                  : html`<small>${this.t("v4_history_position", "{position} of {count}", { position: index + 1, count: snapshots.length })}</small>`}
               </button>
             `)}
           </div>

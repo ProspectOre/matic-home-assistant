@@ -7,6 +7,8 @@ import { css } from "lit";
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
 
+    /* The map already shows its saved date above the half-height sheet. */
+    .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .now-bar:not(:has(button)) { display:none; }
     .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
     /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
     .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }

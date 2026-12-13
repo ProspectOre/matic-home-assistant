@@ -76,15 +76,15 @@ export const archiveErrorMessage = (error: unknown, localize?: Localize): string
   const status = error !== null && typeof error === "object" && "status" in error ? error.status : null;
   const code = error !== null && typeof error === "object" && "code" in error ? error.code : error instanceof Error ? error.message : null;
   if (status === 401 || status === 403) return translate(localize, "v4_archive_access_required", "Administrator access is required. Sign in again, then refresh saved maps.");
-  if (code === "history-quota-exceeded") return translate(localize, "v4_archive_quota_error", "Saved-map storage is full. Remove maps you no longer need, or free up space in Recently deleted.");
+  if (code === "history-quota-exceeded") return translate(localize, "v4_archive_quota_error", "Map history is full. New maps will be saved when space is available.");
   if (code === "history-trash-expired") return translate(localize, "v4_archive_expired_error", "This map has expired. Refresh to see the remaining maps.");
-  if (code === "history-kept-record-requires-explicit-delete") return translate(localize, "v4_archive_kept_error", "This selection includes kept maps. Review it and explicitly confirm their inclusion.");
+  if (code === "history-kept-record-requires-explicit-delete") return translate(localize, "v4_archive_kept_error", "This saved map is protected and hasn’t changed.");
   if (code === "history-record-not-found" || code === "history-record-in-trash" || code === "history-record-already-deleted") return translate(localize, "v4_archive_missing_error", "A selected map is no longer available here. Refresh and select from the current saved maps.");
   if (code === "history-store-closed") return translate(localize, "v4_archive_unavailable_error", "This robot integration is restarting or unavailable. Wait for reconnection, then refresh.");
   if (code === "invalid-history-archive" || code === "invalid-history-archive-record") return translate(localize, "v4_archive_damaged_error", "Home Assistant can’t read this archive. Export it again from a supported version.");
   if (code === "invalid-history-name") return translate(localize, "v4_archive_name_error", "The map name can’t be saved. Use at most 128 characters without control characters.");
   if (status === 409) return translate(localize, "v4_archive_changed_error", "Saved maps changed. Refresh, review the current selection, and try again.");
-  if (status === 413) return translate(localize, "v4_archive_size_error", "This archive exceeds the map storage or import size limit. Choose a smaller archive or remove saved maps you no longer need.");
+  if (status === 413) return translate(localize, "v4_archive_size_error", "This map is too large to save.");
   if (status === 507) return translate(localize, "v4_archive_storage_error", "Storage is full or unavailable. Free space, then refresh before retrying.");
   if (code === "archive-file-too-large") return translate(localize, "v4_archive_file_error", "The archive is too large to import. Choose a file no larger than 68 MiB.");
   if (code === "invalid-archive-catalog") return translate(localize, "v4_archive_catalog_error", "Saved-map information could not be read. Refresh to try again.");

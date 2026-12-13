@@ -1303,7 +1303,7 @@ test.describe("History", () => {
     await expect(gallery.locator("matic-map-canvas-v4 .scene-window")).toHaveAttribute(
       "aria-label", "Saved read-only map for Saved floor 1. Live robot position is hidden.",
     );
-    await expect(panel.getByText("Saved maps are read-only. The robot’s live position is hidden.", { exact: true })).toHaveCount(1);
+    await expect(panel.getByText("Saved maps don’t show the robot’s current location.", { exact: true })).toHaveCount(1);
     await expect(panel.getByText(/Return to current floor/)).toHaveCount(0);
     await expect(panel.getByText("Current", { exact: true })).toHaveCount(0);
     await expect(panel.getByText("Read only", { exact: true })).toHaveCount(0);

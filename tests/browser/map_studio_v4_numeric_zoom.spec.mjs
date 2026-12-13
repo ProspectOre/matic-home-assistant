@@ -147,7 +147,7 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes
 test("Map zoom closes when keyboard or pointer focus leaves its controls", async ({ page, browserName }) => {
   const gallery = await mount(page, "ready", false);
   let dialog = await openZoom(gallery);
-  const mapsAndStorage = gallery.getByRole("button", { name: /^Maps and storage/u });
+  const mapsAndStorage = gallery.getByRole("button", { name: /^Map history/u });
   const display = gallery.getByRole("button", { name: "Map display", exact: true });
 
   await dialog.getByRole("button", { name: "Close", exact: true }).focus();
@@ -314,7 +314,7 @@ for (const [width, depth] of [[1, 1], [10, 1]]) test(`numeric presets persist on
 test("Map display expands inline and the next settings row opens with one tap @mobile", async ({ page }) => {
   const gallery = await mount(page, "ready", true);
   const menu = await openMapDisplay(gallery);
-  const storage = gallery.getByRole("button", { name: /^Maps and storage/ });
+  const storage = gallery.getByRole("button", { name: /^Map history/ });
   const efficient = menu.getByRole("menuitemradio", { name: "Efficient", exact: true });
   await expect(efficient).toHaveAccessibleDescription("Less detail for smoother movement");
   await efficient.tap();

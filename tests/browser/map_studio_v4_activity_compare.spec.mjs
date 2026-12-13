@@ -38,7 +38,7 @@ test("both saved maps render above the tabs and close back to details @mobile", 
     await expect.poll(() => scene.evaluate((canvas) => canvas.clientHeight)).toBeGreaterThan(140);
   }
   await gallery.getByRole("button", { name: "Close comparison" }).click();
-  await expect(details.getByRole("button", { name: "Keep", exact: true })).toBeVisible();
+  await expect(details).toBeVisible();
   await expect(compare).toHaveCount(0);
   await expect(gallery.locator(".workspace.comparison")).toHaveCount(0);
 });
@@ -49,7 +49,7 @@ test("Map history stays reachable when Activity has no saved maps @mobile", asyn
   await gallery.getByRole("button", { name: "Maps", exact: true }).click();
   await gallery.getByRole("button", { name: "Map history", exact: true }).click();
   await expect(gallery.getByRole("heading", { name: "Map history", exact: true })).toBeVisible();
-  await expect(gallery.getByText("Maps and storage", { exact: true })).toHaveCount(0);
+  await expect(gallery.getByRole("switch", { name: "Save map history" })).toHaveCount(0);
 });
 
 test("Map details prioritizes status and offers selectable text if both copy methods fail @mobile", async ({ page }) => {
@@ -76,4 +76,29 @@ test("Map details prioritizes status and offers selectable text if both copy met
   });
   await expect(gallery.getByText(/The robot is offline\. Map updates/)).toBeVisible();
   await expect(gallery.getByText("Your map is up to date.")).toHaveCount(0);
+});
+
+test("saved map actions fit the phone without opening diagnostics @mobile", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"history-detail", narrow:true});
+  await settleWorkspace(gallery);
+  const details = gallery.getByRole("region", {name:"Saved map details"});
+  await expect(details).toBeVisible();
+  await expect(details.getByRole("button", { name: /keep|delete|replacement/i })).toHaveCount(0);
+  await expect(gallery.locator(".mobile-sheet .now-bar")).toBeHidden();
+  await page.screenshot({path:test.info().outputPath("saved-detail.png"), scale:"css", animations:"disabled"});
+});
+
+test("Map history settings show the policy without individual map controls @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
+  await settleWorkspace(gallery);
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, owner: { userKey: "walkthrough-owner", entryKey: "synthetic-entry" } });
+  });
+  await gallery.locator(".robot-name").click();
+  await gallery.getByRole("button", { name: /^Map history/ }).click();
+  await expect(gallery.getByRole("switch", { name: "Save map history" })).toBeChecked();
+  await expect(gallery.getByText(/Up to 12 maps/)).toBeInViewport();
+  await expect(gallery.locator("article.record")).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("map-settings.png"), scale: "css", animations: "disabled" });
 });

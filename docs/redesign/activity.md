@@ -60,8 +60,7 @@ Photos from this clean  [▢][▢]
 ## Saved maps
 
 Select a date to see a read-only map without the robot’s live position.
-**Keep** protects the map from automatic replacement. **Delete** moves it to
-**Recently deleted** for 24 hours before permanent deletion. The live navigation map stays unchanged.
+Home Assistant rotates older versions automatically. Viewing a saved map leaves the live map unchanged.
 Comparison is limited to diagnostics.
 
 ## Photos
@@ -76,15 +75,9 @@ with the most recent earlier photo of the same place.
 Administrators can take a photo, set up a tour and edit privacy here.
 See [Photo tours](../photo-tours.md) for room restrictions and optional AI analysis.
 
-## Robot settings: Maps and storage
+## Robot settings: Map history
 
-Administrators can manage stored maps here.
-
-- Separate meters show the saved map count and storage used across all floors.
-- **Automatically save maps** shows the confirmed setting. A separate notice explains when storage is full.
-- Recently deleted maps and their scheduled deletion times.
-
-Expand a map to manage it. Select maps to reveal bulk actions.
+Administrators can turn **Save map history** on or off. Turning it off leaves existing versions intact. History holds up to 12 maps or 48 MiB across all floors. Older automatic versions rotate out as space fills up.
 
 ## Map details
 
