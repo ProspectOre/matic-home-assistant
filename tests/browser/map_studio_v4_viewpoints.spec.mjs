@@ -55,15 +55,16 @@ test("a tap places a viewpoint, another aims it, and Save keeps it on the map", 
   const panel = await mount(page);
   const view = editor(panel);
   await view.getByRole("button", { name: "Add viewpoint" }).click();
-  await expect(view.getByRole("textbox", { name: "Name" })).toBeFocused();
-  await expect(view.getByRole("status")).toHaveText("Tap the map where the robot should stand.");
+  await expect(view.getByRole("status")).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Take photo" })).toBeHidden();
+  await expect(view.getByRole("status")).toHaveText("Tap the map to place Matic.");
 
   await tap(page, panel, 0.5, 0.9);
   let draft = (await marks(panel)).draft;
   near(draft.spot.x, 0.5);
   near(draft.spot.y, 0.9);
   expect(draft.heading).toBe(0);
-  await expect(view.getByRole("status")).toHaveText("Tap the map where the camera should look, or turn it here.");
+  await expect(view.getByRole("status")).toHaveText("Tap the map to aim the camera.");
   // A tap straight up the map's +y aims the camera there.
   await tap(page, panel, 0.5, 1.3);
   draft = (await marks(panel)).draft;
@@ -94,7 +95,7 @@ test("Save explains what is missing and what the robot refused, and keeps the pl
   const view = editor(panel);
   await view.getByRole("button", { name: "Add viewpoint" }).click();
   await view.getByRole("button", { name: "Save viewpoint" }).click();
-  await expect(view.getByRole("alert")).toHaveText("Tap the map where the robot should stand.");
+  await expect(view.getByRole("alert")).toHaveText("Tap the map to place Matic.");
   await tap(page, panel, 1.3, 0.5);
   await view.getByRole("button", { name: "Save viewpoint" }).click();
   await expect(view.getByRole("alert")).toHaveText("Give the viewpoint a name of up to 64 characters.");
@@ -110,6 +111,7 @@ test("Save explains what is missing and what the robot refused, and keeps the pl
   // Move clears the spot, so the next tap places it again.
   await view.getByRole("button", { name: "Move" }).click();
   expect((await marks(panel)).draft.spot).toBeNull();
+  await expect(view.getByRole("alert")).toHaveCount(0);
   await tap(page, panel, 0.4, 0.4);
   near((await marks(panel)).draft.spot.x, 0.4);
 
@@ -140,7 +142,7 @@ test("a save that finishes after Cancel leaves the next viewpoint being placed a
   await view.getByRole("button", { name: "Add viewpoint" }).click();
   await tap(page, panel, 1.3, 0.5);
   await page.evaluate(() => window.__release());
-  await expect(view.getByRole("listitem")).toHaveText([/^Back door/, /^Stove/]);
+  await expect.poll(async () => (await marks(panel)).viewpoints.length).toBe(2);
   near((await marks(panel)).draft.spot.x, 1.3);
   await expect(view.getByRole("textbox", { name: "Name" })).toBeVisible();
 });
@@ -149,9 +151,10 @@ test("Delete asks once more, then removes the viewpoint from the list and the ma
   const panel = await mount(page);
   const view = editor(panel);
   await view.getByRole("button", { name: "Delete Back door" }).click();
-  await expect(view.getByText("Delete Back door? Photo tours that stop there will stop working.")).toBeVisible();
-  await expect(view.getByRole("button", { name: "Delete viewpoint" })).toBeFocused();
+  await expect(view.getByText("Delete Back door? Update any tours that use this stop before running them again.")).toBeVisible();
+  await expect(view.getByRole("button", { name: "Keep" })).toBeFocused();
   await view.getByRole("button", { name: "Keep" }).click();
+  await expect(view.getByRole("button", { name: "Delete Back door" })).toBeFocused();
   await expect(view.getByRole("listitem")).toHaveText([/^Back door/]);
   expect(await writes(page)).toEqual([]);
 
@@ -181,7 +184,7 @@ test("a viewpoint already deleted elsewhere just leaves the list", async ({ page
 test("without the robot's current map there is nowhere to place a viewpoint", async ({ page }) => {
   const panel = await mount(page, { ...GALLERY, map: null });
   const view = editor(panel);
-  await expect(view.getByText("Viewpoints can be added once the robot's current map is shown.")).toBeVisible();
+  await expect(view.getByText("Connect to the live map to add a viewpoint.")).toBeVisible();
   await expect(view.getByRole("button", { name: "Add viewpoint" })).toHaveCount(0);
   // Saved viewpoints can still be deleted.
   await expect(view.getByRole("button", { name: "Delete Back door" })).toBeVisible();
@@ -208,6 +211,7 @@ test("on a phone a tap places the viewpoint and the form stays in reach @mobile"
   await page.touchscreen.tap(at.x, at.y);
   await expect.poll(async () => (await marks(panel)).draft.spot !== null).toBe(true);
   const save = view.getByRole("button", { name: "Save viewpoint" });
+  await expect(view.getByRole("button", { name: "Turn left" })).toBeInViewport();
   await save.scrollIntoViewIfNeeded();
   const box = await save.boundingBox();
   const viewport = page.viewportSize();

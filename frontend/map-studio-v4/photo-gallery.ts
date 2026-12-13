@@ -77,6 +77,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
   static override styles = [tokens, base, controls, dialogStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
+.placing > :not(matic-viewpoint-editor-v4),
 matic-photo-actions-v4[editing] ~ :not(dialog) { display: none; }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .empty-library { display:grid; justify-items:center; text-align:center; gap:.5rem; padding:2rem 1rem; }
@@ -682,7 +683,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const hasPhotos = this.#photos().length > 0;
     const photos = this.#filteredPhotos();
     const rooms = this.#roomOptions();
-    return html`<div class="stack">
+    return html`<div class="stack ${this.marks?.draft ? "placing" : ""}">
       <matic-photo-actions-v4 .userKey=${this.userKey}
         .mapKey=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.sessionKey : null}
         @photo-tasks=${(e: CustomEvent<Record<string,string>>) => { this._tasks = e.detail; }} @viewpoints-changed=${this.#viewpointsChanged}
