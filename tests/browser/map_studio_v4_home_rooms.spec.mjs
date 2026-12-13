@@ -418,7 +418,7 @@ test.describe("home by state", () => {
       element.replaceWorkspaceState({ ...state, activity: "paused" });
     });
     await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
-    await expect(gallery.getByText("Resume to finish, or dock now.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Resume to finish, then dock.", { exact: true })).toBeVisible();
   });
 
   // MS-HOME-01 / MS-STATUS-02: a notice is visible on home, under the heading,

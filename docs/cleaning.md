@@ -81,17 +81,17 @@ The Matic app and physical robot controls keep their own stop behavior.
   percent the robot docks immediately. Choose **0%** to always finish.
 - **On for a custom area** finishes that area before docking.
 
-**Finish after this room** or **Finish after this area** ends the run after
-that space. The status bar names it. **Stop now and dock** ends it immediately.
+**Finish after this room** or **Finish after this area** ends the run there.
 Progress uses time from earlier cleans. No further rooms start after Stop.
 Pause and resume keep the plan. A separate clean, Stop or Dock replaces it.
+If paused, **Resume** finishes that space before docking. **Stop now and dock**
+ends cleaning immediately. Both buttons disappear when Matic checks the result or heads back to the dock.
 
 <a id="map-studio"></a>
 
 ## Matic Map
 
-See [Matic Map](map.md) for the tabs, moving around, map options, past cleans
-and saved maps.
+See [Matic Map](map.md) for navigation, layers, past cleans and saved maps.
 
 ## One-time cleaning
 

@@ -1,3 +1,4 @@
+import { smartStopEnding } from "./stop-phase";
 import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
@@ -1165,9 +1166,8 @@ const motionFree = (state: WorkspaceState): boolean => state.command === "idle" 
 
 export const canResumeMotion = (state: WorkspaceState): boolean =>
   hostCanMove(state) && motionFree(state)
-  && state.activity === "paused"
-  && state.resources.entry?.stopSettlePending !== true
-  && !pausedRunEnded(state);
+  && state.activity === "paused" && state.resources.entry?.stopSettlePending !== true
+  && !pausedRunEnded(state) && !smartStopEnding(state);
 
 /** Pause holds the clean in place; a Smart Stop already ending it offers Stop now instead. */
 export const canPauseMotion = (state: WorkspaceState): boolean =>

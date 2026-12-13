@@ -342,7 +342,8 @@ for (const smartStopEnabled of [false, true]) {
   });
 }
 
-test("Smart Stop shows paused and return phases without hiding connection problems", async ({ page }) => {
+for (const mobile of [false, true]) test(`Smart Stop shows paused and return phases without hiding connection problems${mobile ? " @mobile" : ""}`, async ({ page }) => {
+  if (mobile) await page.setViewportSize({ width: 390, height: 844 });
   const activeHistory = structuredClone(history);
   Object.assign(activeHistory.run, { target: { ...activeHistory.run.target, name: "Master Bedroom" }, smart_stop_phase: "finishing_room" });
   const fixture = await installPanelFixture(page, { initialRobotStates: {
@@ -352,27 +353,33 @@ test("Smart Stop shows paused and return phases without hiding connection proble
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   const shell = panel.locator("matic-map-shell-v4");
-  await expect(shell.locator(".now-copy")).toContainText("Resume to finish, or dock now.");
+  await expect(shell.locator(".now-copy")).toContainText("Resume to finish, then dock.");
+  await expect(shell.locator(".now-title")).toHaveText("Paused in Master Bedroom");
+  await expect(shell.locator(".now-bar").getByRole("button", { name: "Resume" })).toBeEnabled();
+  if (mobile) await shell.locator(".now-bar").screenshot({ path: test.info().outputPath("paused-stop.png"), scale: "css", animations: "disabled" });
   await expect(shell.locator(".panel-description")).toHaveText("Resume or stop this clean before starting a new one.");
   await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toBeEnabled();
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);
-    states["vacuum.synthetic"].state = "idle";
+    // The vacuum can still report paused after the managed run advances.
     states["sensor.synthetic_history"].attributes.run.smart_stop_phase = "verifying_completion";
     element.hass = { ...element.hass, states };
   });
   await expect(shell.locator(".now-copy")).toContainText("Checking the result before docking");
   await expect(shell.locator(".panel-description")).toHaveText("You can start a new clean when it's done.");
-  await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toBeDisabled();
+  await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toHaveCount(0);
+  await expect(shell.locator(".now-bar").getByRole("button", { name: "Resume" })).toHaveCount(0);
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);
-    states["vacuum.synthetic"].state = "returning";
+
     Object.assign(states["sensor.synthetic_history"].attributes.run, { smart_stop_phase: "returning_to_dock", target: null });
     element.hass = { ...element.hass, states };
   });
   await expect(shell.locator(".now-copy")).toContainText("Returning to the dock");
+  if (mobile) await shell.locator(".now-bar").screenshot({ path: test.info().outputPath("returning-stop.png"), scale: "css", animations: "disabled" });
   await expect(shell.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("You can start a new clean when it's done.");
-  await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toBeDisabled();
+  await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toHaveCount(0);
+  await expect(shell.locator(".now-bar").getByRole("button", { name: "Resume" })).toHaveCount(0);
   await panel.evaluate((element) => { element.hass = { ...element.hass, connected: false }; });
   await expect(shell.locator(".now-copy")).toContainText("Reconnecting to Home Assistant");
 });

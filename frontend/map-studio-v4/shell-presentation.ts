@@ -1,3 +1,4 @@
+import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
@@ -86,16 +87,17 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     return { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
   }
   // From the press until the robot or the backend's fence settles.
-  if (state.command === "settling" || state.activity === "stopping" || state.resources.entry?.stopSettlePending) {
+  if (stopInFlight(state)) {
     return { title: t("v4_stopping", "Stopping"), detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
+  const pausedTitle = (room?: string | false | null) => room ? t("v4_paused_in_room", "Paused in {room}", { room }) : t("v4_paused", "Paused");
   const stop = state.smartStop;
   if (stop) {
     const detail = t("v4_smart_stop", "Smart Stop");
     if (stop.phase === "returning_to_dock") return { title: t("v4_stop_return", "Returning to the dock"), detail };
     if (stop.phase === "verifying_completion") return { title: t("v4_stop_check", "Checking the result before docking"), detail };
     if (state.activity === "paused") return {
-      title: t("v4_paused", "Paused"), detail: t("v4_stop_paused", "Resume to finish, or dock now."),
+      title: pausedTitle(stop.target), detail: t("v4_stop_paused", "Resume to finish, then dock."),
     };
     const title = stop.target
       ? t("v4_stop_target", "Finishing {target}", { target: stop.target })
@@ -172,10 +174,10 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   };
   if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready") };
   if (state.activity === "paused" && !pausedRunEnded(state)) return {
-    title: room ? t("v4_paused_in_room", "Paused in {room}", { room }) : t("v4_paused", "Paused"),
+    title: pausedTitle(room),
     detail: t("v4_can_resume", "Cleaning can resume"),
   };
-  if (state.activity === "returning") return { title: t("v4_returning", "Returning"), detail: t("v4_going_dock", "Going to the dock") };
+  if (state.activity === "returning") return { title: t("v4_stop_return", "Returning to the dock"), detail: battery };
   if (loadingMap(state)) return { title: t("v4_loading_verified_map", "Loading the current map"), detail: "" };
   if (mapUnavailable) return {
     title: t("v4_map_unavailable", "Map unavailable"),
@@ -227,9 +229,8 @@ export const homeState = (state: WorkspaceState): HomeKind => {
   if (!host.robotConnected) return "offline";
   if (state.activity === "problem") return "problem";
   if (isReadOnlyWorkspace(state)) return "read-only";
-  if ((hasStoppableWork(state) && state.activity !== "paused")
-    || state.activity === "stopping" || state.command === "settling"
-    || state.resources.entry?.stopSettlePending === true) return "busy";
+  if (smartStopEnding(state) || (hasStoppableWork(state) && state.activity !== "paused")
+    || stopInFlight(state)) return "busy";
   if (state.activity === "paused") return "paused";
   if (loadingMap(state)) return "locating";
   if (noMapToShow(state)) return "map-unavailable";
