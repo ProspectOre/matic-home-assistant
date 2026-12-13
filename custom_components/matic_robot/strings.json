@@ -926,6 +926,8 @@
     "v4_run_hide_trail": "Hide trail",
     "v4_run_play": "Play trail",
     "v4_run_pause": "Pause trail",
+    "v4_run_trail_point": "Point {number} of {count}",
+    "v4_run_trail_done": "Done",
     "v4_run_trail_scrub": "Clean trail",
     "v4_run_map_picture": "The robot's map of this clean",
     "v4_runs_stale": "Showing saved cleans. Couldn’t refresh history.",

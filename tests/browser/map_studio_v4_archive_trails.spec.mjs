@@ -149,12 +149,32 @@ test("opening an interrupted clean keeps the room breakdown and timing readable 
   await expect(detail.locator("dd")).toHaveText(["Done","Interrupted","Not started"]);
   await expect(detail.getByRole("button",{name:"Show trail on map"})).toBeInViewport();
   await gallery.evaluate((el, trail) => el.replaceWorkspaceState({...el.getWorkspaceSnapshot(),trail}), trail);
-  const play = detail.getByRole("button",{name:"Play trail"});
+  const review = gallery.getByRole("region",{name:"Clean trail"});
+  await expect(review.getByRole("heading")).toHaveText("Daily clean");
+  await expect(gallery.getByRole("region",{name:"Activity timeline"})).toHaveCount(0);
+  const play = review.getByRole("button",{name:"Play trail"});
+  await expect(play).toBeFocused();
   await expect(play).toBeInViewport({ratio:1});
   await play.tap();
   const map = gallery.locator("matic-map-canvas-v4");
   await expect(map.locator('[data-key="marked"]')).toHaveCount(1);
   await expect(map.locator(".inspect")).toHaveCount(0);
   await expect(map.locator(".map-key")).not.toHaveAttribute("open", "");
-  await expect(detail.getByRole("button",{name:"Pause trail"})).toBeInViewport({ratio:1});
+  await expect(review.getByRole("button",{name:"Pause trail"})).toBeInViewport({ratio:1});
+  await review.getByRole("slider").fill("3");
+  await expect(review.getByText("Point 4 of 9")).toBeVisible();
+  await expect(play).toBeVisible();
+  await gallery.evaluate(el => {
+    // The review harness does not run the installed panel's trail resource.
+    el.addEventListener("matic-workspace-intent", event => {
+      if (event.detail.type === "show-trail" && event.detail.trail === null) {
+        el.replaceWorkspaceState({...el.getWorkspaceSnapshot(),trail:null});
+      }
+    }, true);
+  });
+  await review.getByRole("button",{name:"Done"}).tap();
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAttribute("aria-expanded","true");
+  await expect(detail.getByRole("button",{name:"Show trail on map"})).toBeInViewport();
+  await expect(gallery.getByRole("button",{name:"Cleans",exact:true})).toHaveAttribute("aria-pressed","true");
 });

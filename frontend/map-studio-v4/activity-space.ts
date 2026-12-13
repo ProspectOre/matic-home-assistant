@@ -49,6 +49,8 @@ export class MaticActivitySpaceV4 extends SpaceView {
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("state")) return;
     const { workflow, selection } = this.state;
+    if (workflow !== "runs" || !this.state.trail) this.removeAttribute("trail-review");
+    this.toggleAttribute("trail-quiet", workflow === "runs" && ["docked","idle"].includes(this.state.activity));
     if (workflow !== "photos") this.removeAttribute("photo-editing");
     const key = `${workflow}:${selection.floorId}:${selection.historyId ?? "live"}`;
     if (key !== this.#historySelectionKey) {
@@ -175,7 +177,8 @@ export class MaticActivitySpaceV4 extends SpaceView {
     if (this.state.resources.runs.problem === "runs-module-unavailable") return chunkStatus("failed", this.localize, this.retry);
     this.#runHistory.request();
     return this.#runHistory.status === "ready"
-      ? html`<matic-run-history-v4 .state=${this.state} .backend=${this.backend}
+      ? html`<matic-run-history-v4 .narrow=${this.narrow}
+          @trail-review=${(event:CustomEvent<boolean>) => this.toggleAttribute("trail-review", event.detail)} .state=${this.state} .backend=${this.backend}
           .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}></matic-run-history-v4>`
       : chunkStatus(this.#runHistory.status, this.localize, this.retry);
   }

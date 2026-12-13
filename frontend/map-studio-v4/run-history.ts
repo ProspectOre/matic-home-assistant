@@ -33,6 +33,7 @@ class MaticRunHistoryV4 extends LitElement {
     localize: { attribute: false },
     dates: { attribute: false },
     emit: { attribute: false },
+    narrow: { type:Boolean },
     _open: { state: true },
     _kind: { state: true },
     _room: { state: true },
@@ -81,6 +82,21 @@ class MaticRunHistoryV4 extends LitElement {
 .run-photo { display: grid; gap: var(--ms-space-1); min-inline-size: 0; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
 .run-photo img { inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .run-photo time { font: var(--ms-t-meta); }
+.review { display:grid; gap:.5rem; background:var(--ms-surface-card); border-radius:1.25rem; padding:.75rem 1rem; }
+.review header { display:flex; align-items:center; gap:.75rem; justify-content:space-between; }
+.review header div { display:grid; gap:.125rem; min-inline-size:0; overflow-wrap:anywhere; }
+.review h3 { margin:0; font:var(--ms-t-title); }
+.review header button { min-block-size:2.75rem; border-radius:1rem; }
+.review .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
+.review .trail-scrubber { text-align:center; }
+.review .trail-scrubber input { accent-color:var(--ms-accent); margin:0; }
+@media (max-height:480px) and (min-width:600px) {
+  .review { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); column-gap:1rem; align-items:center; padding-block:.25rem; }
+  .review h3 { font:var(--ms-t-body); font-weight:var(--ms-w-medium); }
+  .review .trail-scrubber { display:flex; align-items:center; gap:.5rem; }
+  .review .trail-scrubber input { min-inline-size:4rem; flex:1; }
+  .review .trail-scrubber .ms-meta { max-inline-size:9rem; }
+}
 .playback { display:flex; align-items:center; gap:.75rem; }
 .playback button { flex:none; padding:0; inline-size:2.75rem; block-size:2.75rem; border-radius:50%; }
 .trail-scrubber { display:grid; min-inline-size:0; flex:1; }
@@ -114,6 +130,7 @@ class MaticRunHistoryV4 extends LitElement {
   /** The Activity space's intent dispatch; keeps the map canvas module out of this chunk. */
   emit: (intent: WorkspaceIntent) => void = () => {};
   /** The earlier run whose details are open; one at a time. */
+  narrow = false;
   _open: string | null = null;
   _kind: ActivityKindFilter = "all";
   _room: string | null = null;
@@ -124,6 +141,7 @@ class MaticRunHistoryV4 extends LitElement {
   _galleryStatus: "idle" | "loading" | "ready" | "error" = "idle";
   _previews: Readonly<Record<string, string>> = {};
 
+  #reviewing = false;
   #timer: number | null = null;
   #linkedRun: string | null = null;
   #focusRun: string | null = null;
@@ -205,9 +223,20 @@ class MaticRunHistoryV4 extends LitElement {
   // Cleaning history asks for the pictures of the runs it shows: the last one
   // and the earlier one open.
   protected override updated(changed: PropertyValues<this>): void {
+    const review = this.renderRoot.querySelector<HTMLElement>(".review");
+    if (!!review !== this.#reviewing) {
+      this.#reviewing = !!review;
+      this.dispatchEvent(new CustomEvent("trail-review", {detail:this.#reviewing}));
+      if (review) (review.querySelector<HTMLElement>(".playback button") ?? review.querySelector<HTMLElement>(".done"))?.focus({preventScroll:true});
+      else if (this._open) {
+        const row = this.renderRoot.querySelector<HTMLElement>(`[data-run="${CSS.escape(this._open)}"]`);
+        row?.focus({preventScroll:true});
+        row?.closest("article")?.scrollIntoView({block:"nearest"});
+      }
+    }
     const controls = this.renderRoot.querySelector<HTMLElement>(".playback");
     if (!controls) this.#pause();
-    if (controls && changed.has("state") && changed.get("state")?.trail?.id !== this.state.trail?.id) {
+    if (controls && !review && changed.has("state") && changed.get("state")?.trail?.id !== this.state.trail?.id) {
       controls.scrollIntoView({ block:"nearest" });
     }
     const history = this.#history();
@@ -471,7 +500,22 @@ class MaticRunHistoryV4 extends LitElement {
     this.requestUpdate();
   }
 
-  #trailScrubber() {
+  #review(run: RunRecord) {
+    return html`<section class="review" aria-label=${this.#t("v4_run_trail_scrub", "Clean trail")}>
+      <header>
+        <div><h3><bdi>${this.#title(run)}</bdi></h3>
+          ${run.startedAt ? html`<time class="ms-meta" datetime=${run.startedAt}>${formatDateTime(run.startedAt, this.dates)}</time>` : nothing}
+        </div>
+        <button class="ms-btn done" type="button" @click=${() => {
+          this.#pause();
+          this.emit({type:"show-trail", trail:null});
+        }}>${this.#t("v4_run_trail_done", "Done")}</button>
+      </header>
+      ${this.#trailScrubber(true)}
+    </section>`;
+  }
+
+  #trailScrubber(compact = false) {
     const trail = this.state.trail;
     const points = trail?.segments.flat() ?? [];
     if (!trail || points.length < 2) return nothing;
@@ -493,7 +537,9 @@ class MaticRunHistoryV4 extends LitElement {
           this.#pause();
           this.#seek(selected);
         }}>
-      <span class="ms-meta" aria-hidden="true">${valueText}</span>
+      <span class="ms-meta" aria-hidden="true">${compact && typeof point?.[2] !== "number"
+        ? this.#t("v4_run_trail_point", "Point {number} of {count}", {number:position + 1, count:points.length})
+        : valueText}</span>
     </label></div>`;
   }
 
@@ -670,6 +716,15 @@ class MaticRunHistoryV4 extends LitElement {
   protected override render() {
     const resource = this.state.resources.runs;
     const history = this.#history();
+    // Only replace the timeline when the selected recording is visible on this map.
+    const trail = this.state.trail;
+    if (this.narrow && trail && trail.id !== "live" && trail.mapSessionKey === trailFrameKey(this.state)
+      && trail.segments.reduce((count, segment) => count + segment.length, 0) > 1 && !this.#focusRun) {
+      const run = history?.runs.find(candidate => candidate.id === this._open);
+      if (run && this.#trailChoices(run).some(choice => choice.id === trail.id && choice.mapSessionKey === trail.mapSessionKey)) {
+        return this.#review(run);
+      }
+    }
     const cleans = this._kind === "all" || this._kind === "cleans";
     const failure = cleans && resource.status === "error" ? html`<div>
       <p id="history-error" role="status">${history ? this.#t("v4_runs_stale", "Showing saved cleans. Couldn’t refresh history.")

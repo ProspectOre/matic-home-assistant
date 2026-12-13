@@ -25,6 +25,12 @@ export const shellWorkflowStyles = css`
     .gallery:has([photo-editing]) .panel-heading { display:none; }
     /* Settle the map and the scrollable trail controls in the same layout pass. */
     .narrow .mobile-sheet[data-workflow="runs"][data-detent="half"] { transition:none; }
+    .narrow .mobile-sheet:has([trail-review]) .panel-heading { display:none; }
+    .narrow .mobile-sheet:has([trail-review][trail-quiet]) .sheet-grip:not(:has(.now-actions, .action-bar)) .now-bar:not(:has(button)) { display:none; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) { block-size:auto; max-block-size:60%; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-panel { flex:0 1 auto; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-body { flex:0 1 auto; }
+    .workspace:has([trail-review]) .sheet-scrim { display:none; }
     .gallery .workflow { inline-size: min(100%, 72rem); margin-inline: auto; }
     .gallery.quiet .sheet-grip:not(:has(.now-actions, .action-bar)), .gallery.quiet .now-bar:not(:has(button)) { display:none; }
     .gallery .sheet-grip { pointer-events: none; }
