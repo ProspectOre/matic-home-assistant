@@ -38,6 +38,7 @@ test("@safety revoked archive authorization clears catalog and main-scene resour
 
 test("@safety a destructive acknowledgement invalidates the selected main history even when readback fails", async ({ page }) => {
   await page.evaluate(() => { window.archiveRun.control.failReadback = true; });
+  await page.locator("article.record summary").first().click();
   await page.locator("article.record").first().getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
   await page.getByRole("region", { name: "Move this map to Recently deleted?" }).getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.archiveRun.control.acknowledged)).toBe(true);
@@ -51,6 +52,7 @@ test("@safety a destructive acknowledgement invalidates the selected main histor
 
 test("@safety an ambiguous destructive response invalidates selected history and reconciles the catalog", async ({ page }) => {
   await page.evaluate(() => { window.archiveRun.control.ambiguousDelete = true; });
+  await page.locator("article.record summary").first().click();
   await page.locator("article.record").first().getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
   await page.getByRole("region", { name: "Move this map to Recently deleted?" }).getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.archiveRun.control.deleteApplied)).toBe(true);
@@ -127,6 +129,7 @@ test("history invalidation immediately reads back simultaneous saved-map metadat
   });
   await expect.poll(() => page.evaluate(() => window.archiveRun.element._catalog?.generation)).toBe(8);
   await expect(page.getByRole("checkbox", { name: "Renamed map", exact: true })).toBeVisible();
+  await page.locator("article.record summary").first().click();
   await expect(page.locator("article.record").getByRole("button", { name: "Allow replacement", exact: true })).toBeVisible();
   await expect(page.getByText("Automatic history will resume when space is available.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.archiveRun.element._catalog.records.map((row) => [row.name, row.retention])))
@@ -292,6 +295,7 @@ test("the scheduled automatic catalog refresh preserves the last mutation error"
 });
 
 test("@safety an export belonging to a retired owner cannot create a download or object URL", async ({ page }) => {
+  await page.locator("article.record summary").first().click();
   await page.locator("article.record").first().getByRole("button", { name: "Export", exact: true }).click();
   await expect.poll(() => page.evaluate(() => Boolean(window.archiveRun.control.exportGate))).toBe(true);
   await page.evaluate(async () => {

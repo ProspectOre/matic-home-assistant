@@ -65,6 +65,7 @@ test("@safety archive deletion requires exact selection and explicit kept inclus
 });
 
 test("@safety a changed catalog cancels confirmation and clears old targets", async ({ page }) => {
+  await page.getByRole("checkbox", { name: "Map 1", exact: true }).check();
   await page.getByRole("button", { name: "Select all automatic maps", exact: true }).click();
   await page.getByRole("button", { name: "Move selected to Recently deleted", exact: true }).click();
   await page.evaluate(async () => { window.archive.catalog = { ...window.archive.catalog, generation: 8 }; await window.archive.updateComplete; });
@@ -93,6 +94,9 @@ test("an unchanged catalog refresh preserves a destructive confirmation", async 
 });
 
 test("@safety empty trash confirms only deleted IDs and does not touch kept history", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Empty recently deleted" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Show" }).selectOption("trash");
+  await expect(page.locator("article.record time")).toHaveAttribute("datetime", catalog.records[2].createdAt);
   await page.getByRole("button", { name: "Empty recently deleted", exact: true }).click();
   const confirmation = page.getByRole("region", { name: "Permanently delete these saved maps?" });
   await expect(confirmation).toContainText("Map 3");
@@ -104,6 +108,7 @@ test("@safety empty trash confirms only deleted IDs and does not touch kept hist
 
 test("storage actions work without offering comparison", async ({ page }) => {
   const first = page.locator("article.record").first();
+  await first.locator("summary").click();
   await first.getByRole("button", { name: "Keep", exact: true }).click();
   await first.getByRole("textbox", { name: "Name", exact: true }).fill("Before the move");
   await first.getByRole("button", { name: "Save name", exact: true }).click();
@@ -112,6 +117,7 @@ test("storage actions work without offering comparison", async ({ page }) => {
   await page.getByRole("checkbox", { name: "Map 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Map 2", exact: true }).check();
   await expect(page.getByRole("button", { name: "Compare selected" })).toHaveCount(0);
+  await page.getByText("Import an archive", { exact: true }).click();
   await page.locator("input[type=file]").setInputFiles({ name: "maps.json", mimeType: "application/json", buffer: Buffer.from("{}") });
   expect(await page.evaluate(() => window.actions.map(({ action, recordIds, name }) => ({ action, recordIds, ...(name === undefined ? {} : { name }) })))).toEqual([
     { action: "keep", recordIds: [id(1)] }, { action: "rename", recordIds: [id(1)], name: "Before the move" }, { action: "pause_capture", recordIds: [] },
@@ -122,6 +128,7 @@ test("storage actions work without offering comparison", async ({ page }) => {
 });
 
 test("@safety access loss removes protected records and action controls", async ({ page }) => {
+  await page.getByRole("checkbox", { name: "Map 1", exact: true }).check();
   await page.getByRole("button", { name: "Select all automatic maps", exact: true }).click();
   await page.evaluate(async () => { window.archive.authorized = false; await window.archive.updateComplete; });
   await expect(page.getByRole("status")).toContainText("Administrator access");
@@ -132,17 +139,22 @@ test("@safety access loss removes protected records and action controls", async 
 });
 
 test("name drafts survive an unrelated capture but never cross robot ownership", async ({ page }) => {
+  await page.locator("article.record summary").first().click();
   const field = page.locator("article.record").first().getByRole("textbox", { name: "Name", exact: true });
   await field.fill("Unsaved kitchen name");
   await page.evaluate(async () => { window.archive.catalog = { ...window.archive.catalog, generation: 8 }; await window.archive.updateComplete; });
   await expect(field).toHaveValue("Unsaved kitchen name");
   await page.evaluate(async () => { window.archive.entryId = "different-entry"; await window.archive.updateComplete; });
+  await expect(field).toBeHidden();
+  await page.locator("article.record summary").first().click();
   await expect(field).toHaveValue("Map 1");
 });
 
 test("@mobile archive controls fit a phone and keep permanent deletion reachable", async ({ page }) => {
   const width = await page.evaluate(() => document.documentElement.clientWidth);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await expect(page.getByRole("button", { name: "Empty recently deleted" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Show" }).selectOption("trash");
   await page.getByRole("button", { name: "Empty recently deleted", exact: true }).click();
   const confirm = page.getByRole("region", { name: "Permanently delete these saved maps?" });
   await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
@@ -195,4 +207,18 @@ test("Map history offers recovery without a selected map and keeps deletion reve
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(remove).toBeFocused();
   expect(await page.evaluate(() => window.actions.length)).toBe(1);
+});
+
+test("map actions appear only for the expanded row or current selection @mobile", async ({ page }) => {
+  const first = page.locator("article.record").first();
+  const bulk = page.getByRole("button", { name: "Export selected" });
+  await expect(bulk).toHaveCount(0);
+  await expect(page.getByText("<0.1 of 48 MiB", { exact: true })).toBeVisible();
+  await first.locator("summary").click();
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(1);
+  await first.getByRole("checkbox").check();
+  await expect(bulk).toBeEnabled();
+  await page.getByRole("combobox", { name: "Show" }).selectOption("kept");
+  await expect(bulk).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
 });

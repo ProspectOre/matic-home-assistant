@@ -77,14 +77,13 @@ See [Photo tours](../photo-tours.md) for room restrictions and optional AI analy
 
 ## Robot settings: Maps and storage
 
-Moved from Map history:
+Administrators can manage stored maps here.
 
-- Storage use as one sentence and a bar ("9 of 12 saved maps · 31 of 48 MiB").
+- Separate meters show the saved map count and storage used across all floors.
 - Automatic saving: on or paused.
 - Recently deleted (24 hours), Export maps, Import maps.
 
-Engineering units ("compressed MiB") and per-record internals stay in the
-diagnostics download. Map details (today's Map diagnostics) is a list of
+Expand a map to manage it. Select maps to reveal bulk actions. Map details (today's Map diagnostics) is a list of
 plain checks with one verdict at the top ("The map is up to date") and Copy
 summary.
 
