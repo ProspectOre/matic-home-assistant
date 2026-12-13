@@ -10,6 +10,8 @@ import type { GalleryPhoto, GalleryViewpoint, PhotoAlbum, PhotoGallery } from ".
 import { forgetPhotoLink, photoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { base, tokens } from "./tokens";
+import { icon, iconClose } from "./icons";
+import { mdiStar, mdiStarOutline, mdiDownloadOutline, mdiChevronLeft, mdiChevronRight, mdiCompareHorizontal, mdiImageOutline } from "@mdi/js";
 import "./viewpoint-editor";
 import "./photo-actions";
 
@@ -102,11 +104,27 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .viewer .ask .send:disabled { opacity:.6 }
 .viewer .ask header .ms-btn { background:transparent; border:none; padding-inline:.25rem; }
 .viewer .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ms-space-2); }
-.viewer .tools [aria-pressed="true"] .mark { color: #f5c518; }
+.viewer .ms-btn { min-block-size:max(44px,var(--ms-control)); border-radius:999px; border:none; gap:.375rem; }
+.viewer .glyph { padding:0; inline-size:max(44px,var(--ms-control)); flex:none; }
+.viewer .ms-icon { inline-size:1.375rem; block-size:1.375rem; flex:none; }
+.viewer .tools [aria-pressed="true"] { color:#ffcf51; }
+.viewer footer .ms-btn { background:transparent; padding-inline:.375rem; }
+.viewer .tools .ask-open { color:#9de4f4; }
+.viewer .tools { align-items:center; }
+.viewer > header p { font:var(--ms-t-body); font-weight:var(--ms-w-medium); }
+.viewer .pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); min-block-size:0; gap:1rem; }
+.viewer .pair figure { display:grid; margin:0; min-block-size:0; grid-template-rows:auto minmax(0,1fr); gap:.5rem; }
+.viewer .pair figcaption { font:var(--ms-t-meta); grid-row:1; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; color:#bec4cb; text-align:start; }
+.viewer .pair figcaption span { color:#fff; font-weight:var(--ms-w-medium); }
+.viewer .pair figure:last-child figcaption span { color:#93e3f3; }
+.viewer .pair img { border-radius:.625rem; }
+@media (max-height: 430px) {
+  .viewer[open]:not(:has(.ask)) { grid-template-rows:auto minmax(var(--ms-control),1fr) auto; grid-template-columns:minmax(0,1fr) auto; gap:.25rem; padding:.375rem; }
+  .viewer > header, .viewer .media { grid-column:1/-1; }
+  .viewer .tools { justify-content:start; }
+  .viewer .pair figure { gap:.125rem; }
+}
 .viewer .tools [role="alert"] { flex-basis: 100%; text-align: center; }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--ms-space-2); min-block-size: 0; }
-.pair figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--ms-space-1); margin: 0; min-block-size: 0; }
-.pair figcaption { font: var(--ms-t-meta); text-align: center; }
 .shot .ms-chip { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); }
 @starting-style { .viewer { translate: 0; } }
 .viewer::backdrop { background: #090a0b; }
@@ -527,8 +545,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   #pair(photo: GalleryPhoto, earlier: GalleryPhoto) {
     return html`<div class="pair">
       <figure>${this.#photo(earlier, this._compareFull, this._compareFailed, () => void this.#readEarlier(earlier))}
-        <figcaption>${this.#caption(earlier)}</figcaption></figure>
-      <figure>${this.#single(photo)}<figcaption>${this.#caption(photo)}</figcaption></figure>
+        <figcaption><span>${this.#t("v4_photo_earlier", "Earlier")}</span>${formatDateTime(earlier.capturedAt, this.dates)}</figcaption></figure>
+      <figure>${this.#single(photo)}<figcaption><span>${this.#t("v4_photo_selected", "Selected")}</span>${formatDateTime(photo.capturedAt, this.dates)}</figcaption></figure>
     </div>`;
   }
 
@@ -606,13 +624,16 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   // The ends use aria-disabled so buttons can keep focus in the unscrolled viewer.
   #viewer(photo: GalleryPhoto) {
     const tasks = this._tasks;
+    const star = this.#t("v4_photos_star", "Star");
+    const download = this.#t("v4_photos_download", "Download");
+    const close = this.#t("v4_close", "Close");
     return html`<dialog class="ms-modal viewer" aria-label=${this.#caption(photo)} @keydown=${this.#keydown}
       @cancel=${(event: Event) => { event.preventDefault(); this._ask ? this.#backToPhoto() : this.#close(); }}
       @pointerdown=${(event: PointerEvent) => { if (event.isPrimary && !this._ask) this.#swipeX = event.clientX; }}
       @pointerup=${this.#swipeEnd} @pointercancel=${() => { this.#swipeX = null; }}>
       <header>
-        <p>${this.#caption(photo)}</p>
-        <button class="ms-btn" type="button" autofocus @click=${() => this.#close()}>${this.#t("v4_close", "Close")}</button>
+        <p>${this._compare && photo.area ? photo.area : this.#caption(photo)}</p>
+        <button class="ms-btn glyph" type="button" autofocus aria-label=${close} title=${close} @click=${() => this.#close()}>${icon(iconClose)}</button>
       </header>
       <div class="media" role="group" aria-label=${this.#caption(photo)} tabindex="-1">
         ${this._compare ? this.#pair(photo, this._compare) : this.#single(photo)}
@@ -623,16 +644,16 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           this.#task = Object.keys(tasks).length === 1 ? Object.keys(tasks)[0]! : "";
           this.#focusQuestion();
         }}>${this.#t("v4_ask", "Ask AI")}</button>` : nothing}
-        <button class="ms-btn" type="button" aria-pressed=${String(photo.starred)} aria-disabled=${String(this._starring)} @click=${() => void this.#star(photo)}>
-          <span class="mark" aria-hidden="true">${photo.starred ? "★" : "☆"}</span> ${this.#t("v4_photos_star", "Star")}</button>
-        ${this._full ? html`<a class="ms-btn" href=${this._full} download=${downloadName(photo)}>${this.#t("v4_photos_download", "Download")}</a>` : nothing}
+        <button class="ms-btn glyph" type="button" title=${star} aria-label=${star} aria-pressed=${String(photo.starred)} aria-disabled=${String(this._starring)} @click=${() => void this.#star(photo)}>
+          ${icon(photo.starred ? mdiStar : mdiStarOutline)}</button>
+        ${this._full ? html`<a class="ms-btn glyph" title=${download} aria-label=${download} href=${this._full} download=${downloadName(photo)}>${icon(mdiDownloadOutline)}</a>` : nothing}
         ${this._compare || earlierOfSamePlace(this.#photos(), photo) ? html`<button class="ms-btn" type="button" @click=${() => void this.#toggleCompare(photo)}>
-          ${this._compare ? this.#t("v4_photos_compare_end", "Show one photo") : this.#t("v4_photos_compare", "Compare with earlier")}</button>` : nothing}
+          ${icon(this._compare ? mdiImageOutline : mdiCompareHorizontal)}${this._compare ? this.#t("v4_photos_compare_end", "Show one photo") : this.#t("v4_photos_compare", "Compare with earlier")}</button>` : nothing}
         ${this._viewerError ? html`<p role="alert">${this._viewerError}</p>` : nothing}
       </div>
       <footer>
-        <button class="ms-btn" type="button" aria-disabled=${String(!this.#neighbour(-1))} @click=${() => this.#step(-1)}>${this.#t("v4_photos_newer", "Newer")}</button>
-        <button class="ms-btn" type="button" aria-disabled=${String(!this.#neighbour(1))} @click=${() => this.#step(1)}>${this.#t("v4_photos_older", "Older")}</button>
+        <button class="ms-btn" type="button" aria-disabled=${String(!this.#neighbour(-1))} @click=${() => this.#step(-1)}>${icon(mdiChevronLeft)}${this.#t("v4_photos_newer", "Newer")}</button>
+        <button class="ms-btn" type="button" aria-disabled=${String(!this.#neighbour(1))} @click=${() => this.#step(1)}>${this.#t("v4_photos_older", "Older")}${icon(mdiChevronRight)}</button>
       </footer>`}
     </dialog>`;
   }

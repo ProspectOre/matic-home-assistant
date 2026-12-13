@@ -29,8 +29,8 @@ const GALLERY = {
   ] }],
 };
 
-const mount = async (page) => {
-  const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });
+const mount = async (page, photoGallery = GALLERY) => {
+  const { panelTag } = await installPanelFixture(page, { photoGallery });
   await page.evaluate(async (tag) => {
     const panel = window.__panelFixture.createPanel();
     document.body.append(panel);
@@ -40,7 +40,7 @@ const mount = async (page) => {
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
-  await expect(gallery.locator(".shot img")).toHaveCount(6);
+  await expect(gallery.locator(".shot img")).toHaveCount(photoGallery.albums[0].photos.length);
   return gallery;
 };
 const open = async (gallery, index) => {
@@ -105,7 +105,7 @@ test("Compare with earlier shows the newest earlier photo of the same view besid
   await viewer.getByRole("button", { name: "Compare with earlier" }).click();
   // The turned photo shares the spot but not the view, so "near" is chosen.
   await expect(viewer.getByRole("img")).toHaveCount(2);
-  await expect(viewer.locator("figcaption")).toHaveText([/^Hall · /, /^Hall · /]);
+  await expect(viewer.locator("figcaption")).toHaveText([/^Earlier.*Nov 19/, /^Selected.*Nov 19/]);
   const reads = await page.evaluate(() => window.__photoReads);
   expect(reads).toContain(`${ROUTE}/near`);
   expect(reads).not.toContain(`${ROUTE}/turned`);
@@ -125,7 +125,7 @@ test("Compare with earlier shows the newest earlier photo of the same view besid
   // Without a pose, photos of the same area compare.
   await viewer.getByRole("button", { name: "Older" }).click();
   await viewer.getByRole("button", { name: "Compare with earlier" }).click();
-  await expect(viewer.locator("figcaption")).toHaveText([/^Den · Nov 16/, /^Den · Nov 17/]);
+  await expect(viewer.locator("figcaption")).toHaveText([/^Earlier.*Nov 16/, /^Selected.*Nov 17/]);
 });
 
 for (const { orientation, viewport, safe, fontSize } of [
@@ -208,3 +208,17 @@ for (const failed of ["near", "now"]) {
     expect(await viewer.getByRole("img").evaluateAll(images => images.map(image => image.src))).toContain(retained);
   });
 }
+
+test("Compare skips photos taken at the same instant or on another floor with the same room name", async ({ page }) => {
+  const gallery = await mount(page, { ...GALLERY, albums: [{ album:"manual", photos:[
+    shot("a", "2026-11-19T18:00:00Z"),
+    shot("b", "2026-11-19T18:00:00Z"),
+    shot("other", "2026-11-19T17:00:00Z", { pose: { ...AT_DOOR, mission_id:8 } }),
+    shot("earlier", "2026-11-18T18:00:00Z"),
+  ] }] });
+  const viewer = await open(gallery, 0);
+  await viewer.getByRole("button", { name:"Compare with earlier" }).click();
+  await expect(viewer.getByRole("img")).toHaveCount(2);
+  await expect(viewer.locator("figcaption").first()).toContainText("Nov 18");
+  expect(await page.evaluate(() => window.__photoReads)).not.toContain(ROUTE + "/other");
+});

@@ -172,7 +172,6 @@ export const shellStyles = [tokens, base, controls, css`
     .problem .ms-btn { justify-self: start; }
 
     .action-bar { display: grid; gap: var(--ms-space-2); margin-block-start: auto; padding-block-start: var(--ms-space-4); }
-    .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }
     .ms-btn--primary[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
 
     .now-pill {
@@ -285,7 +284,6 @@ export const shellStyles = [tokens, base, controls, css`
     .compact .sheet-grip { display: flex; flex-wrap: wrap; container-type: inline-size; row-gap: 0; }
     .compact .sheet-grip .action-bar { display: contents; }
     .compact .sheet-grip .ms-btn--block { inline-size: auto; min-block-size: var(--ms-control); }
-    .compact .sheet-grip .action-reason { flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* On a short, narrow phone the status takes its own row above the actions,
        which then fit on one row. */
     .compact .sheet-grip > .now-bar { flex: 1 1 10rem; padding: 0; background: transparent; }

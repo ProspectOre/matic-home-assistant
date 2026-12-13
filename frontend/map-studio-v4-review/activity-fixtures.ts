@@ -39,6 +39,8 @@ const photos: PhotoGallery = {
         url: `/api/matic_robot/photo/${entryId}/tour-old`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-old` },
     ] },
     { id: "manual", photos: [
+      { id: "kitchen-before", capturedAt: "2026-11-30T18:25:00Z", fromMaticApp: false, starred: false, area: "Kitchen", pose: null,
+        url: `/api/matic_robot/photo/${entryId}/kitchen-before`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/kitchen-before` },
       { id: "app-photo", capturedAt: "2026-11-30T10:00:00Z", fromMaticApp: true, starred: false, area: null, pose: null,
         url: `/api/matic_robot/photo/${entryId}/app-photo`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/app-photo` },
     ] },
@@ -59,7 +61,8 @@ export const setActivityFixtureScenario = (scenario: string): void => {
 
 // Fictional room illustrations for the walkthrough. No household images.
 const image = (path: string) => {
-  const kitchen = path.endsWith("tour-new");
+  const earlier = path.endsWith("kitchen-before");
+  const kitchen = earlier || path.endsWith("tour-new");
   const study = path.endsWith("tour-old");
   const furnishings = kitchen
     ? '<path fill="#668885" d="M0 64H160V95H0Z"/><path stroke="#334e4c" d="M30 65V95M60 65V95M90 65V95M120 65V95"/><path stroke="#fcf5e8" stroke-width="5" d="M0 63H160"/><path fill="#aa774d" d="M0 7H54V42H0ZM116 7H160V42H116Z"/><path fill="#405456" d="M34 45H48L46 61H36Z"/>'
@@ -70,7 +73,9 @@ const image = (path: string) => {
     <rect width="160" height="120" fill="${study ? "#b6c4bd" : "#ede2ce"}"/>
     <path fill="#c49e78" d="M0 88H160V120H0Z"/><path fill="#efe3ce" d="M30 97H130L150 117H10Z"/>
     <path fill="#c5e1ec" stroke="white" stroke-width="3" d="M60 10H110V52H60ZM85 10V52M60 31H110"/>
-    ${furnishings}<path fill="#a55d3f" d="M136 77H155L152 99H139Z"/>
+    ${furnishings}
+    ${earlier ? '<path fill="#9a6743" d="M52 82H90V107H52Z"/><path fill="#d5a570" d="M52 82L60 74H98L90 82Z"/><path fill="#855336" d="M90 82L98 74V99L90 107Z"/><path fill="#ebcb98" d="M68 82L76 74H82L74 82V91H68Z"/>' : ""}
+    <path fill="#a55d3f" d="M136 77H155L152 99H139Z"/>
     <path fill="#47674e" d="M145 78Q117 71 124 48Q143 51 145 78Q136 55 148 34Q160 58 145 78Q148 58 160 60Q160 77 145 78"/>
   </svg>`], { type: "image/svg+xml" });
 };
