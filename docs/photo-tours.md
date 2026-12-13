@@ -14,6 +14,11 @@ one and returns the photos, up to 12 photos in all. A stop is either:
 Viewpoints are in beta: no real robot has driven to one yet. A simulator run
 shows that the integration and the simulator agree, nothing more.
 
+In **Activity → Photos**, admins can **Take photo** where the robot stands or use **Photo tour** to add stops in order.
+Review **Photo privacy** for exclusions, tour permission and cooldown. Under **Ask AI about each photo**, choose a task
+and confirm sharing for this tour. Answers appear only while Photos stays open.
+Choose **Start tour** to begin and **Stop tour** to interrupt. Leaving Photos does not stop the robot.
+
 ## Viewpoints
 
 `matic_robot.save_photo_viewpoint` saves a named spot. Without coordinates it

@@ -1,0 +1,458 @@
+import { LitElement, html, css, nothing, type PropertyValues } from "lit";
+import { BackendError, type MaticBackend } from "./backend";
+import type { Localize } from "./contracts";
+import { controls } from "./controls";
+import { formControls } from "./form-controls";
+import { translate } from "./localize";
+import { base, tokens } from "./tokens";
+import type { PhotoGallery } from "./photo-gallery-data";
+
+interface Settings {
+  revision: string;
+  allowed: boolean;
+  blocked: string[];
+  seconds: number;
+  rooms: Record<string, string>;
+  tasks: Record<string, string>;
+  refusal?: string | null;
+  running: boolean;
+  wait: number;
+  vacuum: string | null;
+  button: string | null;
+}
+type Stop = { room: string } | { viewpoint: string; look_around: number };
+type Result = { entity_id: string; error?: { reason: string }; photos: { room: string; viewpoint?: string; analysis?: { summary: string } }[] };
+type Mode = "home" | "tour" | "privacy";
+
+function settings(value: unknown): Settings {
+  const s = value as Settings;
+  const names = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every(x => typeof x === "string");
+  if (!s || !names(s.rooms) || !names(s.tasks) || typeof s.revision !== "string" ||
+    !Array.isArray(s.blocked) || !s.blocked.every(id => typeof id === "string") ||
+    typeof s.allowed !== "boolean" || typeof s.running !== "boolean" ||
+    !Number.isInteger(s.seconds) || !Number.isInteger(s.wait) ||
+    (s.vacuum !== null && !/^vacuum\.[a-z0-9_]+$/.test(s.vacuum)) ||
+    (s.button !== null && !/^button\.[a-z0-9_]+$/.test(s.button))) throw new Error("invalid-controls");
+  return s;
+}
+
+export class PhotoActions extends LitElement {
+  static override properties = {
+    backend: { attribute: false }, entryId: { attribute: false }, gallery: { attribute: false },
+    localize: { attribute: false }, refresh: { attribute: false },
+  };
+  static override styles = [tokens, base, controls, formControls, css`
+    :host { display:block; min-inline-size:0 }
+    .stack, form, label { display:grid; gap:var(--ms-space-2); min-inline-size:0 }
+    form { gap:var(--ms-space-3) }
+    .row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ms-space-2) }
+    .row > .grow { flex:1 1 8rem; min-inline-size:0 }
+    .row > .ms-btn { flex:1 1 auto }
+    .row > .compact { flex:none }
+    @media (min-height: 600px) {
+      .footer { position:sticky; inset-block-end:0; background:var(--ms-surface-app); padding-block:var(--ms-space-1); z-index:1 }
+      input, textarea, summary, select { scroll-margin-block-end:4rem }
+    }
+    .stop { border-block-end:1px solid var(--ms-line) }
+    .stop .ms-select { inline-size:auto; max-inline-size:46%; min-block-size:var(--ms-control) }
+    .stop .grow { flex:1 1 4rem }
+    .stop .compact { font-size:1.25rem }
+    p,h3 { margin:0; overflow-wrap:anywhere }
+    h3 { font:var(--ms-t-body); font-weight:var(--ms-w-medium) }
+    input,textarea,select { min-inline-size:0; max-inline-size:100%; font:inherit; color:inherit }
+    textarea,input[type=number] { background:var(--ms-surface-card); border:1px solid var(--ms-line);
+      padding:var(--ms-space-2); border-radius:var(--ms-radius-sm); min-block-size:var(--ms-control) }
+    .check { display:flex; align-items:center; min-block-size:var(--ms-control) }
+    .check input { inline-size:1.2rem; block-size:1.2rem; flex:none; accent-color:var(--ms-accent) }
+    .ms-btn { white-space:normal; overflow-wrap:anywhere }
+    .ms-btn:disabled { cursor:default }
+    summary { min-block-size:var(--ms-control); padding-block:var(--ms-space-3); cursor:pointer }
+    .row, .stack, form, .check { overflow-wrap:anywhere }
+    .stack > .row > select.grow { inline-size: auto; min-block-size:var(--ms-control) }
+    .summary { padding:var(--ms-space-3); background:var(--ms-surface-sunken); border-radius:var(--ms-radius-sm) }
+  `];
+
+  backend!: MaticBackend;
+  entryId!: string;
+  gallery!: PhotoGallery;
+  localize?: Localize;
+  refresh!: (manual: boolean) => Promise<boolean>;
+  #state: Settings | null = null;
+  #mode: Mode = "home";
+  #returnTo: Mode = "home";
+  #draft: Settings | null = null;
+  #stops: Stop[] = [];
+  #task = "";
+  #question = "";
+  #consent = false;
+  #busy = false;
+  #stopping = false;
+  #message = "";
+  #answers: string[] = [];
+  #life = new AbortController();
+  #timer = 0;
+  #until = 0;
+  #failed = false;
+  #tour = false;
+
+  #t(key: string, fallback: string, values?: Record<string, string | number>) {
+    return translate(this.localize, key, fallback, values);
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has("entryId") || changed.has("backend") || this.#life.signal.aborted) {
+      window.clearTimeout(this.#timer);
+      this.#life.abort();
+      this.#life = new AbortController();
+      this.#state = null;
+      this.#mode = "home";
+      this.#answers = [];
+      this.#clear();
+      this.#busy = this.#tour = this.#stopping = false;
+      void this.#load();
+    }
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    if (this.#life.signal.aborted) this.requestUpdate();
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#life.abort();
+    this.#clear();
+    this.#answers = [];
+    window.clearTimeout(this.#timer);
+  }
+
+  #clear() {
+    this.#stops = [];
+    this.#task = this.#question = this.#message = "";
+    this.#consent = false;
+    this.#draft = null;
+  }
+
+  #set(state: Settings) {
+    this.#state = state;
+    this.#until = Date.now() + state.wait * 1000;
+    window.clearTimeout(this.#timer);
+    const tick = () => {
+      if (state.running) {
+        if (!this.#tour) void this.#load();
+        return;
+      }
+      this.requestUpdate();
+      if (this.#until > Date.now()) this.#timer = window.setTimeout(tick, Math.min(60_000, this.#until - Date.now() + 100));
+    };
+    if (state.running || state.wait) this.#timer = window.setTimeout(tick, state.running ? 5000 : Math.min(60_000, state.wait * 1000 + 100));
+    this.requestUpdate();
+  }
+
+  async #request(init: RequestInit = { method: "GET" }) {
+    return settings(await this.backend.photoChange(
+      `/api/matic_robot/photo_gallery/${encodeURIComponent(this.entryId)}/controls`, init, this.#life.signal));
+  }
+
+  async #load() {
+    const { signal } = this.#life;
+    this.#failed = false;
+    this.requestUpdate();
+    try {
+      const state = await this.#request();
+      if (signal.aborted) return;
+      const finished = this.#state?.running && !state.running;
+      this.#set(state);
+      if (finished) await this.refresh(false);
+    } catch {
+      if (!signal.aborted) { this.#failed = true; this.requestUpdate(); }
+    }
+  }
+
+  #lastMessage = "";
+  protected override updated() {
+    if (this.#message && this.#lastMessage !== this.#message) {
+      this.renderRoot.querySelector(".feedback")?.scrollIntoView({ block: "nearest" });
+    }
+    this.#lastMessage = this.#message;
+    this.toggleAttribute("editing", this.#mode !== "home" && !this.#tour && !this.#state?.running && !this.#failed);
+  }
+
+  #open(mode: Mode) {
+    this.#message = "";
+    if (mode === "privacy") {
+      this.#returnTo = this.#mode;
+      this.#consent = false;
+    }
+    this.#mode = mode;
+    if (mode === "privacy" && this.#state) this.#draft = structuredClone(this.#state);
+    this.requestUpdate();
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>("h3, .row button")?.focus());
+  }
+
+  async #save(event: SubmitEvent) {
+    event.preventDefault();
+    if (this.#busy || !this.#draft) return;
+    const { revision, allowed, blocked, seconds } = this.#draft;
+    const { signal } = this.#life;
+    this.#busy = true;
+    this.#message = "";
+    this.requestUpdate();
+    try {
+      const updated = await this.#request({ method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision, allowed, blocked, seconds }) });
+      if (signal.aborted) return;
+      this.#set(updated);
+      this.#stops = this.#stops.filter(stop => "room" in stop ? !updated.blocked.includes(stop.room)
+        : this.#views(updated).some(view => view.id === stop.viewpoint));
+      this.#draft = null;
+      if (!updated.allowed) this.#clear();
+      this.#open(this.#returnTo);
+      this.#message = this.#t("v4_photo_saved", "Photo settings saved.");
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof BackendError && error.code === "map_changed") {
+        this.#clear();
+        this.#open("home");
+        this.#message = this.#t("v4_photo_stale", "The map or photo settings changed. Review privacy before continuing.");
+        await this.#load();
+      } else this.#message = this.#t("v4_photo_unsaved", "Couldn’t save these settings. Check the connection and try again.");
+    } finally {
+      if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
+    }
+  }
+
+  #reason(key?: string) {
+    switch (key) {
+      case "photo_tour_battery_unknown": return this.#t("v4_photo_battery", "Wait for the robot to report its battery level.");
+      case "photo_tour_no_arrival": return this.#t("v4_photo_arrival", "The robot couldn’t reach a stop. Check its path or choose a different stop.");
+      case "photo_tour_no_photo": return this.#t("v4_photo_missing", "A photo didn’t arrive. Check the gallery before starting another tour.");
+      case "photo_tour_unreachable": return this.#t("v4_photo_offline", "The robot is offline. Check its connection.");
+      case "photo_tour_not_opted_in": return this.#t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.");
+      case "photo_tour_low_battery": return this.#t("v4_photo_charge", "Charge the robot to at least 20% before starting a tour.");
+      case "photo_tour_room_blocked": return this.#t("v4_photo_blocked", "Photos are off in this room. Choose another room.");
+      case "photo_tour_schedule_conflict": return this.#t("v4_photo_conflict", "A scheduled clean starts soon. Try after it finishes.");
+      case "photo_tour_stopped": return this.#t("v4_photo_stopped", "Tour stopped.");
+      case "photo_tour_robot_busy": return this.#t("v4_photo_busy", "Wait for the robot to finish its current task.");
+      case "photo_tour_ai_failed":
+      case "photo_tour_ai_unavailable": return this.#t("v4_photo_ai_failed", "No answer received. Check the AI task in Home Assistant. Any saved photos are below.");
+      case "photo_tour_rooms_unavailable":
+      case "photo_tour_room_unknown": return this.#t("v4_photo_map", "Check the current map and excluded rooms in Photo privacy.");
+      case "photo_tour_cooldown": return this.#t("v4_photo_wait", "Wait for the time between tours to pass.");
+      default: return this.#t("v4_photo_unconfirmed", "Couldn’t confirm the result. Check the robot and recent photos before trying again.");
+    }
+  }
+
+  async #stop() {
+    if (this.#stopping) return;
+    const { signal } = this.#life;
+    this.#stopping = true;
+    this.#message = "";
+    this.requestUpdate();
+    try {
+      const current = await this.#request();
+      if (signal.aborted) return;
+      if (this.#tour && !current.running) {
+        this.#message = this.#t("v4_photo_stop_check", "The robot hasn’t confirmed this tour. Check its status and try Stop again if needed.");
+        return;
+      }
+      if (current.running && (!current.vacuum || current.vacuum !== this.#state?.vacuum)) throw new Error("robot-changed");
+      if (current.running && current.vacuum) {
+        await this.backend.service("vacuum", "stop", {}, current.vacuum, { acknowledgementTimeout: "mutation" });
+      }
+      if (!signal.aborted) await this.#load();
+    } catch {
+      if (!signal.aborted) this.#message = this.#t("v4_photo_stop_failed", "Stop wasn’t confirmed. Check the robot before trying again.");
+    } finally {
+      if (!signal.aborted) { this.#stopping = false; this.requestUpdate(); }
+    }
+  }
+
+  get #count() { return this.#stops.reduce((sum, s) => sum + ("room" in s ? 1 : s.look_around), 0); }
+
+  #eligible(state: Settings) {
+    return state.allowed && state.vacuum && !state.running && this.#count > 0 && this.#count <= 12 &&
+      this.#stops.every(stop => "room" in stop ? Object.hasOwn(state.rooms, stop.room) && !state.blocked.includes(stop.room)
+        : this.#views(state).some(v => v.id === stop.viewpoint)) &&
+      (!this.#task || (Object.hasOwn(state.tasks, this.#task) && this.#question.trim() && this.#consent));
+  }
+
+  #views(state: Settings) {
+    return this.gallery.viewpoints.filter(v => v.missionId === this.gallery.map?.missionId &&
+      Object.hasOwn(state.rooms, v.roomId) && !state.blocked.includes(v.roomId));
+  }
+
+  async #start(tour: boolean) {
+    const state = this.#state;
+    if (!state || this.#busy || state.running || (tour ? !this.#eligible(state) : !state.button)) return;
+    const { signal } = this.#life;
+    this.#busy = true;
+    this.#answers = [];
+    this.#message = "";
+    this.requestUpdate();
+    try {
+      const current = await this.#request();
+      if (signal.aborted) return;
+      this.#set(current);
+      if (current.revision !== state.revision || current.button !== state.button || current.vacuum !== state.vacuum ||
+        current.running || (tour && (!this.#eligible(current) || current.wait || current.tasks[this.#task] !== state.tasks[this.#task]))) {
+        this.#clear();
+        this.#open("home");
+        this.#message = current.running ? "" : this.#reason(current.wait ? "photo_tour_cooldown" : "photo_tour_rooms_unavailable");
+        return;
+      }
+      if (!tour) {
+        if (current.refusal) { this.#message = this.#reason(current.refusal); return; }
+        await this.backend.service("button", "press", {}, current.button!, { acknowledgementTimeout: "mutation" });
+        if (signal.aborted) return;
+        this.#message = this.#t("v4_photo_waiting", "Waiting for the photo…");
+        this.requestUpdate();
+        const added = await this.refresh(true);
+        if (!signal.aborted) this.#message = added ? this.#t("v4_photo_added", "New photo saved.")
+          : this.#t("v4_photo_pending", "The photo hasn’t arrived yet. Check Photos again shortly.");
+        return;
+      }
+      this.#tour = true;
+      this.requestUpdate();
+      const data = { stops: this.#stops, report_failures: true, ...(this.#task
+        ? { question: this.#question.trim(), ai_task_entity_id: this.#task } : {}) };
+      this.#consent = false;
+      const reply = await this.backend.service("matic_robot", "run_photo_tour", data, current.vacuum!,
+        { returnResponse: true, timeoutMs: 16 * 60_000 }) as { response?: { robots: Result[] }; robots?: Result[] };
+      if (signal.aborted) return;
+      const robot = (reply?.response?.robots ?? reply?.robots)?.find(r => r.entity_id === current.vacuum);
+      if (!robot || robot.error || !robot.photos?.length) {
+        if (robot?.error?.reason === "photo_tour_stopped") {
+          this.#clear();
+          this.#open("home");
+        }
+        this.#message = this.#reason(robot?.error?.reason);
+      } else {
+        this.#answers = robot.photos.flatMap(p => p.analysis?.summary ? [`${p.viewpoint || p.room} — ${p.analysis.summary}`] : []);
+        this.#clear();
+        this.#open("home");
+        this.#message = this.#t("v4_photo_complete", "Photo tour complete.");
+      }
+      await this.refresh(false);
+    } catch (error) {
+      if (!signal.aborted) this.#message = this.#reason((error as { translation_key?: string })?.translation_key);
+    } finally {
+      if (!signal.aborted) {
+        this.#busy = this.#tour = false;
+        this.requestUpdate();
+        if (tour) void this.#load();
+      }
+    }
+  }
+
+  #privacy(s: Settings) {
+    const d = this.#draft!;
+    const missing = s.blocked.filter(id => !Object.hasOwn(s.rooms, id));
+    return html`<form @submit=${this.#save}>
+      <h3 tabindex="-1">${this.#t("v4_photo_privacy", "Photo privacy")}</h3>
+      <label class="check"><input type="checkbox" .checked=${d.allowed} ?disabled=${this.#busy}
+        @change=${(e: Event) => { d.allowed = (e.target as HTMLInputElement).checked; }}>
+        ${this.#t("v4_photo_allow", "Allow unattended photo tours")}</label>
+      <p class="ms-meta">${this.#t("v4_photo_permission", "Allows tours from this panel and automations. Take photo works separately.")}</p>
+      <label>${this.#t("v4_photo_interval", "Minutes between tours")}
+        <input type="number" min="0" max="1440" step="any" required ?disabled=${this.#busy} .value=${String(d.seconds / 60)}
+          @change=${(e: Event) => { d.seconds = Math.round((e.target as HTMLInputElement).valueAsNumber * 60); }}></label>
+      <div><h3>${this.#t("v4_photo_exclude", "No-photo rooms")}</h3>
+        <p class="ms-meta">${this.#t("v4_photo_door", "Home Assistant blocks photos while the robot is in these rooms. Open doors can still be visible. Matic app photos are separate.")}</p>
+        ${!Object.keys(s.rooms).length ? this.#t("v4_photo_no_map", "Wait for the live room map to load before changing privacy.") : nothing}
+        ${[...Object.keys(s.rooms), ...missing].map(id => html`<label class="check">
+          <input type="checkbox" .checked=${d.blocked.includes(id)} ?disabled=${this.#busy}
+            @change=${(e: Event) => {
+              d.blocked = (e.target as HTMLInputElement).checked ? [...d.blocked, id] : d.blocked.filter(r => r !== id);
+              this.requestUpdate();
+            }}><bdi>${s.rooms[id] ?? id}</bdi></label>`)}
+        ${missing.length ? html`<p role="status">${this.#t("v4_photo_removed", "Some excluded rooms are missing from this map. Check the map before removing their exclusions.")}</p>` : nothing}
+      </div>
+      <div class="row footer"><button class="ms-btn" type="button" ?disabled=${this.#busy} @click=${() => this.#open(this.#returnTo)}>${this.#t("v4_photo_cancel", "Cancel")}</button>
+        <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !Object.keys(s.rooms).length || missing.some(id => d.blocked.includes(id))}>
+          ${this.#t("v4_photo_save", "Save settings")}</button></div>
+    </form>`;
+  }
+
+  #builder(s: Settings) {
+    const views = this.#views(s);
+    const rooms = Object.keys(s.rooms).filter(id => !s.blocked.includes(id));
+    const wait = Math.ceil((this.#until - Date.now()) / 60000);
+    const edit = () => { this.#consent = false; this.requestUpdate(); };
+    return html`<div class="stack">
+      <div class="row"><h3 class="grow" tabindex="-1">${this.#t("v4_photo_tour", "Photo tour")}</h3>
+        <button class="ms-btn compact" ?disabled=${this.#busy} @click=${() => { this.#clear(); this.#open("home"); }}>${this.#t("v4_photo_cancel", "Cancel")}</button></div>
+      ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.")}</p>`
+        : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
+        : html`<p class="ms-meta">${this.#t("v4_photo_route", "Matic visits each stop in order, then docks.")}</p>
+        ${this.#stops.map((stop, index) => {
+          const name = "room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name;
+          return html`<div class="row stop"><span class="grow">${index + 1}. <bdi>${name}</bdi></span>
+            ${"viewpoint" in stop ? html`<select class="ms-select" aria-label=${this.#t("v4_photo_turns", "Photos at this viewpoint")}
+              ?disabled=${this.#busy} @change=${(e: Event) => { stop.look_around = Number((e.target as HTMLSelectElement).value); edit(); }}>
+              ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${stop.look_around === n}
+                ?disabled=${this.#count - stop.look_around + n > 12}>${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: n })}</option>`)}
+            </select>` : nothing}
+            <button class="ms-btn compact" aria-label=${this.#t("v4_photo_remove", "Remove stop {number}", { number: index + 1 })}
+              ?disabled=${this.#busy} @click=${() => { this.#stops.splice(index, 1); edit(); }}>×</button></div>`;
+        })}
+        <div class="row">${this.#count < 12 ? html`<select class="ms-select grow" aria-label=${this.#t("v4_photo_add", "Add a stop")} ?disabled=${this.#busy}
+          @change=${(e: Event) => {
+            const select = e.target as HTMLSelectElement;
+            const id = select.value.slice(2);
+            if (id) this.#stops.push(select.value.startsWith("r:") ? { room: id } : { viewpoint: id, look_around: 1 });
+            select.selectedIndex = 0;
+            edit();
+          }}>
+          <option value="">${this.#t("v4_photo_add", "Add a stop")}</option>
+          <optgroup label=${this.#t("v4_photo_rooms", "Rooms")}>${rooms.map(id => html`<option value=${"r:" + id}>${s.rooms[id]}</option>`)}</optgroup>
+          ${views.length ? html`<optgroup label=${this.#t("v4_photo_views", "Viewpoints")}>${views.map(v => html`<option value=${"v:" + v.id}>${v.name}</option>`)}</optgroup>` : nothing}
+        </select>` : nothing}
+        <p class="ms-meta" role="status">${this.#t("v4_photo_budget", "{count} of 12 photos", { count: this.#count })}</p></div>
+        ${this.#stops.some(stop => "viewpoint" in stop && stop.look_around > 1) ? html`<p>${this.#t("v4_photo_turn_warn", "The robot turns between photos. Check that it can’t see into private rooms.")}</p>` : nothing}
+        <details><summary>${this.#t("v4_photo_ask", "Ask AI about each photo")}</summary>
+        <div class="stack">
+        ${Object.keys(s.tasks).length ? html`<label>${this.#t("v4_photo_task", "AI task")}
+          <select class="ms-select" ?disabled=${this.#busy} @change=${(e: Event) => { this.#task = (e.target as HTMLSelectElement).value; edit(); }}>
+            <option value="">${this.#t("v4_photo_no_ai", "No analysis")}</option>
+            ${Object.entries(s.tasks).map(([id, label]) => html`<option value=${id} ?selected=${this.#task === id}>${label} (${id})</option>`)}
+          </select></label>` : html`<p>${this.#t("v4_photo_add_ai", "Set up an AI Task entity in Home Assistant to ask a question.")}</p>`}
+        ${this.#task ? html`<label>${this.#t("v4_photo_question", "Question")}<textarea maxlength="500" ?disabled=${this.#busy}
+          .value=${this.#question} @input=${(e: Event) => { this.#question = (e.target as HTMLTextAreaElement).value; edit(); }}></textarea></label>` : nothing}
+        </div></details>
+        ${this.#task ? html`<label class="check"><input type="checkbox" ?disabled=${this.#busy} .checked=${this.#consent}
+          @change=${(e: Event) => { this.#consent = (e.target as HTMLInputElement).checked; this.requestUpdate(); }}>
+          ${this.#t("v4_photo_consent", "Send every full photo and my question to {task} for this tour. Its provider may use the cloud.", { task: this.#task })}</label>` : nothing}
+        ${wait > 0 ? html`<p role="status">${this.#t("v4_photo_delay", "Next tour available in about {minutes} min.", { minutes: wait })}</p>` : nothing}
+        `}
+      <div class="row footer">
+        <button class="ms-btn" ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${this.#t("v4_photo_privacy", "Photo privacy")}</button>
+        ${s.allowed && s.vacuum && rooms.length ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || wait > 0 || !this.#eligible(s)}
+          @click=${() => void this.#start(true)}>${this.#t("v4_photo_start", "Start tour")}</button>` : nothing}
+      </div>
+    </div>`;
+  }
+
+  protected override render() {
+    const s = this.#state;
+    if (this.#failed && !this.#tour && !s?.running) return html`<p class="ms-meta">${this.#t("v4_photo_controls_failed", "Couldn’t load photo controls.")}
+      <button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button></p>`;
+    if (!s) return nothing;
+    return html`<div class="stack">
+      ${this.#tour || s.running ? html`<div class="row"><p class="grow" role="status">${this.#t("v4_photo_running", "Tour in progress")}</p>
+        <button class="ms-btn ms-btn--secondary" ?disabled=${this.#stopping} @click=${this.#stop}>${this.#t("v4_photo_stop", "Stop tour")}</button></div>`
+        : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
+        : html`<div class="row">
+          <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
+          <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#open("tour")}>${this.#t("v4_photo_tour", "Photo tour")}</button>
+          <button class="ms-btn" ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${this.#t("v4_photo_privacy", "Photo privacy")}</button>
+        </div>${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
+      ${!this.#busy && !s.running && (!s.button || !s.vacuum || !Object.keys(s.rooms).length) && this.#mode !== "privacy"
+        ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
+      ${this.#message ? html`<p class="feedback" role="status">${this.#message}</p>` : nothing}
+      ${s.running && this.#failed ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
+      ${this.#answers.map(answer => html`<p class="summary">${answer}</p>`)}
+    </div>`;
+  }
+}
+if (!customElements.get("matic-photo-actions-v4")) customElements.define("matic-photo-actions-v4", PhotoActions);

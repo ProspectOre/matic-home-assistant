@@ -10,6 +10,7 @@ import { forgetPhotoLink, photoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { base, tokens } from "./tokens";
 import "./viewpoint-editor";
+import "./photo-actions";
 
 export const PHOTO_GALLERY_TAG = "matic-photo-gallery-v4";
 
@@ -34,8 +35,7 @@ const photoMarks = ({ map, viewpoints }: PhotoGallery, draft: ViewpointDraft | n
 
 /**
  * Photos: albums newest first, a grid of each album's pixelated previews, and
- * a full-size viewer. It reads only this robot's photo routes and never moves
- * the robot.
+ * a full-size viewer. The separate photo actions own capture and explicit tours.
  */
 export class MaticPhotoGalleryV4 extends LitElement {
   static override properties = {
@@ -65,11 +65,12 @@ export class MaticPhotoGalleryV4 extends LitElement {
   static override styles = [tokens, base, controls, dialogStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
+matic-photo-actions-v4[editing] ~ :not(dialog) { display: none; }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ms-space-2); }
 .filters label { display: grid; flex: 1 1 9rem; gap: var(--ms-space-1); }
 .filters select, .filters button { min-block-size: 2.75rem; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
 .shot { position: relative; display: grid; align-content: start; inline-size: 100%; min-block-size: 2.75rem; padding: 0; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); overflow: hidden; color: inherit; text-align: start; cursor: pointer; }
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
 .shot img { display: block; inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
@@ -213,6 +214,33 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       if (!controller.signal.aborted) this._load = "failed";
     }
   }
+
+  // Recheck the library without discarding an open viewer or repeating a capture.
+  readonly #refreshPhotos = async (manual: boolean): Promise<boolean> => {
+    const { backend, entryId } = this;
+    const signal = this.#controller?.signal;
+    if (!backend || !entryId || !signal || signal.aborted) return false;
+    const before = new Set(this.#photos().map(photo => photo.id));
+    for (const delay of manual ? [1000, 3000, 8000, 9000] : [0]) {
+      if (delay) await new Promise<void>(resolve => {
+        const done = () => { clearTimeout(timer); signal.removeEventListener("abort", done); resolve(); };
+        const timer = window.setTimeout(done, delay);
+        signal.addEventListener("abort", done, { once: true });
+      });
+      if (signal.aborted) return false;
+      const gallery = await backend.photoGallery(entryId, signal).catch(() => null);
+      if (!gallery || signal.aborted) return false;
+      const added = gallery.albums.some(a => (!manual || a.id === MANUAL_ALBUM) &&
+        a.photos.some(p => !before.has(p.id) && !p.fromMaticApp));
+      if (manual && !added) continue;
+      this._gallery = gallery;
+      this.emit({ type: "show-photo-marks", marks: photoMarks(gallery, this.marks?.draft ?? null) });
+      if (added) { this._roomFilter = null; this._starredOnly = false; }
+      void this.#readPreviews(this.#photos().slice(0, PAGE));
+      return added;
+    }
+    return false;
+  };
 
   /** Reads the previews of one page of photos, a few at a time; a failed one leaves its tile blank. */
   async #readPreviews(photos: readonly GalleryPhoto[]): Promise<void> {
@@ -428,8 +456,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       : this.#t("v4_photos_tour", "Photo tour");
   }
 
-  #caption(photo: GalleryPhoto): string {
-    const when = formatDateTime(photo.capturedAt, this.dates);
+  #caption(photo: GalleryPhoto, compact = false): string {
+    const when = compact ? formatDateTime(photo.capturedAt, this.dates, { hour: "numeric", minute: "2-digit" })
+      : formatDateTime(photo.capturedAt, this.dates);
     const where = photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_from_app", "From the Matic app") : null);
     return where ? `${where} · ${when}` : when;
   }
@@ -442,7 +471,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           ? this.#t("v4_photos_starred_caption", "{caption}, starred", { caption: this.#caption(photo) }) : this.#caption(photo)}
           @click=${(event: Event) => void this.#show(photo, event.currentTarget as HTMLElement)}>
           ${this._previews[photo.id] ? html`<img src=${this._previews[photo.id]} alt="">` : nothing}
-          <span class="caption">${this.#caption(photo)}</span>
+          <span class="caption">${this.#caption(photo, album.id !== MANUAL_ALBUM)}</span>
           ${photo.starred ? html`<span class="ms-chip" aria-hidden="true">★</span>` : nothing}
         </button></li>`)}</ul>
     </section>`;
@@ -522,6 +551,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const photos = this.#filteredPhotos();
     const rooms = this.#roomOptions();
     return html`<div class="stack">
+      <matic-photo-actions-v4 .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
+        .localize=${this.localize} .refresh=${this.#refreshPhotos}></matic-photo-actions-v4>
       ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}
       ${this.#photos().length ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
         ${rooms.length ? html`<label>${this.#t("v4_photos_filter_room", "Room or viewpoint")}
@@ -536,7 +567,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       ${this.#sections().map(({ album, photos: sectionPhotos }) => this.#album(album, sectionPhotos))}
       ${!photos.length ? html`<p class="ms-meta">${albums.length
         ? this.#t("v4_photos_no_matches", "No photos match these filters.")
-        : this.#t("v4_photos_empty", "No photos yet. Press Take photo, or run a photo tour from an automation.")}</p>` : nothing}
+        : this.#t("v4_photos_empty", "No photos yet. New photos will appear here.")}</p>` : nothing}
       ${photos.length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
       <matic-viewpoint-editor-v4 .backend=${this.backend} .entryId=${this.entryId} .localize=${this.localize} .dates=${this.dates}
         .emit=${this.emit} .viewpoints=${viewpoints} .marks=${this.marks} @viewpoints-changed=${this.#viewpointsChanged}></matic-viewpoint-editor-v4>

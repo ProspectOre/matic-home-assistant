@@ -75,11 +75,13 @@ A saved map opens dated and read-only, with no robot. Its actions:
 
 ## Photos
 
-The photo filter shows a grid grouped by tour, with a caption on each tile
-(room or viewpoint, time). Filters: room, starred. A photo opens full screen
-with swipe, star, download and **Compare with earlier**, which lets the
-household pick the earlier photo instead of auto-picking. Take photo sits in
-the Activity header while photos are on. **panel**.
+In Activity, choose Photos and then **Open Photos**. The gallery groups
+photos by tour, with separate single photos. Filter by room, viewpoint or star.
+Open a photo to swipe through the set, star it, download it or compare it
+with the most recent earlier photo of the same place.
+
+Administrators can take a photo, set up a tour and edit privacy here.
+See [Photo tours](../photo-tours.md) for room restrictions and optional AI analysis.
 
 ## Robot settings: Maps and storage
 

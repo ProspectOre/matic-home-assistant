@@ -635,7 +635,7 @@ export class MaticBackend {
     service: string,
     data: Readonly<Record<string, unknown>>,
     entityId: string,
-    options: { returnResponse?: boolean; acknowledgementTimeout?: "mutation" } = {},
+    options: { timeoutMs?: number; returnResponse?: boolean; acknowledgementTimeout?: "mutation" } = {},
   ): Promise<unknown> {
     const hass = this.#getHass();
     if (this.#disposed || typeof hass?.callService !== "function") throw new BackendError("service-unavailable");
@@ -665,7 +665,7 @@ export class MaticBackend {
             reject(Object.assign(new DOMException("Aborted", "AbortError"), { completion: request }));
           };
           this.#serviceWaits.add(cancelWait);
-          timeout = window.setTimeout(() => reject(Object.assign(new BackendError("mutation-timeout"), { completion: request })), REQUEST_TIMEOUTS.mutation);
+          timeout = window.setTimeout(() => reject(Object.assign(new BackendError("mutation-timeout"), { completion: request })), options.timeoutMs ?? REQUEST_TIMEOUTS.mutation);
         }),
       ]);
     } catch (error) {

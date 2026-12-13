@@ -134,6 +134,11 @@ class PhotoTours:
         self._stop_requested = False
         self._cancelled = False
 
+    @property
+    def running(self) -> bool:
+        """Whether a tour owns this runner, including its return trip."""
+        return self._task is not None
+
     def stop(self) -> None:
         """End the robot's tour before another command is sent.
 
@@ -419,15 +424,19 @@ def _check_tour_start(
     battery = operational.battery_percentage
     if battery is not None and battery < MIN_BATTERY_PERCENT:
         raise _error("photo_tour_low_battery", battery=str(battery))
+    wait = tour_wait_seconds(entry)
+    if wait and not skip_cooldown:
+        raise _error("photo_tour_cooldown", seconds=str(wait))
+    return shots
+
+
+def tour_wait_seconds(entry: MaticConfigEntry) -> int:
+    """Remaining delay for a normal tour, shared with the Photos panel."""
     cooldown = max(
         0, int(entry.options.get(CONF_PHOTO_COOLDOWN_SECONDS, DEFAULT_COOLDOWN_SECONDS))
     )
     elapsed = monotonic() - _last_tour_started.get(entry.entry_id, -float("inf"))
-    if elapsed < cooldown and not skip_cooldown:
-        raise _error(
-            "photo_tour_cooldown", seconds=str(max(1, int(cooldown - elapsed)))
-        )
-    return shots
+    return max(1, int(cooldown - elapsed)) if elapsed < cooldown else 0
 
 
 async def _async_photograph(

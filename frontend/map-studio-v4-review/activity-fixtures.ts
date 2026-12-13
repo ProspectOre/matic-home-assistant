@@ -68,6 +68,13 @@ export const activityFixtureBackend = {
     if (photosAccessDenied) throw Object.assign(new Error("forbidden"), { status: 403 });
     return photosEmpty ? { map: null, viewpoints: [], albums: [] } : photos;
   },
+  photoChange: async (path: string, init: RequestInit) => {
+    if (!path.endsWith("/controls")) throw new Error("unsupported walkthrough action");
+    return { revision: "preview", vacuum: "vacuum.preview", button: "button.preview", running: false, wait: 0,
+      rooms: { "room-a": "Kitchen", "room-b": "Living room", "room-c": "Office", "room-d": "Bedroom" },
+      tasks: { "ai_task.example": "Example task" }, allowed: true, blocked: ["room-d"], seconds: 900,
+      ...(init.body ? JSON.parse(String(init.body)) : {}) };
+  },
   photo: async () => image,
   scene: async (_url: string, revision: number) => ({
     scene: scene(revision, "history"), floorCoherent: true, revision, notModified: false,

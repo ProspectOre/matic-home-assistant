@@ -19,6 +19,7 @@ from .area_views import MaticAreaReviewView, MaticAreasView
 from .const import DOMAIN, MATIC_MAP_URL_PATH
 from .daily_limit_view import MaticDailyLimitView
 from .floor_layers import MaticFloorLayersView
+from .photo_controls_view import MaticPhotoControlsView
 from .photo_gallery_view import MaticPhotoGalleryView
 from .photo_star_view import MaticPhotoStarView
 from .photos import MaticRobotPhotoPreviewView, MaticRobotPhotoView
@@ -175,6 +176,7 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticRunHistoryView)
     hass.http.register_view(MaticWifiHeatmapView)
     hass.http.register_view(MaticPhotoGalleryView)
+    hass.http.register_view(MaticPhotoControlsView)
     hass.http.register_view(MaticViewpointsView)
     hass.http.register_view(MaticViewpointView)
     hass.http.register_view(MaticPhotoStarView)

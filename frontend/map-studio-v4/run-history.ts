@@ -508,6 +508,9 @@ class MaticRunHistoryV4 extends LitElement {
               @click=${() => { this._kind = kind; this._shown = 50; }}>${label}</button>`;
           })}
         </div>
+        ${this.state.host.administrator && this.state.host.connected &&
+          (this._kind === "photos" || (photos && this._galleryStatus === "error")) ? html`
+          <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button>` : nothing}
         ${rooms.length || days.size ? html`<div class="scope-filters">
           ${rooms.length ? html`<label class="room-filter ms-meta">${this.#t("v4_activity_filter_room", "Room")}
             <select class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
@@ -545,7 +548,8 @@ class MaticRunHistoryV4 extends LitElement {
               const photos = entry.album.photos.slice(0, 3);
               return html`<article class="entry">
                 <button class="ms-row" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>
-                  <span class="ms-row__body"><strong>${this.#t("v4_activity_photo_tour", "Photo tour")}</strong>
+                  <span class="ms-row__body"><strong>${entry.album.id === "manual"
+                    ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo tour")}</strong>
                     <small>${this.#photoCount(entry.album.photos.length)} · ${entry.occurredAt ? formatDateTime(entry.occurredAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
                   ${photos.length ? html`<span class="thumbs" aria-hidden="true">${photos.map((photo) => this._previews[photo.id]
                     ? html`<img src=${this._previews[photo.id]} alt="" loading="lazy">`
@@ -563,7 +567,7 @@ class MaticRunHistoryV4 extends LitElement {
           })}</div>
         </section>`) : this._kind === "photos" && this._galleryStatus === "ready" && !this._gallery?.albums.length
           ? html`<div><p>${this.#t("v4_activity_photos_empty", "No photos are saved yet.")}</p>
-            <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button></div>`
+          </div>`
           : !canShowEmpty ? nothing : html`<p>${all.length
             ? this.#t("v4_activity_no_matches", "No activity matches these filters.")
             : this.#t("v4_activity_empty", "Cleans, photo tours, and saved maps will appear here.")}</p>`}
@@ -572,7 +576,7 @@ class MaticRunHistoryV4 extends LitElement {
         ${photos && this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
         ${photos && this._galleryStatus === "error" ? html`<div><p class="ms-meta" id="photos-error" role="status">${this.#t("v4_activity_photos_unavailable", "Home Assistant can't load photos right now. Try again.")}</p>
           <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="photos-error" @click=${this.#retryGallery}>${this.#t("v4_retry", "Try again")}</button>
-          <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button></div>` : nothing}
+          </div>` : nothing}
         ${savedMaps && this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
           ? html`<div><p class="ms-meta" id="maps-error" role="status">${this.#t("v4_activity_maps_unavailable", "Home Assistant can't load saved maps right now. Try again.")}</p>
             <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="maps-error" @click=${() => this.emit({ type: "refresh-history" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}

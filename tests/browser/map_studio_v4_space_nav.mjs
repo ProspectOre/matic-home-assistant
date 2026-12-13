@@ -18,11 +18,7 @@ export async function openPhotos(root) {
   await spaceTab(root, "Activity").click();
   const timeline = root.getByRole("region", { name: "Activity timeline" });
   await timeline.getByRole("button", { name: "Photos", exact: true }).click();
-  const tour = timeline.getByRole("button", { name: /^Photo tour/ }).first();
-  const open = timeline.getByRole("button", { name: "Open Photos", exact: true });
-  await expect(tour.or(open)).toBeVisible();
-  if (await tour.isVisible()) await tour.click();
-  else await open.click();
+  await timeline.getByRole("button", { name: "Open Photos", exact: true }).click();
 }
 
 // Map history: a saved-map item in the Activity timeline.

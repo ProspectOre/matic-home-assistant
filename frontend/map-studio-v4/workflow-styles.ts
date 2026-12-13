@@ -7,6 +7,7 @@ import { css } from "lit";
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
 
+    .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
     .workspace.comparison { grid-template-columns: minmax(0, 1fr); }
     .workspace.comparison > .canvas { display: none; }
     .workspace.comparison > .inspector,

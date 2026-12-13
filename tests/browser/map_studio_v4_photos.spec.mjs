@@ -144,7 +144,7 @@ test("Photos explains an empty library and offers Try again after a failed read"
   const panel = await mountPanel(page, { map: null, viewpoints: [], albums: [] });
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
-  await expect(gallery).toContainText("No photos yet. Press Take photo, or run a photo tour from an automation.");
+  await expect(gallery).toContainText("No photos yet. New photos will appear here.");
   await expect(gallery.locator("h3")).toHaveText(["Saved viewpoints"]);
 
   // A photo link outside this robot's photo route fails the whole read, and nothing is fetched.
@@ -357,4 +357,166 @@ test("changing robots clears photo filters and retires outstanding star changes"
   await page.evaluate(() => window.previousStar.resolve(false));
   await gallery.getByRole("button", { name: "Starred only" }).click();
   await expect(gallery.locator(".shot")).toHaveCount(1);
+});
+
+async function photoActions(page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const panel = await mountPanel(page, GALLERY);
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  await expect(actions.getByRole("button", { name: "Take photo" })).toBeVisible();
+  return actions;
+}
+
+test("manual photo waits for a new library record without repeating the command", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "Take photo" }).click();
+  await expect(controls.getByText("Waiting for the photo…")).toBeVisible();
+  const reply = structuredClone(GALLERY);
+  reply.albums[1].photos.unshift(shot("snap", "2026-12-01T12:00:00Z"));
+  await page.evaluate(data => { window.__photoGalleryReply = data; }, reply);
+  await expect(controls.getByText("New photo saved.")).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([
+    { domain: "button", service: "press", data: {}, target: { entity_id: "button.snap" } },
+  ]);
+});
+
+test("tour excludes private rooms and other floors, bounds turns and requires explicit AI consent", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "Photo tour" }).click();
+  const add = controls.getByLabel("Add a stop");
+  await expect(add.locator("option")).toHaveText(["Add a stop", "Kitchen", "Hall", "Back door"]);
+  await add.selectOption("r:r1");
+  await add.selectOption("v:v1");
+  await controls.getByLabel("Photos at this viewpoint").selectOption("4");
+  await expect(controls.getByText("5 of 12 photos")).toBeVisible();
+  await controls.locator("summary").click();
+  await controls.getByLabel("AI task").selectOption("ai_task.test");
+  const run = controls.getByRole("button", { name: "Start tour" });
+  await controls.getByRole("textbox", { name: "Question" }).fill("Is the door closed?");
+  await expect(run).toBeDisabled();
+  const consent = controls.getByRole("checkbox");
+  await consent.check();
+  await controls.getByRole("textbox", { name: "Question" }).fill("Is the back door closed?");
+  await expect(consent).not.toBeChecked();
+  await consent.check();
+  await page.evaluate(() => {
+    window.__tourResponse = { response: { robots: [{ entity_id: "vacuum.synthetic", photos: [
+      { room: "Kitchen", analysis: { summary: "Door looks closed." } },
+    ] }] } };
+  });
+  await run.click();
+  await expect(controls.getByText("Kitchen — Door looks closed.")).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([{
+    domain: "matic_robot", service: "run_photo_tour", target: { entity_id: "vacuum.synthetic" },
+    data: { stops: [{ room: "r1" }, { viewpoint: "v1", look_around: 4 }], report_failures: true,
+      question: "Is the back door closed?", ai_task_entity_id: "ai_task.test" },
+  }]);
+});
+
+test("privacy saves exclusions and cooldown separately from motion or capture", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "Photo privacy" }).click();
+  await controls.getByLabel("Allow unattended photo tours").uncheck();
+  await controls.getByLabel("Kitchen").check();
+  await controls.getByLabel("Minutes between tours").fill("30");
+  await controls.getByRole("button", { name: "Save settings" }).click();
+  await expect(controls.getByText("Photo settings saved.")).toBeVisible();
+  expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: false, blocked: ["r3", "r1"], seconds: 1800 });
+  await controls.getByRole("button", { name: "Photo tour" }).click();
+  await expect(controls.getByText(/Tours are off/)).toBeVisible();
+  await expect(controls.getByRole("button", { name: "Start tour" })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("a tour without AI sends no question and keeps the route after a battery refusal", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "Photo tour" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r2");
+  await page.evaluate(() => {
+    window.__tourResponse = { robots: [{ entity_id: "vacuum.synthetic", photos: [], error: { reason: "photo_tour_low_battery" } }] };
+  });
+  await controls.getByRole("button", { name: "Start tour" }).click();
+  await expect(controls.getByText(/Charge the robot/)).toBeVisible();
+  await expect(controls.locator(".stop bdi")).toHaveText("Hall");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls[0].data)).toEqual({ stops: [{ room: "r2" }], report_failures: true });
+});
+
+test("a failed privacy update preserves the draft and stays independent of the gallery", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "Photo privacy" }).click();
+  await controls.getByLabel("Hall").check();
+  await page.evaluate(() => { window.__rejectPrivacy = true; });
+  await controls.getByRole("button", { name: "Save settings" }).click();
+  await expect(controls.getByText(/Couldn’t save/)).toBeVisible();
+  await expect(controls.getByLabel("Hall")).toBeChecked();
+  expect(await page.evaluate(() => window.__photoControls.blocked)).toEqual(["r3"]);
+  await page.evaluate(() => { window.__rejectPrivacy = false; });
+  await controls.getByRole("button", { name: "Save settings" }).click();
+  await expect(controls.getByText("Photo settings saved.")).toBeVisible();
+  expect(await page.evaluate(() => window.__photoControls.blocked)).toEqual(["r3", "r2"]);
+});
+
+test("Stop tour remains available during the service wait and never repeats the tour", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "Photo tour" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await page.evaluate(() => {
+    window.__tourResponse = new Promise(resolve => {
+      window.__finishTour = () => {
+        window.__photoControls.running = false;
+        resolve({ robots: [{ entity_id: "vacuum.synthetic", error: { reason: "photo_tour_stopped" }, photos: [] }] });
+      };
+    });
+  });
+  await controls.getByRole("button", { name: "Start tour" }).click();
+  await expect(controls.getByRole("button", { name: "Stop tour" })).toBeVisible();
+  await page.evaluate(() => { window.__photoControls.running = true; });
+  await controls.getByRole("button", { name: "Stop tour" }).click();
+  await expect(controls.getByText("Tour stopped.")).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(c => c.service))).toEqual(["run_photo_tour", "stop"]);
+});
+
+test("blocked manual capture and stale tour drafts do not send a robot command", async ({ page }) => {
+  const controls = await photoActions(page);
+  await page.evaluate(() => { window.__photoControls.refusal = "photo_tour_room_blocked"; });
+  await controls.getByRole("button", { name: "Take photo" }).click();
+  await expect(controls.getByText(/Photos are off in this room/)).toBeVisible();
+  await controls.getByRole("button", { name: "Photo tour" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await page.evaluate(() => { window.__photoControls.revision = "new-map"; });
+  await controls.getByRole("button", { name: "Start tour" }).click();
+  await expect(controls.getByText(/Check the current map/)).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("tour caps a twelve-photo route and unlocking a stop restores the picker", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "Photo tour" }).click();
+  const add = controls.getByLabel("Add a stop");
+  for (let i = 0; i < 3; i++) {
+    await add.selectOption("v:v1");
+    await controls.getByLabel("Photos at this viewpoint").last().selectOption("4");
+  }
+  await expect(controls.getByText("12 of 12 photos")).toBeVisible();
+  await expect(add).toHaveCount(0);
+  await controls.getByRole("button", { name: "Remove stop 2" }).click();
+  await expect(controls.getByText("8 of 12 photos")).toBeVisible();
+  await expect(add).toBeVisible();
+  await controls.getByRole("button", { name: "Cancel" }).click();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("a cooldown on reopening Photos holds Start while keeping manual capture available", async ({ page }) => {
+  const controls = await photoActions(page);
+  await page.evaluate(() => { window.__photoControls.wait = 180; });
+  const panel = page.locator("[data-test-panel=true]");
+  await panel.getByRole("button", { name: "Back to Activity" }).click();
+  await openPhotos(panel);
+  await expect(controls.getByRole("button", { name: "Take photo" })).toBeEnabled();
+  await controls.getByRole("button", { name: "Photo tour" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await expect(controls.getByText(/Next tour available in about 3 min/)).toBeVisible();
+  await expect(controls.getByRole("button", { name: "Start tour" })).toBeDisabled();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
