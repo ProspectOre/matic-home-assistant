@@ -1,3 +1,4 @@
+import { coverageControl } from "./cleaning-coverage";
 import { html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { canFollowRobot, forcesTop } from "./state";
@@ -222,6 +223,7 @@ export function mapControls(canvas: MaticMapCanvasV4) {
       <div class="map-control-panel ms-surface ms-surface--overlay" data-map-panel ${ref(mounted)}>
         ${viewGroup(context)}
         ${layersGroup(context)}
+        ${coverageControl(state, canvas.dates, actions.t, actions.intent)}
         ${rideAlong(context)}
       </div>`;
   };

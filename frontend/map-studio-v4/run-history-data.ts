@@ -61,6 +61,7 @@ export interface RepeatTarget {
 }
 
 export interface RunHistory {
+  readonly coverageMaps?: readonly { id: string; startedAt: string }[] | undefined;
   readonly repeatTarget: RepeatTarget | null;
   readonly repeatTargets?: readonly RepeatTarget[] | undefined;
   readonly entryId: string;
@@ -183,6 +184,12 @@ export const parseRunHistory = (value: unknown): RunHistory => {
     entryId: text(payload.entry_id, 128, "invalid-runs"),
     mapSessionKey: optionalText(payload.map_session_key, 128, "invalid-runs"),
     robotHistory: payload.robot_history === true,
+    coverageMaps: payload.robot_history === true && Array.isArray(payload.coverage_maps)
+      ? payload.coverage_maps.slice(0, MAX_RUNS).flatMap((item) => {
+        const startedAt = time(item?.started_at);
+        return startedAt && typeof item?.id === "string" && /^robot-[a-f0-9]{20}$/.test(item.id)
+          ? [{ id: item.id as string, startedAt }] : [];
+      }) : undefined,
     repeatTargets: payload.robot_history === true && Array.isArray(payload.repeat_targets)
       ? payload.repeat_targets.slice(0, 5).map(repeatTarget).filter((item): item is RepeatTarget => item !== null)
       : undefined,

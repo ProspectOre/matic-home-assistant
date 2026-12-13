@@ -203,7 +203,13 @@ class RepeatTarget(TypedDict):
     rooms: list[str]
 
 
+class CoverageMap(TypedDict):
+    id: str
+    started_at: str
+
+
 class RunHistory(TypedDict):
+    coverage_maps: NotRequired[list[CoverageMap]]
     entry_id: str
     map_session_key: str | None
     robot_history: bool

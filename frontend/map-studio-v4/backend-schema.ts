@@ -168,7 +168,13 @@ export interface RepeatTarget {
   readonly rooms: readonly string[];
 }
 
+export interface CoverageMap {
+  readonly id: string;
+  readonly started_at: string;
+}
+
 export interface RunHistory {
+  readonly coverage_maps?: readonly CoverageMap[];
   readonly entry_id: string;
   readonly map_session_key: string | null;
   readonly robot_history: boolean;

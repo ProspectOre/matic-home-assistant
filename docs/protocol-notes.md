@@ -17,6 +17,21 @@ anything that names a home stay out of this repository.
 | Stop reason titles | Matic app 1.183.1 (build 108) | Base APK `15f1ec48…c979fc546`, arm64 split `e7907cb2…dab2e43` |
 | Schedules | Android arm64 `libmegazord.so`, 2026-11-01 | `150e992f40daf46f204f7de349a5ba154fa2c524f6533fdf330b1fa6432840e9` |
 | Cleaning settings | Matic app 1.175.1 against firmware v178.8 | Not recorded |
+| Coverage | Matic Android 1.188.3 (build 123), 2026-12-13 | Base APK `8d49ad1cfa3c687282b42020d757698a9a30bbf81cbf7d6bf18501eedf250647`, arm64 split `8bdb8d7bc391b5759f551e51d28b1f06b10a2fedf76019eb3283539ddc475317`, `libmegazord.so` `77675ee9e45a639ad6e3804e1c8986c623c73bdd789adae9dfbcfd758229f755` |
+
+## Saved cleaning coverage
+
+In a read-only sample, all 20 `coverage_session_thumbnails` records matched
+`coverage_session_history` by the same 22-byte key. Field `2/1` contains a
+WebP image with the floor and coverage already combined. Vacuum-only and
+mop-only results matched teal and mauve areas respectively. Earlier mixed
+runs also showed indigo where both modes cleaned. The viewer uses the original
+image. It does not infer coverage from a route or align old floors to a live map.
+
+The Android library references `map_combined_coverage`, `CoverageMapTile`
+and `process_coverage_map_tile_message`. The app's `coverage.gdshader` reads
+sweep and mop from the low and high nibbles of a texture. The docked robot
+returned no live tiles, so the wire encoding and tile placement remain unverified.
 
 ## Cleaning history (`coverage_session_history`)
 

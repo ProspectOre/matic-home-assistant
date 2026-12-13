@@ -89,6 +89,7 @@ export class MaticMapCanvasV4 extends LitElement {
     scheme: { attribute: false },
   };
 
+  // The focus overlay avoids repainting the whole page on every canvas frame.
   static override styles = [tokens, base, controls, css`
     :host {
       display: block;
@@ -114,8 +115,6 @@ export class MaticMapCanvasV4 extends LitElement {
 
     .map-root.navigating { cursor: grabbing; }
 
-    /* An outline on .map-root repaints the whole page layer on every canvas
-       frame; a positioned overlay keeps the ring out of the frame path. */
     .map-root:focus-visible::after {
       content: "";
       position: absolute;
@@ -130,9 +129,10 @@ export class MaticMapCanvasV4 extends LitElement {
     .map-rail > * { pointer-events: auto; }
     slot[name="scrim"] { display: contents; pointer-events: none; }
     ::slotted(.sheet-scrim) { pointer-events: auto; }
-    .map-context { position: absolute; inset-block-start: 0; inset-inline-start: 0; display: flex; gap: var(--ms-space-2); align-items: center; max-inline-size: calc(100% - 60px); }
+    .map-context, .map-tools { position: absolute; inset-block-start: 0; display: flex; }
+    .map-context { inset-inline-start: 0; gap: var(--ms-space-2); align-items: center; max-inline-size: calc(100% - 60px); }
     ::slotted(select) { min-inline-size: 0; }
-    .map-tools { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: flex; align-items: start; gap: var(--ms-space-1); }
+    .map-tools { inset-inline-end: 0; align-items: start; gap: var(--ms-space-1); }
     .map-control > summary { list-style: none; }
     .map-control > summary::-webkit-details-marker { display: none; }
     .map-controls-pending { position: absolute; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; z-index: 18; max-inline-size: min(20rem, calc(100vw - 1.5rem)); padding: var(--ms-space-2); }
@@ -147,8 +147,7 @@ export class MaticMapCanvasV4 extends LitElement {
 
     .map-message { position: absolute; z-index: 4; }
     /* Only the saved date needs a second row. Keep room selection above the labels. */
-    .map-rail > .ms-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; }
-    .map-rail > .ms-chip { pointer-events: none; }
+    .map-rail > .ms-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; pointer-events: none; }
     .map-rail > .ms-chip > span { overflow: hidden; text-overflow: ellipsis; }
     .map-rail:has(> .ms-chip) .map-tools { inset-block-start: var(--row); }
     .choosing { align-items: center; min-inline-size: 0; }
@@ -535,12 +534,12 @@ export class MaticMapCanvasV4 extends LitElement {
     const layers = (needed === "now" || (needed && showScene)) && this.#rendererLayersStatus !== "idle"
       ? chunkStatus(this.#rendererLayersStatus, this.localize, retry, {
         loading: { key: "v4_renderer_layers_loading", fallback: "Loading map details and room names…" },
-        failed: { key: "v4_renderer_layers_failed", fallback: "Some map details or room names aren't available, so they aren't shown. Reload the page to try again." },
+        failed: { key: "v4_renderer_layers_failed", fallback: "Some map details or room names are missing. Reload to try again." },
       }) : nothing;
     const following = state.followMode !== "off" && this.#cameraFollowStatus !== "idle"
       ? chunkStatus(this.#cameraFollowStatus, this.localize, retry, {
         loading: { key: "v4_camera_follow_loading", fallback: "Starting robot tracking…" },
-        failed: { key: "v4_camera_follow_failed", fallback: "Robot tracking didn't start, so the camera isn't following. Reload the page, then turn tracking on again." },
+        failed: { key: "v4_camera_follow_failed", fallback: "Tracking couldn’t start. Reload, then turn tracking on again." },
       }) : nothing;
     // The store keeps following on through a pose gap; say why the camera holds still.
     const waiting = state.followMode !== "off" && !canFollowRobot(state, state.followMode)
@@ -548,7 +547,7 @@ export class MaticMapCanvasV4 extends LitElement {
     const surface = showScene && this.#surfaceGeometryStatus !== "idle"
       ? chunkStatus(this.#surfaceGeometryStatus, this.localize, retry, {
         loading: { key: "v4_surface_loading", fallback: "Loading detailed map…" },
-        failed: { key: "v4_surface_failed", fallback: "Detailed map isn't available, so you're seeing a simplified map. Reload the page to try again." },
+        failed: { key: "v4_surface_failed", fallback: "Showing a simplified map. Reload to try loading details again." },
       }) : nothing;
     const simplified = showScene && this.#rendererMode === "canvas2d"
       && (topView(state) !== "top" || state.appearance === "photo")

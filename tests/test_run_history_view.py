@@ -242,6 +242,9 @@ async def test_repeat_names_a_single_mission_inside_a_managed_run(
         _request(_hass(_entry(runtime))), "entry"
     )
     payload = json.loads(response.body)
+    assert payload["coverage_maps"] == [
+        {"id": native_run_id(b"den"), "started_at": "2026-10-28T10:00:00+00:00"}
+    ]
     assert len(payload["runs"][0]["rooms"]) == 3
     reviewed = repeat_target(native)
     assert reviewed

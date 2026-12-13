@@ -564,7 +564,7 @@ def test_tabular_numbers_are_one_shared_control_style() -> None:
 def test_the_shell_root_renders_one_dialog() -> None:
     """The shell and each isolated viewer manage one native modal in their own root."""
     sources = _studio_sources()
-    isolated = {"photo-gallery.ts", "rooms-view.ts"}
+    isolated = {"photo-gallery.ts", "rooms-view.ts", "cleaning-coverage.ts"}
     sites = {
         name: len(re.findall(r"<dialog\b", text))
         for name, text in sources.items()

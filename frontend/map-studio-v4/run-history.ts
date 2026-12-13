@@ -1,3 +1,4 @@
+import { coverageControl } from "./cleaning-coverage";
 import type { Translate } from "./plan-copy";
 import { LitElement, css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -429,6 +430,7 @@ class MaticRunHistoryV4 extends LitElement {
     const next = this.#nextStep(run);
     const picture = run.thumbnail ? this.state.runThumbnails[run.thumbnail] : undefined;
     return html`
+      ${run.source === "robot" && run.thumbnail === run.id ? coverageControl(this.state, this.dates, this.#t.bind(this), this.emit, run.id) : nothing}
       ${picture ? html`<img class="thumbnail" src=${picture} alt=${this.#t("v4_run_map_picture", "The robot's map of this clean")}>` : nothing}
       ${run.source === "robot" ? html`<p class="ms-meta">${runStarterLabel(run, (key, fallback, values) => this.#t(key, fallback, values))}</p>` : nothing}
       ${run.rooms.length || run.areas.length ? this.#items([...run.rooms, ...run.areas])
