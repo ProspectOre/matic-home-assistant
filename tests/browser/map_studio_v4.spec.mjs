@@ -633,7 +633,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     ]);
     await page.unroute("**/chunks/home-space-*.js");
     const limited = await loadGallery(page, { scenario: "map-limited" });
-    await expect(limited.locator("#home-reason")).toContainText("Cleaning needs a verified map.");
+    await expect(limited.locator(".now-detail")).toContainText("Cleaning needs a verified map.");
     expect(await limited.evaluate((element) => {
       const { workflow, notice } = element.getWorkspaceSnapshot();
       return { workflow, notice };
@@ -2422,14 +2422,12 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("switch", { name: "Return to the dock when finished" })).toBeInViewport();
   });
 
-  test("a limited map while idle says so and offers one Try again that rechecks", async ({ page }) => {
+  test("a limited map while idle offers one map check", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
-    await expect(gallery.locator(".now-title")).toHaveText("Map limited");
-    await expect(gallery.locator(".now-detail")).toHaveText("Cleaning can't start");
-    await expect(gallery.locator("#home-reason")).toContainText("Cleaning needs a verified map.");
-    // The Clean bar and the shortcut stay, held.
-    await expect(gallery.locator('.clean-bar .ms-btn[aria-disabled="true"], .quick-actions .ms-row[aria-disabled="true"]')).toHaveCount(4);
-    const retry = gallery.locator(".home-actions").getByRole("button", { name: "Try again", exact: true });
+    await expect(gallery.locator(".now-title")).toHaveText("Map is read-only");
+    await expect(gallery.locator(".now-detail")).toHaveText("Cleaning needs a verified map.");
+    await expect(gallery.locator("#home-reason, .clean-bar, .home-shortcuts")).toHaveCount(0);
+    const retry = gallery.locator(".home-actions").getByRole("button", { name: "Check map again", exact: true });
     await expect(retry).not.toHaveAttribute("aria-disabled", "true");
     await page.evaluate((tag) => {
       const element = document.querySelector(tag);
@@ -2448,7 +2446,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         resources: { ...state.resources, catalog: { ...state.resources.catalog, status: "loading" } },
       });
     });
-    await expect(gallery.locator(".now-detail")).toHaveText("Cleaning can't start");
+    await expect(gallery.locator(".now-detail")).toHaveText("Cleaning needs a verified map.");
     await expect(retry).not.toHaveAttribute("aria-disabled", "true");
 
     // While the user's recheck runs the button stays, disabled, and the strip says so.
@@ -2634,7 +2632,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // The catalog failure leaves coherence degraded, so the workspace, not a
     // notice, says the map is limited; the row has no footer button.
     await expect(page.locator(GALLERY_TAG).locator("#home-reason")).toHaveText("Cleaning becomes available automatically when the live map is ready.");
-    await expect(page.locator(GALLERY_TAG).locator(".now-title")).toHaveText("Map limited");
+    await expect(page.locator(GALLERY_TAG).locator(".now-title")).toHaveText("Map is read-only");
     await expect(page.locator(GALLERY_TAG).getByRole("button", { name: "Finding the map" })).toHaveCount(0);
   });
 

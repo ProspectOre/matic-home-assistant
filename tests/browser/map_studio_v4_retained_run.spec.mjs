@@ -177,7 +177,7 @@ test("a retained result preserves current map warning and active-run priority an
     document.body.append(shell);
   });
   const shell = page.locator("#retained-result-shell");
-  await expect(shell.locator(".now-title")).toHaveText("Map limited");
+  await expect(shell.locator(".now-title")).toHaveText("Map is read-only");
   await shell.evaluate(element => element.state = { ...element.state, coherence: "current" });
   await expect(shell.locator(".now-title")).toHaveText("Last run unverified");
   await expect(shell.locator(".now-detail")).toHaveCount(0);

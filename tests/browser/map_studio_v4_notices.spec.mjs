@@ -638,7 +638,7 @@ test("@mobile the polite region holds only the newest message and a cleared noti
   expect(await readRegion(page, "polite")).toEqual(["Newest sample"]);
 });
 
-test("Try again on a limited map rereads the catalog once and is disabled meanwhile", async ({ page }) => {
+test("Check map again on a limited map rereads the catalog once and is disabled meanwhile", async ({ page }) => {
   const limited = {
     entry_id: "synthetic-entry",
     scene_url: "/api/matic_robot/slam_scene/synthetic",
@@ -670,9 +670,9 @@ test("Try again on a limited map rereads the catalog once and is disabled meanwh
   const panel = await mountPanel(page, { initialCatalogEntries: [limited] });
   // The fixture panel fills a 1280 px page, so the strip is the inspector's.
   const strip = panel.locator(".now-copy");
-  await expect(strip).toContainText("Map limited");
-  await expect(strip).toContainText("Cleaning can't start");
-  const retry = panel.locator(".home-actions").getByRole("button", { name: "Try again", exact: true });
+  await expect(strip).toContainText("Map is read-only");
+  await expect(strip).toContainText("Cleaning needs a verified map.");
+  const retry = panel.locator(".home-actions").getByRole("button", { name: "Check map again", exact: true });
   await expect(retry).not.toHaveAttribute("aria-disabled", "true");
 
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
@@ -686,11 +686,11 @@ test("Try again on a limited map rereads the catalog once and is disabled meanwh
 
   await page.evaluate(() => window.__panelFixture.releaseCatalog());
   await expect(retry).not.toHaveAttribute("aria-disabled", "true");
-  await expect(strip).toContainText("Cleaning can't start");
+  await expect(strip).toContainText("Cleaning needs a verified map.");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 
   // The controller that set the flag clears it when it ends: a detach in
-  // mid-recheck leaves Try again working for the reattached panel.
+  // mid-recheck leaves Check map again working for the reattached panel.
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
   await retry.click();
   await expect(retry).toHaveAttribute("aria-disabled", "true");
@@ -704,7 +704,7 @@ test("Try again on a limited map rereads the catalog once and is disabled meanwh
   const before = await page.evaluate(() => window.__panelFixture.catalogReads);
   await retry.click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.catalogReads),
-    "catalog reads after Try again on the reattached panel").toBeGreaterThan(before);
+    "catalog reads after Check map again on the reattached panel").toBeGreaterThan(before);
   await page.evaluate(() => window.__panelFixture.releaseCatalog());
 });
 

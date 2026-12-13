@@ -305,12 +305,12 @@ test.describe("home by state", () => {
     });
   }
 
-  test("a limited map keeps its line and Try again under the heading", async ({ page }) => {
+  test("a limited map keeps the reason and one map check", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
-    await expect(homeReason(gallery)).toHaveText("Cleaning needs a verified map.");
-    await expect(panelOf(gallery).getByRole("button", { name: "Try again", exact: true })).toBeVisible();
-    await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
-    await expect(chooseRooms(gallery)).toHaveAccessibleDescription(/needs a verified map/);
+    await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Cleaning needs a verified map.");
+    await expect(panelOf(gallery).getByRole("button", { name: "Check map again", exact: true })).toBeVisible();
+    await expect(chooseRooms(gallery)).toHaveCount(0);
+    await expect(homeCards(gallery)).toHaveCount(0);
   });
 
   test("robot offline hides the Clean bar and keeps the tabs", async ({ page }) => {

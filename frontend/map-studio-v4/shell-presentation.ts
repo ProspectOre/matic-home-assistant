@@ -14,8 +14,6 @@ export interface StatusPresentation {
   readonly title: string;
   readonly detail: string;
   readonly estimate?: string | undefined;
-  /** True for the idle "Map limited" row, whose sheet body offers Try again. */
-  readonly recheck?: boolean;
   /** Run ID for the last-run row, which links to Cleaning history. */
   readonly history?: string;
 }
@@ -178,11 +176,10 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   // A degraded map while idle can persist, so say so and
   // offer the recheck at once rather than a Ready beside "Finding the map".
   if (state.coherence === "degraded") return {
-    title: t("v4_map_limited", "Map limited"),
+    title: t("v4_map_limited", "Map is read-only"),
     detail: state.rechecking
       ? t("v4_locating_rechecking", "Checking again")
-      : t("v4_cleaning_blocked", "Cleaning can't start"),
-    recheck: true,
+      : t("v4_map_limited_body", "Cleaning needs a verified map."),
   };
   if (state.lastRun && state.lastRun.outcome !== "running" && (state.activity === "docked" || state.activity === "idle" || pausedRunEnded(state))) {
     const run = state.lastRun;
@@ -251,8 +248,8 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
     case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
     case "problem": return t("v4_attention_body", "Check the robot or the Matic app, then start a new clean.");
-    case "map-unavailable": return "";
-    case "map-limited": return t("v4_map_limited_body", "Cleaning needs a verified map.");
+    case "map-unavailable":
+    case "map-limited": return "";
     case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to Wi-Fi.");
     case "reconnecting": return "";
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
