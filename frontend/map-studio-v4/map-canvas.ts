@@ -400,7 +400,7 @@ export class MaticMapCanvasV4 extends LitElement {
     const trail = this.state.trail;
     if (!Number.isSafeInteger(position) || !trail || !trailVisible(this.state)) return;
     const point = trail.segments.flat()[position];
-    if (point) this.#inspect({ kind: "trail", point });
+    if (point) this.#inspect({ kind: "trail", point, scrub:this.narrow });
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {

@@ -23,6 +23,8 @@ export const shellWorkflowStyles = css`
       block-size: 100%; max-block-size: 100%; border-radius: 0; box-shadow: none;
     }
     .gallery:has([photo-editing]) .panel-heading { display:none; }
+    /* Settle the map and the scrollable trail controls in the same layout pass. */
+    .narrow .mobile-sheet[data-workflow="runs"][data-detent="half"] { transition:none; }
     .gallery .workflow { inline-size: min(100%, 72rem); margin-inline: auto; }
     .gallery.quiet .sheet-grip:not(:has(.now-actions, .action-bar)), .gallery.quiet .now-bar:not(:has(button)) { display:none; }
     .gallery .sheet-grip { pointer-events: none; }

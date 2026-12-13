@@ -2,6 +2,7 @@ import type { Translate } from "./plan-copy";
 import { LitElement, css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp } from "./icons";
+import { mdiCheckCircleOutline, mdiPause, mdiPlay } from "@mdi/js";
 import { controls } from "./controls";
 import { rowContentStyles } from "./list-styles";
 import { base, tokens } from "./tokens";
@@ -80,7 +81,14 @@ class MaticRunHistoryV4 extends LitElement {
 .run-photo { display: grid; gap: var(--ms-space-1); min-inline-size: 0; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
 .run-photo img { inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .run-photo time { font: var(--ms-t-meta); }
-.trail-scrubber { display: grid; gap: var(--ms-space-1); }
+.playback { display:flex; align-items:center; gap:.75rem; }
+.playback button { flex:none; padding:0; inline-size:2.75rem; block-size:2.75rem; border-radius:50%; }
+.trail-scrubber { display:grid; min-inline-size:0; flex:1; }
+.entry > .stack { border-block-start:1px solid var(--ms-line); }
+.entry > .stack p { margin:0; }
+.entry .result { margin-block-start:.375rem; color:var(--ms-text); font-weight:var(--ms-w-medium); }
+.entry .guidance { font:var(--ms-t-meta); color:var(--ms-text-quiet); line-height:1.45; }
+.entry .ms-btn { min-block-size:2.75rem; border-radius:.875rem; }
 .trail-scrubber input { inline-size: 100%; min-block-size: 2.75rem; }
 .trail-preview { display: block; inline-size: min(100%, 17rem, 26dvh); aspect-ratio: 1; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .trail-preview path { fill: none; stroke: var(--ms-text); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -89,12 +97,12 @@ class MaticRunHistoryV4 extends LitElement {
 .run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .run p { margin: 0; font: var(--ms-t-meta); }
-.items { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ms-space-1) var(--ms-space-3); margin: 0; font: var(--ms-t-meta); }
-.items dt { overflow-wrap: anywhere; }
-.items dd { margin: 0; color: var(--ms-text-quiet); }
-.items [data-done] { color: inherit; }
-.list { display: grid; gap: var(--ms-space-2); }
-.list .run { padding: 0; border: 0; }
+.items { display:grid; margin:0; gap:.625rem; }
+.items div { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; flex-wrap:wrap; }
+.items dt { overflow-wrap:anywhere; font:var(--ms-t-body); }
+.items dd { display:flex; align-items:center; gap:.3rem; margin:0; font:var(--ms-t-meta); color:var(--ms-text-quiet); }
+.items [data-attention] { color:var(--ms-text); font-weight:var(--ms-w-medium); }
+.items .ms-icon { color:var(--ms-accent); inline-size:1rem; block-size:1rem; }
 .thumbnail { display: block; inline-size: 100%; max-block-size: 12rem; object-fit: contain; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .next p { white-space: pre-line; }
 `];
@@ -116,6 +124,7 @@ class MaticRunHistoryV4 extends LitElement {
   _galleryStatus: "idle" | "loading" | "ready" | "error" = "idle";
   _previews: Readonly<Record<string, string>> = {};
 
+  #timer: number | null = null;
   #linkedRun: string | null = null;
   #focusRun: string | null = null;
   #galleryKey = "";
@@ -129,6 +138,10 @@ class MaticRunHistoryV4 extends LitElement {
       const state = this.state;
       const entryId = state.resources.entry?.entryId;
       const previous = changed.get("state");
+      if (previous?.trail !== state.trail || previous?.resources.entry?.entryId !== entryId) {
+        this.#pause();
+        this._trailPosition = null;
+      }
       if (previous && (previous.resources.entry?.entryId !== entryId
         || (previous.host.administrator && !state.host.administrator))) this.#clearFilters();
       const key = state.host.administrator && state.host.connected && entryId ? entryId : "";
@@ -191,7 +204,12 @@ class MaticRunHistoryV4 extends LitElement {
 
   // Cleaning history asks for the pictures of the runs it shows: the last one
   // and the earlier one open.
-  protected override updated(): void {
+  protected override updated(changed: PropertyValues<this>): void {
+    const controls = this.renderRoot.querySelector<HTMLElement>(".playback");
+    if (!controls) this.#pause();
+    if (controls && changed.has("state") && changed.get("state")?.trail?.id !== this.state.trail?.id) {
+      controls.scrollIntoView({ block:"nearest" });
+    }
     const history = this.#history();
     this.#focusLinkedRun(history);
     const runs = history?.runs ?? [];
@@ -204,6 +222,7 @@ class MaticRunHistoryV4 extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#pause();
     this.#galleryController?.abort();
     for (const url of Object.values(this._previews)) URL.revokeObjectURL(url);
     this._previews = {};
@@ -260,23 +279,22 @@ class MaticRunHistoryV4 extends LitElement {
     return names.length ? formatList(this.dates?.language || "en", names) : this.#t("v4_run_clean", "Clean");
   }
 
-  #when(run: RunRecord, timeOnly = false): string {
+  #when(run: RunRecord, expanded: boolean): string {
     if (!run.startedAt) return this.#t("v4_run_time_unknown", "Time not reported");
-    const started = formatDateTime(run.startedAt, this.dates, timeOnly ? { timeStyle: "short" } : undefined);
-    const seconds = run.endedAt ? (Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000 : NaN;
-    return seconds >= 0 ? `${started} · ${formatDuration(this.dates?.language || "en", seconds)}` : started;
-  }
-
-  #interval(run: RunRecord): string {
-    if (!run.startedAt || !run.endedAt) return this.#when(run);
-    return this.#t("v4_run_interval", "{start} to {end}", {
-      start: formatDateTime(run.startedAt, this.dates),
-      end: formatDateTime(run.endedAt, this.dates),
-    });
+    const start = formatDateTime(run.startedAt, this.dates, { timeStyle:"short" });
+    if (!run.endedAt) return start;
+    const seconds = (Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000;
+    if (!(seconds >= 0)) return start;
+    const day = (value:string) => formatDateTime(value, this.dates, { dateStyle:"medium" });
+    const sameDay = !expanded || day(run.startedAt) === day(run.endedAt);
+    const end = formatDateTime(run.endedAt, this.dates, sameDay ? { timeStyle:"short" } : undefined);
+    const range = expanded && start !== end ? this.#t("v4_run_interval", "{start} to {end}", { start, end }) : start;
+    return `${range} · ${formatDuration(this.dates?.language || "en", seconds)}`;
   }
 
   #outcome(run: RunRecord): string | TemplateResult {
     const t: Translate = (key, fallback, values) => this.#t(key, fallback, values);
+    if (run.ending === "low_battery") return this.#t("v4_run_battery_short", "Stopped early · Low battery");
     if (run.ending !== "smart_stop" || !run.smartStopTarget) return runOutcomeLabel(run, t);
     const marker = "\uE000";
     const phrase = runOutcomeLabel(run, t, marker);
@@ -286,7 +304,7 @@ class MaticRunHistoryV4 extends LitElement {
 
   // One next step, only where the record supports it.
   #nextStep(run: RunRecord): string | null {
-    if (run.ending === "low_battery") return this.#t("v4_run_next_battery", "Let the robot charge, then clean the rest.");
+    if (run.ending === "low_battery" && [...run.rooms, ...run.areas].some(item => !["completed","unknown","unconfirmed"].includes(item.result))) return this.#t("v4_run_next_battery", "After Matic charges, clean the remaining areas.");
     if (run.ending === "robot_problem") return this.#t("v4_run_next_problem", "Check the robot, then clean the rest.");
     const unfinished = [...run.rooms, ...run.areas].some((item) => item.result !== "completed");
     return run.source === "home_assistant" && run.outcome === "not_finished" && unfinished
@@ -312,7 +330,9 @@ class MaticRunHistoryV4 extends LitElement {
 
   #items(items: readonly RunItem[]) {
     return items.length ? html`<dl class="items">${items.map((item) => html`
-      <dt><bdi>${item.name}</bdi></dt><dd ?data-done=${item.result === "completed"}>${this.#result(item.result)}</dd>`)}</dl>` : nothing;
+      <div><dt><bdi>${item.name}</bdi></dt>
+        <dd ?data-attention=${["interrupted","problem","unreachable","partial"].includes(item.result)}>
+          ${item.result === "completed" ? icon(mdiCheckCircleOutline) : nothing}${this.#result(item.result)}</dd></div>`)}</dl>` : nothing;
   }
 
   #trailChoices(run: RunRecord) {
@@ -381,11 +401,10 @@ class MaticRunHistoryV4 extends LitElement {
     const picture = run.thumbnail ? this.state.runThumbnails[run.thumbnail] : undefined;
     return html`
       ${picture ? html`<img class="thumbnail" src=${picture} alt=${this.#t("v4_run_map_picture", "The robot's map of this clean")}>` : nothing}
-      <p class="ms-meta">${this.#interval(run)}</p>
       ${run.source === "robot" ? html`<p class="ms-meta">${runStarterLabel(run, (key, fallback, values) => this.#t(key, fallback, values))}</p>` : nothing}
       ${run.rooms.length || run.areas.length ? this.#items([...run.rooms, ...run.areas])
         : html`<p class="ms-meta">${this.#t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}
-      ${next ? html`<p>${next}</p>` : nothing}
+      ${next ? html`<p class="guidance">${next}</p>` : nothing}
       ${choices.length ? html`<div class="stack" role="group" aria-label=${this.#t("v4_run_trails", "Trails from this clean")}>
         ${choices.map((choice, index) => {
           const shown = selected?.id === choice.id;
@@ -394,19 +413,21 @@ class MaticRunHistoryV4 extends LitElement {
           const savedMap = matchesFrame ? null : this.#savedMapForTrail(choice.mapSessionKey);
           const when = this.#trailWhen(run, choice.startedAt, index);
           const label = matchesFrame
-            ? this.#t("v4_run_show_trail", "Show trail on map")
+            ? shown ? this.#t("v4_run_hide_trail", "Hide trail") : this.#t("v4_run_show_trail", "Show trail on map")
             : shown
               ? this.#t("v4_run_hide_trail_frame", "Hide trail from {date}", { date: when })
               : this.#t("v4_run_show_trail_frame", "Show trail from {date}", { date: when });
           return html`<div class="stack">
             <button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(shown)}
               @click=${() => {
+                this.#pause();
                 this._trailPosition = null;
                 this.emit({ type: "show-trail", trail: shown ? null : choice.id });
               }}>${label}</button>
             ${savedMap ? html`<button class="ms-btn ms-btn--secondary" type="button"
               aria-label=${this.#t("v4_run_show_trail_saved_map_named", "Show trail from {date} on saved map", { date: when })}
               @click=${() => {
+                this.#pause();
                 this._trailPosition = null;
                 this.emit({ type: "show-trail", trail: choice.id, snapshotId: savedMap.id });
               }}>${this.#t("v4_run_show_trail_saved_map", "Show on saved map")}</button>` : nothing}
@@ -421,6 +442,35 @@ class MaticRunHistoryV4 extends LitElement {
     `;
   }
 
+  #pause() {
+    if (this.#timer === null) return;
+    window.clearInterval(this.#timer);
+    this.#timer = null;
+    this.requestUpdate();
+  }
+
+  #seek(position: number) {
+    this._trailPosition = position;
+    this.emit({ type: "inspect-trail-point", position });
+  }
+
+  // Sample recorded points in order. Never draw a path across missing segments.
+  #play(last: number) {
+    if (this.#timer !== null) return this.#pause();
+    const from = this._trailPosition ?? last;
+    const start = from >= last ? 0 : from;
+    const frames = Math.min(last, 120);
+    let frame = 0;
+    this.#seek(start);
+    this.#timer = window.setInterval(() => {
+      if (document.hidden) return this.#pause();
+      const position = Math.min(last, start + Math.floor(++frame * last / frames));
+      this.#seek(position);
+      if (position === last) this.#pause();
+    }, Math.max(100, Math.min(700, 12000 / frames)));
+    this.requestUpdate();
+  }
+
   #trailScrubber() {
     const trail = this.state.trail;
     const points = trail?.segments.flat() ?? [];
@@ -430,16 +480,21 @@ class MaticRunHistoryV4 extends LitElement {
     const valueText = typeof point?.[2] === "number"
       ? formatDateTime(new Date(point[2] * 1000).toISOString(), this.dates)
       : this.#t("v4_inspect_point_of", "{number} of {count}", { number: position + 1, count: points.length });
-    return html`<label class="trail-scrubber">${this.#t("v4_run_trail_scrub", "Clean trail")}
+    const playing = this.#timer !== null;
+    return html`<div class="playback">
+      <button class="ms-btn ms-btn--secondary" type="button"
+        aria-label=${playing ? this.#t("v4_run_pause", "Pause trail") : this.#t("v4_run_play", "Play trail")}
+        @click=${() => this.#play(points.length - 1)}>${icon(playing ? mdiPause : mdiPlay)}</button>
+      <label class="trail-scrubber"><span class="ms-sr-only">${this.#t("v4_run_trail_scrub", "Clean trail")}</span>
       <input class="ms-range" type="range" min="0" max=${String(points.length - 1)} step="1" .value=${String(position)}
         aria-valuetext=${valueText}
         @input=${(event: Event) => {
           const selected = Number((event.currentTarget as HTMLInputElement).value);
-          this._trailPosition = selected;
-          this.emit({ type: "inspect-trail-point", position: selected });
+          this.#pause();
+          this.#seek(selected);
         }}>
-      <output class="ms-meta">${valueText}</output>
-    </label>`;
+      <span class="ms-meta" aria-hidden="true">${valueText}</span>
+    </label></div>`;
   }
 
   // The next run of a schedule set in the Matic app; read only, edited there.
@@ -543,7 +598,8 @@ class MaticRunHistoryV4 extends LitElement {
               const open = this._open === run.id;
               return html`<article class="entry">
                 <button class="ms-row" type="button" data-run=${run.id} aria-expanded=${String(open)} @click=${() => { this._open = open ? null : run.id; }}>
-                  <span class="ms-row__body"><strong><bdi>${this.#title(run)}</bdi></strong><small>${this.#when(run, true)} · ${this.#outcome(run)}</small></span>
+                  <span class="ms-row__body"><strong><bdi>${this.#title(run)}</bdi></strong><small>${this.#when(run, open)}${open ? nothing : html` · ${this.#outcome(run)}`}</small>
+                    ${open ? html`<small class="result">${this.#outcome(run)}</small>` : nothing}</span>
                   ${icon(open ? iconChevronUp : iconChevronDown)}
                 </button>
                 ${open ? html`<div class="stack">${this.#details(run)}${this.#runPhotos(run)}</div>` : nothing}

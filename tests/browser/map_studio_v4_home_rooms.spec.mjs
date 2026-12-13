@@ -1368,7 +1368,7 @@ test.describe("cleaning history", () => {
     await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
     await expect(timeline.locator(".entry")).toHaveCount(3);
     await expect(timeline.locator(".day")).toHaveCount(3);
-    await expect(timeline.locator('[data-run="run-3"]').locator("xpath=ancestor::article")).toContainText("Stopped because the battery was low");
+    await expect(timeline.locator('[data-run="run-3"]').locator("xpath=ancestor::article")).toContainText("Stopped early · Low battery");
 
     const day = timeline.locator("label.date-filter select");
     await expect(day.locator("option")).toHaveCount(4);
@@ -1382,7 +1382,7 @@ test.describe("cleaning history", () => {
     await expect(timeline.locator(".entry")).toHaveCount(2);
     const currentRun = timeline.locator('[data-run="run-3"]');
     await currentRun.click();
-    await expect(timeline).toContainText("Let the robot charge, then clean the rest.");
+    await expect(timeline).toContainText("After Matic charges, clean the remaining areas.");
     await expect(timeline.locator("dt")).toHaveText(["Kitchen", "Living room", "Office"]);
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();

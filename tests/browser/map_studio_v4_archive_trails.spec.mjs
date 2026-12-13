@@ -91,10 +91,70 @@ test("Activity previews archived trails by frame and shows a verified matching s
     };
     element.replaceWorkspaceState({ ...state, trail });
   });
-  await expect(trailGroup.getByRole("button", { name: "Show trail on map", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(trailGroup.getByRole("button", { name: "Hide trail", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(detail.getByRole("img", { name: /Path preview from/ })).toHaveCount(0);
   const matchingScrubber = detail.getByRole("slider", { name: "Clean trail" });
   await matchingScrubber.fill("1");
   const canvas = gallery.locator("matic-map-canvas-v4");
   await expect(canvas.getByRole("heading", { name: "Trail point", exact: true })).toBeVisible();
+});
+
+test("recorded trail playback pauses, seeks, finishes and resets when the trail changes", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs"});
+  const row = gallery.locator('[data-run="run-3"]');
+  await row.click();
+  const play = gallery.getByRole("button", {name:"Play trail"});
+  const pause = gallery.getByRole("button", {name:"Pause trail"});
+  const slider = gallery.getByRole("slider", {name:"Clean trail"});
+  await expect(slider).toHaveValue("8");
+  await play.click();
+  await expect(slider).toHaveValue("0");
+  await pause.click();
+  await expect(play).toBeVisible();
+  await slider.fill("6");
+  await play.click();
+  await expect(slider).toHaveValue("8");
+  await expect(play).toBeVisible();
+  await play.click();
+  await slider.fill("3");
+  await expect(play).toBeVisible();
+  await expect(slider).toHaveAttribute("aria-valuetext","4 of 9");
+  await play.click();
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({...state, trail:{...state.trail,segments:[[[0,0],[1,1]]]}});
+  });
+  await expect(play).toBeVisible();
+  await expect(slider).toHaveValue("1");
+  await play.click();
+  await row.click();
+  await expect(slider).toHaveCount(0);
+  await row.click();
+  await expect(play).toBeVisible();
+});
+
+test("opening an interrupted clean keeps the room breakdown and timing readable @mobile", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs", narrow:true});
+  const trail = await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({...state,trail:null});
+    return state.trail;
+  });
+  await gallery.getByRole("button", {name:"Cleans",exact:true}).click();
+  const row = gallery.locator('[data-run="run-3"]');
+  await row.click();
+  const detail = row.locator("xpath=ancestor::article");
+  await expect(row.locator(".result")).toHaveText("Stopped early · Low battery");
+  await expect(row).not.toContainText("2026");
+  await expect(detail.locator("dd")).toHaveText(["Done","Interrupted","Not started"]);
+  await expect(detail.getByRole("button",{name:"Show trail on map"})).toBeInViewport();
+  await gallery.evaluate((el, trail) => el.replaceWorkspaceState({...el.getWorkspaceSnapshot(),trail}), trail);
+  const play = detail.getByRole("button",{name:"Play trail"});
+  await expect(play).toBeInViewport({ratio:1});
+  await play.tap();
+  const map = gallery.locator("matic-map-canvas-v4");
+  await expect(map.locator('[data-key="marked"]')).toHaveCount(1);
+  await expect(map.locator(".inspect")).toHaveCount(0);
+  await expect(map.locator(".map-key")).not.toHaveAttribute("open", "");
+  await expect(detail.getByRole("button",{name:"Pause trail"})).toBeInViewport({ratio:1});
 });

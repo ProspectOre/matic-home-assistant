@@ -47,7 +47,7 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     marked ? ["marked", "", t("v4_key_marked", "Point you're inspecting")] : null,
   ].filter((row): row is string[] => row !== null);
   if (!rows.length) return nothing;
-  return html`<details class="map-key ms-surface ms-surface--floating" open>
+  return html`<details class="map-key ms-surface ms-surface--floating" ?open=${!(state.workflow === "runs" && state.narrowHint && trail)}>
     <summary>${t("v4_map_key", "Map key")}</summary>
     <ul>${rows.map(([key, style, label]) => html`<li data-key=${key}><span class="key-swatch" style=${style}></span><span>${label}</span></li>`)}</ul>
   </details>`;
