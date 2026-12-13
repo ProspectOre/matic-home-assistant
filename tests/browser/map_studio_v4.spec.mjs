@@ -5818,7 +5818,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(copyButton).toBeFocused();
     expect(await page.evaluate(() => window.__legacyCopies)).toEqual([{
       command: "copy",
-      value: expect.stringContaining("Connection: Connected"),
+      value: expect.stringContaining("Home Assistant: Connected"),
     }]);
     expect(await page.evaluate(() => ({
       temporaryTextareas: document.querySelectorAll('textarea[aria-hidden="true"]').length,

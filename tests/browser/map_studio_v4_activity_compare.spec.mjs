@@ -64,9 +64,14 @@ test("Map details prioritizes status and offers selectable text if both copy met
   });
   const copy = gallery.getByRole("button", { name: "Copy summary" });
   await expect(copy).toBeInViewport();
+  await page.screenshot({ path: test.info().outputPath("map-details.png"), scale: "css", animations: "disabled" });
+  await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), command: "pending" }));
+  await expect(copy).toBeEnabled();
   await copy.click();
   const manual = gallery.getByRole("textbox", { name: "Support summary" });
-  await expect(manual).toHaveValue(/Connection: Connected/);
+  await expect(manual).toHaveValue(/Home Assistant: Connected\nRobot: Connected/);
+  await expect(manual).toBeFocused();
+  expect(await manual.evaluate((field) => field.selectionEnd - field.selectionStart)).toEqual((await manual.inputValue()).length);
   expect(await manual.inputValue()).not.toMatch(/Kitchen|House|synthetic-entry/);
   await gallery.getByText("Technical details", { exact: true }).click();
   await expect(gallery.getByText("Map health", { exact: true })).toBeVisible();
@@ -76,6 +81,12 @@ test("Map details prioritizes status and offers selectable text if both copy met
   });
   await expect(gallery.getByText(/The robot is offline\. Map updates/)).toBeVisible();
   await expect(gallery.getByText("Your map is up to date.")).toHaveCount(0);
+  await expect(manual).toHaveValue(/Home Assistant: Connected\nRobot: Offline/);
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, host: { ...state.host, connected: false } });
+  });
+  await expect(manual).toHaveValue(/Home Assistant: Offline\nRobot: Unknown/);
 });
 
 test("saved map actions fit the phone without opening diagnostics @mobile", async ({page}) => {

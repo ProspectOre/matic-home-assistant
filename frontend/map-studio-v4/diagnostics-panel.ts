@@ -14,7 +14,6 @@ export class MaticMapDiagnosticsV4 extends LitElement {
   static override properties = {
     state: { attribute: false },
     localize: { attribute: false },
-    disabled: { type: Boolean },
     _copyStatus: { state: true },
   };
 
@@ -26,14 +25,16 @@ export class MaticMapDiagnosticsV4 extends LitElement {
 .diagnostics dd { text-align:end; overflow-wrap:anywhere; margin: 0; font-weight: var(--ms-w-medium); }
 p { margin:0; }
 p:empty { display:none; }
-summary { cursor:pointer; min-block-size:44px; padding-block:12px; }
+summary { cursor:pointer; min-block-size:44px; list-style:none; display:flex; align-items:center; justify-content:space-between; font:var(--ms-t-meta); color:var(--ms-text-quiet); }
+summary::-webkit-details-marker { display:none; }
+summary::after { content:""; width:7px; height:7px; margin-inline:8px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+details[open] summary::after { transform:rotate(225deg); }
 textarea { inline-size:100%; min-block-size:9rem; font:var(--ms-t-meta); }
 .ms-btn { min-block-size:44px; }
 `];
 
   state: WorkspaceState = initialWorkspaceState();
   localize?: Localize;
-  disabled = false;
   _copyStatus: "idle" | "copied" | "failed" = "idle";
   #copyTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -57,7 +58,7 @@ textarea { inline-size:100%; min-block-size:9rem; font:var(--ms-t-meta); }
       return this.#t("v4_check_floor_plan", "The robot can’t match this map to the current floor.");
     }
     if (reason === "map_session_unverified") return this.#t("v4_check_session", "The robot hasn’t confirmed the current map yet.");
-    if (!map.available || coherence === "unavailable") return this.#t("v4_check_no_map", "The live map is unavailable. Check the robot’s connection.");
+    if (!map.available || coherence === "unavailable") return this.#t("v4_check_no_map", "The robot is connected, but its live map is unavailable.");
     if (!map.floorCoherent) return this.#t("v4_check_floor", "The robot hasn’t confirmed which floor it’s on.");
     if (coherence !== "current" || !map.sessionVerified || !map.complete || reason || resources.entry?.health !== "ready") {
       return this.#t("v4_check_partial", "The map may be incomplete. If this continues, copy the summary for support.");
@@ -66,14 +67,18 @@ textarea { inline-size:100%; min-block-size:9rem; font:var(--ms-t-meta); }
   }
 
   #supportRows(): ReadonlyArray<readonly [string, string]> {
-    const entry = this.state.resources.entry;
+    const { host, resources } = this.state;
+    const entry = resources.entry;
+    const connected = this.#t("v4_connected", "Connected");
+    const offline = this.#t("v4_offline", "Offline");
     const yes = this.#t("v4_yes", "Yes");
     const no = this.#t("v4_no", "No");
     const seen = this.#t("v4_seen", "Seen");
     const notSeen = this.#t("v4_not_seen", "Not seen");
     const unknown = this.#t("v4_unknown", "Unknown");
     return [
-      [this.#t("v4_connection", "Connection"), this.state.host.connected ? this.#t("v4_connected", "Connected") : this.#t("v4_offline", "Offline")],
+      [this.#t("v4_home_assistant", "Home Assistant"), host.connected ? connected : offline],
+      [this.#t("v4_robot", "Robot"), !host.connected ? unknown : host.robotConnected ? connected : offline],
       [this.#t("v4_map_state", "Map status"), String(this.state.coherence)],
       [this.#t("v4_floor_verified", "Floor confirmed"), this.state.map.floorCoherent ? yes : no],
       [this.#t("v4_session_verified", "Map ready"), this.state.map.sessionVerified ? yes : no],
@@ -132,26 +137,35 @@ textarea { inline-size:100%; min-block-size:9rem; font:var(--ms-t-meta); }
     if (clipboard && typeof clipboard.writeText === "function") {
       try {
         await clipboard.writeText(summary);
-        this.#setCopyStatus("copied");
+        if (this.isConnected) this.#setCopyStatus("copied");
         return;
       } catch {
         // LAN origins can expose the API but reject writes; fall back to selection copy.
       }
     }
-    this.#setCopyStatus(this.#legacyCopy(summary, source instanceof HTMLElement ? source : null) ? "copied" : "failed");
+    if (!this.isConnected) return;
+    if (this.#legacyCopy(summary, source instanceof HTMLElement ? source : null)) {
+      this.#setCopyStatus("copied");
+      return;
+    }
+    this.#setCopyStatus("failed");
+    await this.updateComplete;
+    const field = this.renderRoot.querySelector("textarea");
+    field?.focus();
+    field?.select();
   }
 
   protected override render() {
     const copyStatus = this._copyStatus === "copied"
       ? this.#t("v4_copied", "Copied")
       : this._copyStatus === "failed"
-        ? this.#t("v4_copy_failed", "The summary could not be copied. Select the text to copy it by hand.")
+        ? this.#t("v4_copy_failed", "Automatic copy failed. Use Copy on the selected text.")
         : "";
     return html`
       <div class="stack">
-        <strong>${this.#verdict()}</strong>
-        <p class="ms-meta">${this.#t("v4_support_privacy", "The support summary excludes your map, room names and device IDs.")}</p>
-        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.disabled} @click=${(event: Event) => void this.#copySummary(event.currentTarget)}>${icon(iconCopy)}<span>${this.#t("v4_copy_summary", "Copy summary")}</span></button>
+        <strong aria-live="polite">${this.#verdict()}</strong>
+        <p class="ms-meta">${this.#t("v4_support_privacy", "The summary leaves out your map, room names and device IDs.")}</p>
+        <button class="ms-btn ms-btn--secondary" type="button" @click=${(event: Event) => void this.#copySummary(event.currentTarget)}>${icon(iconCopy)}<span>${this.#t("v4_copy_summary", "Copy summary")}</span></button>
         <p class="ms-meta" role="status" aria-live="polite">${copyStatus}</p>
         ${this._copyStatus === "failed" ? html`<textarea readonly aria-label=${this.#t("v4_check_summary", "Support summary")}
           @focus=${(event: FocusEvent) => (event.currentTarget as HTMLTextAreaElement).select()}
