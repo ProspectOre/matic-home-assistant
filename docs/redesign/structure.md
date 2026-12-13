@@ -98,6 +98,8 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 Each space has one empty state with a single action: no robot → Open
 integration; no map yet → "Start a clean in the Matic app to map your home";
 no plans → Create a plan; no activity → "Cleans, photo tours, and saved maps will appear here."
+While locating, Home shows whether Matic is confirming the floor or checking the live map. If verification lasts eight seconds after the Home tools load, **Check map again** becomes available. Switching robots resets that wait.
+
 When Home can display the map but cannot verify it, **Check map again** refreshes its status without starting a clean. The map controls remain available. Cleaning shortcuts return when the map is verified and the robot is ready.
 
 If the live map fails to load while the robot is idle and no saved map is available, Home replaces cleaning shortcuts with **Try again**. A transient read failure can also recover automatically. An active clean retains its Stop control.

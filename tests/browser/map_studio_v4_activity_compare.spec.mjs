@@ -217,3 +217,63 @@ test("a limited map stays visible until verification restores cleaning @mobile",
   await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeEnabled();
   await expect(gallery.getByRole("group", { name: "Ways to clean" })).toBeVisible();
 });
+
+test("locating offers a delayed check and clears it once the map is ready @mobile", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "transition", narrow: true });
+  await settleWorkspace(gallery);
+  const check = gallery.getByRole("button", { name: "Check map again", exact: true });
+  await expect(gallery.locator(".now-detail")).toHaveText("Confirming the current floor");
+  await expect(gallery.locator(".map-message strong")).toBeHidden();
+  await expect(gallery.locator(".clean-bar, .home-shortcuts, .panel-description")).toHaveCount(0);
+  await expect(check).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("locating.png"), scale: "css", animations: "disabled" });
+  await page.clock.fastForward(4500);
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, map: { ...state.map, floorCoherent: true } });
+  });
+  await expect(gallery.locator(".now-detail")).toHaveText("Checking the live map");
+  await expect(check).toHaveCount(0);
+  await page.clock.fastForward(4000);
+  await expect(check).toBeInViewport();
+  await gallery.evaluate((element) => {
+    element.__mapActions = [];
+    element.addEventListener("matic-workspace-action", (event) => element.__mapActions.push(event.detail));
+  });
+  await check.click();
+  await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), rechecking: true }));
+  const pending = gallery.getByRole("button", { name: "Checking again" });
+  await expect(pending).toHaveAttribute("aria-disabled", "true");
+  await pending.dispatchEvent("click");
+  expect(await gallery.evaluate((element) => element.__mapActions)).toEqual([{ id: "recheck-status" }]);
+  await gallery.evaluate((element) => element.setScenario("ready"));
+  await expect(pending).toHaveCount(0);
+  await expect(check).toHaveCount(0);
+  await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeEnabled();
+});
+
+test("cold-start locating resets its delayed check when the robot changes @mobile", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "transition", narrow: true });
+  await settleWorkspace(gallery);
+  const check = gallery.getByRole("button", { name: "Check map again", exact: true });
+  await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), optionalUiReady: false }));
+  await page.clock.fastForward(2000);
+  await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), optionalUiReady: true }));
+  await expect(gallery.locator(".map-message strong")).toBeHidden();
+  await page.clock.fastForward(5000);
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, selection: { ...state.selection, entryId: "second" },
+      robots: [{ entryId: "second", label: "Second robot" }] });
+  });
+  await expect(gallery.locator(".now-title")).toHaveText("Locating");
+  await page.clock.fastForward(4000);
+  await expect(check).toHaveCount(0);
+  await page.clock.fastForward(4500);
+  await expect(check).toBeVisible();
+  await gallery.evaluate((element) => element.setScenario("ready"));
+  await page.clock.fastForward(10000);
+  await expect(check).toHaveCount(0);
+});

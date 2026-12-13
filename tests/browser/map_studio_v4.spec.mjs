@@ -6364,12 +6364,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator("matic-map-canvas-v4 .map-message")).toContainText("Locating");
     // The shell's polite live region has no role or name, so the class is the only handle.
     await expect(gallery.locator(".root > .ms-sr-only[aria-live=polite]")).toHaveText("Locating");
-    // Locating has no footer button; the sheet body gives
-    // the reason once, under the heading, and the held cards point at it.
-    await expect(gallery.getByRole("button", { name: "Finding the map" })).toHaveCount(0);
-    await expect(gallery.locator("#home-reason")).toHaveText("Waiting for the robot to confirm which floor it is on.");
-    await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true }))
-      .toHaveAccessibleDescription("Waiting for the robot to confirm which floor it is on.");
+    await expect(gallery.locator(".now-detail")).toHaveText("Confirming the current floor");
+    await expect(gallery.locator("#home-reason, .clean-bar")).toHaveCount(0);
     await expect(mapLive).toContainText("not available");
   });
 

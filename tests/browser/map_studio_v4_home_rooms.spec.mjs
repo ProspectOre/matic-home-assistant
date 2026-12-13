@@ -163,7 +163,6 @@ const shortcutsGroup = (gallery) => gallery.getByRole("group", { name: "Shortcut
 // Every control on home that starts a clean: the Clean bar, then shortcuts.
 const homeCards = (gallery) => panelOf(gallery).locator('.clean-bar > button, .quick-actions button[data-launcher^="run:"]');
 const home = (gallery) => gallery.getByRole("heading", { name: "Home", level: 2 });
-const LOCATING = "Waiting for the robot to confirm which floor it is on.";
 const BUSY = "You can start a new clean when it's done.";
 
 test.describe("home by state", () => {
@@ -231,19 +230,13 @@ test.describe("home by state", () => {
     await expect(homeReason(gallery)).toHaveText(reason);
   });
 
-  test("locating keeps the heading and demotes every card with one shared reason (H3)", async ({ page }) => {
+  test("locating keeps navigation available without disabled cleaning actions (H3)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "transition" });
     await expect(home(gallery)).toBeAttached();
-    await expect(homeReason(gallery)).toHaveText(LOCATING);
-    await expect(homeCards(gallery)).toHaveCount(5);
-    for (const card of await homeCards(gallery).all()) {
-      await expect(card).toHaveAttribute("aria-disabled", "true");
-      await expect(card).toHaveAccessibleDescription(new RegExp(LOCATING));
-      await expect(card).not.toContainText(LOCATING);
-    }
-    await chooseRooms(gallery).dispatchEvent("click");
-    expect((await snapshot(page)).workflow).toBe("none");
-    await expect(spaceTab(gallery, "Activity")).not.toHaveAttribute("aria-disabled", "true");
+    await expect(gallery.locator(".now-detail")).toHaveText("Confirming the current floor");
+    await expect(homeReason(gallery)).toHaveCount(0);
+    await expect(homeCards(gallery)).toHaveCount(0);
+    await expect(spaceTab(gallery, "Activity")).toBeEnabled();
   });
 
   for (const scenario of ["cleaning", "cleaning-between-rooms", "returning", "recharging", "starting-command", "stopping-command", "task-in-progress"]) {
@@ -462,7 +455,7 @@ test.describe("home by state", () => {
 
   test("forced colors draw a held Clean bar button in GrayText with a border", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
-    const gallery = await loadGallery(page, { scenario: "transition" });
+    const gallery = await loadGallery(page, { scenario: "cleaning" });
     const probe = await page.evaluate(() => {
       const element = document.createElement("span");
       element.style.color = "GrayText";

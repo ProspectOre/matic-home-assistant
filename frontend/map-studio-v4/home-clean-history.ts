@@ -128,10 +128,10 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
   }
   const kind = homeState(state);
   const failed = liveMapFailed(state);
-  if (kind === "map-unavailable" || kind === "map-limited") return html`
+  if (kind === "map-unavailable" || kind === "map-limited" || kind === "locating") return html`
     <style>
       .home-actions.map-recovery { padding-block-end: var(--ms-space-2); }
-      ${kind === "map-unavailable" ? `
+      ${kind === "map-unavailable" || (kind === "locating" && !state.fullMap) ? `
       .map-canvas::part(map-message-text) { display:none; }
       .map-canvas::part(missing-map) {
         background: transparent; box-shadow: none; border: 0; pointer-events:none;

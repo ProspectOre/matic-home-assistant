@@ -111,7 +111,8 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     };
   }
   if (!state.comparisonActive && (state.coherence === "verifying" || state.coherence === "booting")) {
-    return { title: t("v4_locating", "Locating"), detail: t("v4_finding_map", "Finding the current map") };
+    return { title: t("v4_locating", "Locating"), detail: state.map.floorCoherent
+      ? t("v4_finding_map", "Checking the live map") : t("v4_reason_locating", "Confirming the current floor") };
   }
   if ((state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive)
     && (state.activity === "idle" || state.activity === "docked" || state.activity === "unknown")) {
@@ -244,7 +245,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
         : heldReasonKey(state) ?? { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
       return t(held.reasonKey, held.reason);
     }
-    case "locating": return t("v4_reason_locating", "Waiting for the robot to confirm which floor it is on.");
+    case "locating": return "";
     case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
     case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
     case "problem": return t("v4_attention_body", "Check the robot or the Matic app, then start a new clean.");
