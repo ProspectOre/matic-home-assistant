@@ -868,7 +868,7 @@ for (const narrow of [true, false]) {
   test.describe(`the Rooms view (narrow: ${narrow})`, () => {
     test(`starts with no selection: header, collapsed settings, plain rows and a disabled Clean (R1)${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms", narrow });
-      await expect(description(gallery)).toHaveText("Select rooms on the map or in the list below.");
+      await expect(description(gallery)).toHaveText("Tap the map or choose from the list.");
       await expect(gallery.getByRole("heading", { level: 3, name: "Rooms to clean" })).toBeVisible();
       await expect(listHeader(gallery).getByText(/\d+ selected/)).toHaveCount(0);
       await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toHaveCount(0);
@@ -882,7 +882,7 @@ for (const narrow of [true, false]) {
       }
       await expect(gallery.getByRole("button", { name: /^Settings for / })).toHaveCount(0);
       await expect(primary(gallery)).toHaveAttribute("aria-disabled", "true");
-      await expect(primaryReason(gallery)).toHaveText("Choose at least one named room to start cleaning.");
+      await expect(primaryReason(gallery)).toHaveText("Select a room to start cleaning.");
       for (const text of ["Ready", "Select rooms here", "Override shared schedule settings", "Effective cleaning preview"]) {
         await expect(panelOf(gallery).getByText(text)).toHaveCount(0);
       }
@@ -1163,7 +1163,7 @@ for (const narrow of [true, false]) {
       await patchState(gallery, { coherence: "verifying" });
       await expect(roomBox(gallery, "Kitchen")).toHaveAttribute("aria-disabled", "true");
       await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleDescription("Waiting for the map to be ready.");
-      await expect(description(gallery)).toHaveText("Select rooms on the map or in the list below.");
+      await expect(description(gallery)).toHaveText("Tap the map or choose from the list.");
     });
 
     test("empty, loading and failed catalogs take the description slot (R9)", async ({ page }) => {
@@ -1172,7 +1172,7 @@ for (const narrow of [true, false]) {
       await expect(gallery.getByRole("heading", { level: 3, name: "Rooms to clean" })).toHaveCount(0);
       await expect(settingsRow(gallery)).toHaveCount(0);
       await expect(listHeader(gallery)).toHaveCount(0);
-      await expect(primaryReason(gallery)).toHaveText("Choose at least one named room to start cleaning.");
+      await expect(primaryReason(gallery)).toHaveText("Select a room to start cleaning.");
 
       await plansResource(gallery, { status: "loading", value: null });
       await expect(panelOf(gallery).getByRole("status").filter({ hasText: "Loading rooms and plans…" })).toBeVisible();

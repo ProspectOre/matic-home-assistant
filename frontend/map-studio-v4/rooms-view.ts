@@ -115,7 +115,7 @@ export class MaticRoomsViewV4 extends LitElement {
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .list-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
-.list-header h3 { flex: 1; margin: 0; }
+.list-header h3, .list-header .ms-meta { flex: 1; margin: 0; }
 @media (any-pointer: coarse) { .selection-action { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
 /* The overflow: one menu under its button (plan-heading.ts). */
 .more { position: relative; }
@@ -578,14 +578,15 @@ export class MaticRoomsViewV4 extends LitElement {
       ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
       : empty
         ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")
-        : t("v4_choose_rooms_detail", "Select rooms on the map or in the list below.");
+        : t("v4_choose_rooms_detail", "Tap the map or choose from the list.");
     return html`
       <div class="stack">
-        <p class="ms-meta" id="rooms-description">${description}</p>
+        ${busy || empty ? html`<p class="ms-meta" id="rooms-description">${description}</p>` : nothing}
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
-            <h3 class="ms-section-heading">${count
+            ${!busy ? html`<p class=${count ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}
+            <h3 class=${count || busy ? "ms-section-heading" : "ms-sr-only"}>${count
               ? html`<bdi dir="auto">${roomsAndAreas(t, state.locale, count, 0)}</bdi>`
               : t("v4_rooms_to_clean", "Rooms to clean")}</h3>
             ${canAddAll || count ? this.#selectionAction(canAddAll ? "select-all-rooms" : "clear-selection", locked, held) : nothing}

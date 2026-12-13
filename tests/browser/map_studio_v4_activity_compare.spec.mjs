@@ -335,3 +335,27 @@ test("unnamed rooms leave area cleaning available until names arrive @mobile", a
   await expect(gallery.getByRole("button", { name: "Clean everything", exact: true })).toBeEnabled();
   await expect(gallery.locator("#home-reason")).toHaveCount(0);
 });
+
+test("room picker supports selecting and clearing a room without starting a clean @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
+  await settleWorkspace(gallery);
+  await gallery.getByRole("button", { name: "Choose rooms", exact: true }).click();
+  const kitchen = gallery.getByRole("checkbox", { name: /^Kitchen/ });
+  const heading = gallery.getByRole("heading", { name: "Choose rooms", exact: true });
+  const clean = gallery.getByRole("button", { name: "Clean rooms", exact: true });
+  await expect(kitchen).not.toBeChecked();
+  await expect(clean).toBeDisabled();
+  await expect(clean).toHaveAccessibleDescription("Select a room to start cleaning.");
+  await settleWorkspace(gallery);
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: test.info().outputPath("pick.png"), scale: "css", animations: "disabled" });
+  await gallery.getByRole("list", { name: "Rooms to clean" }).getByText("Kitchen", { exact: true }).click();
+  await expect(kitchen).toBeChecked();
+  await settleWorkspace(gallery);
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(gallery.getByRole("button", { name: "Clean 1 room", exact: true })).toBeEnabled();
+  await page.screenshot({ path: test.info().outputPath("pick-one.png"), scale: "css", animations: "disabled" });
+  await gallery.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(kitchen).not.toBeChecked();
+  await expect(clean).toBeDisabled();
+});

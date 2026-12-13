@@ -135,7 +135,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         : { label: "Clean {count} rooms", labelKey: "v4_action_clean_rooms_count", labelPlaceholders: { count } }),
       kind: "primary",
       enabled: ready,
-      ...(ready ? {} : !count ? { reason: "Choose at least one named room to start cleaning.", reasonKey: "v4_reason_clean_rooms_empty" }
+      ...(ready ? {} : !count ? { reason: "Select a room to start cleaning.", reasonKey: "v4_reason_clean_rooms_empty" }
         : !canStartMotion(state) ? motionBlockReason(state)
           : state.manualRoomPreview.status === "error" ? { reason: "Can't start until Home Assistant checks the room settings.", reasonKey: "v4_reason_room_preview_unavailable" }
             : previewCurrent && admitted.preview.blocker ? { reason: "Can't start until you change the settings noted above.", reasonKey: "v4_reason_room_preview_blocked" }
@@ -268,6 +268,9 @@ const named = (t: Translate, key: string, fallback: string, values?: Readonly<Re
  * room it names.
  */
 export const actionReason = (t: Translate, action: PrimaryAction, link: boolean, emit: (intent: WorkspaceIntent) => void) => {
+  if (action.reasonKey === "v4_reason_clean_rooms_empty") {
+    return html`<span class="ms-sr-only">${t(action.reasonKey, action.reason ?? "")}</span>`;
+  }
   const jump = link ? action.jump : undefined;
   return html`${named(t, action.reasonKey ?? "", action.reason ?? "", action.reasonPlaceholders)}${jump ? html` <button
     class="ms-btn action-jump"

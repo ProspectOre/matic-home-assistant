@@ -7,6 +7,11 @@ import { css } from "lit";
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
 
+    /* Keep the room picker heading intact. Only routine battery status yields space. */
+    .mobile-sheet[data-workflow="rooms"]:not([data-detent="peek"]) .now-bar:has(.battery-ring):not(:has(button)) { display:none; }
+    .mobile-sheet[data-workflow="rooms"] .panel-top { flex-shrink: 0; }
+    .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
+
     /* The map already shows its saved date above the half-height sheet. */
     .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .now-bar:not(:has(button)) { display:none; }
     .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
