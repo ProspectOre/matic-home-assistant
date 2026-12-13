@@ -79,6 +79,9 @@ export class MaticPhotoGalleryV4 extends LitElement {
 .stack { display: grid; gap: var(--ms-space-4); }
 matic-photo-actions-v4[editing] ~ :not(dialog) { display: none; }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.empty-library { display:grid; justify-items:center; text-align:center; gap:.5rem; padding:2rem 1rem; }
+.empty-library p { margin:0; max-inline-size:32ch; }
+.empty-library button { min-block-size:2.75rem; }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ms-space-2); }
 .filters label { display: grid; flex: 1 1 9rem; gap: var(--ms-space-1); }
 .filters select, .filters button { min-block-size: 2.75rem; }
@@ -675,7 +678,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       return html`<div class="stack"><p role="alert">${this.#t("v4_photos_failed", "Couldn't load the photos.")}</p>
         <button class="ms-btn" type="button" @click=${() => void this.#read()}>${this.#t("v4_retry", "Try again")}</button></div>`;
     }
-    const { albums, viewpoints } = this._gallery;
+    const { viewpoints } = this._gallery;
+    const hasPhotos = this.#photos().length > 0;
     const photos = this.#filteredPhotos();
     const rooms = this.#roomOptions();
     return html`<div class="stack">
@@ -685,7 +689,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         .mapData=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.mapData : null} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
         .localize=${this.localize} .refresh=${this.#refreshPhotos}></matic-photo-actions-v4>
       ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}
-      ${this.#photos().length ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
+      ${hasPhotos ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
         ${rooms.length ? html`<label>
           <select class="ms-select" aria-label=${this.#t("v4_photos_filter_room", "Room or viewpoint")} .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
             <option value="">${this.#t("v4_photos_all_rooms", "All rooms and viewpoints")}</option>
@@ -696,9 +700,15 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           @click=${() => this.#filterChanged(this._roomFilter, !this._starredOnly)}>${this.#t("v4_photos_filter_starred", "Starred only")}</button>
       </div>` : nothing}
       ${this.#sections().map(({ album, photos: sectionPhotos }) => this.#album(album, sectionPhotos))}
-      ${!photos.length ? html`<p class="ms-meta">${albums.length
-        ? this.#t("v4_photos_no_matches", "No photos match these filters.")
-        : this.#t("v4_photos_empty", "No photos yet. New photos will appear here.")}</p>` : nothing}
+      ${!photos.length ? html`<div class="empty-library">
+        <p role="status">${hasPhotos ? this.#t("v4_photos_no_matches", "No photos match these filters.")
+          : this.#t("v4_photos_empty", "No photos yet.")}</p>
+        ${hasPhotos ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => {
+          this.#filterChanged(null, false);
+          void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>(".shot")?.focus());
+        }}>${this.#t("v4_photos_show_all", "Show all photos")}</button>`
+          : html`<p class="ms-meta">${this.#t("v4_photos_first", "Photos you take and photos from tours will appear here.")}</p>`}
+      </div>` : nothing}
       ${photos.length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
       <matic-viewpoint-editor-v4 .backend=${this.backend} .entryId=${this.entryId} .localize=${this.localize} .dates=${this.dates}
         .emit=${this.emit} .viewpoints=${viewpoints} .marks=${this.marks} @viewpoints-changed=${this.#viewpointsChanged}></matic-viewpoint-editor-v4>

@@ -57,9 +57,9 @@ export function privacyForm(
   }}>
     <h3 tabindex="-1">${t("v4_photo_privacy", "Photo privacy")}</h3>
     <div class="card">
-      <label class="setting"><span class="copy">${t("v4_photo_allow", "Allow unattended photo tours")}
-        <span class="ms-meta" id="tour-help">${t("v4_photo_permission", "Includes tours started by voice or automation. Single photos work separately.")}</span></span>
-        <input type="checkbox" class="switch" aria-label=${t("v4_photo_allow", "Allow unattended photo tours")} aria-describedby="tour-help"
+      <label class="setting"><span class="copy">${t("v4_photo_allow", "Allow photo tours")}
+        <span class="ms-meta" id="tour-help">${t("v4_photo_permission", "Let Matic visit stops and take photos automatically.")}</span></span>
+        <input type="checkbox" class="switch" aria-label=${t("v4_photo_allow", "Allow photo tours")} aria-describedby="tour-help"
           .checked=${d.allowed} ?disabled=${busy || (!rooms.length && !s.allowed)}
           @change=${(e:Event) => { d.allowed = (e.target as HTMLInputElement).checked;
             if (!d.allowed && !ready) d.seconds = s.seconds;

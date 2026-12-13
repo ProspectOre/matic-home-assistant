@@ -109,7 +109,12 @@ test("the photo grid filters by room and star without losing captions", async ({
   await room.selectOption("Hall");
   await expect(shots).toHaveCount(0);
   await expect(gallery.getByText("No photos match these filters.")).toBeVisible();
-  await gallery.getByRole("button", { name: "Starred only" }).click();
+  await gallery.getByRole("button", { name: "Show all photos" }).click();
+  await expect(room).toHaveValue("");
+  await expect(gallery.getByRole("button", { name: "Starred only" })).toHaveAttribute("aria-pressed", "false");
+  await expect(shots.first()).toBeFocused();
+  await expect(shots).toHaveCount(3);
+  await room.selectOption("Hall");
   await expect(shots).toHaveCount(1);
   await room.selectOption("");
   await expect(shots).toHaveCount(3);
@@ -146,7 +151,7 @@ test("Photos explains an empty library and offers Try again after a failed read"
   const panel = await mountPanel(page, { map: null, viewpoints: [], albums: [] });
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
-  await expect(gallery).toContainText("No photos yet. New photos will appear here.");
+  await expect(gallery).toContainText("No photos yet.");
   await expect(gallery.locator("h3")).toHaveText(["Saved viewpoints"]);
 
   // A photo link outside this robot's photo route fails the whole read, and nothing is fetched.
@@ -420,7 +425,7 @@ test("privacy saves exclusions and cooldown separately from motion or capture", 
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "Photo privacy" }).click();
   await controls.getByLabel("Minutes between tours").fill("30");
-  await controls.getByLabel("Allow unattended photo tours").uncheck();
+  await controls.getByLabel("Allow photo tours").uncheck();
   await expect(controls.getByLabel("Minutes between tours")).toHaveCount(0);
   await controls.getByLabel("Kitchen").check();
   await controls.getByRole("button", { name: "Save settings" }).click();
@@ -752,7 +757,7 @@ test("turning tours off without a map keeps room restrictions", async ({ page })
   const controls = await privacyWithoutMap(page);
   const save = controls.getByRole("button", { name: "Save settings" });
   await expect(save).toBeDisabled();
-  await controls.getByLabel("Allow unattended photo tours").uncheck();
+  await controls.getByLabel("Allow photo tours").uncheck();
   await save.click();
   await expect(controls.getByText("Photo settings saved.")).toBeVisible();
   expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: false, blocked: ["opaque-legacy-id"], seconds: 900 });

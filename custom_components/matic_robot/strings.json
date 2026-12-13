@@ -981,8 +981,8 @@
     "v4_photo_pending": "The photo hasn’t arrived yet. Check Photos again shortly.",
     "v4_photo_complete": "Photo tour complete.",
     "v4_photo_privacy": "Photo privacy",
-    "v4_photo_allow": "Allow unattended photo tours",
-    "v4_photo_permission": "Includes tours started by voice or automation. Single photos work separately.",
+    "v4_photo_allow": "Allow photo tours",
+    "v4_photo_permission": "Let Matic visit stops and take photos automatically.",
     "v4_photo_interval": "Minutes between tours",
     "v4_photo_exclude": "No-photo rooms",
     "v4_photo_door": "Home Assistant checks where Matic stands. The camera can still see through open doors. The Matic app has separate settings.",
@@ -1080,7 +1080,9 @@
     "v4_tours_missing": "Unavailable stop",
     "v4_tours_recent": "Last tour",
     "v4_tours_changed": "Saved tours changed in another tab. Review the updated list before saving.",
-    "v4_photos_empty": "No photos yet. New photos will appear here.",
+    "v4_photos_empty": "No photos yet.",
+    "v4_photos_show_all": "Show all photos",
+    "v4_photos_first": "Photos you take and photos from tours will appear here.",
     "v4_photos_failed": "Couldn't load the photos.",
     "v4_photos_from_app": "From the Matic app",
     "v4_photos_loading": "Loading photos…",
@@ -1535,12 +1537,12 @@
         "title": "Photo privacy and safety",
         "description": "Photo tours move the robot on their own. Enable them only after reviewing these safeguards. The room list uses the current map.",
         "data": {
-          "photo_allow_unattended": "Allow unattended photo tours",
+          "photo_allow_unattended": "Allow photo tours",
           "photo_no_photo_rooms": "No-photo rooms",
           "photo_cooldown_minutes": "Minimum time between photo tours (minutes)"
         },
         "data_description": {
-          "photo_allow_unattended": "Required before any photo tour can move or take photos. Manual Take photo remains available separately.",
+          "photo_allow_unattended": "Let Matic visit stops and take photos automatically. You can still take single photos when tours are off.",
           "photo_no_photo_rooms": "Photos taken through Home Assistant, tours included, are refused while the robot is in these rooms. The camera can still see into them through an open doorway. Names are saved as room IDs on the current map. An unavailable room stays selected and blocks photos until you review it.",
           "photo_cooldown_minutes": "Minimum delay between photo tours, including tours an automation starts."
         }
