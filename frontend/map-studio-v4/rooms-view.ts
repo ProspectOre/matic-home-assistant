@@ -4,7 +4,7 @@ import { controls } from "./controls";
 import { dialogStyles } from "./dialog-styles";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
-import { roomSmartStop } from "./room-smart-stop";
+import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
 import { iconDue, iconOverflow } from "./workflow-icons";
 import { MenuController } from "./menu-controller";
@@ -495,7 +495,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           <span class="ms-row__body">
             <span class="ms-row__title"><bdi>${room.name}</bdi></span>
             ${detail ? html`<span class="ms-row__detail">${detail}</span>` : nothing}
-            ${checked && !open && settings.smartStop ? html`<small data-smart-stop>${t("v4_smart_stop_room_row", "Smart Stop at {percent}% or more", { percent: formatNumber(state.locale, settings.smartStopThreshold ?? 50) })}</small>` : nothing}
+            ${checked && !open && settings.smartStop ? html`<small data-smart-stop>${roomStopSummary(t, state.locale, settings.smartStopThreshold ?? 50)}</small>` : nothing}
             ${problem ? html`<small class="problem-line">${icon(iconNoticeWarning)}<span>${problem}</span></small>` : nothing}
             ${dailyLimit?.reached ? html`<small class="problem-line" data-daily-limit-reached>${icon(iconNoticeWarning)}<span>${dailyLimitStatusCopy(
               dailyLimit, t, (value) => formatNumber(state.locale, value),

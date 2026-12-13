@@ -154,6 +154,20 @@ test.describe("plan Edit with custom areas", () => {
     expect(added).toMatchObject({ cleaningMode: "mop", coverageSetting: "heavy_duty", smartStop: false });
   });
 
+  test("Smart Stop makes the saved plan scope and zero threshold clear @mobile", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
+    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
+    await kitchen.click();
+    const toggle = gallery.getByRole("switch", { name: "Smart Stop for Kitchen" });
+    await expect(toggle).toHaveAccessibleDescription(/This plan only/);
+    await toggle.locator("xpath=ancestor::div[contains(@class,'room-stop')]").screenshot({
+      path: test.info().outputPath("stop-plan.png"), scale: "css", animations: "disabled",
+    });
+    await gallery.getByRole("slider", { name: "Finish threshold for Kitchen" }).press("Home");
+    await kitchen.click();
+    await expect(kitchen).toContainText("Smart Stop · Always finish this room");
+  });
+
   test("Smart Stop is usable at 400% effective viewport in RTL, keeps thresholds, and gives areas no slider", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });

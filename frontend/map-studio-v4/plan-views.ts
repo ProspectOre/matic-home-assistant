@@ -2,7 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { RovingFocusController } from "./roving-focus";
-import { roomSmartStop } from "./room-smart-stop";
+import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconNewArea, iconNoticeWarning } from "./icons";
 import { iconDue, iconMoveDown, iconMoveUp, iconPlus } from "./workflow-icons";
 import { shelfRow } from "./shelf-row";
@@ -132,7 +132,7 @@ export class MaticPlanViewsV4 extends LitElement {
 
   #roomSmartStop(room: PlanRoom): string | null {
     return room.smartStop
-      ? this.#t("v4_smart_stop_room_row", "Smart Stop at {percent}% or more", { percent: this.#count(room.smartStopThreshold ?? 50) })
+      ? roomStopSummary(this.#t, this.state.locale, room.smartStopThreshold ?? 50)
       : null;
   }
 

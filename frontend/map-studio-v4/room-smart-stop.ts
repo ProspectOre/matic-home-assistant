@@ -4,6 +4,10 @@ import { formatNumber, type Translate } from "./plan-copy";
 
 type Stop = Pick<PlanRoom, "smartStop" | "smartStopThreshold">;
 
+export const roomStopSummary = (t: Translate, locale: string, threshold = 50) =>
+  threshold === 0 ? t("v4_stop_always_row", "Smart Stop · Always finish this room")
+    : t("v4_smart_stop_room_row", "Smart Stop at {percent}% or more", { percent: formatNumber(locale, threshold) });
+
 /** The saved plan and one-time picker use the same percentage and Stop behavior. */
 export const roomSmartStop = (
   t: Translate, locale: string, name: string, setting: Stop, held: string | null,
@@ -25,10 +29,10 @@ export const roomSmartStop = (
   return html`<div class="room-stop">
     <label class="ms-switch-row">
       <span class="ms-row__body"><span class="stop-title"><span>${title} <small class="ms-meta" id="stop-scope">${scope === "plan"
-        ? t("v4_stop_plan_scope", "This plan") : t("v4_stop_once_scope", "This clean")}</small></span>${enabled ? html`<strong class="ms-num">${percent}%</strong>` : nothing}</span>
+        ? t("v4_stop_plan_scope", "This plan only") : t("v4_stop_once_scope", "This clean only")}</small></span>${enabled ? html`<strong class="ms-num">${percent}%</strong>` : nothing}</span>
         <small id=${id} class="ms-meta">${enabled
           ? value === 0 ? t("v4_smart_stop_always", "When you tap Stop, always finish this room.")
-            : t("v4_smart_stop_room_threshold", "Finish the room if it’s this far along.")
+            : t("v4_smart_stop_room_threshold", "From this point on, Stop finishes the room.")
           : t("v4_smart_stop_room_off", "Stop sends Matic straight to the dock.")}</small>
       </span>
       <button type="button" class="ms-switch" role="switch" aria-label=${label}
@@ -48,6 +52,6 @@ export const roomSmartStop = (
         }}>
       ${step(1, t("v4_stepper_increase", "Increase {label}", { label: threshold }))}
     </div>
-    ${value ? html`<p id=${id + "-detail"} class="ms-meta">${t("v4_smart_stop_room_on", "Tap Stop earlier to dock right away. If progress is unknown, Matic finishes the room.")}</p>` : nothing}` : nothing}
+    ${value ? html`<p id=${id + "-detail"} class="ms-meta">${t("v4_smart_stop_room_on", "Stop earlier to dock right away. If progress is unknown, Matic finishes the room.")}</p>` : nothing}` : nothing}
   </div>`;
 };

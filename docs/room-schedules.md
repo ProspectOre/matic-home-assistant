@@ -87,9 +87,20 @@ run. Compatible work still counts. A mop-only clean cannot clear a due vacuum
 rotation. Review the room summaries before starting. If the preview changes,
 Matic Map asks you to review it again.
 
-**Smart Stop** is independent of frequency. For a one-time clean, set it in
-that room’s settings. It does not change a saved plan. See
-[Stopping a plan](cleaning.md#stopping-a-plan) for thresholds and immediate docking.
+## Smart Stop and room defaults
+
+**Smart Stop** controls what happens when you stop a clean. Sharing cleaning
+frequency never shares Smart Stop thresholds.
+
+- **Saved plan** — Starting the plan yourself or through a Home Assistant
+  automation uses each room’s setting at the start of the run. Edits apply
+  next time. Another plan can use a different threshold for the same room.
+- **Choose rooms** — Set Smart Stop for this clean only. Saving the selection
+  as a new plan copies those settings into the new plan.
+- **Matic app, robot controls and schedules set in the Matic app** — These starts do not
+  use a Home Assistant plan’s thresholds.
+
+See [Stopping a plan](cleaning.md#stopping-a-plan) for thresholds and immediate docking.
 
 ## Daily clean limit
 
