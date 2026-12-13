@@ -8,7 +8,7 @@ import { canStartMotion } from "./state";
 import { lastCleanParts, lastFinishedRun, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { homeRetry } from "./home-retry";
-import { icon, iconChevronDown, iconChevronRight, iconHistory } from "./icons";
+import { icon, iconChevronRight, iconHistory } from "./icons";
 import { formatDateTime, formatRelativeDate } from "./localize";
 
 // Measure the trigger in the moving sheet, including before the first tap.
@@ -85,7 +85,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
         aria-describedby=${disabled ? "home-repeat-description home-reason" : "home-repeat-description"}
         aria-disabled=${disabled ? "true" : nothing}
         @keydown=${dismiss} popovertarget=${disabled ? nothing : "recent-cleans"}>
-        ${icon(iconHistory)}<span>${t("v4_repeat_clean", "Repeat")}</span>${icon(iconChevronDown)}<span class="ms-sr-only" id="home-repeat-description">${rooms} · ${date}</span>
+        ${icon(iconHistory)}<span>${t("v4_repeat_clean", "Repeat")}</span><span class="ms-sr-only" id="home-repeat-description">${rooms} · ${date}</span>
       </button>
       <div ${ref(trackRecentCleans())} id="recent-cleans" @keydown=${dismiss} popover="auto" role="group" aria-label=${title}
         @beforetoggle=${(event: ToggleEvent) => {
@@ -123,9 +123,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
       .clean-bar:has([data-repeat-clean]) .ms-btn { gap: var(--ms-space-1); }
       .narrow .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
-      [data-repeat-clean] > .ms-icon:nth-child(3) { margin-inline-start: auto; }
       #recent-cleans { position: fixed; inset: auto; margin: 0; padding: var(--ms-space-2); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; border-radius: var(--ms-radius-md); border: 1px solid var(--ms-line); color: var(--ms-text); background: var(--ms-surface-card); box-shadow: 0 8px 32px rgb(0 0 0 / 20%); }
-      [data-repeat-clean][data-above] > .ms-icon:nth-child(3) { transform: rotate(180deg); }
       [data-repeat-clean]:has(+ :popover-open) { background: var(--ms-surface-card); border-color: var(--ms-line); }
       [data-repeat-clean][data-above]:has(+ :popover-open) { border-start-start-radius: 0; border-start-end-radius: 0; }
       [data-repeat-clean]:not([data-above]):has(+ :popover-open) { border-end-start-radius: 0; border-end-end-radius: 0; }
