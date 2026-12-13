@@ -94,12 +94,14 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .advanced > summary:dir(rtl) .ms-icon { scale: -1 1; }
 .advanced[open] > summary:dir(rtl) .ms-icon { rotate: -90deg; }
 .advanced > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; border-radius: var(--ms-radius-xs); }
-.frequency-choice > summary { display: flex; align-items: center; list-style: none; cursor: pointer; height: auto; min-height: var(--ms-control); }
+.frequency-choice > summary .ms-icon { width: 1.25rem; height: 1.25rem; rotate: 90deg; }
+.frequency-choice[open] > summary .ms-icon { rotate: -90deg; }
+.frequency-choice > summary { justify-content: space-between; display: flex; align-items: center; list-style: none; cursor: pointer; height: auto; min-height: var(--ms-control); }
 .frequency-choice > summary::-webkit-details-marker { display: none; }
 .frequency-choice > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); }
 .frequency-choice[open] > summary { font-weight: var(--ms-w-medium); }
-.frequency-choice:not([open]) > summary span:last-child, .frequency-choice[open] > summary span:first-child { display: none; }
-.scope { display: grid; margin: 0 0 var(--ms-space-2); padding: 0; border: 0; }
+.frequency-choice:not([open]) > summary > span:nth-child(2), .frequency-choice[open] > summary > span:first-child { display: none; }
+.scope { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
 .scope legend { padding: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 .schedule-note { margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 /* A selected row is Highlight in forced colors; its open settings return to

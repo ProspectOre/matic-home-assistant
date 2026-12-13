@@ -680,22 +680,35 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Cleaning frequency for {room}", { room: name })}>
     <div class="schedule-head"><div><h3>${t("v4_room_schedule", "Cleaning frequency")}</h3>
     <p class="schedule-note">${t("v4_cadence_smart_intro", "Choose when to mop or change vacuum coverage.")}</p></div>${overflow}</div>
-    <details class="frequency-choice">
-      <summary class="ms-select"><span>${choices.find(([key]) => key === choice)?.[1]}</span><span>${t("v4_cadence_scope", "Count completed cleans")}</span></summary>
+    <details class="frequency-choice ms-group">
+      <summary class="ms-row"><span>${choices.find(([key]) => key === choice)?.[1]}</span><span>${t("v4_cadence_scope", "How should this plan clean?")}</span>${icon(iconChevronRight)}</summary>
       <fieldset class="scope">
-        <legend class="ms-sr-only">${t("v4_cadence_scope", "Count completed cleans")}</legend>
+        <legend class="ms-sr-only">${t("v4_cadence_scope", "How should this plan clean?")}</legend>
         ${choices.map(([scope, label]) => {
           const prior = context.choices.get(room.roomId + ":" + scope);
           const incompatible = prior && ((prior.mopEveryN !== null && room.cleaningMode !== "vacuum")
             || (prior.coverageEveryN !== null && room.cleaningMode === "mop"));
           const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
-          return html`<label class="ms-switch-row"><span class="ms-row__body">${label}</span><input
+          const hint = scope === "shared" ? t("v4_frequency_shared_hint", "Share rules and progress with other plans using these defaults.")
+            : scope === "plan" ? t("v4_frequency_private_hint", "Set how often to clean and track progress separately.")
+              : t("v4_frequency_static_hint", "Use the same mode and coverage every time.");
+          return html`<label class="ms-row ms-switch-row"><span class="ms-row__body">${label}
+            <small class="ms-meta" id=${"scope-" + scope}>${hint}</small></span><input
+            aria-label=${label}
+            @click=${(event: Event) => {
+              if (off || scope !== choice) return;
+              const field = (event.currentTarget as HTMLElement).closest("details");
+              if (field) {
+                field.open = false;
+                field.querySelector("summary")?.focus({ preventScroll: true });
+              }
+            }}
             type="radio"
             name="sched-scope"
             value=${scope}
             .checked=${choice === scope}
             aria-disabled=${off ? "true" : nothing}
-            aria-describedby=${off ?? nothing}
+            aria-describedby=${off ?? "scope-" + scope}
             @change=${(event: Event) => {
               // A held choice shows the draft's scope again and changes nothing.
               const field = (event.currentTarget as HTMLElement).closest("details");

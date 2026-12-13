@@ -1130,7 +1130,12 @@ test("turn off one room interval in one tap without changing the other @mobile",
   await expect(schedule.getByRole("switch", { name: /Mop on the next clean/ })).toHaveCount(0);
   await schedule.screenshot({ scale: "css", path: info.outputPath("room-schedule.png") });
   await schedule.locator(".frequency-choice > summary").click();
-  await schedule.screenshot({ scale: "css", path: info.outputPath("frequency-choices.png") });
+  const picker = schedule.locator(".frequency-choice");
+  await picker.evaluate(el => el.scrollIntoView({ block: "center" }));
+  await expect(picker.getByRole("radio", { name: "Customize for this plan" })).toHaveAccessibleDescription(/track progress separately/);
+  await picker.screenshot({ scale: "css", path: info.outputPath("frequency-choices.png") });
+  await chooseFrequency(schedule, "Use room defaults");
+  await expect(picker.locator("summary")).toBeFocused();
   await chooseFrequency(schedule, "Always use plan settings");
   await expect(schedule.getByRole("spinbutton")).toHaveCount(0);
   expect((await snapshot(page)).planDraft.rooms[0].cadence).toMatchObject({ scope: "plan", mopEveryN: null, coverageEveryN: null });
