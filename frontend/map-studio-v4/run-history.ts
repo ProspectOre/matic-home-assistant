@@ -120,6 +120,7 @@ class MaticRunHistoryV4 extends LitElement {
 .items dd { display:flex; align-items:center; gap:.3rem; margin:0; font:var(--ms-t-meta); color:var(--ms-text-quiet); }
 .items [data-attention] { color:var(--ms-text); font-weight:var(--ms-w-medium); }
 .items .ms-icon { color:var(--ms-accent); inline-size:1rem; block-size:1rem; }
+.thumbnail[hidden] { display: none; }
 .thumbnail { display: block; inline-size: 100%; max-block-size: 12rem; object-fit: contain; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .next p { white-space: pre-line; }
 `];
@@ -429,9 +430,13 @@ class MaticRunHistoryV4 extends LitElement {
     const selected = this.state.trail;
     const next = this.#nextStep(run);
     const picture = run.thumbnail ? this.state.runThumbnails[run.thumbnail] : undefined;
+    const preview = picture ? html`<img class="thumbnail" src=${picture}
+      @error=${(e: Event) => (e.currentTarget as HTMLImageElement).hidden = true}
+      @load=${(e: Event) => (e.currentTarget as HTMLImageElement).hidden = false}
+      alt=${this.#t("v4_run_map_picture", "The robot's map of this clean")}>` : nothing;
     return html`
-      ${run.source === "robot" && run.thumbnail === run.id ? coverageControl(this.state, this.dates, this.#t.bind(this), this.emit, run.id) : nothing}
-      ${picture ? html`<img class="thumbnail" src=${picture} alt=${this.#t("v4_run_map_picture", "The robot's map of this clean")}>` : nothing}
+      ${run.source === "robot" && run.thumbnail === run.id
+        ? coverageControl(this.state, this.dates, this.#t.bind(this), this.emit, run.id, preview) : preview}
       ${run.source === "robot" ? html`<p class="ms-meta">${runStarterLabel(run, (key, fallback, values) => this.#t(key, fallback, values))}</p>` : nothing}
       ${run.rooms.length || run.areas.length ? this.#items([...run.rooms, ...run.areas])
         : html`<p class="ms-meta">${this.#t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}

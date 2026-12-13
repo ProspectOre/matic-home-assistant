@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { mdiClose, mdiFitToScreenOutline, mdiMapClockOutline, mdiMinus, mdiPlus } from "@mdi/js";
 import type { DateFormat, WorkspaceIntent, WorkspaceState } from "./contracts";
@@ -12,15 +12,16 @@ type Session = { id: string; startedAt: string };
 type Send = (intent: WorkspaceIntent) => void;
 
 export function coverageControl(state: WorkspaceState, dates: DateFormat | undefined, t: Translate,
-  send: Send, initial?: string) {
+  send: Send, initial?: string, preview: TemplateResult | typeof nothing = nothing) {
   const history = state.resources.runs.value;
   const maps = history?.coverageMaps;
-  if (!state.host.administrator || !state.host.connected || !history?.robotHistory || !maps?.length
+  if (!state.host.administrator || !state.host.connected || !history
     || history.entryId !== state.selection.entryId || history.entryId !== state.resources.entry?.entryId
-    || (initial && !maps.some(map => map.id === initial))) return nothing;
+  ) return nothing;
+  if (!history.robotHistory || !maps?.length || (initial && !maps.some(map => map.id === initial))) return preview;
   return keyed(JSON.stringify([state.owner?.userKey, history.entryId, initial]), html`
     <matic-cleaning-coverage-v4 .maps=${maps} .pictures=${state.runThumbnails} .initial=${initial}
-      .dates=${dates} .t=${t} .send=${send}></matic-cleaning-coverage-v4>`);
+      .dates=${dates} .t=${t} .send=${send}>${preview}</matic-cleaning-coverage-v4>`);
 }
 
 // Each image has its own floor geometry. Never stretch it across today's map.
@@ -44,6 +45,9 @@ class CleaningCoverage extends LitElement {
   static override styles = [tokens, base, controls, css`
     :host { display:block }
     .open { width:100%; gap:10px; justify-content:flex-start }
+    .open.preview { display:grid; grid-template-columns:auto 1fr auto; height:auto; block-size:auto;
+      text-align:start; padding:10px; border:1px solid var(--ms-line); border-radius:14px }
+    ::slotted(img) { grid-column:1 / -1 }
     dialog { padding:16px; border:none; border-radius:20px; width:min(92vw,54rem); height:min(88dvh,54rem);
       --ms-local:var(--ms-surface-card); background:var(--ms-local); color:var(--ms-text); margin:auto; pointer-events:auto }
     dialog[open] { display:grid; grid-template-rows:auto auto minmax(0,1fr) auto auto; gap:10px }
@@ -121,9 +125,10 @@ class CleaningCoverage extends LitElement {
         ?disabled=${!src || next < 1 || next > 8 || next === this.#zoom}
         @click=${() => this.#scale(next)}>${icon(path)}</button>`;
     return html`
-      <button type="button" class="ms-btn open" aria-haspopup="dialog"
+      <button type="button" class=${this.initial ? "ms-btn open preview" : "ms-btn open"} aria-label=${title} aria-haspopup="dialog"
         @click=${() => { this.#select(this.initial ?? this.maps[0]!.id); this.#dialog.showModal(); }}>
         ${icon(mdiMapClockOutline)}${title}
+        ${this.initial ? html`${icon(mdiFitToScreenOutline)}<slot></slot>` : nothing}
       </button>
       <dialog aria-label=${title} @close=${this.#closed} @keydown=${stop}
         @pointerdown=${stop} @wheel=${stop} @click=${stop}>

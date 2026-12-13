@@ -5,26 +5,7 @@ import { loadGallery, openMapView, settleWorkspace } from "./map_studio_v4_galle
 test("saved coverage keeps each clean separate and retires with access @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { narrow: true });
   await settleWorkspace(gallery);
-  await gallery.evaluate(el => {
-    const s = el.getWorkspaceSnapshot();
-    const runs = s.resources.runs;
-    const coverageMaps = [
-      { id: "robot-aaaaaaaaaaaaaaaaaaaa", startedAt: "2026-10-29T16:05:00Z" },
-      { id: "robot-bbbbbbbbbbbbbbbbbbbb", startedAt: "2026-10-27T09:12:00Z" },
-    ];
-    const picture = (color) => "data:image/svg+xml," + encodeURIComponent(`
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400">
-        <path fill="#dde1e4" stroke="#65717a" stroke-width="5" d="M22 26H298V292H184V374H22Z"/>
-        <path fill="${color}" d="M32 36H160V160H32ZM32 178H174V364H32Z"/>
-        <path fill="#a04789" d="M180 36H288V154H180Z"/>
-        <path fill="#283875" d="M192 176H288V282H192Z"/>
-        <path fill="none" stroke="#65717a" stroke-width="5" d="M170 26V130M22 169H120M222 165H298M184 292V218"/>
-        <g fill="#dde1e4"><rect x="50" y="54" width="68" height="84" rx="6"/>
-        <rect x="220" y="48" width="56" height="46" rx="4"/><rect x="54" y="240" width="78" height="42" rx="8"/></g>
-      </svg>`);
-    el.replaceWorkspaceState({ ...s, resources: { ...s.resources, runs: { ...runs, value: { ...runs.value, coverageMaps } } },
-      runThumbnails: { [coverageMaps[0].id]: picture("#409f9f"), [coverageMaps[1].id]: picture("#ddd") } });
-  });
+  await seedMaps(gallery);
   await openMapView(gallery);
   const open = gallery.getByRole("button", { name: "Cleaning coverage" });
   await open.click();
@@ -83,4 +64,57 @@ test("Home requests the selected native map on demand and Escape returns to Map 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(open).toBeFocused();
+});
+
+async function seedMaps(gallery) {
+  await gallery.evaluate(el => {
+    const s = el.getWorkspaceSnapshot();
+    const runs = s.resources.runs;
+    const coverageMaps = [
+      { id: "robot-aaaaaaaaaaaaaaaaaaaa", startedAt: "2026-10-29T16:05:00Z" },
+      { id: "robot-bbbbbbbbbbbbbbbbbbbb", startedAt: "2026-10-27T09:12:00Z" },
+    ];
+    const picture = (color) => "data:image/svg+xml," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400">
+        <path fill="#dde1e4" stroke="#65717a" stroke-width="5" d="M22 26H298V292H184V374H22Z"/>
+        <path fill="${color}" d="M32 36H160V160H32ZM32 178H174V364H32Z"/>
+        <path fill="#a04789" d="M180 36H288V154H180Z"/>
+        <path fill="#283875" d="M192 176H288V282H192Z"/>
+        <path fill="none" stroke="#65717a" stroke-width="5" d="M170 26V130M22 169H120M222 165H298M184 292V218"/>
+        <g fill="#dde1e4"><rect x="50" y="54" width="68" height="84" rx="6"/>
+        <rect x="220" y="48" width="56" height="46" rx="4"/><rect x="54" y="240" width="78" height="42" rx="8"/></g>
+      </svg>`);
+    el.replaceWorkspaceState({ ...s, resources: { ...s.resources, runs: { ...runs, value: { ...runs.value, coverageMaps } } },
+      runThumbnails: { [coverageMaps[0].id]: picture("#409f9f"), [coverageMaps[1].id]: picture("#ddd") } });
+  });
+}
+
+test("tapping an Activity map opens that clean and recovers from a broken image @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
+  await settleWorkspace(gallery);
+  await seedMaps(gallery);
+  const id = await gallery.evaluate(el => {
+    const s = el.getWorkspaceSnapshot();
+    const resource = s.resources.runs;
+    const history = resource.value;
+    const [latest, older] = history.coverageMaps;
+    const run = { ...history.runs[0], ...older, source: "robot", thumbnail: older.id, endedAt: "2026-10-27T09:32:00Z" };
+    el.replaceWorkspaceState({ ...s, trail: null, runThumbnails: { ...s.runThumbnails, [latest.id]: "data:image/webp;base64,AAAA" },
+      resources: { ...s.resources, runs: { ...resource, value: { ...history, runs: [run] } } } });
+    return older.id;
+  });
+  await gallery.getByRole("button", { name: "Cleans", exact: true }).click();
+  const row = gallery.locator(`[data-run="${id}"]`);
+  if (await row.getAttribute("aria-expanded") !== "true") await row.click();
+  const preview = gallery.locator("matic-cleaning-coverage-v4 img.thumbnail");
+  await preview.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("activity-coverage.png"), scale: "css" });
+  await preview.click();
+  const dialog = gallery.getByRole("dialog", { name: "Cleaning coverage" });
+  await expect(dialog.getByRole("combobox")).toHaveValue(id);
+  await dialog.getByRole("combobox").selectOption({ index: 0 });
+  await expect(dialog.getByRole("status")).toHaveText("No map available for this clean.");
+  await expect(dialog.getByRole("img")).toHaveCount(0);
+  await dialog.getByRole("combobox").selectOption(id);
+  await expect(dialog.getByRole("img")).toBeVisible();
 });
