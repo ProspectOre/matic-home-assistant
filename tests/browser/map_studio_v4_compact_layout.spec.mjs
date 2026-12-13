@@ -96,16 +96,18 @@ test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
   });
 
   test("no status detail restates its title", async ({ page }) => {
-    // The walk takes about 22 seconds locally; leave room for a slow shard.
     test.setTimeout(60_000);
     const gallery = await stage(page, "ready", { width: 1440, height: 900 });
     // Every gallery scenario, with and without a battery reading, walked in the
     // page: one round trip per scenario made this the suite's slowest test.
     const strips = await gallery.evaluate(async (element) => {
       const { GALLERY_SCENARIOS } = await import("/map_studio_v4-review/review.js");
-      // Lit renders in microtasks, so a task boundary is enough; waiting for
-      // frames would also wait for the map to draw each scenario.
-      const settle = () => new Promise((resolve) => setTimeout(resolve));
+      // The status strip belongs to the shell. Wait for its actual render
+      // without scheduling a full map redraw between every battery reading.
+      const settle = async () => {
+        await element.updateComplete;
+        await element.shadowRoot.querySelector(".shell").updateComplete;
+      };
       // Every match through open shadow roots, as a Playwright locator reads.
       const findAll = (root, selector) => [
         ...root.querySelectorAll(selector),
@@ -117,10 +119,10 @@ test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
           .join("")
           .trim();
       const seen = [];
-      for (const battery of [92, null]) {
-        for (const scenario of GALLERY_SCENARIOS) {
-          element.setScenario(scenario);
-          await settle();
+      for (const scenario of GALLERY_SCENARIOS) {
+        element.setScenario(scenario);
+        await settle();
+        for (const battery of [92, null]) {
           element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), batteryPercent: battery });
           await settle();
           seen.push({ scenario, battery, title: text(".now-title"), detail: text(".now-detail") });
