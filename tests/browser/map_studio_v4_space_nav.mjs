@@ -23,7 +23,7 @@ export async function openSavedMaps(root) {
   await spaceTab(root, "Activity").click();
   const timeline = root.getByRole("region", { name: "Activity timeline" });
   await timeline.getByRole("button", { name: "Maps", exact: true }).click();
-  const updated = timeline.getByRole("button", { name: /^Map updated/ }).first();
+  const updated = timeline.locator(".map-entry").getByRole("button").first();
   await expect(updated).toBeVisible();
   await updated.click();
   await expect(root.getByRole("heading", { name: "Map history", exact: true })).toBeVisible();

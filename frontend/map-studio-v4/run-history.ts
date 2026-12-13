@@ -695,6 +695,9 @@ class MaticRunHistoryV4 extends LitElement {
     }
     const photos = this._kind === "all" || this._kind === "photos";
     const savedMaps = this._kind === "all" || this._kind === "maps";
+    const mapsOnly = this._kind === "maps";
+    const historyAccess = mapsOnly && this.state.host.administrator && this.state.host.connected;
+    const showDay = mapsOnly ? days.size > 1 || !!this._day : days.size > 0;
     const canShowEmpty = ((this._kind !== "cleans" && this._kind !== "all") || this.state.resources.runs.status === "ready")
       && (!photos || (this._galleryStatus !== "loading" && this._galleryStatus !== "error"))
       && (!savedMaps || !["loading", "error"].includes(this.state.resources.history.status));
@@ -714,21 +717,21 @@ class MaticRunHistoryV4 extends LitElement {
               @click=${() => { this._kind = kind; if (kind === "maps") this._room = null; this._shown = 50; }}>${label}</button>`;
           })}
         </div>
-        ${this._kind === "maps" && this.state.host.administrator && this.state.host.connected ? html`
-          <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
-        ${rooms.length || days.size ? html`<div class="scope-filters">
+        ${rooms.length || showDay || historyAccess ? html`<div class="scope-filters">
           ${rooms.length ? html`<label class="room-filter ms-meta">
             <select aria-label=${this.#t("v4_activity_filter_room", "Room")} class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._room}>${this.#t("v4_activity_all_rooms", "All rooms")}</option>
               ${rooms.map((room) => html`<option dir="auto" value=${room} .selected=${room.toLocaleLowerCase() === selectedRoom}>${room}</option>`)}
             </select>
           </label>` : nothing}
-          ${days.size ? html`<label class="date-filter ms-meta">
+          ${showDay ? html`<label class="date-filter ms-meta">
             <select aria-label=${this.#t("v4_activity_filter_day", "Day")} class="ms-select" @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._day}>${this.#t("v4_activity_all_days", "All days")}</option>
               ${[...days].map(([key, heading]) => html`<option value=${key} .selected=${key === this._day}>${heading}</option>`)}
             </select>
           </label>` : nothing}
+          ${historyAccess ? html`<button class="ms-btn ms-btn--secondary" type="button"
+            @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
         </div>` : nothing}
         ${this._room || this._day ? html`
           <button type="button" class="clear-filters ms-btn ms-btn--secondary" @click=${() => {
@@ -765,10 +768,18 @@ class MaticRunHistoryV4 extends LitElement {
                     </button>` : nothing)}</span>
               </article>`;
             }
-            return html`<article class="entry">
+            const name = entry.snapshot.name?.trim();
+            const floor = entry.floor.label?.trim() || (entry.floor.active
+              ? this.#t("v4_current_floor", "Current floor")
+              : this.#t("v4_saved_floor", "Saved floor {number}", { number: entry.floor.ordinal ?? (maps?.floors.indexOf(entry.floor) ?? 0) + 1 }));
+            const time = formatDateTime(entry.snapshot.createdAt, this.dates, { timeStyle: "short" });
+            return html`<article class="entry map-entry">
               <button class="ms-row" type="button" @click=${() => this.emit({ type: "set-history", historyId: entry.snapshot.id })}>
-                <span class="ms-row__body"><strong>${this.#t("v4_activity_map_updated", "Map updated")}</strong>
-                  <small><bdi>${entry.floor.label}</bdi> · ${formatDateTime(entry.snapshot.createdAt, this.dates, { timeStyle: "short" })}</small></span>
+                <span class="ms-row__body">
+                  <strong><bdi>${mapsOnly ? name || floor : this.#t("v4_activity_map_updated", "Map updated")}</bdi></strong>
+                  ${!mapsOnly || name && name !== floor ? html`<small><bdi>${floor}</bdi></small>` : nothing}
+                </span>
+                <time class="ms-meta ms-num" datetime=${entry.snapshot.createdAt}>${time}</time>
                 ${icon(iconChevronRight, { directional: true })}
               </button>
             </article>`;
@@ -776,6 +787,8 @@ class MaticRunHistoryV4 extends LitElement {
         </section>`) : this._kind === "photos" && this._galleryStatus === "ready" && !this._gallery?.albums.length
           ? html`<div><p>${this.#t("v4_activity_photos_empty", "No photos are saved yet.")}</p>
           </div>`
+          : mapsOnly && !scoped.length && this.state.resources.history.status === "ready"
+            ? html`<p>${this.#t("v4_activity_maps_empty", "No saved maps yet.")}</p>`
           : !canShowEmpty ? nothing : html`<p>${all.length
             ? this.#t("v4_activity_no_matches", "No activity matches these filters.")
             : this.#t("v4_activity_empty", "Cleans, photo tours, and saved maps will appear here.")}</p>`}
@@ -785,6 +798,8 @@ class MaticRunHistoryV4 extends LitElement {
         ${photos && this._galleryStatus === "error" ? html`<div><p class="ms-meta" id="photos-error" role="status">${this.#t("v4_activity_photos_unavailable", "Home Assistant can't load photos right now. Try again.")}</p>
           <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="photos-error" @click=${this.#retryGallery}>${this.#t("v4_retry", "Try again")}</button>
           </div>` : nothing}
+        ${historyAccess && !scoped.length && this.state.resources.history.status === "loading"
+          ? html`<p class="ms-meta" role="status">${this.#t("v4_loading_history", "Loading map history…")}</p>` : nothing}
         ${savedMaps && this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
           ? html`<div><p class="ms-meta" id="maps-error" role="status">${this.#t("v4_activity_maps_unavailable", "Home Assistant can't load saved maps right now. Try again.")}</p>
             <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="maps-error" @click=${() => this.emit({ type: "refresh-history" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}

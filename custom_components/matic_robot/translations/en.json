@@ -968,6 +968,7 @@
     "v4_activity_show_more": "Show more",
     "v4_activity_photos_loading": "Loading photos…",
     "v4_activity_photos_unavailable": "Home Assistant can't load photos right now. Try again.",
+    "v4_activity_maps_empty": "No saved maps yet.",
     "v4_activity_maps_unavailable": "Home Assistant can't load saved maps right now. Try again.",
     "v4_photo_alt": "Photo",
     "v4_schedule_from_app": "Set in the Matic app",

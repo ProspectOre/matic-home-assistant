@@ -277,3 +277,38 @@ test("only timestamp matches appear in clean details @mobile", async ({page}) =>
   await timeline.getByRole("button",{name:/^Office · /}).tap();
   await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
 });
+
+test("Maps shows the saved name, floor and time and opens the selected version @mobile", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs", narrow:true});
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const history = state.resources.history;
+    const floors = history.value.floors.map(floor => ({...floor, snapshots:floor.snapshots.map(snapshot =>
+      snapshot.id === "current-new" ? {...snapshot, name:"Kitchen update"} : snapshot)}));
+    el.replaceWorkspaceState({...state, trail:null, resources:{...state.resources,
+      history:{...history, value:{...history.value, floors}}}});
+    el.addEventListener("matic-workspace-intent", event => {
+      if (event.detail.type === "set-history") window.selectedMap = event.detail.historyId;
+    },true);
+  });
+  const timeline = gallery.getByRole("region", {name:"Activity timeline"});
+  await timeline.getByRole("button", {name:"Maps", exact:true}).tap();
+  const latest = timeline.getByRole("button",{name:/Kitchen update/});
+  await expect(latest).toContainText("House");
+  await expect(latest.locator("time")).toHaveAttribute("datetime","2026-08-29T16:12:00Z");
+  await expect(timeline.getByText("Map updated")).toHaveCount(0);
+  await expect(timeline.getByRole("button",{name:"Map history"})).toBeInViewport();
+  await page.screenshot({path:test.info().outputPath("activity-maps.png"),scale:"css",animations:"disabled"});
+  await gallery.evaluate(el => {
+    const s = el.getWorkspaceSnapshot();
+    const history = s.resources.history;
+    const floors = history.value.floors.map(floor => ({...floor, label:null}));
+    el.replaceWorkspaceState({...s,resources:{...s.resources,history:{...history,value:{...history.value,floors}}}});
+  });
+  await expect(latest).toContainText("Current floor");
+  await expect(timeline.getByText("Saved floor 2")).toBeVisible();
+  await timeline.getByRole("combobox",{name:"Day",exact:true}).selectOption("2026-08-29");
+  await expect(timeline.locator(".map-entry")).toHaveCount(2);
+  await latest.tap();
+  expect(await page.evaluate(() => window.selectedMap)).toBe("current-new");
+});
