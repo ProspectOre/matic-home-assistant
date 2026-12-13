@@ -189,6 +189,12 @@ test("a precise tour stop sends the dragged position and heading without saving 
   expect(angle).toBeGreaterThan(0);
   await gallery.getByLabel("Photos at this viewpoint").selectOption("2");
   await gallery.getByRole("button", { name:"Done", exact:true }).click();
+  await expect(floor.locator(".overview .cone")).toHaveCount(2);
+  await expect(floor.locator(".overview .caption")).toHaveText("Kitchen");
+  await expect(gallery.getByLabel("Add a stop")).toHaveCount(0);
+  await kitchen.click();
+  await expect(gallery.getByRole("slider")).toHaveValue(String(angle));
+  await gallery.getByRole("button", { name: "Done", exact: true }).click();
   expect(await page.evaluate(() => window.cameraCalls)).toEqual([]);
   await gallery.getByRole("button", {name:"Start tour"}).click();
   await expect.poll(() => page.evaluate(() => window.cameraCalls.length)).toBe(1);
@@ -223,6 +229,9 @@ test("a saved camera can be reused and dragged earlier in a tour", async ({ page
   await gallery.getByRole("button", { name:"Done", exact:true }).click();
   await gallery.getByRole("button", { name:"Stop list" }).click();
   await gallery.getByLabel("Add a stop").selectOption({label:"Sink"});
+  await gallery.getByRole("button", { name: "Stop list" }).click();
+  await expect(gallery.getByLabel("Add a stop")).toHaveCount(0);
+  await expect(gallery.locator(".overview .number")).toHaveText("2");
   const handles = gallery.locator(".handle");
   await handles.last().dragTo(handles.first());
   await expect(gallery.locator(".stop bdi")).toHaveText(["Sink", "Kitchen"]);

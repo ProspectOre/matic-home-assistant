@@ -12,6 +12,8 @@ export const cameraStyles = css`
   .camera .pin { fill:var(--ms-accent); stroke:var(--ms-surface-card); stroke-width:2; vector-effect:non-scaling-stroke }
   .camera .hit { fill:transparent }
   .cone { fill:var(--ms-accent); fill-opacity:.23; stroke:var(--ms-accent); stroke-width:1; vector-effect:non-scaling-stroke }
+  .overview .badge { stroke:var(--ms-surface-card); stroke-width:2; vector-effect:non-scaling-stroke }
+  .overview .caption { paint-order:stroke; stroke:var(--ms-surface-card); stroke-width:.3; stroke-linejoin:round }
   .adjust { background:var(--ms-surface-card); border-radius:1rem; padding:.75rem }
   .adjust .row { gap:.375rem }
   .adjust input { min-inline-size:0; max-inline-size:100%; accent-color:var(--ms-accent) }
@@ -74,5 +76,26 @@ export function camera(map: SceneMetadata, room: SceneRoom, pose: Pose, unit: nu
         transform=${`rotate(${360*(i+1)/count})`} d="M0 0L3.15 -1.7Q4.1 0 3.15 1.7Z"/>`) : nothing}
       ${handle(true)}
     </g>${handle(false)}
+  </g>`;
+}
+
+/** Keep the numbered marker at the chosen position when the edit handles close. */
+export function cameraPreview(map: SceneMetadata, room: SceneRoom, pose: Pick<Pose, "x" | "y" | "heading">,
+  unit: number, count: number, number: number, name: string) {
+  const x = pose.x / map.metersPerCell - map.origin[0];
+  const y = pose.y / map.metersPerCell - map.origin[1];
+  if (!locationAt(map, room, x, y)) return nothing;
+  const dx = (room.center[0]-x)/unit;
+  const dy = (y-room.center[1])/unit;
+  // Put the room name on the side away from the lens when the marker occupies the centre.
+  const captionY = Math.abs(dy) >= 1.6 ? dy : dy > .3 || (dy >= -.3 && Math.sin(pose.heading) >= 0) ? 1.9 : -1.9;
+  return svg`<g class="overview" pointer-events="none" aria-hidden="true" transform=${`translate(${x} ${-y}) scale(${unit})`}
+    text-anchor="middle" dominant-baseline="central" font-size="1">
+    ${Array.from({length:count}, (_, i) => svg`<g transform=${`rotate(${-pose.heading*180/Math.PI + i*360/count})`}>
+      <path class="cone" d="M0 0L2.85 -1.45Q3.55 0 2.85 1.45Z"/>
+    </g>`)}
+    <circle class="badge" r="1.05"/>
+    <text class="number">${number}</text>
+    <text class="caption" x=${dx} y=${captionY}>${name}</text>
   </g>`;
 }

@@ -2,7 +2,7 @@ import type { SceneMetadata } from "./backend-contracts";
 import { LitElement, html, svg, css, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
 import type { Localize } from "./contracts";
-import { camera, cameraStyles, locationAt, type Stop, type Pose } from "./tour-camera";
+import { camera, cameraPreview, cameraStyles, locationAt, type Stop, type Pose } from "./tour-camera";
 import { REFUSALS } from "./viewpoint-editor";
 import { mdiFormatListNumbered, mdiLockOutline } from "@mdi/js";
 import { icon, iconClose, iconChevronDown } from "./icons";
@@ -450,10 +450,23 @@ export class PhotoActions extends LitElement {
     const selectedStop = this.#selected;
     const active = selectedStop && "room" in selectedStop ? selectedStop : null;
     const target = rooms.find(room => room.id === active?.room);
+    const views = this.#views(s);
+    const route = this.#stops.map(stop => {
+      if ("room" in stop) return { id:stop.room, pose:stop.pose, count:stop.look_around ?? 1 };
+      const view = views.find(v => v.id === stop.viewpoint);
+      return { id:view?.roomId, pose:view, count:stop.look_around };
+    });
+    const positions = new Map(route.map((item, i) => [item.id, i]));
+    if (selectedStop) {
+      const index = this.#stops.indexOf(selectedStop);
+      if (index >= 0) positions.set(route[index]!.id, index);
+    }
     return html`<svg class="floor" viewBox=${[left-unit, top-unit, right-left+2*unit, bottom-top+2*unit].join(" ")}>
-      ${rooms.map(({id, boundary, center}) => {
+      ${rooms.map(room => {
+        const {id, boundary, center} = room;
         const blocked = s.blocked.includes(id);
-        const position = this.#stops.map(stop => "room" in stop ? stop.room : null).lastIndexOf(id);
+        const position = positions.get(id) ?? -1;
+        const item = route[position];
         const enabled = !blocked && !this.#busy && (position >= 0 || (!this.#selected && this.#count < 12));
         const add = () => {
           if (!enabled) return;
@@ -472,6 +485,9 @@ export class PhotoActions extends LitElement {
         }
         const width = 2 * Math.min(center[0] - minX, maxX - center[0]);
         if (width > unit * 2 && name.length * unit * .6 < width) labeled.add(id);
+        const caption = name.length * unit * .6 < width ? name : name.slice(0, Math.max(1,Math.floor(width/unit/.65)-2)) + "…";
+        const preview = !blocked && item?.pose && !(active?.pose && target?.id === id)
+          ? cameraPreview(map, room, item.pose, unit, item.count, position+1, caption) : nothing;
         return svg`<g role=${enabled ? "button" : nothing} tabindex=${enabled ? "0" : nothing}
           aria-pressed=${enabled ? String(selected) : nothing} aria-label=${enabled ? name : nothing} class=${blocked ? "excluded" : selected ? "selected" : ""}
           @click=${(event: MouseEvent) => {
@@ -493,13 +509,13 @@ export class PhotoActions extends LitElement {
           }}>
           <title>${name}</title>
           <polygon points=${boundary.map(([x,y]) => x + "," + -y).join(" ")}/>
-          ${width > unit*2 && !(active?.pose && target?.id === id) ? svg`<g transform=${`translate(${center[0]} ${-center[1]})`} pointer-events="none" text-anchor="middle" dominant-baseline="central" font-size=${unit}>
+          ${preview !== nothing ? preview : width > unit*2 && !(active?.pose && target?.id === id) ? svg`<g transform=${`translate(${center[0]} ${-center[1]})`} pointer-events="none" text-anchor="middle" dominant-baseline="central" font-size=${unit}>
             ${selected ? svg`<circle class="badge" cy=${-unit} r=${unit}/>
               <text class="number" y=${-unit}>${position+1}</text>`
               : blocked ? svg`<g transform=${`translate(${-unit*.65} ${-unit*1.8}) scale(${unit/12})`}>
                 <rect x="1" y="7" width="14" height="11" rx="2" fill="currentColor"/>
                 <path d="M4 8V5A4 4 0 0 1 12 5V8" stroke="currentColor" stroke-width="2" fill="none"/></g>` : nothing}
-            <text y=${selected || blocked ? unit : 0}>${name.length * unit * .6 < width ? name : name.slice(0, Math.max(1,Math.floor(width/unit/.65)-2)) + "…"}</text>
+            <text y=${selected || blocked ? unit : 0}>${caption}</text>
           </g>` : nothing}
         </g>`;
       })}
@@ -610,7 +626,7 @@ export class PhotoActions extends LitElement {
     const mapped = floor !== nothing && this.#stops.every((stop, i, stops) =>
       "room" in stop && !stops.slice(0, i).some(previous => "room" in previous && previous.room === stop.room)
       && labeled.has(stop.room));
-    const showList = !mapped || this.#list;
+    const showList = floor === nothing || this.#list;
     return html`<div class="stack tour">
       <div class="row"><h3 class="grow" tabindex="-1">${this.#t("v4_photo_tour", "Photo tour")}</h3>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
@@ -622,7 +638,7 @@ export class PhotoActions extends LitElement {
           : this.#t("v4_photo_route", "Choose stops in order. Matic docks after the tour.")}</p>
         ${floor}
         ${this.#selected && this.#stops.includes(this.#selected) ? this.#adjust(s, this.#selected, edit) : nothing}
-        <div class="route" ?hidden=${!showList}>${this.#stops.map((stop, index) => {
+        <div class="route" ?hidden=${mapped && !showList}>${this.#stops.map((stop, index) => {
           const name = "room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name;
           return html`<div class="row stop" data-stop=${index}>
             <button type="button" class="grow handle" ?disabled=${this.#busy}
@@ -642,7 +658,7 @@ export class PhotoActions extends LitElement {
               ?disabled=${this.#busy} @click=${() => { this.#stops.splice(index, 1); this.#choose(null); edit(); }}>${icon(iconClose)}</button></div>`;
         })}</div>
         <div class="row">
-          ${mapped ? html`<button class="ms-btn route-toggle" aria-expanded=${String(showList)}
+          ${floor !== nothing ? html`<button class="ms-btn route-toggle" aria-expanded=${String(showList)}
             @click=${() => { this.#list = !this.#list; this.requestUpdate(); }}>${icon(mdiFormatListNumbered)}${this.#t("v4_camera_list", "Stop list")}</button>` : nothing}
           <p class="ms-meta grow" role="status">${this.#t("v4_photo_budget", "{count} of 12 photos", { count: this.#count })}</p>
         </div>
