@@ -111,10 +111,15 @@ class MaticRunHistoryV4 extends LitElement {
 .entry .guidance { font:var(--ms-t-meta); color:var(--ms-text-quiet); line-height:1.45; }
 .entry .ms-btn { min-block-size:2.75rem; border-radius:.875rem; }
 .trail-scrubber input { inline-size: 100%; min-block-size: 2.75rem; }
-.trail-preview { display: block; inline-size: min(100%, 17rem, 26dvh); aspect-ratio: 1; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
-.trail-preview path { fill: none; stroke: var(--ms-text); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.trail-preview circle { fill: var(--ms-accent); stroke: var(--ms-text); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.trail-preview .trail-position { fill: none; stroke: var(--ms-accent); stroke-width: 4; vector-effect: non-scaling-stroke; }
+.trail-preview { display: block; inline-size:100%; block-size:clamp(9rem, 26dvh, 17rem); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
+.trail-preview :is(path, polyline) { fill:none; stroke:var(--ms-text-quiet); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.trail-preview path { opacity:.55; }
+.trail-preview polyline { stroke:var(--ms-accent); }
+.trail-preview circle { fill:var(--ms-text-quiet); }
+.trail-preview .trail-position { fill:var(--ms-accent); stroke:var(--ms-surface-card); stroke-width:2.5; vector-effect:non-scaling-stroke; }
+.trail-preview ~ .playback .trail-scrubber { text-align:center; }
+.trail-preview ~ .playback input { margin:0; }
+.trail-preview ~ .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
 .run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .run p { margin: 0; font: var(--ms-t-meta); }
@@ -403,27 +408,34 @@ class MaticRunHistoryV4 extends LitElement {
     const maxX = Math.max(...xs);
     const minY = Math.min(...ys);
     const maxY = Math.max(...ys);
-    const span = Math.max(maxX - minX, maxY - minY, 0.2);
+    const scale = Math.min(1320 / Math.max(maxX - minX, 0.2), 840 / Math.max(maxY - minY, 0.2));
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
     const project = (point: TrailPoint): readonly [number, number] => [
-      500 + ((point[0] - centerX) / span) * 920,
-      500 - ((point[1] - centerY) / span) * 920,
+      750 + (point[0] - centerX) * scale,
+      500 - (point[1] - centerY) * scale,
     ];
-    const selected = points[Math.max(0, Math.min(selectedPosition ?? points.length - 1, points.length - 1))]!;
-    const [selectedX, selectedY] = project(selected);
-    return svg`<svg class="trail-preview" viewBox="0 0 1000 1000" role="img" aria-label=${label}>
+    const position = Math.max(0, Math.min(selectedPosition ?? points.length - 1, points.length - 1));
+    const [selectedX, selectedY] = project(points[position]!);
+    let offset = 0;
+    return svg`<svg class="trail-preview" viewBox="0 0 1500 1000" role="img" aria-label=${label}>
       <title>${label}</title>
-      ${trail.segments.filter((segment) => segment.length > 0).map((segment) => {
-        const path = segment.map((point, index) => {
+      ${trail.segments.map(segment => {
+        const count = position + 1 - offset;
+        offset += segment.length;
+        if (!segment.length) return nothing;
+        if (segment.length === 1) {
+          const [x, y] = project(segment[0]!);
+          return svg`<circle cx=${x} cy=${y} r="14"></circle>`;
+        }
+        const coords = segment.map(point => {
           const [x, y] = project(point);
-          return `${index ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`;
-        }).join(" ");
-        return segment.length === 1
-          ? svg`<circle cx=${project(segment[0]!)[0]} cy=${project(segment[0]!)[1]} r="12"></circle>`
-          : svg`<path d=${path}></path>`;
+          return `${x.toFixed(2)},${y.toFixed(2)}`;
+        });
+        return svg`<path d=${"M" + coords.join(" L")}></path>
+          ${count > 1 ? svg`<polyline points=${coords.slice(0, count).join(" ")}></polyline>` : nothing}`;
       })}
-      <circle class="trail-position" cx=${selectedX} cy=${selectedY} r="20"></circle>
+      <circle class="trail-position" cx=${selectedX} cy=${selectedY} r="32"></circle>
     </svg>`;
   }
 
@@ -475,7 +487,7 @@ class MaticRunHistoryV4 extends LitElement {
               ? this.#trailPreview(selected, this.#t("v4_run_trail_preview", "Path preview from {date}", { date: when }), this._trailPosition)
               : nothing}
             ${shown && !matchesFrame && !savedMap ? html`<p class="ms-meta">${this.#t("v4_run_trail_other_map", "The map for this trail is unavailable.")}</p>` : nothing}
-            ${shown && selected?.id === choice.id ? this.#trailScrubber() : nothing}
+            ${shown && selected?.id === choice.id ? this.#trailScrubber(this.narrow && !matchesFrame) : nothing}
           </div>`;
         })}
       </div>` : nothing}

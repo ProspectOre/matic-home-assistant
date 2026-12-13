@@ -246,10 +246,35 @@ test("a saved map opens directly and an unmatched trail still has a preview @mob
   expect(await page.evaluate(() => window.requests.at(-1))).toEqual({ type:"show-trail", trail:"older" });
   await gallery.evaluate(el => {
     const state = el.getWorkspaceSnapshot();
-    el.replaceWorkspaceState({ ...state, resources: { ...state.resources, history: { ...state.resources.history, value:null } },
-      trail: { id:"older", mapSessionKey:"e".repeat(64), segments:[[[0,0],[1,1]]] } });
+    const start = Date.parse(state.resources.runs.value.runs[0].startedAt) / 1000;
+    const route = [[0,0],[0,3],[4,3],[4,2.5],[.5,2.5],[.5,2],[4,2],[4,1.5],[.5,1.5],[.5,1],[4,1],[4,.5],[.5,.5]];
+    const segments = [route.map(([x,y],i) => [x,y,start+i*60]), [[5,0,start+840],[5,3,start+900],[6,3,start+960],[6,0,start+1020]]];
+    el.replaceWorkspaceState({ ...state, trail: { id:"older", mapSessionKey:"e".repeat(64), segments } });
+  });
+  const preview = actions.getByRole("img");
+  const slider = actions.getByRole("slider");
+  await slider.fill("420000");
+  await expect(actions.getByText("7:00 / 17:00")).toBeVisible();
+  await expect(preview.locator("path")).toHaveCount(2);
+  await expect(preview.locator("polyline")).toHaveCount(1);
+  await expect(preview).toBeInViewport({ratio:1});
+  await expect(slider).toBeInViewport({ratio:1});
+  await expect(actions.getByRole("button",{name:"Hide preview"})).toBeInViewport({ratio:1});
+  await expect(gallery.getByRole("button",{name:"Cleans",exact:true})).toBeInViewport();
+  await page.screenshot({path:test.info().outputPath("inline-trail.png"), scale:"css"});
+  await slider.fill("1020000");
+  await expect(preview.locator("polyline")).toHaveCount(2);
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources, history: { ...state.resources.history, value:null } } });
   });
   await expect(saved).toHaveCount(0);
   await expect(actions.getByRole("slider")).toBeVisible();
   await expect(actions.getByText("The map for this trail is unavailable.")).toBeVisible();
+  await actions.getByRole("button",{name:"Hide preview"}).tap();
+  expect(await page.evaluate(() => window.requests.at(-1))).toEqual({ type:"show-trail", trail:null });
+  await gallery.evaluate(el => el.replaceWorkspaceState({ ...el.getWorkspaceSnapshot(), trail:null }));
+  await expect(preview).toHaveCount(0);
+  await expect(gallery.locator('[data-run="run-3"]')).toHaveAttribute("aria-expanded", "true");
+  await expect(actions.getByRole("button",{name:"Preview trail"})).toBeInViewport();
 });
