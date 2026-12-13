@@ -76,8 +76,8 @@ export const archiveErrorMessage = (error: unknown, localize?: Localize): string
   const status = error !== null && typeof error === "object" && "status" in error ? error.status : null;
   const code = error !== null && typeof error === "object" && "code" in error ? error.code : error instanceof Error ? error.message : null;
   if (status === 401 || status === 403) return translate(localize, "v4_archive_access_required", "Administrator access is required. Sign in again, then refresh saved maps.");
-  if (code === "history-quota-exceeded") return translate(localize, "v4_archive_quota_error", "Saved-map storage is full. Export maps you need, then permanently remove selected maps from Recently deleted before importing or capturing more.");
-  if (code === "history-trash-expired") return translate(localize, "v4_archive_expired_error", "The 24-hour restore period has ended. Refresh to see which maps remain available.");
+  if (code === "history-quota-exceeded") return translate(localize, "v4_archive_quota_error", "Saved-map storage is full. Remove maps you no longer need, or free up space in Recently deleted.");
+  if (code === "history-trash-expired") return translate(localize, "v4_archive_expired_error", "This map has expired. Refresh to see the remaining maps.");
   if (code === "history-kept-record-requires-explicit-delete") return translate(localize, "v4_archive_kept_error", "This selection includes kept maps. Review it and explicitly confirm their inclusion.");
   if (code === "history-record-not-found" || code === "history-record-in-trash" || code === "history-record-already-deleted") return translate(localize, "v4_archive_missing_error", "A selected map is no longer available here. Refresh and select from the current saved maps.");
   if (code === "history-store-closed") return translate(localize, "v4_archive_unavailable_error", "This robot integration is restarting or unavailable. Wait for reconnection, then refresh.");

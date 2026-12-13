@@ -29,7 +29,7 @@ const ambiguousMutationFailure = (error: unknown): boolean => {
 class MaticArchiveWorkspaceV4 extends LitElement {
   static override properties = {
     state: { attribute: false }, backend: { attribute: false }, localize: { attribute: false },
-    dates: { attribute: false }, emit: { attribute: false }, detailId: { attribute: false }, historyMode: { attribute: false },
+    dates: { attribute: false }, emit: { attribute: false }, detailId: { attribute: false },
     _catalog: { state: true }, _busy: { state: true }, _message: { state: true },
     _error: { state: true }, _pair: { state: true },
   };
@@ -38,7 +38,6 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   localize?: Localize;
   dates?: DateFormat;
   emit: (intent: WorkspaceIntent) => void = () => {};
-  historyMode = false;
   detailId = "";
   _catalog: ArchiveCatalog | null = null;
   _busy = false;
@@ -52,8 +51,6 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #historyResource: WorkspaceState["resources"]["history"] | null = null;
   #refreshQueued = false;
-  #download: string | null = null;
-  #downloadTimer: ReturnType<typeof setTimeout> | undefined;
 
   #eligibleKey(): string {
     const { host, owner, pageActive, selection, workflow } = this.state;
@@ -92,10 +89,8 @@ class MaticArchiveWorkspaceV4 extends LitElement {
 
   #reset(): void {
     this.#controller?.abort(); this.#controller = null;
-    clearTimeout(this.#timer); clearTimeout(this.#downloadTimer);
+    clearTimeout(this.#timer);
     this.#refreshQueued = false;
-    if (this.#download) URL.revokeObjectURL(this.#download);
-    this.#download = null;
     this._catalog = null; this.#setPair(null); this._busy = false;
     this._message = ""; this._error = "";
   }
@@ -235,32 +230,6 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     });
   };
 
-  readonly #import = (file: File): void => {
-    const generation = this._catalog?.generation;
-    if (generation === undefined) return;
-    const id = crypto.randomUUID();
-    void this.#run(async (client, entry, signal) => { await client.importArchive(entry, file, generation, id, signal); });
-  };
-
-  readonly #export = (ids: readonly string[]): void => {
-    const generation = this._catalog?.generation;
-    if (generation === undefined) return;
-    const key = this.#contextKey();
-    void this.#run(async (client, entry, signal) => {
-      const archive = await client.exportArchive(entry, ids, generation, signal);
-      if (signal.aborted || this.#contextKey() !== key || this.state.selection.entryId !== entry) return;
-      if (this.#download) URL.revokeObjectURL(this.#download);
-      clearTimeout(this.#downloadTimer);
-      this.#download = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: "application/json" }));
-      const link = document.createElement("a");
-      link.href = this.#download; link.download = "matic-saved-maps.json"; link.click();
-      this.#downloadTimer = setTimeout(() => {
-        if (this.#download) URL.revokeObjectURL(this.#download);
-        this.#download = null;
-      }, 60_000);
-    });
-  };
-
   readonly #compareNow = (recordId: string): void => {
     if (this.state.workflow !== "history" || this.detailId !== recordId) return;
     void this.#run(async (client, entryId, signal) => {
@@ -289,9 +258,9 @@ class MaticArchiveWorkspaceV4 extends LitElement {
       ${!this._pair ? html`<${archiveTag} .catalog=${this._catalog} .entryId=${this.state.selection.entryId ?? ""}
         .busy=${this._busy} .authorized=${authorized} .message=${this._message} .error=${this._error}
         .localize=${this.localize} .dates=${this.dates} .detailId=${this.detailId}
-        .historyMode=${this.historyMode} .showView=${this.state.workflow === "history"}
-        .onAction=${this.#mutate} .onImport=${this.#import}
-        .onExport=${this.#export} .onView=${(id: string) => this.state.workflow === "history"
+        .showView=${this.state.workflow === "history"}
+        .onAction=${this.#mutate}
+        .onView=${(id: string) => this.state.workflow === "history"
           ? this.#refreshHistoryView(id) : this.emit({ type: "set-history", historyId: id })}
         .onCompare=${(ids: readonly [string, string]) => { this.#setPair(ids); }}
         .onCompareNow=${this.#compareNow}

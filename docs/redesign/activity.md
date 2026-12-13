@@ -61,8 +61,7 @@ Photos from this clean  [▢][▢]
 
 Select a date to see a read-only map without the robot’s live position.
 **Keep** protects the map from automatic replacement. **Delete** moves it to
-**Recently deleted** for 24 hours. Open that list in Map history and choose
-**Restore** to return a map to history. The live navigation map stays unchanged.
+**Recently deleted** for 24 hours before permanent deletion. The live navigation map stays unchanged.
 Comparison is limited to diagnostics.
 
 ## Photos
@@ -81,7 +80,7 @@ Administrators can manage stored maps here.
 
 - Separate meters show the saved map count and storage used across all floors.
 - Automatic saving: on or paused.
-- Recently deleted (24 hours), Export maps, Import maps.
+- Recently deleted maps and their scheduled deletion times.
 
 Expand a map to manage it. Select maps to reveal bulk actions. Map details (today's Map diagnostics) is a list of
 plain checks with one verdict at the top ("The map is up to date") and Copy

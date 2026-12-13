@@ -294,20 +294,11 @@ test("the scheduled automatic catalog refresh preserves the last mutation error"
   expect(await page.evaluate(() => window.archiveRun.element._error)).toBe(error);
 });
 
-test("@safety an export belonging to a retired owner cannot create a download or object URL", async ({ page }) => {
+test("storage has no map file or restore controls", async ({ page }) => {
   await page.locator("article.record summary").first().click();
-  await page.locator("article.record").first().getByRole("button", { name: "Export", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => Boolean(window.archiveRun.control.exportGate))).toBe(true);
-  await page.evaluate(async () => {
-    const { store, element, control } = window.archiveRun;
-    store.replace({ ...store.value, owner: { ...store.value.owner, userKey: "owner-b" } });
-    await element.updateComplete;
-    control.exportGate({ format: "matic-map-archive", version: 1, records: [{ source_id: "1".padStart(32, "0"),
-      created_at: "2026-10-31T10:00:00Z", name: null, sha256: "a".repeat(64), scene_zlib_base64: "eA==", frame: null }] });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  expect(await page.evaluate(() => window.archiveRun.control.downloads)).toEqual([]);
-  expect(await page.evaluate(() => window.archiveRun.control.urls)).toEqual([]);
+  await page.getByRole("checkbox", { name: "Saved 1" }).check();
+  await expect(page.locator('input[type=file], a[download]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /import|export|restore/i })).toHaveCount(0);
 });
 
 test("@safety opening comparison releases the main scene and closing re-admits the selected history", async ({ page }) => {

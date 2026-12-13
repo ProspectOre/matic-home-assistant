@@ -119,7 +119,7 @@ test("export is read-only and scoped; user errors never echo server text", async
   assert.match(archiveErrorMessage({ status: 409 }), /Saved maps changed/);
   assert.match(archiveErrorMessage({ status: 403 }), /Administrator/);
   assert.match(archiveErrorMessage({ status: 400, code: "history-quota-exceeded" }), /storage is full/);
-  assert.match(archiveErrorMessage({ status: 400, code: "history-trash-expired" }), /restore period has ended/);
+  assert.match(archiveErrorMessage({ status: 400, code: "history-trash-expired" }), /map has expired/);
   assert.doesNotMatch(archiveErrorMessage(new Error("private geometry")), /private geometry/);
 });
 

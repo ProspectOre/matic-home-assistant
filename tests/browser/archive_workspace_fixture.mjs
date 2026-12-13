@@ -37,8 +37,8 @@ export async function mountArchive(page, { detail = false } = {}) {
     history.floors[0].snapshots = rows.map((row) => ({ id: row.id, createdAt: row.created_at, revision: row.revision,
       pointCount: row.point_count, sceneUrl: row.scene_url }));
     const control = { capture: null, captureError: null, pendingCapture: null, deny: false, failReadback: false, missingCaptureCatalog: false, ambiguousDelete: false, deleteApplied: false,
-      capacityBlocked: false, capturePaused: false, generation: 7, acknowledged: false, exportGate: null,
-      calls: [], sceneReads: [], events: [], downloads: [], urls: [] };
+      capacityBlocked: false, capturePaused: false, generation: 7, acknowledged: false,
+      calls: [], sceneReads: [], events: [] };
     const backend = {
       catalog: async () => [entry], history: async () => history,
       scene: async (path, revision, _complete, source) => {
@@ -63,7 +63,6 @@ export async function mountArchive(page, { detail = false } = {}) {
           }
           return control.missingCaptureCatalog ? result : { ...result, catalog: wireCatalog() };
         }
-        if (operation === "export") return new Promise((resolve) => { control.exportGate = resolve; });
         if (control.deny) throw Object.assign(new Error("denied"), { status: 403 });
         if (body) {
           control.acknowledged = true;
@@ -103,13 +102,9 @@ export async function mountArchive(page, { detail = false } = {}) {
       if (intent.type === "refresh-history") void effects.refreshHistory(intent.historyId);
     };
     const unsubscribe = store.subscribe((state) => { element.state = state; mainCanvas.state = state; });
-    const create = URL.createObjectURL.bind(URL);
-    URL.createObjectURL = (blob) => { const url = create(blob); control.urls.push(url); return url; };
-    const click = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = function () { control.downloads.push({ href: this.href, download: this.download }); };
     document.body.append(mainCanvas, element);
     window.archiveRun = { element, mainCanvas, store, effects, control, backend,
-      cleanup: () => { unsubscribe(); element.remove(); mainCanvas.remove(); effects.dispose(); URL.createObjectURL = create; HTMLAnchorElement.prototype.click = click; } };
+      cleanup: () => { unsubscribe(); element.remove(); mainCanvas.remove(); effects.dispose(); } };
     await element.updateComplete;
   }, detail);
   if (detail) {

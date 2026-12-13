@@ -32,14 +32,12 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/archive-component-test");
   await page.evaluate(() => import("/archive-component-test.js"));
   await page.evaluate(async (catalog) => {
-    window.actions = []; window.exports = []; window.views = []; window.comparisons = []; window.imports = [];
+    window.actions = []; window.views = []; window.comparisons = [];
     const element = document.createElement("matic-archive-panel-v4");
     element.entryId = "entry"; element.authorized = true; element.catalog = catalog;
     element.onAction = (action) => window.actions.push(action);
-    element.onExport = (ids) => window.exports.push(ids);
     element.onView = (id) => window.views.push(id);
     element.onCompare = (ids) => window.comparisons.push(ids);
-    element.onImport = (file) => window.imports.push({ name: file.name, size: file.size });
     document.body.append(element); window.archive = element; await element.updateComplete;
   }, catalog);
 });
@@ -96,6 +94,7 @@ test("an unchanged catalog refresh preserves a destructive confirmation", async 
 test("@safety empty trash confirms only deleted IDs and does not touch kept history", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Empty recently deleted" })).toHaveCount(0);
   await page.getByRole("combobox", { name: "Show" }).selectOption("trash");
+  await expect(page.getByRole("button", { name: "Restore" })).toHaveCount(0);
   await expect(page.locator("article.record time")).toHaveAttribute("datetime", catalog.records[2].createdAt);
   await page.getByRole("button", { name: "Empty recently deleted", exact: true }).click();
   const confirmation = page.getByRole("region", { name: "Permanently delete these saved maps?" });
@@ -113,18 +112,13 @@ test("storage actions work without offering comparison", async ({ page }) => {
   await first.getByRole("textbox", { name: "Name", exact: true }).fill("Before the move");
   await first.getByRole("button", { name: "Save name", exact: true }).click();
   await page.getByRole("button", { name: "Pause automatic history", exact: true }).click();
-  await first.getByRole("button", { name: "Export", exact: true }).click();
   await page.getByRole("checkbox", { name: "Map 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Map 2", exact: true }).check();
   await expect(page.getByRole("button", { name: "Compare selected" })).toHaveCount(0);
-  await page.getByText("Import an archive", { exact: true }).click();
-  await page.locator("input[type=file]").setInputFiles({ name: "maps.json", mimeType: "application/json", buffer: Buffer.from("{}") });
   expect(await page.evaluate(() => window.actions.map(({ action, recordIds, name }) => ({ action, recordIds, ...(name === undefined ? {} : { name }) })))).toEqual([
     { action: "keep", recordIds: [id(1)] }, { action: "rename", recordIds: [id(1)], name: "Before the move" }, { action: "pause_capture", recordIds: [] },
   ]);
-  expect(await page.evaluate(() => window.exports)).toEqual([[id(1)]]);
   expect(await page.evaluate(() => window.comparisons)).toEqual([]);
-  expect(await page.evaluate(() => window.imports)).toEqual([{ name: "maps.json", size: 2 }]);
 });
 
 test("@safety access loss removes protected records and action controls", async ({ page }) => {
@@ -193,25 +187,19 @@ test("@mobile archive controls keep contrast across themes, access and mixed ret
   }
 });
 
-test("Map history offers recovery without a selected map and keeps deletion reversible @mobile", async ({ page }) => {
-  await page.evaluate(() => { window.archive.historyMode = true; });
-  await page.locator("summary").click();
-  await expect(page.getByText(/Your live map stays the same/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Delete permanently" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Restore", exact: true }).click();
-  expect(await page.evaluate(() => window.actions.map(({ action, recordIds }) => [action, recordIds]))).toEqual([["restore", [id(3)]]]);
+test("Map history explains delayed deletion and lets you cancel @mobile", async ({ page }) => {
   await page.evaluate((value) => { window.archive.detailId = value; }, id(1));
   const remove = page.getByRole("button", { name: "Delete", exact: true });
   await remove.click();
-  await expect(page.getByText(/restore deleted maps.*24 hours/)).toBeVisible();
+  await expect(page.getByText(/permanently deleted after 24 hours/)).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(remove).toBeFocused();
-  expect(await page.evaluate(() => window.actions.length)).toBe(1);
+  expect(await page.evaluate(() => window.actions.length)).toBe(0);
 });
 
 test("map actions appear only for the expanded row or current selection @mobile", async ({ page }) => {
   const first = page.locator("article.record").first();
-  const bulk = page.getByRole("button", { name: "Export selected" });
+  const bulk = page.getByRole("button", { name: "Move selected to Recently deleted" });
   await expect(bulk).toHaveCount(0);
   await expect(page.getByText("<0.1 of 48 MiB", { exact: true })).toBeVisible();
   await first.locator("summary").click();

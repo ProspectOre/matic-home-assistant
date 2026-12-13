@@ -119,7 +119,7 @@ more, a slider runs from **Oldest** to **Live**. **Mapped floors** appears when
 another floor is mapped. Going back to **Activity** returns to the live floor.
 
 Open **Settings → Maps and storage** to see how many maps you have and how
-much space they use. Tap a map’s name to rename, keep, export or delete it.
+much space they use. Tap a map’s name to rename, keep or delete it.
 Select checkboxes to work with multiple maps.
 
 - Home Assistant saves maps on its own and replaces the oldest when it needs
@@ -127,14 +127,9 @@ Select checkboxes to work with multiple maps.
   saving until you choose **Resume**.
 - A robot holds up to 12 saved maps and 48 MiB of compressed map data across
   all its floors, counting kept and recently deleted maps.
-- Choose **Recently deleted** from the **Saved maps** menu to restore a map
-  within 24 hours. It uses storage until it expires or you delete it permanently.
-- **Export** downloads an archive of the maps you select. It contains your
-  home's layout and imagery, so store it as carefully as a backup. **Import an
-  archive** accepts a file of up to 68 MiB; imported maps are for viewing only.
-- In **Activity → Map history**, choose a date to view a saved map. **Keep**
-  protects it from automatic replacement. **Recently deleted → Restore**
-  returns a deleted map to history, even if you deleted the last saved map.
+- **Delete** removes a map from history immediately. It still counts toward
+  storage for 24 hours. Choose **Recently deleted** from the **Saved maps**
+  menu to see when it will disappear or delete it permanently sooner.
 
 None of this changes the robot's own map, your plans, custom areas, cleaning
 history or photos. Deleting a floor or resetting the robot's map stays in the
