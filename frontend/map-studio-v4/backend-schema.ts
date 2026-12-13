@@ -339,6 +339,7 @@ export interface HistoryRecord extends HistoryMetadata {
 export interface HistoryManagement {
   readonly generation: number;
   readonly capture_paused: boolean;
+  readonly retention_days: number | null;
   readonly capacity_blocked: boolean;
   readonly usage: HistoryUsage;
   readonly records: readonly HistoryRecord[];
@@ -359,9 +360,10 @@ export interface HistoryMutation {
   readonly request_id: string;
   readonly name?: string;
   readonly allow_kept?: boolean;
+  readonly retention_days?: number;
 }
 
-export type HistoryAction = "keep" | "unkeep" | "rename" | "delete" | "restore" | "permanent_delete" | "pause_capture" | "resume_capture";
+export type HistoryAction = "keep" | "unkeep" | "rename" | "delete" | "restore" | "permanent_delete" | "pause_capture" | "resume_capture" | "set_retention";
 
 /** A committed change; an import names the records it added. */
 export interface HistoryAcknowledgement {

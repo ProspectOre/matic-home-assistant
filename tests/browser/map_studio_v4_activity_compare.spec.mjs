@@ -98,6 +98,7 @@ test("Map history settings show the policy without individual map controls @mobi
   await gallery.locator(".robot-name").click();
   await gallery.getByRole("button", { name: /^Map history/ }).click();
   await expect(gallery.getByRole("switch", { name: "Save map history" })).toBeChecked();
+  await expect(gallery.getByRole("combobox", { name: "Keep history for" })).toHaveValue("30");
   await expect(gallery.getByText(/Up to 12 maps/)).toBeInViewport();
   await expect(gallery.locator("article.record")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("map-settings.png"), scale: "css", animations: "disabled" });

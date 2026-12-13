@@ -28,7 +28,7 @@ export async function mountArchive(page, { detail = false } = {}) {
     const rows = [1, 2].map((n) => ({ id: id(n), content_id: "a".repeat(24), created_at: "2026-10-31T10:00:00Z",
       revision: 7, point_count: 5300, scene_url: `/saved/${id(n)}`, name: `Saved ${n}`, retention: "automatic",
       deleted_until: null, imported: false, comparison_group: null, frame: null, compressed_bytes: 50 }));
-    const wireCatalog = () => ({ generation: control.generation, capture_paused: control.capturePaused,
+    const wireCatalog = () => ({ generation: control.generation, capture_paused: control.capturePaused, retention_days: control.retentionDays,
       capacity_blocked: control.capacityBlocked, records: rows,
       usage: { record_count: rows.length, automatic_count: rows.length, kept_count: 0, trash_count: 0, compressed_bytes: rows.reduce((sum, row) => sum + row.compressed_bytes, 0),
         active_compressed_bytes: rows.reduce((sum, row) => sum + row.compressed_bytes, 0), trash_compressed_bytes: 0, reserved_bytes: 0, reserved_count: 0 } });
@@ -36,7 +36,7 @@ export async function mountArchive(page, { detail = false } = {}) {
     history.floors = [history.floors[0]];
     history.floors[0].snapshots = rows.map((row) => ({ id: row.id, createdAt: row.created_at, revision: row.revision,
       pointCount: row.point_count, sceneUrl: row.scene_url }));
-    const control = { capture: null, captureError: null, pendingCapture: null, deny: false, failReadback: false, missingCaptureCatalog: false, ambiguousDelete: false, deleteApplied: false,
+    const control = { retentionDays: 30, capture: null, captureError: null, pendingCapture: null, deny: false, failReadback: false, missingCaptureCatalog: false, ambiguousDelete: false, deleteApplied: false,
       capacityBlocked: false, capturePaused: false, generation: 7, acknowledged: false,
       calls: [], sceneReads: [], events: [] };
     const backend = {
@@ -66,6 +66,10 @@ export async function mountArchive(page, { detail = false } = {}) {
         if (control.deny) throw Object.assign(new Error("denied"), { status: 403 });
         if (body) {
           control.acknowledged = true;
+          if (body.action === "set_retention") {
+            control.retentionDays = body.retention_days;
+            return { generation: ++control.generation, request_id: body.request_id };
+          }
           if (body.action === "pause_capture" || body.action === "resume_capture") {
             control.capturePaused = body.action === "pause_capture";
             return { generation: ++control.generation, request_id: body.request_id };

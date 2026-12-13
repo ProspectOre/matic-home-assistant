@@ -485,3 +485,19 @@ test("automatic map saving follows confirmed settings and keeps existing history
   expect(await page.evaluate(() => window.archiveRun.control.calls.flatMap(({ body }) =>
     body?.action ? [body.action] : []))).toEqual(["pause_capture", "resume_capture"]);
 });
+
+test("map history remembers the confirmed duration across pauses @mobile", async ({ page }) => {
+  const duration = page.getByRole("combobox", { name: "Keep history for" });
+  await expect(duration).toHaveValue("30");
+  for (const days of ["7", "90"]) {
+    await duration.selectOption(days);
+    await expect(duration).toHaveValue(days);
+  }
+  const save = page.getByRole("switch", { name: "Save map history" });
+  await save.click();
+  await expect(duration).toHaveCount(0);
+  await save.click();
+  await expect(duration).toHaveValue("90");
+  expect(await page.evaluate(() => window.archiveRun.control.calls.flatMap(({ body }) =>
+    body?.action === "set_retention" ? [body.retention_days] : []))).toEqual([7, 90]);
+});

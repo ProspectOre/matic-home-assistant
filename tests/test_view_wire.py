@@ -808,6 +808,7 @@ RENAMED: dict[str, Any] = {"generation": 3, "request_id": "rename-1"}
 MANAGED: dict[str, Any] = {
     "generation": 4,
     "capture_paused": False,
+    "retention_days": 30,
     "capacity_blocked": False,
     "usage": {
         "record_count": 2,

@@ -16,7 +16,7 @@ const record = (index: number) => ({
 });
 
 const management = (includeCurrentCapture = false) => ({
-  generation: includeCurrentCapture ? 5 : 4, capture_paused: capturePaused, capacity_blocked: false,
+  generation: includeCurrentCapture ? 5 : 4, capture_paused: capturePaused, retention_days: retentionDays, capacity_blocked: false,
   records: includeCurrentCapture ? [record(2), record(1), record(0)] : [record(1), record(0)],
   usage: {
     record_count: includeCurrentCapture ? 3 : 2,
@@ -51,6 +51,7 @@ let photosEmpty = false;
 let photosAccessDenied = false;
 let activityEmpty = false;
 let captured = false;
+let retentionDays = 30;
 let capturePaused = false;
 
 export const setActivityFixtureScenario = (scenario: string): void => {
@@ -58,6 +59,7 @@ export const setActivityFixtureScenario = (scenario: string): void => {
   photosAccessDenied = scenario === "photos-access";
   activityEmpty = scenario === "activity-empty";
   captured = false;
+  retentionDays = 30;
   capturePaused = false;
 };
 
@@ -114,6 +116,7 @@ export const activityFixtureBackend = {
       return compareRequested ? { ...capture, catalog: management(true) } : capture;
     }
     if (operation === "manage" && body && typeof body === "object" && "action" in body) {
+      if (body.action === "set_retention" && "retention_days" in body) retentionDays = Number(body.retention_days);
       if (body.action === "pause_capture" || body.action === "resume_capture") capturePaused = body.action === "pause_capture";
     }
     if (operation === "manage" && body) return { generation: 5, request_id: (body as { request_id: string }).request_id };

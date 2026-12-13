@@ -2,6 +2,8 @@ import { parseHistoryComparisonFrame } from "./history-catalog";
 import { ContractError, isPrivatePath, type HistoryComparisonFrame, type Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 
+export const retentionOptions = [7, 30, 90] as const;
+export type RetentionDays = typeof retentionOptions[number];
 const ARCHIVE_MAX_RECORDS = 12;
 const ARCHIVE_MAX_COMPRESSED_BYTES = 48 * 1024 * 1024;
 export const ARCHIVE_MAX_FILE_BYTES = 68 * 1024 * 1024;
@@ -39,6 +41,7 @@ interface ArchiveUsage {
 export interface ArchiveCatalog {
   readonly generation: number;
   readonly capturePaused: boolean;
+  readonly retentionDays?: RetentionDays | null;
   readonly capacityBlocked: boolean;
   readonly usage: ArchiveUsage;
   readonly records: readonly ArchiveRecord[];
@@ -51,6 +54,7 @@ export interface ArchiveMutation {
   readonly requestId: string;
   readonly name?: string;
   readonly allowKept?: boolean;
+  readonly retentionDays?: RetentionDays;
 }
 
 export interface ArchiveAcknowledgement {
@@ -102,6 +106,8 @@ export const parseArchiveCatalog = (value: unknown): ArchiveCatalog => {
   archiveRecordIds(records.map((row) => row.id), true);
   return {
     generation: integer(raw.generation), capturePaused: flag(raw.capture_paused),
+    ...(raw.retention_days === undefined ? {} : { retentionDays: raw.retention_days === null ? null :
+      retentionOptions.find((days) => days === raw.retention_days) ?? fail() }),
     capacityBlocked: flag(raw.capacity_blocked), records,
     usage: {
       recordCount: integer(usage.record_count, ARCHIVE_MAX_RECORDS),
@@ -117,9 +123,11 @@ export const parseArchiveCatalog = (value: unknown): ArchiveCatalog => {
 };
 
 export const archiveMutationBody = (request: ArchiveMutation): wire.HistoryMutation => {
-  const actions: readonly ArchiveAction[] = ["keep", "unkeep", "rename", "delete", "restore", "permanent_delete", "pause_capture", "resume_capture"];
+  const actions: readonly ArchiveAction[] = ["keep", "unkeep", "rename", "delete", "restore", "permanent_delete", "pause_capture", "resume_capture", "set_retention"];
   if (!actions.includes(request.action)) return fail();
-  const policy = request.action === "pause_capture" || request.action === "resume_capture";
+  const retention = request.action === "set_retention";
+  if (retention ? !request.retentionDays || !retentionOptions.includes(request.retentionDays) : request.retentionDays !== undefined) return fail();
+  const policy = retention || request.action === "pause_capture" || request.action === "resume_capture";
   const ids = archiveRecordIds(request.recordIds, policy);
   if ((policy && ids.length !== 0) || (request.action === "rename" && ids.length !== 1)) return fail();
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(request.requestId)) return fail();
@@ -127,6 +135,7 @@ export const archiveMutationBody = (request: ArchiveMutation): wire.HistoryMutat
   if (request.action === "rename" && request.name === undefined) return fail();
   return {
     action: request.action, record_ids: ids, expected_generation: integer(request.expectedGeneration), request_id: request.requestId,
+    ...(retention ? { retention_days: request.retentionDays! } : {}),
     ...(request.name === undefined ? {} : { name: request.name }),
     ...(request.allowKept === undefined ? {} : { allow_kept: flag(request.allowKept) }),
   } satisfies wire.HistoryMutation;

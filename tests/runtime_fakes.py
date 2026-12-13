@@ -67,6 +67,7 @@ class HistoryPublisher(Publisher):
         self.snapshots: tuple[Any, ...] = ()
         self.generation = 0
         self.capture_paused = False
+        self.retention_days = 30
         self.capacity_blocked = False
 
     def catalog(self) -> tuple[Any, ...]:
@@ -166,6 +167,7 @@ def mock_history() -> SimpleNamespace:
         async_scene=AsyncMock(return_value=None),
         generation=0,
         capture_paused=False,
+        retention_days=30,
         capacity_blocked=False,
         async_add_listener=MagicMock(return_value=MagicMock()),
     )

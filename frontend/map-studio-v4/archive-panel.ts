@@ -6,7 +6,7 @@ import { controls } from "./controls";
 import type { DateFormat, Localize, NoticePlaceholders } from "./contracts";
 import { formatDateTime, translate } from "./localize";
 import { archiveAction } from "./archive-actions";
-import { type ArchiveAction, type ArchiveCatalog, type ArchiveMutation, type ArchiveRecord } from "./archive-contracts";
+import { retentionOptions, type ArchiveAction, type ArchiveCatalog, type ArchiveMutation, type ArchiveRecord } from "./archive-contracts";
 import { ARCHIVE_PANEL_TAG } from "./element-tags";
 
 
@@ -27,6 +27,8 @@ class MaticArchivePanelV4 extends LitElement {
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); }
     .storage { padding: 0 var(--ms-space-3) var(--ms-space-3); overflow-wrap:anywhere; }
     .storage :is(.toolbar, p):empty { display:none; }
+    .duration { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--ms-space-2); }
+    .duration select { inline-size:auto; max-inline-size:100%; }
     #auto-save { flex:1; min-inline-size:0; overflow-wrap:anywhere; }
     .storage .record { border:0; border-block-start:1px solid var(--ms-line); border-radius:0; padding:0; }
     .storage .records { gap:0; }
@@ -174,6 +176,24 @@ class MaticArchivePanelV4 extends LitElement {
             aria-checked=${String(!catalog.capturePaused)} ?disabled=${this.busy}
             @click=${() => this.#act(catalog.capturePaused ? "resume_capture" : "pause_capture", [])}></button>
         </label>
+        ${!catalog.capturePaused && catalog.retentionDays !== undefined ? html`
+          <label class="duration">
+            <span>${this.#t("v4_archive_duration", "Keep history for")}</span>
+            <select class="ms-select" ?disabled=${this.busy} @change=${(event: Event) => {
+              const select = event.currentTarget as HTMLSelectElement;
+              const days = retentionOptions.find((value) => String(value) === select.value);
+              select.value = String(catalog.retentionDays ?? "");
+              if (days && days !== catalog.retentionDays && this.#allowed() && catalog === this.catalog) {
+                this.onAction({ action: "set_retention", retentionDays: days, recordIds: [],
+                  expectedGeneration: catalog.generation, requestId: crypto.randomUUID() });
+              }
+            }}>
+              ${catalog.retentionDays === null ? html`<option value="" disabled selected>${this.#t("v4_archive_by_space", "Until full")}</option>` : nothing}
+              ${retentionOptions.map((days) => html`<option value=${days} .selected=${days === catalog.retentionDays}>
+                ${this.#t("v4_archive_days", "{count} days", { count: days })}
+              </option>`)}
+            </select>
+          </label>` : nothing}
         ${!catalog.capturePaused && catalog.capacityBlocked ? html`<p role="status">${this.#t("v4_archive_capacity_blocked", "Automatic history will resume when space is available.")}</p>` : nothing}
         ${!catalog.capturePaused && !catalog.capacityBlocked ? html`<p class="ms-meta">${this.#t("v4_archive_rotation", "Up to 12 maps are saved. Older versions are replaced as space fills up.")}</p>` : nothing}
       </section>

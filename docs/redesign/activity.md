@@ -77,7 +77,7 @@ See [Photo tours](../photo-tours.md) for room restrictions and optional AI analy
 
 ## Robot settings: Map history
 
-Administrators can turn **Save map history** on or off. Turning it off leaves existing versions intact. History holds up to 12 maps or 48 MiB across all floors. Older automatic versions rotate out as space fills up.
+Administrators can turn **Save map history** on or off. Turning it off pauses capture and age-based expiry. **Keep history for** offers 7, 30 or 90 days from capture. New installations default to 30 days. Existing installations keep capacity-based rotation until a duration is chosen. Shortening the duration can expire older automatic versions immediately. Previously protected versions stay protected. History holds up to 12 maps or 48 MiB across all floors. Older automatic versions rotate out as space fills up.
 
 ## Map details
 

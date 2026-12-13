@@ -2519,6 +2519,7 @@ async def test_history_management_views_use_bounded_contracts() -> None:
         request_id="rename-1",
         name="Renamed floor",
         allow_kept=False,
+        retention_days=None,
     )
     malformed = await MaticSlamHistoryManageView().post(
         _json_request(hass, "POST", {**mutation, "surprise": True}), "entry"

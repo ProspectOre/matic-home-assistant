@@ -118,7 +118,7 @@ test("export is read-only and scoped; user errors never echo server text", async
   await assert.rejects(client.exportArchive("entry", [], 7));
   assert.match(archiveErrorMessage({ status: 409 }), /Saved maps changed/);
   assert.match(archiveErrorMessage({ status: 403 }), /Administrator/);
-  assert.match(archiveErrorMessage({ status: 400, code: "history-quota-exceeded" }), /storage is full/);
+  assert.match(archiveErrorMessage({ status: 400, code: "history-quota-exceeded" }), /Map history is full/);
   assert.match(archiveErrorMessage({ status: 400, code: "history-trash-expired" }), /map has expired/);
   assert.doesNotMatch(archiveErrorMessage(new Error("private geometry")), /private geometry/);
 });
@@ -133,4 +133,20 @@ test("archive errors use Home Assistant translations without exposing server det
     "translated:component.matic_robot.common.v4_archive_unconfirmed_error");
   assert.equal(keys.length, 2);
   assert.match(archiveErrorMessage({ status: 409 }, (key) => key), /Saved maps changed/);
+});
+
+test("retention distinguishes older servers, upgrades and supported day limits", () => {
+  assert.equal(parseArchiveCatalog(wireCatalog()).retentionDays, undefined);
+  assert.equal(parseArchiveCatalog({ ...wireCatalog(), retention_days: null }).retentionDays, null);
+  const request = { action: "set_retention", recordIds: [], requestId: "policy", expectedGeneration: 7 };
+  for (const days of [7, 30, 90]) {
+    assert.equal(parseArchiveCatalog({ ...wireCatalog(), retention_days: days }).retentionDays, days);
+    assert.equal(archiveMutationBody({ ...request, retentionDays: days }).retention_days, days);
+  }
+  for (const days of [0, 1, "7", true, 31]) {
+    assert.throws(() => parseArchiveCatalog({ ...wireCatalog(), retention_days: days }));
+    assert.throws(() => archiveMutationBody({ ...request, retentionDays: days }));
+  }
+  assert.throws(() => archiveMutationBody(request));
+  assert.throws(() => archiveMutationBody({ ...request, retentionDays: 7, recordIds: [id(1)] }));
 });

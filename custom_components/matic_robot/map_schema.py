@@ -364,6 +364,7 @@ class HistoryRecord(HistoryMetadata):
 class HistoryManagement(TypedDict):
     generation: int
     capture_paused: bool
+    retention_days: int | None
     capacity_blocked: bool
     usage: HistoryUsage
     records: list[HistoryRecord]
@@ -386,6 +387,7 @@ type HistoryAction = Literal[
     "permanent_delete",
     "pause_capture",
     "resume_capture",
+    "set_retention",
 ]
 
 
@@ -398,6 +400,7 @@ class HistoryMutation(TypedDict):
     request_id: str
     name: NotRequired[str]
     allow_kept: NotRequired[bool]
+    retention_days: NotRequired[int]
 
 
 class HistoryAcknowledgement(TypedDict):
