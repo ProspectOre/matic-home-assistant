@@ -117,6 +117,15 @@ test.describe("the plan shortcut shows every due line in full", () => {
 test.describe("home shortcuts", () => {
   test.use({ timezoneId: "America/Los_Angeles" });
 
+  test("a single shortcut offers Open and Run without an empty reorder mode", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "ready" });
+    await expect(choices(gallery).locator("article.shortcut")).toHaveCount(1);
+    await expect(gallery.getByRole("button", { name: "Reorder shortcuts" })).toHaveCount(0);
+    await expect(runButton(gallery, "Daily clean")).toBeEnabled();
+    await gallery.getByRole("button", { name: "Daily clean", exact: true }).click();
+    await expect(heading(gallery, "Daily clean")).toBeVisible();
+  });
+
   test("home lists the shortcuts in pin order under Shortcuts, below the Clean bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     const shortcutTiles = choices(gallery).locator(".shortcut");
@@ -283,6 +292,7 @@ test.describe("home shortcuts", () => {
 
   test("a failed read shows nothing pinned and one quiet line with Try again; home still works", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-pins-error" });
+    await expect(gallery.getByRole("button", { name: "Reorder shortcuts" })).toHaveCount(0);
     await expect(choices(gallery).locator(".pins-error")).toHaveText(/^Home Assistant couldn't load your home shortcuts\. Try again$/);
     await expect(choices(gallery).locator(".shortcut")).toHaveCount(0);
     await expect(choices(gallery).locator("[role=alert], [role=status]")).toHaveCount(0);
@@ -675,24 +685,24 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     const panel = await mountPanel(page, { initialPlanCatalog, userData: { [KEY]: { version: 2, pins: [{ kind: "plan", id: "daily" }, { kind: "plan", id: "x" }], excluded: [] } } });
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [{ kind: "plan", id: "daily" }, { kind: "plan", id: "x" }] });
     const shortcutsHeading = panel.locator("#shortcuts-heading");
-    const editButton = panel.getByRole("button", { name: "Edit shortcuts" });
-    // The Edit button sits beside the heading, so neither the heading nor the group it names reads "Edit".
+    const editButton = panel.getByRole("button", { name: "Reorder shortcuts" });
+    // The heading names the group independently of its reorder control.
     await expect(shortcutsHeading).toHaveText("Shortcuts");
     await expect(panel.getByRole("group", { name: "Shortcuts", exact: true })).toBeVisible();
-    await expect(editButton).toHaveText("Edit");
+    await expect(editButton).toHaveText("Reorder");
     const [headingBox, editBox] = await Promise.all([panel.locator(".home-shortcuts-heading").boundingBox(), editButton.boundingBox()]);
     expect(headingBox).not.toBeNull();
     expect(editBox).not.toBeNull();
     expect(editBox.x + editBox.width).toBeCloseTo(headingBox.x + headingBox.width, 0);
     expect(editBox.y).toBeGreaterThanOrEqual(headingBox.y);
     expect(editBox.y + editBox.height).toBeLessThanOrEqual(headingBox.y + headingBox.height);
-    await panel.getByRole("button", { name: "Edit shortcuts" }).click();
-    await expect(panel.getByRole("button", { name: "Done editing shortcuts" })).toHaveText("Done");
+    await panel.getByRole("button", { name: "Reorder shortcuts" }).click();
+    await expect(panel.getByRole("button", { name: "Done reordering shortcuts" })).toHaveText("Done");
     await expect(panel.locator(".home-shortcuts .shortcut:not(.shortcut-edit)")).toHaveCount(0);
     await panel.getByRole("button", { name: "Move Plan X up" }).click();
     await expect.poll(() => panel.locator(".home-shortcuts .card-name bdi").allTextContents()).toEqual(["Plan X", "Daily clean"]);
     await expect.poll(() => page.evaluate((key) => window.__panelFixture.userData()[key], KEY)).toEqual({ version: 2, pins: [{ kind: "plan", id: "x" }, { kind: "plan", id: "daily" }], excluded: [] });
-    await panel.getByRole("button", { name: "Done editing shortcuts" }).click();
+    await panel.getByRole("button", { name: "Done reordering shortcuts" }).click();
     await expect(panel.locator(".home-shortcuts .shortcut:not(.shortcut-edit)")).toHaveCount(2);
   });
 
@@ -702,7 +712,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     const pinOrder = [{ kind: "plan", id: "daily" }, { kind: "plan", id: "x" }, { kind: "plan", id: "y" }, { kind: "plan", id: "z" }, { kind: "plan", id: "w" }];
     const panel = await mountPanel(page, { initialPlanCatalog, userData: { [KEY]: { version: 2, pins: pinOrder, excluded: [] } } });
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: pinOrder });
-    await panel.getByRole("button", { name: "Edit shortcuts" }).click();
+    await panel.getByRole("button", { name: "Reorder shortcuts" }).click();
     const movePlanXDown = panel.getByRole("button", { name: "Move Plan X down" });
     await movePlanXDown.focus();
     await movePlanXDown.press("Enter");

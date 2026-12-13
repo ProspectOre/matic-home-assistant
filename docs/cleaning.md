@@ -141,8 +141,9 @@ Assistant; automations need only the saved name.
 ## Home shortcuts
 
 New plans and custom areas show on **Home** under **Shortcuts** until you turn
-**Show on home** off on their screen. **Edit shortcuts**, at the end of the
-**Shortcuts** heading, moves items up or down; choose **Done editing
-shortcuts** when finished. Choices and order are saved per Home Assistant user
-and robot. A shortcut runs exactly as **Run plan** or **Clean this area**
-would, says why when it can't, and shows **Stop** while it runs.
+**Show on home** off on their screen. Tap a name to review its settings or
+**Run** to start cleaning. If a shortcut can’t run, the reason appears beside it.
+
+When you have two or more shortcuts, choose **Reorder**, move items up or down,
+then choose **Done**. Home Assistant saves the order separately for each user
+and robot. While a clean is running, choose **Stop** to end it.

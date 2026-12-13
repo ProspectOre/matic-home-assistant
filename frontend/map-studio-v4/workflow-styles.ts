@@ -26,8 +26,8 @@ export const shellWorkflowStyles = css`
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
-    .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; margin-block: 0 var(--ms-space-1); }
-    /* The Edit target already spaces the heading between these two groups. */
+    .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; min-block-size: var(--ms-control-sm); margin-block: 0 var(--ms-space-1); }
+    /* The heading already provides space between these two groups. */
     .narrow .clean-bar:has(~ .home-shortcuts-heading),
     .narrow .home-shortcuts-heading { margin-block-end: 0; }
     .home-shortcuts-heading h3 { margin: 0; }

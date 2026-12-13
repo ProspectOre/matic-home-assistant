@@ -118,8 +118,9 @@ const homeShortcuts = (host: ShortcutHost) => {
   const areas = state.resources.areas.value?.areas ?? [];
   const visiblePins = state.homePins.pins.filter((pin) => pin.kind === "plan"
     ? plans.some((candidate) => candidate.id === pin.id) : areas.some((candidate) => candidate.id === pin.id));
-  const canReorder = host.canReorder && visiblePins.length === state.homePins.pins.length;
-  const rowHost = { ...host, canReorder };
+  const canReorder = host.canReorder && visiblePins.length > 1 && visiblePins.length === state.homePins.pins.length;
+  const editing = host.editing && canReorder;
+  const rowHost = { ...host, editing, canReorder };
   const rows = repeat(visiblePins, (pin) => `${pin.kind}:${pin.id}`, (pin, index) => {
     if (pin.kind === "plan") {
       const plan = plans.find((candidate) => candidate.id === pin.id);
@@ -132,9 +133,12 @@ const homeShortcuts = (host: ShortcutHost) => {
   const areaError = state.homePins.status === "ready" && state.homePins.pins.some((pin) => pin.kind === "area") && state.resources.areas.status === "error";
   if (!visiblePins.length && state.homePins.status !== "error" && !planError && !areaError) return nothing;
   const heading = t("v4_shortcuts_heading", "Shortcuts");
-  return html`<div class="home-shortcuts-heading"><h3 class="ms-section-heading" id="shortcuts-heading">${heading}</h3><button class="ms-btn" type="button"
-    aria-label=${host.editing ? t("v4_done_editing_home_shortcuts", "Done editing shortcuts") : t("v4_edit_home_shortcuts", "Edit shortcuts")}
-    ?disabled=${!host.editing && !canReorder} @click=${host.toggleEditing}>${host.editing ? t("v4_action_done", "Done") : t("v4_edit", "Edit")}</button></div>
+  return html`<div class="home-shortcuts-heading">
+      <h3 class="ms-section-heading" id="shortcuts-heading">${heading}</h3>
+      ${canReorder ? html`<button class="ms-btn" type="button"
+        aria-label=${editing ? t("v4_done_reordering_home_shortcuts", "Done reordering shortcuts") : t("v4_reorder_home_shortcuts", "Reorder shortcuts")}
+        @click=${host.toggleEditing}>${editing ? t("v4_action_done", "Done") : t("v4_reorder", "Reorder")}</button>` : nothing}
+    </div>
     <div class="quick-actions home-shortcuts" role="group" aria-labelledby="shortcuts-heading">${rows}${state.homePins.status === "error" ? html`<p class="pins-error">${t("v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button></p>` : nothing}
       ${planError ? html`<p class="pins-error">${t("v4_shortcuts_plans_unavailable", "Saved plan shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "plans" })}>${t("v4_shortcuts_open_plans", "Open Plans")}</button></p>` : nothing}
       ${areaError ? html`<p class="pins-error">${t("v4_shortcuts_areas_unavailable", "Saved area shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "areas" })}>${t("v4_shortcuts_open_areas", "Open Areas")}</button></p>` : nothing}
@@ -158,13 +162,13 @@ export class HomeShortcutList {
     const { state } = host;
     const { pins } = state.homePins;
     const owner = state.owner && state.selection.entryId ? JSON.stringify([state.owner.userKey, state.selection.entryId]) : null;
-    if (owner !== this.#owner || !pins.length) this.#editing = false;
+    if (owner !== this.#owner || pins.length < 2 || state.homePins.status !== "ready") this.#editing = false;
     this.#owner = owner;
     if (state.homePins.status !== "error" && !pins.length) return nothing;
     return homeShortcuts({
       ...host,
       editing: this.#editing,
-      canReorder: pins.every((pin) => (pin.kind === "plan" ? state.resources.plans : state.resources.areas).status === "ready"),
+      canReorder: state.homePins.status === "ready" && pins.every((pin) => (pin.kind === "plan" ? state.resources.plans : state.resources.areas).status === "ready"),
       toggleEditing: () => { this.#editing = !this.#editing; update(); },
       run: (pin) => host.launch(pin.kind === "plan"
         ? { key: `run:plan:${pin.id}`, intent: { type: "select-plan", planId: pin.id, origin: "home" }, planRun: pin.id, action: "run-plan" }
