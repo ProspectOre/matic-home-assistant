@@ -168,7 +168,12 @@ test("Photos walkthrough covers populated, empty and forbidden libraries", async
   await expect(floor.getByRole("button", { name: "Bedroom" })).toHaveCount(0);
   await floor.getByRole("button", { name: "Kitchen" }).click();
   await floor.getByRole("button", { name: "Office" }).press("Enter");
-  await expect(gallery.locator(".stop bdi")).toHaveText(["Kitchen", "Office"]);
+  await expect(floor.locator(".selected .number")).toHaveText(["1", "2"]);
+  await expect(gallery.locator(".route")).toBeHidden();
+  await floor.getByRole("button", { name: "Kitchen" }).click();
+  await expect(floor.getByRole("button", { name: "Office" }).locator(".number")).toHaveText("1");
+  await gallery.getByLabel("Add a stop").selectOption("v:back-door");
+  await expect(gallery.locator(".stop bdi")).toHaveText(["Office", "Back door"]);
   await expect(gallery.getByText("2 of 12 photos")).toBeVisible();
 
   await openFrame(page, "steps=photos,photos-empty&step=2");

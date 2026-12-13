@@ -993,7 +993,7 @@
     "v4_photo_tour": "Photo tour",
     "v4_photo_off": "Tours are off. Allow unattended tours in Photo privacy to continue.",
     "v4_photo_no_stops": "No stops available. Check the robot, current map and no-photo rooms.",
-    "v4_photo_route": "Matic visits each stop in order, then docks.",
+    "v4_photo_route": "Choose stops in order. Matic docks after the tour.",
     "v4_photo_turns": "Photos at this viewpoint",
     "v4_photo_single": "1 photo",
     "v4_photo_multiple": "{count} photos",

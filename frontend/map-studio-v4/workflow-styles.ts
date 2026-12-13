@@ -22,6 +22,7 @@ export const shellWorkflowStyles = css`
       grid-area: 1 / 1 / 2 / -1; position: relative; inset: auto; transform: none; border: 0;
       block-size: 100%; max-block-size: 100%; border-radius: 0; box-shadow: none;
     }
+    .gallery:has([photo-editing]) .panel-heading { display:none; }
     .gallery .workflow { inline-size: min(100%, 72rem); margin-inline: auto; }
     .gallery.quiet .sheet-grip:not(:has(.now-actions, .action-bar)), .gallery.quiet .now-bar:not(:has(button)) { display:none; }
     .gallery .sheet-grip { pointer-events: none; }
