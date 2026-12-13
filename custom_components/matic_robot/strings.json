@@ -1269,7 +1269,7 @@
     "v4_comparison_loading": "Loading the two selected saved maps…",
     "v4_comparison_ready": "The maps line up and show the same parts of the floor.",
     "v4_comparison_aligned_no_shared": "These maps don't share enough floor to count changes.",
-    "v4_comparison_unaligned": "These maps don't line up, so changes can't be counted.",
+    "v4_comparison_unaligned": "Matic can't verify alignment. Compare the maps visually.",
     "v4_comparison_load_error": "These saved maps could not be loaded. Refresh saved maps, then choose both maps again.",
     "v4_comparison_selection_changed": "The selected map changed. Loading the selected maps…",
     "v4_comparison_record_label": "{name} · {date}",

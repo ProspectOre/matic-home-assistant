@@ -37,9 +37,14 @@ export const shellWorkflowStyles = css`
     .gallery .sheet-grip button { pointer-events: auto; }
     .workspace.comparison { grid-template-columns: minmax(0, 1fr); }
     .workspace.comparison > .canvas { display: none; }
+    .comparison .panel-heading, .comparison .panel-description, .comparison .sheet-handle,
+    .comparison .sheet-grip > .skip-link, .comparison .sheet-scrim { display:none; }
+    .comparison .sheet-grip { pointer-events:none; }
+    .comparison .sheet-grip button { pointer-events:auto; }
     .workspace.comparison > .inspector,
     .narrow .workspace.comparison > .mobile-sheet[data-detent] {
-      grid-column: 1; position: relative; inset: auto; transform: none;
+      grid-area: 1 / 1 / 2 / -1; position: relative; inset: auto; transform: none;
+      border-radius:0; box-shadow:none; transition:none;
       block-size: 100%; max-block-size: 100%; border-inline-start: 0;
     }
 

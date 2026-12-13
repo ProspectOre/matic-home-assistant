@@ -165,6 +165,9 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     // newest map. Leaving a saved map loads the current floor, as effects do.
     const left = previous.dataMode === "history" && this.#store.value.dataMode === "live" && this.#store.value.workflow !== "history";
     const intent: WorkspaceIntent = left ? { type: "set-floor", floorId: "current" } : event.detail;
+    if (intent.type === "set-comparison-active") {
+      this.#store.dispatch({ type: "transition", comparisonActive: intent.value, fullMap: false });
+    }
     if (intent.type === "set-floor" || intent.type === "set-history") {
       const value = this.#store.value;
       const floors = value.resources.history.value?.floors ?? [];
