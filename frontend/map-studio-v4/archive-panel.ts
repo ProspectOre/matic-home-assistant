@@ -1,3 +1,4 @@
+import { switchStyles } from "./switch-styles";
 import { repeat } from "lit/directives/repeat.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { base, tokens } from "./tokens";
@@ -21,7 +22,7 @@ class MaticArchivePanelV4 extends LitElement {
     _selected: { state: true }, _confirmation: { state: true }, _includeKept: { state: true },
     _names: { state: true }, _filter: { state: true }, _notice: { state: true }, _otherDate: { state: true },
   };
-  static override styles = [tokens, base, controls, css`
+  static override styles = [tokens, base, controls, switchStyles, css`
     :host { display: block; min-inline-size: 0; }
     .stack, .records { display: grid; gap: var(--ms-space-3); }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); }
@@ -29,7 +30,7 @@ class MaticArchivePanelV4 extends LitElement {
     .storage :is(.toolbar, p):empty { display:none; }
     .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:var(--ms-space-3); }
     .metrics p { display:grid; gap:var(--ms-space-2); font:var(--ms-t-meta); }
-    .storage .toolbar > p { flex:1 1 9rem; }
+    #auto-save { flex:1; min-inline-size:0; overflow-wrap:anywhere; }
     .storage .toolbar > select:first-child { flex:1 1 10rem; inline-size:auto; min-inline-size:0; max-inline-size:100%; }
     .storage .record { border:0; border-block-start:1px solid var(--ms-line); border-radius:0; padding:0; }
     .storage .records { gap:0; }
@@ -260,14 +261,12 @@ class MaticArchivePanelV4 extends LitElement {
           <p>${this.#t("v4_archive_size", "{size} of 48 MiB", { size: this.#size(catalog.usage.compressedBytes) })}
             <progress aria-label=${this.#t("v4_archive_storage_used", "Map storage used")} max=${48 * 1024 * 1024} .value=${catalog.usage.compressedBytes}></progress></p>
         </div>
-        <div class="toolbar">
-          <p>${catalog.capturePaused ? this.#t("v4_archive_paused", "Automatic history is paused.") : this.#t("v4_archive_enabled", "Automatic history")}</p>
-          <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy}
-            aria-label=${catalog.capturePaused ? this.#t("v4_archive_resume", "Resume automatic history") : this.#t("v4_archive_pause", "Pause automatic history")}
-            @click=${() => this.#act(catalog.capturePaused ? "resume_capture" : "pause_capture", [])}>
-            ${catalog.capturePaused ? this.#t("v4_archive_resume_short", "Resume") : this.#t("v4_archive_pause_short", "Pause")}
-          </button>
-        </div>
+        <label class="ms-switch-row">
+          <span id="auto-save">${this.#t("v4_archive_auto_save", "Automatically save maps")}</span>
+          <button class="ms-switch" type="button" role="switch" aria-labelledby="auto-save"
+            aria-checked=${String(!catalog.capturePaused)} ?disabled=${this.busy}
+            @click=${() => this.#act(catalog.capturePaused ? "resume_capture" : "pause_capture", [])}></button>
+        </label>
         ${!catalog.capturePaused && catalog.capacityBlocked ? html`<p role="status">${this.#t("v4_archive_capacity_blocked", "Automatic history will resume when space is available.")}</p>` : nothing}
         ${trash.length || catalog.capacityBlocked ? html`<p class="ms-meta">${this.#t("v4_archive_entry_quota", "Deleted maps use space for 24 hours unless you permanently delete them sooner.")}</p>` : nothing}
         ${catalog.usage.reservedCount || catalog.usage.reservedBytes ? html`<p>${this.#t("v4_archive_reserved", "Capture reservation: {count} slots, {size} MiB", { count: String(catalog.usage.reservedCount), size: this.#size(catalog.usage.reservedBytes) })}</p>` : nothing}

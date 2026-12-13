@@ -123,8 +123,8 @@ much space they use. Tap a map’s name to rename, keep or delete it.
 Select checkboxes to work with multiple maps.
 
 - Home Assistant saves maps on its own and replaces the oldest when it needs
-  room. **Keep** protects a map from replacement. **Pause** stops automatic
-  saving until you choose **Resume**.
+  room. **Keep** protects a map from replacement. Turn off **Automatically save maps**
+  to stop saving new snapshots. Existing maps and cleaning are unaffected.
 - A robot holds up to 12 saved maps and 48 MiB of compressed map data across
   all its floors, counting kept and recently deleted maps.
 - **Delete** removes a map from history immediately. It still counts toward

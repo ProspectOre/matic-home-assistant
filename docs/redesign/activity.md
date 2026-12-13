@@ -79,12 +79,16 @@ See [Photo tours](../photo-tours.md) for room restrictions and optional AI analy
 Administrators can manage stored maps here.
 
 - Separate meters show the saved map count and storage used across all floors.
-- Automatic saving: on or paused.
+- **Automatically save maps** shows the confirmed setting. A separate notice explains when storage is full.
 - Recently deleted maps and their scheduled deletion times.
 
-Expand a map to manage it. Select maps to reveal bulk actions. Map details (today's Map diagnostics) is a list of
-plain checks with one verdict at the top ("The map is up to date") and Copy
-summary.
+Expand a map to manage it. Select maps to reveal bulk actions.
+
+## Map details
+
+The first line reports the live map’s status. **Copy summary** copies the
+diagnostic values shown under **Technical details**. If clipboard access fails,
+a selectable text field appears so the user can copy the same values manually.
 
 ## Empty and limited states
 

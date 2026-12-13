@@ -66,6 +66,10 @@ export async function mountArchive(page, { detail = false } = {}) {
         if (control.deny) throw Object.assign(new Error("denied"), { status: 403 });
         if (body) {
           control.acknowledged = true;
+          if (body.action === "pause_capture" || body.action === "resume_capture") {
+            control.capturePaused = body.action === "pause_capture";
+            return { generation: ++control.generation, request_id: body.request_id };
+          }
           if (control.ambiguousDelete && (body.action === "delete" || body.action === "permanent_delete")) {
             const deleted = new Set(body.record_ids);
             rows.splice(0, rows.length, ...rows.filter((row) => !deleted.has(row.id)));

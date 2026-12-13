@@ -111,7 +111,7 @@ test("storage actions work without offering comparison", async ({ page }) => {
   await first.getByRole("button", { name: "Keep", exact: true }).click();
   await first.getByRole("textbox", { name: "Name", exact: true }).fill("Before the move");
   await first.getByRole("button", { name: "Save name", exact: true }).click();
-  await page.getByRole("button", { name: "Pause automatic history", exact: true }).click();
+  await page.getByRole("switch", { name: "Automatically save maps", exact: true }).click();
   await page.getByRole("checkbox", { name: "Map 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Map 2", exact: true }).check();
   await expect(page.getByRole("button", { name: "Compare selected" })).toHaveCount(0);

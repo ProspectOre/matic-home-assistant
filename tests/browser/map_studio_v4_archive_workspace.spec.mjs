@@ -79,7 +79,7 @@ test("capacity blocked is visible separately from user pause and clears on the n
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   const blocked = "Automatic history will resume when space is available.";
   await expect(page.getByText(blocked, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Pause automatic history", exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Automatically save maps", exact: true })).toBeChecked();
   expect(await page.evaluate(() => ({
     capacityBlocked: window.archiveRun.element._catalog.capacityBlocked,
     capturePaused: window.archiveRun.element._catalog.capturePaused,
@@ -88,7 +88,7 @@ test("capacity blocked is visible separately from user pause and clears on the n
   await page.evaluate(() => { window.archiveRun.control.capacityBlocked = false; });
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByText(blocked, { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pause automatic history", exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Automatically save maps", exact: true })).toBeChecked();
   expect(await page.evaluate(() => ({
     capacityBlocked: window.archiveRun.element._catalog.capacityBlocked,
     capturePaused: window.archiveRun.element._catalog.capturePaused,
@@ -100,8 +100,7 @@ test("capacity blocked is visible separately from user pause and clears on the n
   });
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByText(blocked, { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Automatic history is paused.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Resume automatic history", exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Automatically save maps", exact: true })).not.toBeChecked();
 });
 
 test("history invalidation immediately reads back simultaneous saved-map metadata and capacity changes", async ({ page }) => {
@@ -466,4 +465,17 @@ test("@safety deleting the Live fallback source externally clears it without sub
   expect(result).toEqual({ source: id(2), unrelatedRetained: id(2),
     deleted: { scene: null, problem: "history-source-missing" }, afterNextPoll: null, extraReads: 0, mode: "live" });
   await expect.poll(() => page.evaluate(() => window.archiveRun.mainCanvas.rendererDiagnostics()?.sourcePoints)).toBe(0);
+});
+
+test("automatic map saving follows confirmed settings and keeps existing history @mobile", async ({ page }) => {
+  const toggle = page.getByRole("switch", { name: "Automatically save maps" });
+  await expect(toggle).toBeChecked();
+  await page.getByText("Automatically save maps", { exact: true }).click();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator("article.record")).toHaveCount(2);
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(toggle).toBeChecked();
+  expect(await page.evaluate(() => window.archiveRun.control.calls.flatMap(({ body }) =>
+    body?.action ? [body.action] : []))).toEqual(["pause_capture", "resume_capture"]);
 });

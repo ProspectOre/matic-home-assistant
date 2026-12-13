@@ -1,5 +1,5 @@
 import { mdiContentCopy as iconCopy } from "@mdi/js";
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { controls } from "./controls";
 import { icon } from "./icons";
 import { base, tokens } from "./tokens";
@@ -20,11 +20,15 @@ export class MaticMapDiagnosticsV4 extends LitElement {
 
   static override styles = [tokens, base, controls, css`
 :host { display: block; min-inline-size: 0; }
-.stack { display: grid; gap: var(--ms-space-3); }
-.diagnostics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ms-space-2) var(--ms-space-3); margin: 0; font: var(--ms-t-meta); }
+.stack { padding:0 var(--ms-space-3) var(--ms-space-3); display: grid; gap: var(--ms-space-3); }
+.diagnostics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ms-space-2) var(--ms-space-3); margin: 0; font: var(--ms-t-meta); }
 .diagnostics dt { color: var(--ms-text-quiet); }
-.diagnostics dd { margin: 0; font-weight: var(--ms-w-medium); }
-.toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
+.diagnostics dd { text-align:end; overflow-wrap:anywhere; margin: 0; font-weight: var(--ms-w-medium); }
+p { margin:0; }
+p:empty { display:none; }
+summary { cursor:pointer; min-block-size:44px; padding-block:12px; }
+textarea { inline-size:100%; min-block-size:9rem; font:var(--ms-t-meta); }
+.ms-btn { min-block-size:44px; }
 `];
 
   state: WorkspaceState = initialWorkspaceState();
@@ -41,6 +45,24 @@ export class MaticMapDiagnosticsV4 extends LitElement {
 
   #t(key: string, fallback: string): string {
     return translate(this.localize, key, fallback);
+  }
+
+  #verdict(): string {
+    const { host, coherence, map, resources } = this.state;
+    if (!host.connected) return this.#t("v4_check_ha_offline", "Reconnect to Home Assistant to check the map.");
+    if (!host.robotConnected) return this.#t("v4_check_robot_offline", "The robot is offline. Map updates will resume when it reconnects.");
+    if (coherence === "booting" || coherence === "verifying") return this.#t("v4_check_pending", "Checking the live map…");
+    const reason = resources.entry?.mapBlockReason;
+    if (reason === "floor_plan_mismatch" || reason === "floor_plan_unavailable") {
+      return this.#t("v4_check_floor_plan", "The robot can’t match this map to the current floor.");
+    }
+    if (reason === "map_session_unverified") return this.#t("v4_check_session", "The robot hasn’t confirmed the current map yet.");
+    if (!map.available || coherence === "unavailable") return this.#t("v4_check_no_map", "The live map is unavailable. Check the robot’s connection.");
+    if (!map.floorCoherent) return this.#t("v4_check_floor", "The robot hasn’t confirmed which floor it’s on.");
+    if (coherence !== "current" || !map.sessionVerified || !map.complete || reason || resources.entry?.health !== "ready") {
+      return this.#t("v4_check_partial", "The map may be incomplete. If this continues, copy the summary for support.");
+    }
+    return this.#t("v4_check_current", "Your map is up to date.");
   }
 
   #supportRows(): ReadonlyArray<readonly [string, string]> {
@@ -100,8 +122,12 @@ export class MaticMapDiagnosticsV4 extends LitElement {
     }
   }
 
+  #summary(): string {
+    return this.#supportRows().map(([label, value]) => `${label}: ${value}`).join("\n");
+  }
+
   async #copySummary(source?: EventTarget | null): Promise<void> {
-    const summary = this.#supportRows().map(([label, value]) => `${label}: ${value}`).join("\n");
+    const summary = this.#summary();
     const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
     if (clipboard && typeof clipboard.writeText === "function") {
       try {
@@ -123,14 +149,19 @@ export class MaticMapDiagnosticsV4 extends LitElement {
         : "";
     return html`
       <div class="stack">
-        <p class="ms-meta">${this.#t("v4_support_privacy", "Copy a privacy-safe summary to paste into a support request. It never includes your map, room or floor names, addresses, device IDs or keys.")}</p>
-        <dl class="diagnostics">
-          ${this.#supportRows().map(([label, value]) => html`<dt>${label}</dt><dd>${value}</dd>`)}
-        </dl>
-        <div class="toolbar">
-          <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.disabled} @click=${(event: Event) => void this.#copySummary(event.currentTarget)}>${icon(iconCopy)}<span>${this.#t("v4_copy_summary", "Copy summary")}</span></button>
-        </div>
+        <strong>${this.#verdict()}</strong>
+        <p class="ms-meta">${this.#t("v4_support_privacy", "The support summary excludes your map, room names and device IDs.")}</p>
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.disabled} @click=${(event: Event) => void this.#copySummary(event.currentTarget)}>${icon(iconCopy)}<span>${this.#t("v4_copy_summary", "Copy summary")}</span></button>
         <p class="ms-meta" role="status" aria-live="polite">${copyStatus}</p>
+        ${this._copyStatus === "failed" ? html`<textarea readonly aria-label=${this.#t("v4_check_summary", "Support summary")}
+          @focus=${(event: FocusEvent) => (event.currentTarget as HTMLTextAreaElement).select()}
+          .value=${this.#summary()}></textarea>` : nothing}
+        <details>
+          <summary>${this.#t("v4_check_technical", "Technical details")}</summary>
+          <dl class="diagnostics">
+            ${this.#supportRows().map(([label, value]) => html`<dt>${label}</dt><dd>${value}</dd>`)}
+          </dl>
+        </details>
       </div>
     `;
   }

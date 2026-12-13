@@ -51,3 +51,29 @@ test("Map history stays reachable when Activity has no saved maps @mobile", asyn
   await expect(gallery.getByRole("heading", { name: "Map history", exact: true })).toBeVisible();
   await expect(gallery.getByText("Maps and storage", { exact: true })).toHaveCount(0);
 });
+
+test("Map details prioritizes status and offers selectable text if both copy methods fail @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "robot-map-details", narrow: true });
+  await settleWorkspace(gallery);
+  await gallery.getByRole("button", { name: /^Map details/ }).click();
+  await expect(gallery.getByText("Your map is up to date.")).toBeVisible();
+  await expect(gallery.getByText("Map health", { exact: true })).toBeHidden();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    document.execCommand = () => false;
+  });
+  const copy = gallery.getByRole("button", { name: "Copy summary" });
+  await expect(copy).toBeInViewport();
+  await copy.click();
+  const manual = gallery.getByRole("textbox", { name: "Support summary" });
+  await expect(manual).toHaveValue(/Connection: Connected/);
+  expect(await manual.inputValue()).not.toMatch(/Kitchen|House|synthetic-entry/);
+  await gallery.getByText("Technical details", { exact: true }).click();
+  await expect(gallery.getByText("Map health", { exact: true })).toBeVisible();
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, host: { ...state.host, robotConnected: false } });
+  });
+  await expect(gallery.getByText(/The robot is offline\. Map updates/)).toBeVisible();
+  await expect(gallery.getByText("Your map is up to date.")).toHaveCount(0);
+});

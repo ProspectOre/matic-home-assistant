@@ -16,7 +16,7 @@ const record = (index: number) => ({
 });
 
 const management = (includeCurrentCapture = false) => ({
-  generation: includeCurrentCapture ? 5 : 4, capture_paused: false, capacity_blocked: false,
+  generation: includeCurrentCapture ? 5 : 4, capture_paused: capturePaused, capacity_blocked: false,
   records: includeCurrentCapture ? [record(2), record(1), record(0)] : [record(1), record(0)],
   usage: {
     record_count: includeCurrentCapture ? 3 : 2,
@@ -51,12 +51,14 @@ let photosEmpty = false;
 let photosAccessDenied = false;
 let activityEmpty = false;
 let captured = false;
+let capturePaused = false;
 
 export const setActivityFixtureScenario = (scenario: string): void => {
   photosEmpty = scenario === "photos-empty" || scenario === "activity-empty";
   photosAccessDenied = scenario === "photos-access";
   activityEmpty = scenario === "activity-empty";
   captured = false;
+  capturePaused = false;
 };
 
 // Fictional room illustrations for the walkthrough. No household images.
@@ -110,6 +112,9 @@ export const activityFixtureBackend = {
       const compareRequested = body !== null && typeof body === "object"
         && !Array.isArray(body) && "compare_record_id" in body;
       return compareRequested ? { ...capture, catalog: management(true) } : capture;
+    }
+    if (operation === "manage" && body && typeof body === "object" && "action" in body) {
+      if (body.action === "pause_capture" || body.action === "resume_capture") capturePaused = body.action === "pause_capture";
     }
     if (operation === "manage" && body) return { generation: 5, request_id: (body as { request_id: string }).request_id };
     if (operation === "manage") {
