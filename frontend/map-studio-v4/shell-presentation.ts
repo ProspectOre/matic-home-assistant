@@ -77,7 +77,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid."),
     };
     if (state.robotAlert === "bag_missing") return {
-      title: t("v4_bag_missing", "Bag is missing"), detail: t("v4_bag_insert", "Slide the bag all the way in and close the lid."),
+      title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid."),
     };
     return { title: t("v4_needs_attention", "Needs attention"), detail: t("v4_attention_body", "Check the Matic app for details.") };
   }

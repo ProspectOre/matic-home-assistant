@@ -59,7 +59,7 @@ the same place:
 | Paused | Paused in Kitchen | Resumes where it stopped | Resume, Stop |
 | Returning | Returning to the dock | Low battery | Stop |
 | Full bag | Bag is full | Replace the bag and close the lid. | none |
-| Missing bag | Bag is missing | Slide the bag all the way in and close the lid. | none |
+| Missing bag | Bag not detected | Insert the bag fully and close the lid. | none |
 | Offline | Can't reach the robot | Last seen 10 min ago | none |
 
 Status comes from the existing `statusCopy` truth model; the bar only lays
