@@ -140,7 +140,7 @@ test("offline Home keeps the map and restores cleaning after reconnecting @mobil
   await settleWorkspace(gallery);
   await expect(gallery.locator(".now-title")).toHaveText("Robot offline");
   await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
-  await expect(gallery.getByText("Last known map · read only", { exact: true })).toBeVisible();
+  await expect(gallery.getByText("Showing the last map. Check power and Wi-Fi.", { exact: true })).toBeVisible();
   await expect.poll(() => gallery.locator(".mobile-sheet").evaluate((sheet) => sheet.offsetHeight / innerHeight)).toBeLessThan(0.35);
   await expect(gallery.getByRole("button", { name: "Activity" })).toBeInViewport();
   await page.screenshot({ path: test.info().outputPath("robot-offline.png"), scale: "css", animations: "disabled" });
@@ -158,7 +158,7 @@ test("offline Home never promises a missing map @mobile", async ({ page }) => {
     const state = element.getWorkspaceSnapshot();
     element.replaceWorkspaceState({ ...state, map: { ...state.map, available: false } });
   });
-  await expect(gallery.getByText("Last known map · read only", { exact: true })).toHaveCount(0);
+  await expect(gallery.locator(".now-detail")).toHaveText("Check the robot’s power and Wi-Fi.");
   await expect(gallery.getByText("Map unavailable", { exact: true })).toBeVisible();
   await expect(gallery.locator(".now-title")).toHaveText("Robot offline");
 });
@@ -180,12 +180,15 @@ test("Home reconnects to Home Assistant before the robot is ready @mobile", asyn
     element.replaceWorkspaceState({ ...state, host: { ...state.host, connected: true, robotConnected: false } });
   });
   await expect(title).toHaveText("Robot offline");
+  await expect(gallery.locator(".now-detail")).toHaveText("Showing the last map. Check power and Wi-Fi.");
+  await expect(gallery.locator(".panel-description")).toHaveCount(0);
   await expect(clean).toHaveCount(0);
   await gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     element.replaceWorkspaceState({ ...state, host: { ...state.host, robotConnected: true }, coherence: "current" });
   });
   await expect(clean).toBeVisible();
+  await expect(gallery.getByText(/Check power and Wi-Fi/)).toHaveCount(0);
   await expect(gallery.getByText("Last known map · read only")).toHaveCount(0);
 });
 

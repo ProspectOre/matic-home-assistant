@@ -309,7 +309,8 @@ test.describe("home by state", () => {
 
   test("robot offline hides the Clean bar and keeps the tabs", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "robot-offline" });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Check that the robot is on and connected to Wi-Fi.");
+    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
+    await expect(gallery.locator(".now-detail")).toHaveText("Showing the last map. Check power and Wi-Fi.");
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(spaceTab(gallery, "Plans")).toBeVisible();
   });

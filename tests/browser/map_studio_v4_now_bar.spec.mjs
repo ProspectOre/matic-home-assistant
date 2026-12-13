@@ -122,7 +122,7 @@ for (const scenario of ["access", "robot-offline"]) {
   test(`someone without access sees no actions and one reason: ${scenario}`, async ({ page }) => {
     const gallery = await loadGallery(page, scenario, false);
     await patchState(gallery, { activity: "cleaning" });
-    const reason = scenario === "access" ? "Administrator only" : "Last known map · read only";
+    const reason = scenario === "access" ? "Administrator only" : "Showing the last map. Check power and Wi-Fi.";
     await expect(nowBar(gallery).locator(".now-title")).toHaveText(scenario === "access" ? "Access required" : "Robot offline");
     await expect(nowBar(gallery).getByRole("button")).toHaveCount(0);
     await expect(gallery.getByText(reason, { exact: true })).toHaveCount(1);
