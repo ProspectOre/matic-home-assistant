@@ -46,7 +46,7 @@ const follows = (first, second) => first.evaluate((element, other) =>
   Boolean(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), second);
 
 test("a deliberate stop clears the last-clean alert even for a partial managed run", async ({ page }) => {
-  const gallery = await stage(page, { width: 390, height: 844 });
+  const gallery = await stage(page, { width: 390, height: 844 }, "steps=home-daily-summary");
   const status = nowBar(gallery);
   await expect(status).toContainText("Low battery");
   const resources = await gallery.evaluate(element => element.getWorkspaceSnapshot().resources);

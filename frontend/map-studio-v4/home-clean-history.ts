@@ -8,6 +8,7 @@ import { homeState, statusCopy, type StatusPresentation } from "./shell-presenta
 import { canStartMotion } from "./state";
 import { lastCleanParts, lastCleanProblem, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
+import { reloadInto } from "./lazy-chunk";
 import { homeRetry } from "./home-retry";
 import { icon, iconChevronRight, iconHistory } from "./icons";
 import { formatDateTime, formatRelativeDate } from "./localize";
@@ -161,15 +162,17 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
       : host.shortcuts(held)}
-    ${schedule ? html`<div class="home-history ms-surface">
+    ${schedule && Date.parse(schedule.startsAt) > Date.now() ? html`<div class="home-history ms-surface">
       <button class="ms-row home-schedule" type="button" data-launcher="runs"
         @click=${host.launch("runs", false)}>
         <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Matic app schedule")}</strong>
-          <small>${formatDateTime(schedule.startsAt, dates)} · ${schedule.name}</small></span>
+          <small><bdi>${schedule.name}</bdi> · ${formatDateTime(schedule.startsAt, dates, {
+            weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+          })}</small></span>
         ${icon(iconChevronRight, { directional: true })}
       </button>
     </div>` : nothing}
-    ${runs === null && state.resources.runs.status !== "loading" ? html`<button class="ms-btn ms-btn--secondary" type="button"
-      @click=${() => host.dispatchAction("load-runs")}>${t("v4_load_last_clean", "Load cleaning history")}</button>` : nothing}
+    ${state.resources.runs.status === "error" || (runs === null && state.resources.runs.status === "idle") ? html`<button class="ms-btn ms-btn--secondary" type="button"
+      @click=${() => state.resources.runs.problem === "runs-module-unavailable" ? reloadInto("none") : host.dispatchAction("load-runs")}>${t("v4_load_last_clean", "Load cleaning history")}</button>` : nothing}
   `;
 };

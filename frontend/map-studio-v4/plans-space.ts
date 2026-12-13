@@ -126,6 +126,9 @@ export class MaticPlansSpaceV4 extends SpaceView {
     return html`
       <div class="stack">
         ${hint ? html`<p class="ms-meta draw-hint">${hint}</p>` : nothing}
+        ${this.state.resources.areas.status === "error" ? html`<button class="ms-btn ms-btn--secondary" type="button"
+          @click=${(event: Event) => this.state.resources.areas.problem === "area-module-unavailable"
+            ? this.retry(event) : this.emit({ type: "open-workflow", workflow: "draw" })}>${this.t("v4_retry", "Try again")}</button>` : nothing}
         ${this.state.precisionOpen && !this.narrow ? staticHtml`<${precisionControlsTag} .state=${this.state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
       </div>
     `;

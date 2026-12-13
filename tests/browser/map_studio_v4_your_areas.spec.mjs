@@ -324,11 +324,12 @@ test.describe("home shortcuts", () => {
     await gallery.locator('[data-plan-edit-group="on-home"] > summary').click();
     const pin = gallery.getByRole("switch", { name: "Show on home" });
     for (const [status, reason] of [
-      ["loading", "Waiting for Home Assistant to load your home shortcuts."],
-      ["error", "Can't change this until you choose Try again on the home screen."],
+      ["loading", "Loading shortcuts…"],
+      ["error", "Couldn’t load shortcuts."],
     ]) {
       await patchState(gallery, { homePins: { status, pins: [] } });
       await expect(pin).toHaveAttribute("aria-disabled", "true");
+      await expect(gallery.locator('[data-plan-edit-group="on-home"]').getByRole("button", { name: "Try again" })).toHaveCount(status === "error" ? 1 : 0);
       await expect(pin).toHaveAccessibleDescription(new RegExp(`${reason.replace(/\./g, "\\.")}$`));
       await pin.click({ force: true });
       expect((await snapshot(page)).homePins).toEqual({ status, pins: [] });

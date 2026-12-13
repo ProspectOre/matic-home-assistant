@@ -267,8 +267,12 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
   const activityState = galleryActivityState(scenario, state, createGalleryState);
   if (activityState) return activityState;
   switch (scenario) {
-    case "ready":
-      return state;
+    case "ready": {
+      const history = syntheticRuns();
+      return { ...state, resources: { ...state.resources, runs: {
+        status: "ready", value: { ...history, runs: history.runs.slice(1) }, problem: null,
+      } } };
+    }
     case "wifi-survey": {
       const entry = { ...syntheticEntry(), wifiHeatmapUrl: "/api/matic_robot/wifi_heatmap/synthetic" };
       return { ...state, wifiSignal: galleryWifiSurvey(), resources: { ...state.resources, entry,
@@ -740,11 +744,12 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
     // The last managed clean stopped early. An older robot record can be
     // repeated, and the next scheduled clean has a name but no room count.
     case "home-room-card":
-    case "home-daily-summary":
-      return {
-        ...state,
-        nextSchedule: { name: "Weekday clean", startsAt: "2026-11-03T09:00:00-08:00", detail: null },
-      };
+    case "home-daily-summary": {
+      const next = new Date();
+      next.setHours(9, 0, 0, 0);
+      do next.setDate(next.getDate() + 1); while (next.getDay() === 0 || next.getDay() === 6);
+      return { ...state, nextSchedule: { name: "Weekday clean", startsAt: next.toISOString(), detail: null } };
+    }
     case "home-plan-due": {
       const saved = savedDailyPlan();
       const rooms = saved.rooms.map((room, index): PlanRoom => index === 0

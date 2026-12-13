@@ -41,7 +41,12 @@ interface StoredPins { readonly pins: HomePin[]; readonly excluded: HomePin[]; r
 interface LoadedPins extends StoredPins {}
 
 const readPins = async (connection: WorkspaceConnection, entryId: string): Promise<StoredPins> => {
-  const response = await connection.sendMessagePromise<{ value?: unknown } | null>({ type: "frontend/get_user_data", key: keyFor(entryId) });
+  // A lost websocket reply must not keep Home loading or initialize an empty account.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const response = await Promise.race([
+    connection.sendMessagePromise<{ value?: unknown } | null>({ type: "frontend/get_user_data", key: keyFor(entryId) }),
+    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("shortcut-read-timeout")), 15_000); }),
+  ]).finally(() => clearTimeout(timer));
   const record = response?.value as { version?: unknown; pins?: unknown; excluded?: unknown } | null | undefined;
   if (!record || typeof record !== "object") return { pins: [], excluded: [], mode: "new" };
   if (record.version === FORMAT_VERSION) return { pins: clean(record.pins), excluded: clean(record.excluded), mode: "v2" };

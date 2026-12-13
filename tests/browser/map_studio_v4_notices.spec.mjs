@@ -137,6 +137,7 @@ test("a coverage guard rejection maps to its notice key", async ({ page }) => {
     translation_domain: "matic_robot",
     translation_key: "coverage_native_session_active",
   }));
+  await panel.locator("[data-plan-preview]").click();
   // `v4_action_run_plan_named`: Run plan is named with the plan.
   await panel.getByRole("button", { name: "Run plan Daily clean", exact: true }).first().click();
 

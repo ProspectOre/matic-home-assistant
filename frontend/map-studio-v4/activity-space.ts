@@ -171,6 +171,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
 
   // Activity's root is one timeline; filters open the same photo and map details.
   #runs() {
+    if (this.state.resources.runs.problem === "runs-module-unavailable") return chunkStatus("failed", this.localize, this.retry);
     this.#runHistory.request();
     return this.#runHistory.status === "ready"
       ? html`<matic-run-history-v4 .state=${this.state} .backend=${this.backend}

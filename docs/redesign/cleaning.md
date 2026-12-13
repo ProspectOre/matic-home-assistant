@@ -12,13 +12,14 @@ integration has), **robot** (needs new robot evidence).
 | **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Room schedules and daily limits apply. | panel |
 | **Choose rooms** | Switches the map to 2D room colors and starts a selection. | panel |
 | **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
-| **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Names the rooms in the robot’s latest ended session. A managed run can span several sessions. Hide Repeat when the target is unknown and recheck its ID before sending. | panel |
+| **Repeat** | Opens a list of up to five recent cleans. Check the rooms and date before choosing a clean. | panel |
 
-Shortcuts sit under it as tiles (a plan or custom area with one Run button
-each; Run starts it at once). Then one line for the next scheduled run from
-`calendar.matic_native_schedules` ("Matic app schedule · Tue 9:00 · Weekday clean") and
-one for the last clean's result ("Last clean · 7 of 8 rooms · stopped: low
-battery"), which opens its run in Activity. Both are **panel** reads.
+Tap a plan shortcut to edit its settings. Only **Run** starts the plan.
+If shortcuts fail to load, retry in settings without losing changes.
+
+Home shows the next future clean from the Matic app calendar. An interrupted
+clean can appear in the status bar when there is no more urgent alert.
+Open Activity for routine results.
 
 ## Choosing rooms
 

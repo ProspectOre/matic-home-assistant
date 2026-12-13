@@ -7,7 +7,7 @@
 
 | Space | Answers | Holds |
 | --- | --- | --- |
-| **Home** | What is the robot doing, and what should it do now? | The live map, the Now bar, the Clean bar, shortcuts, the next scheduled run, the last clean's result. While cleaning: the live queue. |
+| **Home** | What is the robot doing, and what should it do now? | The live map, the Now bar, the Clean bar, shortcuts, the next scheduled run, an interrupted clean when relevant. While cleaning: the live queue. |
 | **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
 | **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
 
@@ -53,7 +53,7 @@ the same place:
 
 | Robot | Status | Detail | Buttons |
 | --- | --- | --- | --- |
-| Docked, idle | Ready | 92% · last clean 2 h ago | none |
+| Docked, idle | Docked | 92% | none |
 | Cleaning | Cleaning Kitchen | 3 of 6 rooms · 24 min left | Pause, Stop |
 | Paused | Paused in Kitchen | Resumes where it stopped | Resume, Stop |
 | Returning | Returning to the dock | Low battery | Stop |

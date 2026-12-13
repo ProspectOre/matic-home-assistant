@@ -181,3 +181,17 @@ test("the workspace snapshot leaves a failed live map's Try again while a saved 
   await expect(alert.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__firstMap.reads)).toBe(1);
 });
+
+test("Draw can retry a failed floor check without leaving the editor", async ({ page }) => {
+  await installPanelFixture(page, { moduleSource: "packaged" });
+  await mountPanelWithFailedRequest(page, "areas");
+  await page.evaluate(() => { window.__resourceRetry.armed = true; });
+  await openWorkflow(page, "draw");
+  await expect.poll(() => page.evaluate(() => window.__resourcePanel.getWorkspaceSnapshot().resources.areas.status)).toBe("error");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const state = window.__resourcePanel.getWorkspaceSnapshot();
+    return [state.workflow, state.resources.areas.status];
+  })).toEqual(["draw", "ready"]);
+  expect(await page.evaluate(() => window.__resourceRetry.calls)).toBe(2);
+});

@@ -1194,7 +1194,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       panelLoaded: !!customElements.get("matic-map-studio-gallery-v0-4-0"),
     }));
     expect(result.robot.viewBox).toBe("0 0 24 24");
-    expect(result.robot.path).toContain("M8.2 6.2H22.6");
+    expect(result.robot.path).toContain("M8 6H23V8H8Z");
     expect(result.unknown.path).toBe("");
     expect(result.list).toEqual([{ name: "robot", keywords: ["robot", "vacuum", "matic"] }]);
     expect(result.other.path).toBe("M1 1H2");
@@ -1334,14 +1334,14 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   // A row opens Run and focuses its heading;
   // Back returns to the picker with focus on that row (MS-KEY-01).
-  test("a picker row opens Run, and Back returns focus to that row", async ({ page }) => {
+  test("a picker row opens settings, and Cancel returns focus to that row", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plans" });
     await gallery.getByRole("button", { name: /^Weekend refresh/ }).click();
     expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot())).toMatchObject({
-      workflow: "plan", planView: "run", selection: { planId: "weekend" },
+      workflow: "plan", planView: "edit", selection: { planId: "weekend" },
     });
-    await expect(gallery.getByRole("heading", { level: 2, name: "Weekend refresh" })).toBeFocused();
-    await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Edit plan" })).toBeFocused();
+    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(gallery.getByRole("button", { name: /^Weekend refresh/ })).toBeFocused();
   });
 
@@ -6100,7 +6100,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // plan has been chosen.
     const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
     await expect(quick).toHaveText([
-      "Clean everything", "Choose rooms", "Clean an area", /^RepeatBedroom · Oct 27, 2026$/,
+      "Clean everything", "Choose rooms", "Clean an area", "RepeatBedroom · Oct 27, 2026",
     ]);
     await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026/);
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();

@@ -48,3 +48,30 @@ for (const kind of ["catalog", "scene", "pages"]) {
     }
   }
 }
+
+test("a gateway failure retries a read once, respects Retry-After and never repeats a write", async ({ page }) => {
+  const bundle = await build({ stdin: { contents: 'export { MaticBackend } from "./frontend/map-studio-v4/backend";', resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });
+  await page.route("**/gateway.js", route => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
+  await page.goto("/");
+  const counts = await page.evaluate(async () => {
+    const { MaticBackend } = await import("/gateway.js");
+    const attempt = async (status, headers, write = false) => {
+      let calls = 0;
+      const backend = new MaticBackend(() => ({ fetchWithAuth: async () => {
+        calls++;
+        return new Response(null, { status, headers });
+      } }));
+      try {
+        if (write) await backend.deleteArea("/api/matic_robot/areas/synthetic", "a");
+        else await backend.catalog();
+      } catch (error) {
+        if (error.status !== status) throw error;
+      }
+      backend.dispose();
+      return calls;
+    };
+    return [await attempt(502), await attempt(504), await attempt(504, { "Retry-After": "60" }),
+      await attempt(403), await attempt(502, {}, true)];
+  });
+  expect(counts).toEqual([2, 2, 1, 1, 1]);
+});

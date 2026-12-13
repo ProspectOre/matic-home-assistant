@@ -370,9 +370,8 @@ export const planSelection = (
 const runView = { planView: "run", directPlanEdit: false, expandedRoom: null } as const;
 
 const closePlanEditor = (state: WorkspaceState): WorkspaceState => ({
-  ...state,
+  ...state, ...runView,
   workflow: state.directPlanEdit ? (parentOf(state) ?? "plans") : "plan",
-  ...runView,
 });
 
 // Restore saved values before returning to the editor’s launcher.

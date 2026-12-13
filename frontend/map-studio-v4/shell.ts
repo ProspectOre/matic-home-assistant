@@ -1091,7 +1091,9 @@ export class MaticMapShellV4 extends LitElement {
       this.#queuePanel ??= new home.LiveQueuePanel(() => this.requestUpdate());
       return this.#queuePanel.render({
         state, localize: this.localize, dates: this.dates, currentState: () => this.state,
-        dispatch: (action) => this.#dispatchAction(action), retry: this.#retry,
+        dispatch: (action) => this.#dispatchAction(action),
+        retry: (event) => state.map.available && state.resources.plans.problem !== "plan-module-unavailable"
+          ? this.#intent({ type: "reload-plans" }) : this.#retry(event),
       });
     }
     if (this.#home.status === "failed") {

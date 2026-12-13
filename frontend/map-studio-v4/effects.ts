@@ -445,7 +445,7 @@ export class EffectController {
   }
 
   /** Reports a failed effects chunk on the read it stops; whether it said so. */
-  #unavailable(read: "plans" | "areas" | "history", problem: string): boolean {
+  #unavailable(read: "plans" | "areas" | "history" | "runs", problem: string): boolean {
     const state = this.#store.value;
     if (this.#disposed || !this.#pageLifecycle.active
       || (read === "history" ? !state.host.connected : !canReadFloorResources(state))) return false;
@@ -458,7 +458,9 @@ export class EffectController {
   #runResources(): Promise<InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null> {
     if (this.#runs) return Promise.resolve(this.#runs);
     if (this.#disposed) return Promise.resolve(null);
-    this.#runsLoad ??= import("./run-history-resources").then(({ RunHistoryResources }) => {
+    this.#runsLoad ??= this.#effectsChunk(import("./run-history-resources")).then((module) => {
+      if (!module) return null;
+      const { RunHistoryResources } = module;
       if (this.#disposed) return null;
       this.#runs ??= new RunHistoryResources(this.#store, this.#backend, this.#requests, {
         disposed: () => this.#disposed,
@@ -467,7 +469,10 @@ export class EffectController {
       });
       return this.#runs;
     }).catch(() => null);
-    return this.#runsLoad;
+    return this.#runsLoad.then((runs) => {
+      if (!runs) this.#unavailable("runs", "runs-module-unavailable");
+      return runs;
+    });
   }
 
   #suspendPage(): void {

@@ -190,3 +190,21 @@ test("photo actions and navigation can scroll into the safe area at large text s
   await viewer.getByRole("button", { name: "Close" }).click();
   await expect(viewer).toHaveCount(0);
 });
+
+for (const failed of ["near", "now"]) {
+  test(`Compare recovers just the failed ${failed} photo without dropping the other`, async ({ page }) => {
+    const gallery = await mount(page);
+    await page.evaluate(path => { window.__photoFailures = [path]; }, `${ROUTE}/${failed}`);
+    await gallery.locator(".shot").first().click();
+    const viewer = gallery.getByRole("dialog");
+    await viewer.getByRole("button", { name: "Compare with earlier" }).click();
+    await expect(viewer.getByRole("alert")).toHaveText("Couldn't load this photo.");
+    await expect(viewer.getByRole("img")).toHaveCount(1);
+    const retained = await viewer.getByRole("img").getAttribute("src");
+    await page.evaluate(() => { window.__photoFailures = []; });
+    await viewer.getByRole("button", { name: "Try again" }).click();
+    await expect(viewer.getByRole("img")).toHaveCount(2);
+    await expect(viewer.getByRole("alert")).toHaveCount(0);
+    expect(await viewer.getByRole("img").evaluateAll(images => images.map(image => image.src))).toContain(retained);
+  });
+}

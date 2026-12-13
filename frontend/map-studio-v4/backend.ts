@@ -230,7 +230,7 @@ export class MaticBackend {
         headers: Object.fromEntries(headers.entries()),
         signal: controller.signal,
       };
-      const execute = async (): Promise<T> => {
+      const execute = async (retry = !init.method || init.method === "GET"): Promise<T> => {
         let response: Response;
         if (typeof hass?.fetchWithAuth === "function") {
           response = await hass.fetchWithAuth(path, requestInit);
@@ -243,6 +243,10 @@ export class MaticBackend {
         try {
           receivedResponse = true;
           if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+          // A gateway miss can clear before the original deadline. Never replay a write.
+          if (retry && (response.status === 502 || response.status === 504) && !response.headers.has("Retry-After")) {
+            return execute(false);
+          }
           requestFailed(response);
           if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
           return await consume(response, controller.signal);

@@ -143,9 +143,6 @@ Assistant; automations need only the saved name.
 
 ## Home shortcuts
 
-New plans and custom areas show on **Home** under **Shortcuts** until you turn
-**Show on home** off on their screen. Tap a plan to edit it, or tap **Run** to start cleaning. If a shortcut can’t run, the reason appears beside it.
-
-When you have two or more shortcuts, choose **Reorder**, move items up or down,
-then choose **Done**. Home Assistant saves the order separately for each user
-and robot. While a clean is running, choose **Stop** to end it.
+New plans and areas appear on **Home** by default. Turn off **Show on home** to hide one.
+Tap a plan to edit it or **Run** to start. If shortcuts don’t load, tap **Try again** in settings.
+Choose **Reorder**, move shortcuts, then tap **Done**. Each user has a separate order per robot.

@@ -53,6 +53,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _fullFailed: { state: true },
     _compare: { state: true },
     _compareFull: { state: true },
+    _compareFailed: { state: true },
     _viewerError: { state: true },
     _starring: { state: true },
     _shown: { state: true },
@@ -118,6 +119,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   /** The earlier photo of the same place shown beside the open one. */
   _compare: GalleryPhoto | null = null;
   _compareFull: string | null = null;
+  _compareFailed = false;
   _viewerError: string | null = null;
   _starring = false;
   /** How many of the newest photos the grid shows. */
@@ -221,7 +223,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const reader = async (): Promise<void> => {
       for (let photo = queue.shift(); photo && !signal.aborted; photo = queue.shift()) {
         const blob = await readPhotoPreview(backend, photo.previewUrl, signal).catch(() => null);
-        if (blob && !signal.aborted) this._previews = { ...this._previews, [photo.id]: URL.createObjectURL(blob) };
+        if (blob && !signal.aborted && !(photo.id in this._previews)) this._previews = { ...this._previews, [photo.id]: URL.createObjectURL(blob) };
       }
     };
     await Promise.all(Array.from({ length: PREVIEW_READS }, reader));
@@ -312,10 +314,14 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   async #show(photo: GalleryPhoto, opener?: HTMLElement): Promise<void> {
     if (opener) this.#opener = opener;
     this._linkMissing = false;
-    this.#dropFull();
     this.#dropCompare();
     this._viewerError = null;
     this._open = photo;
+    await this.#readCurrent(photo);
+  }
+
+  async #readCurrent(photo: GalleryPhoto): Promise<void> {
+    this.#dropFull();
     const read = new AbortController();
     this.#fullRead = read;
     const blob = await this.backend?.photo(photo.url, read.signal).catch(() => null);
@@ -338,6 +344,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.#compareRead = null;
     if (this._compareFull) URL.revokeObjectURL(this._compareFull);
     this._compareFull = null;
+    this._compareFailed = false;
     this._compare = null;
   }
 
@@ -346,6 +353,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     if (this._compare) return this.#dropCompare();
     const earlier = earlierOfSamePlace(this.#photos(), photo);
     if (!earlier) return;
+    await this.#readEarlier(earlier);
+  }
+
+  async #readEarlier(earlier: GalleryPhoto): Promise<void> {
+    this.#dropCompare();
     this._compare = earlier;
     const read = new AbortController();
     this.#compareRead = read;
@@ -353,7 +365,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     if (read.signal.aborted) return;
     this.#compareRead = null;
     if (blob) this._compareFull = URL.createObjectURL(blob);
-    else this._viewerError = this.#t("v4_photos_photo_failed", "Couldn't load this photo.");
+    else this._compareFailed = true;
   }
 
   async #star(photo: GalleryPhoto): Promise<void> {
@@ -368,7 +380,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._gallery = withStar(this._gallery, photo.id, starred);
       if (this._open?.id === photo.id) this._open = { ...this._open, starred };
     } catch (error) {
-      if (read.signal.aborted) return;
+      if (read.signal.aborted || this._open?.id !== photo.id) return;
       this._viewerError = error instanceof BackendError && error.code === "star_limit"
         ? this.#t("v4_photos_star_limit", "100 photos are starred. Unstar one to star this one.")
         : this.#t("v4_photos_star_failed", "Couldn't change the star. Try again.");
@@ -443,20 +455,24 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.#step(event.clientX < start ? 1 : -1);
   }
 
-  #single(photo: GalleryPhoto) {
-    return this._full ? html`<img src=${this._full} alt=${this.#caption(photo)} draggable="false">`
-      : this._fullFailed ? html`<div class="failed"><p role="alert">${this.#t("v4_photos_photo_failed", "Couldn't load this photo.")}</p>
-        <button class="ms-btn" type="button" @click=${() => void this.#show(photo)}>${this.#t("v4_retry", "Try again")}</button></div>`
-        : html`<p role="status">${this.#t("v4_photos_loading_photo", "Loading the photo…")}</p>`;
+  #photo(photo: GalleryPhoto, url: string | null, failed: boolean, retry: () => void) {
+    if (url) return html`<img src=${url} alt=${this.#caption(photo)} draggable="false">`;
+    return failed ? html`<div class="failed"><p role="alert">${this.#t("v4_photos_photo_failed", "Couldn't load this photo.")}</p>
+      <button class="ms-btn" type="button" @click=${retry}>${this.#t("v4_retry", "Try again")}</button></div>`
+      : html`<p role="status">${this.#t("v4_photos_loading_photo", "Loading the photo…")}</p>`;
   }
 
-  /** The open photo beside the earlier one of the same place, each with its own caption. */
+  #single(photo: GalleryPhoto) {
+    return this.#photo(photo, this._full, this._fullFailed, () => void this.#readCurrent(photo));
+  }
+
+  /** Each side can recover without throwing away the other photo. */
   #pair(photo: GalleryPhoto, earlier: GalleryPhoto) {
-    const figure = (item: GalleryPhoto, url: string | null) => html`<figure>
-      ${url ? html`<img src=${url} alt=${this.#caption(item)} draggable="false">`
-        : html`<p role="status">${this.#t("v4_photos_loading_photo", "Loading the photo…")}</p>`}
-      <figcaption>${this.#caption(item)}</figcaption></figure>`;
-    return html`<div class="pair">${figure(earlier, this._compareFull)}${figure(photo, this._full)}</div>`;
+    return html`<div class="pair">
+      <figure>${this.#photo(earlier, this._compareFull, this._compareFailed, () => void this.#readEarlier(earlier))}
+        <figcaption>${this.#caption(earlier)}</figcaption></figure>
+      <figure>${this.#single(photo)}<figcaption>${this.#caption(photo)}</figcaption></figure>
+    </div>`;
   }
 
   // A modal dialog sits in the top layer above the sheet, keeps focus inside

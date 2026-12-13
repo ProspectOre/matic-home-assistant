@@ -19,7 +19,7 @@ import {
   draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
-import { homePinSwitch } from "./home-shortcuts";
+import { homePinSummary, homePinSwitch, savedPlanAction } from "./home-shortcuts";
 import { dailyLimitHeldRoomCopy, dailyLimitHeldSummaryCopy } from "./daily-limit-copy";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
@@ -111,18 +111,6 @@ export class MaticPlanViewsV4 extends LitElement {
       : this.#t("v4_plan_rules_none", "No rules set");
   }
 
-  #homePinSummary(planId: string): string {
-    if (this.state.homePins.status === "ready") {
-      const shown = this.state.homePins.pins.some((pin) => pin.kind === "plan" && pin.id === planId);
-      return shown
-        ? this.#t("v4_plan_home_shown", "Shown on home")
-        : this.#t("v4_plan_home_hidden", "Not shown on home");
-    }
-    return this.state.homePins.status === "error"
-      ? this.#t("v4_reason_shortcuts_unavailable", "Can't change this until you choose Try again on the home screen.")
-      : this.#t("v4_reason_shortcuts_loading", "Waiting for Home Assistant to load your home shortcuts.");
-  }
-
   #smartStopSummary(plan: SavedPlan): string | null {
     return this.#smartStopSummaryFor(plan.rooms.filter((room) => room.smartStop).length,
       planAreas(plan).filter((area) => area.smartStop).length);
@@ -168,14 +156,7 @@ export class MaticPlanViewsV4 extends LitElement {
 
   #planRow(plan: SavedPlan, isDefault: boolean, position: number) {
     const hint = this.#t("v4_plan_default_hint", "Home Assistant uses this plan when Run plan doesn't specify one.");
-    const planState: WorkspaceState = {
-      ...this.state,
-      workflow: "plan",
-      planView: "run",
-      selection: { ...this.state.selection, planId: plan.id },
-      planDraft: draftForPlan(plan),
-    };
-    const action = selectPrimaryAction(planState);
+    const action = savedPlanAction(this.state, plan);
     const runAction = "label" in action && action.id === "run-plan" ? action : null;
     const runnable = Boolean(runAction?.enabled);
     const previewUnavailable = runAction?.reasonKey === "v4_reason_run_plan_preview";
@@ -976,7 +957,7 @@ export class MaticPlanViewsV4 extends LitElement {
       </details>
     `);
     const homeGroup = draft.id !== null && state.homePins.status !== "unavailable"
-      ? this.#editGroup("on-home", this.#t("v4_plan_on_home_heading", "On Home"), this.#homePinSummary(draft.id),
+      ? this.#editGroup("on-home", this.#t("v4_plan_on_home_heading", "On Home"), homePinSummary(this.#t, state.homePins, draft.id),
         homePinSwitch(this.#t, state, { kind: "plan", id: draft.id }, (intent) => this.#intent(intent)))
       : nothing;
     return html`<div class="edit">

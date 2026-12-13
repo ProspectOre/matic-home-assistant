@@ -398,7 +398,7 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
   const pollInterval = 2_000;
   const visible = (state: WorkspaceState): boolean => state.workflow === "runs"
     || (state.workflow === "none" && state.optionalUiReady && canReadFloorResources(state));
-  const hasRunningRecord = (state: WorkspaceState): boolean => visible(state)
+  const hasRunningRecord = (state: WorkspaceState): boolean => visible(state) && state.resources.runs.status === "ready"
     && (state.resources.runs.value?.runs.some((run) => run.outcome === "running") ?? false);
   const refresh = (): void => {
     if (disposed || !visible(store.value)) return;

@@ -441,7 +441,7 @@ class MaticRunHistoryV4 extends LitElement {
   // The next run of a schedule set in the Matic app; read only, edited there.
   #next() {
     const next = this.state.nextSchedule;
-    if (!next) return nothing;
+    if (!next || !(Date.parse(next.startsAt) > Date.now())) return nothing;
     return html`
       <section class="run next" aria-labelledby="next-schedule">
         <h3 id="next-schedule">${this.#t("v4_schedule_next", "Next scheduled clean")}</h3>
@@ -487,6 +487,11 @@ class MaticRunHistoryV4 extends LitElement {
       days.set(this._day, this._day === "unknown" ? this.#t("v4_activity_no_date", "Date not reported")
         : formatDateTime(this._day, { language, timeZone: "UTC" }, { dateStyle: "long" }));
     }
+    const photos = this._kind === "all" || this._kind === "photos";
+    const savedMaps = this._kind === "all" || this._kind === "maps";
+    const canShowEmpty = ((this._kind !== "cleans" && this._kind !== "all") || this.state.resources.runs.status === "ready")
+      && (!photos || (this._galleryStatus !== "loading" && this._galleryStatus !== "error"))
+      && (!savedMaps || !["loading", "error"].includes(this.state.resources.history.status));
     const filtered = filterActivityTimeline(all, this._kind, this._room, this._day);
     const grouped = groupActivityDays(filtered.slice(0, this._shown));
     return html`
@@ -559,18 +564,18 @@ class MaticRunHistoryV4 extends LitElement {
         </section>`) : this._kind === "photos" && this._galleryStatus === "ready" && !this._gallery?.albums.length
           ? html`<div><p>${this.#t("v4_activity_photos_empty", "No photos are saved yet.")}</p>
             <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button></div>`
-          : this.state.resources.runs.status !== "ready" ? nothing : html`<p>${all.length
+          : !canShowEmpty ? nothing : html`<p>${all.length
             ? this.#t("v4_activity_no_matches", "No activity matches these filters.")
             : this.#t("v4_activity_empty", "Cleans, photo tours, and saved maps will appear here.")}</p>`}
         ${this._shown < filtered.length
           ? html`<button class="ms-btn ms-btn--secondary more" type="button" @click=${() => { this._shown += 50; }}>${this.#t("v4_activity_show_more", "Show more")}</button>` : nothing}
-        ${this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
-        ${this._galleryStatus === "error" ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_photos_unavailable", "Home Assistant can't load photos right now. Try again.")}</p>
-          <button class="ms-btn ms-btn--secondary" type="button" @click=${this.#retryGallery}>${this.#t("v4_retry", "Try again")}</button>
+        ${photos && this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
+        ${photos && this._galleryStatus === "error" ? html`<div><p class="ms-meta" id="photos-error" role="status">${this.#t("v4_activity_photos_unavailable", "Home Assistant can't load photos right now. Try again.")}</p>
+          <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="photos-error" @click=${this.#retryGallery}>${this.#t("v4_retry", "Try again")}</button>
           <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button></div>` : nothing}
-        ${this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
-          ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_maps_unavailable", "Home Assistant can't load saved maps right now. Try again.")}</p>
-            <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "refresh-history" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}
+        ${savedMaps && this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
+          ? html`<div><p class="ms-meta" id="maps-error" role="status">${this.#t("v4_activity_maps_unavailable", "Home Assistant can't load saved maps right now. Try again.")}</p>
+            <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="maps-error" @click=${() => this.emit({ type: "refresh-history" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}
       </section>
     `;
   }
@@ -596,17 +601,21 @@ class MaticRunHistoryV4 extends LitElement {
   protected override render() {
     const resource = this.state.resources.runs;
     const history = this.#history();
+    const cleans = this._kind === "all" || this._kind === "cleans";
+    const failure = cleans && resource.status === "error" ? html`<div>
+      <p id="history-error" role="status">${history ? this.#t("v4_runs_stale", "Showing saved cleans. Couldn’t refresh history.")
+        : this.#t("v4_runs_unavailable", "Couldn’t load cleaning history.")}</p>
+      <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="history-error" @click=${() => this.emit({ type: "open-workflow", workflow: "runs" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing;
     if (!history) {
-      return html`<div class="stack">${this.#next()}${resource.status === "error"
-        ? html`<div><p>${this.#t("v4_runs_unavailable", "Home Assistant can't load cleaning history right now. Try again.")}</p>
-          <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "runs" })}>${this.#t("v4_retry", "Try again")}</button></div>`
+      return html`<div class="stack">${this.#next()}${!cleans || failure !== nothing ? failure
         : html`<p class="ms-meta" role="status">${this.#t("v4_runs_loading", "Loading cleaning history…")}</p>`}
         ${this.#timeline(null)}</div>`;
     }
     return html`
       <div class="stack">
         ${this.#next()}
-        ${history.robotHistory ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
+        ${failure}
+        ${!cleans || history.robotHistory || resource.status === "error" ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
         ${this.#timeline(history)}
       </div>
     `;

@@ -32,7 +32,7 @@ interface ShortcutHost {
 }
 
 /** What the plan's Run view would offer now (a list being reread or that failed holds it there too). */
-const planShortcutAction = (state: WorkspaceState, plan: SavedPlan) => selectPrimaryAction({
+export const savedPlanAction = (state: WorkspaceState, plan: SavedPlan) => selectPrimaryAction({
   ...state,
   workflow: "plan",
   planView: "run",
@@ -113,7 +113,7 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
 
 const planShortcut = (host: ShortcutHost, pin: HomePin, plan: SavedPlan, position: number, total: number) => {
   const { t, state } = host;
-  const action = planShortcutAction(state, plan);
+  const action = savedPlanAction(state, plan);
   return shortcut(host, pin, plan.name,
     html`<small><bdi dir="auto">${planRowLine2(t, state.locale, plan)}</bdi></small>`,
     "label" in action ? action : null, "run-plan", !plan.enabled, position, total);
@@ -196,6 +196,17 @@ export class HomeShortcutList {
   }
 }
 
+const pinStatus = (t: Translate, status: WorkspaceState["homePins"]["status"]) => status === "error"
+  ? t("v4_reason_shortcuts_unavailable", "Couldn’t load shortcuts.")
+  : t("v4_reason_shortcuts_loading", "Loading shortcuts…");
+
+export const homePinSummary = (t: Translate, { status, pins }: WorkspaceState["homePins"], planId: string): string => {
+  if (status !== "ready") return pinStatus(t, status);
+  return pins.some(pin => pin.kind === "plan" && pin.id === planId)
+    ? t("v4_plan_home_shown", "Shown on home")
+    : t("v4_plan_home_hidden", "Not shown on home");
+};
+
 /**
  * "Show on home" on a saved plan's Run view and a saved area's screen. It
  * waits while the shortcuts load, says why it can't change after a failed
@@ -205,10 +216,7 @@ export const homePinSwitch = (t: Translate, state: WorkspaceState, pin: HomePin,
   const { status, pins } = state.homePins;
   if (status === "unavailable") return nothing;
   const pinned = pins.some((candidate) => candidate.kind === pin.kind && candidate.id === pin.id);
-  const reason = status === "ready" ? null
-    : status === "error"
-      ? t("v4_reason_shortcuts_unavailable", "Can't change this until you choose Try again on the home screen.")
-      : t("v4_reason_shortcuts_loading", "Waiting for Home Assistant to load your home shortcuts.");
+  const reason = status === "ready" ? null : pinStatus(t, status);
   return html`
     <label class="ms-switch-row">
       <span class="ms-row__body">
@@ -228,6 +236,8 @@ export const homePinSwitch = (t: Translate, state: WorkspaceState, pin: HomePin,
         @click=${() => { if (!reason) emit({ type: "set-home-pin", pin, pinned: !pinned }); }}
       ></button>
     </label>
-    ${reason ? html`<p class="ms-meta" id="pin-reason">${reason}</p>` : nothing}
+    ${reason ? html`<p class="ms-meta" id="pin-reason" role="status">${reason}</p>` : nothing}
+    ${status === "error" ? html`<button class="ms-btn ms-btn--secondary" type="button" aria-describedby="pin-reason"
+      @click=${() => emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button>` : nothing}
   `;
 };

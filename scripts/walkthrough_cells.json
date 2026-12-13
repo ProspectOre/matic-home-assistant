@@ -4,7 +4,7 @@
       "id": "R01",
       "journey": "Home and the plan shortcut",
       "steps": ["home-plan-due", "home-plan-paused", "home-plan-blocked", "home-daily-summary", "ready"],
-      "check": "Read how the last clean ended without leaving Home. Repeat names the earlier clean with a robot record. The schedule row names Weekday clean."
+      "check": "Check that routine results stay in Activity and an interrupted clean appears in the status bar. Open Repeat to see recent cleans. The schedule row names Weekday clean."
     },
     {
       "id": "R02",

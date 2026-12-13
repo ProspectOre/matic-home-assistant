@@ -159,7 +159,7 @@ export const queueControls = ({
         : t("v4_coverage_heavy_duty", "Heavy duty");
   if (!catalog) {
     const content = state.resources.plans.status === "error"
-      ? html`<div class="problem" role="alert"><p>${t("v4_queue_catalog_failed", "The rooms for this clean couldn't be read. Check the map and reload to try again.")}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
+      ? html`<div class="problem" role="alert"><p>${t("v4_queue_catalog_failed", "Couldn’t load rooms for this clean.")}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
       : canReadFloorResources(state)
         ? html`<p class="loading" role="status">${t("v4_workflow_loading", "Loading…")}</p>`
         : html`<p class="loading" role="status">${t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`;

@@ -1430,7 +1430,7 @@ test.describe("cleaning history", () => {
     await expect(gallery.getByText("Cleans started from the Matic app can't be read right now.")).toBeVisible();
 
     await patchState(gallery, { resources: { ...(await snapshot(page)).resources, runs: { status: "error", value: null, problem: "runs-unavailable" } } });
-    await expect(gallery.getByText("Home Assistant can't load cleaning history right now. Try again.")).toBeVisible();
+    await expect(gallery.getByText("Couldn’t load cleaning history.")).toBeVisible();
     await expect(gallery.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(timeline.locator(".entry")).toHaveCount(0);
   });
@@ -1439,13 +1439,15 @@ test.describe("cleaning history", () => {
     const gallery = await loadGallery(page, { scenario: "runs" });
     const next = gallery.getByRole("region", { name: "Next scheduled clean" });
     await expect(next).toHaveCount(0);
-    await patchState(gallery, { nextSchedule: { name: "Weekday mornings", startsAt: "2026-11-02T10:30:00-08:00", detail: "Vacuum\nRooms in this order: Kitchen, Office" } });
+    await patchState(gallery, { nextSchedule: { name: "Weekday mornings", startsAt: new Date(Date.now() + 86_400_000).toISOString(), detail: "Vacuum\nRooms in this order: Kitchen, Office" } });
     await expect(next).toContainText("Weekday mornings");
     await expect(next).toContainText("Set in the Matic app");
     await expect(next.locator("p").nth(2)).toHaveText("Vacuum\nRooms in this order: Kitchen, Office");
     await patchState(gallery, { resources: { ...(await snapshot(page)).resources, runs: { status: "error", value: null, problem: "runs-unavailable" } } });
     await expect(next).toContainText("Weekday mornings");
-    await expect(gallery.getByText("Home Assistant can't load cleaning history right now. Try again.")).toBeVisible();
+    await expect(gallery.getByText("Couldn’t load cleaning history.")).toBeVisible();
+    await patchState(gallery, { nextSchedule: { name: "Yesterday", startsAt: "2000-01-01T09:00:00Z", detail: null } });
+    await expect(next).toHaveCount(0);
   });
 
   test("projects the next scheduled run only from the selected robot's calendar", async ({ page }) => {

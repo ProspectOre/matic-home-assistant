@@ -283,7 +283,7 @@ test("robot schedule links to Activity and disappears when no next run exists", 
     const { hass } = window.__pinPanel;
     window.__pinPanel.hass = { ...hass, states: { ...hass.states,
       "calendar.synthetic": { state: "on", attributes: { matic_entry_id: "synthetic-entry",
-        matic_next_run: { name: "Weekday clean", start: "2026-12-08T09:00:00-08:00" } } } } };
+        matic_next_run: { name: "Weekday clean", start: "2099-12-08T09:00:00-08:00" } } } } };
   });
   const schedule = panel.locator("button.home-schedule");
   await expect(schedule).toContainText("Matic app schedule");

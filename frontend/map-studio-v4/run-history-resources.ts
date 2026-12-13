@@ -1,3 +1,4 @@
+import * as runData from "./run-history-data";
 import type { PoseModel } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
 import { notice, type RepeatCleanAction, type WorkspaceState } from "./contracts";
@@ -14,13 +15,6 @@ interface RunHistoryCallbacks {
   readonly selectTrailMap: (id: string) => Promise<void>;
 }
 
-type RunHistoryData = typeof import("./run-history-data");
-let runHistoryDataLoad: Promise<RunHistoryData> | null = null;
-const loadRunHistoryData = (): Promise<RunHistoryData> => {
-  runHistoryDataLoad ??= import("./run-history-data");
-  return runHistoryDataLoad;
-};
-
 const thumbnailScope = () => ({
   reads: new Set<string>(), retry: new Map<string, number>(),
   timers: new Set<number>(), controller: new AbortController(),
@@ -33,10 +27,8 @@ export class RunHistoryResources {
   readonly #requests: ResourceRequests;
   readonly #callbacks: RunHistoryCallbacks;
   readonly #continuity = new LiveTrailContinuity();
-  #runs: RunHistoryData | null = null;
   #liveRead: PendingLiveTrailRead | null = null;
   #showing = 0;
-  #runsLoad: Promise<RunHistoryData> | null = null;
   #unwatchRuns: (() => void) | null = null;
   #thumbnails = thumbnailScope();
   #owner = "";
@@ -114,24 +106,9 @@ export class RunHistoryResources {
     if (urls.length) this.#store.dispatch({ type: "result", runThumbnails: {} });
   }
 
-  /**
-   * Adds a pose to the live trail. A reattached panel keeps the trail it was
-   * showing, so the trail code loads here when Robot trail was not opened by
-   * this owner; a pose whose user or robot changed while it loaded is dropped.
-   */
-  async extendLiveTrail(
-    pose: PoseModel,
-    runContext?: Pick<WorkspaceState, "activity" | "lastRun">,
-  ): Promise<void> {
-    if (!this.#runs) {
-      const { generation, owner, selection, trail } = this.#store.value;
-      if (trail?.id !== "live") return;
-      this.#runs = await this.#runHistoryData();
-      const now = this.#store.value;
-      if (this.#callbacks.disposed() || now.generation !== generation || now.selection.entryId !== selection.entryId
-        || now.owner?.entryKey !== owner?.entryKey || now.owner?.userKey !== owner?.userKey) return;
-    }
-    this.#runs.extendLiveTrail(this.#store, pose, runContext);
+  /** Reattached panels can already be showing a live trail. */
+  async extendLiveTrail(pose: PoseModel, runContext?: Pick<WorkspaceState, "activity" | "lastRun">): Promise<void> {
+    if (!this.#callbacks.disposed() && this.#store.value.trail?.id === "live") runData.extendLiveTrail(this.#store, pose, runContext);
   }
 
   receivePose(pose: PoseModel): void {
@@ -157,8 +134,7 @@ export class RunHistoryResources {
 
   async watchHistory(): Promise<void> {
     if (this.#unwatchRuns || this.#callbacks.disposed()) return;
-    const runs = await this.#runHistoryData();
-    if (!this.#callbacks.disposed()) this.#unwatchRuns ??= runs.watchRuns(this.#store, () => this.loadRuns());
+    this.#unwatchRuns = runData.watchRuns(this.#store, () => this.loadRuns());
   }
 
   async loadRuns(): Promise<void> {
@@ -224,9 +200,8 @@ export class RunHistoryResources {
         && now.resources.pose.value?.mapSessionKey === session;
     };
     this.#store.dispatch({ type: "result", seen: undefined });
-    this.#runs = await this.#runHistoryData();
     try {
-      const history = this.#runs.parseRunHistory(await this.#backend.runs(entry.entryId, null, controller.signal));
+      const history = runData.parseRunHistory(await this.#backend.runs(entry.entryId, null, controller.signal));
       if (!current() || !history.robotHistory || history.entryId !== entry.entryId
         || history.mapSessionKey !== session) return;
       const latest = history.runs[0];
@@ -234,9 +209,9 @@ export class RunHistoryResources {
       // appearing to describe the robot after that run.
       if (!latest || latest.outcome !== "finished" || latest.ending !== "finished"
         || !latest.endedAt || !latest.trail) return;
-      const trail = this.#runs.parseRunTrail(await this.#backend.runs(entry.entryId, latest.trail, controller.signal));
+      const trail = runData.parseRunTrail(await this.#backend.runs(entry.entryId, latest.trail, controller.signal));
       if (!current()) return;
-      const marker = this.#runs.lastSeenDuringLatestRun(history, trail, entry.entryId, session);
+      const marker = runData.lastSeenDuringLatestRun(history, trail, entry.entryId, session);
       if (marker && !canShowExactPose(this.#store.value)) {
         this.#store.dispatch({ type: "result", seen: marker });
       }
@@ -254,9 +229,8 @@ export class RunHistoryResources {
     if (!entry || this.#callbacks.disposed()) return;
     const scope = this.#thumbnails;
     const retired = (): boolean => this.#callbacks.disposed() || this.#thumbnails !== scope;
-    this.#runs = await this.#runHistoryData();
     if (retired()) return;
-    await this.#runs.readRunThumbnail(this.#store, this.#backend, entry.entryId, id, scope, retired, scope.controller.signal);
+    await runData.readRunThumbnail(this.#store, this.#backend, entry.entryId, id, scope, retired, scope.controller.signal);
   }
 
   async showTrail(trail: string | null, snapshotId?: string, admittedPose?: PoseModel): Promise<void> {
@@ -289,12 +263,12 @@ export class RunHistoryResources {
     }
     const now = this.#store.value;
     if (!current() || this.#callbacks.disposed() || liveTrailReadKey(now) !== key
-      || now.trail?.id !== "live" || now.trail.mapSessionKey !== frame || !this.#runs) return;
-    this.#runs.seedLiveTrailRun(this.#store, pending.before);
+      || now.trail?.id !== "live" || now.trail.mapSessionKey !== frame) return;
+    runData.seedLiveTrailRun(this.#store, pending.before);
     const first = pending.before.resources.pose.value;
-    if (first?.mapSessionKey === frame) this.#runs.extendLiveTrail(this.#store, first, pending.before);
+    if (first?.mapSessionKey === frame) runData.extendLiveTrail(this.#store, first, pending.before);
     for (const { pose, runContext } of pending.poses) {
-      if (pose.mapSessionKey === frame) this.#runs.extendLiveTrail(this.#store, pose, runContext);
+      if (pose.mapSessionKey === frame) runData.extendLiveTrail(this.#store, pose, runContext);
     }
     this.#continuity.resumed(pending.poses.at(-1)?.pose ?? first);
   }
@@ -306,11 +280,9 @@ export class RunHistoryResources {
     try {
       if (name === "trail" && !trail) this.#store.dispatch({ type: "result", trail: null });
       else if (entry && this.#callbacks.pageActive()) {
-        this.#runs = await this.#runHistoryData();
-        if (controller.signal.aborted || this.#callbacks.disposed()) return;
         await this.watchHistory();
         if (controller.signal.aborted || this.#callbacks.disposed()) return;
-        await this.#runs.readRuns(this.#store, this.#backend, entry, trail, controller.signal);
+        await runData.readRuns(this.#store, this.#backend, entry, trail, controller.signal);
       }
     } finally {
       this.#requests.release(name, controller);
@@ -320,13 +292,5 @@ export class RunHistoryResources {
         this.#store.dispatch({ type: "result", resources: { runs: cancelLoading(this.#store.value.resources.runs) } });
       }
     }
-  }
-
-  async #runHistoryData(): Promise<RunHistoryData> {
-    this.#runsLoad ??= loadRunHistoryData().then((runs) => {
-      this.#runs = runs;
-      return runs;
-    });
-    return this.#runsLoad;
   }
 }
