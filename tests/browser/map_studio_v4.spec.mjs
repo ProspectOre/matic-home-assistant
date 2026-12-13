@@ -2462,7 +2462,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("distinguishes setup, robot problems and unavailable maps from localization", async ({ page }) => {
     // These rows have no footer button; the strip says the state.
     const gallery = await loadGallery(page, { scenario: "empty" });
-    await expect(gallery.locator(".now-title")).toHaveText("No robot");
+    await expect(gallery.locator(".now-title")).toHaveText("Connect Matic");
     await expect(gallery.locator(".action-bar")).not.toContainText("Check the integration");
     await page.evaluate((tag) => document.querySelector(tag).setScenario("problem"), GALLERY_TAG);
     await expect(gallery.locator(".now-title")).toHaveText("Bag is full");

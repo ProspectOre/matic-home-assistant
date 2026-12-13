@@ -1274,7 +1274,7 @@ export class MaticMapShellV4 extends LitElement {
     // No access, no robot or the selected one gone: Home says so, and no space opens.
     const tabs = spacesClosed(state) ? nothing : spaceTabs(activeSpace(state), narrow, this.#t, this.#openSpace);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
-    const robot = selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
+    const robot = !state.host.robotCount ? null : selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
     const shared = this.#shared(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
       ?? shared?.selectPrimaryAction(state) ?? { id: "workflow-loading", enabled: false };

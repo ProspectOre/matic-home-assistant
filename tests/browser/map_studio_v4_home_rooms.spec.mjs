@@ -135,11 +135,11 @@ test.describe("no robot", () => {
   for (const narrow of [true, false]) {
     test(`the primary action is a link to the integration page (narrow: ${narrow})`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "empty", narrow });
-      const link = gallery.locator(".action-bar").getByRole("link", { name: "Open integration" });
+      const link = gallery.locator(".action-bar").getByRole("link", { name: "Open Matic settings" });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute("href", "/config/integrations/integration/matic_robot");
       await expect(link).toHaveClass(/ms-btn--primary/);
-      await expect(gallery.getByRole("link", { name: "Open integration" })).toHaveCount(1);
+      await expect(gallery.getByRole("link", { name: "Open Matic settings" })).toHaveCount(1);
       await expect(gallery.locator(".action-bar button")).toHaveCount(0);
       await recordActions(page);
       await link.evaluate((element) => element.addEventListener("click", (event) => event.preventDefault()));
@@ -370,12 +370,13 @@ test.describe("home by state", () => {
 
   for (const [scenario, body] of [
     ["access", "Ask a Home Assistant administrator to open this map."],
-    ["empty", "Open Matic (Unofficial) to add a robot or check its connection."],
+    ["empty", null],
   ]) {
     test(`${scenario} states the problem once, with no cards and no spaces (H10, H11)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
-      await expect(panelOf(gallery).locator(".panel-description")).toHaveText(body);
+      if (body) await expect(panelOf(gallery).locator(".panel-description")).toHaveText(body);
+      else await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
       await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
       await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
       await expect(gallery.getByRole("tablist", { name: "Spaces" })).toHaveCount(0);

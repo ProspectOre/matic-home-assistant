@@ -280,3 +280,25 @@ test("cold-start locating resets its delayed check when the robot changes @mobil
   await page.clock.fastForward(10000);
   await expect(check).toHaveCount(0);
 });
+
+test("first setup leads to the live map without a clean @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "empty", narrow: true });
+  await settleWorkspace(gallery);
+  const link = gallery.getByRole("link", { name: "Open Matic settings" });
+  const clean = gallery.getByRole("group", { name: "Ways to clean" });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await expect(gallery.locator(".robot-name, .workspace-toggle")).toHaveCount(0);
+  await expect(gallery.locator(".now-title")).toHaveText("Connect Matic");
+  await expect(gallery.locator(".now-detail")).toHaveText("Add a robot or check its connection.");
+  await expect(gallery.locator(".map-message")).toHaveText("Your map will appear here");
+  await expect(clean).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("first-setup.png"), scale: "css", animations: "disabled" });
+  await gallery.evaluate((element) => element.setScenario("map-unavailable"));
+  await expect(link).toHaveCount(0);
+  await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+  await expect(clean).toHaveCount(0);
+  await gallery.evaluate((element) => element.setScenario("ready"));
+  await expect(gallery.locator(".map-message")).toHaveCount(0);
+  await expect(gallery.locator(".robot-name")).toBeVisible();
+  await expect(clean).toBeVisible();
+});

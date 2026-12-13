@@ -99,8 +99,7 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 
 ## Empty, offline and access states
 
-Each space has one empty state with a single action: no robot → Open
-integration; no map yet → "Start a clean in the Matic app to map your home";
+Each space has one empty state with a single action: no robot → **Open Matic settings** to add a robot or check its connection; a failed map request → **Try again**;
 no plans → Create a plan; no activity → "Cleans, photo tours, and saved maps will appear here."
 While locating, Home shows whether Matic is confirming the floor or checking the live map. If verification lasts eight seconds after the Home tools load, **Check map again** becomes available. Switching robots resets that wait.
 
