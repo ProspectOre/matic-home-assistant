@@ -47,34 +47,26 @@ const layout = css`
   .view-presets {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--ms-space-2);
+    gap: 2px;
+    padding: 3px;
   }
   .view-presets .ms-btn {
-    position: relative;
     flex-direction: column;
-    justify-content: flex-start;
     min-inline-size: 0;
-    background: var(--ms-surface-sunken);
     padding: var(--ms-space-2) var(--ms-space-1);
     gap: var(--ms-space-1);
-    border-radius: var(--ms-radius-md);
+    border-radius: calc(var(--ms-radius-md) - 3px);
     line-height: 1.25;
   }
   .view-presets .ms-btn[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
-    box-shadow: inset 0 0 0 1px var(--ms-resolved-indicator, var(--ms-accent));
+    background: var(--ms-surface-card);
+    color: var(--ms-text);
+    box-shadow: var(--ms-shadow-1);
   }
-  .view-sample { inline-size: 100%; block-size: 2.375rem; }
-  .view-presets .ms-icon {
-    position: absolute;
-    inset-block-start: -3px;
-    inset-inline-end: -3px;
-    inline-size: 1.125rem;
-    block-size: 1.125rem;
-    padding: 2px;
-    border-radius: 50%;
-    background: var(--ms-resolved-accent-fill, var(--ms-accent));
-    color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent));
+  .view-icon { inline-size: 1.5rem; block-size: 1.5rem; flex: none; }
+  .view-presets [aria-pressed="true"] .view-icon {
+    color: var(--ms-resolved-indicator, var(--ms-accent));
+    stroke-width: 2;
   }
   .view-hint { margin: var(--ms-space-2) 0 0; }
   .camera-tools { margin-block-start: var(--ms-space-2); justify-content: space-between; }
@@ -131,10 +123,11 @@ const layout = css`
       padding: var(--ms-space-1) var(--ms-space-2);
     }
     .view-presets .ms-btn { padding-block: var(--ms-space-1); gap: 0; }
-    .view-sample { block-size: 1.5rem; }
+    .view-icon { inline-size: 1.25rem; block-size: 1.25rem; }
   }
   @media (forced-colors: active) {
-    .view-presets .ms-btn[aria-pressed="true"] { border: 2px solid Highlight; }
+    .view-presets .ms-btn[aria-pressed="true"] { border: 2px solid Highlight; background: Highlight; color: HighlightText; forced-color-adjust: none; }
+    .view-presets [aria-pressed="true"] .view-icon { color: HighlightText; }
     .map-control-panel .ms-row[aria-pressed="true"] { forced-color-adjust: auto; color: ButtonText; }
   }
 `;
