@@ -188,3 +188,16 @@ test("Home reconnects to Home Assistant before the robot is ready @mobile", asyn
   await expect(clean).toBeVisible();
   await expect(gallery.getByText("Last known map · read only")).toHaveCount(0);
 });
+
+test("Home offers one recovery action for an unavailable map @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "map-unavailable", narrow: true });
+  await settleWorkspace(gallery);
+  const retry = gallery.getByRole("button", { name: "Try again", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(retry).toBeInViewport();
+  await expect(gallery.locator(".clean-bar, .home-shortcuts, .panel-description")).toHaveCount(0);
+  await expect(gallery.getByText("Map unavailable", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath("map-unavailable.png"), scale: "css", animations: "disabled" });
+  await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), rechecking: true }));
+  await expect(gallery.getByRole("button", { name: "Checking again" })).toHaveAttribute("aria-disabled", "true");
+});

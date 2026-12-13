@@ -112,7 +112,8 @@ async function mountPanelWithFailedFirstMap(page, robotState, savedMap = false) 
 for (const robotState of ["cleaning", "docked"]) {
   test(`a failed first map says so and Try again reads it again while ${robotState}`, async ({ page }) => {
     const panel = await mountPanelWithFailedFirstMap(page, robotState);
-    const problem = panel.getByRole("alert").filter({ hasText: "Home Assistant couldn't load the map." });
+    const problem = robotState === "cleaning" ? panel.getByRole("alert").filter({ hasText: "Home Assistant couldn't load the map." })
+      : panel.locator(".home-actions").filter({ hasText: "Try again" });
     await expect(problem).toBeVisible();
     await expect(panel.getByText("Loading your saved home choices…")).toHaveCount(0);
     await expect(panel.getByText("Loading the current map")).toHaveCount(0);
@@ -194,4 +195,16 @@ test("Draw can retry a failed floor check without leaving the editor", async ({ 
     return [state.workflow, state.resources.areas.status];
   })).toEqual(["draw", "ready"]);
   expect(await page.evaluate(() => window.__resourceRetry.calls)).toBe(2);
+});
+
+test("a transient first map failure recovers without a tap", async ({ page }) => {
+  const panel = await mountPanelWithFailedFirstMap(page, "docked");
+  await page.evaluate(() => { window.__firstMap.fail = false; });
+  await expect.poll(() => panel.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    return [state.map.available, state.resources.scene.value?.source];
+  }), { timeout: 8500 }).toEqual([true, "live"]);
+  await expect(panel.locator(".home-actions").getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => window.__firstMap.reads)).toBe(2);
 });

@@ -60,6 +60,7 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     return html`<div class="home-actions"><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft"
       @click=${host.openRobot}>${t("v4_choose_robot", "Choose robot")}</button></div>`;
   }
+  if (kind === "map-unavailable") return html`${host.extras(host, false, true)}`;
   if (!shown(state)) return nothing;
   const held = kind !== "ready";
   const rooms = chooseHeld(state);

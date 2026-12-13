@@ -292,16 +292,13 @@ test.describe("home by state", () => {
   });
 
   for (const scenario of ["map-unavailable", "unsupported"]) {
-    test(`${scenario}: the map reason, Try again and demoted cards (H8)`, async ({ page }) => {
+    test(`${scenario}: the map reason and one recovery action (H8)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
-      await expect(homeReason(gallery)).toHaveText("Cleaning needs a live map.");
-      await expect(homeCards(gallery)).toHaveCount(5);
-      for (const card of await homeCards(gallery).all()) {
-        await expect(card).toHaveAttribute("aria-disabled", "true");
-        await expect(card).toHaveAccessibleDescription(new RegExp("Cleaning needs a live map."));
-      }
-      await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
+      await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Cleaning needs a live map.");
+      await expect(homeReason(gallery)).toHaveCount(0);
+      await expect(homeCards(gallery)).toHaveCount(0);
+      await expect(chooseRooms(gallery)).toHaveCount(0);
       await recordActions(page);
       await panelOf(gallery).getByRole("button", { name: "Try again", exact: true }).click();
       expect(await actions(page)).toEqual([{ id: "recheck-status" }]);

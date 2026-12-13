@@ -128,6 +128,17 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
   }
   const kind = homeState(state);
   const failed = liveMapFailed(state);
+  if (kind === "map-unavailable") return html`
+    <style>
+      .home-actions.map-recovery { padding-block-end: var(--ms-space-2); }
+      .map-canvas::part(map-message-text) { display:none; }
+      .map-canvas::part(missing-map) {
+        background: transparent; box-shadow: none; border: 0; pointer-events:none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80' fill='none' stroke='%237b8c99' stroke-width='2.5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M8 20 29 12 51 20 72 12V60L51 68 29 60 8 68Z M29 12V60 M51 20V68'/%3E%3Cpath d='M17 44Q22 24 36 39T63 32' stroke-dasharray='3 6'/%3E%3C/svg%3E");
+        background-repeat:no-repeat; background-position:center; min-height:80px;
+      }
+    </style>
+    ${homeRetry(state, t, () => host.dispatchAction("recheck-status"), true)}`;
   const { pins, status } = state.homePins;
   const waiting = (value: string) => value === "idle" || value === "loading";
   const pending = !failed && (waiting(status) || status === "ready" && pins.some((pin) =>
@@ -160,7 +171,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
       .home-history .ms-icon { color: var(--ms-text-quiet); }
     </style>
-    ${failed || kind === "map-unavailable" || kind === "map-limited"
+    ${failed || kind === "map-limited"
       ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
       : host.shortcuts(held)}

@@ -251,7 +251,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
     case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
     case "problem": return t("v4_attention_body", "Check the robot or the Matic app, then start a new clean.");
-    case "map-unavailable": return t("v4_map_unavailable_status", "Cleaning needs a live map.");
+    case "map-unavailable": return "";
     case "map-limited": return t("v4_map_limited_body", "Cleaning needs a verified map.");
     case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to Wi-Fi.");
     case "reconnecting": return "";

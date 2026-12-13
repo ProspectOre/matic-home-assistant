@@ -825,7 +825,7 @@ export class MaticMapCanvasV4 extends LitElement {
         ${showScene ? this.#legends() : nothing}
 
         ${message ? html`
-          <div class="map-message ms-surface ms-surface--floating"><strong>${message}</strong></div>
+          <div part="missing-map" class="map-message ms-surface ms-surface--floating"><strong part="map-message-text">${message}</strong></div>
         ` : nothing}
         ${this.#rendererStatus(showScene)}
         <div class="ms-sr-only" aria-live="polite" aria-atomic="true">
