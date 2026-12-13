@@ -58,12 +58,13 @@ the same place:
 | Cleaning | Cleaning Kitchen | 3 of 6 rooms · 24 min left | Pause, Stop |
 | Paused | Paused in Kitchen | Resumes where it stopped | Resume, Stop |
 | Returning | Returning to the dock | Low battery | Stop |
-| Problem | Needs help | Bag is full | Fix (opens the Repair) |
+| Full bag | Bag is full | Replace the bag and close the lid. | none |
+| Missing bag | Bag is missing | Slide the bag all the way in and close the lid. | none |
 | Offline | Can't reach the robot | Last seen 10 min ago | none |
 
 Status comes from the existing `statusCopy` truth model; the bar only lays
 it out. Tapping the bar opens what explains it: the queue while cleaning, the
-run detail after a clean, the Repair for a problem. Pause and Resume are new
+run detail after a clean. Bag alerts show the fix directly and clear when the robot recovers. Pause and Resume are new
 in the panel (the vacuum entity already supports them).
 
 ## The primary action

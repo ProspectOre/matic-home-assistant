@@ -3,11 +3,6 @@ import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
 import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
 
-const problemTitle = (state: WorkspaceState, t: (key: string, fallback: string) => string): string =>
-  state.robotAlert === "bag_full" ? t("v4_bag_full", "Bag is full")
-    : state.robotAlert === "bag_missing" ? t("v4_bag_missing", "Bag is missing")
-      : t("v4_needs_attention", "Needs attention");
-
 export interface StatusPresentation {
   readonly batteryPercent?: number | null;
   readonly saved?: boolean;
@@ -77,8 +72,15 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "No robot"), detail: "" };
   if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: retainedMap() };
-  // The alert is the title; Home's line under it says what to do.
-  if (state.activity === "problem") return { title: problemTitle(state, t), detail: "" };
+  if (state.activity === "problem") {
+    if (state.robotAlert === "bag_full") return {
+      title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid."),
+    };
+    if (state.robotAlert === "bag_missing") return {
+      title: t("v4_bag_missing", "Bag is missing"), detail: t("v4_bag_insert", "Slide the bag all the way in and close the lid."),
+    };
+    return { title: t("v4_needs_attention", "Needs attention"), detail: t("v4_attention_body", "Check the Matic app for details.") };
+  }
   // From the press until the robot or the backend's fence settles.
   if (state.command === "settling" || state.activity === "stopping" || state.resources.entry?.stopSettlePending) {
     return { title: t("v4_stopping", "Stopping"), detail: t("v4_waiting_robot", "Waiting for the robot") };
@@ -218,8 +220,8 @@ export const homeState = (state: WorkspaceState): HomeKind => {
   if (host.robotCount === 0) return "setup";
   if (isSelectedRobotUnavailable(state)) return "robot-unavailable";
   if (!host.robotConnected) return "offline";
-  if (isReadOnlyWorkspace(state)) return "read-only";
   if (state.activity === "problem") return "problem";
+  if (isReadOnlyWorkspace(state)) return "read-only";
   if ((hasStoppableWork(state) && state.activity !== "paused")
     || state.activity === "stopping" || state.command === "settling"
     || state.resources.entry?.stopSettlePending === true) return "busy";
@@ -248,7 +250,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "locating": return "";
     case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
     case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
-    case "problem": return t("v4_attention_body", "Check the robot or the Matic app, then start a new clean.");
+    case "problem": return "";
     case "map-unavailable":
     case "map-limited": return "";
     case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to Wi-Fi.");
