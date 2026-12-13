@@ -41,11 +41,9 @@ Kitchen, Living room, Office, then back to the dock
 
 - **Settings** is one row ("Vacuum · Optimal"), starting from the robot's
   default cleaning mode and coverage. It opens a small sheet with cleaning
-  mode and vacuum coverage for the whole clean, and "Set per room" to give a
-  room its own. A room with its own setting shows it on its row.
+  mode and vacuum coverage for the whole clean. **Customize a room** opens the chosen room’s settings. With one room selected, the button opens it directly. Each override appears on its room row.
 - **What wins** is shown, not implied: when a room schedule makes a room mop
-  this time, its row says "Mop due" and the setting sheet says "Kitchen's
-  room schedule adds mopping this time."
+  this time, its row says "Mop due" and the setting sheet says "Also mopping Kitchen."
 - **Save as plan** sits in the composer's overflow. One-time cleans and plans
   share the same model, so anything a plan can do (Smart Order, Return to
   the dock, Hold occupied rooms, and Smart Stop for each room) can be set for

@@ -10366,7 +10366,7 @@ test.describe("Map Studio accessibility baselines", () => {
     expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
   });
 
-  // Whole-clean settings live in a modal; Set per room hands off to a room row.
+  // Whole-clean settings live in a modal; the room chooser opens the selected row.
   test("Rooms settings modal and per-room controls have no serious axe finding", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "rooms-ready" });
@@ -10378,7 +10378,7 @@ test.describe("Map Studio accessibility baselines", () => {
     const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
     expect(axeFindings(violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
     expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
-    await dialog.getByRole("button", { name: "Set per room" }).click();
+    await dialog.getByRole("combobox", { name: "Customize a room" }).selectOption({ label: "Kitchen" });
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
     await expect(kitchen).toHaveAttribute("aria-expanded", "true");
     await expect(gallery.getByLabel("Cleaning mode for Kitchen")).toBeVisible();

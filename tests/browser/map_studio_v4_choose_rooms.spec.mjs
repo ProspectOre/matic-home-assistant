@@ -237,10 +237,9 @@ for (const narrow of [false, true]) {
       await dialog.getByRole("combobox", { name: "Cleaning mode", exact: true }).selectOption("vacuum_and_mop");
       await expect.poll(async () => (await snapshot(page)).selection.cleaningMode).toBe("vacuum_and_mop");
       await expect(settingsRow(gallery)).toContainText("Vacuum and mop · Optimal");
-      const perRoom = dialog.getByRole("button", { name: "Set per room", exact: true });
+      const perRoom = dialog.getByRole("combobox", { name: "Customize a room", exact: true });
       await expect(perRoom).toBeVisible();
-      // Set per room hands off to the first chosen room's own settings.
-      await perRoom.click();
+      await perRoom.selectOption({ label: "Kitchen" });
       await expect(dialog).toHaveCount(0);
       const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
       await expect(kitchen).toHaveAttribute("aria-expanded", "true");
@@ -280,7 +279,7 @@ test("what wins is shown", async ({ page }) => {
   await expect(rooms.nth(1)).toHaveAccessibleName("Living room Vacuum · Heavy duty");
   await expect(rooms.nth(2)).toHaveAccessibleName("Office");
   await settingsRow(gallery).click();
-  const why = "Kitchen's room schedule adds mopping this time.";
+  const why = "Also mopping Kitchen.";
   await expect(settingsDialog(gallery)).toContainText(why);
   // Without room schedules nothing is added.
   await settingsDialog(gallery).getByRole("switch", { name: "Use room schedules" }).click();
