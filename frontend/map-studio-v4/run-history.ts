@@ -522,6 +522,42 @@ class MaticRunHistoryV4 extends LitElement {
     </section>`;
   }
 
+  // Snap to recorded positions only, even across gaps in the route.
+  #recordingTimes(points: readonly TrailPoint[]) {
+    const start = points[0]?.[2];
+    if (start == null) return null;
+    const times: number[] = [];
+    for (const point of points) {
+      if (point[2] == null) return null;
+      const ms = Math.round((point[2] - start) * 1000);
+      if (ms <= (times.at(-1) ?? -1)) return null;
+      times.push(ms);
+    }
+    return times.at(-1)! >= 1000 ? times : null;
+  }
+
+  #nearest(times: number[], value: number) {
+    let low = 0, high = times.length - 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (times[mid]! < value) low = mid + 1;
+      else high = mid;
+    }
+    return low && value - times[low - 1]! < times[low]! - value ? low - 1 : low;
+  }
+
+  #trailProgress(times: number[], position: number) {
+    const end = times.at(-1)!;
+    const clock = (ms: number) => {
+      const seconds = Math.floor(ms / 1000);
+      const minutes = Math.floor(seconds / 60);
+      const pad = (value: number) => String(value).padStart(2, "0");
+      const prefix = end >= 3600000 ? Math.floor(minutes / 60) + ":" + pad(minutes % 60) : minutes;
+      return prefix + ":" + pad(seconds % 60);
+    };
+    return clock(times[position]!) + " / " + clock(end);
+  }
+
   #trailScrubber(compact = false) {
     const trail = this.state.trail;
     const points = trail?.segments.flat() ?? [];
@@ -531,22 +567,33 @@ class MaticRunHistoryV4 extends LitElement {
     const valueText = typeof point?.[2] === "number"
       ? formatDateTime(new Date(point[2] * 1000).toISOString(), this.dates)
       : this.#t("v4_inspect_point_of", "{number} of {count}", { number: position + 1, count: points.length });
+    const times = compact ? this.#recordingTimes(points) : null;
+    const progress = times ? this.#trailProgress(times, position)
+      : this.#t("v4_run_trail_point", "Point {number} of {count}", { number: position + 1, count: points.length });
     const playing = this.#timer !== null;
     return html`<div class="playback">
       <button class="ms-btn ms-btn--secondary" type="button"
         aria-label=${playing ? this.#t("v4_run_pause", "Pause trail") : this.#t("v4_run_play", "Play trail")}
         @click=${() => this.#play(points.length - 1)}>${icon(playing ? mdiPause : mdiPlay)}</button>
       <label class="trail-scrubber"><span class="ms-sr-only">${this.#t("v4_run_trail_scrub", "Clean trail")}</span>
-      <input class="ms-range" type="range" min="0" max=${String(points.length - 1)} step="1" .value=${String(position)}
+      <input class="ms-range" type="range" min="0" max=${String(times?.at(-1) ?? points.length - 1)} step="1" .value=${String(times?.[position] ?? position)}
         aria-valuetext=${valueText}
+        @keydown=${(event: KeyboardEvent) => {
+          if (!times || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+          event.preventDefault();
+          const rtl = (event.currentTarget as HTMLElement).matches(":dir(rtl)");
+          const forward = event.key === "ArrowUp" || event.key === (rtl ? "ArrowLeft" : "ArrowRight");
+          this.#pause();
+          this.#seek(Math.max(0, Math.min(times.length - 1, position + (forward ? 1 : -1))));
+        }}
         @input=${(event: Event) => {
           const selected = Number((event.currentTarget as HTMLInputElement).value);
           this.#pause();
-          this.#seek(selected);
+          const index = times ? this.#nearest(times, selected) : selected;
+          if (times) (event.currentTarget as HTMLInputElement).value = String(times[index]);
+          this.#seek(index);
         }}>
-      <span class="ms-meta" aria-hidden="true">${compact && typeof point?.[2] !== "number"
-        ? this.#t("v4_run_trail_point", "Point {number} of {count}", {number:position + 1, count:points.length})
-        : valueText}</span>
+      <span class="ms-meta ms-num" aria-hidden="true" dir="auto">${compact ? progress : valueText}</span>
     </label></div>`;
   }
 

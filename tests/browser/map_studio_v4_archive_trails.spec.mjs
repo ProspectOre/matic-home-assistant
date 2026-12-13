@@ -178,3 +178,30 @@ test("opening an interrupted clean keeps the room breakdown and timing readable 
   await expect(detail.getByRole("button",{name:"Show trail on map"})).toBeInViewport();
   await expect(gallery.getByRole("button",{name:"Cleans",exact:true})).toHaveAttribute("aria-pressed","true");
 });
+
+test("trail replay shows elapsed recording time only with ordered timestamps @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
+  await gallery.locator('[data-run="run-3"]').click();
+  const setTimes = async times => gallery.evaluate((el, seconds) => {
+    const state = el.getWorkspaceSnapshot();
+    const start = Date.parse(state.resources.runs.value.runs[0].startedAt) / 1000;
+    const segments = state.trail.segments.map(segment => segment.map(([x, y], i) => [x, y, start + seconds[i]]));
+    el.replaceWorkspaceState({ ...state, trail: { ...state.trail, segments } });
+  }, times);
+  await setTimes([0, 120, 360, 540, 720, 900, 1200, 1800, 2160]);
+  const review = gallery.getByRole("region", { name: "Clean trail" });
+  const slider = review.getByRole("slider");
+  await slider.fill("721000");
+  await expect(slider).toHaveValue("720000");
+  await expect(slider).toHaveAttribute("max", "2160000");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("900000");
+  await slider.press("ArrowLeft");
+  await expect(review.getByText("12:00 / 36:00")).toBeVisible();
+  await expect(slider).toHaveAttribute("aria-valuetext", /2026/);
+  await page.screenshot({ path: test.info().outputPath("trail-review.png"), scale: "css" });
+  await setTimes([0, 1, 2, 3, 4, 5, 6, 7, 3661]);
+  await expect(review.getByText("1:01:01 / 1:01:01")).toBeVisible();
+  await setTimes([0, 2, 1, 3, 4, 5, 6, 7, 8]);
+  await expect(review.getByText("Point 9 of 9")).toBeVisible();
+});
