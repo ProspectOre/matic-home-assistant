@@ -251,6 +251,13 @@ test("Repeat opens without motion, dismisses and starts only the chosen recent c
   await repeat.click();
   const choices = panel.getByRole("group", { name: "Recent cleans" }).getByRole("button");
   await expect(choices).toHaveCount(5);
+  const button = await repeat.boundingBox();
+  const menu = await panel.locator("#recent-cleans").boundingBox();
+  const above = menu.y < button.y;
+  expect(Math.abs(menu.x + menu.width - button.x - button.width)).toBeLessThan(1);
+  expect(Math.abs(above ? menu.y + menu.height - button.y : button.y + button.height - menu.y)).toBeLessThan(2);
+  expect(await repeat.evaluate(el => el.hasAttribute("data-above"))).toBe(above);
+  expect(await repeat.locator(".ms-icon").last().evaluate(el => getComputedStyle(el).transform !== "none")).toBe(above);
   await page.keyboard.press("Escape");
   await expect(choices).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toHaveLength(0);

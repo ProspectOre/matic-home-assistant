@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
@@ -9,6 +10,49 @@ import { rowContentStyles } from "./list-styles";
 import { homeRetry } from "./home-retry";
 import { icon, iconChevronDown, iconChevronRight, iconHistory } from "./icons";
 import { formatDateTime, formatRelativeDate } from "./localize";
+
+// Measure the trigger in the moving sheet, including before the first tap.
+const placeRecentCleans = (menu: HTMLElement) => {
+  const trigger = menu.previousElementSibling as HTMLElement | null;
+  if (!trigger) return;
+  const anchor = trigger.getBoundingClientRect();
+  if (!anchor.width) return;
+  const above = anchor.top > window.innerHeight - anchor.bottom;
+  trigger.toggleAttribute("data-above", above);
+  menu.toggleAttribute("data-above", above);
+  const rtl = getComputedStyle(trigger).direction === "rtl";
+  const bar = trigger.parentElement!.getBoundingClientRect();
+  const width = Math.min(420, bar.width, rtl ? window.innerWidth - anchor.left - 8 : anchor.right - 8);
+  menu.style.width = width + "px";
+  menu.style.left = (rtl ? anchor.left : anchor.right - width) + "px";
+  menu.style.top = above ? "auto" : anchor.bottom - 1 + "px";
+  menu.style.bottom = above ? window.innerHeight - anchor.top - 1 + "px" : "auto";
+  menu.style.maxHeight = Math.max(80, (above ? anchor.top : window.innerHeight - anchor.bottom) - 12) + "px";
+};
+
+const trackRecentCleans = () => {
+  let cleanup: (() => void) | undefined;
+  return (element?: Element) => {
+    cleanup?.();
+    if (!(element instanceof HTMLElement)) return;
+    const menu = element;
+    const root = menu.getRootNode();
+    const update = () => placeRecentCleans(menu);
+    const observer = new ResizeObserver(update);
+    if (menu.parentElement) observer.observe(menu.parentElement);
+    const sheet = menu.closest(".mobile-sheet");
+    if (sheet) observer.observe(sheet);
+    root.addEventListener("scroll", update, true);
+    root.addEventListener("transitionend", update, true);
+    window.addEventListener("resize", update);
+    cleanup = () => {
+      observer.disconnect();
+      root.removeEventListener("scroll", update, true);
+      root.removeEventListener("transitionend", update, true);
+      window.removeEventListener("resize", update);
+    };
+  };
+};
 
 /** Render the optional Home actions after the map's first frame. */
 export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: boolean) => {
@@ -43,18 +87,10 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
         @keydown=${dismiss} popovertarget=${disabled ? nothing : "recent-cleans"}>
         ${icon(iconHistory)}<span>${t("v4_repeat_clean", "Repeat")}</span>${icon(iconChevronDown)}<span class="ms-sr-only" id="home-repeat-description">${rooms} · ${date}</span>
       </button>
-      <div id="recent-cleans" @keydown=${dismiss} popover="auto" role="group" aria-label=${title}
+      <div ${ref(trackRecentCleans())} id="recent-cleans" @keydown=${dismiss} popover="auto" role="group" aria-label=${title}
         @beforetoggle=${(event: ToggleEvent) => {
           if (event.newState !== "open") return;
-          const menu = event.currentTarget as HTMLElement;
-          const anchor = menu.previousElementSibling!.getBoundingClientRect();
-          const width = Math.min(360, window.innerWidth - 24);
-          menu.style.width = width + "px";
-          menu.style.left = Math.max(12, Math.min(anchor.right - width, window.innerWidth - width - 12)) + "px";
-          const above = anchor.top > window.innerHeight - anchor.bottom;
-          menu.style.top = above ? "auto" : anchor.bottom + 6 + "px";
-          menu.style.bottom = above ? window.innerHeight - anchor.top + 6 + "px" : "auto";
-          menu.style.maxHeight = Math.max(80, (above ? anchor.top : window.innerHeight - anchor.bottom) - 18) + "px";
+          placeRecentCleans(event.currentTarget as HTMLElement);
         }}>
         <strong>${title}</strong>
         ${targets.map(item => html`<button type="button" class="ms-row" data-repeat-option
@@ -89,7 +125,12 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       .narrow .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
       [data-repeat-clean] > .ms-icon:nth-child(3) { margin-inline-start: auto; }
       #recent-cleans { position: fixed; inset: auto; margin: 0; padding: var(--ms-space-2); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; border-radius: var(--ms-radius-md); border: 1px solid var(--ms-line); color: var(--ms-text); background: var(--ms-surface-card); box-shadow: 0 8px 32px rgb(0 0 0 / 20%); }
-      #recent-cleans::backdrop { background: rgb(0 0 0 / 10%); }
+      [data-repeat-clean][data-above] > .ms-icon:nth-child(3) { transform: rotate(180deg); }
+      [data-repeat-clean]:has(+ :popover-open) { background: var(--ms-surface-card); border-color: var(--ms-line); }
+      [data-repeat-clean][data-above]:has(+ :popover-open) { border-start-start-radius: 0; border-start-end-radius: 0; }
+      [data-repeat-clean]:not([data-above]):has(+ :popover-open) { border-end-start-radius: 0; border-end-end-radius: 0; }
+      #recent-cleans[data-above] { border-end-end-radius: 0; box-shadow: 0 -6px 24px rgb(0 0 0 / 15%); }
+      #recent-cleans:not([data-above]) { border-start-end-radius: 0; }
       #recent-cleans > strong { display: block; padding: var(--ms-space-2); }
       #recent-cleans .ms-row { border-radius: 0; --ms-local: var(--ms-surface-card); min-block-size: 56px; padding: var(--ms-space-2); gap: var(--ms-space-3); }
       #recent-cleans .ms-row + .ms-row { border-block-start: 1px solid var(--ms-line); }
