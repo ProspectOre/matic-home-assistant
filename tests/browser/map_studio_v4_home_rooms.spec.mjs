@@ -1405,7 +1405,7 @@ test.describe("cleaning history", () => {
         const runs = state.resources.runs;
         element.replaceWorkspaceState({ ...state, resources: { ...state.resources, runs: {
           ...runs, value: { ...runs.value, runs: runs.value.runs.map((run) => run.id === "run-2"
-            ? { ...run, ending: "smart_stop", smartStopTarget } : run) },
+            ? { ...run, outcome: "not_finished", ending: "smart_stop", smartStopTarget } : run) },
         } } });
       }, target);
       await expect(row.locator("small")).toHaveText(new RegExp(label + "$"));
@@ -1414,7 +1414,34 @@ test.describe("cleaning history", () => {
     const entry = row.locator("xpath=ancestor::article");
     await expect(entry.locator(".result")).toHaveText("Smart Stop · Finished Living room and docked");
     await expect(entry.locator("dd")).toHaveCount(3);
+    await expect(entry.locator(".guidance")).toHaveCount(0);
     await entry.screenshot({ path: test.info().outputPath("history-stop.png"), scale: "css", animations: "disabled" });
+  });
+
+  test("Smart Stop interruptions never imply a confirmed dock @mobile", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
+    const row = gallery.locator('[data-run="run-2"]');
+    await row.click();
+    const entry = row.locator("xpath=ancestor::article");
+    for (const [ending, label] of [
+      ["unknown", "Smart Stop result unknown"],
+      ["home_assistant", "Home Assistant disconnected during the clean"],
+      ["connection_lost", "Connection lost during Smart Stop"],
+    ]) {
+      await gallery.evaluate((element, ending) => {
+        const state = element.getWorkspaceSnapshot();
+        const runs = state.resources.runs;
+        element.replaceWorkspaceState({ ...state, resources: { ...state.resources, runs: {
+          ...runs, value: { ...runs.value, runs: runs.value.runs.map((run) => run.id === "run-2"
+            ? { ...run, ending, outcome: "not_finished", smartStopTarget: { kind: "room", id: "room-living", name: "Living room" },
+              rooms: run.rooms.map((room) => room.name === "Living room" ? { ...room, result: "unknown" } : room) } : run) },
+        } } });
+      }, ending);
+      await expect(entry.locator(".result")).toHaveText(label);
+      await expect(entry.locator(".guidance")).toHaveText("Check whether Matic docked before starting another clean.");
+      await expect(entry.locator("dd")).toHaveText(["Done", "Not reported", "Skipped"]);
+    }
+    await entry.screenshot({ path: test.info().outputPath("stop-interrupted.png"), scale: "css", animations: "disabled" });
   });
 
   test("a robot-started run shows the robot's map of the clean once it arrives", async ({ page }) => {

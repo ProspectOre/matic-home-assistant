@@ -49,6 +49,8 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
       target: targetDisplay ?? smartStopTargetName(run.smartStopTarget, t),
     });
   }
+  if (run.smartStopTarget && run.ending === "connection_lost") return t("v4_run_stop_lost", "Connection lost during Smart Stop");
+  if (run.smartStopTarget && run.ending === "unknown") return t("v4_run_stop_unknown", "Smart Stop result unknown");
   if (run.ending === "unknown") return run.outcome === "not_finished"
     ? t("v4_run_not_finished", "Didn't finish; the reason wasn't reported")
     : t("v4_run_unknown", "Result not reported");
@@ -62,7 +64,7 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
     robot_problem: ["v4_run_robot_problem", "The robot reported a problem"],
     taken_over: ["v4_run_taken_over", "The robot started a different task"],
     connection_lost: ["v4_run_connection_lost", "Home Assistant lost contact with the robot"],
-    home_assistant: ["v4_run_home_assistant", "Home Assistant restarted during the clean"],
+    home_assistant: ["v4_run_home_assistant", "Home Assistant disconnected during the clean"],
     interrupted: ["v4_run_interrupted", "Interrupted before it finished"],
   };
   const label = copy[run.ending];
