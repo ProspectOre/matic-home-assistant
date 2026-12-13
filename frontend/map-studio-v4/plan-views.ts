@@ -64,8 +64,8 @@ export class MaticPlanViewsV4 extends LitElement {
   protected _moved = "";
   /** The control a move or an area change was made from, focused again once the rows have moved. */
   #refocus: string | null = null;
-  /** A vacuum rotation level chosen while the rotation is Off, by room: never a draft change. */
-  readonly #offLevels = new Map<string, CoverageSetting>();
+  /** Restore a toggled interval only within this edit session. */
+  readonly #intervals = new Map<string, number>();
   /** The open room's "More for {room}" menu. */
   readonly #roomMenu = new MenuController(this, ".room-more", "> button");
 
@@ -377,9 +377,7 @@ export class MaticPlanViewsV4 extends LitElement {
     // The menu belongs to the open room; it closes with it, and while a save holds Edit.
     const previous = changed.get("state") as WorkspaceState | undefined;
     if (previous && (previous.expandedRoom !== this.state.expandedRoom || this.state.planView !== "edit" || this.state.dialog || this.#held())) this.#roomMenu.open = false;
-    // A level chosen while Off belongs to this draft: it is forgotten when
-    // Edit is left (Cancel, Done), another plan opens, or the workflow changes.
-    if (previous && (previous.planDraft.id !== this.state.planDraft.id || previous.workflow !== this.state.workflow || this.state.planView !== "edit")) this.#offLevels.clear();
+    if (previous && (previous.planDraft.id !== this.state.planDraft.id || previous.workflow !== this.state.workflow || this.state.planView !== "edit")) this.#intervals.clear();
   }
 
   // A keyed move re-inserts the row, which drops focus, so the arrow takes it
@@ -519,6 +517,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const gate = this.#gate(held);
     const limited = room === null && atLimit;
     const schedule = room ? scheduleLine(this.#t, this.state.locale, room.cadence) : null;
+    const scope = room?.cadence?.scope === "shared" ? this.#t("v4_count_shared_short", "Shared") : this.#t("v4_count_plan_short", "This plan only");
     const smartStop = room ? this.#roomSmartStop(room) : null;
     const blocked = room?.cadenceReasons?.some((reason) => BLOCKING.includes(reason));
     const relink = missing ? this.#relinkTarget(roomId) : null;
@@ -538,7 +537,7 @@ export class MaticPlanViewsV4 extends LitElement {
           <span class="ms-row__title"><bdi>${name}</bdi></span>
           <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
           <small class="problem" data-room-missing>${this.#missingRoomProblem()}</small>
-          ${schedule ? html`<small>${schedule}</small>` : nothing}
+          ${schedule ? html`<small>${schedule} · ${scope}</small>` : nothing}
         </span>` : room ? html`<button
           class="edit-disclosure"
           type="button"
@@ -554,7 +553,7 @@ export class MaticPlanViewsV4 extends LitElement {
             <span class="ms-row__title"><bdi>${name}</bdi></span>
             <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
             ${smartStop ? html`<small data-smart-stop>${smartStop}</small>` : nothing}
-            ${schedule ? html`<small>${schedule}</small>` : nothing}
+            ${schedule ? html`<small>${schedule} · ${scope}</small>` : nothing}
             ${this.#zoneNotes("room", roomId)}
             ${blocked ? this.#attention() : nothing}
           </span>
@@ -609,12 +608,7 @@ export class MaticPlanViewsV4 extends LitElement {
           state: this.state,
           intent: (intent) => this.#intent(intent),
           held,
-          offLevel: this.#offLevels.get(roomId) ?? null,
-          setOffLevel: (level) => {
-            if (level) this.#offLevels.set(roomId, level);
-            else this.#offLevels.delete(roomId);
-            this.requestUpdate();
-          },
+          intervals: this.#intervals,
           menu: this.#roomMenu,
         }, room, index, name)}
       </div>` : nothing}

@@ -25,8 +25,8 @@ test.describe("Schedule block appearance", () => {
       // acceptance spec waits for it); the forced-colors CSS is checked too.
       await expect.poll(() => page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(forced);
       const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
-      await schedule.getByText("Advanced", { exact: true }).click();
-      await expect(schedule.getByRole("radio", { name: "Across all plans (recommended)" })).toBeChecked();
+      await schedule.getByText("Which cleans count?", { exact: true }).click();
+      await expect(schedule.getByRole("radio", { name: "Plans that share this schedule" })).toBeChecked();
       // The open chevron points down in either direction, and the room's name is isolated.
       expect(await schedule.locator(".advanced > summary .ms-icon").evaluate((icon) => getComputedStyle(icon).rotate))
         .toBe(label === "right-to-left" ? "-90deg" : "90deg");

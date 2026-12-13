@@ -937,7 +937,7 @@ for (const narrow of [true, false]) {
       await expect(body.getByRole("combobox", { name: "Vacuum coverage" })).toHaveValue("standard");
       const due = body.getByRole("switch", { name: "Use room schedules" });
       await expect(due).toHaveAttribute("aria-checked", "true");
-      await expect(due).toHaveAccessibleDescription("");
+      await expect(due).toHaveAccessibleDescription(/Completed work still counts/);
       await due.click();
       await expect.poll(async () => (await snapshot(page)).selection.useRoomSchedule).toBe(false);
       await expect(due).toHaveAttribute("aria-checked", "false");

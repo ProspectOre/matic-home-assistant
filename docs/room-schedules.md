@@ -2,32 +2,43 @@
 
 [Cleaning guide](cleaning.md) · [Actions](actions.md)
 
-Room schedules are optional. Existing plans keep their fixed settings until
-you turn on a schedule for a room.
+A room schedule changes what Matic does when it cleans a room. It never
+starts a run. For example, **Mop every 3 cleans** adds mopping on the third
+counted clean of that room.
 
 ## Choose the work and how often
 
-Open a saved plan in Matic Map, choose **Edit**, then open a room. Its
-**Schedule** has two rows, each set with **−** and **+** or by typing 1 to 100
-(empty is Off):
+Open the plan, expand **Rooms**, then open a room’s settings. Switch on the
+work you want. Use **−** and **+** or type the number of cleans between runs.
 
-- **Mop**: vacuum normally, then vacuum and mop every few cleans. It needs the
-  room's cleaning mode to be Vacuum.
-- **{Level} vacuum**: a vacuum rotation at the level you pick (Quick, Optimal or
-  Heavy duty; a new rotation starts at Heavy duty) every few cleans. Mop-only
-  rooms can't use it; a rotation left on such a room shows **Turn off**.
+- **Occasional mopping** adds mopping every 2 to 100 cleans. Start with
+  **Vacuum** as the room’s cleaning mode. For every clean, choose **Vacuum
+  and mop** instead.
+- **Vacuum rotation** changes vacuum coverage every 1 to 100 cleans. Pick
+  **Quick**, **Optimal** or **Heavy duty**. The cleaning mode must include
+  vacuuming.
 
-Under each row, a line says when the work is next due: "Due in 3 cleans",
-"Due next clean", "Due every clean" or "Not scheduled". A schedule of 3 runs on
-the third counted clean, and when both are due that clean includes both.
-The switch below the rows, such as **Mop on the next clean**, brings the work
-forward once without resetting progress; the schedule then continues as usual.
+When both are due, Matic does both in one run. Turning off a row hides its
+controls. Switch it back on before leaving the editor to restore its interval.
+You can bring vacuum coverage forward once. If a saved plan already requests
+extra mopping, **Cancel extra mopping** removes that request.
+
+## Which cleans count?
+
+| Start | How shared schedules work |
+| --- | --- |
+| A plan using this shared schedule | Applies due work and advances the shared count. |
+| Matic Map room clean | Uses due work by default. Turning it off for one clean still credits compatible work. |
+| Matic app, app schedule or robot controls | Uses its own settings. Verified room cleans can count with **App-started cleanings** on. |
+| Home Assistant room sequence | Opt in with `use_room_schedule`. |
+| Custom area | Does not count as a room clean. |
+
+**In this plan only** keeps a separate count. Only runs of that plan advance it.
 
 ## Choose where progress is shared
 
-New schedules count cleans **Across all plans**, so every plan that uses the
-room shares one schedule and its progress. To keep a schedule to one plan, open
-**Advanced** and choose **In this plan only** under **Count cleans**. The
+New schedules default to **Plans that share this schedule**. To keep a schedule to one plan, open
+**Which cleans count?** and choose **In this plan only**. The
 `save_plan` action still counts progress in that plan only unless you pass
 `scope: shared`.
 

@@ -5416,9 +5416,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     const cadenceSettings = list.getByRole("group", { name: "Room schedule for Kitchen" });
     await expect(cadenceSettings).toHaveCount(1);
     await expect(cadenceSettings.getByRole("heading", { level: 3, name: "Room schedule" })).toBeVisible();
-    await expect(cadenceSettings.getByRole("spinbutton", { name: /^(Mop|Occasional mopping)/ })).toHaveAttribute("min", "2");
-    await expect(cadenceSettings.getByRole("spinbutton", { name: /vacuum/ })).toHaveAttribute("min", "1");
-    await expect(cadenceSettings.getByRole("spinbutton", { name: /vacuum/ })).toHaveAttribute("max", "100");
+    await expect(cadenceSettings.getByRole("spinbutton")).toHaveCount(0);
+    await expect(cadenceSettings.getByRole("switch", { name: "Occasional mopping" })).not.toBeChecked();
+    await expect(cadenceSettings.getByRole("switch", { name: "Vacuum rotation" })).not.toBeChecked();
     const second = list.getByRole("button", { name: /^Settings for / }).nth(1);
     await second.click();
     await expect(second).toHaveAttribute("aria-expanded", "true");

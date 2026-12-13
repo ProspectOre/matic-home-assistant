@@ -358,6 +358,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             <label class="ms-switch-row">
               <span class="ms-row__body">
                 <span id="due-label">${t("v4_include_due_schedule", "Use room schedules")}</span>
+                <small class="ms-meta" id="due-help">${t("v4_count_once", "Turn off to skip due work this time. Completed work still counts toward shared schedules.")}</small>
               </span>
               <button
                 class="ms-switch"
@@ -365,7 +366,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                 role="switch"
                 aria-checked=${String(state.selection.useRoomSchedule)}
                 aria-labelledby="due-label"
-                aria-describedby=${this.#describe(held)}
+                aria-describedby=${this.#describe("due-help", held)}
                 aria-disabled=${locked ? "true" : nothing}
                 @click=${() => { if (!locked) this.#intent({ type: "set-use-room-schedule", value: !state.selection.useRoomSchedule }); }}
               ></button>

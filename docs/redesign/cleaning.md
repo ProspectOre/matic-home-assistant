@@ -136,9 +136,9 @@ one-line summary:
 4. **On Home**: show this plan as a Home shortcut.
 
 Open a room’s settings to schedule mopping or change vacuum coverage every
-few completed cleans. Each row shows when the work is due. **Turn off** clears
+few completed cleans. Each row shows when the work is due. Turning off a switch clears
 only that row, including its next-clean override. Save the plan to apply changes.
-Schedules count cleans across plans by default. Choose **Advanced** to count
+Schedules count cleans across plans by default. Choose **Which cleans count?** to count
 only this plan, or use the room menu to reset progress.
 
 Drawing an area from Plans or a room card moves through Draw and Review. Review

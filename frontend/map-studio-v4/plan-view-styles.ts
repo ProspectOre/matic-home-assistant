@@ -67,8 +67,8 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .schedule-head h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .sched-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); width: 100%; }
 .sched-summary > div { display: grid; min-width: 0; }
-.sched-clear { flex: none; color: var(--ms-text); text-decoration: underline; text-underline-offset: 3px; font: var(--ms-t-meta); padding-inline: var(--ms-space-2); }
-.sched-body { display: grid; gap: var(--ms-space-1); justify-items: start; min-inline-size: 0; }
+.advanced .schedule-note strong { display: block; font-weight: var(--ms-w-medium); }
+.advanced .schedule-note + .schedule-note { margin-block-start: var(--ms-space-2); }
 /* Row 2's level select (9 rem) leads and the stepper (170 px) follows on the
    same line when the content is at least 326 px wide, else it wraps below. */
 .sched-controls { display: flex; flex-wrap: wrap; gap: var(--ms-space-3); align-items: center; }
@@ -78,7 +78,7 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 /* Reasons keep the text colour; the glyph carries the tone. */
 .sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
 .sched-reason .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
-.sched-off { justify-self: start; }
+
 /* "More for {room}": the plan tools' menu, anchored to the heading's end. */
 .room-more { position: relative; }
 .room-more .menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 14rem; padding: var(--ms-space-1); }
