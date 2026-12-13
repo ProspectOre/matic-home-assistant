@@ -142,7 +142,7 @@ test("Repeat needs an explicit robot session even when Last clean has a thumbnai
   await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
   const lastClean = gallery.getByRole("button", { name: /Last clean/ });
   await expect(lastClean).toHaveCount(0);
-  await expect(gallery.locator(".now-bar")).not.toContainText("Last clean");
+  await expect(gallery.locator(".now-bar")).not.toContainText(/Last clean|Cleaning stopped/);
   await repeat.click();
   await gallery.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.__actions)).toContain("repeat-clean");

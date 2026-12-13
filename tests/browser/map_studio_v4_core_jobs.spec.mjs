@@ -29,7 +29,7 @@ for (const [scenario, name, action] of [
 test("Home shows the last clean's result and one tap opens that clean", async ({ page }) => {
   const panel = await home(page);
   const lastClean = panel.locator(".sheet-grip .now-bar");
-  await expect(lastClean).toContainText("Last clean");
+  await expect(lastClean).toContainText("Cleaning stopped");
   await expect(lastClean).toBeVisible();
   await expect(lastClean).toContainText(/battery/i);
   await expect(lastClean.getByRole("button", { name: "Open this run" })).toBeVisible();

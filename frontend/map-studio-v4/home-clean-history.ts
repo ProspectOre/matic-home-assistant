@@ -69,7 +69,9 @@ export const homeAlert = (state: HomeRootHost["state"], status: StatusPresentati
   }
   if (!run) return;
   const ending = run.ending === "low_battery" ? t("v4_last_clean_low_battery", "Low battery") : undefined;
-  return { title: t("v4_last_clean", "Last clean"), detail: lastCleanParts(run, t, undefined, ending).summary, history: run.id };
+  const title = run.outcome === "not_finished" && !["connection_lost", "home_assistant"].includes(run.ending)
+    ? t("v4_cleaning_stopped", "Cleaning stopped") : t("v4_last_clean", "Last clean");
+  return { title, detail: lastCleanParts(run, t, undefined, ending).summary, history: run.id };
 };
 
 /** Render the optional Home actions after the map's first frame. */
@@ -165,7 +167,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     ${schedule && Date.parse(schedule.startsAt) > Date.now() ? html`<div class="home-history ms-surface">
       <button class="ms-row home-schedule" type="button" data-launcher="runs"
         @click=${host.launch("runs", false)}>
-        <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Matic app schedule")}</strong>
+        <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Next clean")}</strong>
           <small><bdi>${schedule.name}</bdi> · ${formatDateTime(schedule.startsAt, dates, {
             weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
           })}</small></span>

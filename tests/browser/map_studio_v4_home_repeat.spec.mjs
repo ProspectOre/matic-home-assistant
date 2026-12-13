@@ -117,7 +117,7 @@ test("Repeat names only the native mission and refreshes a stale record without 
   const panel = await mount(page);
   const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
   await expect(repeat).toHaveAccessibleDescription(/^Kitchen · /);
-  await expect(panel.locator(".now-bar")).not.toContainText("Last clean");
+  await expect(panel.locator(".now-bar")).not.toContainText(/Last clean|Cleaning stopped/);
   await page.evaluate(() => {
     window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
     window.__panelFixture.failNextService("send_command", {
@@ -175,7 +175,7 @@ test("Home refreshes Repeat and Last clean as a new clean finishes", async ({ pa
     window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
   });
   await expect(repeat).toHaveAccessibleDescription(/Office/);
-  await expect(panel.locator(".now-bar")).not.toContainText("Last clean");
+  await expect(panel.locator(".now-bar")).not.toContainText(/Last clean|Cleaning stopped/);
 });
 
 test("a refused Repeat shows the verified daily-limit reason once and stays on Home", async ({ page }) => {
