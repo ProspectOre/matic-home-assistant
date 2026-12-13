@@ -58,7 +58,14 @@ export class PhotoLinkOpener {
     if (!link || !state.owner || !state.optionalUiReady) return;
     if (!state.robots.some((robot) => robot.entryId === link.entryId)) {
       // A removed robot's photos are gone with it.
-      if (state.robots.length) forgetPhotoLink();
+      if (state.robots.length) {
+        forgetPhotoLink();
+        if (!state.notice || state.notice.tone === "success") {
+          this.#route({ type: "set-notice", notice: {
+            tone: "info", key: "v4_photo_robot_missing", fallback: "Can’t open this photo. Its robot is no longer connected to Home Assistant.",
+          } });
+        }
+      }
       return;
     }
     if (state.selection.entryId !== link.entryId) return this.#route({ type: "select-entry", entryId: link.entryId });

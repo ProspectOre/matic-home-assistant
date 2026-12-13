@@ -117,16 +117,14 @@ false) and a short `summary`. The answer is returned to the caller only: it is
 not added to the photo event, an entity or the log. The copy handed to the
 entity is deleted when the answer arrives.
 
-The **Matic: Photo check on alert** blueprint sends the robot to a viewpoint or
-room when a sensor turns on or an alarm goes off. The phone hears "Matic is on
-its way to look." at once, with a **Send home** button; the same notification
-then shows the photo, captioned with your AI Task entity's answer or the place
-and time. A look-around adds its other photos to the same stack. If the robot
-is busy, no photo could be taken or Send home stopped the check, the
-notification says why in a few words, such as "Matic couldn't reach Front
-door. Is a door closed?" Previews are pixelated unless **Send the full photo** is
-on, and **Time-sensitive notifications** marks them time sensitive on iPhone
-and high priority on Android.
+The **Matic: Photo check on alert** blueprint sends Matic to a room or viewpoint
+when a sensor turns on or an alarm goes off. Tap **Send home** to stop the trip.
+Tap the notification or **Open photo** to see the saved image. **Send Matic again**
+requests another trip, even during the cooldown. The caption shows the capture
+time or AI answer. Look-around photos stay together. If the check fails or stops,
+the notification explains why. Previews are pixelated unless you enable
+**Send the full photo**. **Time-sensitive notifications** sets time-sensitive
+delivery on iPhone and high priority on Android.
 
 Admins using Assist or MCP can request a pixelated preview with `MaticTakePhoto` or ask an AI Task entity a question with `MaticInvestigate`.
 Both run a one-stop tour with every check above.

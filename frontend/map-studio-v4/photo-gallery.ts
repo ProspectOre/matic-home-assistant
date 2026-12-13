@@ -80,6 +80,9 @@ export class MaticPhotoGalleryV4 extends LitElement {
 .placing > :not(matic-viewpoint-editor-v4),
 matic-photo-actions-v4[editing] ~ :not(dialog) { display: none; }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.link-notice { display:flex; align-items:center; gap:.625rem; padding:.375rem .5rem .375rem 1rem; border-radius:1rem; background:var(--ms-surface-card); }
+.link-notice p { margin:0; flex:1; font:var(--ms-t-body); }
+.link-notice button { flex:none; inline-size:2.75rem; min-block-size:2.75rem; padding:0; border:none; background:transparent; }
 .empty-library { display:grid; justify-items:center; text-align:center; gap:.5rem; padding:2rem 1rem; }
 .empty-library p { margin:0; max-inline-size:32ch; }
 .empty-library button { min-block-size:2.75rem; }
@@ -278,9 +281,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._gallery = gallery;
       this._load = "ready";
       this.emit({ type: "show-photo-marks", marks: photoMarks(gallery) });
-      const previews = this.#readPreviews(this.#filteredPhotos().slice(0, this._shown));
-      void this.#openLinked(true);
-      await previews;
+      // Start the requested photo before spending connections on thumbnails.
+      if (photoLink()?.entryId === entryId) await this.#openLinked(true);
+      else await this.#readPreviews(this.#filteredPhotos().slice(0, this._shown));
     } catch {
       if (!controller.signal.aborted) this._load = "failed";
     }
@@ -403,13 +406,19 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     if (index < 0 && !fresh) return this.#read();
     forgetPhotoLink();
     this._linkMissing = index < 0;
-    if (index < 0) return;
-    for (let from = this._shown; from <= index; from += PAGE) {
-      this._shown = from + PAGE;
-      void this.#readPreviews(photos.slice(from, this._shown));
+    if (index < 0) {
+      void this.#readPreviews(photos.slice(0, this._shown));
+      await this.updateComplete;
+      this.renderRoot.querySelector<HTMLElement>(".link-notice")?.focus();
+      return;
     }
-    void this.#show(photos[index]!);
+    const linked = photos[index]!;
+    this._shown = Math.max(this._shown, Math.ceil((index + 1) / PAGE) * PAGE);
+    void this.#show(linked);
+    // Use one bounded queue even for links deep in the gallery.
+    void this.#readPreviews(photos.slice(0, this._shown));
     await this.updateComplete;
+    if (this._open?.id !== linked.id) return;
     // Closing the viewer returns focus to the photo's tile, as after a tap.
     this.#opener = this.renderRoot.querySelectorAll<HTMLElement>(".shot")[index] ?? null;
   }
@@ -752,12 +761,19 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const photos = this.#filteredPhotos();
     const rooms = this.#roomOptions();
     return html`<div class="stack ${this.marks?.draft ? "placing" : ""}">
+      ${this._linkMissing ? html`<div class="link-notice" tabindex="-1">
+        <p role="status">${this.#t("v4_photos_link_missing", "This photo is no longer available.")}</p>
+        <button class="ms-btn" aria-label=${this.#t("v4_photo_dismiss", "Dismiss message")} @click=${async () => {
+          this._linkMissing = false;
+          await this.updateComplete;
+          this.renderRoot.querySelector<HTMLElement>(".filters select, .filters button, .empty-library, .shot")?.focus();
+        }}>${icon(iconClose)}</button>
+      </div>` : nothing}
       <matic-photo-actions-v4 .userKey=${this.userKey}
         .mapKey=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.sessionKey : null}
         @photo-tasks=${(e: CustomEvent<Record<string,string>>) => { this._tasks = e.detail; }} @viewpoints-changed=${this.#viewpointsChanged}
         .mapData=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.mapData : null} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
         .localize=${this.localize} .refresh=${this.#refreshPhotos}></matic-photo-actions-v4>
-      ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}
       ${hasPhotos ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
         ${rooms.length ? html`<label>
           <select class="ms-select" aria-label=${this.#t("v4_photos_filter_room", "Room or viewpoint")} .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
@@ -769,7 +785,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           @click=${() => this.#filterChanged(this._roomFilter, !this._starredOnly)}>${icon(this._starredOnly ? mdiStar : mdiStarOutline)}${this.#t("v4_photos_starred", "Starred")}</button>
       </div>` : nothing}
       ${this.#sections(photos).map(({ album, day, photos: sectionPhotos }) => this.#album(album, day, sectionPhotos))}
-      ${!photos.length ? html`<div class="empty-library">
+      ${!photos.length ? html`<div class="empty-library" tabindex="-1">
         <p role="status">${hasPhotos ? this.#t("v4_photos_no_matches", "No photos match these filters.")
           : this.#t("v4_photos_empty", "No photos yet.")}</p>
         ${hasPhotos ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => {

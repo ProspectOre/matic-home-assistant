@@ -41,7 +41,7 @@ PHONE = {"group": "matic_photo_check", "url": "/matic-map", "clickAction": "/mat
 SHOWN = {"url": OPEN, "clickAction": OPEN}
 PHOTO_BUTTONS = [
     {"action": "URI", "title": "Open photo", "uri": OPEN},
-    {"action": SEND_ANOTHER, "title": "Send another"},
+    {"action": SEND_ANOTHER, "title": "Send Matic again"},
 ]
 
 
@@ -171,7 +171,7 @@ async def test_phone_hears_at_once_then_sees_the_photo_in_place(
     on_the_way, taken = calls.notified
     assert on_the_way == {
         "title": "Front door",
-        "message": "Matic is on its way to look.",
+        "message": "Matic is on its way to take a photo.",
         "data": {
             **PHONE,
             "tag": TAG,
@@ -181,7 +181,7 @@ async def test_phone_hears_at_once_then_sees_the_photo_in_place(
     # The test time zone is US/Pacific: 09:01 UTC is 1:01 AM there.
     assert taken == {
         "title": "Front door",
-        "message": "Front door, 1:01 AM",
+        "message": "Photo taken at 1:01 AM",
         "data": {**PHONE, **SHOWN, "tag": TAG, "image": URL, "actions": PHOTO_BUTTONS},
     }
     assert all(len(sent["message"]) < 80 for sent in calls.notified)
@@ -247,7 +247,7 @@ async def test_plain_targets_get_text_only(hass: HomeAssistant) -> None:
 
     assert calls.tours[0].data["stops"] == [{"room": "Kitchen"}]
     assert [(sent["message"], sent["data"]) for sent in calls.notified] == [
-        ("Matic is on its way to look.", {}),
+        ("Matic is on its way to take a photo.", {}),
         ("Kitchen, 1:01 AM", {}),
     ]
 
@@ -257,7 +257,10 @@ async def test_plain_targets_get_text_only(hass: HomeAssistant) -> None:
     [
         ("photo_tour_no_arrival", "Matic couldn't reach Front door. Is a door closed?"),
         ("photo_tour_low_battery", "Matic's battery is too low for a photo check."),
-        ("photo_tour_cooldown", "Matic looked recently, so it didn't go again."),
+        (
+            "photo_tour_cooldown",
+            "Matic recently took photos. Wait a few minutes before trying again.",
+        ),
         ("viewpoint_other_floor", "Front door is on another floor."),
         # A reason without short words keeps the integration's message.
         ("photo_tour_timeout", "The integration's message for photo_tour_timeout."),
@@ -320,7 +323,7 @@ async def test_send_home_during_a_check_says_it_stopped(hass: HomeAssistant) -> 
     calls = await setup_blueprint(hass, photos=[photo()], send_home=asyncio.Event())
     hass.states.async_set(DOOR, "on", {"friendly_name": "Front door"})
     await settle()
-    assert calls.notified[0]["message"] == "Matic is on its way to look."
+    assert calls.notified[0]["message"] == "Matic is on its way to take a photo."
 
     hass.bus.async_fire("mobile_app_notification_action", {"action": SEND_HOME})
     await hass.async_block_till_done()
@@ -362,7 +365,7 @@ async def test_send_another_looks_again_during_the_cooldown(
     first, again = calls.tours
     assert (first.data["skip_cooldown"], again.data["skip_cooldown"]) == (False, True)
     on_the_way, taken = calls.notified[2:]
-    assert on_the_way["message"] == "Matic is on its way to look."
+    assert on_the_way["message"] == "Matic is on its way to take a photo."
     # No sensor turned on, so the place names the notification.
     assert (taken["title"], taken["data"]["tag"]) == ("Front door", TAG)
 
