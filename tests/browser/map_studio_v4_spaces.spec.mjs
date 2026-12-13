@@ -387,12 +387,12 @@ test("the Activity timeline reaches Photos after its photo-load error and saved 
   await expect(photos).toHaveAttribute("aria-pressed", "true");
   await expect(timeline).toContainText("Home Assistant can't load photos right now. Try again.");
   await expect(timeline.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
-  await timeline.getByRole("button", { name: "Open Photos", exact: true }).click();
+  await expect(timeline.getByRole("button", { name: "Open Photos" })).toHaveCount(0);
+  await tab(panel, "Photos").click();
   await expect(heading(panel, "Photos")).toBeVisible();
-  await panel.getByRole("button", { name: "Back to Activity", exact: true }).click();
+  await tab(panel, "Activity").click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
-  // The selected filter is the stable focus return after the workflow replaces the timeline.
-  await expect(timeline.getByRole("button", { name: "Photos", exact: true })).toBeFocused();
+  await expect(tab(panel, "Activity")).toBeFocused();
   await openSavedMaps(panel);
   await expect(heading(panel, "Map history")).toBeVisible();
   await page.keyboard.press("Escape");

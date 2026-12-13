@@ -714,9 +714,6 @@ class MaticRunHistoryV4 extends LitElement {
               @click=${() => { this._kind = kind; if (kind === "maps") this._room = null; this._shown = 50; }}>${label}</button>`;
           })}
         </div>
-        ${this.state.host.administrator && this.state.host.connected &&
-          (this._kind === "photos" || (photos && this._galleryStatus === "error")) ? html`
-          <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button>` : nothing}
         ${this._kind === "maps" && this.state.host.administrator && this.state.host.connected ? html`
           <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
         ${rooms.length || days.size ? html`<div class="scope-filters">

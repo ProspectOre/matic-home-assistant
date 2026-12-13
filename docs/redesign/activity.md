@@ -66,7 +66,9 @@ Comparison is limited to diagnostics.
 
 ## Photos
 
-In Activity, choose Photos and then **Open Photos**. The gallery groups
+Choose the **Photos** tab for the full gallery. In **Activity**, the **Photos** filter
+shows photo events in the timeline. Tap a thumbnail to open that photo.
+The gallery groups
 photos by tour, with separate single photos. Filter by room, viewpoint or star.
 Open a photo to swipe through the set, star it, download it or compare it
 with the most recent earlier photo of the same place.

@@ -267,12 +267,13 @@ test("only timestamp matches appear in clean details @mobile", async ({page}) =>
   const filter = timeline.getByRole("button", {name:"Photos",exact:true});
   await filter.tap();
   await expect(filter).toHaveAttribute("aria-pressed","true");
+  await expect(timeline.getByRole("button", {name:"Open Photos"})).toHaveCount(0);
   await expect(cleans).toHaveAttribute("aria-pressed","false");
   await expect(row).toHaveCount(0);
   const tour = timeline.getByRole("button", {name:/^Photo tour/});
   await expect(tour).toBeVisible();
   await expect(timeline.locator(".photo-entry img")).toHaveCount(4);
   await page.screenshot({path:test.info().outputPath("activity-photos.png"),scale:"css",animations:"disabled"});
-  await tour.tap();
-  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Kitchen · /);
+  await timeline.getByRole("button",{name:/^Office · /}).tap();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
 });
