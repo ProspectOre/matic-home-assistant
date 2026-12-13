@@ -80,11 +80,12 @@ async def test_privacy(controls):
 
 async def test_invalid_or_unavailable(controls):
     view, request, _, loaded, _registry = controls
+    revision = json.loads((await view.get(request, "e")).body)["revision"]
     for body in (
         None,
         [],
         {},
-        {"revision": "a", "allowed": True, "blocked": ["missing"], "seconds": 60},
+        {"revision": revision, "allowed": True, "blocked": ["missing"], "seconds": 60},
     ):
         request.body = body
         assert (await view.put(request, "e")).status == 400
@@ -156,3 +157,31 @@ async def test_saved_photo_question(controls):
         assert answer.await_args.kwargs["attachment_generation"] == 7
         answer.side_effect = module.HomeAssistantError("secret provider error")
         assert (await view.post(request, "e")).status == 503
+
+
+async def test_disable_tours_without_a_map_preserves_existing_exclusions(controls):
+    view, request, entry, _, _ = controls
+    entry.options = {
+        module.CONF_PHOTO_ALLOW_UNATTENDED: True,
+        module.CONF_PHOTO_NO_PHOTO_ROOMS: ["k"],
+    }
+    entry.runtime_data.session.floor.value = None
+    current = json.loads((await view.get(request, "e")).body)
+    change = {
+        "revision": current["revision"],
+        "seconds": current["seconds"],
+        "allowed": False,
+        "blocked": ["k"],
+    }
+    for invalid in (
+        {"blocked": []},
+        {"allowed": True},
+        {"seconds": 0},
+        {"revision": "old"},
+    ):
+        request.body = change | invalid
+        assert (await view.put(request, "e")).status == 409
+    request.body = change
+    saved = json.loads((await view.put(request, "e")).body)
+    assert saved["allowed"] is False
+    assert saved["blocked"] == ["k"]

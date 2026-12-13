@@ -346,6 +346,9 @@ export async function installPanelFixture(page, {
           return json({summary:"The door is closed."});
         }
         if (options.method === "PUT" && window.__rejectPrivacy) return new Response("{}", { status: 503 });
+        if (options.method === "PUT" && JSON.parse(options.body).revision !== controls.revision) {
+          return new Response(JSON.stringify({ error: "map_changed" }), { status: 409, headers: { "Content-Type": "application/json" } });
+        }
         if (options.method === "PUT") Object.assign(controls, JSON.parse(options.body));
         return json(controls);
       }

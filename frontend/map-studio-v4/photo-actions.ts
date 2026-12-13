@@ -3,6 +3,7 @@ import { LitElement, html, svg, css, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
 import type { Localize } from "./contracts";
 import { camera, cameraPreview, cameraStyles, locationAt, type Stop, type Pose } from "./tour-camera";
+import { privacyForm, privacyStyles } from "./photo-privacy";
 import { REFUSALS } from "./viewpoint-editor";
 import { mdiReplay, mdiFormatListNumbered, mdiLockOutline } from "@mdi/js";
 import { icon, iconClose, iconChevronDown } from "./icons";
@@ -70,7 +71,7 @@ export class PhotoActions extends LitElement {
   mapKey: string | null = null;
   mapData: SceneMetadata | null = null;
 
-  static override styles = [tokens, base, controls, formControls, cameraStyles, css`
+  static override styles = [tokens, base, controls, formControls, cameraStyles, privacyStyles, css`
     :host { display:block; min-inline-size:0 }
     .stack, form, label { display:grid; gap:var(--ms-space-2); min-inline-size:0 }
     form { gap:var(--ms-space-3) }
@@ -448,9 +449,10 @@ export class PhotoActions extends LitElement {
       if (signal.aborted) return;
       if (error instanceof BackendError && error.code === "map_changed") {
         this.#clear();
-        this.#open("home");
-        this.#message = this.#t("v4_photo_stale", "The map or photo settings changed. Review privacy before continuing.");
-        await this.#load();
+        this.#draft = structuredClone(this.#state!);
+        this.#busy = false;
+        await this.#reloadPrivacy();
+        if (!signal.aborted && !this.#message) this.#message = this.#t("v4_photo_stale", "The map or photo settings changed. Review privacy before continuing.");
       } else this.#message = this.#t("v4_photo_unsaved", "Couldn’t save these settings. Check the connection and try again.");
     } finally {
       if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
@@ -600,32 +602,27 @@ export class PhotoActions extends LitElement {
   }
 
   #privacy(s: Settings) {
-    const d = this.#draft!;
-    const missing = s.blocked.filter(id => !Object.hasOwn(s.rooms, id));
-    return html`<form @submit=${this.#save}>
-      <h3 tabindex="-1">${this.#t("v4_photo_privacy", "Photo privacy")}</h3>
-      <label class="check"><input type="checkbox" .checked=${d.allowed} ?disabled=${this.#busy}
-        @change=${(e: Event) => { d.allowed = (e.target as HTMLInputElement).checked; }}>
-        ${this.#t("v4_photo_allow", "Allow unattended photo tours")}</label>
-      <p class="ms-meta">${this.#t("v4_photo_permission", "Allows tours from this panel and automations. Take photo works separately.")}</p>
-      <label>${this.#t("v4_photo_interval", "Minutes between tours")}
-        <input type="number" min="0" max="1440" step="any" required ?disabled=${this.#busy} .value=${String(d.seconds / 60)}
-          @change=${(e: Event) => { d.seconds = Math.round((e.target as HTMLInputElement).valueAsNumber * 60); }}></label>
-      <div><h3>${this.#t("v4_photo_exclude", "No-photo rooms")}</h3>
-        <p class="ms-meta">${this.#t("v4_photo_door", "Home Assistant blocks photos while the robot is in these rooms. Open doors can still be visible. Matic app photos are separate.")}</p>
-        ${!Object.keys(s.rooms).length ? this.#t("v4_photo_no_map", "Wait for the live room map to load before changing privacy.") : nothing}
-        ${[...Object.keys(s.rooms), ...missing].map(id => html`<label class="check">
-          <input type="checkbox" .checked=${d.blocked.includes(id)} ?disabled=${this.#busy}
-            @change=${(e: Event) => {
-              d.blocked = (e.target as HTMLInputElement).checked ? [...d.blocked, id] : d.blocked.filter(r => r !== id);
-              this.requestUpdate();
-            }}><bdi>${s.rooms[id] ?? id}</bdi></label>`)}
-        ${missing.length ? html`<p role="status">${this.#t("v4_photo_removed", "Some excluded rooms are missing from this map. Check the map before removing their exclusions.")}</p>` : nothing}
-      </div>
-      <div class="row footer"><button class="ms-btn" type="button" ?disabled=${this.#busy} @click=${() => this.#open(this.#returnTo)}>${this.#t("v4_photo_cancel", "Cancel")}</button>
-        <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !Object.keys(s.rooms).length || missing.some(id => d.blocked.includes(id))}>
-          ${this.#t("v4_photo_save", "Save settings")}</button></div>
-    </form>`;
+    return privacyForm(s, this.#draft!, this.#busy, (key, fallback) => this.#t(key, fallback),
+      () => { this.#message = ""; this.requestUpdate(); },
+      () => this.#open(this.#returnTo), event => void this.#save(event), () => void this.#reloadPrivacy());
+  }
+
+  async #reloadPrivacy() {
+    if (this.#busy) return;
+    const { signal } = this.#life;
+    this.#busy = true;
+    this.requestUpdate();
+    try {
+      const current = await this.#request();
+      if (signal.aborted) return;
+      this.#set(current);
+      this.#draft = structuredClone(current);
+      this.#message = "";
+    } catch {
+      if (!signal.aborted) this.#message = this.#t("v4_photo_controls_failed", "Couldn’t load photo controls.");
+    } finally {
+      if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
+    }
   }
 
   #floor(s: Settings, edit: () => void, labeled: Set<string>) {

@@ -190,18 +190,27 @@ class MaticPhotoControlsView(HomeAssistantView):
             or type(body["seconds"]) is not int
             or not 0 <= body["seconds"] <= 86400
             or not isinstance(body["blocked"], list)
-            or not all(
-                isinstance(room, str) and room in current["rooms"]
-                for room in body["blocked"]
-            )
+            or not all(isinstance(room, str) for room in body["blocked"])
         ):
             return web.Response(status=400, headers=PRIVATE_NO_STORE_HEADERS)
-        if body["revision"] != current["revision"] or not current["rooms"]:
+        # Turning tours off must remain possible without a map. Never relax
+        # existing exclusions or change the interval through that exception.
+        disable_only = (
+            current["allowed"]
+            and not body["allowed"]
+            and body["seconds"] == current["seconds"]
+            and sorted(body["blocked"]) == current["blocked"]
+        )
+        if body["revision"] != current["revision"] or (
+            not current["rooms"] and not disable_only
+        ):
             return self.json(
                 {"error": "map_changed"},
                 status_code=409,
                 headers=PRIVATE_NO_STORE_HEADERS,
             )
+        if not disable_only and not set(body["blocked"]) <= current["rooms"].keys():
+            return web.Response(status=400, headers=PRIVATE_NO_STORE_HEADERS)
         hass.config_entries.async_update_entry(
             entry,
             options={

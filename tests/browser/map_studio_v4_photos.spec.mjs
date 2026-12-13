@@ -419,9 +419,10 @@ test("tour excludes private rooms and other floors, bounds turns and requires ex
 test("privacy saves exclusions and cooldown separately from motion or capture", async ({ page }) => {
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "Photo privacy" }).click();
-  await controls.getByLabel("Allow unattended photo tours").uncheck();
-  await controls.getByLabel("Kitchen").check();
   await controls.getByLabel("Minutes between tours").fill("30");
+  await controls.getByLabel("Allow unattended photo tours").uncheck();
+  await expect(controls.getByLabel("Minutes between tours")).toHaveCount(0);
+  await controls.getByLabel("Kitchen").check();
   await controls.getByRole("button", { name: "Save settings" }).click();
   await expect(controls.getByText("Photo settings saved.")).toBeVisible();
   expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: false, blocked: ["r3", "r1"], seconds: 1800 });
@@ -731,4 +732,54 @@ test("storage refusal preserves the draft and changing user or map hides the pre
   await expect(button("Photo tour")).toBeVisible();
   await expect(button(/^Saved tours/)).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+async function privacyWithoutMap(page) {
+  const panel = await mountPanel(page, GALLERY);
+  await page.evaluate(() => {
+    window.__photoControls = { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
+      rooms: {}, tasks: {}, allowed: true, blocked: ["opaque-legacy-id"], seconds: 900, wait: 0, running: false };
+  });
+  await openPhotos(panel);
+  const controls = panel.locator("matic-photo-actions-v4");
+  await controls.getByRole("button", { name: "Photo privacy" }).click();
+  await expect(controls.getByText(/room map is unavailable/)).toBeVisible();
+  await expect(controls).not.toContainText("opaque-legacy-id");
+  return controls;
+}
+
+test("turning tours off without a map keeps room restrictions", async ({ page }) => {
+  const controls = await privacyWithoutMap(page);
+  const save = controls.getByRole("button", { name: "Save settings" });
+  await expect(save).toBeDisabled();
+  await controls.getByLabel("Allow unattended photo tours").uncheck();
+  await save.click();
+  await expect(controls.getByText("Photo settings saved.")).toBeVisible();
+  expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: false, blocked: ["opaque-legacy-id"], seconds: 900 });
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("replacing missing room restrictions requires explicit confirmation", async ({ page }) => {
+  const controls = await privacyWithoutMap(page);
+  await page.evaluate(() => Object.assign(window.__photoControls, { revision: "new", rooms: { r1: "Kitchen" } }));
+  await controls.getByRole("button", { name: "Try again" }).click();
+  await controls.getByLabel("Kitchen").check();
+  const save = controls.getByRole("button", { name: "Save settings" });
+  await expect(save).toBeDisabled();
+  await controls.getByLabel(/Remove restrictions for missing rooms/).check();
+  await save.click();
+  await expect(controls.getByText("Photo settings saved.")).toBeVisible();
+  expect(await page.evaluate(() => window.__photoControls.blocked)).toEqual(["r1"]);
+});
+
+test("a stale privacy form refreshes in place without overwriting newer restrictions", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "Photo privacy" }).click();
+  await controls.getByLabel("Hall").check();
+  await page.evaluate(() => Object.assign(window.__photoControls, { revision: "new", blocked: ["r1", "r3"] }));
+  await controls.getByRole("button", { name: "Save settings" }).click();
+  await expect(controls.getByText(/map or photo settings changed/)).toBeVisible();
+  await expect(controls.getByLabel("Kitchen")).toBeChecked();
+  await expect(controls.getByLabel("Hall")).not.toBeChecked();
+  expect(await page.evaluate(() => window.__photoControls.blocked)).toEqual(["r1", "r3"]);
 });
