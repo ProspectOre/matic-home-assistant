@@ -73,6 +73,7 @@ test.describe("the plan shortcut opens the full due list", () => {
     test(`four due kinds, none cut, at ${viewport.width}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "home-plan-due-full", viewport });
       const card = shortcutTile(gallery, "Daily clean");
+      await expect(card.locator("small")).toHaveText("4 rooms · Vacuum + mop");
       await expect(card.locator(".line")).toHaveCount(0);
       await card.locator(".shortcut-open").click();
       await gallery.locator("[data-plan-preview]").click();

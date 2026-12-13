@@ -211,6 +211,7 @@
     "v4_home_area_one": "1 area",
     "v4_home_areas": "{count} areas",
     "v4_home_robot_schedule": "Next clean",
+    "v4_home_vacuum_mop": "Vacuum + mop",
     "v4_shortcut_run": "Run {name}",
     "v4_run": "Run",
     "v4_done_reordering_home_shortcuts": "Done reordering shortcuts",

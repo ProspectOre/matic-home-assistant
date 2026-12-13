@@ -97,6 +97,17 @@ export const dueLines = (t: Translate, locale: string, steps: readonly NextRunPr
 };
 
 export const shortcutSummary = (t: Translate, locale: string, plan: SavedPlan): string => {
+  const preview = plan.enabled && plan.nextRunPreview;
+  if (preview && !preview.blocker && preview.steps.some(step => step.cadenceReasons.some(reason => reason === "mop_due" || reason === "coverage_due"))) {
+    const { steps } = preview;
+    const rooms = steps.filter(step => "roomId" in step).length;
+    const scope = roomsAndAreas(t, locale, rooms, steps.length - rooms, "home");
+    const vacuum = steps.some(step => step.cleaningMode !== "mop");
+    const mop = steps.some(step => step.cleaningMode !== "vacuum" || step.cadenceReasons.includes("mop_due"));
+    const mode = vacuum && mop ? t("v4_home_vacuum_mop", "Vacuum + mop")
+      : vacuum ? t("v4_mode_vacuum", "Vacuum") : t("v4_mode_mop", "Mop");
+    return `${scope} · ${mode}`;
+  }
   const scope = roomsAndAreas(t, locale, plan.rooms.length, planAreas(plan).length, "home");
   return plan.runBehavior === "ordered" ? scope : `${scope} · ${t("plan_intelligent", "Smart Order")}`;
 };
