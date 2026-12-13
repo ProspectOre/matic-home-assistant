@@ -5,6 +5,21 @@ import type { RunRecord } from "./run-history-data";
 
 export type ActivityKindFilter = "all" | "cleans" | "photos" | "maps";
 
+// Only compare absolute capture times. A shared time window does not establish
+// that cleaning triggered the camera.
+const instant = (value: string | null) =>
+  value && /T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? Date.parse(value) : NaN;
+
+export function photosInRunWindow(run: RunRecord, library: PhotoGallery | null): GalleryPhoto[] {
+  const start = instant(run.startedAt);
+  const end = instant(run.endedAt);
+  if (!library || !(start < end)) return [];
+  return library.albums.flatMap(album => album.photos).filter(photo => {
+    const captured = instant(photo.capturedAt);
+    return captured >= start && captured < end;
+  }).sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
+}
+
 interface ActivityBase {
   readonly id: string;
   readonly kind: Exclude<ActivityKindFilter, "all">;

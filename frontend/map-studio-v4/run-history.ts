@@ -1,3 +1,5 @@
+import { LazyChunk, chunkStatus } from "./lazy-chunk";
+import type { MaticPhotoGalleryV4 } from "./photo-gallery";
 import { coverageControl } from "./cleaning-coverage";
 import type { Translate } from "./plan-copy";
 import { LitElement, css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
@@ -10,12 +12,12 @@ import { base, tokens } from "./tokens";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { formatDateTime, formatDuration, formatList, translate } from "./localize";
 import type { MaticBackend } from "./backend";
-import { activityRooms, activityTimeline, filterActivityTimeline, groupActivityDays, type ActivityKindFilter } from "./activity-timeline-data";
+import { photosInRunWindow, activityRooms, activityTimeline, filterActivityTimeline, groupActivityDays, type ActivityKindFilter } from "./activity-timeline-data";
 import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
 import { setPhotoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
-import { runPhotoInterval, type RunHistory, type RunItem, type RunItemResult, type RunRecord, type TrailPoint } from "./run-history-data";
+import type { RunHistory, RunItem, RunItemResult, RunRecord, TrailPoint } from "./run-history-data";
 import { runOutcomeLabel, runStarterLabel, smartStopTargetName } from "./last-clean";
 import { trailFrameKey } from "./renderer-overlays";
 
@@ -44,6 +46,7 @@ class MaticRunHistoryV4 extends LitElement {
     _gallery: { state: true },
     _galleryStatus: { state: true },
     _previews: { state: true },
+    _viewer: { state: true },
   };
 
   static override styles = [tokens, base, controls, rowContentStyles, css`
@@ -82,11 +85,13 @@ class MaticRunHistoryV4 extends LitElement {
 .thumbs button:focus-visible { outline:2px solid var(--ms-accent); }
 .thumbs:empty { display: none; }
 .thumbs img { inline-size: 3rem; block-size: 2.25rem; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
+.run-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(6rem,100%),1fr)); gap:var(--ms-space-2); max-inline-size:32rem; }
+.run-photo { position:relative; display:grid; gap:var(--ms-space-1); min-inline-size:0; padding:0; border:0; background:none; color:inherit; cursor:pointer; }
+.run-photo:only-child { max-inline-size:12rem; }
+.run-photo :is(img,.placeholder) { display:grid; place-items:center; inline-size:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--ms-radius-sm); background:var(--ms-surface-sunken); }
+.run-photo time { font:var(--ms-t-meta); }
+.run-photo .extra { position:absolute; inset-inline-end:4px; inset-block-start:4px; background:var(--ms-surface-card); padding:2px 6px; border-radius:var(--ms-radius-sm); font:var(--ms-t-meta); }
 .more { min-block-size: 2.75rem; }
-.run-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: var(--ms-space-2); }
-.run-photo { display: grid; gap: var(--ms-space-1); min-inline-size: 0; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
-.run-photo img { inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
-.run-photo time { font: var(--ms-t-meta); }
 .review { display:grid; gap:.5rem; background:var(--ms-surface-card); border-radius:1.25rem; padding:.75rem 1rem; }
 .review header { display:flex; align-items:center; gap:.75rem; justify-content:space-between; }
 .review header div { display:grid; gap:.125rem; min-inline-size:0; overflow-wrap:anywhere; }
@@ -152,6 +157,12 @@ class MaticRunHistoryV4 extends LitElement {
   _galleryStatus: "idle" | "loading" | "ready" | "error" = "idle";
   _previews: Readonly<Record<string, string>> = {};
 
+  _viewer: MaticPhotoGalleryV4["runViewer"] = null;
+  readonly #viewerChunk = new LazyChunk(this, () => import("./photo-gallery"));
+  #queued = new Set<string>();
+  #extraRead: AbortController | null = null;
+  #extraIds = "";
+  #extraUrls = new Map<string, string>();
   #reviewing = false;
   #timer: number | null = null;
   #linkedRun: string | null = null;
@@ -174,7 +185,9 @@ class MaticRunHistoryV4 extends LitElement {
       if (previous && (previous.resources.entry?.entryId !== entryId
         || (previous.host.administrator && !state.host.administrator))) this.#clearFilters();
       const key = state.host.administrator && state.host.connected && entryId ? entryId : "";
-      if (key !== this.#galleryKey || this.backend !== this.#galleryBackend) {
+      if (key !== this.#galleryKey || this.backend !== this.#galleryBackend || previous?.owner?.userKey !== state.owner?.userKey) {
+        this._viewer = null;
+        this.#runPreviews([]);
         this.#galleryKey = key;
         this.#galleryBackend = this.backend;
         this.#galleryController?.abort();
@@ -203,6 +216,7 @@ class MaticRunHistoryV4 extends LitElement {
       this._galleryStatus = "ready";
       this.requestUpdate();
       const queue = gallery.albums.flatMap((album) => album.photos.slice(0, 3)).slice(0, 60);
+      this.#queued = new Set(queue.map(photo => photo.id));
       const read = async (): Promise<void> => {
         for (let photo = queue.shift(); photo && !controller.signal.aborted; photo = queue.shift()) {
           const blob = await readPhotoPreview(backend, photo.previewUrl, controller.signal).catch(() => null);
@@ -220,9 +234,30 @@ class MaticRunHistoryV4 extends LitElement {
     }
   }
 
+  // A clean can include photos outside the timeline's initial preview batch.
+  #runPreviews(photos: readonly GalleryPhoto[]) {
+    const key = JSON.stringify(photos.map(photo => photo.previewUrl));
+    if (key === this.#extraIds) return;
+    this.#extraIds = key;
+    this.#extraRead?.abort();
+    for (const url of this.#extraUrls.values()) URL.revokeObjectURL(url);
+    this.#extraUrls.clear();
+    if (!photos.length || !this.backend) return;
+    const controller = this.#extraRead = new AbortController();
+    for (const photo of photos) {
+      void readPhotoPreview(this.backend, photo.previewUrl, controller.signal).then(blob => {
+        if (controller.signal.aborted || !blob) return;
+        this.#extraUrls.set(photo.id, URL.createObjectURL(blob));
+        this.requestUpdate();
+      }).catch(() => { /* The labelled button still opens the full image. */ });
+    }
+  }
+
   #retryGallery(): void {
     const entryId = this.state.resources.entry?.entryId;
     if (!entryId || !this.backend || !this.state.host.administrator || !this.state.host.connected) return;
+    this._viewer = null;
+    this.#runPreviews([]);
     this.#galleryController?.abort();
     for (const url of Object.values(this._previews)) URL.revokeObjectURL(url);
     this._previews = {};
@@ -252,8 +287,13 @@ class MaticRunHistoryV4 extends LitElement {
     }
     const history = this.#history();
     this.#focusLinkedRun(history);
+    if (this._viewer && !this._viewer.opener.isConnected) this._viewer = null;
     const runs = history?.runs ?? [];
-    for (const run of [runs[0], runs.find((candidate) => candidate.id === this._open)]) {
+    const expanded = runs.find(candidate => candidate.id === this._open);
+    const photos = expanded && this.renderRoot.querySelector(".run-photos")
+      ? photosInRunWindow(expanded, this._gallery).slice(0, 3) : [];
+    this.#runPreviews(photos.filter(photo => !this.#queued.has(photo.id)));
+    for (const run of [runs[0], expanded]) {
       if (run?.thumbnail && !(run.thumbnail in this.state.runThumbnails)) {
         this.emit({ type: "load-run-thumbnail", id: run.thumbnail });
       }
@@ -263,6 +303,8 @@ class MaticRunHistoryV4 extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#pause();
+    this._viewer = null;
+    this.#runPreviews([]);
     this.#galleryController?.abort();
     for (const url of Object.values(this._previews)) URL.revokeObjectURL(url);
     this._previews = {};
@@ -628,18 +670,6 @@ class MaticRunHistoryV4 extends LitElement {
     `;
   }
 
-  #photosForRun(run: RunRecord): readonly GalleryPhoto[] {
-    if (!run.startedAt || !this._gallery) return [];
-    const interval = runPhotoInterval(run);
-    if (!interval) return [];
-    const [start, end] = interval;
-    return this._gallery.albums.flatMap((album) => album.photos)
-      .filter((photo) => {
-        const captured = Date.parse(photo.capturedAt);
-        return captured >= start && captured <= end;
-      }).sort((left, right) => Date.parse(right.capturedAt) - Date.parse(left.capturedAt));
-  }
-
   #clearFilters() {
     this._kind = "all";
     this._room = null;
@@ -773,15 +803,34 @@ class MaticRunHistoryV4 extends LitElement {
   }
 
   #runPhotos(run: RunRecord) {
-    const photos = this.#photosForRun(run);
+    const photos = photosInRunWindow(run, this._gallery);
     if (!photos.length) return nothing;
-    return html`<section class="stack" aria-label=${this.#t("v4_run_photos_during", "Photos captured during this run")}>
-      <p>${this.#t("v4_run_photos_during", "Photos captured during this run")}</p>
-      <div class="run-photos">${photos.slice(0, 6).map((photo) => html`<button class="run-photo" type="button"
-        @click=${() => this.#openPhoto(photo)}>
-        ${this._previews[photo.id] ? html`<img src=${this._previews[photo.id]} alt=${photo.area ?? this.#t("v4_photo_alt", "Photo")} loading="lazy">` : nothing}
-        <time datetime=${photo.capturedAt}>${formatDateTime(photo.capturedAt, this.dates)}</time>
+    const title = this.#t("v4_run_photos_during", "Photos from the same time");
+    const viewer = this._viewer;
+    const preview = (photo: GalleryPhoto) => this._previews[photo.id] ?? this.#extraUrls.get(photo.id);
+    return html`<section class="stack" aria-label=${title}>
+      <strong>${title} · ${photos.length}</strong>
+      <div class="run-photos">${photos.slice(0, 3).map((photo, index) => html`<button class="run-photo" type="button"
+        aria-haspopup="dialog" aria-label=${[photo.area ?? this.#t("v4_photo_alt", "Photo"), formatDateTime(photo.capturedAt, this.dates)].join(" · ")}
+        @click=${(event: Event) => {
+          if (!this._gallery) return;
+          this.#pause();
+          this._viewer = { gallery: this._gallery, ids: new Set(photos.map(item => item.id)), photo, opener: event.currentTarget as HTMLElement };
+          this.#viewerChunk.request();
+        }}>
+        ${preview(photo) ? html`<img src=${preview(photo)} alt="" loading="lazy">`
+          : html`<span class="placeholder">${photo.area ?? this.#t("v4_photo_alt", "Photo")}</span>`}
+        ${index === 2 && photos.length > 3 ? html`<span class="extra">+${photos.length - 3}</span>` : nothing}
+        <time datetime=${photo.capturedAt}>${formatDateTime(photo.capturedAt, this.dates, { timeStyle:"short" })}</time>
       </button>`)}</div>
+      ${!viewer ? nothing : this.#viewerChunk.status !== "ready"
+        ? chunkStatus(this.#viewerChunk.status, this.localize, () => window.location.reload())
+        : html`<matic-photo-gallery-v4 .runViewer=${viewer} .backend=${this.backend} .entryId=${this.#galleryKey}
+            .dates=${this.dates} .localize=${this.localize}
+            @run-viewer-closed=${(event: CustomEvent<PhotoGallery>) => {
+              this._gallery = event.detail;
+              this._viewer = null;
+            }}></matic-photo-gallery-v4>`}
     </section>`;
   }
 

@@ -42,6 +42,7 @@ const photoMarks = ({ map, viewpoints }: PhotoGallery, draft: ViewpointDraft | n
  */
 export class MaticPhotoGalleryV4 extends LitElement {
   static override properties = {
+    runViewer: { attribute: false },
     backend: { attribute: false },
     userKey: {attribute:false},
     sessionKey: { attribute: false },
@@ -70,6 +71,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _linkMissing: { state: true },
   };
 
+  runViewer: { gallery: PhotoGallery; ids: ReadonlySet<string>; photo: GalleryPhoto; opener: HTMLElement } | null = null;
   userKey: string | null = null;
   sessionKey: string | null = null;
   mapData: SceneMetadata | null = null;
@@ -212,6 +214,16 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("dates")) this.#labels = new WeakMap();
+    if (this.runViewer) {
+      if (changed.has("runViewer") || !this.hasUpdated) {
+        this.#reset();
+        this.#controller = new AbortController();
+        this._gallery = this.runViewer.gallery;
+        this.#timelineOf = null;
+        void this.#show(this.runViewer.photo, this.runViewer.opener);
+      }
+      return;
+    }
     if (!this.hasUpdated || changed.has("entryId") || changed.has("backend")) {
       this._roomFilter = null;
       this._starredOnly = false;
@@ -353,7 +365,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   #photos(): readonly GalleryPhoto[] {
     if (this.#timelineOf !== this._gallery) {
       this.#timelineOf = this._gallery;
+      const ids = this.runViewer?.ids;
       this.#timeline = (this._gallery?.albums.flatMap((album) => album.photos) ?? [])
+        .filter(photo => !ids || ids.has(photo.id))
         .sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
     }
     return this.#timeline;
@@ -397,6 +411,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
    * link. A photo taken since the last read reads the photos again first.
    */
   async #openLinked(fresh = false): Promise<void> {
+    if (this.runViewer) return;
     const link = photoLink();
     if (!link || link.entryId !== this.entryId || !this._gallery) return;
     this._roomFilter = null;
@@ -510,8 +525,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this._open = null;
     const target = this.#opener?.isConnected ? this.#opener
       : this.renderRoot.querySelector<HTMLElement>(".empty-library button, .shot, .filters button");
-    target?.focus();
+    target?.focus({ preventScroll: !!this.runViewer });
     this.#opener = null;
+    if (this.runViewer) this.dispatchEvent(new CustomEvent("run-viewer-closed", { detail: this._gallery }));
   }
 
   #step(offset: number): void {
@@ -751,6 +767,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   };
 
   protected override render() {
+    if (this.runViewer) return this._open ? this.#viewer(this._open) : nothing;
     if (this._load === "loading") return html`<p class="ms-meta" role="status">${this.#t("v4_photos_loading", "Loading photos…")}</p>`;
     if (this._load === "failed" || !this._gallery) {
       return html`<div class="stack"><p role="alert">${this.#t("v4_photos_failed", "Couldn't load the photos.")}</p>

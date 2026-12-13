@@ -224,3 +224,55 @@ test("Activity separates manual photos across local dates and opens the filtered
   await tour.click();
   await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
 });
+
+test("only timestamp matches appear in clean details @mobile", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs", narrow:true});
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const runs = state.resources.runs;
+    const run = {...runs.value.runs[0], startedAt:"2026-12-01T09:05:00Z", endedAt:"2026-12-01T09:25:00Z"};
+    el.replaceWorkspaceState({...state, trail:null, resources:{...state.resources, runs:{...runs, value:{...runs.value, runs:[run]}}}});
+  });
+  const cleans = gallery.getByRole("button", {name:"Cleans",exact:true});
+  await cleans.click();
+  const row = gallery.locator('[data-run="run-3"]');
+  await row.click();
+  const detail = row.locator("xpath=ancestor::article");
+  await expect(detail.getByRole("button", {name:"Show trail on map"})).toBeVisible();
+  const timeline = gallery.getByRole("region", {name:"Activity timeline"});
+  const photos = detail.getByRole("region", {name:"Photos from the same time"});
+  await expect(photos.locator("img")).toHaveCount(2);
+  const kitchen = photos.getByRole("button", {name:/^Kitchen/});
+  await kitchen.tap();
+  const dialog = gallery.getByRole("dialog");
+  await expect(dialog.getByText("1 of 2")).toBeVisible();
+  await dialog.getByRole("button", {name:"Older"}).tap();
+  await expect(dialog).toHaveAccessibleName(/^Office/);
+  await dialog.getByRole("button", {name:"Close",exact:true}).tap();
+  await expect(kitchen).toBeFocused();
+  await expect(row).toHaveAttribute("aria-expanded","true");
+  const changeEnd = endedAt => gallery.evaluate((el, end) => {
+    const s = el.getWorkspaceSnapshot();
+    const runs = s.resources.runs;
+    const run = {...runs.value.runs[0], endedAt:end};
+    el.replaceWorkspaceState({...s, resources:{...s.resources, runs:{...runs,value:{...runs.value,runs:[run]}}}});
+  }, endedAt);
+  await changeEnd("2026-12-01T09:12:00Z");
+  await expect(photos.locator("img")).toHaveCount(1);
+  await expect(kitchen).toHaveCount(0);
+  await changeEnd("2026-12-01T09:08:00Z");
+  await expect(photos).toHaveCount(0);
+  await changeEnd(null);
+  await expect(photos).toHaveCount(0);
+  const filter = timeline.getByRole("button", {name:"Photos",exact:true});
+  await filter.tap();
+  await expect(filter).toHaveAttribute("aria-pressed","true");
+  await expect(cleans).toHaveAttribute("aria-pressed","false");
+  await expect(row).toHaveCount(0);
+  const tour = timeline.getByRole("button", {name:/^Photo tour/});
+  await expect(tour).toBeVisible();
+  await expect(timeline.locator(".photo-entry img")).toHaveCount(4);
+  await page.screenshot({path:test.info().outputPath("activity-photos.png"),scale:"css",animations:"disabled"});
+  await tour.tap();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Kitchen · /);
+});
