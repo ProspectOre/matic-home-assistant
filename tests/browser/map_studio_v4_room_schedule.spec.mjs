@@ -144,7 +144,7 @@ test.describe("room schedule model", () => {
     expect(result).toEqual({
       hint: true, scope: "shared", joined: shared,
       joinPending: true, statuses: ["Due in 2 cleans", "Due next clean"],
-      explanation: "Saving shares this room's progress with every plan that uses it, picking up any progress already counted.",
+      explanation: "Save to join the shared schedule. This plan will use the existing count for this room.",
       hintWhileJoining: false,
       duringJoin: null, level: null, next: null,
       leave: { ...shared, scope: "plan" }, rejoin: shared,
@@ -161,8 +161,8 @@ test.describe("room schedule model", () => {
       const left = m.scheduleModel(t, "en", input({ ...shared, scope: "plan" }, room(shared), g({ nextMopIn: 2 }), catalogRoom));
       return [model.sharedHint, model.joinPending, model.participating, model.explanation,
         m.withInterval(input(shared, room(shared), undefined, catalogRoom), "mop", 4)?.mopEveryN, left.explanation, left.mop.status];`);
-    expect(result).toEqual([false, false, true, "Changes apply to every plan using Kitchen's room schedule.", 4,
-      "Saving starts new progress for this plan only, and other plans keep the shared schedule.", null]);
+    expect(result).toEqual([false, false, true, "Changes affect all plans that share this schedule for Kitchen.", 4,
+      "Save to start at zero in this plan. Other plans keep the shared schedule.", null]);
   });
 
   test("a new rotation is Heavy duty unless a level was chosen while Off", async ({ page }) => {
@@ -294,7 +294,7 @@ test.describe("room schedule model", () => {
     expect(result).toEqual({
       hint: false, reason,
       on: { scope: "plan", mopEveryN: null, coverageEveryN: 4, periodicCoverageSetting: "heavy_duty", doMopNext: false, doCoverageNext: false },
-      ownModel: [false, "Starts counting completed cleans in this plan only, from zero."],
+      ownModel: [false, "Only cleans completed in this plan count. The count starts at zero."],
       rejoin: null, leave: "plan",
       fits: [null, true],
       mopRoom: reason, bothRoom: null,
@@ -457,15 +457,15 @@ test.describe("room schedule model", () => {
         e(p({ mopEveryN: 3 }), room(p(), g())),
       ];`);
     expect(result).toEqual([
-      "Starts counting from zero, across plans that use these settings.",
-      "Starts counting completed cleans in this plan only, from zero.",
-      "Changing how often keeps your progress. Turning this off pauses counting.",
+      "Plans that share this schedule count cleans together, starting at zero.",
+      "Only cleans completed in this plan count. The count starts at zero.",
+      "Changing the frequency keeps your progress. Turning the schedule off pauses the count.",
       null,
       null,
-      "Changing how often keeps your progress. Turning this off pauses counting.",
-      "Starts counting completed cleans in this plan only, from zero.",
-      "Changing how often keeps your progress. Turning this off pauses counting.",
-      "Starts counting completed cleans in this plan only, from zero.",
+      "Changing the frequency keeps your progress. Turning the schedule off pauses the count.",
+      "Only cleans completed in this plan count. The count starts at zero.",
+      "Changing the frequency keeps your progress. Turning the schedule off pauses the count.",
+      "Only cleans completed in this plan count. The count starts at zero.",
     ]);
   });
 
@@ -777,7 +777,7 @@ test.describe("next clean, Advanced and joining", () => {
     await expect(mop).toHaveAccessibleDescription("Due in 2 cleans");
     await expect(rotation).toHaveAccessibleDescription("Due next clean");
     await expect(schedule.getByText("Uses Office's shared schedule; change it after you save, or choose \"In this plan only\" under Advanced.", { exact: true })).toBeVisible();
-    await expect(schedule.getByText("Saving shares this room's progress with every plan that uses it, picking up any progress already counted.", { exact: true })).toBeVisible();
+    await expect(schedule.getByText("Save to join the shared schedule. This plan will use the existing count for this room.", { exact: true })).toBeVisible();
     await expect(schedule.getByText(/has a shared schedule/)).toHaveCount(0);
     expect(await officeCadence(page)).toEqual(shared);
     const next = schedule.getByRole("switch", { name: "Mop on the next clean" });
@@ -789,7 +789,7 @@ test.describe("next clean, Advanced and joining", () => {
     await schedule.getByRole("radio", { name: "In this plan only" }).check();
     expect(await officeCadence(page)).toEqual({ ...shared, scope: "plan" });
     await expect(mop).not.toHaveAttribute("readonly", "");
-    await expect(schedule.getByText("Starts counting completed cleans in this plan only, from zero.", { exact: true })).toBeVisible();
+    await expect(schedule.getByText("Only cleans completed in this plan count. The count starts at zero.", { exact: true })).toBeVisible();
     await schedule.getByRole("radio", { name: "Across all plans (recommended)" }).check();
     expect(await officeCadence(page)).toEqual(shared);
     await expect(mop).toHaveAttribute("readonly", "");
@@ -824,7 +824,7 @@ test.describe("next clean, Advanced and joining", () => {
   test("the next-clean switch brings work forward and its label names it", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
-    await expect(schedule.getByText("Changes apply to every plan using Kitchen's room schedule.", { exact: true })).toBeVisible();
+    await expect(schedule.getByText("Changes affect all plans that share this schedule for Kitchen.", { exact: true })).toBeVisible();
     const next = schedule.getByRole("switch", { name: "Mop on the next clean" });
     await expect(next).toHaveAccessibleDescription("Do it once on the next clean, then resume the usual pattern.");
     await expect(next).toHaveAttribute("aria-checked", "false");
@@ -933,7 +933,7 @@ test.describe("next clean, Advanced and joining", () => {
     expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await schedule.getByRole("button", { name: "Increase Occasional mopping", exact: true }).click();
     expect((await snapshot(page)).planDraft.rooms[1].cadence.scope).toBe("shared");
-    await expect(schedule.getByText("Starts counting from zero, across plans that use these settings.", { exact: true })).toBeVisible();
+    await expect(schedule.getByText("Plans that share this schedule count cleans together, starting at zero.", { exact: true })).toBeVisible();
     await summary.click();
     for (const radio of await schedule.getByRole("radio").all()) expect((await radio.locator("..").boundingBox()).height).toBeGreaterThanOrEqual(44);
     await expect(schedule.getByText("Only cleans the robot confirms count toward these schedules, and due work stays due until a clean is confirmed.")).toBeVisible();
@@ -965,7 +965,7 @@ test.describe("next clean, Advanced and joining", () => {
     await expect(schedule.getByRole("switch")).toHaveAccessibleName("Mop on the next clean");
     await schedule.getByText("Advanced", { exact: true }).click();
     await schedule.getByRole("radio", { name: "In this plan only" }).check();
-    await expect(schedule.getByText("Saving starts new progress for this plan only, and other plans keep the shared schedule.", { exact: true })).toBeVisible();
+    await expect(schedule.getByText("Save to start at zero in this plan. Other plans keep the shared schedule.", { exact: true })).toBeVisible();
     const next = schedule.getByRole("switch");
     await expect(next).toHaveAccessibleName("Mop and heavy duty vacuum on the next clean");
     await next.click();

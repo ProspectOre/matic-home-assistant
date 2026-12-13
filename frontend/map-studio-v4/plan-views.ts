@@ -95,22 +95,15 @@ export class MaticPlanViewsV4 extends LitElement {
   }
 
   #whenFinishedSummary(draft: WorkspaceState["planDraft"]): string {
-    const smartStop = this.#smartStopSummaryFor(draft.rooms.filter((room) => room.smartStop).length,
-      draft.areas.filter((area) => area.smartStop).length);
-    return [
-      draft.returnToBase ? this.#t("v4_return_dock_summary", "Back to the dock") : null,
-      smartStop,
-    ].filter(Boolean).join(" · ") || this.#t("v4_no_finish_rules", "No finish rules");
+    return draft.returnToBase
+      ? this.#t("v4_return_dock_summary", "Back to the dock")
+      : this.#t("v4_no_finish_rules", "No finish rules");
   }
 
   #rulesSummary(draft: WorkspaceState["planDraft"]): string {
-    const scheduledRooms = draft.rooms.filter((room) => scheduleLine(this.#t, this.state.locale, room.cadence)).length;
     const rules = [
-      ...(scheduledRooms ? [scheduledRooms === 1
-        ? this.#t("v4_plan_rule_schedules_one", "Room schedules in 1 room")
-        : this.#t("v4_plan_rule_schedules", "Room schedules in {count} rooms", { count: this.#count(scheduledRooms) })] : []),
       ...(draft.occupancyAware ? [this.#t("v4_plan_hold_occupied", "Hold occupied rooms")] : []),
-      ...(draft.returnToBase || draft.rooms.some((room) => room.smartStop) || draft.areas.some((area) => area.smartStop)
+      ...(draft.returnToBase
         ? [this.#whenFinishedSummary(draft)] : []),
     ];
     return rules.length
@@ -150,7 +143,7 @@ export class MaticPlanViewsV4 extends LitElement {
 
   #roomSmartStop(room: PlanRoom): string | null {
     return room.smartStop
-      ? this.#t("v4_smart_stop_room_row", "Smart Stop {percent}%", { percent: this.#count(room.smartStopThreshold ?? 50) })
+      ? this.#t("v4_smart_stop_room_row", "Smart Stop at {percent}% or more", { percent: this.#count(room.smartStopThreshold ?? 50) })
       : null;
   }
 
@@ -203,7 +196,7 @@ export class MaticPlanViewsV4 extends LitElement {
         class="ms-row plan-open"
         type="button"
         data-plan-row=${plan.id}
-        aria-describedby=${isDefault ? "default-hint" : nothing}
+        aria-describedby=${[isDefault && "default-hint", reason && reasonId].filter(Boolean).join(" ") || nothing}
         @click=${() => this.#intent({ type: "select-plan", planId: plan.id })}
       >
         <span class="ms-row__body">
@@ -211,7 +204,7 @@ export class MaticPlanViewsV4 extends LitElement {
             ? html`<span class="ms-chip ms-chip--selected" title=${hint}>${this.#t("v4_plan_default", "Default")}</span>`
             : nothing}${plan.enabled ? nothing : html`<span class="ms-chip">${this.#t("v4_paused", "Paused")}</span>`}</span>
           <span class="ms-row__detail"><bdi dir="auto">${line2}</bdi></span>
-          ${line3}
+          ${reason && third && "blocked" in third ? nothing : line3}
         </span>
         <span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>
       </button>
@@ -390,7 +383,7 @@ export class MaticPlanViewsV4 extends LitElement {
         ))),
         this.#t,
       )}</p>` : nothing}
-      ${ready && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_rotation_settings", "Smart Order checks before each run and cleans the longest-waiting rooms and areas first.")}</p>` : nothing}
+      ${ready && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_rotation_settings", "Smart Order updates before each run. Rooms and areas that have waited longest go first.")}</p>` : nothing}
       ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "The robot cleans in {count} parts and may stop at the dock between parts.", {
         count: this.#count(boundaries.length + 1),
       })}</p>` : nothing}
@@ -636,7 +629,10 @@ export class MaticPlanViewsV4 extends LitElement {
             >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === room.coverageSetting}>${coverageLabel(this.#t, option)}</option>`)}</select>
           </label>`}
         </div>
-        ${this.#endSwitch(`smart-stop-room-${index}`, this.#t("v4_smart_stop", "Smart Stop"), null,
+        ${this.#endSwitch(`smart-stop-room-${index}`, this.#t("v4_smart_stop", "Smart Stop"),
+          room.smartStop
+            ? this.#t("v4_smart_stop_room_on", "Stop sends the robot to the dock below this threshold. If progress is unknown, it finishes the room first.")
+            : this.#t("v4_smart_stop_room_off", "Stop sends the robot straight to the dock. Turn on Smart Stop to let it finish the room first."),
           Boolean(room.smartStop), held, (on) => this.#patchRoom(index, { smartStop: on }),
           this.#t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: name }))}
         ${room.smartStop ? html`<label class="threshold">
@@ -830,7 +826,7 @@ export class MaticPlanViewsV4 extends LitElement {
           </label>`}
         </div>
         ${this.#endSwitch(`smart-stop-area-${position}`, this.#t("v4_smart_stop", "Smart Stop"),
-          this.#t("v4_smart_stop_area_hint", "Finish the area first"), area.smartStop, held,
+          this.#t("v4_smart_stop_area_hint", "When you tap Stop, finish this area before docking."), area.smartStop, held,
           (on) => this.#patchArea(area.areaId, { smartStop: on }),
           this.#t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: name }))}
         ${mopControl(this.#t, this.state, area.cleaningMode, `plan-area-${position}`)}
@@ -907,9 +903,15 @@ export class MaticPlanViewsV4 extends LitElement {
       : this.#t("v4_plan_rooms_empty_summary", "No rooms or custom areas selected");
     const needsAttention = draft.areas.some((area) => state.resources.areas.value?.areas
       .some((candidate) => candidate.id === area.areaId && candidate.status !== "current"));
-    const roomsSummary = needsAttention
-      ? formatList(state.locale, [roomSummary, this.#t("v4_needs_attention", "Needs attention")])
-      : roomSummary;
+    const scheduledRooms = draft.rooms.filter((room) => scheduleLine(this.#t, state.locale, room.cadence)).length;
+    const roomsSummary = [
+      roomSummary,
+      needsAttention ? this.#t("v4_needs_attention", "Needs attention") : null,
+      scheduledRooms === 1 ? this.#t("v4_plan_rule_schedules_one", "1 scheduled room")
+        : scheduledRooms ? this.#t("v4_plan_rule_schedules", "{count} scheduled rooms", { count: this.#count(scheduledRooms) }) : null,
+      this.#smartStopSummaryFor(draft.rooms.filter((room) => room.smartStop).length,
+        draft.areas.filter((area) => area.smartStop).length),
+    ].filter(Boolean).join(" · ");
     const orderSummary = ordered
       ? this.#t("plan_ordered", "Saved order")
       : this.#t("plan_intelligent", "Smart Order");
@@ -948,8 +950,8 @@ export class MaticPlanViewsV4 extends LitElement {
         </div>
         <p class="ms-meta">${ordered
           ? this.#t("v4_plan_order_ordered_hint", "Follow the saved list from top to bottom.")
-          : areas ? this.#t("v4_plan_areas_rotation_hint", "Smart Order chooses the longest-waiting rooms and areas first. Saved order follows your list.")
-            : this.#t("v4_plan_order_intelligent_hint", "Clean the rooms that have waited longest first.")}</p>
+          : areas ? this.#t("v4_plan_areas_rotation_hint", "Rooms and areas that have waited longest go first. The order can change with each run.")
+            : this.#t("v4_plan_order_intelligent_hint", "Rooms that have waited longest go first. The order can change with each run.")}</p>
       </div>
     `);
     const rulesGroup = this.#editGroup("rules", this.#t("v4_plan_rules_heading", "Rules"), this.#rulesSummary(draft), html`

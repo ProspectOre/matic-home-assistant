@@ -788,7 +788,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const reset = inspector.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" });
     await reset.click();
     const dialog = gallery.getByRole("dialog", { name: "Reset mopping progress?" });
-    await expect(dialog).toContainText("The count for Kitchen starts again in every plan that shares its schedule");
+    await expect(dialog).toContainText("Reset the count for Kitchen in all plans sharing this schedule");
     await expect(dialog).toContainText("Other work and cleaning history don't change.");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
@@ -1256,11 +1256,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     const weekend = gallery.getByRole("button", { name: /^Weekend refresh/ });
     await expect(weekend.locator(".ms-chip")).toHaveCount(0);
     await expect(weekend.getByText("2 rooms · Saved order", { exact: true })).toBeVisible();
-    await expect(weekend.locator(".line")).toHaveText("Needs attention before it can run");
-    // Line 3 is one size whatever it says (--ms-t-meta).
-    const size = (row) => row.locator(".line").first().evaluate((element) => getComputedStyle(element).fontSize);
-    expect(await size(weekend)).toBe(await size(daily));
-    await expect(weekend).toHaveAccessibleDescription("");
+    await expect(weekend.locator(".line")).toHaveCount(0);
+    await expect(weekend).toHaveAccessibleDescription(/checks its next run/);
+    await expect(gallery.getByRole("button", { name: "Run plan Weekend refresh" })).toHaveAccessibleDescription(/checks its next run/);
     const paused = gallery.getByRole("button", { name: /^Guest prep/ });
     await expect(paused.getByText("Paused", { exact: true })).toBeVisible();
     await expect(paused.getByText("1 room · Smart Order", { exact: true })).toBeVisible();
@@ -1384,7 +1382,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect(gallery.getByText("3 rooms · about 33 min", { exact: true })).toBeVisible();
       await expect(gallery.getByText("Mop due in Kitchen, Living room, and Office", { exact: true })).toBeVisible();
       await expect(gallery.getByRole("heading", { name: "Next run", level: 3 })).toBeVisible();
-      await expect(gallery.getByText("Smart Order checks before each run and cleans the longest-waiting rooms and areas first.", { exact: true })).toBeVisible();
+      await expect(gallery.getByText("Smart Order updates before each run. Rooms and areas that have waited longest go first.", { exact: true })).toBeVisible();
       // Smart Order: an unnumbered list, one setting string per row.
       // role=list covers ol and ul, so the tag carries "unnumbered".
       await expect(runList(gallery)).toHaveJSProperty("tagName", "UL");
@@ -1404,7 +1402,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-ordered" });
     await settleWorkspace(gallery);
     await expect(runList(gallery).getByRole("listitem")).toHaveText(["1 Office Vacuum · Optimal", "2 Kitchen Vacuum · Optimal", "3 Living room Vacuum · Optimal"]);
-    await expect(gallery.getByText("Smart Order checks before each run and cleans the longest-waiting rooms and areas first.")).toHaveCount(0);
+    await expect(gallery.getByText("Smart Order updates before each run. Rooms and areas that have waited longest go first.")).toHaveCount(0);
 
     await gallery.evaluate((element) => element.setScenario("plan-run-areas"));
     await settleWorkspace(gallery);
@@ -8236,7 +8234,10 @@ for (const width of [320, 390, 820, 1280]) {
     const more = gallery.getByRole("button", { name: "Expand panel" });
     if (await more.count()) {
       await more.click();
-      await check();
+      // The expanded panel leaves a map preview with no camera toolbar.
+      await expect(camera).toBeHidden();
+      await expect(view).toBeVisible();
+      await expect(floor).toBeVisible();
       await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).click();
       await check();
     }

@@ -308,26 +308,26 @@ const explanation = (t: Translate, f: Facts, name: string): string | null => {
   const { policy, participating } = f;
   const scheduled = hasSchedule(policy);
   if (f.joinPending) {
-    return t("v4_cadence_shared_join_effect", "Saving shares this room's progress with every plan that uses it, picking up any progress already counted.");
+    return t("v4_cadence_shared_join_effect", "Save to join the shared schedule. This plan will use the existing count for this room.");
   }
   if (participating && policy.scope === "plan") {
-    return t("v4_cadence_shared_leave_effect", "Saving starts new progress for this plan only, and other plans keep the shared schedule.");
+    return t("v4_cadence_shared_leave_effect", "Save to start at zero in this plan. Other plans keep the shared schedule.");
   }
   if (!participating && policy.scope === "shared" && scheduled) {
-    return t("v4_cadence_new_shared_effect", "Starts counting from zero, across plans that use these settings.");
+    return t("v4_cadence_new_shared_effect", "Plans that share this schedule count cleans together, starting at zero.");
   }
   // A paused private schedule keeps its counters, so a row turned back on
   // resumes them (cadence.py:93-99); only a row with none starts from zero.
   const resumes = (["mop", "coverage"] as const).some((kind) =>
     policy[FIELDS[kind].every] !== null && (f.savedProgress?.[FIELDS[kind].count] ?? 0) > 0);
   if (policy.scope === "plan" && scheduled && !hasSchedule(f.savedPolicy) && !resumes) {
-    return t("v4_cadence_new_private_effect", "Starts counting completed cleans in this plan only, from zero.");
+    return t("v4_cadence_new_private_effect", "Only cleans completed in this plan count. The count starts at zero.");
   }
   if (f.savedPolicy && (policy.mopEveryN !== f.savedPolicy.mopEveryN || policy.coverageEveryN !== f.savedPolicy.coverageEveryN)) {
-    return t("v4_cadence_existing_effect", "Changing how often keeps your progress. Turning this off pauses counting.");
+    return t("v4_cadence_existing_effect", "Changing the frequency keeps your progress. Turning the schedule off pauses the count.");
   }
   return participating
-    ? t("v4_cadence_shared_edit_effect", "Changes apply to every plan using {room}'s room schedule.", { room: name })
+    ? t("v4_cadence_shared_edit_effect", "Changes affect all plans that share this schedule for {room}.", { room: name })
     : null;
 };
 
