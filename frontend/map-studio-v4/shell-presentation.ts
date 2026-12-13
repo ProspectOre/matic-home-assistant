@@ -44,6 +44,9 @@ const noMapToShow = (state: WorkspaceState): boolean =>
   state.coherence === "unavailable" || state.coherence === "blocked"
   || (liveMapFailed(state) && !state.map.available);
 
+const loadingMap = (state: WorkspaceState) =>
+  !state.map.available && state.resources.scene.status === "loading";
+
 export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: DateFormat): StatusPresentation => {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
@@ -173,6 +176,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     detail: t("v4_can_resume", "Cleaning can resume"),
   };
   if (state.activity === "returning") return { title: t("v4_returning", "Returning"), detail: t("v4_going_dock", "Going to the dock") };
+  if (loadingMap(state)) return { title: t("v4_loading_verified_map", "Loading the current map"), detail: "" };
   if (mapUnavailable) return {
     title: t("v4_map_unavailable", "Map unavailable"),
     detail: t("v4_map_unavailable_status", "Cleaning needs a live map."),
@@ -227,6 +231,7 @@ export const homeState = (state: WorkspaceState): HomeKind => {
     || state.activity === "stopping" || state.command === "settling"
     || state.resources.entry?.stopSettlePending === true) return "busy";
   if (state.activity === "paused") return "paused";
+  if (loadingMap(state)) return "locating";
   if (noMapToShow(state)) return "map-unavailable";
   if (state.coherence === "degraded") return "map-limited";
   if (state.coherence === "verifying" || state.coherence === "booting") return "locating";

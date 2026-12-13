@@ -50,7 +50,8 @@ export const describeMap = (state: WorkspaceState, localize?: Localize): string 
       { floor: state.floor.displayName },
     );
   }
-  if (!canShowLiveMap(state)) return t("v4_private_map_unavailable", "The current private map is not available.");
+  // The missing-map message or Home status already explains a pending or unavailable map.
+  if (!canShowLiveMap(state)) return "";
   const pose = canShowExactPose(state)
     ? t("v4_robot_position_verified", "The robot's position is confirmed.")
     : state.seen
@@ -825,7 +826,7 @@ export class MaticMapCanvasV4 extends LitElement {
         ${showScene ? this.#legends() : nothing}
 
         ${message ? html`
-          <div part="missing-map" class="map-message ms-surface ms-surface--floating"><strong part="map-message-text">${message}</strong></div>
+          <div role="status" part="missing-map" class="map-message ms-surface ms-surface--floating"><strong part="map-message-text">${message}</strong></div>
         ` : nothing}
         ${this.#rendererStatus(showScene)}
         <div class="ms-sr-only" aria-live="polite" aria-atomic="true">

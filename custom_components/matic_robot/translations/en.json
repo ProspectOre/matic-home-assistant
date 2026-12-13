@@ -238,7 +238,6 @@
     "v4_cadence_coverage_progress_unverified": "Reset vacuum rotation progress to resume this schedule.",
     "v4_cadence_progress_unverified": "Reset schedule progress to resume this schedule.",
     "v4_precision_hint": "Strokes follow the map's resolution. Zooming changes the view, not the area.",
-    "v4_private_map_unavailable": "The current private map is not available.",
     "v4_ready": "Ready",
     "v4_reason_clean_rooms_empty": "Choose at least one named room to start cleaning.",
     "v4_reason_clean_rooms_verification": "Waiting for the map to be ready.",

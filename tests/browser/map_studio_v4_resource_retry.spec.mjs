@@ -208,3 +208,45 @@ test("a transient first map failure recovers without a tap", async ({ page }) =>
   await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeEnabled();
   expect(await page.evaluate(() => window.__firstMap.reads)).toBe(2);
 });
+
+for (const activity of ["docked", "cleaning"]) {
+  test(`a pending first map preserves the right controls while ${activity} @mobile`, async ({ page }) => {
+    const fixture = await installPanelFixture(page, {
+      moduleSource: "packaged",
+      initialRobotStates: { "vacuum.synthetic": { state: activity, attributes: { matic_entry_id: "synthetic-entry" } } },
+      initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [], selected_plan: null },
+    });
+    await page.evaluate(() => {
+      const panel = window.__panelFixture.createPanel();
+      const original = panel.hass.fetchWithAuth.bind(panel.hass);
+      const gate = new Promise((resolve) => { window.__showMap = resolve; });
+      panel.hass = { ...panel.hass, fetchWithAuth: async (path, ...args) => {
+        if (path.endsWith("slam_scene/synthetic")) await gate;
+        return original(path, ...args);
+      } };
+      document.body.append(panel);
+    });
+    const panel = page.locator(fixture.panelTag);
+    await expect.poll(() => panel.evaluate((el) => el.getWorkspaceSnapshot().resources.scene.status)).toBe("loading");
+    const clean = panel.getByRole("group", { name: "Ways to clean" });
+    const stop = panel.getByRole("button", { name: "Stop cleaning", exact: true });
+    if (activity === "docked") {
+      await expect(panel.locator(".now-title")).toHaveText("Loading the current map");
+      await expect(panel.locator(".map-message strong")).toBeHidden();
+      await expect(panel.getByRole("button", { name: "Try again" })).toHaveCount(0);
+      await page.screenshot({ path: test.info().outputPath("first-map.png"), scale: "css", animations: "disabled" });
+      await expect(clean).toHaveCount(0);
+    } else {
+      await expect(stop).toBeEnabled();
+      await expect(clean.getByRole("button", { name: "Clean everything" })).toBeDisabled();
+    }
+    await expect(panel.locator(".map-message")).toHaveText("Loading the current map");
+    await expect(panel.locator("matic-map-canvas-v4 .ms-sr-only[aria-live]")).toBeEmpty();
+    await page.evaluate(() => window.__showMap());
+    await expect.poll(() => panel.evaluate((el) => el.getWorkspaceSnapshot().map.available)).toBe(true);
+    await expect(panel.locator(".map-message")).toHaveCount(0);
+    if (activity === "docked") await expect(clean).toBeVisible();
+    else await expect(stop).toBeEnabled();
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
