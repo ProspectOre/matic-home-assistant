@@ -61,11 +61,13 @@ export const plansWithArea = (plans: readonly SavedPlan[] | undefined, areaId: s
   (plans ?? []).filter((plan) => planAreas(plan).some((area) => area.areaId === areaId)).map((plan) => `"${plan.name}"`);
 
 /** "2 rooms · 1 custom area": a plan's rooms (none when it has only areas) and its custom areas. */
-export const roomsAndAreas = (t: Translate, locale: string, rooms: number, areas: number): string => [
+export const roomsAndAreas = (t: Translate, locale: string, rooms: number, areas: number, context: "plan" | "home" = "plan"): string => [
   ...rooms || !areas ? [rooms === 1
     ? t("v4_plan_summary_rooms_one", "1 room")
     : t("v4_plan_summary_rooms", "{count} rooms", { count: formatNumber(locale, rooms) })] : [],
-  ...areas ? [areas === 1
+  ...areas && context === "home" ? [areas === 1
+    ? t("v4_home_area_one", "1 area")
+    : t("v4_home_areas", "{count} areas", { count: formatNumber(locale, areas) })] : areas ? [areas === 1
     ? t("v4_plan_summary_areas_one", "1 custom area")
     : t("v4_plan_summary_areas", "{count} custom areas", { count: formatNumber(locale, areas) })] : [],
 ].join(" · ");
@@ -92,6 +94,11 @@ export const dueLines = (t: Translate, locale: string, steps: readonly NextRunPr
     optimal && t("v4_due_optimal", "Optimal vacuum due in {rooms}", { rooms: optimal }),
     heavy && t("v4_due_heavy", "Heavy duty vacuum due in {rooms}", { rooms: heavy }),
   ].filter((line): line is string => Boolean(line));
+};
+
+export const shortcutSummary = (t: Translate, locale: string, plan: SavedPlan): string => {
+  const scope = roomsAndAreas(t, locale, plan.rooms.length, planAreas(plan).length, "home");
+  return plan.runBehavior === "ordered" ? scope : `${scope} · ${t("plan_intelligent", "Smart Order")}`;
 };
 
 /** A plan row's second line: room count and run order (`v4_plan_row_*`). */

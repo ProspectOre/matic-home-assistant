@@ -7,7 +7,7 @@ import type { SavedArea, SavedPlan } from "./backend-contracts";
 import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { areaSelection, draftForPlan } from "./state";
 import { actionReason, selectPrimaryAction } from "./workflow-actions";
-import { planRowLine2, type Translate } from "./plan-copy";
+import { shortcutSummary, type Translate } from "./plan-copy";
 import { settingLabel } from "./plan-cadence";
 
 /**
@@ -118,7 +118,7 @@ const planShortcut = (host: ShortcutHost, pin: HomePin, plan: SavedPlan, positio
   const { t, state } = host;
   const action = savedPlanAction(state, plan);
   return shortcut(host, pin, plan.name,
-    html`<small><bdi dir="auto">${planRowLine2(t, state.locale, plan)}</bdi></small>`,
+    html`<small><bdi dir="auto">${shortcutSummary(t, state.locale, plan)}</bdi></small>`,
     "label" in action ? action : null, "run-plan", !plan.enabled, position, total);
 };
 

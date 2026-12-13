@@ -515,8 +515,8 @@ test.describe("Run and home with custom areas", () => {
 
   test("a home shortcut for a plan with areas counts them", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcut-areas" });
-    await expect(gallery.getByText(/^3 rooms · 2 custom areas · /u)).toBeVisible();
-    await expect(gallery.getByText(/^2 custom areas · /u)).toBeVisible();
+    await expect(gallery.getByText("3 rooms · 2 areas · Smart Order", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("2 areas", { exact: true })).toBeVisible();
   });
 });
 

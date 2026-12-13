@@ -208,6 +208,8 @@
     "v4_shortcuts_heading": "Shortcuts",
     "v4_reorder": "Reorder",
     "v4_reorder_home_shortcuts": "Reorder shortcuts",
+    "v4_home_area_one": "1 area",
+    "v4_home_areas": "{count} areas",
     "v4_home_robot_schedule": "Next clean",
     "v4_shortcut_run": "Run {name}",
     "v4_run": "Run",
