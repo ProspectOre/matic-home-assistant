@@ -369,9 +369,11 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "ha-offline" });
     const state = await snapshot(page);
     await patchState(gallery, { map: { ...state.map, available: false } });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Cleaning controls will return when connected.");
+    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
+    await expect(gallery.locator(".now-title")).toHaveText("Reconnecting to Home Assistant");
+    await expect(gallery.getByText("Last known map · read only")).toHaveCount(0);
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
-    await expect(gallery.locator(".map-message")).toHaveText("Reconnecting");
+    await expect(gallery.locator(".map-message")).toHaveText("Map unavailable");
   });
 
   for (const [scenario, body] of [

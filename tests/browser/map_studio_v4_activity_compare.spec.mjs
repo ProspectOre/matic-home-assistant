@@ -162,3 +162,29 @@ test("offline Home never promises a missing map @mobile", async ({ page }) => {
   await expect(gallery.getByText("Map unavailable", { exact: true })).toBeVisible();
   await expect(gallery.locator(".now-title")).toHaveText("Robot offline");
 });
+
+test("Home reconnects to Home Assistant before the robot is ready @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "ha-offline", narrow: true });
+  await settleWorkspace(gallery);
+  const title = gallery.locator(".now-title");
+  const clean = gallery.getByRole("group", { name: "Ways to clean" });
+  await expect(title).toHaveText("Reconnecting to Home Assistant");
+  await expect(gallery.locator(".scene-window")).toBeVisible();
+  await expect(gallery.getByText("Last known map · read only", { exact: true })).toBeVisible();
+  await expect(gallery.locator(".panel-description, .map-message")).toHaveCount(0);
+  await expect(clean).toHaveCount(0);
+  await expect(gallery.getByRole("button", { name: "Activity" })).toBeInViewport();
+  await page.screenshot({ path: test.info().outputPath("ha-reconnect.png"), scale: "css", animations: "disabled" });
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, host: { ...state.host, connected: true, robotConnected: false } });
+  });
+  await expect(title).toHaveText("Robot offline");
+  await expect(clean).toHaveCount(0);
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, host: { ...state.host, robotConnected: true }, coherence: "current" });
+  });
+  await expect(clean).toBeVisible();
+  await expect(gallery.getByText("Last known map · read only")).toHaveCount(0);
+});

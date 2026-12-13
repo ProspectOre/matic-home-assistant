@@ -689,7 +689,7 @@ export class MaticMapCanvasV4 extends LitElement {
   // retained scene unobstructed; a centered message is for an absent map.
   #message(showScene: boolean): string | null {
     const state = this.state;
-    if (!state.host.connected && !showScene) return this.#t("v4_reconnecting", "Reconnecting");
+    if (!state.host.connected && !showScene) return this.#t("v4_map_unavailable", "Map unavailable");
     if (!state.host.administrator) return this.#t("v4_admin_required", "Administrator access required");
     if (state.host.robotCount === 0) return this.#t("v4_no_robot", "No robot available");
     if (showScene) return null;

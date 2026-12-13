@@ -73,11 +73,12 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       && (area === roomKey(timing.room) || area === roomKey(timing.roomId))
       ? t("v4_room_estimated_time_progress", "Estimated room progress: {percent}% (based on time)", { percent: timing.percent }) : undefined;
   };
-  if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting"), detail: t("v4_ha_offline", "Home Assistant is offline") };
+  const retainedMap = () => canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "";
+  if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: retainedMap() };
   if (!state.host.administrator) return { title: t("v4_access_required", "Access required"), detail: t("v4_admin_only", "Administrator only") };
   if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "No robot"), detail: "" };
   if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
-  if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
+  if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: retainedMap() };
   // The alert is the title; Home's line under it says what to do.
   if (state.activity === "problem") return { title: problemTitle(state, t), detail: "" };
   // From the press until the robot or the backend's fence settles.
@@ -253,7 +254,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "map-unavailable": return t("v4_map_unavailable_status", "Cleaning needs a live map.");
     case "map-limited": return t("v4_map_limited_body", "Cleaning needs a verified map.");
     case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to Wi-Fi.");
-    case "reconnecting": return t("v4_reconnecting_body", "Cleaning controls will return when connected.");
+    case "reconnecting": return "";
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.

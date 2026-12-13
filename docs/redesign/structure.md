@@ -98,4 +98,6 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 Each space has one empty state with a single action: no robot → Open
 integration; no map yet → "Start a clean in the Matic app to map your home";
 no plans → Create a plan; no activity → "Cleans, photo tours, and saved maps will appear here."
+While reconnecting to Home Assistant, Home keeps the last known map read-only. If the robot is still offline after Home Assistant reconnects, Home switches to the robot’s connection status.
+
 When the robot is offline, Home shows the last known map if available. It hides cleaning controls until the robot reconnects. The panel fits the connection message so the map and tabs stay visible.

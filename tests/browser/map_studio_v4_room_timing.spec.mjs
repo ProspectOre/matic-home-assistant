@@ -373,7 +373,7 @@ test("Smart Stop shows paused and return phases without hiding connection proble
   await expect(shell.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("You can start a new clean when it's done.");
   await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toBeDisabled();
   await panel.evaluate((element) => { element.hass = { ...element.hass, connected: false }; });
-  await expect(shell.locator(".now-copy")).toContainText("Home Assistant is offline");
+  await expect(shell.locator(".now-copy")).toContainText("Reconnecting to Home Assistant");
 });
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
