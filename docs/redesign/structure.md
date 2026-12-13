@@ -60,6 +60,7 @@ the same place:
 | Returning | Returning to the dock | Low battery | Stop |
 | Full bag | Bag is full | Replace the bag and close the lid. | none |
 | Missing bag | Bag not detected | Insert the bag fully and close the lid. | none |
+| Unidentified robot error | Robot needs help | Check for alerts in the Matic app. | none |
 | Offline | Can't reach the robot | Last seen 10 min ago | none |
 
 Status comes from the existing `statusCopy` truth model; the bar only lays

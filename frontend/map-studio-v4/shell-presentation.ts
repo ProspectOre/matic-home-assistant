@@ -79,7 +79,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     if (state.robotAlert === "bag_missing") return {
       title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid."),
     };
-    return { title: t("v4_needs_attention", "Needs attention"), detail: t("v4_attention_body", "Check the Matic app for details.") };
+    return { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
   }
   // From the press until the robot or the backend's fence settles.
   if (state.command === "settling" || state.activity === "stopping" || state.resources.entry?.stopSettlePending) {
