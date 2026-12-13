@@ -45,7 +45,7 @@ export const runStarterLabel = (run: RunRecord, t: Translate): string => run.sta
 export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: string): string => {
   if (run.ending === "taken_over" && run.takenOverBy) return t(...TAKEN_OVER_BY[run.takenOverBy]);
   if (run.ending === "smart_stop" && run.smartStopTarget) {
-    return t("v4_run_smart_stop_target", "Smart Stop finished {target}, then docked.", {
+    return t("v4_run_smart_stop_target", "Smart Stop · Finished {target} and docked", {
       target: targetDisplay ?? smartStopTargetName(run.smartStopTarget, t),
     });
   }
@@ -56,7 +56,7 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
     running: ["v4_run_running", "In progress"],
     finished: ["v4_run_finished", "Finished"],
     stopped: ["v4_run_stopped", "Stopped before it finished"],
-    smart_stop: ["v4_run_smart_stop", "Smart Stop finished the room, then docked."],
+    smart_stop: ["v4_run_smart_stop", "Smart Stop · Docked"],
     replaced: ["v4_run_replaced", "Another clean took over"],
     low_battery: ["v4_run_low_battery", "Stopped because the battery was low"],
     robot_problem: ["v4_run_robot_problem", "The robot reported a problem"],

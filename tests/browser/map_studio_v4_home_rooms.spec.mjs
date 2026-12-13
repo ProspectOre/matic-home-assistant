@@ -1389,7 +1389,32 @@ test.describe("cleaning history", () => {
       } } });
     });
     await timeline.locator('[data-run="run-2"]').click();
-    await expect(timeline.locator('[data-run="run-2"]').locator("xpath=ancestor::article")).toContainText("Smart Stop finished Kitchen, then docked.");
+    await expect(timeline.locator('[data-run="run-2"]').locator("xpath=ancestor::article")).toContainText("Smart Stop · Finished Kitchen and docked");
+  });
+
+  test("Smart Stop history distinguishes confirmed targets from older dock records @mobile", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
+    const row = gallery.locator('[data-run="run-2"]');
+    for (const [target, label] of [
+      [null, "Smart Stop · Docked"],
+      [{ kind: "area", id: "area-1", name: "Breakfast nook" }, "Smart Stop · Finished Breakfast nook and docked"],
+      [{ kind: "room", id: "room-living", name: "Living room" }, "Smart Stop · Finished Living room and docked"],
+    ]) {
+      await gallery.evaluate((element, smartStopTarget) => {
+        const state = element.getWorkspaceSnapshot();
+        const runs = state.resources.runs;
+        element.replaceWorkspaceState({ ...state, resources: { ...state.resources, runs: {
+          ...runs, value: { ...runs.value, runs: runs.value.runs.map((run) => run.id === "run-2"
+            ? { ...run, ending: "smart_stop", smartStopTarget } : run) },
+        } } });
+      }, target);
+      await expect(row.locator("small")).toHaveText(new RegExp(label + "$"));
+    }
+    await row.click();
+    const entry = row.locator("xpath=ancestor::article");
+    await expect(entry.locator(".result")).toHaveText("Smart Stop · Finished Living room and docked");
+    await expect(entry.locator("dd")).toHaveCount(3);
+    await entry.screenshot({ path: test.info().outputPath("history-stop.png"), scale: "css", animations: "disabled" });
   });
 
   test("a robot-started run shows the robot's map of the clean once it arrives", async ({ page }) => {
