@@ -41,7 +41,7 @@ test("Home spaces the last clean text and gives a single shortcut the whole row"
   expect(widths[0].width - widths[1].width).toBeLessThanOrEqual(2);
 });
 
-test("Home exposes four clean actions and keeps two shortcuts side by side on a phone @mobile", async ({ page }) => {
+test("Home exposes four clean actions and keeps Run beside each shortcut on a phone @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "home-shortcuts", narrow: true });
   const actions = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
   await expect(actions).toHaveCount(4);
@@ -62,13 +62,27 @@ test("Home exposes four clean actions and keeps two shortcuts side by side on a 
       expect(box.width, `${width}px touch target width`).toBeGreaterThanOrEqual(44);
       expect(box.height, `${width}px touch target height`).toBeGreaterThanOrEqual(44);
     }
+    const group = gallery.getByRole("group", { name: "Shortcuts" });
+    const rows = group.locator("article");
+    await expect(rows).toHaveCount(3);
+    const bounds = await group.boundingBox();
+    let bottom = bounds.y;
+    for (const row of await rows.all()) {
+      const box = await row.boundingBox();
+      expect(box.width).toBeCloseTo(bounds.width, 0);
+      expect(box.y).toBeGreaterThanOrEqual(bottom);
+      bottom = box.y + box.height;
+      const [open, run] = await Promise.all([
+        row.locator(".shortcut-open").boundingBox(),
+        row.getByRole("button", { name: /^Run / }).boundingBox(),
+      ]);
+      expect(run.x).toBeGreaterThanOrEqual(open.x + open.width);
+      expect(run.x + run.width).toBeLessThanOrEqual(width);
+      expect(run.y + run.height / 2).toBeGreaterThanOrEqual(open.y);
+      expect(run.y + run.height / 2).toBeLessThanOrEqual(open.y + open.height);
+      expect(Math.min(open.width, open.height, run.width, run.height)).toBeGreaterThanOrEqual(44);
+    }
   }
-  const tiles = gallery.getByRole("group", { name: "Shortcuts" }).locator("article");
-  await expect(tiles.nth(1)).toBeVisible();
-  const first = await tiles.first().boundingBox();
-  const second = await tiles.nth(1).boundingBox();
-  expect(second.y).toBe(first.y);
-  expect(second.x).toBeGreaterThan(first.x + first.width);
 });
 
 for (const [scenario, width, height] of [["area-review-new", 1024, 768], ["area-review-saved", 1440, 900]]) {
