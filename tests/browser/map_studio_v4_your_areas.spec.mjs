@@ -368,6 +368,27 @@ test.describe("home shortcuts: review fixes", () => {
     });
   }
 
+  for (const width of [320, 390]) {
+    test(`a blocked shortcut keeps its Run action beside the explanation at ${width}px @mobile`, async ({ page }) => {
+      const gallery = await loadGallery(page, { scenario: "home-shortcut-blocked", viewport: { width, height: 844 } });
+      const cards = choices(gallery).locator("article.shortcut");
+      await expect(cards).toHaveCount(3);
+      let bottom = 0;
+      for (const card of await cards.all()) {
+        const bounds = await card.boundingBox();
+        expect(bounds.y).toBeGreaterThanOrEqual(bottom);
+        bottom = bounds.y + bounds.height;
+        const title = await card.locator(".shortcut-open").boundingBox();
+        const run = card.locator('button[data-launcher^="run:"]');
+        await expect(run).toHaveAttribute("aria-disabled", "true");
+        const box = await run.boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(title.x + title.width);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+    });
+  }
+
   test("home tiles separate name navigation from their Run actions", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     const planTile = shortcutTile(gallery, "Daily clean");

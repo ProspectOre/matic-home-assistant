@@ -343,6 +343,22 @@ test("@safety revoked access clears both loaded comparison panes", async ({ page
   expect(await page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
 });
 
+test("only a server denial offers a retry while map access is available", async ({ page }) => {
+  for (const flag of ["connected", "administrator"]) {
+    await page.evaluate((key) => {
+      const { store } = window.archiveRun;
+      store.replace({ ...store.value, host: { ...store.value.host, [key]: false } });
+    }, flag);
+    await expect(page.locator("article.record")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Retry access" })).toHaveCount(0);
+    await page.evaluate((key) => {
+      const { store } = window.archiveRun;
+      store.replace({ ...store.value, host: { ...store.value.host, [key]: true } });
+    }, flag);
+    await expect(page.locator("article.record")).toHaveCount(2);
+  }
+});
+
 test("retry access performs a new catalog read after a server denial", async ({ page }) => {
   // Keep the wrapper mounted on History to exercise its own denied-key retry;
   // the full host clears its main scene through archive-access-denied above.

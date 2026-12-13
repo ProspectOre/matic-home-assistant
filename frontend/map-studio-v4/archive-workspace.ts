@@ -54,11 +54,15 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   #download: string | null = null;
   #downloadTimer: ReturnType<typeof setTimeout> | undefined;
 
-  #contextKey(): string {
+  #eligibleKey(): string {
     const { host, owner, pageActive, selection, workflow } = this.state;
-    const key = this.isConnected && this.backend && host.administrator && host.connected && pageActive
+    return this.isConnected && this.backend && host.administrator && host.connected && pageActive
       && (workflow === "history" || workflow === "robot") && owner && selection.entryId
       ? JSON.stringify([owner.userKey, selection.entryId]) : "";
+  }
+
+  #contextKey(): string {
+    const key = this.#eligibleKey();
     return key === this.#deniedKey ? "" : key;
   }
 
@@ -275,6 +279,9 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   };
 
   protected override render() {
+    // Host access and connection notices belong to the parent. A server denial
+    // is retryable only when the same user can still request this catalog.
+    if (!this.#eligibleKey()) return nothing;
     const authorized = Boolean(this.#contextKey());
     if (this._pair) this.#comparison.request();
     return html`

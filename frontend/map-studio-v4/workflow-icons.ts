@@ -6,11 +6,11 @@ import {
   mdiCalendarCheck,
   mdiDotsVertical,
   mdiMinus,
-  mdiPlay,
+  mdiVectorPolygon,
   mdiPlus,
 } from "@mdi/js";
 
-export const iconCleaning = mdiPlay;
+export const iconArea = mdiVectorPolygon;
 export const iconDue = mdiCalendarCheck;
 export const iconMinus = mdiMinus;
 export const iconMoveDown = mdiArrowDown;

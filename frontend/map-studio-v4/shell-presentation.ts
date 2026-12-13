@@ -251,13 +251,13 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "map-unavailable": return t("v4_map_unavailable_status", "Home Assistant can't show the map right now, so cleaning can't start.");
     case "map-limited": return t("v4_map_limited_body", "Home Assistant can show this map but can't confirm it well enough to start cleaning.");
     case "offline": return t("v4_robot_offline_body", "Check that the robot is on and connected to your network. You can start a clean once it reconnects.");
-    case "reconnecting": return t("v4_reconnecting_body", "Waiting for Home Assistant to reconnect.");
+    case "reconnecting": return t("v4_reconnecting_body", "You can start a clean once Home Assistant reconnects and the robot is ready.");
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.
     case "read-only": return state.dataMode === "history" ? t("v4_reason_clean_everything_floor", "Show the robot's current floor to clean everything.")
       : state.smartStop ? "" : t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.");
-    case "setup": return t("v4_no_robot_body", "Check the Matic (Unofficial) integration, or add it if you haven't set up a robot.");
+    case "setup": return t("v4_no_robot_body", "Open Matic (Unofficial) to add a robot or check its connection.");
   }
 };
 

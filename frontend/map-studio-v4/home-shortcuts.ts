@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { icon, iconNoticeWarning } from "./icons";
-import { iconCleaning, iconDue, iconMoveDown, iconMoveUp } from "./workflow-icons";
+import { icon, iconNoticeWarning, iconPlan } from "./icons";
+import { iconArea, iconDue, iconMoveDown, iconMoveUp } from "./workflow-icons";
 import type { SavedArea, SavedPlan } from "./backend-contracts";
 import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { areaSelection, draftForPlan } from "./state";
@@ -56,7 +56,7 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
   const enabled = !held && action?.id === run && action.enabled;
   const reasonAction = held || enabled ? null : action;
   const reasonId = `shortcut-reason-${position}`;
-  const body = html`${host.editing ? nothing : html`<span class="ms-row__lead">${icon(iconCleaning)}</span>`}<span class="ms-row__body">
+  const body = html`${host.editing ? nothing : html`<span class="ms-row__lead">${icon(pin.kind === "plan" ? iconPlan : iconArea)}</span>`}<span class="ms-row__body">
     <strong class="card-title"><span class="card-name"><bdi>${name}</bdi></span>${chip}</strong>
     ${lines}
     ${reasonAction?.reason ? html`<span class="card-lines"><span class="line" id=${reasonId} data-tone="warning">${icon(iconNoticeWarning)}${actionReason(t, reasonAction, false, host.emit)}</span></span>` : nothing}

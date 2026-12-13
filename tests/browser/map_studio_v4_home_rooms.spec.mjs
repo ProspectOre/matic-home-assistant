@@ -369,14 +369,14 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "ha-offline" });
     const state = await snapshot(page);
     await patchState(gallery, { map: { ...state.map, available: false } });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("Waiting for Home Assistant to reconnect.");
+    await expect(panelOf(gallery).locator(".panel-description")).toHaveText("You can start a clean once Home Assistant reconnects and the robot is ready.");
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
     await expect(gallery.locator(".map-message")).toHaveText("Reconnecting");
   });
 
   for (const [scenario, body] of [
     ["access", "Ask a Home Assistant administrator to open this map."],
-    ["empty", "Check the Matic (Unofficial) integration, or add it if you haven't set up a robot."],
+    ["empty", "Open Matic (Unofficial) to add a robot or check its connection."],
   ]) {
     test(`${scenario} states the problem once, with no cards and no spaces (H10, H11)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
