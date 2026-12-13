@@ -91,13 +91,13 @@ export class MapZoom implements ReactiveController {
     if (!this.#editing) this.#value = percent >= MAP_ZOOM_MIN && percent <= MAP_ZOOM_MAX ? String(percent) : "";
     return html`
       <style>
-        .map-zoom { display: grid; gap: var(--ms-space-3); padding: var(--ms-space-3); inline-size: min(20rem, calc(100vw - 2rem)); min-inline-size: 0; box-sizing: border-box; }
+        .map-zoom { display: grid; gap: var(--ms-space-3); padding: var(--ms-space-3); inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
         .map-zoom p { margin: 0; white-space: normal; }
         .map-zoom .zoom-values, .map-zoom .zoom-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
         .map-zoom input { box-sizing: border-box; min-block-size: 44px; }
         .map-zoom button { min-block-size: 44px; }
       </style>
-      <form id="map-details" class="map-zoom ms-field overflow-menu ms-surface ms-surface--overlay" role="dialog" aria-label=${t("v4_map_zoom", "Map zoom")}
+      <form id="map-details" class="map-zoom ms-field overflow-menu" role="dialog" aria-label=${t("v4_map_zoom", "Map zoom")}
         @submit=${(event: SubmitEvent) => { event.preventDefault(); this.#apply(Number(this.#value)); }}>
         <p>${t("v4_map_zoom_current", "Current zoom")}: <output aria-label=${t("v4_map_zoom_current", "Current zoom")}>${percent}%</output></p>
         <label for="map-zoom-value">${t("v4_map_zoom_percent", "Map zoom percent")}</label>

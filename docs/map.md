@@ -44,7 +44,9 @@ Select **Exit full map** to bring back the panel.
 
 - Use **−** and **+** to zoom or **Fit map** to see the whole floor. The question mark opens gesture and keyboard help.
 - For a preset or a precise zoom from 100% to 1000%, open the gear, then **Map display** and **Map zoom**.
-  In **Map display**, **Maximum** draws every point. Without WebGL, a preview appears while the detail fills in.
+  **Auto detail** adapts to your device. Choose **Efficient** for smoother movement,
+  **Balanced** for more detail, or **Maximum** to draw every point. Without WebGL,
+  a preview appears while the detail fills in.
 - **Layers** counts the visible layers. Each browser remembers your choices per robot.
   **Room names** and **Zones** start on. Hiding zones leaves the robot’s restrictions in place.
   **Robot trail**, **Carpet and vents** and **Wi-Fi signal** start off. **Reset** restores defaults for the layers listed.

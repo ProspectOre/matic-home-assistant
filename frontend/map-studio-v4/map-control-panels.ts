@@ -70,7 +70,7 @@ function viewGroup({ canvas, state, taskView, t, intent, fit, helpOpen, openHelp
 }
 
 function rideAlong({ state, rideDisabled, taskView, intent, t }: Context) {
-  if (state.dataMode !== "live") return nothing;
+  if (state.dataMode !== "live" || (state.activity === "docked" && rideDisabled)) return nothing;
   const ride = state.followMode === "ride";
   const hint = taskView ? t("v4_ride_task", "Finish this 2D task first.")
     : t("v4_ride_position", "Needs a live position and heading.");

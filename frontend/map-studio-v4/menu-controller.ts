@@ -15,16 +15,19 @@ export class MenuController implements ReactiveController {
     private readonly root: string,
     /** The menu button, inside the wrapper. */
     private readonly launcher: string,
+    private readonly inline = false,
   ) {
     host.addController(this);
   }
 
   hostConnected(): void {
+    if (this.inline) this.host.addEventListener("click", this.#siblingClick, true);
     window.addEventListener("pointerdown", this.#outsidePointer, true);
     window.addEventListener("keydown", this.#outsideEscape, true);
   }
 
   hostDisconnected(): void {
+    this.host.removeEventListener("click", this.#siblingClick, true);
     window.removeEventListener("pointerdown", this.#outsidePointer, true);
     window.removeEventListener("keydown", this.#outsideEscape, true);
   }
@@ -86,15 +89,29 @@ export class MenuController implements ReactiveController {
     // A null destination is ambiguous during viewport resizing and when the
     // browser window loses focus. Pointer dismissal and a later focus move
     // outside still close the menu, so preserve it until either is observed.
+    if (this.#pressingSibling && next && this.host.renderRoot.contains(next)) return;
     if (next && !root.contains(next)) this.#set(false);
   };
 
-  readonly #outsidePointer = (event: PointerEvent): void => {
+  // Collapsing an inline section on pointerdown moves the next row out from
+  // under the pointer. Wait until the browser has targeted its click.
+  #pressingSibling = false;
+  readonly #siblingClick = (event: MouseEvent): void => {
+    this.#pressingSibling = false;
     const wrapper = this.host.renderRoot.querySelector(this.root);
     if (this.open && wrapper && !event.composedPath().includes(wrapper)) this.#set(false);
   };
 
+  readonly #outsidePointer = (event: PointerEvent): void => {
+    const wrapper = this.host.renderRoot.querySelector(this.root);
+    this.#pressingSibling = this.inline && this.open && event.composedPath().includes(this.host)
+      && !!wrapper && !event.composedPath().includes(wrapper);
+    if (this.#pressingSibling) return;
+    if (this.open && wrapper && !event.composedPath().includes(wrapper)) this.#set(false);
+  };
+
   readonly #outsideEscape = (event: KeyboardEvent): void => {
+    this.#pressingSibling = false;
     if (!this.open || event.key !== "Escape") return;
     const root = this.host.renderRoot.querySelector(this.root);
     const target = event.composedPath()[0];
