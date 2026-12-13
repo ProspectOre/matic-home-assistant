@@ -70,6 +70,7 @@ test("Activity previews archived trails by frame and shows a verified matching s
   await gallery.locator("matic-map-canvas-v4").evaluate((canvas) => canvas.inspectTrailPoint(0));
   await expect(gallery.getByRole("heading", { name: "Trail point", exact: true })).toHaveCount(0);
 
+  await expect(gallery.locator(".map-key")).toHaveCount(0);
   const scrubber = detail.getByRole("slider", { name: "Clean trail" });
   await expect(scrubber).toHaveAttribute("max", "4");
   await scrubber.fill("2");
@@ -93,6 +94,8 @@ test("Activity previews archived trails by frame and shows a verified matching s
   });
   await expect(trailGroup.getByRole("button", { name: "Hide trail", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(detail.getByRole("img", { name: /Path preview from/ })).toHaveCount(0);
+  await expect(gallery.locator(".map-key [data-key=trail]")).toContainText("Earlier");
+  await expect(gallery.locator(".map-key [data-key=robot]")).toHaveCount(0);
   const matchingScrubber = detail.getByRole("slider", { name: "Clean trail" });
   await matchingScrubber.fill("1");
   const canvas = gallery.locator("matic-map-canvas-v4");
@@ -200,6 +203,12 @@ test("trail replay shows elapsed recording time only with ordered timestamps @mo
   await expect(review.getByText("12:00 / 36:00")).toBeVisible();
   await expect(slider).toHaveAttribute("aria-valuetext", /2026/);
   await page.screenshot({ path: test.info().outputPath("trail-review.png"), scale: "css" });
+  const key = gallery.locator(".map-key");
+  await key.locator("summary").click();
+  await expect(key.getByText("Replay position")).toBeVisible();
+  await expect(key.getByText("Robot now")).toBeVisible();
+  await expect(key.getByText("Later")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("trail-key.png"), scale: "css" });
   await setTimes([0, 1, 2, 3, 4, 5, 6, 7, 3661]);
   await expect(review.getByText("1:01:01 / 1:01:01")).toBeVisible();
   await setTimes([0, 2, 1, 3, 4, 5, 6, 7, 8]);

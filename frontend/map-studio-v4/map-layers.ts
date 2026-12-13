@@ -4,6 +4,7 @@ import type { NoticePlaceholders, WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
 import { CARPET, VENT } from "./overlay-shapes";
 import { trailVisible, visibleZones } from "./renderer-overlays";
+import { canShowExactPose } from "./state";
 import { TRAIL_COLOURS } from "./trail-colours";
 import { backingLinks } from "./trail-path";
 import { wifiLegend } from "./wifi-legend";
@@ -32,24 +33,34 @@ const zoneSwatch = (kind: MapZoneOverlay["kind"]): string => {
 };
 const trailSwatch = `--trail-colours:${TRAIL_COLOURS.map((colour) => rgb(colour)).join(",")}`;
 
-/** Keys for what the live map draws besides rooms, in the overlay's colours (overlay-shapes.ts). */
+/** Keys for what the map draws besides rooms, in the overlay's colours (overlay-shapes.ts). */
 const mapKey = ({ state, t, marked }: MapKeyContext) => {
-  if (state.dataMode !== "live" || state.selection.floorId !== "current") return nothing;
-  const floorTypes = !state.floor.readOnly && state.floorTypes?.status === "ready" ? state.floorTypes : null;
-  const zones = visibleZones(state);
+  const live = state.dataMode === "live" && state.selection.floorId === "current";
   const trail = trailVisible(state) ? state.trail : null;
+  const replay = trail && trail.id !== "live";
+  if (!live && !(state.dataMode === "history" && replay)) return nothing;
+  const floorTypes = live && !state.floor.readOnly && state.floorTypes?.status === "ready" ? state.floorTypes : null;
+  const zones = live ? visibleZones(state) : null;
+  const pose = state.resources.pose.value;
+  const robotDot = replay && live && canShowExactPose(state) && pose?.position && typeof pose.heading !== "number";
   const rows = [
     floorTypes?.carpet.length ? ["carpet", `background:${rgb(CARPET, .35)};border:1.25px solid ${rgb(CARPET)}`, t("v4_key_carpet", "Carpet")] : null,
     floorTypes?.vent.length ? ["vent", `background:${rgb(VENT, .35)};border:1.25px solid ${rgb(VENT)}`, t("v4_key_vent", "Floor vent")] : null,
     ...ZONE_KEYS.map(([kind, key]) => zones?.some((zone) => zone.kind === kind) ? [key, zoneSwatch(kind), zoneLabel(kind, t)] : null),
     trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Robot trail, earlier to later")] : null,
     trail && backingLinks(trail) ? ["backing", `--trail-colour:${rgb(TRAIL_COLOURS[5]!)}`, t("v4_key_backing", "Backing up")] : null,
-    marked ? ["marked", "", t("v4_key_marked", "Point you're inspecting")] : null,
+    marked ? ["marked", "", replay && state.narrowHint ? t("v4_key_replay", "Replay position")
+      : t("v4_key_marked", "Point you're inspecting")] : null,
+    robotDot ? ["robot", "", t("v4_key_robot_now", "Robot now")] : null,
   ].filter((row): row is string[] => row !== null);
   if (!rows.length) return nothing;
   return html`<details class="map-key ms-surface ms-surface--floating" ?open=${!(state.workflow === "runs" && state.narrowHint && trail)}>
     <summary>${t("v4_map_key", "Map key")}</summary>
-    <ul>${rows.map(([key, style, label]) => html`<li data-key=${key}><span class="key-swatch" style=${style}></span><span>${label}</span></li>`)}</ul>
+    <ul>${rows.map(([key, style, label]) => html`<li data-key=${key}>
+      ${replay && key === "trail" ? html`<span>${t("v4_camera_earlier", "Earlier")}</span>
+        <span class="key-swatch" style=${style}></span><span>${t("v4_camera_later", "Later")}</span>`
+        : html`<span class="key-swatch" style=${style}></span><span>${label}</span>`}
+    </li>`)}</ul>
   </details>`;
 };
 
@@ -82,6 +93,7 @@ export const mapLegends = (context: MapLegendsContext) => {
       [data-key=trail] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(to right, var(--trail-colours)); box-shadow: 0 0 0 1px #111827; }
       [data-key=trail] .key-swatch:dir(rtl) { background: linear-gradient(to left, var(--trail-colours)); }
       [data-key=backing] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(var(--trail-colour) 0 33%, #111827 33% 67%, var(--trail-colour) 67%); box-shadow: 0 0 0 1px #111827; }
+      [data-key=robot] .key-swatch { inline-size: 0.875rem; block-size: 0.875rem; margin-inline: 0.1875rem; border-radius: 50%; background: var(--ms-resolved-indicator, var(--ms-accent)); }
       [data-key=marked] .key-swatch { inline-size: 0.875rem; block-size: 0.875rem; margin-inline: 0.1875rem; border: 2.5px solid var(--ms-text); border-radius: 50%; box-shadow: 0 0 0 1px var(--ms-surface-card, Canvas); }
       @media (forced-colors: active) {
         .key-swatch { forced-color-adjust: none; }

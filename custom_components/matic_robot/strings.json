@@ -318,6 +318,8 @@
     "v4_inspect_close": "Close details",
     "v4_key_backing": "Backing up",
     "v4_key_trail_progress": "Robot trail, earlier to later",
+    "v4_key_replay": "Replay position",
+    "v4_key_robot_now": "Robot now",
     "v4_key_marked": "Point you're inspecting",
     "v4_wifi_samples_note": "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.",
     "v4_wifi_loading": "Loading Wi-Fi readings…",
