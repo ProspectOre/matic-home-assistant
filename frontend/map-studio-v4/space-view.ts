@@ -96,7 +96,7 @@ font: var(--ms-t-meta);
         return {
           loading: this.t("v4_loading_rooms_plans", "Loading rooms and plans…"),
           unavailable: this.t("v4_rooms_plans_unavailable", "Home Assistant couldn't load rooms and plans."),
-          empty: this.t("v4_no_rooms_plans", "This floor has no rooms yet. Name rooms in the Matic app to see them here."),
+          empty: this.t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here."),
         };
       case "areas":
       case "draw":

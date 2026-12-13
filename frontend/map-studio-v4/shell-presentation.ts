@@ -243,10 +243,9 @@ export const homeState = (state: WorkspaceState): HomeKind => {
 // the Now bar's.
 const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
   switch (kind) {
-    // Ready, a held Clean bar button still says why: no named rooms, or what
-    // holds a start (home-root.ts).
+    // Explain how to enable room cleaning or why a start is on hold.
     case "ready": {
-      if (readyPlans(state)?.rooms.length === 0) return t("v4_no_rooms_reason", "Can't clean rooms until you name them in the Matic app.");
+      if (readyPlans(state)?.rooms.length === 0) return t("v4_no_rooms_reason", "Name rooms in the Matic app to clean by room.");
       if (canStartMotion(state)) return "";
       const held = state.command === "failed"
         ? { reason: "Refresh the robot state before trying the action again.", reasonKey: "v4_recheck_robot_reason" }

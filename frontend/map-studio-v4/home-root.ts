@@ -38,14 +38,8 @@ const shown = (state: WorkspaceState): boolean => {
   }
 };
 
-// Choose rooms is held while Home is, and when the robot has no named rooms.
-const chooseHeld = (state: WorkspaceState): boolean => {
-  const plans = readyPlans(state);
-  return homeState(state) !== "ready" || (plans !== null && plans.rooms.length === 0);
-};
-
 /** Whether Home offers Choose rooms, enabled; a reload resumes Rooms only then. */
-export const homeOffersRooms = (state: WorkspaceState): boolean => shown(state) && !chooseHeld(state);
+export const homeOffersRooms = (state: WorkspaceState): boolean => homeState(state) === "ready" && readyPlans(state)?.rooms.length !== 0;
 
 /**
  * Home's body under the Now bar and its one line: the Clean bar, then the
@@ -65,9 +59,9 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   }
   if (!shown(state)) return nothing;
   const held = kind !== "ready";
-  const rooms = chooseHeld(state);
+  const showRooms = held || readyPlans(state)?.rooms.length !== 0;
   // Clean everything starts motion here, so it also waits for what Rooms' Clean does.
-  const everything = rooms || !canStartMotion(state);
+  const everything = held || !canStartMotion(state);
   const button = (label: string, disabled: boolean, onClick: () => void, launcher?: string) => html`<button
     class=${launcher ? "ms-btn ms-btn--secondary" : "ms-btn ms-btn--primary"} type="button" data-launcher=${launcher ?? nothing}
     aria-disabled=${disabled ? "true" : nothing} aria-describedby=${disabled ? "home-reason" : nothing}
@@ -76,9 +70,9 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   return html`
     ${kind === "busy" ? host.queue() : nothing}
     <div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
-      ${button(t("v4_clean_everything", "Clean everything"), everything,
-        () => { if (!everything) host.dispatchAction("clean-everything"); })}
-      ${button(t("v4_choose_rooms", "Choose rooms"), rooms, host.launch("rooms", rooms), "rooms")}
+      ${showRooms ? button(t("v4_clean_everything", "Clean everything"), everything,
+        () => { if (!everything) host.dispatchAction("clean-everything"); }) : nothing}
+      ${showRooms ? button(t("v4_choose_rooms", "Choose rooms"), held, host.launch("rooms", held), "rooms") : nothing}
       ${button(t("v4_home_clean_area", "Clean an area"), areaHeld, host.launch("draw", areaHeld), "draw")}
       ${state.optionalUiReady ? host.extras(host, true, held) : nothing}
     </div>

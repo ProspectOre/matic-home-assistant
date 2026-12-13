@@ -152,6 +152,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       ${rowContentStyles.cssText}
       .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
       .clean-bar:has([data-repeat-clean]) .ms-btn { gap: var(--ms-space-1); }
+      .clean-bar .ms-btn:only-child,
       .narrow .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
       #recent-cleans { position: fixed; inset: auto; margin: 0; padding: var(--ms-space-2); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; border-radius: var(--ms-radius-md); border: 1px solid var(--ms-line); color: var(--ms-text); background: var(--ms-surface-card); box-shadow: 0 8px 32px rgb(0 0 0 / 20%); }
       [data-repeat-clean]:has(+ :popover-open) { background: var(--ms-surface-card); border-color: var(--ms-line); }

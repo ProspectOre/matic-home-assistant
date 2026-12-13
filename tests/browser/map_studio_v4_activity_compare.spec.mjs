@@ -302,3 +302,36 @@ test("first setup leads to the live map without a clean @mobile", async ({ page 
   await expect(gallery.locator(".robot-name")).toBeVisible();
   await expect(clean).toBeVisible();
 });
+
+test("unnamed rooms leave area cleaning available until names arrive @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
+  await settleWorkspace(gallery);
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const { plans, scene, runs } = state.resources;
+    element.__namedResources = state.resources;
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      scene: { ...scene, value: { ...scene.value, metadata: { ...scene.value.metadata, rooms: [] } } },
+      runs: { ...runs, value: { ...runs.value, runs: [], repeatTargets: [], repeatTarget: null } },
+      plans: { ...plans, value: { ...plans.value, rooms: [], plans: [], selectedPlan: null } },
+    } });
+  });
+  const area = gallery.getByRole("button", { name: "Clean an area", exact: true });
+  const rooms = gallery.getByRole("button", { name: "Choose rooms", exact: true });
+  await expect(rooms).toHaveCount(0);
+  await expect(area).toBeInViewport();
+  await expect(gallery.locator("#home-reason")).toHaveText("Name rooms in the Matic app to clean by room.");
+  await expect(gallery.getByRole("button", { name: "Repeat", exact: true })).toHaveCount(0);
+  await settleWorkspace(gallery);
+  await expect(area).toHaveCSS("flex-direction", "row");
+  await page.screenshot({ path: test.info().outputPath("unnamed.png"), scale: "css", animations: "disabled" });
+  await area.click();
+  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("draw");
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, workflow: "none", resources: element.__namedResources });
+  });
+  await expect(rooms).toBeEnabled();
+  await expect(gallery.getByRole("button", { name: "Clean everything", exact: true })).toBeEnabled();
+  await expect(gallery.locator("#home-reason")).toHaveCount(0);
+});

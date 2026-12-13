@@ -205,7 +205,7 @@ test.describe("home by state", () => {
     expect(await colors()).toEqual(loaded);
   });
 
-  test("ready without named rooms holds the Clean bar and says why once (H2)", async ({ page }) => {
+  test("ready without named rooms offers area cleaning and Repeat (H2)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -215,15 +215,13 @@ test.describe("home by state", () => {
         resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...plans, rooms: [], plans: [], selectedPlan: null } } },
       });
     });
-    const reason = "Can't clean rooms until you name them in the Matic app.";
+    const reason = "Name rooms in the Matic app to clean by room.";
     await expect(homeReason(gallery)).toHaveText(reason);
-    for (const button of [cleanEverything(gallery), chooseRooms(gallery)]) {
-      await expect(button).toHaveAttribute("aria-disabled", "true");
-      await expect(button).toHaveAccessibleDescription(reason);
-    }
+    await expect(cleanEverything(gallery)).toHaveCount(0);
+    await expect(chooseRooms(gallery)).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "Clean an area", exact: true })).toBeEnabled();
     await expect(gallery.getByRole("button", { name: "Repeat", exact: true })).toBeEnabled();
-    // No plans, so no shortcut, and the Plans tab stays live.
-    await expect(homeCards(gallery)).toHaveCount(4);
+    await expect(homeCards(gallery)).toHaveCount(2);
     await spaceTab(gallery, "Plans").click();
     expect((await snapshot(page)).workflow).toBe("plans");
     await spaceTab(gallery, "Home").click();
@@ -1170,7 +1168,7 @@ for (const narrow of [true, false]) {
 
     test("empty, loading and failed catalogs take the description slot (R9)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-empty", narrow });
-      await expect(description(gallery)).toHaveText("This floor has no rooms yet. Name rooms in the Matic app to see them here.");
+      await expect(description(gallery)).toHaveText("Name rooms in the Matic app to see them here.");
       await expect(gallery.getByRole("heading", { level: 3, name: "Rooms to clean" })).toHaveCount(0);
       await expect(settingsRow(gallery)).toHaveCount(0);
       await expect(listHeader(gallery)).toHaveCount(0);

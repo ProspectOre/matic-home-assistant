@@ -101,6 +101,8 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 
 Each space has one empty state with a single action: no robot → **Open Matic settings** to add a robot or check its connection; a failed map request → **Try again**;
 no plans → Create a plan; no activity → "Cleans, photo tours, and saved maps will appear here."
+When a ready floor has no named rooms, Home offers **Clean an area** and any available **Repeat** action. **Choose rooms** and **Clean everything** return when named rooms arrive.
+
 Once the floor is verified, **Loading the current map** appears until the first live map arrives. An active clean keeps its Pause and Stop controls.
 
 While locating, Home shows whether Matic is confirming the floor or checking the live map. If verification lasts eight seconds after the Home tools load, **Check map again** becomes available. Switching robots resets that wait.

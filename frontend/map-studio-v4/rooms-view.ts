@@ -577,7 +577,7 @@ export class MaticRoomsViewV4 extends LitElement {
     const description = busy
       ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
       : empty
-        ? t("v4_no_rooms_plans", "This floor has no rooms yet. Name rooms in the Matic app to see them here.")
+        ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")
         : t("v4_choose_rooms_detail", "Select rooms on the map or in the list below.");
     return html`
       <div class="stack">
