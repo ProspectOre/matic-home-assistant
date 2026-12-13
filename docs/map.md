@@ -47,9 +47,12 @@ Select **Exit full map** to bring back the panel.
   **Auto detail** adapts to your device. Choose **Efficient** for smoother movement,
   **Balanced** for more detail, or **Maximum** to draw every point. Without WebGL,
   a preview appears while the detail fills in.
-- **Layers** counts the visible layers. Each browser remembers your choices per robot.
+- **Layers** counts the switches that are on, even when a layer has no data yet.
+  Each browser remembers your choices per robot.
   **Room names** and **Zones** start on. Hiding zones leaves the robot’s restrictions in place.
-  **Robot trail**, **Carpet and vents** and **Wi-Fi signal** start off. **Reset** restores defaults for the layers listed.
+  **Robot trail**, **Carpet and vents** and **Wi-Fi signal** start off. A trail
+  appears as the robot moves. If a layer fails to load, choose **Try again**
+  beneath it. **Reset** restores defaults for the layers listed.
 - **Map key** identifies carpet, vent, zone and trail outlines.
 
 To close **Map options**, select **×**, tap outside or press **Escape**. On a phone, the panel returns to its previous height.

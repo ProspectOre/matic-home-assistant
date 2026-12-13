@@ -39,11 +39,11 @@ const snapshot = (panel) => panel.evaluate((element) => element.getWorkspaceSnap
 test("Layers turns on carpet and vents and reads the outlines", async ({ page }) => {
   const panel = await mountPanel(page, LAYERS);
   await panel.getByRole("button", { name: "Map options", exact: true }).click();
-  await expectFloorTypes(panel, false, "Carpet and vents Brown is carpet, blue is a vent");
+  await expectFloorTypes(panel, false, "Carpet and vents");
 
   await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [RUG, HOLE], vent: [VENT] });
-  await expectFloorTypes(panel, true, "Carpet and vents Brown is carpet, blue is a vent");
+  await expectFloorTypes(panel, true, "Carpet and vents Brown for carpet, blue for vents");
 
   await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toBeNull();
@@ -54,7 +54,7 @@ test("Layers explains empty and failed carpet and vent reads", async ({ page }) 
   await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [], vent: [] });
-  await expectFloorTypes(panel, true, "Carpet and vents No carpet or vent areas are recorded for this floor.");
+  await expectFloorTypes(panel, true, "Carpet and vents No carpet or vents detected on this floor.");
 
   await floorTypesRow(panel).click();
   await page.evaluate(() => { window.__floorTypesReply = { layers: { carpet: null, vent: [] } }; });
@@ -72,7 +72,7 @@ test("the layer picks up new outlines while it stays on", async ({ page }) => {
   const panel = await mountPanel(page, { ...LAYERS, layers: { carpet: [], vent: [] } });
   await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await floorTypesRow(panel).click();
-  await expectFloorTypes(panel, true, "Carpet and vents No carpet or vent areas are recorded for this floor.");
+  await expectFloorTypes(panel, true, "Carpet and vents No carpet or vents detected on this floor.");
 
   await page.evaluate((layers) => { window.__floorTypesReply = layers; }, LAYERS);
   await page.clock.fastForward(60_000);

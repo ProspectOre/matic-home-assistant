@@ -82,7 +82,7 @@ test("Layers turns on the Wi-Fi signal layer and reads the survey", async ({ pag
   const panel = await mountPanel(page, SURVEY);
   await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
   await panel.locator("[data-map-menu]").click();
-  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "false", text: "Wi-Fi signal Signal measured while cleaning" });
+  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "false", text: "Wi-Fi signal" });
 
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toEqual({
@@ -91,10 +91,10 @@ test("Layers turns on the Wi-Fi signal layer and reads the survey", async ({ pag
     cells: SURVEY.cells.map(({ updated_at, ...cell }) => ({ ...cell, updatedAt: updated_at })),
     rooms: [{ name: "Office", dbm: -74.4, weakest: -88, samples: 4 }, { name: "Kitchen", dbm: -52, weakest: -60, samples: 9 }],
   });
-  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal Signal measured while cleaning" });
+  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal Measured during cleaning" });
   // Home Assistant set to US customary units states the reach in feet.
   await panel.evaluate((element) => { element.hass = { ...element.hass, config: { unit_system: { length: "mi" } } }; });
-  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal Signal measured while cleaning" });
+  await expect.poll(() => wifiRow(panel)).toEqual({ checked: "true", text: "Wi-Fi signal Measured during cleaning" });
 
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().wifiSignal)).toBeNull();
@@ -238,7 +238,7 @@ test("an empty, disabled survey keeps its state explicit", async ({ page }) => {
   });
   await expect.poll(() => wifiRow(panel)).toEqual({
     checked: "true",
-    text: "Wi-Fi signal Wi-Fi survey is off. Turn on the robot's Wi-Fi survey switch in Home Assistant, then clean a room.",
+    text: "Wi-Fi signal Turn on Wi-Fi survey in Home Assistant, then clean a room.",
   });
 });
 
@@ -248,7 +248,7 @@ test("Layers explains empty and failed Wi-Fi reads while keeping the selected st
   await panel.locator("[data-layer-control=wifi]").click();
   await expect.poll(() => wifiRow(panel)).toEqual({
     checked: "true",
-    text: "Wi-Fi signal No Wi-Fi readings are available yet. The robot measures Wi-Fi while cleaning.",
+    text: "Wi-Fi signal No readings yet. Wi-Fi is measured during cleaning.",
   });
 
   await panel.locator("[data-layer-control=wifi]").click();

@@ -89,7 +89,9 @@ const layout = css`
     box-shadow: none;
     border-radius: var(--ms-radius-sm);
   }
-  .map-control-panel .ms-row + .ms-row { margin-block-start: var(--ms-space-1); }
+  .map-control-panel [data-layer-control] { min-block-size: 3rem; }
+  .map-control-panel [data-layer-control] + [data-layer-control] { border-block-start: 1px solid var(--ms-line); border-radius: 0; }
+  .map-control-panel [data-layer-control] small { margin-block-start: 2px; padding-block-end: var(--ms-space-1); }
   .map-control-panel .ms-row[aria-pressed="true"] { background: transparent; box-shadow: none; }
   .map-control-panel .ms-row > span:first-of-type { flex: 1; min-inline-size: 0; padding-block: var(--ms-space-1); }
   .map-control-panel small { display: block; font: var(--ms-t-meta); }
