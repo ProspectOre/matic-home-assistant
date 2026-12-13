@@ -2,6 +2,10 @@ import type { LitElement } from "lit";
 import type { WorkspaceState, Workflow } from "./contracts";
 import { hasFocusable } from "./shell-focus";
 
+/** Browsing history needs the map only when a trail or viewpoint is active. */
+export const fullFeed = (state: WorkspaceState): boolean =>
+  state.workflow === "photos" && !state.photoMarks?.draft || state.workflow === "runs" && !state.trail;
+
 type SheetDetent = "peek" | "half" | "full";
 
 const DETENTS: readonly SheetDetent[] = ["peek", "half", "full"];
@@ -351,7 +355,7 @@ export class SheetController {
 
   readonly bodyDown = (event: PointerEvent): void => {
     const state = this.#callbacks.state();
-    if (state.workflow === "photos" && !state.photoMarks?.draft) return;
+    if (fullFeed(state)) return;
     if (event.pointerType === "mouse") return;
     if (this.#startsOnInteractiveSheetDescendant(event)) return;
     const scroller = this.#swipeScroller(event);

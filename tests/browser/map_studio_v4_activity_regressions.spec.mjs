@@ -109,9 +109,9 @@ test("Activity keeps both filters within thumb reach and previews inside their r
   const tour = timeline.getByRole("button", { name: /^Photo tour/ }).first();
   // The tour's row says what its number counts.
   await expect(tour.locator("small")).toHaveText(/^\d+ photos? · /);
-  await expect(tour.locator("img").first()).toBeVisible();
-  await tour.locator("img").first().click();
-  await expect(gallery.getByRole("heading", { name: "Photos", exact: true })).toBeVisible();
+  const row = tour.locator("xpath=ancestor::article");
+  await row.getByRole("button", { name: /^Office · / }).click();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
 });
 
 test("Clear filters restores every activity type, room and day and returns keyboard focus", async ({ page }) => {
@@ -119,9 +119,9 @@ test("Clear filters restores every activity type, room and day and returns keybo
   const timeline = gallery.getByRole("region", { name: "Activity timeline" });
   const room = timeline.getByRole("combobox", { name: "Room", exact: true });
   const day = timeline.getByRole("combobox", { name: "Day", exact: true });
-  await timeline.getByRole("button", { name: "Maps", exact: true }).click();
-  await room.selectOption({ index: 1 });
-  await day.selectOption({ index: 1 });
+  await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
+  await room.selectOption("Kitchen");
+  await day.selectOption("2026-10-27");
   await expect(timeline.getByText("No activity matches these filters.")).toBeVisible();
   const clear = timeline.getByRole("button", { name: "Clear filters" });
   await clear.press("Enter");
@@ -192,3 +192,35 @@ for (const change of ["switching robots", "losing administrator access"]) {
     await expect(timeline.locator("option:checked:not([value=''])")).toHaveCount(0);
   });
 }
+
+test("Activity gives history the full phone screen and scopes filters to the selected type @mobile", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs", narrow:true});
+  const timeline = gallery.getByRole("region", {name:"Activity timeline"});
+  // The runs fixture starts with a trail selected. Closing it restores the feed.
+  await expect(gallery.locator("matic-map-canvas-v4")).toBeVisible();
+  await gallery.evaluate(el => el.replaceWorkspaceState({...el.getWorkspaceSnapshot(), trail:null}));
+  await expect(gallery.locator("matic-map-canvas-v4")).toBeHidden();
+  await timeline.getByRole("button", {name:"Cleans", exact:true}).click();
+  const room = timeline.getByRole("combobox", {name:"Room", exact:true});
+  await room.selectOption("Kitchen");
+  await expect(timeline.locator("[data-run]")).toHaveCount(2);
+  await timeline.getByRole("button", {name:"Maps", exact:true}).click();
+  await expect(room).toHaveCount(0);
+  await expect(timeline.locator(".entry").first()).toBeVisible();
+  await timeline.getByRole("button", {name:"All", exact:true}).click();
+  await expect(room).toHaveValue("");
+});
+
+test("Activity separates manual photos across local dates and opens the filtered room", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs"});
+  const timeline = gallery.getByRole("region", {name:"Activity timeline"});
+  await timeline.getByRole("button", {name:"Photos", exact:true}).click();
+  await expect(timeline.locator(".photo-entry")).toHaveCount(2);
+  await gallery.evaluate(el => { el.dates = {language:"en-US", timeZone:"Asia/Tokyo"}; });
+  await expect(timeline.locator(".photo-entry")).toHaveCount(3);
+  await timeline.getByRole("combobox", {name:"Room", exact:true}).selectOption("Office");
+  const tour = timeline.getByRole("button", {name:/^Photo tour/});
+  await expect(tour.locator("small")).toHaveText(/^1 photo · /);
+  await tour.click();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
+});

@@ -51,23 +51,28 @@ class MaticRunHistoryV4 extends LitElement {
 .filters > .ms-btn { flex: 1 1 auto; white-space: normal; }
 .scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--ms-space-2); }
 .filters > [aria-pressed="true"] { --ms-local: var(--ms-surface-card); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
+.scope-filters select { border-radius:.875rem; }
 .scope-filters label { display: grid; gap: var(--ms-space-1); min-inline-size: 0; }
 .day { display: grid; gap: var(--ms-space-2); }
-.day h3 { margin: 0; }
+.day h3 { margin:0; font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text); }
 .entry > .ms-row > .ms-icon { color: var(--ms-text-quiet); }
 .entry > .ms-row[aria-expanded="true"] { border-end-start-radius: 0; border-end-end-radius: 0; }
 .clear-filters { justify-self: start; }
 .feed > p { margin: 0; }
-.entries { border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
+.entries { background:var(--ms-surface-card); border-radius:var(--ms-radius-md); }
 .entry { min-inline-size: 0; }
 .entry + .entry { border-block-start: 1px solid var(--ms-line); }
-.entry > .ms-row { --ms-local: var(--ms-surface-card); min-inline-size: 0; flex-wrap: wrap; overflow-wrap: anywhere; border-radius: 0; }
+.entry > .ms-row { min-block-size:4.25rem; --ms-local: var(--ms-surface-card); min-inline-size: 0; flex-wrap: wrap; overflow-wrap: anywhere; border-radius: 0; }
 .entry:first-child > .ms-row { border-start-start-radius: var(--ms-radius-md); border-start-end-radius: var(--ms-radius-md); }
 .entry:last-child > .ms-row { border-end-start-radius: var(--ms-radius-md); border-end-end-radius: var(--ms-radius-md); }
 .entry > .stack { padding: var(--ms-space-3); }
 @media (forced-colors: active) { .filters > [aria-pressed="true"] { color: HighlightText; background: Highlight; } }
 .entry .ms-row__body { flex: 1 1 8rem; }
-.thumbs { display: flex; gap: var(--ms-space-1); overflow: hidden; }
+.photo-entry { display:flex; align-items:center; flex-wrap:wrap; }
+.photo-entry > .ms-row { flex:1 1 9rem; }
+.thumbs { display:flex; gap:.25rem; padding-inline:.625rem; flex-wrap:wrap; }
+.thumbs button { display:grid; place-items:center; padding:0; min-block-size:2.75rem; min-inline-size:2.75rem; cursor:pointer; border:none; background:transparent; border-radius:.5rem; }
+.thumbs button:focus-visible { outline:2px solid var(--ms-accent); }
 .thumbs:empty { display: none; }
 .thumbs img { inline-size: 3rem; block-size: 2.25rem; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .more { min-block-size: 2.75rem; }
@@ -368,7 +373,7 @@ class MaticRunHistoryV4 extends LitElement {
   }
 
   // An earlier run's row already states its outcome, so its details do not.
-  #details(run: RunRecord, outcome: boolean) {
+  #details(run: RunRecord) {
     const choices = this.#trailChoices(run);
     const frameKey = trailFrameKey(this.state);
     const selected = this.state.trail;
@@ -377,7 +382,6 @@ class MaticRunHistoryV4 extends LitElement {
     return html`
       ${picture ? html`<img class="thumbnail" src=${picture} alt=${this.#t("v4_run_map_picture", "The robot's map of this clean")}>` : nothing}
       <p class="ms-meta">${this.#interval(run)}</p>
-      ${outcome ? html`<p><strong>${this.#outcome(run)}</strong></p>` : nothing}
       ${run.source === "robot" ? html`<p class="ms-meta">${runStarterLabel(run, (key, fallback, values) => this.#t(key, fallback, values))}</p>` : nothing}
       ${run.rooms.length || run.areas.length ? this.#items([...run.rooms, ...run.areas])
         : html`<p class="ms-meta">${this.#t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}
@@ -480,9 +484,10 @@ class MaticRunHistoryV4 extends LitElement {
     // A refresh can temporarily drop the selected room or date. Keep both
     // choices visible until the user clears them, even when no rows match.
     const language = this.dates?.language ?? "en";
-    const rooms = activityRooms(all, language, this._room);
+    const scoped = filterActivityTimeline(all, this._kind, null);
+    const rooms = this._kind === "maps" ? [] : activityRooms(scoped, language, this._room);
     const selectedRoom = this._room?.toLocaleLowerCase();
-    const days = new Map(all.map((entry) => [entry.dayKey ?? "unknown", entry.dayHeading]));
+    const days = new Map(scoped.map((entry) => [entry.dayKey ?? "unknown", entry.dayHeading]));
     if (this._day && !days.has(this._day)) {
       days.set(this._day, this._day === "unknown" ? this.#t("v4_activity_no_date", "Date not reported")
         : formatDateTime(this._day, { language, timeZone: "UTC" }, { dateStyle: "long" }));
@@ -505,27 +510,27 @@ class MaticRunHistoryV4 extends LitElement {
           ] as const).map(([kind, label]) => {
             return html`<button class="ms-btn" type="button" aria-pressed=${String(this._kind === kind)}
               data-launcher=${kind}
-              @click=${() => { this._kind = kind; this._shown = 50; }}>${label}</button>`;
+              @click=${() => { this._kind = kind; if (kind === "maps") this._room = null; this._shown = 50; }}>${label}</button>`;
           })}
         </div>
         ${this.state.host.administrator && this.state.host.connected &&
           (this._kind === "photos" || (photos && this._galleryStatus === "error")) ? html`
           <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button>` : nothing}
         ${rooms.length || days.size ? html`<div class="scope-filters">
-          ${rooms.length ? html`<label class="room-filter ms-meta">${this.#t("v4_activity_filter_room", "Room")}
-            <select class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
+          ${rooms.length ? html`<label class="room-filter ms-meta">
+            <select aria-label=${this.#t("v4_activity_filter_room", "Room")} class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._room}>${this.#t("v4_activity_all_rooms", "All rooms")}</option>
               ${rooms.map((room) => html`<option dir="auto" value=${room} .selected=${room.toLocaleLowerCase() === selectedRoom}>${room}</option>`)}
             </select>
           </label>` : nothing}
-          ${days.size ? html`<label class="date-filter ms-meta">${this.#t("v4_activity_filter_day", "Day")}
-            <select class="ms-select" @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
+          ${days.size ? html`<label class="date-filter ms-meta">
+            <select aria-label=${this.#t("v4_activity_filter_day", "Day")} class="ms-select" @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._day}>${this.#t("v4_activity_all_days", "All days")}</option>
               ${[...days].map(([key, heading]) => html`<option value=${key} .selected=${key === this._day}>${heading}</option>`)}
             </select>
           </label>` : nothing}
         </div>` : nothing}
-        ${this._kind !== "all" || this._room || this._day ? html`
+        ${this._room || this._day ? html`
           <button type="button" class="clear-filters ms-btn ms-btn--secondary" @click=${() => {
             this.#clearFilters();
             this.renderRoot.querySelector<HTMLButtonElement>('[data-launcher="all"]')?.focus();
@@ -541,20 +546,22 @@ class MaticRunHistoryV4 extends LitElement {
                   <span class="ms-row__body"><strong><bdi>${this.#title(run)}</bdi></strong><small>${this.#when(run, true)} · ${this.#outcome(run)}</small></span>
                   ${icon(open ? iconChevronUp : iconChevronDown)}
                 </button>
-                ${open ? html`<div class="stack">${this.#details(run, true)}${this.#runPhotos(run)}</div>` : nothing}
+                ${open ? html`<div class="stack">${this.#details(run)}${this.#runPhotos(run)}</div>` : nothing}
               </article>`;
             }
             if (entry.kind === "photos") {
-              const photos = entry.album.photos.slice(0, 3);
-              return html`<article class="entry">
-                <button class="ms-row" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>
+              const matches = selectedRoom ? entry.album.photos.filter(photo => photo.area?.toLocaleLowerCase() === selectedRoom) : entry.album.photos;
+              const photos = matches.slice(0, 3);
+              return html`<article class="entry photo-entry">
+                <button class="ms-row" type="button" @click=${() => this.#openPhoto(photos[0])}>
                   <span class="ms-row__body"><strong>${entry.album.id === "manual"
                     ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo tour")}</strong>
-                    <small>${this.#photoCount(entry.album.photos.length)} · ${entry.occurredAt ? formatDateTime(entry.occurredAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
-                  ${photos.length ? html`<span class="thumbs" aria-hidden="true">${photos.map((photo) => this._previews[photo.id]
-                    ? html`<img src=${this._previews[photo.id]} alt="" loading="lazy">`
-                    : nothing)}</span>` : nothing}
+                    <small>${this.#photoCount(matches.length)} · ${photos[0] ? formatDateTime(photos[0].capturedAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
                 </button>
+                <span class="thumbs">${photos.map(photo => this._previews[photo.id]
+                  ? html`<button type="button" @click=${() => this.#openPhoto(photo)}>
+                      <img src=${this._previews[photo.id]} alt=${[photo.area ?? this.#t("v4_photo_alt", "Photo"), formatDateTime(photo.capturedAt, this.dates)].join(" · ")} loading="lazy">
+                    </button>` : nothing)}</span>
               </article>`;
             }
             return html`<article class="entry">
@@ -584,18 +591,20 @@ class MaticRunHistoryV4 extends LitElement {
     `;
   }
 
+  #openPhoto(photo?: GalleryPhoto) {
+    const entryId = this.state.resources.entry?.entryId;
+    if (!entryId || !photo) return;
+    setPhotoLink(entryId, photo.id);
+    this.emit({ type: "open-workflow", workflow: "photos" });
+  }
+
   #runPhotos(run: RunRecord) {
     const photos = this.#photosForRun(run);
     if (!photos.length) return nothing;
     return html`<section class="stack" aria-label=${this.#t("v4_run_photos_during", "Photos captured during this run")}>
       <p>${this.#t("v4_run_photos_during", "Photos captured during this run")}</p>
       <div class="run-photos">${photos.slice(0, 6).map((photo) => html`<button class="run-photo" type="button"
-        @click=${() => {
-          const entryId = this.state.resources.entry?.entryId;
-          if (!entryId) return;
-          setPhotoLink(entryId, photo.id);
-          this.emit({ type: "open-workflow", workflow: "photos" });
-        }}>
+        @click=${() => this.#openPhoto(photo)}>
         ${this._previews[photo.id] ? html`<img src=${this._previews[photo.id]} alt=${photo.area ?? this.#t("v4_photo_alt", "Photo")} loading="lazy">` : nothing}
         <time datetime=${photo.capturedAt}>${formatDateTime(photo.capturedAt, this.dates)}</time>
       </button>`)}</div>

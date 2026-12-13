@@ -1371,7 +1371,7 @@ test.describe("cleaning history", () => {
     await expect(timeline.locator('[data-run="run-3"]').locator("xpath=ancestor::article")).toContainText("Stopped because the battery was low");
 
     const day = timeline.locator("label.date-filter select");
-    await expect(day.locator("option")).toHaveCount(8);
+    await expect(day.locator("option")).toHaveCount(4);
     await day.selectOption("2026-10-29");
     await expect(timeline.locator(".day")).toHaveCount(1);
     await expect(timeline.locator(".entry")).toHaveCount(1);

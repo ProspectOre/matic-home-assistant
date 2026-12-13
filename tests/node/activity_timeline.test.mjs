@@ -56,10 +56,10 @@ test("timeline merges real records newest first and groups by local day", () => 
     run("today", "2026-12-01T16:00:00Z", [{ name: "Study", result: "completed" }]),
     run("yesterday", "2026-11-30T22:00:00Z", [{ name: "Kitchen", result: "completed" }]),
   ], gallery, history, dates, now);
-  assert.deepEqual(entries.map(({ id }) => id), ["run:today", "album:tour", "map:floor:map-old", "run:yesterday"]);
+  assert.deepEqual(entries.map(({ id }) => id), ["run:today", "album:tour:2026-11-30", "map:floor:map-old", "run:yesterday"]);
   assert.deepEqual(groupActivityDays(entries).map(({ heading, items }) => [heading, items.map(({ id }) => id)]), [
     ["Today", ["run:today"]],
-    ["Yesterday", ["album:tour", "map:floor:map-old", "run:yesterday"]],
+    ["Yesterday", ["album:tour:2026-11-30", "map:floor:map-old", "run:yesterday"]],
   ]);
 });
 
@@ -71,8 +71,8 @@ test("kind and room filters use record evidence and expose stable room choices",
   assert.deepEqual(activityRooms(entries, "en", "KITCHEN"), ["Hall", "Kitchen"]);
   assert.deepEqual(activityRooms(entries, "en", "Den"), ["Den", "Hall", "Kitchen"]);
   assert.deepEqual(activityRooms([], "en", "Den"), ["Den"]);
-  assert.deepEqual(filterActivityTimeline(entries, "photos", null).map(({ id }) => id), ["album:tour"]);
-  assert.deepEqual(filterActivityTimeline(entries, "all", "kitchen").map(({ id }) => id), ["run:kitchen", "album:tour"]);
+  assert.deepEqual(filterActivityTimeline(entries, "photos", null).map(({ id }) => id), ["album:tour:2026-11-30"]);
+  assert.deepEqual(filterActivityTimeline(entries, "all", "kitchen").map(({ id }) => id), ["run:kitchen", "album:tour:2026-11-30"]);
   assert.deepEqual(filterActivityTimeline(entries, "maps", "Kitchen"), []);
 });
 
