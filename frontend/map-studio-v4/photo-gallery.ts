@@ -52,6 +52,8 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _gallery: { state: true },
     _previews: { state: true },
     _open: { state: true },
+    _ask: { state:true },
+    _tasks: { state:true },
     _full: { state: true },
     _fullFailed: { state: true },
     _compare: { state: true },
@@ -89,6 +91,16 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .viewer .ms-btn:hover:not([aria-disabled="true"]) { background: rgb(255 255 255 / 0.2); }
 .viewer .ms-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .viewer .ms-btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.viewer:has(.ask) { grid-template-rows:auto minmax(8rem,1fr) auto; }
+.ask { display:grid; gap:.75rem; inline-size:min(100%, 34rem); margin-inline:auto; padding:1rem; border-radius:1.25rem; background:#202326; color:#f6f7f8; color-scheme:dark; }
+.ask h3 { font:var(--ms-t-title); margin:0 }
+.ask textarea,.ask select { inline-size:100%; min-inline-size:0; font:inherit; font-size:1rem; background:#101214; color:white; border:1px solid #75797e; border-radius:.75rem; padding:.75rem; }
+.ask textarea { resize:vertical }
+.ask .asked { color:#bcc6cb }
+.ask .answer { font:var(--ms-t-body); white-space:pre-wrap }
+.viewer .ask .send { background:#8ee1f3; color:#102328; border:none }
+.viewer .ask .send:disabled { opacity:.6 }
+.viewer .ask header .ms-btn { background:transparent; border:none; padding-inline:.25rem; }
 .viewer .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ms-space-2); }
 .viewer .tools [aria-pressed="true"] .mark { color: #f5c518; }
 .viewer .tools [role="alert"] { flex-basis: 100%; text-align: center; }
@@ -97,7 +109,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .pair figcaption { font: var(--ms-t-meta); text-align: center; }
 .shot .ms-chip { position: absolute; inset-block-start: var(--ms-space-1); inset-inline-end: var(--ms-space-1); }
 @starting-style { .viewer { translate: 0; } }
-.viewer::backdrop { background: rgb(0 0 0 / 0.97); }
+.viewer::backdrop { background: #090a0b; }
 .viewer header, .viewer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
 .viewer header .ms-btn { flex-shrink: 0; }
 .viewer footer { flex-wrap: wrap; }
@@ -137,6 +149,13 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   _linkMissing = false;
   #controller: AbortController | null = null;
   /** The open photo's full-size read; a step or close aborts it. */
+  _ask = false;
+  _tasks: Record<string, string> = {};
+  #asking: AbortController | null = null;
+  #question = "";
+  #task = "";
+  #answer = "";
+  #askError = "";
   #fullRead: AbortController | null = null;
   #timeline: readonly GalleryPhoto[] = [];
   #timelineOf: PhotoGallery | null = null;
@@ -182,6 +201,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   #reset(): void {
+    this._tasks = {};
     this.#controller?.abort();
     this.#controller = null;
     for (const url of Object.values(this._previews)) URL.revokeObjectURL(url);
@@ -366,6 +386,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   #dropFull(): void {
+    this.#endAsk();
     this.#fullRead?.abort();
     this.#fullRead = null;
     if (this._full) URL.revokeObjectURL(this._full);
@@ -447,6 +468,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   #keydown(event: KeyboardEvent): void {
     // The dialog's own cancel closes the viewer; the sheet must not also close.
     if (event.key === "Escape") return event.stopPropagation();
+    if (this._ask) { event.stopPropagation(); return; }
     if (event.key === "ArrowLeft") this.#step(-1);
     else if (event.key === "ArrowRight") this.#step(1);
     else return;
@@ -510,13 +532,83 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     </div>`;
   }
 
+  #endAsk() {
+    this.#asking?.abort();
+    this.#asking = null;
+    this._ask = false;
+    this.#question = this.#task = this.#answer = this.#askError = "";
+  }
+
+  #backToPhoto() {
+    this.#endAsk();
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(".ask-open")?.focus());
+  }
+
+  async #send(photo: GalleryPhoto, tasks: Record<string, string>) {
+    const question = this.#question.trim();
+    const task = this.#task;
+    if (!this.backend || !this.entryId || this.#asking || !this._ask || this._open?.id !== photo.id ||
+      !this._full || this._compare || !question || question.length > 500 || !Object.hasOwn(tasks, task)) return;
+    const read = new AbortController();
+    this.#asking = read;
+    this.#askError = "";
+    this.requestUpdate();
+    try {
+      const reply = await this.backend.photoChange(
+        `/api/matic_robot/photo_gallery/${encodeURIComponent(this.entryId)}/controls`,
+        { method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({photo_id:photo.id, question, ai_task_entity_id:task, consent:true}) }, read.signal);
+      if (read.signal.aborted) return;
+      if (!reply || typeof reply !== "object" || !("summary" in reply) || typeof reply.summary !== "string" ||
+        !reply.summary.trim() || reply.summary.length > 512) throw new Error("invalid-answer");
+      this.#answer = reply.summary;
+    } catch (error) {
+      if (read.signal.aborted) return;
+      this.#askError = error instanceof BackendError && error.status === 404
+        ? this.#t("v4_ask_missing", "This photo is no longer available. Close the viewer and refresh Photos.")
+        : this.#t("v4_ask_failed", "No answer received. Check the AI task before sending again.");
+    } finally {
+      if (!read.signal.aborted) { this.#asking = null; this.requestUpdate(); }
+    }
+  }
+
+  #questionPanel(photo: GalleryPhoto, tasks: Record<string, string>) {
+    const busy = !!this.#asking;
+    const task = this.#task;
+    return html`<section class="ask">
+      <header><h3>${this.#t("v4_ask", "Ask AI")}</h3>
+        <button class="ms-btn" @click=${this.#backToPhoto}>${this.#t("v4_ask_back", "Back to photo")}</button></header>
+      ${this.#answer ? html`<p class="asked">${this.#question}</p>
+        <p role="status" class="answer">${this.#answer}</p>
+        <button class="ms-btn" @click=${() => { this.#answer = this.#question = ""; this.requestUpdate(); this.#focusQuestion(); }}>
+          ${this.#t("v4_ask_more", "Ask another question")}</button>`
+        : html`<textarea maxlength="500" rows="2" ?disabled=${busy} .value=${this.#question}
+          aria-label=${this.#t("v4_photo_question", "Question")} placeholder=${this.#t("v4_ask_hint", "What would you like to know about this photo?")}
+          @input=${(e: Event) => { this.#question = (e.target as HTMLTextAreaElement).value; this.#askError = ""; this.requestUpdate(); }}></textarea>
+          ${Object.keys(tasks).length > 1 || !Object.hasOwn(tasks, task) ? html`<select aria-label=${this.#t("v4_photo_task", "AI task")} ?disabled=${busy}
+            @change=${(e: Event) => { this.#task = (e.target as HTMLSelectElement).value; this.#askError = ""; this.requestUpdate(); }}>
+            <option value="">${this.#t("v4_ask_choose", "Choose an AI task")}</option>
+            ${Object.entries(tasks).map(([id, name]) => html`<option value=${id} ?selected=${task===id}>${name} · ${id}</option>`)}
+          </select>` : nothing}
+          ${task && Object.hasOwn(tasks, task) ? html`<p>${this.#t("v4_ask_share", "{task} will receive the full photo and your question. It may use a cloud provider.", {task:tasks[task]!})}</p>` : nothing}
+          ${this.#askError ? html`<p role="alert">${this.#askError}</p>` : nothing}
+          <button class="ms-btn send" ?disabled=${busy || !this.#question.trim() || !Object.hasOwn(tasks, task)}
+            @click=${() => void this.#send(photo, tasks)}>${busy ? this.#t("v4_ask_wait", "Waiting for an answer…") : this.#t("v4_ask_send", "Send photo and question")}</button>`}
+    </section>`;
+  }
+
+  #focusQuestion() {
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLTextAreaElement>(".ask textarea")?.focus());
+  }
+
   // A modal dialog sits in the top layer above the sheet, keeps focus inside
   // and closes on Escape; closing returns focus to the photo that opened it.
   // The ends use aria-disabled so buttons can keep focus in the unscrolled viewer.
   #viewer(photo: GalleryPhoto) {
+    const tasks = this._tasks;
     return html`<dialog class="ms-modal viewer" aria-label=${this.#caption(photo)} @keydown=${this.#keydown}
-      @cancel=${(event: Event) => { event.preventDefault(); this.#close(); }}
-      @pointerdown=${(event: PointerEvent) => { if (event.isPrimary) this.#swipeX = event.clientX; }}
+      @cancel=${(event: Event) => { event.preventDefault(); this._ask ? this.#backToPhoto() : this.#close(); }}
+      @pointerdown=${(event: PointerEvent) => { if (event.isPrimary && !this._ask) this.#swipeX = event.clientX; }}
       @pointerup=${this.#swipeEnd} @pointercancel=${() => { this.#swipeX = null; }}>
       <header>
         <p>${this.#caption(photo)}</p>
@@ -525,7 +617,12 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       <div class="media" role="group" aria-label=${this.#caption(photo)} tabindex="-1">
         ${this._compare ? this.#pair(photo, this._compare) : this.#single(photo)}
       </div>
-      <div class="tools">
+      ${this._ask ? this.#questionPanel(photo, tasks) : html`<div class="tools">
+        ${this._full && !this._compare && Object.keys(tasks).length ? html`<button class="ms-btn ask-open" @click=${() => {
+          this._ask = true;
+          this.#task = Object.keys(tasks).length === 1 ? Object.keys(tasks)[0]! : "";
+          this.#focusQuestion();
+        }}>${this.#t("v4_ask", "Ask AI")}</button>` : nothing}
         <button class="ms-btn" type="button" aria-pressed=${String(photo.starred)} aria-disabled=${String(this._starring)} @click=${() => void this.#star(photo)}>
           <span class="mark" aria-hidden="true">${photo.starred ? "★" : "☆"}</span> ${this.#t("v4_photos_star", "Star")}</button>
         ${this._full ? html`<a class="ms-btn" href=${this._full} download=${downloadName(photo)}>${this.#t("v4_photos_download", "Download")}</a>` : nothing}
@@ -536,7 +633,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       <footer>
         <button class="ms-btn" type="button" aria-disabled=${String(!this.#neighbour(-1))} @click=${() => this.#step(-1)}>${this.#t("v4_photos_newer", "Newer")}</button>
         <button class="ms-btn" type="button" aria-disabled=${String(!this.#neighbour(1))} @click=${() => this.#step(1)}>${this.#t("v4_photos_older", "Older")}</button>
-      </footer>
+      </footer>`}
     </dialog>`;
   }
 
@@ -557,7 +654,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const photos = this.#filteredPhotos();
     const rooms = this.#roomOptions();
     return html`<div class="stack">
-      <matic-photo-actions-v4 @viewpoints-changed=${this.#viewpointsChanged}
+      <matic-photo-actions-v4 @photo-tasks=${(e: CustomEvent<Record<string,string>>) => { this._tasks = e.detail; }} @viewpoints-changed=${this.#viewpointsChanged}
         .mapData=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.mapData : null} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
         .localize=${this.localize} .refresh=${this.#refreshPhotos}></matic-photo-actions-v4>
       ${this._linkMissing ? html`<p role="status">${this.#t("v4_photos_link_missing", "The photo from the link is no longer saved.")}</p>` : nothing}

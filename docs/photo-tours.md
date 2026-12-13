@@ -19,6 +19,9 @@ Review **Photo privacy** for exclusions, tour permission and cooldown. Under **A
 and confirm sharing for this tour. Answers appear only while Photos stays open.
 Choose **Start tour** to begin and **Stop tour** to interrupt. Leaving Photos does not stop the robot.
 
+Open a photo and choose **Ask AI**. This appears when an available Home Assistant AI task supports images.
+Review the task before choosing **Send photo and question**. Its provider may use the cloud.
+
 ## Viewpoints
 
 `matic_robot.save_photo_viewpoint` saves a named spot. Without coordinates it

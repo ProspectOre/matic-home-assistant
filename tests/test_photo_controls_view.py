@@ -2,7 +2,7 @@
 
 import json
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.exceptions import Unauthorized
@@ -44,6 +44,7 @@ def controls():
     with (
         patch.object(module, "runtime_for_entry", return_value=runtime) as loaded,
         patch.object(module.er, "async_get") as registry,
+        patch.object(module, "validate_ai_task_entity"),
         patch.object(module, "entry_vacuum_entity_id", return_value="vacuum.matic"),
     ):
         registry.return_value.async_get_entity_id.return_value = "button.snap"
@@ -96,3 +97,61 @@ async def test_invalid_or_unavailable(controls):
     for method in (view.get, view.put):
         with pytest.raises(Unauthorized):
             await method(request, "e")
+
+
+async def test_saved_photo_question(controls):
+    view, request, entry, loaded, _ = controls
+    runtime = entry.runtime_data
+    request["hass_user"].id = "owner"
+    runtime.photos.async_image = AsyncMock(return_value=b"selected")
+    body = {
+        "photo_id": "p1",
+        "question": " Is it open? ",
+        "ai_task_entity_id": "ai_task.local",
+        "consent": True,
+    }
+    with (
+        patch.object(module, "photo_attachment_source") as source,
+        patch.object(module, "validate_ai_task_entity") as validate,
+        patch.object(
+            module,
+            "async_answer_about_photo",
+            return_value={"summary": "Closed", "extra": "private"},
+        ) as answer,
+    ):
+        source.return_value.capture_entry_generation.return_value = 7
+        for malformed in (
+            {"consent": 1},
+            {"consent": False},
+            {"url": "other"},
+            {"question": " "},
+            {"question": "x" * 501},
+            {"ai_task_entity_id": "camera.other"},
+        ):
+            request.body = body | malformed
+            assert (await view.post(request, "e")).status == 400
+        request.body = body
+        request["hass_user"].is_admin = False
+        with pytest.raises(Unauthorized):
+            await view.post(request, "e")
+        request["hass_user"].is_admin = True
+        runtime.photos.async_image.assert_not_called()
+        loaded.side_effect = [runtime, None]
+        assert (await view.post(request, "e")).status == 404
+        loaded.side_effect = None
+        answer.assert_not_called()
+        response = await view.post(request, "e")
+        assert json.loads(response.body) == {"summary": "Closed"}
+        assert "no-store" in response.headers["Cache-Control"]
+        validate.assert_called_once_with(request.app[KEY_HASS], "ai_task.local")
+        assert answer.await_args.args[1:6] == (
+            entry,
+            "p1",
+            b"selected",
+            "Is it open?",
+            "ai_task.local",
+        )
+        assert answer.await_args.args[6].user_id == "owner"
+        assert answer.await_args.kwargs["attachment_generation"] == 7
+        answer.side_effect = module.HomeAssistantError("secret provider error")
+        assert (await view.post(request, "e")).status == 503

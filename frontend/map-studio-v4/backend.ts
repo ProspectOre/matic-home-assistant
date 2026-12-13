@@ -484,7 +484,8 @@ export class MaticBackend {
   /** Authenticated photo mutations, called by the lazy photo change module. */
   async photoChange(path: string, init: RequestInit, signal?: AbortSignal): Promise<unknown> {
     return this.#request("photos", path, { ...init, headers: { Accept: "application/json", ...init.headers } },
-      REQUEST_TIMEOUTS.mutation, signal, async (response, operationSignal) => {
+      init.method === "POST" && path.endsWith("/controls") ? 120_000 : REQUEST_TIMEOUTS.mutation,
+      signal, async (response, operationSignal) => {
         const { photoChangeResponse } = await import("./photo-changes");
         return photoChangeResponse(response, operationSignal,
           (target, activeSignal, maxBytes) => this.#readBody(target, activeSignal, maxBytes));

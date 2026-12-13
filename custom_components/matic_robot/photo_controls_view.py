@@ -12,6 +12,11 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
+from .camera_ai import (
+    MAX_QUESTION_LENGTH,
+    async_answer_about_photo,
+    validate_ai_task_entity,
+)
 from .const import (
     CONF_PHOTO_ALLOW_UNATTENDED,
     CONF_PHOTO_COOLDOWN_SECONDS,
@@ -19,6 +24,7 @@ from .const import (
     DOMAIN,
 )
 from .http import PHOTO_GALLERY_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
+from .media_source import PhotoAttachmentUnavailable, photo_attachment_source
 from .occupancy import entry_vacuum_entity_id
 from .photo_tours import DEFAULT_COOLDOWN_SECONDS, tour_wait_seconds
 from .robot_controls import ensure_current_room_allows_photo
@@ -27,6 +33,19 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from . import MaticConfigEntry
+
+
+def _image_tasks(hass: HomeAssistant) -> dict[str, str]:
+    tasks = {}
+    for state in hass.states.async_all("ai_task"):
+        if state.state == "unavailable":
+            continue
+        try:
+            validate_ai_task_entity(hass, state.entity_id)
+        except HomeAssistantError:
+            continue
+        tasks[state.entity_id] = state.name
+    return tasks
 
 
 def _controls(hass: HomeAssistant, entry: MaticConfigEntry) -> dict[str, Any]:
@@ -71,11 +90,7 @@ def _controls(hass: HomeAssistant, entry: MaticConfigEntry) -> dict[str, Any]:
         "button": button,
         "running": runtime.photo_tours.running,
         "wait": tour_wait_seconds(entry),
-        "tasks": {
-            state.entity_id: state.name
-            for state in hass.states.async_all("ai_task")
-            if state.state != "unavailable"
-        },
+        "tasks": _image_tasks(hass),
     }
 
 
@@ -92,6 +107,64 @@ class MaticPhotoControlsView(HomeAssistantView):
             return web.Response(status=404, headers=PRIVATE_NO_STORE_HEADERS)
         entry = cast("MaticConfigEntry", hass.config_entries.async_get_entry(entry_id))
         return self.json(_controls(hass, entry), headers=PRIVATE_NO_STORE_HEADERS)
+
+    @require_admin
+    async def post(self, request: web.Request, entry_id: str) -> web.Response:
+        """Answer one explicit question about an existing library photo."""
+        hass = request.app[KEY_HASS]
+        headers = PRIVATE_NO_STORE_HEADERS
+        if (
+            request.content_type != "application/json"
+            or (request.content_length or 0) > 8192
+        ):
+            return web.Response(status=400, headers=headers)
+        try:
+            body = await request.json()
+        except ContentTypeError, ValueError, UnicodeDecodeError:
+            return web.Response(status=400, headers=headers)
+        if (
+            not isinstance(body, dict)
+            or set(body) != {"photo_id", "question", "ai_task_entity_id", "consent"}
+            or body["consent"] is not True
+            or not isinstance(photo_id := body["photo_id"], str)
+            or not 0 < len(photo_id) <= 128
+            or not isinstance(question := body["question"], str)
+            or not 0 < len(question.strip()) <= MAX_QUESTION_LENGTH
+            or not isinstance(task := body["ai_task_entity_id"], str)
+            or not task.startswith("ai_task.")
+        ):
+            return web.Response(status=400, headers=headers)
+        runtime = runtime_for_entry(hass, entry_id)
+        if runtime is None or (record := runtime.photos.photo(photo_id)) is None:
+            return web.Response(status=404, headers=headers)
+        entry = cast("MaticConfigEntry", hass.config_entries.async_get_entry(entry_id))
+        try:
+            generation = photo_attachment_source(hass).capture_entry_generation(
+                entry_id
+            )
+            image = await runtime.photos.async_image(photo_id)
+            if (
+                not image
+                or runtime_for_entry(hass, entry_id) is not runtime
+                or runtime.photos.photo(photo_id) is not record
+            ):
+                return web.Response(status=404, headers=headers)
+            if not (state := hass.states.get(task)) or state.state == "unavailable":
+                return web.Response(status=409, headers=headers)
+            validate_ai_task_entity(hass, task)
+            answer = await async_answer_about_photo(
+                hass,
+                entry,
+                photo_id,
+                image,
+                question.strip(),
+                task,
+                self.context(request),
+                attachment_generation=generation,
+            )
+        except PhotoAttachmentUnavailable, HomeAssistantError:
+            return web.Response(status=503, headers=headers)
+        return self.json({"summary": answer["summary"]}, headers=headers)
 
     @require_admin
     async def put(self, request: web.Request, entry_id: str) -> web.Response:

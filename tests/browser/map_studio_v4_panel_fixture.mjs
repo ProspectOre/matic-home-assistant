@@ -340,6 +340,11 @@ export async function installPanelFixture(page, {
         const controls = window.__photoControls ??= { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
           rooms: { r1: "Kitchen", r2: "Hall", r3: "Office" }, tasks: { "ai_task.test": "Test task" },
           allowed: true, blocked: ["r3"], seconds: 900, wait: 0, running: false };
+        if (options.method === "POST") {
+          (window.__questions ??= []).push(JSON.parse(options.body));
+          if (window.__holdQuestion) await window.__holdQuestion;
+          return json({summary:"The door is closed."});
+        }
         if (options.method === "PUT" && window.__rejectPrivacy) return new Response("{}", { status: 503 });
         if (options.method === "PUT") Object.assign(controls, JSON.parse(options.body));
         return json(controls);

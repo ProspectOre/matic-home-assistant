@@ -522,3 +522,81 @@ test("a cooldown on reopening Photos holds Start while keeping manual capture av
   await expect(controls.getByRole("button", { name: "Start tour" })).toBeDisabled();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
+
+test("Ask AI sends just the open photo on explicit submission and clears the answer on return", async ({page}) => {
+  const panel = await mountPanel(page, GALLERY);
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.locator(".shot").first().click();
+  const viewer = gallery.getByRole("dialog");
+  const ask = viewer.getByRole("button", {name:"Ask AI", exact:true});
+  await ask.click();
+  const question = viewer.getByRole("textbox", {name:"Question"});
+  await expect(question).toBeFocused();
+  const send = viewer.getByRole("button", {name:"Send photo and question"});
+  await expect(send).toBeDisabled();
+  await question.fill("Is the door closed?");
+  await question.press("ArrowLeft");
+  await expect(viewer).toHaveAccessibleName(/^Hall/);
+  await expect(viewer).toContainText("Test task will receive the full photo");
+  expect(await page.evaluate(() => window.__questions)).toBeUndefined();
+  await send.click();
+  await expect(viewer.getByRole("status")).toHaveText("The door is closed.");
+  expect(await page.evaluate(() => window.__questions)).toEqual([
+    {photo_id:"p3", question:"Is the door closed?", ai_task_entity_id:"ai_task.test", consent:true},
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(ask).toBeFocused();
+  await viewer.getByRole("button", {name:"Older"}).click();
+  await ask.click();
+  await expect(question).toHaveValue("");
+  await expect(viewer).not.toContainText("The door is closed.");
+});
+
+test("leaving an in-flight question retires its answer and prevents duplicate submissions", async ({page}) => {
+  const panel = await mountPanel(page, GALLERY);
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.locator(".shot").first().click();
+  await page.evaluate(() => { window.__holdQuestion = new Promise(resolve => {window.__releaseQuestion = resolve;}); });
+  const viewer = gallery.getByRole("dialog");
+  await viewer.getByRole("button", {name:"Ask AI", exact:true}).click();
+  await viewer.getByRole("textbox").fill("Is the door closed?");
+  await viewer.getByRole("button", {name:"Send photo and question"}).click();
+  await expect(viewer.getByRole("button", {name:/Waiting for an answer/})).toBeDisabled();
+  await viewer.getByRole("button", {name:"Back to photo"}).click();
+  await viewer.getByRole("button", {name:"Older"}).click();
+  await viewer.getByRole("button", {name:"Ask AI", exact:true}).click();
+  await page.evaluate(() => window.__releaseQuestion());
+  await expect(viewer.getByRole("textbox")).toHaveValue("");
+  await expect(viewer).not.toContainText("The door is closed.");
+  expect(await page.evaluate(() => window.__questions)).toHaveLength(1);
+});
+
+test("multiple AI tasks require a choice and unsupported tasks stay out of the viewer", async ({page}) => {
+  const panel = await mountPanel(page, GALLERY);
+  await page.evaluate(() => { window.__photoControls = {
+    revision:"test", vacuum:null, button:null, rooms:{}, allowed:false, blocked:[],
+    seconds:900, wait:0, running:false, tasks:{"ai_task.a":"Local", "ai_task.b":"Other"},
+  }; });
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.locator(".shot").first().click();
+  const viewer = gallery.getByRole("dialog");
+  await viewer.getByRole("button", {name:"Ask AI", exact:true}).click();
+  await viewer.getByRole("textbox").fill("Is the door closed?");
+  const send = viewer.getByRole("button", {name:"Send photo and question"});
+  await expect(send).toBeDisabled();
+  await viewer.getByRole("combobox").selectOption("ai_task.b");
+  await expect(viewer).toContainText("Other will receive the full photo");
+  await send.click();
+  await expect(viewer.getByRole("status")).toHaveText("The door is closed.");
+  expect(await page.evaluate(() => window.__questions[0].ai_task_entity_id)).toBe("ai_task.b");
+  await viewer.getByRole("button", {name:"Close",exact:true}).click();
+  await spaceTab(panel, "Home").click();
+  await page.evaluate(() => { window.__photoControls.tasks = {}; });
+  await openPhotos(panel);
+  await gallery.locator(".shot").first().click();
+  await expect(viewer.getByRole("link", {name:"Download"})).toBeVisible();
+  await expect(viewer.getByRole("button", {name:"Ask AI", exact:true})).toHaveCount(0);
+});

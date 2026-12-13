@@ -186,6 +186,7 @@ export class PhotoActions extends LitElement {
 
   #set(state: Settings) {
     this.#state = state;
+    this.dispatchEvent(new CustomEvent("photo-tasks", { detail:state.tasks }));
     this.#until = Date.now() + state.wait * 1000;
     window.clearTimeout(this.#timer);
     const tick = () => {

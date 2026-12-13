@@ -86,6 +86,7 @@ export const activityFixtureBackend = {
   },
   photoChange: async (path: string, init: RequestInit) => {
     if (!path.endsWith("/controls")) throw new Error("unsupported walkthrough action");
+    if (init.method === "POST") return { summary:"Simulated answer for the walkthrough. No image was sent." };
     return { revision: "preview", vacuum: "vacuum.preview", button: "button.preview", running: false, wait: 0,
       rooms: { "room-a": "Kitchen", "room-b": "Living room", "room-c": "Office", "room-d": "Bedroom" },
       tasks: { "ai_task.example": "Example task" }, allowed: true, blocked: ["room-d"], seconds: 900,
