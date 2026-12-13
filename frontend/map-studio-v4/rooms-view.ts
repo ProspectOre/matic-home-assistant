@@ -4,7 +4,7 @@ import { controls } from "./controls";
 import { dialogStyles } from "./dialog-styles";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
-import { mopControl } from "./mop-control";
+import { roomSmartStop } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
 import { iconDue, iconOverflow } from "./workflow-icons";
 import { MenuController } from "./menu-controller";
@@ -312,7 +312,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   // The modal: cleaning mode and vacuum coverage for the whole clean, the
   // schedule changes, and direct navigation to a selected room.
   #settingsDialog(state: WorkspaceState, rooms: readonly CatalogRoom[], held: string | null, anyDue: boolean,
-    preview: readonly NextRunPreviewRoom[] | null, previewRoom: (roomId: string) => NextRunPreviewRoom | null) {
+    previewRoom: (roomId: string) => NextRunPreviewRoom | null) {
     const t = this.#t;
     const mode = state.selection.cleaningMode;
     const coverage = state.selection.coverageSetting;
@@ -374,7 +374,6 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           ${added.length ? html`<p class="line" data-tone="due">${icon(iconDue)}<span>${t("v4_compose_schedule_adds_mop", "Also mopping {rooms}.", {
             rooms: shortRoomList(t, state.locale, added.map((room) => room.name)),
           })}</span></p>` : nothing}
-          ${mopControl(t, state, preview?.some((room) => room.cleaningMode !== "vacuum") ? "vacuum_and_mop" : mode, "clean")}
         </div>
         <div class="ms-modal__actions">
           ${chosen.length > 1 ? html`
@@ -537,39 +536,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                 >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === settings.coverageSetting}>${coverageLabel(t, option)}</option>`)}</select>
               </label>`}
             </div>
-            <label class="ms-check">
-              <input
-                type="checkbox"
-                aria-label=${t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: room.name })}
-                aria-disabled=${locked ? "true" : nothing}
-                .checked=${settings.smartStop === true}
-                @change=${(event: Event) => this.#intent({
-                  type: "patch-room-settings",
-                  roomId: room.roomId,
-                  smartStop: (event.currentTarget as HTMLInputElement).checked,
-                })}
-              >
-              <span>${t("v4_smart_stop", "Smart Stop")}</span>
-            </label>
-            ${settings.smartStop === true ? html`<label class="ms-field">
-              ${t("v4_smart_stop_room_threshold", "Finish the room if it's at least {percent}% done", { percent: formatNumber(state.locale, settings.smartStopThreshold ?? 50) })}
-              <input
-                class="ms-range"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                aria-label=${t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: room.name })}
-                aria-valuetext=${t("v4_smart_stop_room_threshold", "Finish the room if it's at least {percent}% done", { percent: formatNumber(state.locale, settings.smartStopThreshold ?? 50) })}
-                .value=${String(settings.smartStopThreshold ?? 50)}
-                @input=${(event: Event) => this.#intent({
-                  type: "patch-room-settings",
-                  roomId: room.roomId,
-                  smartStopThreshold: Number((event.currentTarget as HTMLInputElement).value),
-                })}
-              >
-            </label>` : nothing}
-            ${mopControl(t, state, settings.cleaningMode === "vacuum" ? previewRoom?.cleaningMode ?? "vacuum" : settings.cleaningMode, `room-${index}`)}
+            ${roomSmartStop(t, state.locale, room.name, settings, held, (patch) =>
+              this.#intent({ type: "patch-room-settings", roomId: room.roomId, ...patch }))}
             <label class="ms-field">${t("v4_daily_limit_title", "Daily clean limit")}
               <select
                 class="ms-select"
@@ -668,7 +636,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           <ul class="ms-group" role="list" aria-label=${t("v4_rooms_to_clean", "Rooms to clean")}>
             ${visible.map((room, index) => this.#row(state, room, index, held, atLimit, previewRoom(room.roomId)))}
           </ul>
-          ${this._open === "settings" ? this.#settingsDialog(state, rooms, held, anyDue, preview, previewRoom) : nothing}
+          ${this._open === "settings" ? this.#settingsDialog(state, rooms, held, anyDue, previewRoom) : nothing}
         `}
       </div>
     `;

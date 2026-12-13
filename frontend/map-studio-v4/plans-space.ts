@@ -1,6 +1,5 @@
 import { html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
-import { mopControl } from "./mop-control";
 import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
@@ -266,7 +265,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
           >
           <span>${this.t("v4_smart_stop_area_hint", "When you tap Stop, finish this area before docking.")}</span>
         </label>` : nothing}
-        ${mopControl(this.tr, this.state, draft.cleaningMode, "area")}
         ${this.#line(draft.id === null ? null : this.#inPlans(draft.id), "p")}
         ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}
         ${draft.id === null ? nothing : homePinSwitch(this.tr, this.state, { kind: "area", id: draft.id }, (intent) => this.emit(intent))}

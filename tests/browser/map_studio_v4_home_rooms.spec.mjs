@@ -998,11 +998,11 @@ for (const narrow of [true, false]) {
       await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }).selectOption("mop");
       const coverage = gallery.getByRole("combobox", { name: "Vacuum coverage for Kitchen" });
       await expect(coverage).toHaveCount(0);
-      await expect(gallery.getByRole("switch", { name: "Double-pass mopping" })).toBeVisible();
+      await expect(gallery.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
       const before = (await snapshot(page)).selection.roomSettings.find((room) => room.roomId === "room-a").coverageSetting;
       await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }).selectOption("vacuum_and_mop");
       await expect(coverage).toHaveValue(before);
-      await expect(gallery.getByRole("switch", { name: "Double-pass mopping" })).toBeVisible();
+      await expect(gallery.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
       await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }).selectOption("vacuum");
       await expect(coverage).toHaveValue(before);
     });

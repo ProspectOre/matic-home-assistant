@@ -2,7 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { RovingFocusController } from "./roving-focus";
-import { mopControl } from "./mop-control";
+import { roomSmartStop } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconNewArea, iconNoticeWarning } from "./icons";
 import { iconDue, iconMoveDown, iconMoveUp, iconPlus } from "./workflow-icons";
 import { shelfRow } from "./shelf-row";
@@ -602,35 +602,8 @@ export class MaticPlanViewsV4 extends LitElement {
             >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === room.coverageSetting}>${coverageLabel(this.#t, option)}</option>`)}</select>
           </label>`}
         </div>
-        ${this.#endSwitch(`smart-stop-room-${index}`, this.#t("v4_smart_stop", "Smart Stop"),
-          room.smartStop
-            ? this.#t("v4_smart_stop_room_on", "Stop sends the robot to the dock below this threshold. If progress is unknown, it finishes the room first.")
-            : this.#t("v4_smart_stop_room_off", "Stop sends the robot straight to the dock. Turn on Smart Stop to let it finish the room first."),
-          Boolean(room.smartStop), held, (on) => this.#patchRoom(index, { smartStop: on }),
-          this.#t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: name }))}
-        ${room.smartStop ? html`<label class="threshold">
-          <span id=${`smart-stop-threshold-${index}`}>${this.#t("v4_smart_stop_room_threshold", "Finish the room if it's at least {percent}% done", {
-            percent: this.#count(room.smartStopThreshold ?? 50),
-          })}</span>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            aria-labelledby=${`smart-stop-threshold-${index}`}
-            aria-valuetext=${`${this.#count(room.smartStopThreshold ?? 50)}%`}
-            aria-disabled=${gate.disabled}
-            aria-describedby=${gate.described}
-            .value=${String(room.smartStopThreshold ?? 50)}
-            @input=${(event: Event) => {
-              const input = event.currentTarget as HTMLInputElement;
-              if (held) input.value = String(room.smartStopThreshold ?? 50);
-              else this.#patchRoom(index, { smartStopThreshold: Number(input.value) });
-            }}
-          >
-        </label>` : nothing}
+        ${roomSmartStop(this.#t, this.state.locale, name, room, held, (patch) => this.#patchRoom(index, patch))}
         ${modeLocked ? html`<p class="schedule-note" id="mode-reason"><span>${this.#t("v4_cadence_clear_mop_to_change_normal", "Turn the mopping schedule off to change the cleaning mode.")}</span></p>` : nothing}
-        ${mopControl(this.#t, this.state, room.cadence?.mopEveryN ? "vacuum_and_mop" : room.cleaningMode, `plan-room-${index}`)}
         ${scheduleBlock({
           t: this.#t,
           state: this.state,
@@ -802,7 +775,6 @@ export class MaticPlanViewsV4 extends LitElement {
           this.#t("v4_smart_stop_area_hint", "When you tap Stop, finish this area before docking."), area.smartStop, held,
           (on) => this.#patchArea(area.areaId, { smartStop: on }),
           this.#t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: name }))}
-        ${mopControl(this.#t, this.state, area.cleaningMode, `plan-area-${position}`)}
       </div>` : nothing}
     </li>`;
   }

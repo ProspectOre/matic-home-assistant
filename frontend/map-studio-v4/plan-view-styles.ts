@@ -59,8 +59,6 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .relink { display: grid; flex: 1 0 100%; gap: var(--ms-space-1); padding-block-end: var(--ms-space-3); padding-inline-start: var(--ms-space-4); justify-items: start; }
 .run-end { display: grid; gap: var(--ms-space-2); }
 .run-end > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
-.threshold { display: grid; gap: var(--ms-space-1); font: var(--ms-t-body); }
-.threshold input { inline-size: 100%; min-block-size: var(--ms-control); accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 /* The Schedule block: the room card is its only border; groups are separated
    by space and a heading. */
 .schedule { display: grid; gap: var(--ms-space-3); min-inline-size: 0; margin-block-start: var(--ms-space-2); }

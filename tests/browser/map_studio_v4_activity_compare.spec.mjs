@@ -462,3 +462,29 @@ test("cleaning settings target the chosen room without rewriting the others @mob
   await dialog.getByRole("button", { name: "Customize Office" }).click();
   await expect(gallery.getByRole("button", { name: "Settings for Office" })).toBeFocused();
 });
+
+test("one-time Smart Stop uses the room slider and remembers limits @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+  await settleWorkspace(gallery);
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+  const toggle = gallery.getByRole("switch", { name: "Smart Stop for Kitchen" });
+  await toggle.click();
+  const slider = gallery.getByRole("slider", { name: "Finish threshold for Kitchen" });
+  await expect(slider).toHaveValue("50");
+  await slider.press("Home");
+  await expect(slider).toHaveValue("0");
+  await expect(toggle).toHaveAccessibleDescription(/always finish/);
+  await slider.press("End");
+  await expect(slider).toHaveValue("100");
+  await slider.press("ArrowLeft");
+  await expect(slider).toHaveValue("99");
+  await toggle.click();
+  await toggle.click();
+  await expect(slider).toHaveValue("99");
+  await slider.evaluate((input) => { input.value = "65"; input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await expect(slider).toHaveAttribute("aria-valuetext", "65%");
+  await slider.scrollIntoViewIfNeeded();
+  await settleWorkspace(gallery);
+  await page.screenshot({ path: test.info().outputPath("smart-stop-room.png"), scale: "css", animations: "disabled" });
+});

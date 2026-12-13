@@ -164,7 +164,7 @@ test.describe("plan Edit with custom areas", () => {
 
     await rows.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
-    const slider = gallery.getByRole("slider", { name: "Finish the room if it's at least 80% done", exact: true });
+    const slider = gallery.getByRole("slider", { name: "Finish threshold for Kitchen", exact: true });
     await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
     await expect(roomSwitch).toHaveAccessibleDescription(/If progress is unknown/);
     await expect(slider).toHaveValue("80");
@@ -172,7 +172,7 @@ test.describe("plan Edit with custom areas", () => {
     await slider.press("ArrowRight");
     const changedThreshold = Number(await gallery.getByRole("slider").inputValue());
     expect(changedThreshold).not.toBe(80);
-    await expect(gallery.getByRole("slider")).toHaveAccessibleName(`Finish the room if it's at least ${changedThreshold}% done`);
+    await expect(gallery.getByRole("slider")).toHaveAttribute("aria-valuetext", `${changedThreshold}%`);
     const sliderBox = await gallery.getByRole("slider").boundingBox();
     expect(sliderBox.height).toBeGreaterThanOrEqual(44);
     await roomSwitch.click();
@@ -202,7 +202,7 @@ test.describe("plan Edit with custom areas", () => {
     const rows = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
     await rows.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
-    const slider = gallery.getByRole("slider", { name: "Finish the room if it's at least 80% done", exact: true });
+    const slider = gallery.getByRole("slider", { name: "Finish threshold for Kitchen", exact: true });
     await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
     await expect(slider).toBeVisible();
     const sliderBox = await slider.boundingBox();
@@ -294,7 +294,7 @@ test.describe("plan Edit with custom areas", () => {
     await mode.selectOption("mop");
     await expect(coverage).toHaveCount(0);
     await expect(settings).toContainText("Mop");
-    await expect(list.getByRole("switch", { name: "Double-pass mopping" })).toBeVisible();
+    await expect(list.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
     // An area runs every time: it has no room schedule.
     await expect(list.getByRole("group", { name: /^Room schedule for / })).toHaveCount(0);
     const { planDraft } = await snapshot(page);
@@ -707,4 +707,20 @@ test.describe("custom area plan saves", () => {
     });
     expect(result).toEqual({ held: [false, "v4_reason_save_plan_areas"], done: ["Done", true], ready: true, unknown: true });
   });
+});
+
+test("Smart Stop percentages stay independent for each room @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
+  const rules = gallery.locator('[data-plan-edit-group="rules"]');
+  await expect(rules.getByRole("slider")).toHaveCount(0);
+  await expect(rules.getByRole("switch", { name: /Smart Stop/ })).toHaveCount(0);
+  await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+  await gallery.getByRole("button", { name: "Increase Finish threshold for Kitchen" }).click();
+  await expect(gallery.getByRole("slider", { name: "Finish threshold for Kitchen" })).toHaveValue("81");
+  await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
+  await gallery.getByRole("switch", { name: "Smart Stop for Living room" }).click();
+  await gallery.getByRole("button", { name: "Decrease Finish threshold for Living room" }).click();
+  const draft = (await snapshot(page)).planDraft;
+  expect(draft.rooms.find(r => r.roomId === "room-a")).toMatchObject({ smartStop: true, smartStopThreshold: 81 });
+  expect(draft.rooms.find(r => r.roomId === "room-b")).toMatchObject({ smartStop: true, smartStopThreshold: 49 });
 });

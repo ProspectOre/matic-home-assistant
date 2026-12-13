@@ -144,6 +144,5 @@ shows the circles the robot can clean, approximate size and the map rooms they t
 ## Robot settings, not cleaning settings
 
 Default cleaning mode and coverage, Double-pass mopping, Wi-Fi survey and
-photo privacy live in robot settings. A clean shows them only as effects
-("Double-pass mopping is on"). [Settings](settings.md) lists where each
+photo privacy live in robot settings. Double-pass mopping applies to every mop run on the selected robot. [Settings](settings.md) lists where each
 setting lives.

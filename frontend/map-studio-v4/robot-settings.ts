@@ -5,6 +5,7 @@ import { icon, iconChevronDown, iconChevronUp } from "./icons";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
 import { isSelectedRobotUnavailable } from "./state";
+import { mopControl } from "./mop-control";
 import { MapOptions } from "./map-options";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 
@@ -76,6 +77,8 @@ export class MaticRobotSettingsV4 extends SpaceView {
     const open = this._diagnostics;
     return html`<div class="stack">
       ${this.#robots()}
+      ${this.state.host.administrator && this.state.host.robotCount && !isSelectedRobotUnavailable(this.state)
+        ? html`<div class="ms-group settings-group">${mopControl(this.tr, this.state)}</div>` : nothing}
       <div class="ms-group settings-group">
         ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
         ${this.state.host.administrator ? html`<div>

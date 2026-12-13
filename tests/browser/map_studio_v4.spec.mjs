@@ -6538,7 +6538,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const cleaningSystem = inspector.getByLabel(/^Cleaning mode for /);
     await cleaningSystem.selectOption("mop");
     await expect(mode).toHaveCount(0);
-    await expect(inspector.getByRole("switch", { name: "Double-pass mopping" })).toBeVisible();
+    await expect(inspector.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
     await cleaningSystem.selectOption("vacuum_and_mop");
     await expect(mode).not.toHaveAttribute("aria-disabled", "true");
     await expect(mode).toHaveValue("heavy_duty");

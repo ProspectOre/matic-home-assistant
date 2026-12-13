@@ -25,6 +25,13 @@ font: var(--ms-t-meta);
 .ms-check input[aria-disabled="true"] { cursor: not-allowed; }
 /* A held row reads in the disabled colour, as a demoted card does. */
 .ms-check:has(input[aria-disabled="true"]) :is(bdi, small) { color: var(--ms-text-disabled); }
+.stop-adjust { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-2); }
+.stop-adjust .ms-range { min-inline-size: 0; padding: 0; touch-action: pan-y; }
+.stop-adjust .ms-btn { font-size: 1.25rem; padding: 0; }
+.room-stop { min-inline-size: 0; }
+.stop-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ms-space-2); }
+.stop-title strong { font: var(--ms-t-head); color: var(--ms-text); }
+.room-stop .ms-meta { margin: 0; overflow-wrap: anywhere; }
 /* .ms-range: 44 px tall, no UA margin (MS-RESP-09), the indicator colour. */
 .ms-range { display: block; inline-size: 100%; min-block-size: var(--ms-control); margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-range:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
