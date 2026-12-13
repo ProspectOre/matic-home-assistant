@@ -342,6 +342,7 @@ export async function installPanelFixture(page, {
           allowed: true, blocked: ["r3"], seconds: 900, wait: 0, running: false };
         if (options.method === "POST") {
           (window.__questions ??= []).push(JSON.parse(options.body));
+          if (window.__questionStatus) return new Response("{}", {status:window.__questionStatus});
           if (window.__holdQuestion) await window.__holdQuestion;
           return json({summary:"The door is closed."});
         }

@@ -788,3 +788,40 @@ test("a stale privacy form refreshes in place without overwriting newer restrict
   await expect(controls.getByLabel("Hall")).not.toBeChecked();
   expect(await page.evaluate(() => window.__photoControls.blocked)).toEqual(["r1", "r3"]);
 });
+
+test("suggestions only draft questions and retries require an explicit send", async ({page}) => {
+  await page.setViewportSize({width:390, height:844});
+  const panel = await mountPanel(page, GALLERY);
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.locator(".shot").first().click();
+  const viewer = gallery.getByRole("dialog");
+  await viewer.getByRole("button", {name:"Ask AI", exact:true}).click();
+  await viewer.getByRole("button", {name:"Any obstacles?"}).click();
+  const field = viewer.getByRole("textbox");
+  await expect(field).toHaveValue("Any obstacles?");
+  await expect(field).toBeFocused();
+  await field.fill("Any obstacles near the door?");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({width, height:844});
+    await expect(panel.locator(width === 390 ? ".sheet-panel" : ".workflow").locator("matic-photo-gallery-v4")).toHaveCount(1);
+    await expect(field).toHaveValue("Any obstacles near the door?");
+  }
+  const send = viewer.getByRole("button", {name:"Send photo and question"});
+  await expect(send).toHaveAccessibleDescription(/Test task will receive the full photo/);
+  expect(await page.evaluate(() => window.__questions)).toBeUndefined();
+  for (const [status, message] of [[409, /Test task is unavailable/], [503, /No answer came back/]]) {
+    await page.evaluate(code => {window.__questionStatus = code;}, status);
+    await send.click();
+    await expect(viewer.getByRole("alert")).toHaveText(message);
+    await expect(field).toHaveValue("Any obstacles near the door?");
+  }
+  await page.evaluate(() => {window.__questionStatus = 404;});
+  await send.click();
+  await expect(viewer.getByRole("alert")).toHaveText("This photo is no longer available.");
+  await expect(send).toHaveCount(0);
+  await viewer.getByRole("button", {name:"Refresh photos"}).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(gallery.locator(".shot")).toHaveCount(3);
+  expect(await page.evaluate(() => window.__questions)).toHaveLength(3);
+});

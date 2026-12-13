@@ -103,7 +103,12 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .ask { display:grid; gap:.75rem; inline-size:min(100%, 34rem); margin-inline:auto; padding:1rem; border-radius:1.25rem; background:#202326; color:#f6f7f8; color-scheme:dark; }
 .ask h3 { font:var(--ms-t-title); margin:0 }
 .ask textarea,.ask select { inline-size:100%; min-inline-size:0; font:inherit; font-size:1rem; background:#101214; color:white; border:1px solid #75797e; border-radius:.75rem; padding:.75rem; }
-.ask textarea { resize:vertical }
+.ask textarea { resize:vertical; min-block-size:3.75rem; }
+.ask .suggestions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.viewer .ask .suggestions button { font:var(--ms-t-meta); padding-inline:.75rem; color:#a9eafa; }
+.viewer .ask .sharing { color:#c6cbd0; }
+.viewer .ask .answer { font:var(--ms-t-body); }
+.ask .asked { white-space:pre-wrap; }
 .ask .asked { color:#bcc6cb }
 .ask .answer { font:var(--ms-t-body); white-space:pre-wrap }
 .viewer .ask .send { background:#8ee1f3; color:#102328; border:none }
@@ -182,6 +187,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   #task = "";
   #answer = "";
   #askError = "";
+  #missingPhoto = false;
   #fullRead: AbortController | null = null;
   #timeline: readonly GalleryPhoto[] = [];
   #timelineOf: PhotoGallery | null = null;
@@ -565,6 +571,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.#asking?.abort();
     this.#asking = null;
     this._ask = false;
+    this.#missingPhoto = false;
     this.#question = this.#task = this.#answer = this.#askError = "";
   }
 
@@ -576,7 +583,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   async #send(photo: GalleryPhoto, tasks: Record<string, string>) {
     const question = this.#question.trim();
     const task = this.#task;
-    if (!this.backend || !this.entryId || this.#asking || !this._ask || this._open?.id !== photo.id ||
+    if (!this.backend || !this.entryId || this.#asking || this.#missingPhoto || !this._ask || this._open?.id !== photo.id ||
       !this._full || this._compare || !question || question.length > 500 || !Object.hasOwn(tasks, task)) return;
     const read = new AbortController();
     this.#asking = read;
@@ -593,9 +600,17 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this.#answer = reply.summary;
     } catch (error) {
       if (read.signal.aborted) return;
-      this.#askError = error instanceof BackendError && error.status === 404
-        ? this.#t("v4_ask_missing", "This photo is no longer available. Close the viewer and refresh Photos.")
-        : this.#t("v4_ask_failed", "No answer received. Check the AI task before sending again.");
+      const status = error instanceof BackendError ? error.status : null;
+      if (status === 404) {
+        this.#missingPhoto = true;
+        this.#askError = this.#t("v4_ask_missing", "This photo is no longer available.");
+      } else if (status === 409) {
+        this.#askError = Object.keys(tasks).length > 1
+          ? this.#t("v4_ask_switch", "{task} is unavailable. Choose another AI task or try again later.", {task:tasks[task]!})
+          : this.#t("v4_ask_offline", "{task} is unavailable. Try again later.", {task:tasks[task]!});
+      } else {
+        this.#askError = this.#t("v4_ask_failed", "No answer came back. You can resend your question.");
+      }
     } finally {
       if (!read.signal.aborted) { this.#asking = null; this.requestUpdate(); }
     }
@@ -607,21 +622,31 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     return html`<section class="ask">
       <header><h3>${this.#t("v4_ask", "Ask AI")}</h3>
         <button class="ms-btn" @click=${this.#backToPhoto}>${this.#t("v4_ask_back", "Back to photo")}</button></header>
-      ${this.#answer ? html`<p class="asked">${this.#question}</p>
+      ${this.#missingPhoto ? html`<p role="alert">${this.#askError}</p>
+        <button class="ms-btn send" @click=${() => { this.#close(); void this.#read(); }}>${this.#t("v4_ask_refresh", "Refresh photos")}</button>`
+        : this.#answer ? html`<p class="asked">${this.#question}</p>
         <p role="status" class="answer">${this.#answer}</p>
         <button class="ms-btn" @click=${() => { this.#answer = this.#question = ""; this.requestUpdate(); this.#focusQuestion(); }}>
           ${this.#t("v4_ask_more", "Ask another question")}</button>`
-        : html`<textarea maxlength="500" rows="2" ?disabled=${busy} .value=${this.#question}
-          aria-label=${this.#t("v4_photo_question", "Question")} placeholder=${this.#t("v4_ask_hint", "What would you like to know about this photo?")}
+        : html`${!this.#question.trim() ? html`<div class="suggestions">
+            ${[this.#t("v4_ask_describe", "What’s in view?"), this.#t("v4_ask_obstacles", "Any obstacles?")].map(prompt => html`
+              <button class="ms-btn" type="button" @click=${() => {
+                this.#question = prompt;
+                this.requestUpdate();
+                this.#focusQuestion();
+              }}>${prompt}</button>`)}
+          </div>` : nothing}
+          <textarea maxlength="500" rows="2" ?disabled=${busy} .value=${this.#question}
+          aria-label=${this.#t("v4_photo_question", "Question")} placeholder=${this.#t("v4_ask_hint", "Ask about this photo…")}
           @input=${(e: Event) => { this.#question = (e.target as HTMLTextAreaElement).value; this.#askError = ""; this.requestUpdate(); }}></textarea>
           ${Object.keys(tasks).length > 1 || !Object.hasOwn(tasks, task) ? html`<select aria-label=${this.#t("v4_photo_task", "AI task")} ?disabled=${busy}
             @change=${(e: Event) => { this.#task = (e.target as HTMLSelectElement).value; this.#askError = ""; this.requestUpdate(); }}>
             <option value="">${this.#t("v4_ask_choose", "Choose an AI task")}</option>
-            ${Object.entries(tasks).map(([id, name]) => html`<option value=${id} ?selected=${task===id}>${name} · ${id}</option>`)}
+            ${Object.entries(tasks).map(([id, name]) => html`<option value=${id} ?selected=${task===id}>${Object.values(tasks).filter(value => value === name).length > 1 ? `${name} · ${id}` : name}</option>`)}
           </select>` : nothing}
-          ${task && Object.hasOwn(tasks, task) ? html`<p>${this.#t("v4_ask_share", "{task} will receive the full photo and your question. It may use a cloud provider.", {task:tasks[task]!})}</p>` : nothing}
+          ${task && Object.hasOwn(tasks, task) ? html`<p class="sharing" id="sharing">${this.#t("v4_ask_share", "{task} will receive the full photo and your question. It may process them in the cloud.", {task:tasks[task]!})}</p>` : nothing}
           ${this.#askError ? html`<p role="alert">${this.#askError}</p>` : nothing}
-          <button class="ms-btn send" ?disabled=${busy || !this.#question.trim() || !Object.hasOwn(tasks, task)}
+          <button class="ms-btn send" aria-describedby="sharing" ?disabled=${busy || !this.#question.trim() || !Object.hasOwn(tasks, task)}
             @click=${() => void this.#send(photo, tasks)}>${busy ? this.#t("v4_ask_wait", "Waiting for an answer…") : this.#t("v4_ask_send", "Send photo and question")}</button>`}
     </section>`;
   }
@@ -656,7 +681,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         ${this._full && !this._compare && Object.keys(tasks).length ? html`<button class="ms-btn ask-open" @click=${() => {
           this._ask = true;
           this.#task = Object.keys(tasks).length === 1 ? Object.keys(tasks)[0]! : "";
-          this.#focusQuestion();
+          if (matchMedia("(pointer: coarse)").matches) {
+            void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(".suggestions button")?.focus({preventScroll:true}));
+          } else this.#focusQuestion();
         }}>${this.#t("v4_ask", "Ask AI")}</button>` : nothing}
         <button class="ms-btn glyph" type="button" title=${star} aria-label=${star} aria-pressed=${String(photo.starred)} aria-disabled=${String(this._starring)} @click=${() => void this.#star(photo)}>
           ${icon(photo.starred ? mdiStar : mdiStarOutline)}</button>

@@ -1428,27 +1428,18 @@ export class MaticMapShellV4 extends LitElement {
                     ${drawReady ? this.#drawTools.value?.renderDrawTools(state, { intent: this.#intent, openBrush: () => this.#intent({ type: "set-precision-open", value: !this.state.precisionOpen }), t: this.#t }, "grid") : nothing}
                   </div>
                 ` : nothing}
-                <div
-                  class="sheet-panel"
-                  id="sheet-panel"
-                  @pointerdown=${this.#sheet.bodyDown}
-                  @pointermove=${this.#sheet.bodyMove}
-                  @pointerup=${this.#sheet.bodyUp}
-                  @pointercancel=${this.#sheet.bodyUp}
-                >
-                  ${showDrawTools ? nothing : this.#panelTop(state)}
-                  <div class="sheet-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                </div>
-                ${compact ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
-                ${this.#sheet.detent === "peek" ? nothing : tabs}
-              ` : html`
-                ${state.fullMap ? nothing : html`${now}${tabs}`}
-                <section class="workflow">
-                  ${this.#panelTop(state)}
-                  <div class="workflow-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                  ${this.#actionBar(state, primary, secondary, tertiary)}
-                </section>
-              `}
+              ` : state.fullMap ? nothing : html`${now}${tabs}`}
+              <section class=${narrow ? "sheet-panel" : "workflow"} id=${narrow ? "sheet-panel" : nothing}
+                @pointerdown=${narrow ? this.#sheet.bodyDown : nothing}
+                @pointermove=${narrow ? this.#sheet.bodyMove : nothing}
+                @pointerup=${narrow ? this.#sheet.bodyUp : nothing}
+                @pointercancel=${narrow ? this.#sheet.bodyUp : nothing}>
+                ${showDrawTools ? nothing : this.#panelTop(state)}
+                <div class=${narrow ? "sheet-body" : "workflow-body"} role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
+                ${narrow ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
+              </section>
+              ${narrow && !compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
+              ${narrow && this.#sheet.detent !== "peek" ? tabs : nothing}
             </aside>
 
             ${state.fullMap ? html`
