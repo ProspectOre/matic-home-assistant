@@ -351,7 +351,7 @@ test.describe("home shortcuts: review fixes", () => {
       expect((await tile.boundingBox()).height).toBeGreaterThanOrEqual(52);
       expect((await tile.boundingBox()).width).toBeGreaterThanOrEqual(44);
       expect((await run.boundingBox()).width).toBeGreaterThanOrEqual(44);
-      await expect(tile.locator(".shortcut-open .ms-row__lead")).toBeVisible();
+      await expect(tile.locator(".shortcut-open .ms-row__lead")).toHaveCount(0);
       await page.keyboard.press("Tab");
       await run.focus();
       await expect(run).toBeFocused();
@@ -693,7 +693,8 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     // The heading names the group independently of its reorder control.
     await expect(shortcutsHeading).toHaveText("Shortcuts");
     await expect(panel.getByRole("group", { name: "Shortcuts", exact: true })).toBeVisible();
-    await expect(editButton).toHaveText("Reorder");
+    await expect(editButton.locator("svg")).toBeVisible();
+    await expect(editButton).toHaveAttribute("title", "Reorder");
     const [headingBox, editBox] = await Promise.all([panel.locator(".home-shortcuts-heading").boundingBox(), editButton.boundingBox()]);
     expect(headingBox).not.toBeNull();
     expect(editBox).not.toBeNull();

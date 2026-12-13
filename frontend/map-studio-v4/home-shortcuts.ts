@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { icon, iconNoticeWarning, iconPlan } from "./icons";
-import { iconArea, iconMoveDown, iconMoveUp } from "./workflow-icons";
+import { icon, iconNoticeWarning } from "./icons";
+import { iconReorder, iconMoveDown, iconMoveUp } from "./workflow-icons";
 import type { SavedArea, SavedPlan } from "./backend-contracts";
 import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { areaSelection, draftForPlan } from "./state";
@@ -65,7 +65,7 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
   const checking = check && status === "loading";
   const reasonAction = review || check || paused || held || enabled ? null : action;
   const reasonId = `shortcut-reason-${position}`;
-  const body = html`${host.editing ? nothing : html`<span class="ms-row__lead">${icon(pin.kind === "plan" ? iconPlan : iconArea)}</span>`}<span class="ms-row__body">
+  const body = html`<span class="ms-row__body">
     <strong class="card-title"><span class="card-name"><bdi>${name}</bdi></span>${paused ? html`<span class="ms-chip" id=${reasonId}>${t("v4_paused", "Paused")}</span>` : nothing}</strong>
     ${review ? html`<small id=${reasonId}>${actionReason(t, action, false, host.emit)}</small>`
       : check ? html`<small id=${reasonId} role="status">${checking
@@ -150,9 +150,10 @@ const homeShortcuts = (host: ShortcutHost) => {
   const heading = t("v4_shortcuts_heading", "Shortcuts");
   return html`${visiblePins.length === 1 ? nothing : html`<div class="home-shortcuts-heading">
       <h3 class="ms-section-heading" id="shortcuts-heading">${heading}</h3>
-      ${canReorder ? html`<button class="ms-btn" type="button"
+      ${canReorder ? html`<button class=${editing ? "ms-btn" : "ms-btn ms-btn--icon"} type="button"
+        title=${editing ? nothing : t("v4_reorder", "Reorder")}
         aria-label=${editing ? t("v4_done_reordering_home_shortcuts", "Done reordering shortcuts") : t("v4_reorder_home_shortcuts", "Reorder shortcuts")}
-        @click=${host.toggleEditing}>${editing ? t("v4_action_done", "Done") : t("v4_reorder", "Reorder")}</button>` : nothing}
+        @click=${host.toggleEditing}>${editing ? t("v4_action_done", "Done") : icon(iconReorder)}</button>` : nothing}
     </div>`}
     <div class="quick-actions home-shortcuts" role="group" aria-label=${heading}>${rows}${state.homePins.status === "error" ? html`<p class="pins-error">${t("v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button></p>` : nothing}
       ${planError && !visiblePins.some(pin => pin.kind === "plan" && plans.some(plan => plan.id === pin.id && plan.enabled)) ? html`<p class="pins-error">${t("v4_shortcuts_plans_unavailable", "Saved plan shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "plans" })}>${t("v4_shortcuts_open_plans", "Open Plans")}</button></p>` : nothing}

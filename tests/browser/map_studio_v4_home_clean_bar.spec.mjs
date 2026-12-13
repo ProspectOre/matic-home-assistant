@@ -595,3 +595,18 @@ test("Home fits one shortcut without a redundant heading and keeps the group nam
   const body = sheet.locator(".sheet-body");
   expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 });
+
+test("three Home shortcuts clear the navigation bar on a phone", async ({ page }) => {
+  const gallery = await stage(page, { width: 390, height: 844 }, "steps=home-shortcuts");
+  const shortcuts = gallery.locator(".home-shortcuts article");
+  await expect(shortcuts).toHaveCount(3);
+  const nav = gallery.getByRole("navigation", { name: "Spaces" });
+  await expect.poll(async () => {
+    const last = await shortcuts.last().boundingBox();
+    return (await nav.boundingBox()).y - last.y - last.height;
+  }).toBeGreaterThanOrEqual(8);
+  const reorder = gallery.getByRole("button", { name: "Reorder shortcuts" });
+  expect((await reorder.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await reorder.press("Enter");
+  await expect(gallery.getByRole("button", { name: "Done reordering shortcuts" })).toBeVisible();
+});

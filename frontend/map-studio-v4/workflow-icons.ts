@@ -5,6 +5,7 @@ import {
   mdiArrowUp,
   mdiCalendarCheck,
   mdiDotsVertical,
+  mdiDragHorizontal,
   mdiMinus,
   mdiVectorPolygon,
   mdiPlus,
@@ -13,6 +14,7 @@ import {
 export const iconArea = mdiVectorPolygon;
 export const iconDue = mdiCalendarCheck;
 export const iconMinus = mdiMinus;
+export const iconReorder = mdiDragHorizontal;
 export const iconMoveDown = mdiArrowDown;
 export const iconMoveUp = mdiArrowUp;
 export const iconOverflow = mdiDotsVertical;
