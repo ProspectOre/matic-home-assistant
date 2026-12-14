@@ -47,10 +47,7 @@ export const parsePreferences = (value: unknown): MapPreferences => {
   const fallback = defaults();
   if (!value || typeof value !== "object") return fallback;
   const raw = value as Record<string, unknown>;
-  const rawView = raw.view === "three" || raw.view === "top" || raw.view === "rooms"
-    ? raw.view
-    : fallback.view;
-  const view: MapView = rawView === "rooms" ? "top" : rawView;
+  const view: MapView = raw.view === "top" || raw.view === "rooms" ? "top" : fallback.view;
   const quality: MapQuality = raw.quality === "auto"
     || raw.quality === "efficient"
     || raw.quality === "balanced"
@@ -63,7 +60,9 @@ export const parsePreferences = (value: unknown): MapPreferences => {
   const cameras: Partial<Record<MapView, CameraPreference>> = {};
   for (const name of ["three", "top"] as const) {
     const parsed = cameraPreference(rawCameras[name]);
-    if (parsed) cameras[name] = parsed;
+    // A distant overview is useful during a gesture, but restoring it can
+    // leave the floor smaller than its labels. Drop its pan along with zoom.
+    if (parsed && parsed.zoom >= 0.5) cameras[name] = parsed;
   }
   return {
     version: 4,

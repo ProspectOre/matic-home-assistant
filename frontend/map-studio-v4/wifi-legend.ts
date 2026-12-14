@@ -9,6 +9,7 @@ type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholde
 
 interface WifiLegendContext {
   readonly layer: WifiSignalLayer;
+  readonly compact: boolean;
   readonly scene: SceneModel;
   /** The map point the user last tapped, if any. */
   readonly spot: MapPoint | null;
@@ -47,7 +48,7 @@ let cached: { readonly layer: WifiSignalLayer; readonly metadata: SceneModel["me
  * The Wi-Fi legend distinguishes surveyed values from places without data.
  * map-layers.ts places it.
  */
-export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLegendContext) => {
+export const wifiLegend = ({ layer, compact, scene, spot, locale, imperial, t }: WifiLegendContext) => {
   if (!layer.cells.length) return nothing;
   const dbm = (value: number): string => t("v4_wifi_dbm", "{dbm} dBm", { dbm: Math.round(value) });
   const band = (value: number) => {
@@ -85,7 +86,7 @@ export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLege
       .wifi-legend td + td { text-align: end; white-space: nowrap; padding-inline-start: var(--ms-space-2); }
       @media (forced-colors: active) { .wifi-swatch { forced-color-adjust: none; } }
     </style>
-    <details class="wifi-legend ms-surface ms-surface--floating" open>
+    <details class="wifi-legend ms-surface ms-surface--floating" ?open=${!compact || Boolean(spot)}>
       <summary>${t("v4_wifi_signal", "Wi-Fi signal")}</summary>
       <p class="ms-meta" data-wifi-coverage>${t("v4_wifi_samples_note", "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.")}</p>
       <ul class="wifi-bands">${WIFI_BANDS.map(({ band: name, colour }, index) => html`

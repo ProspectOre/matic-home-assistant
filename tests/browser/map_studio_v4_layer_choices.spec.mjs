@@ -369,3 +369,34 @@ test("Layers explains hidden restrictions and empty data without changing contro
   await expect(quick(panel, "wifi")).toHaveAccessibleDescription("");
   await expect(quick(panel, "floor-types")).toHaveAccessibleDescription("");
 });
+
+test("desktop launch fits a distant saved camera and keeps both layer keys compact", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 841 });
+  const wifiSignal = { ...SURVEY, cells: [
+    { x: 0.152, y: 0.152, size: 0.3048, dbm: -48, samples: 3, updated_at: Math.floor(Date.now() / 1000) },
+  ] };
+  const first = await mount(page);
+  const cameraKey = await first.evaluate((panel) => {
+    const { owner, resources: { entry } } = panel.getWorkspaceSnapshot();
+    return JSON.stringify([owner.userKey, entry.entryId, entry.selectedFloorOrdinal, entry.mapFloorOrdinal, entry.mapSessionKey]);
+  });
+  await page.evaluate(({ key, cameraKey }) => {
+    localStorage.setItem(key, JSON.stringify({
+      version: 4, cameraKey, view: "top",
+      cameras: { top: { yaw: 0, pitch: 1.5, zoom: 0.125, targetX: 1, targetZ: -1 } },
+      layers: { "synthetic-entry": { floorTypes: true, wifi: true, labels: true, zones: true } },
+    }));
+  }, { key: PREFERENCES, cameraKey });
+  const panel = await mount(page, { wifiSignal });
+  await expect.poll(() => shown(panel)).toMatchObject({ wifi: "ready", floorTypes: "ready" });
+  await expect.poll(() => panel.locator(".map-canvas").evaluate((canvas) => {
+    const d = canvas.rendererDiagnostics();
+    return d.fitActive && d.cameraDistance === d.fitDistance;
+  })).toBe(true);
+  for (const selector of [".map-key", ".wifi-legend"]) {
+    const legend = panel.locator(selector);
+    await expect(legend).toHaveJSProperty("open", false);
+    await legend.locator(":scope > summary").click();
+    await expect(legend).toHaveJSProperty("open", true);
+  }
+});

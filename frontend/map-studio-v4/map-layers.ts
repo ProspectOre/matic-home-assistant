@@ -54,7 +54,9 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     robotDot ? ["robot", "", t("v4_key_robot_now", "Robot now")] : null,
   ].filter((row): row is string[] => row !== null);
   if (!rows.length) return nothing;
-  return html`<details class="map-key ms-surface ms-surface--floating" ?open=${!(state.workflow === "runs" && state.narrowHint && trail)}>
+  const compact = state.workflow === "runs" && state.narrowHint && trail
+    || live && state.wifiSignal?.status === "ready" && state.wifiSignal.cells.length > 0;
+  return html`<details class="map-key ms-surface ms-surface--floating" ?open=${!compact}>
     <summary>${t("v4_map_key", "Map key")}</summary>
     <ul>${rows.map(([key, style, label]) => html`<li data-key=${key}>
       ${replay && key === "trail" ? html`<span>${t("v4_camera_earlier", "Earlier")}</span>
@@ -78,7 +80,7 @@ export const mapLegends = (context: MapLegendsContext) => {
   const key = mapKey(context);
   const wifi = scene && state.dataMode === "live" && !state.floor.readOnly && state.selection.floorId === "current"
     && state.wifiSignal?.status === "ready"
-    ? wifiLegend({ layer: state.wifiSignal, scene, spot, locale: state.locale, imperial: state.imperial, t }) : nothing;
+    ? wifiLegend({ layer: state.wifiSignal, compact: key !== nothing, scene, spot, locale: state.locale, imperial: state.imperial, t }) : nothing;
   if (key === nothing && wifi === nothing && inspect === nothing) return nothing;
   return html`
     <style>
