@@ -102,9 +102,9 @@ export const dialogCopy = (
             ? t("v4_reset_mop_cadence_title", "Reset mopping progress?")
             : t("v4_reset_coverage_cadence_title", "Reset vacuum rotation progress?"),
         detail: resetMode === "both"
-          ? t("v4_reset_shared_cadence_both_detail", "Both counts for {room} will restart at zero across all plans using room defaults. Cleaning history stays intact.", { room: resetRoomName })
+          ? t("v4_reset_shared_cadence_both_detail", "Both counts for {room} will restart at zero across all plans using this routine. Cleaning history stays intact.", { room: resetRoomName })
           : policy?.scope === "shared"
-            ? t("v4_reset_shared_cadence_detail", "The count for {room} will restart at zero across all plans using room defaults. Other counts and cleaning history stay intact.", { room: resetRoomName })
+            ? t("v4_reset_shared_cadence_detail", "The count for {room} will restart at zero across all plans using this routine. Other counts and cleaning history stay intact.", { room: resetRoomName })
             : t("v4_reset_private_cadence_detail", "The count for {room} will restart at zero in this plan only. Other counts and cleaning history stay intact.", { room: resetRoomName }),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("v4_reset", "Reset"),

@@ -30,7 +30,6 @@ export const stepInterval = (current: number | null, delta: -1 | 1, minimum = IN
  */
 export const stepperStyles = css`
 .ms-stepper { --ms-local: var(--ms-surface-card); display: inline-grid; flex: none; grid-template-columns: var(--ms-control) minmax(3rem, 4.5rem) var(--ms-control); gap: var(--ms-space-1); align-items: center; border: 1px solid var(--ms-line-strong); border-radius: var(--ms-radius-sm); background: var(--ms-local); }
-.ms-stepper--readonly { grid-template-columns: minmax(3rem, 4.5rem); }
 .ms-stepper .ms-btn { border-radius: calc(var(--ms-radius-sm) - 1px); }
 .ms-stepper input { inline-size: 100%; min-inline-size: 0; min-block-size: var(--ms-control); margin: 0; padding: 0; border: 0; border-radius: var(--ms-radius-xs); color: var(--ms-text); background: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); font-variant-numeric: tabular-nums; text-align: center; appearance: textfield; -moz-appearance: textfield; }
 /* Only − and + step the value: the browser's own spin buttons are hidden. */
@@ -52,8 +51,6 @@ interface StepperOptions {
   readonly describedBy: string | null;
   /** Why − and + can't act now (a hold or a mode conflict); null while they can. */
   readonly heldBy: string | null;
-  /** A joined schedule: the field is read-only and − and + are gone. */
-  readonly readonly: boolean;
   readonly t: Translate;
   readonly commit: (value: number | null) => void;
 }
@@ -73,17 +70,16 @@ export const stepper = (o: StepperOptions): TemplateResult => {
     placeholder=${t("v4_cadence_off", "Off")}
     aria-label=${o.label}
     aria-describedby=${o.describedBy ?? nothing}
-    aria-disabled=${held && !o.readonly ? "true" : nothing}
-    ?readonly=${o.readonly || held}
+    aria-disabled=${held ? "true" : nothing}
+    ?readonly=${held}
     .value=${value === null ? "" : String(value)}
     @change=${(event: Event) => {
       const input = event.currentTarget as HTMLInputElement;
-      const next = o.readonly || held ? value : snapInterval(input.value, input.validity.badInput, value, minimum);
+      const next = held ? value : snapInterval(input.value, input.validity.badInput, value, minimum);
       input.value = next === null ? "" : String(next);
       if (next !== value) o.commit(next);
     }}
   >`;
-  if (o.readonly) return html`<span class="ms-stepper ms-stepper--readonly">${field}</span>`;
   const end = (delta: -1 | 1) => {
     const atEnd = delta < 0 ? value === null : value === INTERVAL_MAX;
     const reason = atEnd

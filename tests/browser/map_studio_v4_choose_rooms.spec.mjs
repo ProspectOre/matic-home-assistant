@@ -272,7 +272,7 @@ test("one-time settings show only changes for this clean @mobile", async ({ page
   const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
   await settingsRow(gallery).click();
   const dialog = settingsDialog(gallery);
-  const toggle = dialog.getByRole("switch", { name: "Use room defaults" });
+  const toggle = dialog.getByRole("switch", { name: "Use shared routines" });
   await expect(dialog).toContainText("Heavy duty vacuum in Living room.");
   await dialog.screenshot({ path: info.outputPath("once.png"), scale: "css", animations: "disabled" });
   await toggle.click();
@@ -295,11 +295,11 @@ test("what wins is shown", async ({ page }) => {
   const why = "Also mopping Kitchen.";
   await expect(settingsDialog(gallery)).toContainText(why);
   // Without room schedules nothing is added.
-  await settingsDialog(gallery).getByRole("switch", { name: "Use room defaults" }).click();
+  await settingsDialog(gallery).getByRole("switch", { name: "Use shared routines" }).click();
   await expect.poll(async () => (await snapshot(page)).selection.useRoomSchedule).toBe(false);
   await expect(settingsDialog(gallery)).not.toContainText(why);
   await expect(rooms.nth(0)).toHaveAccessibleName("Kitchen");
-  await settingsDialog(gallery).getByRole("switch", { name: "Use room defaults" }).click();
+  await settingsDialog(gallery).getByRole("switch", { name: "Use shared routines" }).click();
   // A clean that already mops has nothing added.
   await settingsDialog(gallery).getByRole("combobox", { name: "Cleaning mode", exact: true }).selectOption("vacuum_and_mop");
   await expect(settingsDialog(gallery)).not.toContainText(why);
@@ -395,9 +395,12 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await expect(frequency).toBeInViewport({ ratio: 1 });
   await frequency.click();
   await expect(editor.locator(".frequency-choice")).toBeInViewport({ ratio: 1 });
-  await expect(editor.getByRole("radio", { name: "Use room defaults" })).toHaveAccessibleDescription("Plans using these defaults count cleans together.");
+  await expect(editor.getByRole("radio", { name: "Shared across plans" })).toHaveAccessibleDescription("Count cleans from all plans using this routine.");
   await panelOf(gallery).screenshot({ path: info.outputPath("frequency.png"), scale: "css", animations: "disabled" });
-  await expect(editor.getByRole("radio", { name: "Always use plan settings" })).toHaveAccessibleDescription("Same clean every time. No shared count.");
+  await expect(editor.getByRole("radio")).toHaveCount(2);
+  await expect(editor.getByRole("radio", { name: "This plan only" })).toBeChecked();
+  await editor.getByRole("switch", { name: "Occasional mopping" }).click();
+  expect((await snapshot(page)).planDraft.rooms[3].cadence).toMatchObject({ scope: "plan", mopEveryN: 2 });
   expect((await snapshot(page)).planDraft.rooms.map(room => room.cleaningMode)).toEqual(["vacuum", "vacuum", "vacuum", "vacuum"]);
   await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
   await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();

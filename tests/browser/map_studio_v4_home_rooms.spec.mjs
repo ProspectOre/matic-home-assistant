@@ -1026,9 +1026,9 @@ for (const narrow of [true, false]) {
       await expect(body).toBeVisible();
       await expect(body.getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("vacuum");
       await expect(body.getByRole("combobox", { name: "Vacuum coverage" })).toHaveValue("standard");
-      const due = body.getByRole("switch", { name: "Use room defaults" });
+      const due = body.getByRole("switch", { name: "Use shared routines" });
       await expect(due).toHaveAttribute("aria-checked", "true");
-      await expect(due).toHaveAccessibleDescription(/Follow each room’s cleaning frequency/);
+      await expect(due).toHaveAccessibleDescription(/Follow each room’s cleaning routine/);
       await due.click();
       await expect.poll(async () => (await snapshot(page)).selection.useRoomSchedule).toBe(false);
       await expect(due).toHaveAttribute("aria-checked", "false");
@@ -1177,10 +1177,10 @@ for (const narrow of [true, false]) {
           roomSettings: state.selection.roomSettings.map((room) => room.roomId === "room-a" ? { ...room, cleaningMode: "mop" } : room) } },
         { blocker: "invalid_cadence_policy" }));
       });
-      await expect(checkLines(blocked).last()).toHaveText("Turn off \"Use room defaults\" to use this cleaning mode.");
+      await expect(checkLines(blocked).last()).toHaveText("Turn off \"Use shared routines\" to use this cleaning mode.");
       await expect(primaryReason(blocked)).toHaveText("Can't start until you change the settings noted above.");
       await settingsRow(blocked).click();
-      await blocked.getByRole("switch", { name: "Use room defaults" }).click();
+      await blocked.getByRole("switch", { name: "Use shared routines" }).click();
       await expect(checkLines(blocked).last()).toHaveText("These rooms can't be cleaned with the current settings. Change the settings or the rooms, then try again.");
     });
 
@@ -1240,7 +1240,7 @@ for (const narrow of [true, false]) {
       await expect(mode).toHaveAccessibleDescription(busy);
       await forceSelect(mode, "mop");
       await expect(mode).toHaveValue("vacuum");
-      const due = dialog.getByRole("switch", { name: "Use room defaults" });
+      const due = dialog.getByRole("switch", { name: "Use shared routines" });
       await expect(due).toHaveAttribute("aria-disabled", "true");
       await due.dispatchEvent("click");
       await dialog.getByRole("button", { name: "Done" }).click();

@@ -129,13 +129,13 @@ one-line summary:
    first. New rooms use robot defaults for mode and vacuum coverage. Room daily
    clean limits apply across plans and one-time cleans. A row shows differences.
 2. **Cleaning order**: Smart Order or Saved order.
-3. **Rules**, summarized from the saved plan: cleaning frequency, Hold occupied
+3. **Rules**, summarized from the saved plan: cleaning routine, Hold occupied
    rooms and When finished. When finished contains only Return to the dock;
    its summary can include the enabled Smart Stop room and area counts.
 4. **On Home**: show this plan as a Home shortcut.
 
-**Cleaning frequency** offers **Use room defaults**, **Customize for this plan**
-and **Always use plan settings**. [Which cleans count?](../room-schedules.md#which-cleans-count)
+**Cleaning routine** offers **Shared across plans** and **This plan only**.
+Turn both intervals off for the same clean every time. [Which cleans count?](../room-schedules.md#which-cleans-count)
 explains shared progress, manual starts and the Matic app.
 
 Drawing an area from Plans or a room card moves through Draw and Review. Review

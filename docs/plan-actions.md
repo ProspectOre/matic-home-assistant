@@ -32,7 +32,7 @@ their `smart_stop` is on. The legacy plan inputs `finish_current_room` and
 `finish_current_room_threshold` remain accepted but are deprecated. They seed
 entry settings only where those settings were not explicitly supplied.
 
-### Cleaning frequency and Smart Stop
+### Cleaning routine and Smart Stop
 
 These controls are independent. Frequency selects work before dispatch.
 Smart Stop decides what to do if you stop the active room.
@@ -53,11 +53,11 @@ Saving replaces the whole list, so include every room and custom area to keep.
     periodic_coverage_setting: heavy_duty
 ```
 
-- **Customize for this plan** uses `scope: plan`, the action default. This example
+- **This plan only** uses `scope: plan`, the action default. This example
   adds mopping every third clean and Heavy duty every second clean.
-- **Use room defaults** uses `scope: shared`. Joining an existing shared room
+- **Shared across plans** uses `scope: shared`. Joining an existing shared room
   adopts its rules and progress. Preview the plan before running it.
-- **Always use plan settings** uses `cadence: {scope: plan}` with no intervals.
+- For the same clean every time, use `cadence: {scope: plan}` with no intervals.
   Omitting `cadence` on replacement can preserve the old policy.
 - **Smart Stop** in this example finishes Kitchen if progress is at least 80%.
   Lower or unknown progress sends Matic to the dock immediately. Omitting Smart Stop fields on

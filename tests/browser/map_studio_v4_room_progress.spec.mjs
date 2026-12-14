@@ -17,7 +17,7 @@ test("room reset only mentions a next-clean request for the affected count @mobi
     await more.click();
     await gallery.getByRole("menuitem", { name: `Reset ${kind} progress for Kitchen` }).click();
     const dialog = gallery.getByRole("dialog", { name: `Reset ${kind} progress?` });
-    await expect(dialog).toContainText("Kitchen will restart at zero across all plans using room defaults");
+    await expect(dialog).toContainText("Kitchen will restart at zero across all plans using this routine");
     if (kind === "mopping") {
       await expect(dialog).not.toContainText("next clean");
       await dialog.screenshot({ path: info.outputPath("room-reset.png"), scale: "css", animations: "disabled" });

@@ -20,8 +20,8 @@ Matic Map, the sidebar page the integration adds, shown here with a sample home.
 - **Plans built around your home.** Save rooms and custom areas in one order,
   each with its own cleaning mode and Quick, Optimal or Heavy duty coverage,
   and preview the next run before it starts.
-- **Choose cleaning frequency.** Mop every few cleans or change vacuum coverage.
-  Share room defaults across plans or customize one plan.
+- **Choose a cleaning routine.** Mop every few cleans or change vacuum coverage.
+  Share progress across plans or customize one plan.
 - **Clean around your life.** Run plans when everyone leaves, during quiet
   hours or after a litter-box cycle, with ready-to-import blueprints.
 - **Set Smart Stop per room.** Choose how far along a room should be for
@@ -87,7 +87,7 @@ maps. Use Home Assistant automations to decide when plans run.
 | I want to… | Read |
 | --- | --- |
 | Build plans, choose the order and decide how Stop behaves | [Cleaning and plans](docs/cleaning.md) |
-| Mop or deep-clean a room every few cleans | [Cleaning frequency](docs/room-schedules.md) |
+| Mop or deep-clean a room every few cleans | [Cleaning routine](docs/room-schedules.md) |
 | Find my way around Home, Plans and Activity, the map and its layers | [Matic Map](docs/map.md) |
 | Clean when I leave, or when another device says so | [Automations and blueprints](docs/automation.md) |
 | Build a dashboard | [Entities](docs/entities.md) |

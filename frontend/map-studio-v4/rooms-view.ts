@@ -361,9 +361,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           ${anyDue ? html`
             <label class="ms-switch-row">
               <span class="ms-row__body">
-                <span id="due-label">${t("v4_include_due_schedule", "Use room defaults")}</span>
+                <span id="due-label">${t("v4_include_due_schedule", "Use shared routines")}</span>
                 <small class="ms-meta" id="due-help">${state.selection.useRoomSchedule
-                  ? t("v4_count_once", "Follow each room’s cleaning frequency.")
+                  ? t("v4_count_once", "Follow each room’s cleaning routine.")
                   : t("v4_once_off", "Only your choices apply this time. Completed work still counts.")}</small>
               </span>
               <button
@@ -415,7 +415,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const blockedLine = blocker === null || blocker === "daily_limit_reached" ? null
       : blocker === "invalid_cadence_policy" && state.selection.useRoomSchedule
         && state.selection.roomSettings.some((room) => room.cleaningMode !== "vacuum")
-        ? t("v4_room_preview_schedule_override", "Turn off \"Use room defaults\" to use this cleaning mode.")
+        ? t("v4_room_preview_schedule_override", "Turn off \"Use shared routines\" to use this cleaning mode.")
         : t("v4_room_preview_blocked", "These rooms can't be cleaned with the current settings. Change the settings or the rooms, then try again.");
     if (!due.length && !failed && !blockedLine && !dailyHeldCopy) return nothing;
     return html`
@@ -526,7 +526,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
               ${roomSmartStop(t, state.locale, room.name, settings, held, (patch) =>
                 this.#intent({ type: "patch-room-settings", roomId: room.roomId, ...patch }), "once")}
               ${defaults ? html`<div class="ms-row__body" data-room-frequency>
-                <span class="ms-row__title">${t("v4_room_schedule", "Cleaning frequency")}</span>
+                <span class="ms-row__title">${t("v4_room_schedule", "Cleaning routine")}</span>
                 <small class="ms-meta">${defaults}</small>
                 ${!state.selection.useRoomSchedule ? html`<small class="ms-meta">${t("v4_frequency_skip", "Using your settings for this clean.")}</small>` : nothing}
               </div>` : nothing}

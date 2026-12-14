@@ -47,7 +47,7 @@ the Matic app or by a robot schedule, when the robot reports a completed mode
 with a duration above zero. These cleans never create a plan run.
 
 **App-started cleanings**, on by default in the integration's options, also
-lets them advance [shared cleaning frequency](room-schedules.md).
+lets them advance [shared cleaning counts](room-schedules.md).
 
 - Counting starts when the option is turned on, with no backfill. Turning it
   off keeps earlier counts. Creating or rebinding a shared schedule starts a

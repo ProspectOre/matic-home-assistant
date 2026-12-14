@@ -23,7 +23,7 @@ discarding changes. **More actions** > **Delete** removes the plan.
 
 **Matic settings** (Settings > Devices & services > Matic (Unofficial) >
 Configure) sets the default plan and resets room cleaning history. Rooms can
-also have [cleaning frequency rules](room-schedules.md).
+also have [cleaning routines](room-schedules.md).
 
 <a id="how-a-plan-runs"></a>
 ### How a plan runs
@@ -103,7 +103,7 @@ Tap **Repeat** to pick from the last five cleans. Tap outside to cancel.
 In **Choose rooms**, select rooms on the map or list. **Cleaning settings** sets the mode and coverage.
 Expand a room to change its settings or [daily clean limit](room-schedules.md#daily-clean-limit).
 Coverage affects vacuuming. **Double-pass mopping** adds a mop pass across the robot’s cleans.
-**Use room defaults** includes [work due today](room-schedules.md#one-time-room-cleans).
+**Use shared routines** includes [work due today](room-schedules.md#one-time-room-cleans).
 **Save as plan** copies your chosen settings and Smart Stop thresholds into a draft.
 Extra work due today stays separate. Discard the draft to return to your selection.
 The line above the button lists the rooms in order, then "back to the dock",

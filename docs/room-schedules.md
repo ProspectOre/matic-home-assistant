@@ -1,27 +1,23 @@
-# Cleaning frequency
+# Cleaning routine
 
-[Cleaning guide](cleaning.md) · [Plan actions](plan-actions.md#cleaning-frequency-and-smart-stop) · [How Matic confirms results](native-cleaning-results.md)
+[Cleaning guide](cleaning.md) · [Plan actions](plan-actions.md#cleaning-routine-and-smart-stop) · [How Matic confirms results](native-cleaning-results.md)
 
-Cleaning frequency changes what Matic does **when a room is cleaned**.
-To start a run at a particular time, schedule a plan in Home Assistant.
+A cleaning routine controls **what Matic does each time it cleans**. To start a
+clean at a particular time, schedule the plan in Home Assistant.
 
-## Choose the work and how often
+## Choose a cleaning routine
 
-1. In **Matic Map > Plans**, open a plan and expand **Rooms**.
-2. Open the room’s settings. Choose its normal cleaning mode and vacuum coverage.
-3. Under **Cleaning frequency**, choose how this plan should clean the room.
-4. Choose how often to clean, review what’s due, and save the plan.
+In **Plans > Rooms**, open a room, choose its cleaning mode and vacuum coverage,
+then open **Cleaning routine**.
 
-| Choice | What runs | Who shares the count |
-| --- | --- | --- |
-| **Always use plan settings** | The selected mode and coverage every time | Nobody. This plan leaves shared progress unchanged. |
-| **Use room defaults** | The room’s shared mopping and vacuum rules | Other plans using these defaults and eligible one-time cleans |
-| **Customize for this plan** | The rules you set in this plan | Only this plan |
+| Choice | If you set mopping to every third clean |
+| --- | --- |
+| **Shared across plans** | Two cleans in the morning plan and one in the evening plan trigger mopping on the third clean if both plans share this routine. |
+| **This plan only** | Matic mops on this plan’s third clean. Cleans in other plans don’t advance its count. |
 
-Rooms without frequency rules keep their usual settings. Selecting room defaults
-for a room that already has them shows the existing values. Save to join, then
-reopen to edit them. A change to room defaults affects every plan using them.
-To change just one plan, choose **Customize for this plan** first.
+For the same clean every time, choose **This plan only** and leave both options off.
+To use an existing shared routine, review what’s due and save. Reopen the plan
+to edit the shared routine for all participating plans.
 
 - **Occasional mopping** adds mopping every 2 to 100 cleans. Choose **Vacuum**
   as the usual mode. To mop every time, use **Vacuum and mop** instead.
@@ -58,10 +54,10 @@ cannot clear a due mop.
 
 | Start | Applies due work? | Advances the shared count? |
 | --- | --- | --- |
-| Saved or automated plan using room defaults | Yes | Yes |
+| Saved or automated plan using the shared routine | Yes | Yes |
 | Customized or fixed plan | Uses its own settings | No |
 | Matic Map > Clean everything or Choose rooms | Yes, by default | Yes |
-| Choose rooms with **Use room defaults** off | Uses your selection | Yes, for compatible confirmed work |
+| Choose rooms with **Use shared routines** off | Uses your selection | Yes, for compatible confirmed work |
 | Matic app, app schedule or robot controls | Uses its own settings | Only confirmed room cleans with **App-started cleanings** on |
 | Home Assistant room sequence | Only when requested | Only when tracking is enabled |
 | Custom area | No | No |
@@ -74,20 +70,20 @@ pass therefore stays due until a tracked run confirms it.
 
 ## Choose where progress is shared
 
-Joining room defaults requires a live map and keeps the room’s progress.
-**Customize for this plan** starts a separate count at zero. Other plans keep their progress.
+Joining a shared routine requires a live map and keeps the room’s progress.
+Switching from shared to **This plan only** starts a separate count at zero. Other plans keep their progress.
 **More > Delete shared rules** removes the room’s rules and counts for all listed plans
 and one-time cleans. Private rules and cleaning history stay intact.
 After a map change, check the room before saving. Renaming it keeps progress.
 
 ## One-time room cleans
 
-In **Choose rooms > Cleaning settings**, **Use room defaults** shows changes
+In **Choose rooms > Cleaning settings**, **Use shared routines** shows changes
 to mopping and vacuum coverage. Turn it off for this clean or back on before
 starting. Saved rules stay unchanged. Completed work still counts. Mopping
 alone leaves a due vacuum rotation pending. Review any changes before starting.
 
-## Smart Stop and room defaults
+## Smart Stop and shared routines
 
 **Smart Stop** controls what happens when you stop a clean. Sharing cleaning
 frequency never shares Smart Stop thresholds. If Smart Stop finishes the

@@ -71,7 +71,7 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .advanced .schedule-note strong { display: block; font-weight: var(--ms-w-medium); }
 .advanced .schedule-note + .schedule-note { margin-block-start: var(--ms-space-2); }
 .sched-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); font: var(--ms-t-meta); }
-.sched-controls .ms-stepper:not(.ms-stepper--readonly) { grid-template-columns: var(--ms-control) max(3rem, var(--ms-control)) var(--ms-control); }
+.sched-controls .ms-stepper { grid-template-columns: var(--ms-control) max(3rem, var(--ms-control)) var(--ms-control); }
 .sched-work .sched-level { inline-size: min(100%, 10.5rem); padding-inline: 0 1.5rem; border-color: transparent; background-color: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .sched-work .ms-meta { margin: 0; margin-inline-start: auto; }
 .sched-work .ms-row__title { min-block-size: var(--ms-control); display: inline-flex; align-items: center; }
@@ -103,6 +103,7 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .frequency-choice > summary .ms-icon { flex: none; }
 .scope { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
 .scope.ms-group > label.ms-row { cursor: pointer; flex-wrap: nowrap; }
+.schedule:not(:has(.frequency-choice[open])) > [data-idle-routine] { display: none; }
 .frequency-choice[open] h3 small { display: none; }
 .schedule-note { margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 /* A selected row is Highlight in forced colors; its open settings return to
