@@ -89,7 +89,7 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 - Inside a space, details push and Back pops. Back is a chevron with the
   parent's name ("Plans", "Activity"). There's one rule for Back, Esc and
   browser Back: return to the parent; if a draft has unsaved changes, ask
-  once ("Discard changes?" with Discard and Keep editing).
+  once. **Unsaved changes** offers **Keep editing**, **Discard** and, when available, **Save**.
 - The full-height plan editor has one footer on phones. An unchanged saved
   plan shows **Done**. New or edited plans show **Cancel** and **Save**.
 - A saved map is a detail of Activity. Leaving it always returns the map to

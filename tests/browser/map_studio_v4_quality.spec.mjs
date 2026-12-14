@@ -1099,7 +1099,7 @@ test("discarding direct edits through Escape returns to the picker", async ({ pa
   await gallery.getByRole("textbox", { name: "Plan name" }).fill("Unsaved change");
   await page.keyboard.press("Escape");
   // One title for every draft.
-  const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
+  const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();

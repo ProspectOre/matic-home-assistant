@@ -581,7 +581,7 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   expect((await snapshot(page)).planDraft.rooms[3].cadence).toMatchObject({ scope: "plan", mopEveryN: 2 });
   expect((await snapshot(page)).planDraft.rooms.map(room => room.cleaningMode)).toEqual(["vacuum", "vacuum", "vacuum", "vacuum"]);
   await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
-  await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();
+  await gallery.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard", exact: true }).click();
   await expect(save).toBeVisible();
   expect((await snapshot(page)).selection).toMatchObject({ roomIds: before.roomIds, roomSettings: before.roomSettings });
 });

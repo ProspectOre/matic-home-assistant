@@ -92,7 +92,7 @@ test("Draw keeps its draft when Robot settings is declined, and keyboard and tou
   expect(zoomed.draw.circles).toEqual(before.draw.circles);
 
   await gallery.locator(".robot-name").click();
-  const discard = gallery.getByRole("dialog", { name: "Discard changes?" });
+  const discard = gallery.getByRole("dialog", { name: "Unsaved changes" });
   await expect(discard).toBeVisible();
   await discard.getByRole("button", { name: "Keep editing", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "draw", draw: { dirty: true, circles: before.draw.circles } });

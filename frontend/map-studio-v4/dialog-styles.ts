@@ -9,5 +9,10 @@ export const dialogStyles = css`
 .ms-modal__title { margin: 0; font: var(--ms-t-head); }
 .ms-modal__body p { color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .ms-modal__actions { display: flex; justify-content: flex-end; gap: var(--ms-space-2); }
+.ms-modal__actions[data-draft] {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}
+.ms-modal__actions[data-draft] .ms-btn { white-space: normal; overflow-wrap: anywhere; }
+.ms-modal__actions[data-draft] .ms-btn--danger:nth-child(3) { grid-column: 1 / -1; border-color: transparent; }
 @media (forced-colors: active) { .ms-modal { border-color: ButtonBorder; } }
 `;

@@ -161,7 +161,7 @@ test("keyboard dismissal keeps an edited plan draft and restores its launcher fo
   // Edit leaves through Cancel, which replaces the back chevron.
   const back = panel.getByRole("button", { name: "Cancel", exact: true });
   await back.click();
-  const discard = panel.getByRole("dialog", { name: "Discard changes?" });
+  const discard = panel.getByRole("dialog", { name: "Unsaved changes" });
   await expect(discard).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(discard).toHaveCount(0);

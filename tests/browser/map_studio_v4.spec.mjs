@@ -459,7 +459,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
     const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
     const retry = failure.getByRole("button", { name: "Try again" });
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await page.evaluate(() => { window.__samePage = true; });
 
     await retry.click();
@@ -510,10 +510,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect.poll(draft).toEqual({ workflow: "draw", dirty: true });
 
     await page.evaluate(() => history.back());
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     // A new area's draft says it is lost for good.
-    await expect(dialog).toContainText("This new area hasn't been saved, and discarding it can't be undone.");
+    await expect(dialog).toContainText("Discarding removes this new area.");
     await expect(dialog.getByRole("button", { name: "Keep editing" })).toBeVisible();
     await dialog.getByRole("button", { name: "Discard" }).click();
     await expect(dialog).toHaveCount(0);
@@ -2991,7 +2991,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, workflow: "plan", planView: "edit", planDraft: { ...state.planDraft, name: "Keep these edits", dirty: true } });
     }, GALLERY_TAG);
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     // Edit's Cancel takes the place of Back.
     const cancel = gallery.getByRole("complementary", { name: "Cleaning panel" }).locator('[data-dialog-launcher="discardDraft"]:not([role="tab"])');
     await cancel.click();
@@ -3019,7 +3019,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       const { reduceWorkspace } = window.__galleryModule;
       element.replaceWorkspaceState(reduceWorkspace({ ...state, workflow: "plan", planView: "edit", planDraft: { ...state.planDraft, dirty: true } }, { type: "dismiss-top-layer" }));
     }, GALLERY_TAG);
-    await expect(gallery.getByRole("dialog", { name: "Discard changes?" })).toBeVisible();
+    await expect(gallery.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
     await gallery.getByRole("button", { name: "Keep editing" }).click();
     await page.evaluate((tag) => {
       const element = document.querySelector(tag);
@@ -5735,15 +5735,15 @@ test.describe("Map Studio v0.4 foundation", () => {
     const floor = gallery.getByLabel("Choose floor", { exact: true });
     await floor.selectOption("saved-1");
 
-    await expect(gallery.getByRole("dialog", { name: "Discard changes?" })).toBeVisible();
+    await expect(gallery.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
     expect(await snapshot(page)).toMatchObject({
       dataMode: "live",
       workflow: "draw",
       floor: { readOnly: false },
       draw: { dirty: true },
     });
-    await gallery.getByRole("dialog", { name: "Discard changes?" }).press("Escape");
-    await expect(gallery.getByRole("dialog", { name: "Discard changes?" })).toHaveCount(0);
+    await gallery.getByRole("dialog", { name: "Unsaved changes" }).press("Escape");
+    await expect(gallery.getByRole("dialog", { name: "Unsaved changes" })).toHaveCount(0);
     await expect(floor).toHaveValue("current");
     expect(await snapshot(page)).toMatchObject({
       dataMode: "live",
@@ -5764,7 +5764,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: "Redraw" }).click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
     await floor.selectOption("saved-1");
-    await expect(gallery.getByRole("dialog", { name: "Discard changes?" })).toBeVisible();
+    await expect(gallery.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
     await gallery.getByRole("button", { name: "Keep editing" }).click();
     await expect(floor).toHaveValue("current");
     expect(await snapshot(page)).toMatchObject({
@@ -9207,7 +9207,7 @@ test.describe("plan view state", () => {
     await name.evaluate((input) => input.dispatchEvent(new CustomEvent("matic-workspace-intent", {
       detail: { type: "set-plan-view", view: "run" }, bubbles: true, composed: true,
     })));
-    await expect(gallery.getByRole("dialog", { name: "Discard changes?" })).toBeVisible();
+    await expect(gallery.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
     const state = await snapshot(page);
     expect({ planView: state.planView, dirty: state.planDraft.dirty }).toEqual({ planView: "edit", dirty: true });
   });
@@ -10131,7 +10131,7 @@ test.describe("plan shell", () => {
     await scenario(gallery, "plan-dirty");
     await expect(bar.getByRole("button")).toHaveText(["Cancel", "Save"]);
     await cancel.click();
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Keep editing", exact: true }).click();
     await expect(cancel).toBeFocused();
@@ -10195,28 +10195,28 @@ test.describe("plan shell", () => {
     await expect(sheet).toHaveAttribute("data-detent", "half");
   });
 
-  test("Discard changes? names the saved plan or area, or says the new one is lost", async ({ page }) => {
+  test("Unsaved changes names the saved plan or area, or says the new one is lost", async ({ page }) => {
     const gallery = await wide(page, "plan-dirty");
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(dialog).toHaveAccessibleDescription("Your changes to \"Daily clean\" haven't been saved, and discarding them can't be undone.");
+    await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Daily clean” unchanged.");
     await expect(dialog.getByRole("button")).toHaveText(["Keep editing", "Save", "Discard"]);
     await expect(dialog.getByRole("button", { name: "Keep editing", exact: true })).toBeFocused();
     await scenario(gallery, "plan-new");
     await patch(page, { planDraft: { name: "Evening", dirty: true } });
     await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(dialog).toHaveAccessibleDescription("This new plan hasn't been saved, and discarding it can't be undone.");
+    await expect(dialog).toHaveAccessibleDescription("Discarding removes this new plan.");
     await expect(dialog.getByRole("button"), "a plan with no rooms can't be saved").toHaveText(["Keep editing", "Discard"]);
     await scenario(gallery, "area-review-new");
     await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
-    await expect(dialog).toHaveAccessibleDescription("This new area hasn't been saved, and discarding it can't be undone.");
+    await expect(dialog).toHaveAccessibleDescription("Discarding removes this new area.");
     await scenario(gallery, "area-review-rebind");
     await patch(page, { areaDraft: { dirty: true } });
     await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
-    await expect(dialog).toHaveAccessibleDescription("Your changes to \"Entryway\" haven't been saved, and discarding them can't be undone.");
+    await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Entryway” unchanged.");
   });
 
-  test("Save in Discard changes? waits while saving, then goes on, or keeps the draft after a failure", async ({ page }) => {
+  test("Save in Unsaved changes waits while saving, then goes on, or keeps the draft after a failure", async ({ page }) => {
     const gallery = await wide(page, "plan-dirty");
     // The gallery has no writes: the test plays the write, which answers the
     // dialog through the action's `settled` callback, as effects.ts does.
@@ -10230,7 +10230,7 @@ test.describe("plan shell", () => {
     }, GALLERY_TAG);
     const settle = (saved) => page.evaluate((value) => window.__settled.shift()(value), saved);
     const cancel = gallery.getByRole("button", { name: "Cancel", exact: true });
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     const pending = { command: "pending", pendingAction: "save-plan" };
     await cancel.click();
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -10266,11 +10266,11 @@ test.describe("plan shell", () => {
     expect(await page.evaluate(() => window.__actions)).toEqual(["save-plan", "save-plan"]);
   });
 
-  test("Save in Discard changes? returns to Plans with the updated name", async ({ page }) => {
+  test("Save in Unsaved changes returns to Plans with the updated name", async ({ page }) => {
     const { panel } = await openPanelPlan(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-    await panel.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Save", exact: true }).click();
+    await panel.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Save", exact: true }).click();
     await expect(panel.getByRole("dialog")).toHaveCount(0);
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Plans");
     await expect(panel.locator('[data-plan-row="daily"]')).toContainText("Daily tidy");

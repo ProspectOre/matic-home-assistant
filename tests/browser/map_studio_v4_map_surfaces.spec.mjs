@@ -835,8 +835,8 @@ test.describe("Draw bar and Custom areas", () => {
     await patchState(gallery, { draw: { ...state.draw, dirty: true, strokeCount: 1, circles: [{ x: 1, z: 1, radius: 0.3 }] } });
     const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true });
     await cancel.click();
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
-    await expect(dialog).toHaveAccessibleDescription("This new area hasn't been saved, and discarding it can't be undone.");
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
+    await expect(dialog).toHaveAccessibleDescription("Discarding removes this new area.");
     await dialog.getByRole("button", { name: "Keep editing", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(cancel).toBeFocused();
@@ -855,8 +855,8 @@ test.describe("Draw bar and Custom areas", () => {
     const state = await snapshot(page);
     await patchState(gallery, { draw: { ...state.draw, circles: [], dirty: true, strokeCount: 1 } });
     await gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
-    await expect(dialog).toHaveAccessibleDescription("Your changes to \"Entryway\" haven't been saved, and discarding them can't be undone.");
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
+    await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Entryway” unchanged.");
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
     const after = await snapshot(page);
@@ -1206,7 +1206,7 @@ test.describe("Area review", () => {
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
       await expect.poll(cameraZoom).toBeGreaterThan(before + 0.5);
       await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
-      await gallery.getByRole("dialog", { name: "Discard changes?" })
+      await gallery.getByRole("dialog", { name: "Unsaved changes" })
         .getByRole("button", { name: "Discard", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
       await expect.poll(async () => canvasOf(gallery).evaluate(element => element.rendererDiagnostics().fitActive)).toBe(true);
@@ -1890,7 +1890,7 @@ test.describe("Codex review", () => {
     await expect(gallery.getByRole("region", { name: "Notifications" })).toBeVisible();
     expect(await shown("[data-notice-toast] .ms-notice, [data-notice-toast] > *")).toEqual({ inside: true, hit: true });
     await patchState(gallery, { dialog: "discardDraft" });
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     expect(await shown("dialog.ms-modal [autofocus]")).toEqual({ inside: true, hit: true });
     await expect(dialog.locator("[autofocus]")).toBeFocused();

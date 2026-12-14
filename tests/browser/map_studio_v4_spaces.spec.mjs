@@ -106,11 +106,11 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
     "browser Back": (page) => page.evaluate(() => history.back()),
   };
   for (const [path, leave] of Object.entries(leaves)) {
-    test(`${path} shows one Discard changes? and Keep editing returns to the draft`, async ({ page }) => {
+    test(`${path} shows one Unsaved changes and Keep editing returns to the draft`, async ({ page }) => {
       const panel = await dirtyDraw(page);
       await leave(page, panel);
       await expect(panel.locator("dialog.ms-modal")).toHaveCount(1);
-      await expect(panel.getByRole("dialog", { name: "Discard changes?" })).toBeVisible();
+      await expect(panel.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
       await panel.getByRole("button", { name: "Keep editing", exact: true }).click();
       await expect(panel.locator("dialog.ms-modal")).toHaveCount(0);
       await expect(heading(panel, "Draw an area")).toBeVisible();
@@ -151,7 +151,7 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
     await expect(heading(panel, "Edit plan")).toBeFocused();
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
     await panel.locator(".robot-name").click();
-    await panel.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Save", exact: true }).click();
+    await panel.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot", dialog: null });
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data.name])))
       .toEqual([["save_plan", "Daily tidy"]]);

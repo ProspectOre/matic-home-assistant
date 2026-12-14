@@ -218,7 +218,7 @@ test("Discard from Open this run lands on the run", async ({ page }) => {
   await send({ type: "patch-area-draft", patch: { name: "Hall" } });
   await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
   await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
-  await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();
+  await gallery.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard", exact: true }).click();
   await expect.poll(() => gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return { workflow: state.workflow, dialog: state.dialog, runId: state.selection.runId };

@@ -22,14 +22,14 @@ export const draftConfirmation = (state: WorkspaceState, t: DialogViewHost["t"])
   const plan = state.workflow === "plan";
   const saved = deleteSubject(state, plan ? "confirmDeletePlan" : "confirmDeleteArea")?.name;
   return {
-    title: t("v4_discard_title", "Discard changes?"),
+    title: t("v4_discard_title", "Unsaved changes"),
     detail: saved === undefined
       ? plan
-        ? t("v4_discard_new_plan_detail", "This new plan hasn't been saved, and discarding it can't be undone.")
-        : t("v4_discard_new_area_detail", "This new area hasn't been saved, and discarding it can't be undone.")
+        ? t("v4_discard_new_plan_detail", "Discarding removes this new plan.")
+        : t("v4_discard_new_area_detail", "Discarding removes this new area.")
       : plan
-        ? t("v4_discard_plan_detail", "Your changes to \"{name}\" haven't been saved, and discarding them can't be undone.", { name: saved })
-        : t("v4_discard_area_detail", "Your changes to \"{name}\" haven't been saved, and discarding them can't be undone.", { name: saved }),
+        ? t("v4_discard_plan_detail", "Discarding leaves “{name}” unchanged.", { name: saved })
+        : t("v4_discard_area_detail", "Discarding leaves “{name}” unchanged.", { name: saved }),
     cancelLabel: t("v4_keep_area_editing", "Keep editing"),
     confirmLabel: t("v4_discard", "Discard"),
     action: "discard",
@@ -58,9 +58,9 @@ export const renderDialog = (
       ${busy ? html`<p id="dialog-saving" role="status">${host.t("v4_notice_saving", "Saving…")}</p>` : nothing}
     </div>
     ${live}
-    <div class="ms-modal__actions">
+    <div class="ms-modal__actions" ?data-draft=${discard}>
       <button
-        class=${discard ? "ms-btn" : "ms-btn ms-btn--secondary"}
+        class="ms-btn ms-btn--secondary"
         type="button"
         autofocus
         aria-disabled=${busy ? "true" : nothing}
@@ -68,7 +68,7 @@ export const renderDialog = (
         @click=${discard ? host.keepDraft : host.dismiss}
       >${dialog.cancelLabel}</button>
       ${save ? html`<button
-        class="ms-btn ms-btn--secondary"
+        class="ms-btn ms-btn--primary"
         type="button"
         aria-disabled=${busy ? "true" : nothing}
         aria-describedby=${busy ? "dialog-saving" : nothing}
@@ -80,7 +80,7 @@ export const renderDialog = (
         }}
       >${host.t("v4_save", "Save")}</button>` : nothing}
       <button
-        class="ms-btn ms-btn--primary ms-btn--danger"
+        class=${discard ? "ms-btn ms-btn--danger" : "ms-btn ms-btn--primary ms-btn--danger"}
         type="button"
         aria-disabled=${busy ? "true" : nothing}
         aria-describedby=${busy ? "dialog-saving" : nothing}

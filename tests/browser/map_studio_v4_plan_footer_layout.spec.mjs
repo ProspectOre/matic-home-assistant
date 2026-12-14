@@ -80,3 +80,21 @@ test("Done leaves unchanged plan settings while the robot is offline @mobile", a
   await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
   await expect(gallery.getByRole("dialog")).toHaveCount(0);
 });
+
+test("unsaved plan dialog keeps editing safe on a phone @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { narrow: true });
+  await openPlanPicker(gallery);
+  await gallery.getByRole("button", { name: /^Daily clean/ }).click();
+  const field = gallery.getByRole("textbox", { name: "Plan name" });
+  await field.fill("Evening clean");
+  const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel" });
+  await cancel.click();
+  const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Daily clean” unchanged.");
+  await expect(dialog.getByRole("button", { name: "Keep editing" })).toBeFocused();
+  await expect(dialog.locator(".ms-btn--primary")).toHaveText("Save");
+  await dialog.screenshot({ path: info.outputPath("unsaved-plan.png"), scale: "css", animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeFocused();
+  await expect(field).toHaveValue("Evening clean");
+});
