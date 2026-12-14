@@ -61,7 +61,7 @@ def _daily_session_hash(key: bytes) -> str:
     )
 
 
-def _daily_app_results(
+def _daily_external_results(
     robot: dict[str, Any],
     floor: FloorPlan,
     records: tuple[CleaningSessionRecord, ...],
@@ -94,7 +94,7 @@ def _daily_app_results(
             len(records) > MAX_NATIVE_IMPORT_RECORDS
             or not isinstance(claims, Mapping)
             or not evidence.valid
-            or session.initiator != "app"
+            or session.initiator not in {"app", "schedule", "button"}
             or session.completed is not True
             or session.room_scope_incomplete
             or not session.mode_results
@@ -135,7 +135,7 @@ def import_daily_native_uncertainty(
     floor_plan: FloorPlan,
     records: Iterable[CleaningSessionRecord],
 ) -> bool:
-    """Reconcile app results, keeping uncertain native completions on hold."""
+    """Reconcile external results, keeping uncertain native completions on hold."""
     records = tuple(records)
     now = dt_util.utcnow()
     changed = False
@@ -214,8 +214,8 @@ def import_daily_native_uncertainty(
                 )
                 or changed
             )
-    results = _daily_app_results(robot, floor_plan, records, now)
-    return daily_room_limit.reconcile_app_results(robot, results) or changed
+    results = _daily_external_results(robot, floor_plan, records, now)
+    return daily_room_limit.reconcile_external_results(robot, results) or changed
 
 
 OEM_STOP_RECONCILIATION_SECONDS = 12 * 60

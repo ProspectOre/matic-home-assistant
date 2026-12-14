@@ -931,7 +931,7 @@ test("@mobile daily limits open from Plans without choosing a clean", async ({ p
   const row = gallery.locator("[data-limit-room]").first();
   await expect(row).toContainText("1 of 2 completed today");
   await row.locator("summary").click();
-  await expect(row.getByRole("group")).toHaveAccessibleDescription("Confirmed Matic app cleans count. Only Home Assistant enforces the limit.");
+  await expect(row.getByRole("group")).toHaveAccessibleDescription("Cleans started in the app, on the robot or by a schedule count too. Only Home Assistant enforces the limit.");
   await expect(row.getByRole("button", { name: "2", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(row.getByText("Custom", { exact: true })).toBeInViewport();
   await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");

@@ -308,8 +308,9 @@ def test_invalid_native_admission_is_fail_closed(kind):
 
 
 @pytest.mark.parametrize("enabled", [True, False])
-async def test_verified_app_clean_counts_once_independently_of_routines(
-    hass, enabled, monkeypatch
+@pytest.mark.parametrize("source", ["app", "schedule", "button"])
+async def test_verified_external_clean_counts_once_independently_of_routines(
+    hass, enabled, source, monkeypatch
 ):
     now = datetime(
         2026, 12, 14, 12, 30, tzinfo=ZoneInfo(hass.config.time_zone)
@@ -317,6 +318,7 @@ async def test_verified_app_clean_counts_once_independently_of_routines(
     monkeypatch.setattr(dt_util, "utcnow", lambda: now)
     floor, record, schedule, robot = scenario()
     manager = memory_manager(hass)
+    record = replace(record, session=replace(record.session, initiator=source))
     robot["native_cleanings"]["enabled"] = enabled
     manager.repository.robot("serial").update(robot)
     identity = schedule["identity"]

@@ -1209,7 +1209,7 @@
     "v4_robot_trail": "Robot trail",
     "v4_notice_trail_unavailable": "That trail isn't available on this map.",
     "v4_daily_limit_plan_scope": "Saves immediately for all plans and one-time cleans.",
-    "v4_daily_limit_app_scope": "Confirmed Matic app cleans count. Only Home Assistant enforces the limit.",
+    "v4_daily_limit_app_scope": "Cleans started in the app, on the robot or by a schedule count too. Only Home Assistant enforces the limit.",
     "v4_daily_limit_scope": "Applies to plans and one-time cleans.",
     "v4_daily_limits": "Daily clean limits",
     "v4_daily_limit_title": "Daily clean limit",

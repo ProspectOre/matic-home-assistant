@@ -1,4 +1,4 @@
-"""Only independent, complete Matic app sessions can resolve native holds."""
+"""Only independent, complete external sessions can resolve native holds."""
 
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -13,11 +13,12 @@ from custom_components.matic_robot.native_history import import_daily_native_unc
 from tests.test_native_cadence import scenario
 
 
-@pytest.fixture
-def app_day(monkeypatch):
+@pytest.fixture(params=["app", "schedule", "button"])
+def app_day(monkeypatch, request):
     now = datetime(2026, 12, 14, 10, tzinfo=UTC)
     monkeypatch.setattr(dt_util, "utcnow", lambda: now)
     floor, record, schedule, _ = scenario()
+    record = replace(record, session=replace(record.session, initiator=request.param))
     identity = schedule["identity"]
     robot = {"daily_room_limits": {"room-a": {"identity": identity, "limit": 2}}}
 
@@ -54,7 +55,8 @@ def test_revisions_and_retention_do_not_double_count(app_day):
 @pytest.mark.parametrize(
     "change",
     [
-        {"initiator": "schedule"},
+        {"initiator": None},
+        {"initiator": "voice"},
         {"stop_reason": "stopped"},
         {"completed": False},
         {"completion_kind": "incomplete"},

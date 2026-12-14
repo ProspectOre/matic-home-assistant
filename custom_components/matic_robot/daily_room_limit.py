@@ -256,7 +256,9 @@ def record_completion(
     return row != before or resolved_unknown
 
 
-def reconcile_app_results(
+# Keep the stored app_started_at key for all external starts so earlier
+# receipts retain their time checks across upgrades.
+def reconcile_external_results(
     robot: dict[str, Any], observed: dict[str, dict[str, tuple[str, str]]]
 ) -> bool:
     """Upgrade only matching native holds. Never overwrite a managed completion."""
@@ -444,7 +446,7 @@ def _count_receipts(receipts: list[Any], identity: str, day: _LocalDay) -> _DayC
         elif not is_sha256_hex(receipt.get("identity")):
             return _DayCount(completed, False, frozenset(times))
         elif receipt.get("identity") == identity:
-            # App history gives a session interval. Only assign a room to a
+            # Robot history gives a session interval. Only assign a room to a
             # local day if that whole interval falls within the same day.
             if "app_started_at" in receipt:
                 start = parse_time(receipt["app_started_at"])

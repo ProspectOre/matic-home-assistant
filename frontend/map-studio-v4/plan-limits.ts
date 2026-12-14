@@ -77,7 +77,7 @@ export class PlanLimits {
         !canEditCoordinates(state) || state.command === "pending", "room-limit-scope", this.#draft,
         draft => this.#edit(draft), limit => this.send({ type: "set-room-daily-limit", roomId: id, limit }),
         inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.")
-          : t("v4_daily_limit_app_scope", "Confirmed Matic app cleans count. Only Home Assistant enforces the limit.")) : nothing}
+          : t("v4_daily_limit_app_scope", "Cleans started in the app, on the robot or by a schedule count too. Only Home Assistant enforces the limit.")) : nothing}
     </details>`;
   }
 
