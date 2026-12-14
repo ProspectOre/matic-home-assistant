@@ -226,6 +226,7 @@ def record_completion(
                 prior["identity"] = identity
             prior["at"] = completed.isoformat()
             prior.pop("unverified", None)
+            prior.pop("app_started_at", None)
             if valid_session is not None:
                 prior["session_hash"] = valid_session
             if proof is not None:
@@ -253,6 +254,48 @@ def record_completion(
     if expiry is not None and expiry <= now:
         row.pop("overflow_until", None)
     return row != before or resolved_unknown
+
+
+def reconcile_app_results(
+    robot: dict[str, Any], observed: dict[str, dict[str, tuple[str, str]]]
+) -> bool:
+    """Upgrade only matching native holds. Never overwrite a managed completion."""
+    rows = robot.get("daily_room_completions")
+    if not observed or not isinstance(rows, dict):
+        return False
+    changed = False
+    for row in rows.values():
+        receipts = row.get("receipts") if isinstance(row, dict) else None
+        if not isinstance(receipts, list) or len(receipts) > MAX_RECENT_COMPLETIONS:
+            continue
+        for receipt in receipts:
+            if not isinstance(receipt, dict) or "proof" in receipt:
+                continue
+            key, identity = receipt.get("session_hash"), receipt.get("identity")
+            if (
+                not isinstance(key, str)
+                or key not in observed
+                or not isinstance(identity, str)
+            ):
+                continue
+            times = observed[key].get(identity)
+            if "app_started_at" in receipt:
+                if times is None:
+                    receipt.pop("app_started_at")
+                    receipt["unverified"] = True
+                    changed = True
+                elif (receipt["app_started_at"], receipt.get("at")) != times:
+                    receipt["app_started_at"], receipt["at"] = times
+                    changed = True
+            elif (
+                times
+                and receipt.get("unverified") is True
+                and receipt.get("at") == times[1]
+            ):
+                receipt.pop("unverified")
+                receipt["app_started_at"] = times[0]
+                changed = True
+    return changed
 
 
 @dataclass(frozen=True, slots=True)
@@ -401,6 +444,13 @@ def _count_receipts(receipts: list[Any], identity: str, day: _LocalDay) -> _DayC
         elif not is_sha256_hex(receipt.get("identity")):
             return _DayCount(completed, False, frozenset(times))
         elif receipt.get("identity") == identity:
+            # App history gives a session interval. Only assign a room to a
+            # local day if that whole interval falls within the same day.
+            if "app_started_at" in receipt:
+                start = parse_time(receipt["app_started_at"])
+                if start is None or start >= stamp or day.contains(start) is not True:
+                    verified = False
+                    continue
             if receipt.get("unverified") in (None, False):
                 completed += 1
             else:

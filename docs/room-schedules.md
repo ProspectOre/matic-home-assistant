@@ -119,9 +119,9 @@ finishes, even if the result arrives later. With one clean per room, Kitchen fin
 - If a count is unavailable, Home Assistant skips that room and checks again automatically.
   Tap **Check again** on Home or Plans to refresh sooner.
 - Start rooms with limits from Matic Map or a saved plan. Other Home Assistant starts are
-  refused. Daily limits don’t stop the Matic app or robot schedules. Those cleans can advance
-  a shared routine, but their history alone doesn’t confirm the daily count. Home Assistant
-  skips a limited room if it can’t confirm how many times it was cleaned today.
+  refused. Daily limits don’t stop the Matic app or robot schedules.
+- A confirmed same-day Matic app clean counts once per room, even with **App-started cleanings**
+  off. That switch controls shared routines. App schedules and overnight app cleans can leave the count unavailable.
 
 ## Understand progress and results
 

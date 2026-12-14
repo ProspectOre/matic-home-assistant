@@ -27,6 +27,7 @@ from .grouped_native_reconciliation import (
     match_native_reconciliation_room,
     validated_grouped_rooms,
 )
+from .native_cadence import MAX_NATIVE_IMPORT_RECORDS, session_evidence
 from .native_completion import NativeRoomCompletion, native_room_key
 from .plan_model import (
     CLEANING_MODES,
@@ -60,12 +61,82 @@ def _daily_session_hash(key: bytes) -> str:
     )
 
 
+def _daily_app_results(
+    robot: dict[str, Any],
+    floor: FloorPlan,
+    records: tuple[CleaningSessionRecord, ...],
+    now: datetime,
+) -> dict[str, dict[str, tuple[str, str]]]:
+    """Map each observed session to proven room identities and its time range.
+
+    An empty result retracts previous external credit. Missing sessions may
+    simply have aged out of the robot's history and must remain untouched.
+    """
+    observed: dict[str, dict[str, tuple[str, str]]] = {}
+    seen: dict[str, CleaningSessionRecord] = {}
+    claims = robot.get("managed_native_sessions", {})
+    rooms = {room.protocol_id: room for room in floor.rooms}
+    for record in records:
+        evidence = session_evidence(
+            record, claims if isinstance(claims, Mapping) else {}, now.timestamp()
+        )
+        if evidence is None:
+            continue
+        key = evidence.session_hash
+        if key in seen:
+            if seen[key] != record:
+                observed[key] = {}
+            continue
+        seen[key] = record
+        observed[key] = {}
+        session = record.session
+        if (
+            len(records) > MAX_NATIVE_IMPORT_RECORDS
+            or not isinstance(claims, Mapping)
+            or not evidence.valid
+            or session.initiator != "app"
+            or session.completed is not True
+            or session.room_scope_incomplete
+            or not session.mode_results
+            or session.mission_id != floor.mission_id
+            or session.partition_id != floor.partition_protocol_id
+            or len(rooms) != len(floor.rooms)
+        ):
+            continue
+        started = daily_room_limit.parse_time(session.started_at)
+        ended = daily_room_limit.parse_time(session.ended_at)
+        if started is None or ended is None or started >= ended or ended > now:
+            continue
+        modes: set[tuple[str, str]] = set()
+        for result in session.mode_results:
+            if (
+                not result.room_id
+                or result.room_id not in rooms
+                or result.status != "completed"
+                or result.cleaning_mode not in {"vacuum", "mop"}
+                or type(result.duration_seconds) is not int
+                or result.duration_seconds <= 0
+                or (result.room_id, result.cleaning_mode) in modes
+            ):
+                break
+            modes.add((result.room_id, result.cleaning_mode))
+        else:
+            for protocol_id in {room_id for room_id, _ in modes}:
+                try:
+                    identity = room_cadence_identity(floor, rooms[protocol_id].id)
+                except ValueError:
+                    continue
+                observed[key][identity] = (started.isoformat(), ended.isoformat())
+    return observed
+
+
 def import_daily_native_uncertainty(
     robot: dict[str, Any],
     floor_plan: FloorPlan,
     records: Iterable[CleaningSessionRecord],
 ) -> bool:
-    """Hold ambiguous native completions instead of inventing daily credit."""
+    """Reconcile app results, keeping uncertain native completions on hold."""
+    records = tuple(records)
     now = dt_util.utcnow()
     changed = False
     rooms_by_name: dict[str, list[Room]] = {}
@@ -143,7 +214,8 @@ def import_daily_native_uncertainty(
                 )
                 or changed
             )
-    return changed
+    results = _daily_app_results(robot, floor_plan, records, now)
+    return daily_room_limit.reconcile_app_results(robot, results) or changed
 
 
 OEM_STOP_RECONCILIATION_SECONDS = 12 * 60

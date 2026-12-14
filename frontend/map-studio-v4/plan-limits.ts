@@ -76,7 +76,8 @@ export class PlanLimits {
       ${active ? dailyLimitControl(t, state.locale, room.name, daily?.limit ?? null,
         !canEditCoordinates(state) || state.command === "pending", "room-limit-scope", this.#draft,
         draft => this.#edit(draft), limit => this.send({ type: "set-room-daily-limit", roomId: id, limit }),
-        inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.") : undefined) : nothing}
+        inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.")
+          : t("v4_daily_limit_app_scope", "Confirmed Matic app cleans count. Only Home Assistant enforces the limit.")) : nothing}
     </details>`;
   }
 
