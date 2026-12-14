@@ -49,6 +49,14 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 :is([data-plan-edit-group="cleaning-order"], [data-plan-edit-group="rules"])[open] > summary small { display: none; }
 :is([data-plan-edit-group="cleaning-order"], [data-plan-edit-group="rules"])[open] > summary .ms-icon { grid-row: 1; }
 :is([data-plan-edit-group="cleaning-order"], [data-plan-edit-group="rules"]) > .edit-group__body { padding: 0 var(--ms-space-3) var(--ms-space-3); }
+.sensor-rooms summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--ms-space-2); min-block-size: 46px; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.sensor-rooms summary::-webkit-details-marker { display: none; }
+.sensor-rooms summary small { color: var(--ms-text-quiet); font: var(--ms-t-meta); max-inline-size: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sensor-rooms details + details { border-block-start: 1px solid var(--ms-line); }
+.sensor-rooms details[open] .ms-icon { rotate: 180deg; }
+.sensor-rooms select { inline-size: 100%; min-width: 0; }
+.sensor-rooms :is(ul,p) { margin: var(--ms-space-2) 0 var(--ms-space-3); overflow-wrap: anywhere; }
+.sensor-rooms ul { padding-inline-start: var(--ms-space-4); }
 .order-list { list-style: none; margin: 0; padding: 0; }
 .order-step { display: flex; position: relative; align-items: center; background: var(--ms-surface-card); }
 .order-step + .order-step { border-block-start: 1px solid var(--ms-line); }

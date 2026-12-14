@@ -20,6 +20,7 @@ from .http import (
 )
 from .occupancy import (
     entry_vacuum_entity_id,
+    occupancy_choices,
     occupancy_holds,
     plan_occupancy_sensors,
 )
@@ -585,4 +586,5 @@ class MaticPlansView(HomeAssistantView):
             "plans": plans[:256],
             "selected_plan": selected_plan,
         }
+        catalog["occupancy_choices"] = occupancy_choices(hass, entry_id, floor.room_map)
         return self.json(catalog, headers=PRIVATE_NO_STORE_HEADERS)

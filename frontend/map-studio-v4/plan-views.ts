@@ -1,3 +1,4 @@
+import { sensorRows } from "./plan-sensors";
 import { moveAnnouncement, orderPicker } from "./plan-order";
 import { roomModePatch, modeChangeNote } from "./room-mode";
 import { LitElement, html, nothing } from "lit";
@@ -349,7 +350,7 @@ export class MaticPlanViewsV4 extends LitElement {
         : state.resources.entry?.planRunning
           ? this.#t("v4_next_run_after_active", "After this run")
           : this.#t("v4_next_run_preview", "Next run")}</h3>
-      ${!paused && preview?.heldRooms?.length ? html`<p class="ms-meta" data-held-rooms>${this.#t("v4_plan_held_rooms", "Held while occupied: {rooms}. They stay first in line for the next run.", {
+      ${!paused && preview?.heldRooms?.length ? html`<p class="ms-meta" data-held-rooms>${this.#t("v4_plan_held_rooms", "Skipped if still occupied at the start: {rooms}.", {
         rooms: formatList(state.locale, preview.heldRooms.map((room) => this.#t("v4_plan_held_room", "{room} ({sensor})", { room: room.name, sensor: room.sensor }))),
       })}</p>` : nothing}
       ${!paused && ready && preview?.missingRooms?.length ? html`<p class="ms-meta" data-missing-rooms>${this.#t("v4_plan_missing_rooms", "Not on the map, so this run skips: {rooms}. Edit the plan to update them.", {
@@ -390,8 +391,7 @@ export class MaticPlanViewsV4 extends LitElement {
 
   // A keyed move re-inserts the row, which drops focus, so the arrow takes it
   // back once the moved draft arrives (not on the announcement's own render).
-  // A custom area ticked or unticked moves between the lists: its checkbox
-  // there takes focus, else the first checkbox of Edit.
+  // A custom area moving between lists keeps focus on its checkbox.
   protected override updated(changed: PropertyValues<this>): void {
     if (!changed.has("state")) return;
     const previous = changed.get("state") as WorkspaceState | undefined;
@@ -950,6 +950,7 @@ export class MaticPlanViewsV4 extends LitElement {
         draft.occupancyAware ? this.#t("v4_plan_skip_sensor_hint", "Home Assistant checks once at the start. It skips a room only if a sensor detects someone.")
           : this.#t("v4_plan_hold_occupied_hint", "Home Assistant checks room sensors once, when the run starts."),
         draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on })) : nothing}
+      ${sensorRows(draft, catalog.occupancyChoices, nameOf, this.#t, state.locale, Boolean(held), occupancySensors => this.#patch({ occupancySensors }))}
       <details class="edit-group__nested" data-plan-edit-group="when-finished">
         <summary><span>${this.#t("v4_when_finished", "When finished")}</span><small>${finishedSummary}</small>${icon(iconChevronDown)}</summary>
         <div class="edit-group__body">

@@ -221,7 +221,15 @@ class CleaningDefaults(TypedDict):
     coverage_setting: CoverageSetting
 
 
+class OccupancySensorChoice(TypedDict):
+    entity_id: str
+    name: str
+    room_ids: list[str]
+    available: bool
+
+
 class PlansCatalog(TypedDict):
+    occupancy_choices: NotRequired[list[OccupancySensorChoice]]
     entry_id: str
     floor_token: str
     cleaning_defaults: CleaningDefaults

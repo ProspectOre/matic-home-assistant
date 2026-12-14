@@ -382,12 +382,34 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
   const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
   await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await listHeader(gallery).getByRole("button", { name: "Save as plan" }).click();
+  await gallery.evaluate(element => {
+    const state = element.getWorkspaceSnapshot();
+    const { plans } = state.resources;
+    const occupancyChoices = ["Kitchen ceiling", "Kitchen table", "Living room", "Bedroom"].map((name, index) => ({
+      name, entityId: "binary_sensor.test_" + index, roomIds: [["room-a"], ["room-a"], ["room-b"], ["room-d"]][index], available: true,
+    }));
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...plans, value: { ...plans.value, occupancyChoices } },
+    } });
+  });
   await gallery.locator('[data-plan-edit-group="rules"] > summary').click();
   const skip = gallery.getByRole("switch", { name: "Skip occupied rooms" });
   await skip.click();
   await expect(skip).toBeChecked();
   await expect(skip).toHaveAccessibleDescription("Home Assistant checks once at the start. It skips a room only if a sensor detects someone.");
+  const rows = gallery.locator(".sensor-rooms");
+  await expect(rows.locator("summary small")).toHaveText(["2 sensors", "1 sensor", "No sensor", "1 sensor"]);
+  await gallery.locator('[data-plan-edit-group="rules"]').evaluate(el => el.scrollIntoView({ block: "start" }));
   await panelOf(gallery).screenshot({ path: info.outputPath("skip-occupied.png"), scale: "css", animations: "disabled" });
+  await rows.locator("summary").first().click();
+  await expect(rows.getByRole("listitem")).toHaveText(["Kitchen ceiling", "Kitchen table"]);
+  const picker = rows.getByRole("combobox", { name: "Sensor for Kitchen" });
+  await picker.selectOption("binary_sensor.test_2");
+  expect((await snapshot(page)).planDraft.occupancySensors).toEqual({ "room-a": "binary_sensor.test_2" });
+  await picker.selectOption("");
+  expect((await snapshot(page)).planDraft.occupancySensors).toEqual({});
+  await rows.locator("summary").nth(2).click();
+  await expect(rows.getByText(/Assign an occupancy/).first()).toBeVisible();
   await skip.click();
   expect((await snapshot(page)).planDraft.occupancyAware).toBe(false);
 });

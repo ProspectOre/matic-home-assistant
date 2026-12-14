@@ -17,6 +17,8 @@ from aiohttp.test_utils import make_mocked_request
 from google.protobuf.message import DecodeError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import Unauthorized
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot.area_binding import (
@@ -269,7 +271,8 @@ def test_map_session_key_tracks_floor_partition_not_stream_token() -> None:
 
 
 def _hass(entry) -> SimpleNamespace:
-    return SimpleNamespace(
+    return MagicMock(
+        data={er.DATA_REGISTRY: MagicMock(), dr.DATA_REGISTRY: MagicMock()},
         config_entries=SimpleNamespace(
             async_get_entry=MagicMock(return_value=entry),
             async_entries=MagicMock(return_value=[] if entry is None else [entry]),

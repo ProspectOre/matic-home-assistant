@@ -55,11 +55,11 @@ as listed, every time.
 <a id="occupied-rooms"></a>
 ### Occupied rooms
 
-With **Skip occupied rooms** on, a plan leaves out any room whose occupancy or
-presence sensor is on when the run starts. The sensors are the `binary_sensor`
-entities with the **Occupancy** or **Presence** class in the Home Assistant
-area the room is assigned to (the same area **Clean area** uses). A plan can
-name one sensor for a room instead with `occupancy_sensors`.
+Under **Rules**, turn on **Skip occupied rooms** and tap a room to see its sensors.
+**Automatic** checks all enabled occupancy and presence sensors in the room’s
+Home Assistant area (the mapping used by **Clean area**). Any one can skip the room.
+Choose one sensor to use it alone for this room in this plan (`occupancy_sensors`).
+Choose **Automatic** to clear the override. Save the plan. Custom areas are unaffected.
 
 A held room is not cleaned, gets no result and keeps its place, so under Smart
 Order its priority carries over to the next run. The Run view lists held rooms and

@@ -323,7 +323,20 @@ export const parsePlansCatalog = (value: unknown): PlansCatalog => {
       ...(row.daily_limit === undefined ? {} : { dailyLimit: parseDailyLimit(row.daily_limit)! }),
     };
   });
+  const choices = payload.occupancy_choices;
+  const code = "invalid-occupancy-choices";
+  if (choices !== undefined && !Array.isArray(choices)) throw new ContractError(code);
+  const occupancyChoices = choices?.map((value: unknown) => {
+    const sensor: Unchecked<wire.OccupancySensorChoice> = objectValue(value, code);
+    const entityId = boundedString(sensor.entity_id, 255, code);
+    if (!entityId.startsWith("binary_sensor.") || !Array.isArray(sensor.room_ids)) throw new ContractError(code);
+    return {
+      entityId, name: boundedString(sensor.name, 1024, code), available: booleanValue(sensor.available, code),
+      roomIds: sensor.room_ids.map((id: unknown) => boundedString(id, 128, code)),
+    };
+  });
   return {
+    ...(occupancyChoices ? { occupancyChoices } : {}),
     rooms,
     cleaningDefaults,
     ...(payload.entry_id === undefined ? {} : { entryId: boundedString(payload.entry_id, 128, "invalid-entry-id") }),

@@ -721,3 +721,35 @@ for (const scope of ["shared", "private", "private with progress", "unassigned"]
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   });
 }
+
+test("occupancy sensor override saves, reopens and returns to Automatic", async ({ page }) => {
+  const catalog = planCatalog({ policy: null });
+  catalog.occupancy_choices = [
+    { entity_id: "binary_sensor.window", name: "Window seat", room_ids: ["room-a"], available: true },
+    { entity_id: "binary_sensor.table", name: "Table", room_ids: [], available: true },
+  ];
+  catalog.plans[0].occupancy_aware = true;
+  catalog.plans[0].occupancy_sensors = { "room-a": "binary_sensor.old" };
+  const fixture = await installPanelFixture(page, { initialPlanCatalog: catalog, moduleSource: "packaged" });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(fixture.panelTag);
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await openPlanPicker(panel);
+  await panel.getByRole("button", { name: /^Daily clean/ }).click();
+  const picker = panel.getByRole("combobox", { name: "Sensor for Kitchen" });
+  for (const [before, after] of [["binary_sensor.old", "binary_sensor.table"], ["binary_sensor.table", ""]]) {
+    await panel.locator('[data-plan-edit-group="rules"] > summary').click();
+    await panel.locator(".sensor-rooms summary").click();
+    await expect(picker).toHaveValue(before);
+    if (before === "binary_sensor.old") await expect(panel.getByText(/This saved sensor/)).toBeVisible();
+    await picker.selectOption(after);
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => panel.evaluate(el => {
+      const state = el.getWorkspaceSnapshot();
+      return [state.planDraft.dirty, state.resources.plans.value.plans[0].occupancySensors];
+    })).toEqual([false, after ? { "room-a": after } : {}]);
+    await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+  }
+  await panel.locator('[data-plan-edit-group="rules"] > summary').click();
+  await expect(panel.locator(".sensor-rooms summary small")).toHaveText("1 sensor");
+});

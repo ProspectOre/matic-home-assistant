@@ -481,6 +481,12 @@ export interface SavedPlan {
 }
 
 export interface PlansCatalog {
+  readonly occupancyChoices?: readonly {
+    readonly entityId: string;
+    readonly name: string;
+    readonly roomIds: readonly string[];
+    readonly available: boolean;
+  }[];
   readonly entryId?: string;
   readonly floorToken?: string;
   readonly cleaningDefaults: {

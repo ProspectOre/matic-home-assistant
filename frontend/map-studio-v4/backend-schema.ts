@@ -623,7 +623,15 @@ export interface CleaningDefaults {
   readonly coverage_setting: CoverageSetting;
 }
 
+export interface OccupancySensorChoice {
+  readonly entity_id: string;
+  readonly name: string;
+  readonly room_ids: readonly string[];
+  readonly available: boolean;
+}
+
 export interface PlansCatalog {
+  readonly occupancy_choices?: readonly OccupancySensorChoice[];
   readonly entry_id: string;
   readonly floor_token: string;
   readonly cleaning_defaults: CleaningDefaults;

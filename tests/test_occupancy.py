@@ -21,6 +21,7 @@ from custom_components.matic_robot.managed_executor import async_execute_rooms
 from custom_components.matic_robot.occupancy import (
     area_occupancy_sensors,
     entry_vacuum_entity_id,
+    occupancy_choices,
     occupancy_holds,
     plan_occupancy_sensors,
     room_area_ids,
@@ -153,6 +154,32 @@ async def test_room_area_ids_reads_the_vacuum_area_mapping(hass) -> None:
         "room-kitchen": "kitchen",
         "room-study": "study",
     }
+
+
+async def test_occupancy_picker_matches_run_sensors(hass) -> None:
+    kitchen = ar.async_get(hass).async_create("Kitchen")
+    vacuum = _vacuum_with_mapping(hass, {kitchen.id: ["k", "old"]})
+    direct = _sensor(hass, "direct", area_id=kitchen.id)
+    inherited = _sensor(
+        hass, "inherited", device_area_id=kitchen.id, device_class="presence"
+    )
+    other = _sensor(hass, "other")
+    _sensor(hass, "disabled", area_id=kitchen.id, disabled=True)
+    _sensor(hass, "motion", area_id=kitchen.id, device_class="motion")
+    hass.states.async_set(direct, "off", {"friendly_name": "Ceiling"})
+    hass.states.async_set(inherited, "unavailable")
+    with patch(
+        "custom_components.matic_robot.occupancy.entry_vacuum_entity_id",
+        return_value=vacuum,
+    ):
+        choices = occupancy_choices(hass, "entry", ["k"])
+    by_id = {item["entity_id"]: item for item in choices}
+    assert set(by_id) == {direct, inherited, other}
+    assert by_id[direct]["name"] == "Ceiling"
+    assert by_id[direct]["available"]
+    assert not by_id[inherited]["available"]
+    assert by_id[inherited]["room_ids"] == by_id[direct]["room_ids"] == ["k"]
+    assert by_id[other]["room_ids"] == []
 
 
 async def test_area_occupancy_sensors_include_device_area_and_presence(hass) -> None:

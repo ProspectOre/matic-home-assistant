@@ -236,6 +236,7 @@ async def test_plans_bytes() -> None:
                 "cleaning_mode": "mop",
                 "coverage_setting": "heavy_duty",
             }
+    expected["occupancy_choices"] = []
     assert response.body == json_bytes(expected)
 
 
