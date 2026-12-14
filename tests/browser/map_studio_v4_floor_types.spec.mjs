@@ -49,6 +49,18 @@ test("Layers turns on carpet and vents and reads the outlines", async ({ page })
   await expect.poll(() => snapshot(panel)).toBeNull();
 });
 
+for (const [layers, note] of [
+  [{ carpet: [RUG], vent: [] }, "Carpet in brown. No vents reported."],
+  [{ carpet: [], vent: [VENT] }, "Vents in blue. No carpet reported."],
+]) {
+  test(note, async ({ page }) => {
+    const panel = await mountPanel(page, { ...LAYERS, layers });
+    await panel.getByRole("button", { name: "Map options", exact: true }).click();
+    await floorTypesRow(panel).click();
+    await expectFloorTypes(panel, true, "Carpet and vents " + note);
+  });
+}
+
 test("Layers explains empty and failed carpet and vent reads", async ({ page }) => {
   const panel = await mountPanel(page, { page_count: 0, truncated: false, layers: { carpet: [], vent: [] } });
   await panel.getByRole("button", { name: "Map options", exact: true }).click();

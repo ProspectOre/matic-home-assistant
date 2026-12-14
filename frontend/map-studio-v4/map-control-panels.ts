@@ -104,6 +104,8 @@ const floorTypesLayerNote = (state: WorkspaceState, t: Translate): string => {
   if (layer?.status === "loading") return t("v4_floor_types_loading", "Loading carpet and vent areas…");
   if (layer?.status === "failed") return t("v4_floor_types_failed", "Carpet and vent areas couldn't be loaded.");
   if (layer && !layer.carpet.length && !layer.vent.length) return t("v4_floor_types_empty", "No carpet or vents detected on this floor.");
+  if (layer && !layer.vent.length) return t("v4_floor_types_carpet_only", "Carpet in brown. No vents reported.");
+  if (layer && !layer.carpet.length) return t("v4_floor_types_vents_only", "Vents in blue. No carpet reported.");
   return t("v4_floor_types_legend", "Brown for carpet, blue for vents");
 };
 

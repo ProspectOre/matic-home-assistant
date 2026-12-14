@@ -1,7 +1,7 @@
 import { css, html } from "lit";
 import { switchStyles } from "./switch-styles";
 
-// Anchor the open palette to the rail, even when Follow or North appears.
+// Anchor the open palette to the rail, even when Follow appears.
 const layout = css`
   .map-tools:has([data-map-panel]) {
     inset-inline: 0;

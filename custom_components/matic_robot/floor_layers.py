@@ -49,6 +49,9 @@ if TYPE_CHECKING:
 FLOOR_LAYERS_CACHE_SECONDS = 600.0
 # A read that found no page for this floor is retried sooner.
 FLOOR_LAYERS_EMPTY_RETRY_SECONDS = 30.0
+# The robot can pause between groups of pages during startup. The generic
+# 250 ms collection timeout can return a small but nonempty part of a floor.
+FLOOR_PAGE_IDLE_SECONDS = 2.0
 FLOOR_LAYERS_READ_SECONDS = 45.0
 FLOOR_LAYERS_RETRY_SECONDS = 30.0
 
@@ -63,6 +66,11 @@ class _CachedLayers:
     layer: FloorTypeLayer
     pages: _Pages
     overrides: _Pages
+
+    @property
+    def missing_base_pages(self) -> bool:
+        """An override page, even an all-zero one, is not a base observation."""
+        return not self.overrides.keys() <= self.pages.keys()
 
 
 @dataclass(slots=True)
@@ -184,7 +192,7 @@ class MaticFloorLayersView(HomeAssistantView):
         map_key: str,
         confirm_empty: bool,
     ) -> _CachedLayers | None:
-        """Read tracked pages, confirming an empty result only for prewarming."""
+        """Confirm partial reads and empty prewarms within one bounded refresh."""
         refresh = self._refreshes[entry_id]
         owner = asyncio.current_task()
         result = None
@@ -193,40 +201,41 @@ class MaticFloorLayersView(HomeAssistantView):
             if identity is None or identity.mission_id is None:
                 return None
             previous = self._cache.get(entry_id)
-            read = runtime.client.async_get_tracked_collection_entries
-            async with asyncio.timeout(FLOOR_LAYERS_READ_SECONDS):
-                pages = await read("map_semantics", limit=MAX_SLAM_TILES)
-                overrides = await read("map_semantics_override", limit=MAX_SLAM_TILES)
-                merged = await hass.async_add_executor_job(
-                    _merge,
-                    previous,
-                    pages,
-                    overrides,
-                    identity.mission_id,
-                    map_key,
+            mission_id = identity.mission_id
+
+            async def snapshot(prior: _CachedLayers | None) -> _CachedLayers:
+                read = runtime.client.async_get_tracked_collection_entries
+                pages = await read(
+                    "map_semantics",
+                    limit=MAX_SLAM_TILES,
+                    idle_timeout=FLOOR_PAGE_IDLE_SECONDS,
                 )
+                overrides = await read(
+                    "map_semantics_override",
+                    limit=MAX_SLAM_TILES,
+                    idle_timeout=FLOOR_PAGE_IDLE_SECONDS,
+                )
+                return await hass.async_add_executor_job(
+                    _merge, prior, pages, overrides, mission_id, map_key
+                )
+
+            async with asyncio.timeout(FLOOR_LAYERS_READ_SECONDS):
+                merged = await snapshot(previous)
                 if not _refresh_is_current(
                     hass, entry_id, runtime, map_key, refresh, owner
                 ):
                     return None
-                if confirm_empty and not any(merged.layer.layers.values()):
-                    pages = await read("map_semantics", limit=MAX_SLAM_TILES)
-                    overrides = await read(
-                        "map_semantics_override", limit=MAX_SLAM_TILES
-                    )
-                    merged = await hass.async_add_executor_job(
-                        _merge,
-                        merged,
-                        pages,
-                        overrides,
-                        identity.mission_id,
-                        map_key,
-                    )
+                if merged.missing_base_pages or (
+                    confirm_empty and not any(merged.layer.layers.values())
+                ):
+                    merged = await snapshot(merged)
                     if not _refresh_is_current(
                         hass, entry_id, runtime, map_key, refresh, owner
                     ):
                         return None
-                    if not any(merged.layer.layers.values()):
+                    if merged.missing_base_pages or not any(
+                        merged.layer.layers.values()
+                    ):
                         merged = replace(
                             merged,
                             expires_at=monotonic() + FLOOR_LAYERS_EMPTY_RETRY_SECONDS,

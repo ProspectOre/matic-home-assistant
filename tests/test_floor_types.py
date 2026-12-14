@@ -219,7 +219,9 @@ def _runtime(
     runtime.client = SimpleNamespace(
         async_get_tracked_collection_entries=read
         or AsyncMock(
-            side_effect=lambda name, limit: pages if name == "map_semantics" else ()
+            side_effect=lambda name, limit, **kwargs: (
+                pages if name == "map_semantics" else ()
+            )
         )
     )
     return runtime
@@ -324,6 +326,7 @@ async def test_failed_read_has_a_short_retry_cooldown() -> None:
                 CannotConnectError("down"),
                 (),
                 (_semantic_entry(_carpet()),),
+                (_semantic_entry(_carpet()),),
                 (),
             ]
         )
@@ -336,7 +339,7 @@ async def test_failed_read_has_a_short_retry_cooldown() -> None:
         assert runtime.client.async_get_tracked_collection_entries.await_count == 1
     with patch("custom_components.matic_robot.floor_layers.monotonic", return_value=30):
         assert (await view.get(request, "entry")).status == 200
-    assert runtime.client.async_get_tracked_collection_entries.await_count == 3
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 5
     entry = request.app[KEY_HASS].config_entries.async_get_entry.return_value
     assert (
         view._start_refresh(request.app[KEY_HASS], entry, runtime, "stale-key") is None
@@ -349,7 +352,7 @@ async def test_view_discards_a_layer_read_across_a_floor_change() -> None:
     request = _request(runtime)
     reads = runtime.client.async_get_tracked_collection_entries.side_effect
 
-    async def change_floor(name, limit):
+    async def change_floor(name, limit, **kwargs):
         runtime.slam_map.mission_identity = SlamMapIdentity("other", 7)
         return reads(name, limit)
 
@@ -365,7 +368,7 @@ async def test_view_rechecks_the_floor_after_waiting_for_the_read() -> None:
     release = asyncio.Event()
     runtime = _runtime()
 
-    async def read(name, limit):
+    async def read(name, limit, **kwargs):
         entered.set()
         await release.wait()
         return ()
@@ -390,7 +393,9 @@ async def test_view_keeps_pages_a_later_read_did_not_replay() -> None:
         _semantic_entry(second).value,
     )
     reads = iter(((_semantic_entry(first),), (), (), (), (later,), ()))
-    runtime = _runtime(read=AsyncMock(side_effect=lambda name, limit: next(reads)))
+    runtime = _runtime(
+        read=AsyncMock(side_effect=lambda name, limit, **kwargs: next(reads))
+    )
     view = MaticFloorLayersView()
 
     body = json.loads((await view.get(_request(runtime), "entry")).body)
@@ -523,7 +528,7 @@ async def test_frame_change_before_publish_discards_confirmation(
 ) -> None:
     runtime = _runtime(
         read=AsyncMock(
-            side_effect=lambda name, limit: (
+            side_effect=lambda name, limit, **kwargs: (
                 (_semantic_entry(_blank()),) if name == "map_semantics" else ()
             )
         )
@@ -563,7 +568,7 @@ async def test_stale_requests_share_refresh_and_return_cached_layers() -> None:
     release = asyncio.Event()
     original_read = runtime.client.async_get_tracked_collection_entries.side_effect
 
-    async def slow_read(name, limit):
+    async def slow_read(name, limit, **kwargs):
         entered.set()
         await release.wait()
         return original_read(name, limit)
@@ -589,7 +594,7 @@ async def test_map_change_cancels_the_http_refresh_as_a_conflict() -> None:
     entered = asyncio.Event()
     runtime = _runtime()
 
-    async def read(name, limit):
+    async def read(name, limit, **kwargs):
         entered.set()
         await asyncio.Event().wait()
 
@@ -613,7 +618,7 @@ async def test_caller_cancellation_does_not_cancel_shared_refresh() -> None:
     entered = asyncio.Event()
     runtime = _runtime()
 
-    async def read(name, limit):
+    async def read(name, limit, **kwargs):
         entered.set()
         await asyncio.Event().wait()
 
@@ -646,7 +651,7 @@ async def test_refresh_cancellation_on_unload_and_invalid_identity_are_safe() ->
     runtime.slam_map.mission_identity = SlamMapIdentity(MISSION, 0x1234ABCD)
     entered = asyncio.Event()
 
-    async def blocked_read(name, limit):
+    async def blocked_read(name, limit, **kwargs):
         entered.set()
         await asyncio.Event().wait()
 
@@ -714,7 +719,7 @@ async def test_remap_away_and_back_cannot_publish_cancelled_refresh() -> None:
     original_read = runtime.client.async_get_tracked_collection_entries.side_effect
     first_call = True
 
-    async def slow_cancel_safe_read(name, limit):
+    async def slow_cancel_safe_read(name, limit, **kwargs):
         nonlocal first_call
         if first_call:
             first_call = False
@@ -749,7 +754,9 @@ async def test_remap_away_and_back_cannot_publish_cancelled_refresh() -> None:
 
 async def test_a_remap_of_the_same_mission_drops_its_old_outlines() -> None:
     reads = iter(((_semantic_entry(_carpet()),), (), (), ()))
-    runtime = _runtime(read=AsyncMock(side_effect=lambda name, limit: next(reads)))
+    runtime = _runtime(
+        read=AsyncMock(side_effect=lambda name, limit, **kwargs: next(reads))
+    )
     view = MaticFloorLayersView()
     body = json.loads((await view.get(_request(runtime), "entry")).body)
     assert len(body["layers"]["carpet"]) == 1
@@ -761,3 +768,27 @@ async def test_a_remap_of_the_same_mission_drops_its_old_outlines() -> None:
     assert runtime.client.async_get_tracked_collection_entries.await_count == 4
     assert body["page_count"] == 0
     assert body["layers"]["carpet"] == []
+
+
+@pytest.mark.parametrize("recovered", [True, False])
+async def test_partial_carpet_snapshot_with_blank_overrides_is_not_complete(
+    recovered,
+) -> None:
+    first = _semantic_entry(_carpet())
+    key = synthetic_semantic_entry(page_x=1, page_y=0).key
+    blank = HermesCollectionEntry(
+        key, _semantic_entry(np.zeros((32, 32), dtype=np.uint8)).value
+    )
+    vent = _blank()
+    vent[0:8, 0:8] = SemanticKind.VENT
+    late = HermesCollectionEntry(key, _semantic_entry(vent).value)
+    read = AsyncMock(side_effect=[(first,), (blank,), (late,) if recovered else (), ()])
+    runtime = _runtime(read=read)
+    view = MaticFloorLayersView()
+    with patch("custom_components.matic_robot.floor_layers.monotonic", return_value=0):
+        body = json.loads((await view.get(_request(runtime), "entry")).body)
+    assert read.await_count == 4
+    assert all(call.kwargs["idle_timeout"] == 2 for call in read.await_args_list)
+    assert len(body["layers"]["carpet"]) == 1
+    assert len(body["layers"]["vent"]) == int(recovered)
+    assert view._cache["entry"].expires_at == (600 if recovered else 30)

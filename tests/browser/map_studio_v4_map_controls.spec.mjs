@@ -179,13 +179,14 @@ test("Fit lives under View and double-clicking the map fits the whole scene", as
   await expect.poll(() => map.evaluate((element) => element.rendererDiagnostics().fitActive)).toBe(true);
 });
 
-test("Compass appears after a 3D rotation and resets the camera heading", async ({ page }) => {
+test("3D rotation keeps the rail stable and Fit map restores the heading", async ({ page }) => {
   const panel = await mount(page);
   const map = canvas(panel);
-  await expect(map.locator("[data-compass-reset]")).toHaveCount(0);
   await map.evaluate((element) => element.rendererController.orbitBy(50, 0));
-  await expect(map.getByRole("button", { name: "Reset compass to north" })).toBeVisible();
-  await map.getByRole("button", { name: "Reset compass to north" }).click();
+  await expect.poll(() => map.evaluate((element) => element.rendererController.camera.yaw)).not.toBeCloseTo(-Math.PI / 4, 3);
+  await map.getByRole("button", { name: "Map options", exact: true }).click();
+  await expect(map.getByRole("button", { name: /north/i })).toHaveCount(0);
+  await map.getByRole("button", { name: "Fit map", exact: true }).click();
   await expect.poll(() => map.evaluate((element) => element.rendererController.camera.yaw)).toBeCloseTo(-Math.PI / 4, 3);
 });
 

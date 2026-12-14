@@ -36,8 +36,8 @@ reachable. Close the controls with the same button, Escape or a tap outside.
   robot keeps its own choices in this browser. Changing zone visibility leaves
   the robot’s restrictions in place.
 * **Ride along in 3D** needs a live position and heading. **Follow** appears on
-  the map while the robot is moving. Panning stops following. **North** resets
-  the compass after rotating the 3D view.
+  the map while the robot is moving. Panning stops following. **Fit map** restores
+  the original 3D view.
 
 ## One meaning for a tap
 
