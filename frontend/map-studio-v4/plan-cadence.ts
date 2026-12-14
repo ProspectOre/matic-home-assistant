@@ -1,5 +1,6 @@
 import { canManageSharedRules, sharedRulePlans } from "./shared-room-rules";
 import { html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
 import type {
   CadenceReason,
   CleaningMode,
@@ -49,10 +50,10 @@ export const cadenceProblem = (t: Translate, reasons: readonly CadenceReason[]):
   if (reasons.includes("mop_progress_unverified") || reasons.includes("coverage_progress_unverified")) {
     const unverified: string[] = [];
     if (reasons.includes("mop_progress_unverified")) {
-      unverified.push(t("v4_cadence_mop_progress_unverified", "Reset mopping progress to resume this schedule."));
+      unverified.push(t("v4_cadence_mop_progress_unverified", "Reset the mop count to resume this routine."));
     }
     if (reasons.includes("coverage_progress_unverified")) {
-      unverified.push(t("v4_cadence_coverage_progress_unverified", "Reset vacuum rotation progress to resume this schedule."));
+      unverified.push(t("v4_cadence_coverage_progress_unverified", "Reset the vacuum count to resume this routine."));
     }
     return unverified.join(" ");
   }
@@ -344,7 +345,7 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
       label: mopLabel(t, locale, policy.mopEveryN),
       ...statusLine(t, locale, f, "mop"),
       reason: mopUnverified
-        ? t("v4_cadence_mop_progress_unverified", "Reset mopping progress to resume this schedule.")
+        ? t("v4_cadence_mop_progress_unverified", "Reset the mop count to resume this routine.")
         : mopBlocked ? t("v4_cadence_mop_requires_vacuum", "This mode already mops every clean. Choose Vacuum above for occasional mopping.") : null,
       blocked: mopBlocked,
       unverified: mopUnverified,
@@ -354,7 +355,7 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
       label: rotationLabel(t, locale, level, policy.coverageEveryN),
       ...statusLine(t, locale, f, "coverage"),
       reason: coverageUnverified
-        ? t("v4_cadence_coverage_progress_unverified", "Reset vacuum rotation progress to resume this schedule.")
+        ? t("v4_cadence_coverage_progress_unverified", "Reset the vacuum count to resume this routine.")
         : legacyCoverage
           ? coverageNeedsVacuum(t)
           : coverageBlocked
@@ -501,6 +502,13 @@ const withRoom = (text: string, name: string) => {
   return after.length ? html`${before}<bdi>${name}</bdi>${after.join(name)}` : text;
 };
 
+// Reveal the whole menu after focus moves to its first item.
+const revealRoomMenu = (menu?: Element) => {
+  if (menu) queueMicrotask(() => {
+    if (menu.isConnected) menu.scrollIntoView({ block: "nearest" });
+  });
+};
+
 /** The Schedule block in an open Edit row. */
 export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: number, name: string) => {
   const { t, state, held } = context;
@@ -548,8 +556,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     aria-label=${kind === "both"
       ? t("v4_reset_cadence_button_named", "Reset schedule progress for {room}", { room: name })
       : kind === "mop"
-        ? t("v4_reset_mop_cadence_button_named", "Reset mopping progress for {room}", { room: name })
-        : t("v4_reset_coverage_cadence_button_named", "Reset vacuum rotation progress for {room}", { room: name })}
+        ? t("v4_reset_mop_cadence_button_named", "Reset mop count for {room}", { room: name })
+        : t("v4_reset_coverage_cadence_button_named", "Reset vacuum count for {room}", { room: name })}
     aria-disabled=${resetOff ? "true" : nothing}
     aria-describedby=${(held ?? (block ? reasonId : null)) ?? nothing}
     @click=${() => {
@@ -559,7 +567,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     }}
   >${kind === "both"
     ? t("v4_reset_cadence_button", "Reset schedule progress")
-    : kind === "mop" ? t("v4_reset_mop_cadence_button", "Reset mopping") : t("v4_reset_coverage_cadence_button", "Reset vacuum rotation")}</button>`;
+    : kind === "mop" ? t("v4_reset_mop_cadence_button", "Reset mop count") : t("v4_reset_coverage_cadence_button", "Reset vacuum count")}</button>`;
   const more = t("v4_room_more_named", "More for {room}", { room: name });
   const { menu } = context;
   const overflow = draft.id && (model.resettable.mop || model.resettable.coverage || canDeleteShared) ? html`<div class="room-more" @keydown=${menu.keydown} @focusout=${menu.focusout}>
@@ -575,7 +583,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       aria-describedby=${gate.described}
       @click=${() => { if (!held) menu.toggle(); }}
     >${icon(iconOverflow)}</button>
-    ${menu.open && !held ? html`<div class="menu ms-surface ms-surface--overlay" @mousedown=${(event: Event) => event.preventDefault()}>
+    ${menu.open && !held ? html`<div ${ref(revealRoomMenu)} class="menu ms-surface ms-surface--overlay" @mousedown=${(event: Event) => event.preventDefault()}>
       <div role="menu" aria-label=${more}>
         ${model.resettable.mop ? resetButton("mop", "ms-row ms-row--menu", "reset-reason", "menuitem") : nothing}
         ${model.resettable.coverage ? resetButton("coverage", "ms-row ms-row--menu", "reset-reason", "menuitem") : nothing}
@@ -598,7 +606,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
                 expectedToken: sharedDeleteToken,
               });
             }}
-          >${t("v4_delete_shared_schedule", "Delete shared rules")}</button>
+          >${t("v4_delete_shared_schedule", "Delete shared routine")}</button>
         ` : nothing}
       </div>
       ${block ? html`<div class="room-more__reason">${reasonLine("reset-reason", block, "p")}</div>` : nothing}

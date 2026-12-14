@@ -783,10 +783,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     // Reset lives in the room's "More for {room}" menu.
     const more = inspector.getByRole("group", { name: "Cleaning routine for Kitchen" }).getByRole("button", { name: "More for Kitchen" });
     await more.click();
-    await expect(inspector.getByRole("menuitem", { name: "Reset vacuum rotation progress for Kitchen" })).toBeVisible();
-    const reset = inspector.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" });
+    await expect(inspector.getByRole("menuitem", { name: "Reset vacuum count for Kitchen" })).toBeVisible();
+    const reset = inspector.getByRole("menuitem", { name: "Reset mop count for Kitchen" });
     await reset.click();
-    const dialog = gallery.getByRole("dialog", { name: "Reset mopping progress?" });
+    const dialog = gallery.getByRole("dialog", { name: "Reset mop count?" });
     await expect(dialog).toContainText("The count for Kitchen will restart at zero across all plans using this routine");
     await expect(dialog).toContainText("Other counts and cleaning history stay intact.");
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -842,10 +842,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     await expect(inspector.getByRole("group", { name: "Cleaning routine for Kitchen" })).toBeVisible();
-    await expect(inspector).toContainText("Reset mopping progress to resume this schedule.");
-    await expect(inspector).toContainText("Reset vacuum rotation progress to resume this schedule.");
-    await expect(inspector.getByRole("button", { name: "Reset mopping progress for Kitchen" })).toBeVisible();
-    await expect(inspector.getByRole("button", { name: "Reset vacuum rotation progress for Kitchen" })).toBeVisible();
+    await expect(inspector).toContainText("Reset the mop count to resume this routine.");
+    await expect(inspector).toContainText("Reset the vacuum count to resume this routine.");
+    await expect(inspector.getByRole("button", { name: "Reset mop count for Kitchen" })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: "Reset vacuum count for Kitchen" })).toBeVisible();
   });
 
   test("previews next-run order, effective settings, cadence reasons, and part breaks", async ({ page }) => {

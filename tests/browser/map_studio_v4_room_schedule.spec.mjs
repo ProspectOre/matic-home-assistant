@@ -424,8 +424,8 @@ test.describe("room schedule model", () => {
         turnOff: m.withoutLegacyCoverage(p({ scope: "shared", coverageEveryN: 3, periodicCoverageSetting: "heavy_duty", doCoverageNext: true })),
       };`);
     expect(result).toEqual({
-      unverified: ["Reset mopping progress to resume this schedule.", true, false,
-        "Reset vacuum rotation progress to resume this schedule.", true,
+      unverified: ["Reset the mop count to resume this routine.", true, false,
+        "Reset the vacuum count to resume this routine.", true,
         "Can't run this plan until you review Kitchen's schedule on this map."],
       mopMode: ["This mode already mops every clean. Choose Vacuum above for occasional mopping.", true,
         "Can't add a vacuum rotation until this room's cleaning mode includes vacuuming.", true, false],
@@ -730,7 +730,7 @@ test.describe("Schedule block", () => {
     await loadGallery(page, { scenario: "plan-cadence-blocked" });
     await patchState(page, `{ ...s, command: "pending", pendingAction: "save-plan" }`);
     schedule = gallery.getByRole("group", { name: "Cleaning routine for Kitchen" });
-    const reset = schedule.getByRole("button", { name: "Reset mopping progress for Kitchen" });
+    const reset = schedule.getByRole("button", { name: "Reset mop count for Kitchen" });
     await expect(reset).toHaveAttribute("aria-disabled", "true");
     await expect(reset).toHaveAccessibleDescription(saving);
     await reset.click({ force: true });
@@ -993,8 +993,8 @@ test.describe("room menu and Reset", () => {
     await expect(more).toHaveAttribute("aria-haspopup", "menu");
     await more.click();
     const menu = schedule.getByRole("menu", { name: "More for Kitchen" });
-    await expect(menu.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" })).toHaveText("Reset mopping");
-    await expect(menu.getByRole("menuitem", { name: "Reset vacuum rotation progress for Kitchen" })).toHaveText("Reset vacuum rotation");
+    await expect(menu.getByRole("menuitem", { name: "Reset mop count for Kitchen" })).toHaveText("Reset mop count");
+    await expect(menu.getByRole("menuitem", { name: "Reset vacuum count for Kitchen" })).toHaveText("Reset vacuum count");
     await expect(menu.getByRole("menuitem").first()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
@@ -1003,8 +1003,8 @@ test.describe("room menu and Reset", () => {
     expect((await snapshot(page)).planView).toBe("edit");
 
     await more.click();
-    await menu.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" }).click();
-    const dialog = gallery.getByRole("dialog", { name: "Reset mopping progress?" });
+    await menu.getByRole("menuitem", { name: "Reset mop count for Kitchen" }).click();
+    const dialog = gallery.getByRole("dialog", { name: "Reset mop count?" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
@@ -1012,7 +1012,7 @@ test.describe("room menu and Reset", () => {
     expect((await snapshot(page)).expandedRoom).toBe("room-a");
 
     await more.click();
-    await menu.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" }).click();
+    await menu.getByRole("menuitem", { name: "Reset mop count for Kitchen" }).click();
     await listenForAction(page);
     await dialog.getByRole("button", { name: "Reset", exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -1021,8 +1021,8 @@ test.describe("room menu and Reset", () => {
     await expect.poll(() => focusedDisclosure(page)).toBe("room-a");
 
     await more.click();
-    await menu.getByRole("menuitem", { name: "Reset vacuum rotation progress for Kitchen" }).click();
-    await expect(gallery.getByRole("dialog", { name: "Reset vacuum rotation progress?" })).toBeVisible();
+    await menu.getByRole("menuitem", { name: "Reset vacuum count for Kitchen" }).click();
+    await expect(gallery.getByRole("dialog", { name: "Reset vacuum count?" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect.poll(() => focusedDisclosure(page)).toBe("room-a");
   });
@@ -1032,8 +1032,8 @@ test.describe("room menu and Reset", () => {
     const schedule = gallery.getByRole("group", { name: "Cleaning routine for Kitchen" });
     await schedule.getByRole("button", { name: "More for Kitchen" }).click();
     const menu = schedule.getByRole("menu", { name: "More for Kitchen" });
-    const mop = menu.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" });
-    const rotation = menu.getByRole("menuitem", { name: "Reset vacuum rotation progress for Kitchen" });
+    const mop = menu.getByRole("menuitem", { name: "Reset mop count for Kitchen" });
+    const rotation = menu.getByRole("menuitem", { name: "Reset vacuum count for Kitchen" });
     await expect(mop).toBeFocused();
     for (const [key, focused] of [["ArrowDown", rotation], ["ArrowDown", mop], ["ArrowUp", rotation], ["Home", mop], ["End", rotation]]) {
       await page.keyboard.press(key);
@@ -1076,7 +1076,7 @@ test.describe("room menu and Reset", () => {
       if (setup === "dirty") await schedule.getByRole("button", { name: "Increase Mop every 3 cleans" }).click();
       else await patchState(page, setup);
       await schedule.getByRole("button", { name: "More for Kitchen" }).click();
-      const item = schedule.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" });
+      const item = schedule.getByRole("menuitem", { name: "Reset mop count for Kitchen" });
       await expect(item).toHaveAttribute("aria-disabled", "true");
       await expect(item).toHaveAccessibleDescription(reason);
       await item.click({ force: true });
@@ -1090,11 +1090,11 @@ test.describe("room menu and Reset", () => {
     const schedule = gallery.getByRole("group", { name: "Cleaning routine for Kitchen" });
     await expect(schedule.getByText("Can't run this plan until you fix Kitchen's schedule.", { exact: true })).toBeVisible();
     const mop = schedule.getByRole("spinbutton", { name: /^Mop/ });
-    await expect(mop).toHaveAccessibleDescription("Reset mopping progress to resume this schedule.");
-    const reset = schedule.getByRole("button", { name: "Reset mopping progress for Kitchen" });
-    await expect(reset).toHaveText("Reset mopping");
+    await expect(mop).toHaveAccessibleDescription("Reset the mop count to resume this routine.");
+    const reset = schedule.getByRole("button", { name: "Reset mop count for Kitchen" });
+    await expect(reset).toHaveText("Reset mop count");
     await reset.click();
-    const dialog = gallery.getByRole("dialog", { name: "Reset mopping progress?" });
+    const dialog = gallery.getByRole("dialog", { name: "Reset mop count?" });
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => focusedDisclosure(page)).toBe("room-a");
@@ -1130,11 +1130,11 @@ test.describe("Reset through Home Assistant", () => {
       if (failing) await page.evaluate(() => window.__panelFixture.failNextService("reset_room_cadence"));
       const schedule = panel.getByRole("group", { name: "Cleaning routine for Kitchen" });
       await schedule.getByRole("button", { name: "More for Kitchen" }).click();
-      await schedule.getByRole("menuitem", { name: "Reset mopping progress for Kitchen" }).click();
-      await panel.getByRole("dialog", { name: "Reset mopping progress?" }).getByRole("button", { name: "Reset", exact: true }).click();
+      await schedule.getByRole("menuitem", { name: "Reset mop count for Kitchen" }).click();
+      await panel.getByRole("dialog", { name: "Reset mop count?" }).getByRole("button", { name: "Reset", exact: true }).click();
       await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data])))
         .toEqual([["reset_room_cadence", { plan: "daily", room_id: "room-a", modes: ["mop"] }]]);
-      await expect(panel.getByText(failing ? "Couldn’t reset mopping progress. Try again." : "Mopping progress reset", { exact: true }).first()).toBeVisible();
+      await expect(panel.getByText(failing ? "Couldn’t reset the mop count. Try again." : "Mop count reset", { exact: true }).first()).toBeVisible();
       await expect(schedule).toBeVisible();
       await expect(panel.getByRole("button", { name: "Done", exact: true })).toBeVisible();
     });
@@ -1146,6 +1146,7 @@ test("count help lists only other plans sharing this room @mobile", async ({ pag
   await patchState(page, `(() => {
     const plans = s.resources.plans.value.plans;
     const daily = plans[0];
+    s.resources.plans.value.rooms.find(room => room.roomId === "room-a").sharedDeleteToken = "a".repeat(64);
     plans.push({ ...daily, id: "weekend", name: "Weekend" },
       { ...daily, id: "private", name: "Private", rooms: daily.rooms.map(r => ({ ...r, cadence: undefined })) });
     return { ...s };
@@ -1155,6 +1156,16 @@ test("count help lists only other plans sharing this room @mobile", async ({ pag
   await expect(impact).toHaveText("Changes also apply to Weekend.");
   await schedule.evaluate(el => el.scrollIntoView({ block: "start" }));
   await schedule.screenshot({ scale: "css", path: info.outputPath("shared-plans.png") });
+  const launcher = schedule.getByRole("button", { name: "More for Kitchen" });
+  await launcher.evaluate(el => el.scrollIntoView({ block: "end" }));
+  await launcher.click();
+  const menu = schedule.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText(["Reset mop count", "Reset vacuum count", "Delete shared routine"]);
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await schedule.evaluate(el => el.scrollIntoView({ block: "start" }));
+  await schedule.screenshot({ scale: "css", path: info.outputPath("routine-menu.png") });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
   await schedule.getByText("Which cleans count?").click();
   await expect(schedule.locator(".advanced strong").first()).toHaveText("Also used by Weekend");
   await chooseFrequency(schedule, "This plan only");

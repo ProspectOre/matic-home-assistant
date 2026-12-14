@@ -82,7 +82,7 @@ export const dialogCopy = (
       if (!request) return undefined;
       const plans = formatList(state.locale, request.planNames.map((name) => `"${name}"`));
       return {
-        title: t("v4_delete_shared_schedule_title", "Delete shared rules?"),
+        title: t("v4_delete_shared_schedule_title", "Delete shared routine?"),
         detail: request.planNames.length
           ? t("v4_delete_shared_schedule_detail", "{plans} will use their usual settings for {room}. This clears shared counts and any requests for the next clean. Private rules and cleaning history stay intact.", {
             room: request.roomName,
@@ -90,7 +90,7 @@ export const dialogCopy = (
           })
           : t("v4_delete_shared_schedule_orphan_detail", "No saved plans use these rules for {room}. One-time cleans will stop using them. Shared counts and pending requests will be cleared. Cleaning history stays intact.", { room: request.roomName }),
         cancelLabel: t("v4_cancel", "Cancel"),
-        confirmLabel: t("v4_delete_shared_schedule", "Delete shared rules"),
+        confirmLabel: t("v4_delete_shared_schedule", "Delete shared routine"),
         action: "delete-schedule",
       };
     }
@@ -99,8 +99,8 @@ export const dialogCopy = (
         title: resetMode === "both"
           ? t("v4_reset_cadence_title", "Reset schedule progress?")
           : resetMode === "mop"
-            ? t("v4_reset_mop_cadence_title", "Reset mopping progress?")
-            : t("v4_reset_coverage_cadence_title", "Reset vacuum rotation progress?"),
+            ? t("v4_reset_mop_cadence_title", "Reset mop count?")
+            : t("v4_reset_coverage_cadence_title", "Reset vacuum count?"),
         detail: resetMode === "both"
           ? t("v4_reset_shared_cadence_both_detail", "Both counts for {room} will restart at zero across all plans using this routine. Cleaning history stays intact.", { room: resetRoomName })
           : policy?.scope === "shared"

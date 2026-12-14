@@ -13,12 +13,12 @@ test("room reset only mentions a next-clean request for the affected count @mobi
     el.addEventListener("matic-workspace-action", event => el.resetActions.push(event.detail));
   });
   const more = gallery.getByRole("button", { name: "More for Kitchen" });
-  for (const kind of ["mopping", "vacuum rotation"]) {
+  for (const kind of ["mop", "vacuum"]) {
     await more.click();
-    await gallery.getByRole("menuitem", { name: `Reset ${kind} progress for Kitchen` }).click();
-    const dialog = gallery.getByRole("dialog", { name: `Reset ${kind} progress?` });
+    await gallery.getByRole("menuitem", { name: `Reset ${kind} count for Kitchen` }).click();
+    const dialog = gallery.getByRole("dialog", { name: `Reset ${kind} count?` });
     await expect(dialog).toContainText("Kitchen will restart at zero across all plans using this routine");
-    if (kind === "mopping") {
+    if (kind === "mop") {
       await expect(dialog).not.toContainText("next clean");
       await dialog.screenshot({ path: info.outputPath("room-reset.png"), scale: "css", animations: "disabled" });
     } else await expect(dialog).toContainText("cancels the request");

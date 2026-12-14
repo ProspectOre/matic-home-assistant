@@ -256,7 +256,7 @@ def _space_static_source(name: str) -> str:
 def test_dialog_copy_ships_in_the_lazy_space_chunks() -> None:
     """Only workflow controls open delete and reset dialogs, so their copy is lazy."""
     startup = _startup_source()
-    assert "Reset mopping progress?" not in startup
+    assert "Reset mop count?" not in startup
     assert "Delete plan?" not in startup
 
 

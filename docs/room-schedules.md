@@ -76,7 +76,7 @@ pass therefore stays due until a tracked run confirms it.
 
 Joining a shared routine requires a live map and keeps the room’s progress.
 Switching from shared to **This plan only** starts a separate count at zero. Other plans keep their progress.
-**More > Delete shared rules** removes the room’s rules and counts for all listed plans
+**More > Delete shared routine** removes the room’s rules and counts for all listed plans
 and one-time cleans. Private rules and cleaning history stay intact.
 After a map change, check the room before saving. Renaming it keeps progress.
 
@@ -131,12 +131,11 @@ For another count, choose **Custom**, enter 1–100 and tap **Save**. The limit 
 - A due vacuum rotation stays due until Matic confirms the requested coverage.
 
 Changing how often keeps progress. Turning a rule off pauses it. To start
-one fresh, open the room in a saved plan's **Edit** view and choose **Reset
-mopping** or **Reset vacuum rotation** from the room's menu (for example **More
-for Kitchen**). It asks
-before resetting and works while the robot is idle, the map is live and the
-plan has no unsaved changes; cleaning history is kept separately. A shared reset affects every
-participant in that room's shared schedule. Edits and resets wait while the
+one fresh, open the room’s menu and choose **Reset mop count** or
+**Reset vacuum count**. Confirm the reset while the robot is idle, the map
+is live and the plan has no unsaved changes. Resetting a shared count affects
+every plan using this routine. The other count and cleaning history stay intact.
+Edits and resets wait while the
 affected room is queued, running, or its result is still being confirmed.
 
 When Home Assistant can't confirm a shared schedule's counts, plans that use it
