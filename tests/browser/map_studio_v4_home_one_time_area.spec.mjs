@@ -136,8 +136,13 @@ for (const [label, viewport] of [
       return { workflow: state.workflow, command: state.command, areaId: state.areaDraft.id,
         floorToken: state.areaDraftFloorToken, points: state.draw.outline?.points.length ?? 0,
         circles: state.draw.circles.length };
-    })).toEqual({ workflow: "none", command: "idle", areaId: null,
+    })).toEqual({ workflow: "none", command: "starting", areaId: null,
       floorToken: null, points: 0, circles: 0 });
+    await panel.evaluate(element => {
+      const hass = element.hass, robot = hass.states["vacuum.synthetic"];
+      element.hass = { ...hass, states: { ...hass.states, "vacuum.synthetic": { ...robot, state: "cleaning" } } };
+    });
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().command)).toBe("idle");
     expect(await page.evaluate(() => window.__panelFixture.areaRequests.filter(({ method }) => method === "POST"))).toEqual([]);
   });
 

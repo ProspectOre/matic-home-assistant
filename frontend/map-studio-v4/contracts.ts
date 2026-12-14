@@ -812,6 +812,7 @@ export interface HassProjection {
   readonly imperial: boolean;
   readonly dates: DateFormat;
   readonly userKey: string;
+  readonly vacuumReportedAt?: number;
   readonly vacuumEntityId: string | null;
   readonly entryKey: string | null;
   readonly robotLabel: string;

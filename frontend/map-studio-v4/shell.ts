@@ -72,8 +72,7 @@ import {
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
 import type { DialogViewHost } from "./dialog-view";
-import { queueHasAreas } from "./queue-policy";
-import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
+import { queueHasAreas, homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 
 type SpaceModule = typeof import("./space-shell");
@@ -1015,7 +1014,7 @@ export class MaticMapShellV4 extends LitElement {
 
   #actionBar(state: WorkspaceState, primary: PrimaryAction | NoButtonAction | null, secondary: PrimaryAction | null, tertiary: PrimaryAction | null) {
     // The rooms in run order, then the dock.
-    const summary = primary?.enabled && state.workflow === "rooms" && primary.id === "clean-rooms"
+    const summary = primary?.enabled && state.workflow === "rooms" && state.selection.roomIds.length > 1 && primary.id === "clean-rooms"
       ? this.#home.value?.roomsSummary(this.#t, state) ?? ""
       : "";
     const editing = state.workflow === "plan" && state.planView === "edit";
@@ -1414,7 +1413,7 @@ export class MaticMapShellV4 extends LitElement {
                   @pointercancel=${this.#sheet.gripUp}
                 >
                   <span class="sheet-handle" role="presentation"></span>
-                  ${state.fullMap ? nothing : now}
+                  ${state.fullMap || (state.workflow === "rooms" && this.#sheet.detent !== "peek" && state.activity === "idle" && state.coherence === "current" && !status.detail && !state.robotAlert && !nowParts.actions.length) ? nothing : now}
                   ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
                     class="skip-link ms-btn ms-btn--primary"

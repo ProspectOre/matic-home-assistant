@@ -79,3 +79,32 @@ test("packaged saved map times out and offers read-only recovery",async ({page})
   expect(await page.evaluate(()=>window.reads.filter(([,method])=>method!=="GET"))).toEqual([]);
   expect(await page.evaluate(()=>window.__panelFixture.serviceCalls)).toEqual([]);
 });
+
+test("packaged unconfirmed start survives reload and needs a newer robot report", async ({page}) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  await panel.getByRole("button", {name:"Choose rooms", exact:true}).click();
+  await panel.getByRole("checkbox", {name:"Kitchen"}).click();
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await panel.getByRole("button", {name:"Clean 1 room", exact:true}).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+  await page.reload();
+  const restored = await mount(page);
+  const check = restored.getByRole("button", {name:"Check robot status"});
+  await expect(check).toBeVisible();
+  await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+  await page.clock.fastForward(25000);
+  const report = secondsAgo => restored.evaluate((el, seconds) => {
+    const h = el.hass, id = "vacuum.synthetic";
+    el.hass = {...h,states:{...h.states,[id]:{...h.states[id],last_reported:new Date(Date.now()-seconds*1000).toISOString()}}};
+  },secondsAgo);
+  await check.click();
+  await expect(restored.getByText(/No new robot status/).first()).toBeVisible();
+  await report(120);
+  await check.click();
+  await expect(check).toBeVisible();
+  await report(1);
+  await check.click();
+  await expect(check).toHaveCount(0);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});

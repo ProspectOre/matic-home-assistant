@@ -14,3 +14,9 @@ export async function webpImageResponse(
   if (response.headers.get("Content-Type")?.split(";", 1)[0] !== "image/webp") throw contractError("invalid-image");
   return new Blob([await readBody(response, signal, WEBP_MAX_BYTES, "invalid-image")], { type: "image/webp" });
 }
+
+export function imageReader(read: ArchiveBodyReader, BackendError: typeof import("./backend").BackendError,
+  ContractError: typeof import("./backend-contracts").ContractError) {
+  return (response: Response, signal: AbortSignal) => webpImageResponse(response, signal, read,
+    (code, status) => new BackendError(code, status), code => new ContractError(code));
+}

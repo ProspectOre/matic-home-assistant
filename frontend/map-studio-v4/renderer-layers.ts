@@ -10,7 +10,7 @@ import { canShowExactPose } from "./state";
 import { visibleZones } from "./renderer-overlays";
 
 export { OverlayGeometry } from "./overlay-geometry";
-export { mapLegends } from "./map-layers";
+export { mapLegends, readsWifi, showReading } from "./map-layers";
 export { inspectAt, inspectMarker, inspectPanel, inspectRoom, stillInspectable } from "./map-inspect";
 
 export interface MapPoint {

@@ -306,6 +306,7 @@ export class HassAdapter {
       imperial: hass?.config?.unit_system?.length === "mi",
       dates,
       userKey,
+      vacuumReportedAt: Date.parse(selectedVacuum?.last_reported ?? selectedVacuum?.last_updated ?? ""),
       vacuumEntityId: selectedVacuumEntityId,
       entryKey: selectedEntryKey,
       robotLabel,

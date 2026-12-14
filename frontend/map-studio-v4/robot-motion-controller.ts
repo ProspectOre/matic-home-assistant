@@ -21,6 +21,7 @@ interface MotionRequest {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
+export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Command unconfirmed. Check Matic before sending another.");
 const STOP_UNCONFIRMED = notice(
   "error",
   "v4_notice_stop_unconfirmed",
@@ -32,6 +33,44 @@ export class RobotMotionController {
   readonly #backend: MaticBackend;
   readonly #callbacks: MotionCallbacks;
   #revision = 0;
+  #scope = "";
+  #sent = 0;
+
+  // Only a timestamp is retained. Never store a command that could be replayed.
+  #remember(at: number): void {
+    this.#sent = at;
+    try {
+      if (at) sessionStorage.setItem(this.#scope, String(at));
+      else sessionStorage.removeItem(this.#scope);
+    } catch { /* Storage may be unavailable. Keep the in-memory guard. */ }
+  }
+
+  observe(p: HassProjection): void {
+    const scope = "matic.start." + JSON.stringify([p.userKey, p.entryKey]);
+    if (this.#scope !== scope) {
+      this.#scope = scope;
+      this.#sent = 0;
+      try { this.#sent = Number(sessionStorage.getItem(scope)); } catch { /* memory only */ }
+    }
+    if (!this.#sent) return;
+    const command = this.#store.value.command;
+    if (p.activity === "cleaning" || p.activity === "paused") {
+      this.#remember(0);
+      if (command === "failed") this.#store.dispatch({ type: "result", command: "idle", notice: null });
+    } else if (command === "idle") {
+      this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
+    }
+  }
+
+  rechecked(): boolean {
+    if (!this.#sent) return true;
+    const p = this.#callbacks.projection();
+    const reported = p?.vacuumReportedAt ?? 0;
+    if (!p || !["idle", "docked"].includes(p.activity) || !(reported > this.#sent + 15_000
+      && reported <= Date.now() && Date.now() - reported < 90_000)) return false;
+    this.#remember(0);
+    return true;
+  }
   #settleTimer: number | null = null;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, callbacks: MotionCallbacks) {
@@ -84,6 +123,7 @@ export class RobotMotionController {
     try {
       // A lost acknowledgement must not hold the controls forever.
       const managed = domain === "matic_robot" && (service === "clean_room_sequence" || service === "run_selected_plan");
+      if (managed) this.#remember(Date.now());
       await this.#backend.service(domain, service, data, entityId, stopping || toggle || managed ? { acknowledgementTimeout: "mutation" } : undefined);
       if (!current()) return false;
       if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
@@ -113,7 +153,7 @@ export class RobotMotionController {
         this.#settleTimer = null;
         if (!current() || this.#store.value.command !== settlingCommand) return;
         this.#store.dispatch(managed
-          ? { type: "result", command: "failed", notice: notice("error", "v4_notice_action_unconfirmed", "Home Assistant can't confirm that command, so check the robot before trying again.") }
+          ? { type: "result", command: "failed", notice: unconfirmed }
           : { type: "result", command: "idle" });
       }, 15_000);
       return true;

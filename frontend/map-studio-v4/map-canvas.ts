@@ -352,7 +352,6 @@ export class MaticMapCanvasV4 extends LitElement {
           this.#intent({ type: "place-viewpoint", point });
           return;
         }
-        if (this.state.wifiSignal) this.#wifiSpot = point;
         this.#inspectAt(point);
       },
     });
@@ -407,6 +406,7 @@ export class MaticMapCanvasV4 extends LitElement {
       this.#mapOptionsOpen = false;
     }
     if (!this.state.wifiSignal) this.#wifiSpot = null;
+    else if (this.state.wifiSignal.cells.length) this.#inspected = null;
     const layers = this.#renderer?.layers;
     if (this.#inspected && !layers?.stillInspectable(this.state, this.#inspected)) this.#inspected = null;
     const scene = this.state.resources.scene.value;
@@ -442,6 +442,12 @@ export class MaticMapCanvasV4 extends LitElement {
   #inspectAt(point: MapPoint | null): void {
     const renderer = this.#renderer;
     const scene = this.state.resources.scene.value;
+    if (point && renderer?.layers?.readsWifi(this.state)) {
+      this.#wifiSpot = point;
+      this.#inspect(null);
+      void this.updateComplete.then(() => renderer.layers?.showReading(this.renderRoot));
+      return;
+    }
     this.#inspect(point && renderer?.layers && scene
       ? renderer.layers.inspectAt(this.state, scene, point, (at) => renderer.mapToScreen(at)) : null);
   }

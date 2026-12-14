@@ -97,3 +97,8 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
         : (() => { throw new ContractError("invalid-zone"); })(),
   };
 };
+
+export async function readAreas(value: unknown): Promise<AreasCatalog> {
+  const [{ areaCatalogHelpers }, geometry] = await Promise.all([import("./plan-catalog"), import("./area-outline")]);
+  return parseAreasCatalog(value, areaCatalogHelpers, geometry);
+}

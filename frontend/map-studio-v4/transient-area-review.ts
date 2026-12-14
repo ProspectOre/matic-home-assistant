@@ -1,3 +1,4 @@
+import type * as wire from "./backend-schema";
 import type { AreaOutline } from "./area-outline";
 import { ContractError, type AreaCircle, type CleaningMode, type CoverageSetting, type Unchecked } from "./backend-contracts";
 
@@ -34,3 +35,33 @@ export const reviewTransientArea = async (
   }
   return { areaRef: body.area_ref, name: body.name };
 };
+
+export async function saveArea(json: (init: RequestInit) => Promise<unknown>, value: Omit<TransientAreaDraft, "floorToken"> & { areaId: string | null }) {
+    const payload = await json({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(value.areaId ? { area_id: value.areaId } : {}),
+        name: value.name,
+        circles: value.circles,
+        ...(value.outline?.closed ? { outline: value.outline.points } : {}),
+        cleaning_mode: value.cleaningMode,
+        coverage_setting: value.coverageSetting,
+      } satisfies wire.AreaSave),
+    });
+    const id = payload && typeof payload === "object" ? (payload as Unchecked<wire.AreaSaved>).id : undefined;
+    if (typeof id !== "string") throw new ContractError("invalid-area-save-response");
+    return id;
+}
+
+export function deleteAreaRequest(path: string, areaId: string, BackendError: typeof import("./backend").BackendError) {
+  return {
+    url: `${path}?area_id=${encodeURIComponent(areaId)}`,
+    init: { method: "DELETE", headers: { Accept: "application/json" } },
+    read: async (response: Response): Promise<unknown> => {
+      if (response.status === 409) return response.json();
+      if (!response.ok) throw new BackendError("area-delete-failed", response.status);
+      return undefined;
+    },
+  };
+}

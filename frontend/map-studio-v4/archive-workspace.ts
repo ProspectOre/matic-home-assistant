@@ -93,7 +93,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     clearTimeout(this.#timer);
     this.#refreshQueued = false;
     this._catalog = null; this.#setPair(null); this._busy = false;
-    this._message = ""; this._error = "";
+    this._message = ""; this._error = ""; this.#readFailed = false;
   }
 
   #schedule(): void {
@@ -132,6 +132,8 @@ class MaticArchiveWorkspaceV4 extends LitElement {
       this._catalog = null; this.#setPair(null);
       this.emit({ type: "archive-access-denied" });
     }
+    // A background read failure cannot resolve or replace an uncertain write.
+    if (reading && this._error && !this.#readFailed && status !== 401 && status !== 403) return;
     this.#readFailed = reading;
     this._error = archiveErrorMessage(error, this.localize, reading);
   }

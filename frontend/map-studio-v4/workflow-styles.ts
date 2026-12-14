@@ -40,7 +40,10 @@ export const shellWorkflowStyles = css`
 
     /* Back and the title already identify an open picker. Restore Done when collapsed. */
     .narrow .workspace:not(.full-map):has(.mobile-sheet[data-workflow="rooms"]:not([data-detent="peek"])) .map-canvas::part(room-mode) { display:none; }
-    .inspector[data-workflow="rooms"] .action-bar:has(.ms-btn--secondary) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+    .inspector[data-workflow="rooms"] .action-bar:has(.ms-btn--secondary) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .inspector[data-workflow="rooms"] .action-bar .ms-btn--secondary { background: transparent; border-color: transparent; padding-inline: var(--ms-space-1); font: var(--ms-t-meta); }
+    .inspector[data-workflow="rooms"] .panel-heading .ms-btn--icon { background: transparent; border-color: transparent; }
+    .inspector[data-workflow="rooms"] [data-notice-slot]:has(.notice) { margin-block-end: var(--ms-space-2); }
     .inspector[data-workflow="rooms"] .action-bar > :is(.action-summary, .action-reason) { grid-column: 1 / -1; }
     .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]) .panel-heading { margin-block-end: var(--ms-space-1); }
 

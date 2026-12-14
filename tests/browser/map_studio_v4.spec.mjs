@@ -2141,7 +2141,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       "v4_notice_action_unconfirmed",
     ]);
   });
-  test("ends Starting when a managed service returns at the end of its run", async ({ page }) => {
+  test("ends Starting when the robot confirms the managed run", async ({ page }) => {
     await loadEffectHarness(page);
     const result = await page.evaluate(async () => {
       const { EffectController, WorkspaceStore, createGalleryState } = await import("/plan-recovery-test.js");
@@ -2167,7 +2167,8 @@ test.describe("Map Studio v0.4 foundation", () => {
         },
         dispose() {},
       });
-      effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+      const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
+      effects.sync(projection);
       // The preflight reads the plans fresh, which needs a current map.
       await effects.refreshCatalog(true);
       const phases = [];
@@ -2191,11 +2192,14 @@ test.describe("Map Studio v0.4 foundation", () => {
           finish();
           await run;
           phases.push(store.value.command);
+          effects.sync({ ...projection, activity: "cleaning" });
+          effects.sync(projection);
+          phases.push(store.value.command);
         }
         return { calls, phases };
       } finally { effects.dispose(); }
     });
-    expect(result).toEqual({ calls: ["run_selected_plan", "clean_room_sequence"], phases: ["starting", "idle", "starting", "idle"] });
+    expect(result).toEqual({ calls: ["run_selected_plan", "clean_room_sequence"], phases: ["starting", "starting", "idle", "starting", "starting", "idle"] });
   });
   test("sends default shared scheduling and explicit settings overrides with room-sequence requests", async ({ page }) => {
     await loadEffectHarness(page);
@@ -2223,10 +2227,13 @@ test.describe("Map Studio v0.4 foundation", () => {
         service: async (...args) => { calls.push(args); },
         dispose() {},
       });
-      effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+      const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
+      effects.sync(projection);
       try {
         for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));
         await effects.executeAction("clean-rooms");
+        effects.sync({ ...projection, activity: "cleaning" });
+        effects.sync(projection);
         store.replace({ ...store.value, selection: { ...store.value.selection, useRoomSchedule: false } });
         for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));
         await effects.executeAction("clean-rooms");
@@ -9473,8 +9480,9 @@ test.describe("plan effects", () => {
         pendingAction: store.value.pendingAction, id: action.id, enabled: action.enabled, reasonKey: action.reasonKey };
       await readStarted;
       run.finish(); await running;
-      const sent = { calls: run.calls.map(([service]) => service), pendingAction: store.value.pendingAction };
-      store.replace({ ...store.value, notice: null });
+      const sent = { calls: run.calls.map(([service]) => service), pendingAction: store.value.pendingAction, command: store.value.command };
+      // A new, idle run context for the independent failed preflight.
+      store.replace({ ...store.value, command: "idle", notice: null });
       const before = store.value.resources.plans;
       run.plans = async () => { throw new Error("Unavailable"); };
       await effects.executeAction("run-plan");
@@ -9486,7 +9494,7 @@ test.describe("plan effects", () => {
     expect(result).toEqual({
       during: { status: "ready", command: "pending", pendingAction: "run-plan", id: "run-plan", enabled: false,
         reasonKey: "v4_reason_run_plan_checking" },
-      sent: { calls: ["run_selected_plan"], pendingAction: null },
+      sent: { calls: ["run_selected_plan"], pendingAction: null, command: "starting" },
       failed: { notice: "v4_notice_plan_preview_refresh_failed", command: "idle", pendingAction: null, untouched: true, calls: 1 },
     });
   });

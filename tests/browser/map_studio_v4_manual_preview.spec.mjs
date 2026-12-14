@@ -1002,12 +1002,12 @@ test("@safety preflight dispatches once with a fresh token when the effective pr
     const second = h.effects.executeAction("clean-rooms");
     h.pending[0]({ entryId: "synthetic-entry", floorToken: "f".repeat(64), previewToken: "b".repeat(64), rooms: [{ roomId: "room-a", name: "Kitchen", cleaningMode: "vacuum", coverageSetting: "standard", cadenceReasons: [] }], blocker: null });
     await Promise.all([first, second]);
-    const output = { previewCalls: h.previews.length, previewCountAtService: h.previewCountAtService[0], serviceCalls: h.calls.length,
+    const output = { command: h.store.value.command, previewCalls: h.previews.length, previewCountAtService: h.previewCountAtService[0], serviceCalls: h.calls.length,
       service: h.calls[0]?.[1], token: h.calls[0]?.[2]?.preview_token };
     h.effects.dispose();
     return output;
   });
-  expect(result).toEqual({ previewCalls: 2, previewCountAtService: 1, serviceCalls: 1, service: "clean_room_sequence", token: "b".repeat(64) });
+  expect(result).toEqual({ command: "starting", previewCalls: 1, previewCountAtService: 1, serviceCalls: 1, service: "clean_room_sequence", token: "b".repeat(64) });
 });
 
 test("@safety changed server preview is shown and blocks motion", async ({ page }) => {

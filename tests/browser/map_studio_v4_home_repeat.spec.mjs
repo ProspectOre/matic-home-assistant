@@ -238,7 +238,7 @@ test("unrecognized Repeat failures retain the unconfirmed notice", async ({ page
   await panel.getByRole("button", { name: "Repeat", exact: true }).click();
   await panel.locator("[data-repeat-option]").first().click();
   await expect(panel.getByRole("region", { name: "Notifications" })
-    .getByText("Home Assistant can't confirm that command, so check the robot before trying again.", { exact: true })).toBeVisible();
+    .getByText("Command unconfirmed. Check Matic before sending another.", { exact: true })).toBeVisible();
   await expect(panel.getByText(LOCALIZED_COPY, { exact: true })).toHaveCount(0);
 });
 

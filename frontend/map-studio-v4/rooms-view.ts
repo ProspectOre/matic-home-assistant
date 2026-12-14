@@ -7,7 +7,7 @@ import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
 import { dailyLimitControl, dailyLimitStyles } from "./daily-limit-control";
 import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
-import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
+import { icon, iconPlan, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
 import { iconDue } from "./workflow-icons";
 import { base, tokens } from "./tokens";
 import type { CadenceReason, CleaningMode, CoverageSetting, NextRunPreviewRoom, PlanRoom } from "./backend-contracts";
@@ -133,7 +133,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   ul.ms-group > li { scroll-margin-block-start: 4rem; }
 }
 @media (any-pointer: coarse) { .selection-action { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
-.save-plan { color: var(--ms-text); min-block-size: var(--ms-control); white-space: normal; }
+.save-plan { color: var(--ms-text); background: transparent; border: none; }
 .ms-modal[open] { display: grid; gap: var(--ms-space-3); }
 .ms-modal__actions .ms-btn { flex: 1; white-space: normal; overflow-wrap: anywhere; }
 
@@ -595,8 +595,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             ${this.#settingsRow(state)}
             ${!query && !this._selectedOnly && canAddAll ? this.#selectionAction("select-all-rooms", locked, held) : nothing}
             ${!query && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
-            ${count ? html`<button type="button" class="ms-btn ms-btn--sm ms-btn--secondary save-plan"
-              @click=${() => this.#saveAsPlan()}>${t("v4_save_as_plan", "Save as plan")}</button>` : nothing}
+            ${count ? html`<button type="button" class="ms-btn ms-btn--icon save-plan"
+              title=${t("v4_save_as_plan", "Save as plan")} aria-label=${t("v4_save_as_plan", "Save as plan")}
+              @click=${() => this.#saveAsPlan()}>${icon(iconPlan)}</button>` : nothing}
           </div>
           ${atLimit ? html`<p class="ms-meta" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
           ${this.#checkLines(state, preview, admitted?.blocker ?? null)}

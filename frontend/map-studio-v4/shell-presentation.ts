@@ -273,3 +273,10 @@ export const spacesClosed = (state: WorkspaceState): boolean => {
   const kind = homeState(state);
   return kind === "administrator" || kind === "setup" || kind === "robot-unavailable";
 };
+
+/** Whether the selected robot's confirmed queue names a custom area. */
+export const queueHasAreas = (state: WorkspaceState): boolean => {
+  const queue = state.resources.queue.value;
+  return queue?.entryId === state.selection.entryId
+    && (queue.areas.length > 0 || queue.steps.some((step) => step.kind === "area"));
+};

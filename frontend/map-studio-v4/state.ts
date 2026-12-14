@@ -26,7 +26,9 @@ import {
   type WorkspaceState,
 } from "./contracts";
 import type { AreaCircle, SavedPlan } from "./backend-contracts";
-import { entryCoherenceIdentity, entryFloorKey, entryMissionKey } from "./backend-contracts";
+import { canFollowRobot, canShowPoseFrame, followView } from "./map-follow-state";
+export { canFollowRobot, canShowExactPose, canShowLiveMap } from "./map-follow-state";
+import { entryFloorKey, entryMissionKey } from "./backend-contracts";
 import { readWorkspaceNotice } from "./contracts";
 import { applyResult, type WorkspaceResult } from "./workspace-result";
 import { relinkPlanRoom, togglePlanRoom } from "./plan-draft-rooms";
@@ -1032,55 +1034,9 @@ export class CoherenceMachine {
   }
 }
 
-export const canShowLiveMap = (state: WorkspaceState): boolean =>
-  state.dataMode === "live"
-  && state.map.available
-  && (state.coherence === "current" || state.coherence === "degraded" || state.coherence === "verifying")
-  && state.host.administrator;
-
 export const isSelectedRobotUnavailable = (state: WorkspaceState): boolean =>
   state.selection.entryId !== null && state.robots.length > 0
   && !state.robots.some((robot) => robot.entryId === state.selection.entryId);
-
-const canShowPoseFrame = (state: WorkspaceState): boolean =>
-  canShowLiveMap(state)
-  && !state.floor.readOnly
-  // A degraded map stream can still have an independently verified floor,
-  // session, and exact pose. Keep that marker only on a verified live scene;
-  // a read-only snapshot must wait for its replacement even if pose arrives
-  // first. Coordinate editing and motion require fully current coherence.
-  && state.coherence !== "verifying"
-  && state.map.floorCoherent
-  && state.map.sessionVerified
-  && state.host.connected
-  && state.host.robotConnected;
-
-export const canShowExactPose = (state: WorkspaceState): boolean => canShowPoseFrame(state) && state.map.exactPose;
-
-const hasLiveFollowFrame = (state: WorkspaceState): boolean =>
-  state.pageActive && !forcesTop(state) && canShowPoseFrame(state) && state.resources.scene.value?.source === "live";
-
-export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): boolean => {
-  const pose = state.resources.pose.value;
-  return hasLiveFollowFrame(state) && state.map.exactPose && pose !== null
-    && pose.position !== null && pose.floorCoherent && pose.mapSessionKey !== null
-    && pose.mapSessionKey === state.resources.entry?.mapSessionKey
-    && (mode !== "ride" || Number.isFinite(pose.heading));
-};
-
-/** Following pauses, rather than ends, while the same robot's live map waits for its next pose. */
-const followView = (before: WorkspaceState, state: WorkspaceState): WorkspaceState => {
-  if (state.followMode === "off") return state;
-  if (!canFollowRobot(state, "follow")) return followWaitsForPose(before, state) ? state : { ...state, followMode: "off" };
-  const followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
-  return state.followMode === followMode ? state : { ...state, followMode };
-};
-const followWaitsForPose = (before: WorkspaceState, state: WorkspaceState): boolean => {
-  const entry = state.resources.entry;
-  return state.followMode !== "off" && state.followMode === before.followMode
-    && hasLiveFollowFrame(state) && Boolean(entry?.mapSessionKey && before.resources.entry)
-    && entryCoherenceIdentity(before.resources.entry!) === entryCoherenceIdentity(entry!);
-};
 
 /** Robot-wide settings do not depend on the selected map or floor. */
 export const canChangeRobotSetting = (state: WorkspaceState): boolean =>
