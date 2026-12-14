@@ -534,8 +534,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   const line = (id: string, row: ScheduleRow) => row.reason
     ? reasonLine(id, row.reason)
     : row.status ? html`<small class=${row.every === null || row.every === 1 ? "ms-sr-only" : "ms-meta"} id=${id}>${row.status}</small>` : nothing;
-  // Reset: a clean draft, an idle robot and a live map,
-  // else held with its reason. No launcher mark: focus returns to the room.
+  // Reset requires a clean draft, an idle robot and a live map.
   const block = resetBlock(t, state);
   const deleteBlock = !block ? null : state.planDraft.dirty
     ? t("v4_reason_delete_schedule_unsaved", "Save or cancel your changes before deleting this schedule.")
@@ -622,8 +621,9 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     };
     return html`<div class="ms-row"><div class="ms-row__body sched-body">
       <div class="sched-summary">
-        <div>
-          <span class="ms-row__title" id=${`${id}-label`}>${active ? data.label : title}</span>
+        <div class="sched-work">
+          ${active && kind === "coverage" && !model.joinPending ? level : html`<span class="ms-row__title">${!active ? title
+            : kind === "mop" ? modeLabel(t, "mop") : rotationLabel(t, state.locale, model.level, null)}</span>`}
           ${line(`${id}-status`, data)}
         </div>
         <button type="button" role="switch" class="ms-switch" aria-label=${title}
@@ -632,10 +632,9 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           @click=${toggle}></button>
       </div>
       ${active ? html`<div class="sched-controls">
-        ${level}
+        <label for=${id}>${t("v4_interval_every", "Every")}</label>
         ${stepper({
           id,
-          labelId: `${id}-label`,
           label: data.label,
           value: data.every,
           minimum: kind === "mop" ? MOP_INTERVAL_MIN : 1,
@@ -645,6 +644,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           t,
           commit: (every) => patch(withInterval(input, kind, every)),
         })}
+        <span aria-hidden="true">${data.every === 1 ? t("v4_interval_clean", "clean") : t("v4_interval_cleans", "cleans")}</span>
       </div>` : nothing}
       ${kind === "mop" && policy.doMopNext ? html`<button type="button" class="ms-btn ms-btn--secondary"
         ?disabled=${!!held || model.joinPending} @click=${(event: Event) => {
@@ -677,7 +677,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
 
       if (next) patch(next);
     }}
-  >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${coverageLabel(t, option)}</option>`)}</select>`;
+  >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${rotationLabel(t, state.locale, option, null)}</option>`)}</select>`;
   return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Cleaning frequency for {room}", { room: name })}>
     <div class="schedule-head"><details class="frequency-choice">
       <summary><h3>${t("v4_room_schedule", "Cleaning frequency")} <small>${selectedScope}</small></h3>${icon(iconChevronRight)}

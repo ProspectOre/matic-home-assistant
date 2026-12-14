@@ -44,8 +44,6 @@ export const stepperStyles = css`
 interface StepperOptions {
   /** The field's id; − and + control it. */
   readonly id: string;
-  /** The visible label line's id, which names the field. */
-  readonly labelId: string;
   /** The label line's text, for "Decrease {label}" and "Increase {label}". */
   readonly label: string;
   readonly value: number | null;
@@ -73,7 +71,7 @@ export const stepper = (o: StepperOptions): TemplateResult => {
     max=${INTERVAL_MAX}
     step="1"
     placeholder=${t("v4_cadence_off", "Off")}
-    aria-labelledby=${o.labelId}
+    aria-label=${o.label}
     aria-describedby=${o.describedBy ?? nothing}
     aria-disabled=${held && !o.readonly ? "true" : nothing}
     ?readonly=${o.readonly || held}

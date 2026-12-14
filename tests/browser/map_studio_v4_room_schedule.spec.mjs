@@ -526,7 +526,7 @@ test.describe("Schedule block", () => {
 
     await schedule.getByRole("button", { name: "Increase Mop every 3 cleans" }).click();
     await expect(mop).toHaveValue("4");
-    await expect(schedule.getByText("Mop every 4 cleans", { exact: true })).toBeVisible();
+    await expect(mop).toHaveAccessibleName("Mop every 4 cleans");
     await expect(mop).toHaveAccessibleDescription("Keeps the progress so far");
     expect((await snapshot(page)).planDraft.rooms[0].cadence.mopEveryN).toBe(4);
 
@@ -736,8 +736,8 @@ test.describe("Schedule block", () => {
     expect((await snapshot(page)).dialog).toBeNull();
   });
 
-  for (const [width, height, narrow, shared] of [[390, 844, true, true], [360, 844, true, false], [320, 844, true, false], [1024, 768, false, false]]) {
-    test(`the level select and stepper ${shared ? "share" : "stack"} their line at ${width}`, async ({ page }) => {
+  for (const [width, height, narrow] of [[390, 844, true], [360, 844, true], [320, 844, true], [1024, 768, false]]) {
+    test(`room intervals keep compact steppers and readable units at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow });
       const schedule = gallery.getByRole("group", { name: "Cleaning frequency for Kitchen" });
@@ -748,12 +748,19 @@ test.describe("Schedule block", () => {
         while (host?.getRootNode() instanceof ShadowRoot) host = host.getRootNode().host;
         await Promise.all((host ?? document).getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)));
       });
-      const [select, stepper] = await schedule.evaluate((element) => [
-        element.querySelector(".sched-level").getBoundingClientRect().toJSON(),
-        element.querySelectorAll(".ms-stepper")[1].getBoundingClientRect().toJSON(),
-      ]);
-      if (shared) expect(Math.abs(stepper.y - select.y)).toBeLessThanOrEqual(2);
-      else expect(stepper.y).toBeGreaterThanOrEqual(select.y + select.height);
+      const intervals = schedule.locator(".sched-controls");
+      await expect(intervals).toHaveCount(2);
+      for (const interval of await intervals.all()) {
+        const stepper = await interval.locator(".ms-stepper").boundingBox();
+        expect(stepper.width).toBeLessThanOrEqual(160);
+        for (const unit of ["Every", "cleans"]) {
+          const box = await interval.getByText(unit, { exact: true }).boundingBox();
+          expect(box.y).toBeGreaterThanOrEqual(stepper.y);
+          expect(box.y + box.height).toBeLessThanOrEqual(stepper.y + stepper.height);
+        }
+      }
+      await expect(schedule.locator(".sched-level option:checked")).toHaveText("Heavy duty vacuum");
+      await expect(schedule.getByText("Due next clean", { exact: true })).toBeVisible();
       for (const target of await scheduleControls(schedule).all()) {
         const box = await target.boundingBox();
         expect(box.width).toBeGreaterThanOrEqual(44);

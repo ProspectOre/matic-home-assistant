@@ -66,15 +66,14 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .schedule-head h3 small { display: block; font: var(--ms-t-meta); color: var(--ms-text-quiet); }
 .schedule-head h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .sched-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); width: 100%; }
-.sched-summary > div { display: grid; min-width: 0; }
+.sched-work { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ms-space-1); min-width: 0; }
 .advanced .schedule-note strong { display: block; font-weight: var(--ms-w-medium); }
 .advanced .schedule-note + .schedule-note { margin-block-start: var(--ms-space-2); }
-/* Row 2's level select (9 rem) leads and the stepper (170 px) follows on the
-   same line when the content is at least 326 px wide, else it wraps below. */
-.sched-controls { display: flex; flex-wrap: wrap; gap: var(--ms-space-3); align-items: center; }
-.sched-controls { inline-size: 100%; }
-.sched-controls .ms-stepper:not(.ms-stepper--readonly) { flex: 1 0 170px; grid-template-columns: var(--ms-control) 1fr var(--ms-control); }
-.sched-level { flex: none; inline-size: 9rem; block-size: var(--ms-control); font: var(--ms-t-body); }
+.sched-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); font: var(--ms-t-meta); }
+.sched-controls .ms-stepper:not(.ms-stepper--readonly) { grid-template-columns: var(--ms-control) max(3rem, var(--ms-control)) var(--ms-control); }
+.sched-work .sched-level { inline-size: min(100%, 10.5rem); padding-inline: 0 1.5rem; border-color: transparent; background-color: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.sched-work .ms-meta { margin: 0; margin-inline-start: auto; }
+.sched-work .ms-row__title { min-block-size: var(--ms-control); display: inline-flex; align-items: center; }
 /* Reasons keep the text colour; the glyph carries the tone. */
 .sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
 .sched-reason .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
