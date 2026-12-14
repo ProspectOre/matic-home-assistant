@@ -79,6 +79,19 @@ test("Layers explains empty and failed carpet and vent reads", async ({ page }) 
   await expect(floorTypesRow(panel)).toBeFocused();
 });
 
+test("a startup 503 recovers without toggling the layer again", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mountPanel(page, LAYERS, { moduleSource: "packaged" });
+  await page.evaluate(() => { window.__floorTypesUnavailable = true; });
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
+  await floorTypesRow(panel).click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ status: "failed" });
+  await page.evaluate(() => { window.__floorTypesUnavailable = false; });
+  await page.clock.fastForward(60_000);
+  await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [RUG, HOLE], vent: [VENT] });
+  await expect(floorTypesRow(panel)).toHaveAttribute("aria-pressed", "true");
+});
+
 test("the layer picks up new outlines while it stays on", async ({ page }) => {
   await page.clock.install();
   const panel = await mountPanel(page, { ...LAYERS, layers: { carpet: [], vent: [] } });

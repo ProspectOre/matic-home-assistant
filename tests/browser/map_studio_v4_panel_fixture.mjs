@@ -331,6 +331,7 @@ export async function installPanelFixture(page, {
       const layer = wifiSignal && /\/wifi_heatmap\/[^/]+$/.test(path) ? window.__wifiSignalReply ?? wifiSignal
         : floorTypes && /\/floor_layers\/[^/]+$/.test(path) ? window.__floorTypesReply ?? floorTypes : null;
       if (layer) {
+        if (window.__floorTypesUnavailable && path.includes("/floor_layers/")) return new Response(null, { status: 503 });
         const result = json(window.__layerReplies?.[path] ?? layer);
         if (deferredLayerReads === 0) return result;
         deferredLayerReads -= 1;
