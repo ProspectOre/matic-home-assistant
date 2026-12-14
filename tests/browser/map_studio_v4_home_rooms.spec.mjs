@@ -122,6 +122,39 @@ test.describe("room daily limits", () => {
     await panelOf(gallery).screenshot({ path: info.outputPath("daily-skip.png"), scale: "css", animations: "disabled" });
   });
 
+  for (const unverified of [false, true]) {
+    test(`all daily limits blocked with unverified count ${unverified} @mobile`, async ({ page }, info) => {
+      const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+      await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+      await gallery.evaluate((element, uncertain) => {
+        const state = element.getWorkspaceSnapshot();
+        const plans = state.resources.plans;
+        const rooms = plans.value.rooms.map(room => ({ ...room, dailyLimit: uncertain
+          ? { limit: 2, completedToday: 0, reached: true, reason: "completion_history_unverified" }
+          : { limit: 2, completedToday: 2, reached: true } }));
+        const resources = { ...state.resources, plans: { ...plans, value: { ...plans.value, rooms } } };
+        element.replaceWorkspaceState(window.__galleryModule.withGalleryRoomPreview({ ...state, resources }));
+      }, unverified);
+      await expect(gallery.getByRole("button", { name: "Clean rooms", exact: true })).toBeDisabled();
+      const edit = gallery.getByRole("button", { name: "Edit limit for Kitchen" });
+      if (unverified) {
+        await expect(edit).toHaveCount(0);
+        const before = (await snapshot(page)).manualRoomPreviewRetry;
+        await primaryReason(gallery).getByRole("button", { name: "Try again" }).click();
+        await expect.poll(async () => (await snapshot(page)).manualRoomPreviewRetry).toBe(before + 1);
+      } else {
+        await expect(edit).toBeVisible();
+        expect((await edit.boundingBox()).height).toBeGreaterThanOrEqual(44);
+        await panelOf(gallery).screenshot({ path: info.outputPath("daily-blocked.png"), scale: "css", animations: "disabled" });
+        await edit.click();
+        const limit = gallery.getByRole("combobox", { name: "Daily clean limit for Kitchen" });
+        await expect(limit).toBeFocused();
+        await expect(limit).toHaveValue("2");
+      }
+      await expect(roomsGroup(gallery).getByRole("checkbox", { checked: true })).toHaveCount(4);
+    });
+  }
+
   test("reports held rooms from the admitted manual preview without losing the selection", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-ready" });
     await gallery.evaluate((element) => {
@@ -149,7 +182,7 @@ test.describe("room daily limits", () => {
     });
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(roomsGroup(gallery).getByText("Daily limit reached · 2 of 2")).toBeVisible();
-    await expect(primaryReason(gallery)).toHaveText("Choose another room or review the daily limits.");
+    await expect(primaryReason(gallery)).toHaveText("Daily limits reset at midnight.");
     await expect(gallery.getByRole("button", { name: "Clean rooms", exact: true })).toBeDisabled();
     await expect(checkLines(gallery)).toHaveCount(0);
     expect((await snapshot(page)).selection.roomIds).toEqual(["room-b"]);

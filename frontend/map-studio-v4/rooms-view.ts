@@ -128,7 +128,7 @@ export class MaticRoomsViewV4 extends LitElement {
 .room-limit { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }
 .room-limit .ms-row__body { flex: 1 1 8rem; }
 .room-limit .ms-select { inline-size: auto; max-inline-size: 100%; }
-.room-filter button { min-block-size: var(--ms-control); }
+.room-filter button, .room-settings.ms-btn--sm { min-block-size: var(--ms-control); }
 ul.ms-group > li.ms-row { padding-block: 0; }
 ul.ms-group .ms-check { min-block-size: 48px; }
 ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
@@ -454,7 +454,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const loading = state.manualRoomPreview.status === "loading";
     const reasons = previewRoom?.cadenceReasons ?? room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? [];
     const problem = checked ? cadenceProblem(t, reasons) : null;
-    const dailyLimit = admittedManualRoomPreview(state)?.preview.dailyLimitHeldRooms
+    const run = admittedManualRoomPreview(state)?.preview;
+    const dailyLimit = run?.dailyLimitHeldRooms
       ?.find((candidate) => candidate.roomId === room.roomId)
       ?? previewRoom?.dailyLimit ?? room.dailyLimit;
     // The row says what wins: mopping a room schedule adds, else a setting
@@ -465,6 +466,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         : addsMop(state, room, settings, previewRoom) ? t("v4_compose_mop_due", "Mop due")
           : differs(effective, state.selection) ? settingLabel(t, effective) : null;
     const open = this._open === room.roomId;
+    const editLimit = !open && !locked && run?.blocker === "daily_limit_reached" && dailyLimit?.reached && !dailyLimit.reason;
     const defaults = open && !problem ? scheduleLine(t, state.locale, room.sharedCadence) : null;
     const bodyId = `room-settings-${index}`;
     const mop = settings.cleaningMode === "mop";
@@ -493,14 +495,20 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         </label>
         ${checked ? html`
           <button
-            class="ms-btn ms-btn--icon room-settings"
+            class="ms-btn room-settings ${editLimit ? "ms-btn--secondary ms-btn--sm" : "ms-btn--icon"}"
             type="button"
             data-room-disclosure=${room.roomId}
-            aria-label=${t("v4_room_settings_named", "Settings for {room}", { room: room.name })}
+            aria-label=${editLimit ? t("v4_edit_limit_named", "Edit limit for {room}", { room: room.name })
+              : t("v4_room_settings_named", "Settings for {room}", { room: room.name })}
             aria-expanded=${String(open)}
             aria-controls=${bodyId}
-            @click=${() => this.#toggle(room.roomId)}
-          >${icon(open ? iconChevronUp : iconChevronDown)}</button>
+            @click=${async () => {
+              this.#toggle(room.roomId);
+              if (!editLimit) return;
+              await this.updateComplete;
+              this.renderRoot.querySelector<HTMLSelectElement>(`[data-daily-limit="${CSS.escape(room.roomId)}"]`)?.focus();
+            }}
+          >${editLimit ? t("v4_edit_limit", "Edit limit") : icon(open ? iconChevronUp : iconChevronDown)}</button>
         ` : nothing}
         ${open ? html`
           <div class="ms-row--expanded" id=${bodyId}>
@@ -544,16 +552,16 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                 aria-label=${t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room: room.name })}
                 aria-disabled=${locked ? "true" : nothing}
                 aria-describedby=${this.#describe("room-limit-scope", held)}
-                .value=${room.dailyLimit?.limit === null || room.dailyLimit?.limit === undefined ? "" : String(room.dailyLimit.limit)}
+                .value=${dailyLimit?.limit === null || dailyLimit?.limit === undefined ? "" : String(dailyLimit.limit)}
                 @change=${(event: Event) => {
                   const select = event.currentTarget as HTMLSelectElement;
-                  if (locked) { select.value = room.dailyLimit?.limit == null ? "" : String(room.dailyLimit.limit); return; }
+                  if (locked) { select.value = dailyLimit?.limit == null ? "" : String(dailyLimit.limit); return; }
                   const raw = select.value;
                   this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit: raw === "" ? null : Number(raw) });
                 }}
               >
                 <option value="">${t("v4_daily_limit_unlimited", "No daily limit")}</option>
-                ${Array.from({ length: 100 }, (_, i) => i + 1).map((limit) => html`<option value=${String(limit)} ?selected=${room.dailyLimit?.limit === limit}>${t("v4_daily_limit_per_day", "{count} per day", { count: formatNumber(state.locale, limit) })}</option>`)}
+                ${Array.from({ length: 100 }, (_, i) => i + 1).map((limit) => html`<option value=${String(limit)} ?selected=${dailyLimit?.limit === limit}>${t("v4_daily_limit_per_day", "{count} per day", { count: formatNumber(state.locale, limit) })}</option>`)}
               </select>
             </label>
           </div>

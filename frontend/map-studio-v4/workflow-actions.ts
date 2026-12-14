@@ -137,7 +137,9 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
       ...(ready ? {} : !selected ? { reason: "Select a room to start cleaning.", reasonKey: "v4_reason_clean_rooms_empty" }
         : !canStartMotion(state) ? motionBlockReason(state)
           : state.manualRoomPreview.status === "error" ? { reason: "Can't start until Home Assistant checks the room settings.", reasonKey: "v4_reason_room_preview_unavailable" }
-            : preview?.blocker === "daily_limit_reached" ? { reason: "Choose another room or review the daily limits.", reasonKey: "v4_daily_limit_blocker" }
+            : preview?.blocker === "daily_limit_reached" ? preview.dailyLimitHeldRooms?.some(room => room.reason)
+              ? { reason: "Some daily limits couldn’t be verified.", reasonKey: "v4_daily_limit_unverified" }
+              : { reason: "Daily limits reset at midnight.", reasonKey: "v4_daily_limit_blocker" }
             : preview?.blocker ? { reason: "Can't start until you change the settings noted above.", reasonKey: "v4_reason_room_preview_blocked" }
               : { reason: "Waiting for the room settings check.", reasonKey: "v4_reason_room_preview_loading" }),
     };
@@ -270,6 +272,10 @@ const named = (t: Translate, key: string, fallback: string, values?: Readonly<Re
 export const actionReason = (t: Translate, action: PrimaryAction, link: boolean, emit: (intent: WorkspaceIntent) => void) => {
   if (action.reasonKey === "v4_reason_clean_rooms_empty") {
     return html`<span class="ms-sr-only">${t(action.reasonKey, action.reason ?? "")}</span>`;
+  }
+  if (link && action.reasonKey === "v4_daily_limit_unverified") {
+    return html`${t(action.reasonKey, action.reason ?? "")} <button type="button" class="ms-btn action-jump"
+      @click=${() => emit({ type: "retry-room-preview" })}>${t("v4_retry", "Try again")}</button>`;
   }
   const jump = link ? action.jump : undefined;
   return html`${named(t, action.reasonKey ?? "", action.reason ?? "", action.reasonPlaceholders)}${jump ? html` <button

@@ -113,9 +113,9 @@ A room can also cap how often it's cleaned in a day. In **Choose rooms**, open
 - Each confirmed, completed clean of the room counts once, on the Home
   Assistant local day it ended. Stopped, partial and skipped cleans don't.
 - A plan or one-time clean leaves out a room at its limit and shows **Daily
-  limit reached**. If every selected room is held, the clean doesn't start.
+  limit reached**. If all rooms are at their limit, choose **Edit limit** in **Choose rooms**.
 - When Home Assistant can't confirm a room's count for the day, it holds the
-  room and says why.
+  room and says why. If no rooms can run, **Try again** checks the counts without starting a clean.
 - Start a room that has a limit from Matic Map or a saved plan, so the clean
   can be counted; other Home Assistant starts are refused. Completed cleans
   from the Matic app or a robot schedule count too, but the limit never stops
