@@ -83,7 +83,6 @@ export const shellWorkflowStyles = css`
     .home-shortcuts article.shortcut.runnable { padding: 0; border-color: transparent; min-block-size: 3.25rem; gap: 0; }
     .runnable .shortcut-run { --ms-local: inherit; min-inline-size: 0; min-block-size: 3rem; align-self: stretch; padding: var(--ms-space-2) var(--ms-space-3); }
     .shortcut-run .run-label { font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
-    .shortcut-run:not([aria-disabled]) .run-label { color: var(--ms-resolved-indicator, var(--ms-accent)); }
     .home-shortcuts article.runnable .shortcut-open { align-items: center; color: var(--ms-text-quiet); min-inline-size: 3rem; min-block-size: 3rem; }
     .home-shortcuts article.runnable .shortcut-open .ms-icon { inline-size: 1.125rem; block-size: 1.125rem; }
     .home-shortcuts .shortcut-open { position: static; --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
