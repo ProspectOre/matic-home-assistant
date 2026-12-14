@@ -1206,7 +1206,7 @@
     "v4_daily_limit_blocker": "Daily limits reset at midnight.",
     "v4_daily_limit_room_named": "Daily clean limit for {room}",
     "v4_daily_limit_room_progress": "{room} ({progress})",
-    "v4_daily_limit_save_failed": "The daily limit wasn't confirmed. Reload the rooms and try again.",
+    "v4_daily_limit_save_failed": "Couldn’t confirm the daily limit. Choose the limit again to retry.",
     "v4_ride_along": "Ride along in 3D",
     "v4_history_source_missing": "This saved map is no longer available. Choose another map or return to Live.",
     "v4_room_candidates_title": "Choose a room",

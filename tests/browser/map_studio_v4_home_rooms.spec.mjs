@@ -99,6 +99,7 @@ test.describe("room daily limits", () => {
     await expect.poll(() => page.evaluate(() => window.__dailyLimitIntent)).toEqual({
       type: "set-room-daily-limit", roomId: "room-a", limit: 2,
     });
+    await expect(cap).toHaveValue("3");
     await cap.selectOption("");
     await expect.poll(() => page.evaluate(() => window.__dailyLimitIntent)).toEqual({
       type: "set-room-daily-limit", roomId: "room-a", limit: null,
@@ -150,6 +151,24 @@ test.describe("room daily limits", () => {
         const limit = gallery.getByRole("combobox", { name: "Daily clean limit for Kitchen" });
         await expect(limit).toBeFocused();
         await expect(limit).toHaveValue("2");
+        await expect(roomsGroup(gallery).getByRole("combobox")).toHaveCount(1);
+        await expect(roomsGroup(gallery).getByRole("switch")).toHaveCount(0);
+        await panelOf(gallery).screenshot({ path: info.outputPath("daily-edit.png"), scale: "css", animations: "disabled" });
+        await limit.selectOption("3");
+        // The gallery has no write service. Keep the confirmed limit until refreshed.
+        await expect(limit).toHaveValue("2");
+        await gallery.evaluate((element) => {
+          const state = element.getWorkspaceSnapshot();
+          const plans = state.resources.plans;
+          const rooms = plans.value.rooms.map(room => room.roomId === "room-a"
+            ? { ...room, dailyLimit: { limit: 3, completedToday: 2, reached: false } } : room);
+          const resources = { ...state.resources, plans: { ...plans, value: { ...plans.value, rooms } } };
+          element.replaceWorkspaceState(window.__galleryModule.withGalleryRoomPreview({ ...state, resources }));
+        });
+        await expect(limit).toHaveValue("3");
+        await expect(gallery.getByRole("button", { name: "Clean 1 room", exact: true })).toBeEnabled();
+        await edit.click();
+        await expect(gallery.getByRole("button", { name: "Settings for Kitchen" })).toBeVisible();
       }
       await expect(roomsGroup(gallery).getByRole("checkbox", { checked: true })).toHaveCount(4);
     });

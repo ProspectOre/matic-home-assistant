@@ -126,6 +126,9 @@ export class MaticRoomsViewV4 extends LitElement {
 .room-filter .ms-field { flex: 1 1 8rem; min-inline-size: 0; }
 .room-filter input { min-inline-size: 0; font-size: 1rem; }
 .room-limit { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }
+.ms-row:has(.room-limit:only-child) { row-gap: 0; }
+.ms-row--expanded:has(> .room-limit:only-child) { padding-block-start: 0; }
+.room-limit:only-child { border: 0; padding-block-start: 0; }
 .room-limit .ms-row__body { flex: 1 1 8rem; }
 .room-limit .ms-select { inline-size: auto; max-inline-size: 100%; }
 .room-filter button, .room-settings.ms-btn--sm { min-block-size: var(--ms-control); }
@@ -169,6 +172,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   protected _query = "";
   protected _selectedOnly = false;
   protected _open: string | null = null;
+  #limitOnly = false;
 
   readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders);
   readonly #menu = new MenuController(this, ".more", "> button");
@@ -247,7 +251,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(selector)?.focus());
   }
 
-  #toggle(id: string): void {
+  #toggle(id: string, limitOnly = false): void {
+    this.#limitOnly = limitOnly;
     this._open = this._open === id ? null : id;
   }
 
@@ -467,6 +472,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           : differs(effective, state.selection) ? settingLabel(t, effective) : null;
     const open = this._open === room.roomId;
     const editLimit = !open && !locked && run?.blocker === "daily_limit_reached" && dailyLimit?.reached && !dailyLimit.reason;
+    const limitValue = dailyLimit?.limit == null ? "" : String(dailyLimit.limit);
+    const limitLocked = locked || state.command === "pending";
     const defaults = open && !problem ? scheduleLine(t, state.locale, room.sharedCadence) : null;
     const bodyId = `room-settings-${index}`;
     const mop = settings.cleaningMode === "mop";
@@ -498,12 +505,12 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             class="ms-btn room-settings ${editLimit ? "ms-btn--secondary ms-btn--sm" : "ms-btn--icon"}"
             type="button"
             data-room-disclosure=${room.roomId}
-            aria-label=${editLimit ? t("v4_edit_limit_named", "Edit limit for {room}", { room: room.name })
+            aria-label=${editLimit || (open && this.#limitOnly) ? t("v4_edit_limit_named", "Edit limit for {room}", { room: room.name })
               : t("v4_room_settings_named", "Settings for {room}", { room: room.name })}
             aria-expanded=${String(open)}
             aria-controls=${bodyId}
             @click=${async () => {
-              this.#toggle(room.roomId);
+              this.#toggle(room.roomId, editLimit);
               if (!editLimit) return;
               await this.updateComplete;
               this.renderRoot.querySelector<HTMLSelectElement>(`[data-daily-limit="${CSS.escape(room.roomId)}"]`)?.focus();
@@ -512,35 +519,37 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         ` : nothing}
         ${open ? html`
           <div class="ms-row--expanded" id=${bodyId}>
-            <div class="ms-split">
-              <label class="ms-field">${t("v4_cleaning_system", "Cleaning mode")}
-                <select
-                  class="ms-select"
-                  aria-label=${t("v4_room_cleaning_system_named", "Cleaning mode for {room}", { room: room.name })}
-                  aria-disabled=${locked ? "true" : nothing}
-                  aria-describedby=${this.#describe(held)}
-                  .value=${settings.cleaningMode}
-                  @change=${this.#select(locked, settings.cleaningMode, (next) => this.#intent({ type: "patch-room-settings", roomId: room.roomId, cleaningMode: next as CleaningMode }))}
-                >${MODES.map((option) => html`<option value=${option} ?selected=${option === settings.cleaningMode}>${modeLabel(t, option)}</option>`)}</select>
-              </label>
-              ${settings.cleaningMode === "mop" ? nothing : html`<label class="ms-field">${t("vacuum_coverage", "Vacuum coverage")}
-                <select
-                  class="ms-select"
-                  aria-label=${t("v4_room_vacuum_coverage_named", "Vacuum coverage for {room}", { room: room.name })}
-                  aria-disabled=${locked || mop ? "true" : nothing}
-                  aria-describedby=${this.#describe(held)}
-                  .value=${settings.coverageSetting}
-                  @change=${this.#select(locked || mop, settings.coverageSetting, (next) => this.#intent({ type: "patch-room-settings", roomId: room.roomId, coverageSetting: next as CoverageSetting }))}
-                >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === settings.coverageSetting}>${coverageLabel(t, option)}</option>`)}</select>
-              </label>`}
-            </div>
-            ${roomSmartStop(t, state.locale, room.name, settings, held, (patch) =>
-              this.#intent({ type: "patch-room-settings", roomId: room.roomId, ...patch }), "once")}
-            ${defaults ? html`<div class="ms-row__body" data-room-frequency>
-              <span class="ms-row__title">${t("v4_room_schedule", "Cleaning frequency")}</span>
-              <small class="ms-meta">${defaults}</small>
-              ${!state.selection.useRoomSchedule ? html`<small class="ms-meta">${t("v4_frequency_skip", "Using your settings for this clean.")}</small>` : nothing}
-            </div>` : nothing}
+            ${this.#limitOnly ? nothing : html`
+              <div class="ms-split">
+                <label class="ms-field">${t("v4_cleaning_system", "Cleaning mode")}
+                  <select
+                    class="ms-select"
+                    aria-label=${t("v4_room_cleaning_system_named", "Cleaning mode for {room}", { room: room.name })}
+                    aria-disabled=${locked ? "true" : nothing}
+                    aria-describedby=${this.#describe(held)}
+                    .value=${settings.cleaningMode}
+                    @change=${this.#select(locked, settings.cleaningMode, (next) => this.#intent({ type: "patch-room-settings", roomId: room.roomId, cleaningMode: next as CleaningMode }))}
+                  >${MODES.map((option) => html`<option value=${option} ?selected=${option === settings.cleaningMode}>${modeLabel(t, option)}</option>`)}</select>
+                </label>
+                ${settings.cleaningMode === "mop" ? nothing : html`<label class="ms-field">${t("vacuum_coverage", "Vacuum coverage")}
+                  <select
+                    class="ms-select"
+                    aria-label=${t("v4_room_vacuum_coverage_named", "Vacuum coverage for {room}", { room: room.name })}
+                    aria-disabled=${locked || mop ? "true" : nothing}
+                    aria-describedby=${this.#describe(held)}
+                    .value=${settings.coverageSetting}
+                    @change=${this.#select(locked || mop, settings.coverageSetting, (next) => this.#intent({ type: "patch-room-settings", roomId: room.roomId, coverageSetting: next as CoverageSetting }))}
+                  >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === settings.coverageSetting}>${coverageLabel(t, option)}</option>`)}</select>
+                </label>`}
+              </div>
+              ${roomSmartStop(t, state.locale, room.name, settings, held, (patch) =>
+                this.#intent({ type: "patch-room-settings", roomId: room.roomId, ...patch }), "once")}
+              ${defaults ? html`<div class="ms-row__body" data-room-frequency>
+                <span class="ms-row__title">${t("v4_room_schedule", "Cleaning frequency")}</span>
+                <small class="ms-meta">${defaults}</small>
+                ${!state.selection.useRoomSchedule ? html`<small class="ms-meta">${t("v4_frequency_skip", "Using your settings for this clean.")}</small>` : nothing}
+              </div>` : nothing}
+            `}
             <label class="room-limit">
               <span class="ms-row__body">
                 <strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>
@@ -550,13 +559,16 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                 class="ms-select"
                 data-daily-limit=${room.roomId}
                 aria-label=${t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room: room.name })}
-                aria-disabled=${locked ? "true" : nothing}
+                aria-disabled=${limitLocked ? "true" : nothing}
                 aria-describedby=${this.#describe("room-limit-scope", held)}
-                .value=${dailyLimit?.limit === null || dailyLimit?.limit === undefined ? "" : String(dailyLimit.limit)}
+                .value=${limitValue}
                 @change=${(event: Event) => {
                   const select = event.currentTarget as HTMLSelectElement;
-                  if (locked) { select.value = dailyLimit?.limit == null ? "" : String(dailyLimit.limit); return; }
                   const raw = select.value;
+                  // Only a refreshed room can confirm a write. Keep the control
+                  // retryable even if the request fails without a new catalog.
+                  select.value = limitValue;
+                  if (limitLocked || raw === limitValue) return;
                   this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit: raw === "" ? null : Number(raw) });
                 }}
               >

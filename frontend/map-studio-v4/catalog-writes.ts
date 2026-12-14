@@ -101,12 +101,17 @@ export const setDailyRoomLimit = async (context: CatalogWriteContext, roomId: st
     && store.value.resources.plans.value?.floorToken === catalog?.floorToken;
   if (!catalog?.entryId || !catalog.floorToken || !catalog.rooms.some((room) => room.roomId === roomId) || !current()
     || !context.helpers.canEditCoordinates(store.value)) return;
-  store.dispatch({ type: "result", command: "pending", notice: null });
+  store.dispatch({ type: "result", command: "pending", notice: context.helpers.notice("info", "v4_notice_saving", "Saving…") });
+  const saving = store.value.notice;
   try {
     context.markSent();
     await backend.setDailyRoomLimit(catalog.entryId, catalog.floorToken, roomId, limit, signal);
     if (!current()) return;
-    store.dispatch({ type: "result", ...writeDone(store), manualRoomPreview: { status: "idle", value: null, problem: null } });
+    store.dispatch({
+      type: "result", ...writeDone(store),
+      ...(store.value.notice === saving ? { notice: null } : {}),
+      manualRoomPreview: { status: "idle", value: null, problem: null },
+    });
     context.release();
     await context.effects.loadPlans({ force: true, inPlace: true });
     context.settled(current());
