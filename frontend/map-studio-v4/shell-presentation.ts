@@ -77,7 +77,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
     ? t("v4_offline_map", "Showing the last map. Check power and Wi-Fi.")
     : t("v4_robot_offline_body", "Check the robot’s power and Wi-Fi.") };
-  if (state.activity === "problem") {
+  if (state.activity === "problem" || (state.activity === "paused" && state.robotAlert)) {
     if (state.robotAlert === "bag_full") return {
       title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid."),
     };
