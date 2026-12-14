@@ -1376,7 +1376,7 @@ test.describe("History", () => {
     // The last saved map while the live one is unavailable: no button, and one
     // line, first in the body, that it recovers by itself.
     const panel = panelOf(gallery);
-    const RECOVERS = "Cleaning becomes available automatically when the live map is ready.";
+    const RECOVERS = "The live map will return automatically.";
     await patchState(gallery, { activity: "docked", dataMode: "live" });
     await expect(bar).toHaveCount(0);
     await expect(panel.getByRole("button", { name: /Live map required|Show live map/ })).toHaveCount(0);

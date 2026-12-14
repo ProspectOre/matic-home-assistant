@@ -487,7 +487,7 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     const { floor, map } = await snapshot(page);
     await patchState(gallery, { floor: { ...floor, readOnly: true }, map: { ...map, available: false } });
-    await expect(homeReason(gallery)).toHaveText("Cleaning becomes available automatically when the live map is ready.");
+    await expect(homeReason(gallery)).toHaveText("The live map will return automatically.");
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
   });
 

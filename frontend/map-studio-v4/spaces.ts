@@ -33,8 +33,10 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
     case "rooms": return "none";
     case "plan": return state.planOrigin === "home" ? "none" : state.planOrigin;
     case "areas": return "plans";
-    case "draw": return state.areaDraft.id !== null ? "areaReview" : state.areaOrigin === "home" ? "none" : "areas";
-    case "areaReview": return state.areaOrigin === "home" ? "none" : "areas";
+    case "draw":
+    case "areaReview":
+      if (state.workflow === "draw" && state.areaDraft.id !== null) return "areaReview";
+      return state.areaOrigin === "home" ? "none" : "areas";
     case "photos": return state.photoFromActivity ? "runs" : null;
     case "history": return "runs";
     case "robot": return spacePlace(state, state.robotReturn);

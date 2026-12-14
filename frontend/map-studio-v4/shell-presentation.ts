@@ -68,7 +68,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     const area = roomKey(state.currentArea);
     return state.activity === "cleaning" && state.coherence === "current" && timing && area
       && (area === roomKey(timing.room) || area === roomKey(timing.roomId))
-      ? t("v4_room_estimate", "About {percent}% done", { percent: timing.percent }) : undefined;
+      ? t("v4_room_estimate", "About {percent}% of this room", { percent: timing.percent }) : undefined;
   };
   if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
   if (!state.host.administrator) return { title: t("v4_access_required", "Access required"), detail: t("v4_admin_only", "Administrator only") };
@@ -259,7 +259,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.
     case "read-only": return state.dataMode === "history" ? t("v4_reason_clean_everything_floor", "Show the robot's current floor to clean everything.")
-      : state.smartStop ? "" : t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.");
+      : state.smartStop ? "" : t("v4_map_recovery_automatic", "The live map will return automatically.");
     default: return ""; // The status bar already explains these states.
   }
 };

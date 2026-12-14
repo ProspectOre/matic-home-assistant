@@ -380,7 +380,7 @@ test("Smart Stop only shows progress belonging to its run", async ({ page }) => 
     estimate: { roomId: "room-kitchen", room: "Kitchen", percent: 76 } };
   const smartStop = { runId: "run-new", target: "Kitchen", kind: "room", phase: "finishing_room" };
   await patchState(gallery, { currentArea: "Kitchen", lastRun, smartStop });
-  await expect(nowBar(gallery)).toContainText("About 76% done");
+  await expect(nowBar(gallery)).toContainText("About 76% of this room");
   await patchState(gallery, { lastRun: { ...lastRun, runId: "run-old" } });
   await expect(nowBar(gallery)).not.toContainText("76%");
 });

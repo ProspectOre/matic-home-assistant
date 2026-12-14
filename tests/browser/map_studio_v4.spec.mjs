@@ -2620,7 +2620,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(page.locator(GALLERY_TAG).locator(".scene-window")).toBeVisible();
     // The catalog failure leaves coherence degraded, so the workspace, not a
     // notice, says the map is limited; the row has no footer button.
-    await expect(page.locator(GALLERY_TAG).locator("#home-reason")).toHaveText("Cleaning becomes available automatically when the live map is ready.");
+    await expect(page.locator(GALLERY_TAG).locator("#home-reason")).toHaveText("The live map will return automatically.");
     await expect(page.locator(GALLERY_TAG).locator(".now-title")).toHaveText("Map is read-only");
     await expect(page.locator(GALLERY_TAG).getByRole("button", { name: "Finding the map" })).toHaveCount(0);
   });

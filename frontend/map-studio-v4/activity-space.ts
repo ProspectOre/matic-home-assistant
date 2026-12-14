@@ -113,7 +113,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
       ? this.#savedMapDetail() : nothing;
     return html`${detail}${this.state.comparisonActive ? nothing : this.resource(resource, html`
       <div class="stack">
-        ${readOnlyLive ? html`<p class="ms-meta">${this.t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.")}</p>` : nothing}
+        ${readOnlyLive ? html`<p class="ms-meta">${this.t("v4_map_recovery_automatic", "The live map will return automatically.")}</p>` : nothing}
         ${(catalog?.floors.length || 0) > 1 ? html`
           <div class="group">
             <h3 class="ms-section-heading" id="floors-heading">${this.t("v4_mapped_floors", "Mapped floors")}</h3>
