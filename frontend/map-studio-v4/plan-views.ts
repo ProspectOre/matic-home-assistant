@@ -23,7 +23,7 @@ import {
   dailyLimitSummary, draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
-import { homePinSwitch, savedPlanAction } from "./home-shortcuts";
+import { homePinSwitch, retryFocus, savedPlanAction } from "./home-shortcuts";
 import { dailyLimitStatusCopy } from "./daily-limit-copy";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
@@ -173,7 +173,7 @@ export class MaticPlanViewsV4 extends LitElement {
         ${runnable || recheck ? nothing : html`<span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>`}
       </button>
       ${recheck ? html`<button type="button" class="ms-btn ms-btn--secondary plan-run"
-        aria-describedby=${reasonId} @click=${() => this.#intent({ type: "reload-plans" })}>
+        aria-describedby=${reasonId} @focus=${retryFocus()} @click=${() => this.#intent({ type: "reload-plans" })}>
         ${this.#t("v4_plan_check_again", "Check again")}</button>` : nothing}
       ${runnable ? html`<button
         class="ms-btn ms-btn--primary plan-run"

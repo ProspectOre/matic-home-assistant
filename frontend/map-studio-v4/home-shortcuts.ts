@@ -1,3 +1,4 @@
+import { AsyncDirective, directive } from "lit/async-directive.js";
 import { dragListRow } from "./list-drag";
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -51,6 +52,24 @@ const areaShortcutAction = (state: WorkspaceState, area: SavedArea) => selectPri
 // An area that needs checking offers Save area on its screen, not Clean, so
 // the shortcut says what to do instead.
 const CHECK_AREA = { label: "", kind: "primary", enabled: false, id: "check-area", reason: "Can't clean this area until you check it.", reasonKey: "v4_reason_check_area" } as const;
+
+// When a refresh replaces Check again, keep keyboard focus on the same
+// plan. Never transfer it to the newly available Run button.
+export const retryFocus = directive(class extends AsyncDirective {
+  #button: HTMLButtonElement | null = null;
+
+  render() {
+    return (event: FocusEvent) => { this.#button = event.currentTarget as HTMLButtonElement; };
+  }
+
+  protected override disconnected() {
+    const button = this.#button;
+    if (button?.matches(":focus")) {
+      button.parentElement?.querySelector<HTMLElement>(".shortcut-open, .plan-open")?.focus({ preventScroll: true });
+    }
+    this.#button = null;
+  }
+});
 
 const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown, action: PrimaryAction | null, run: string, paused: boolean, position: number, total: number, capped: string | null = null) => {
   const { t, held } = host;
@@ -109,7 +128,7 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     ${paused || capped || checking ? nothing : review ? html`<button class="ms-btn ms-btn--secondary" type="button"
       aria-describedby=${reasonId} @click=${open}>${t("v4_review_shortcut", "Review")}</button>`
       : check ? html`<button class="ms-btn ms-btn--secondary" type="button"
-      aria-describedby=${reasonId} @click=${() => host.emit({ type: "reload-plans" })}>${recheck ? t("v4_plan_check_again", "Check again") : t("v4_retry", "Try again")}</button>`
+      aria-describedby=${reasonId} @focus=${retryFocus()} @click=${() => host.emit({ type: "reload-plans" })}>${recheck ? t("v4_plan_check_again", "Check again") : t("v4_retry", "Try again")}</button>`
       : html`<button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
       aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}
       aria-describedby=${held ? "home-reason" : reasonAction?.reason ? reasonId : nothing} @click=${() => { if (enabled) host.run(pin); }}>${t("v4_run", "Run")}</button>`}

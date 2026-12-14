@@ -163,12 +163,12 @@ export class SheetController {
   captureFocus(): void { this.#focused = this.#host.shadowRoot?.activeElement ?? null; }
 
   afterRender(): void {
-    const instant = this.#host.renderRoot.querySelector<HTMLElement>(".mobile-sheet.instant");
-    if (instant) { void getComputedStyle(instant).blockSize; instant.classList.remove("instant"); }
-    const focused = this.#focused;
+    const sheet = this.#host.renderRoot.querySelector(".mobile-sheet");
+    if (sheet?.classList.contains("instant")) { void getComputedStyle(sheet).blockSize; sheet.classList.remove("instant"); }
+    // A disappearing action may already have handed focus to its row.
+    const focused = this.#host.shadowRoot?.activeElement ?? this.#focused;
     this.#focused = null;
     if (focused && (!focused.isConnected || focused.closest("[hidden]"))) this.#callbacks.focusPanel();
-    const sheet = this.#host.renderRoot.querySelector(".mobile-sheet");
     if (sheet !== this.#observedSheet) {
       this.#sheetResizeObserver?.disconnect();
       this.#observedSheet = sheet;

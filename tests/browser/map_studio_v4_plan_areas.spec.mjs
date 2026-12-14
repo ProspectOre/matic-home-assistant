@@ -578,7 +578,7 @@ test.describe("Your areas with plans", () => {
   }
 });
 
-test.describe("custom area plan saves", () => {
+test.describe("plan refresh and saves", () => {
   // `window.planEffects(scenario)`: an EffectController over a gallery
   // scenario with a synced robot and a current map; `run.calls` lists
   // [service, data] per Home Assistant call (as map_studio_v4.spec.mjs).
@@ -616,6 +616,66 @@ test.describe("custom area plan saves", () => {
           resources: { ...store.value.resources, plans: initial.resources.plans, areas: initial.resources.areas } });
         return run;
       };
+    });
+  }
+
+  for (const workflow of ["home", "plans"]) {
+    test(`daily limit recovers automatically on ${workflow} after a failed refresh @mobile`, async ({ page }, info) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.clock.install();
+      await loadPlanEffects(page);
+      await page.evaluate(async ({ workflow, tag }) => {
+        await import("/map_studio_v4-review/review.js");
+        const gallery = document.createElement(tag);
+        gallery.controls = false;
+        gallery.scenario = "home-shortcuts";
+        gallery.narrow = true;
+        document.body.style.margin = "0";
+        document.body.append(gallery);
+        await gallery.updateComplete;
+        const run = window.recovery = await window.planEffects("home-shortcuts");
+        const { initial, store } = run;
+        const catalog = structuredClone(initial.resources.plans.value);
+        const plan = catalog.plans[0];
+        const preview = plan.nextRunPreview;
+        plan.nextRunPreview = { ...preview, blocker: "daily_limit_reached", previewToken: null, steps: [],
+          dailyLimitHeldRooms: preview.steps.map(step => ({ roomId: step.roomId, name: step.name,
+            reached: true, completedToday: 0, limit: 1, reason: "completion_history_unverified" })) };
+        run.reads = 0;
+        run.plans = () => {
+          if (++run.reads === 1) throw new Error("Temporary connection loss");
+          return structuredClone(initial.resources.plans.value);
+        };
+        store.replace({ ...store.value, workflow: workflow === "plans" ? "plans" : initial.workflow,
+          homePins: initial.homePins, resources: { ...store.value.resources, plans: { status: "ready", value: catalog, problem: null } } });
+        store.subscribe(state => gallery.replaceWorkspaceState(state));
+      }, { workflow, tag: GALLERY_TAG });
+      const gallery = page.locator(GALLERY_TAG);
+      const check = gallery.getByRole("button", { name: "Check again", exact: true });
+      await expect(check).toBeVisible();
+      await check.focus();
+      await expect(check).toBeFocused({ timeout: 500 });
+      await page.clock.fastForward(5000);
+      expect(await page.evaluate(() => window.recovery.reads)).toBe(1);
+      await expect(check).toBeVisible();
+      await expect(check).toBeFocused({ timeout: 500 });
+      await page.clock.fastForward(5000);
+      await expect(check).toHaveCount(0);
+      const run = gallery.locator(workflow === "plans" ? '[data-plan-run="daily"]' : '[data-launcher="run:plan:daily"]');
+      await expect(run).toBeEnabled();
+      await expect(run).toBeVisible();
+      const open = gallery.locator(workflow === "plans" ? '[data-plan-row="daily"]' : '[data-launcher="open:plan:daily"]');
+      await expect(open).toBeFocused({ timeout: 1000 });
+      if (workflow === "plans") await gallery.locator(".mobile-sheet").screenshot({
+        path: info.outputPath("auto-ready.png"), scale: "css", animations: "disabled",
+      });
+      expect(await page.evaluate(() => {
+        const { effects, reads, calls } = window.recovery;
+        effects.dispose();
+        return { reads, calls };
+      })).toEqual({ reads: 2, calls: [] });
+      await page.clock.fastForward(30000);
+      expect(await page.evaluate(() => window.recovery.reads)).toBe(2);
     });
   }
 
