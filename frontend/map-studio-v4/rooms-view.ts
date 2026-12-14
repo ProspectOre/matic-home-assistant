@@ -358,7 +358,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             <label class="ms-switch-row">
               <span class="ms-row__body">
                 <span id="due-label">${t("v4_include_due_schedule", "Use room defaults")}</span>
-                <small class="ms-meta" id="due-help">${t("v4_count_once", "Turn off to skip extra work this time. Completed work still counts toward room defaults.")}</small>
+                <small class="ms-meta" id="due-help">${state.selection.useRoomSchedule
+                  ? t("v4_count_once", "Follow each room’s cleaning frequency.")
+                  : t("v4_once_off", "Only your choices apply this time. Completed work still counts.")}</small>
               </span>
               <button
                 class="ms-switch"
@@ -375,6 +377,16 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           ${added.length ? html`<p class="line" data-tone="due">${icon(iconDue)}<span>${t("v4_compose_schedule_adds_mop", "Also mopping {rooms}.", {
             rooms: shortRoomList(t, state.locale, added.map((room) => room.name)),
           })}</span></p>` : nothing}
+          ${state.selection.useRoomSchedule ? COVERAGES.map((level) => {
+            const names = chosen.filter(({ roomId }) => {
+              const effective = previewRoom(roomId);
+              return effective?.coverageSetting === level && effective.cleaningMode !== "mop"
+                && effective.cadenceReasons.includes("coverage_due") && this.#setting(state, roomId).coverageSetting !== level;
+            }).map((room) => room.name);
+            return names.length ? html`<p class="line" data-tone="due">${icon(iconDue)}<span>${t("v4_once_coverage", "{level} vacuum in {rooms}.", {
+              level: coverageLabel(t, level), rooms: shortRoomList(t, state.locale, names),
+            })}</span></p>` : nothing;
+          }) : nothing}
         </div>
         <div class="ms-modal__actions">
           ${chosen.length > 1 ? html`
@@ -604,7 +616,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const admitted = admittedManualRoomPreview(state)?.preview ?? null;
     const preview = admitted ? admitted.rooms.map((room) => ({ ...room, name: roomName(state, room.roomId) ?? room.name })) : null;
     const previewRoom = (roomId: string): NextRunPreviewRoom | null => preview?.find((room) => room.roomId === roomId) ?? null;
-    const anyDue = (preview ?? []).some((room) => room.cadenceReasons.some((reason) => DUE.includes(reason)))
+    const anyDue = !state.selection.useRoomSchedule || admitted?.blocker === "invalid_cadence_policy"
+      || (preview ?? []).some((room) => room.cadenceReasons.some((reason) => DUE.includes(reason)))
       || rooms.some((room) => state.selection.roomIds.includes(room.roomId)
         && (room.sharedCadenceProgress?.mopDue || room.sharedCadenceProgress?.coverageDue
           || (room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? []).some((reason) => DUE.includes(reason))));

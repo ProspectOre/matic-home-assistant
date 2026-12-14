@@ -269,6 +269,20 @@ for (const narrow of [false, true]) {
   });
 }
 
+test("one-time settings show only changes for this clean @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+  await settingsRow(gallery).click();
+  const dialog = settingsDialog(gallery);
+  const toggle = dialog.getByRole("switch", { name: "Use room defaults" });
+  await expect(dialog).toContainText("Heavy duty vacuum in Living room.");
+  await dialog.screenshot({ path: info.outputPath("once.png"), scale: "css", animations: "disabled" });
+  await toggle.click();
+  await expect(toggle).toHaveAccessibleDescription(/Completed work still counts/);
+  await expect(dialog).not.toContainText("Heavy duty vacuum in Living room.");
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+});
+
 test("what wins is shown", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
   const rooms = roomsGroup(gallery).getByRole("checkbox");

@@ -82,11 +82,10 @@ After a map change, check the room before saving. Renaming it keeps progress.
 
 ## One-time room cleans
 
-Open **Home > Choose rooms > Cleaning settings**. **Use room defaults**
-appears when extra work is due. Turn it off to keep your choices for this
-run. Compatible work still counts. A mop-only clean cannot clear a due vacuum
-rotation. Review the room summaries before starting. If the preview changes,
-Matic Map asks you to review it again.
+In **Choose rooms > Cleaning settings**, **Use room defaults** shows changes
+to mopping and vacuum coverage. Turn it off for this clean or back on before
+starting. Saved rules stay unchanged. Completed work still counts. Mopping
+alone leaves a due vacuum rotation pending. Review any changes before starting.
 
 ## Smart Stop and room defaults
 

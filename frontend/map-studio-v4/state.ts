@@ -1054,21 +1054,22 @@ const canShowPoseFrame = (state: WorkspaceState): boolean =>
 
 export const canShowExactPose = (state: WorkspaceState): boolean => canShowPoseFrame(state) && state.map.exactPose;
 
+const hasLiveFollowFrame = (state: WorkspaceState): boolean =>
+  state.pageActive && !forcesTop(state) && canShowPoseFrame(state) && state.resources.scene.value?.source === "live";
+
 export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): boolean => {
   const pose = state.resources.pose.value;
-  return state.pageActive && !forcesTop(state) && canShowExactPose(state)
-    && state.resources.scene.value?.source === "live" && pose !== null
+  return hasLiveFollowFrame(state) && state.map.exactPose && pose !== null
     && pose.position !== null && pose.floorCoherent && pose.mapSessionKey !== null
     && pose.mapSessionKey === state.resources.entry?.mapSessionKey
-    && (mode !== "ride" || (typeof pose.heading === "number" && Number.isFinite(pose.heading)));
+    && (mode !== "ride" || Number.isFinite(pose.heading));
 };
 
 /** Following pauses, rather than ends, while the same robot's live map waits for its next pose. */
 const followWaitsForPose = (before: WorkspaceState, state: WorkspaceState): boolean => {
   const entry = state.resources.entry;
   return state.followMode !== "off" && state.followMode === before.followMode
-    && state.pageActive && !forcesTop(state) && canShowPoseFrame(state)
-    && state.resources.scene.value?.source === "live" && Boolean(entry?.mapSessionKey && before.resources.entry)
+    && hasLiveFollowFrame(state) && Boolean(entry?.mapSessionKey && before.resources.entry)
     && entryCoherenceIdentity(before.resources.entry!) === entryCoherenceIdentity(entry!);
 };
 

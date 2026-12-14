@@ -189,7 +189,8 @@ test.describe("home by state", () => {
       await expect(panelOf(gallery).locator(".action-bar")).toHaveCount(0);
       await expect(gallery.getByRole("heading", { name: "Map tools" })).toHaveCount(0);
       await expect(panelOf(gallery).getByRole("group", { name: "Map display" })).toHaveCount(0);
-      await expect(panelOf(gallery).locator("h3")).toHaveText(["Shortcuts"]);
+      await expect(shortcutsGroup(gallery)).toHaveAccessibleName("Shortcuts");
+      await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
     });
   }
 
@@ -669,7 +670,7 @@ test.describe("the plan card", () => {
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, plans: [], selectedPlan: null } } } });
     });
     await page.keyboard.press("Escape");
-    expect((await snapshot(page)).workflow).toBe("none");
+    await expect.poll(async () => (await snapshot(page)).workflow).toBe("none");
     // The shortcut is gone with its plan, so the heading takes focus.
     await expect.poll(() => focusedText(page)).toBe("h2 Home");
   });
@@ -746,13 +747,16 @@ test.describe("the plan card", () => {
     for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 844 }]) {
       const gallery = await loadGallery(page, { scenario: "home-plan-due", viewport });
       const body = panelOf(gallery).locator(".sheet-body");
-      const box = await body.boundingBox();
-      const shortcut = await planCard(gallery).boundingBox();
-      expect(shortcut.y).toBeGreaterThanOrEqual(box.y);
-      expect(shortcut.y + shortcut.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
-      const rooms = await chooseRooms(gallery).boundingBox();
-      expect(rooms.y).toBeGreaterThanOrEqual(box.y);
-      expect(rooms.y + rooms.height).toBeLessThanOrEqual(shortcut.y);
+      // Wait for the sheet to finish moving before comparing its children.
+      await expect(async () => {
+        const box = await body.boundingBox();
+        const shortcut = await planCard(gallery).boundingBox();
+        expect(shortcut.y).toBeGreaterThanOrEqual(box.y);
+        expect(shortcut.y + shortcut.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
+        const rooms = await chooseRooms(gallery).boundingBox();
+        expect(rooms.y).toBeGreaterThanOrEqual(box.y);
+        expect(rooms.y + rooms.height).toBeLessThanOrEqual(shortcut.y);
+      }).toPass({ timeout: 3000 });
     }
   });
 });
@@ -937,7 +941,7 @@ for (const narrow of [true, false]) {
       await expect(body.getByRole("combobox", { name: "Vacuum coverage" })).toHaveValue("standard");
       const due = body.getByRole("switch", { name: "Use room defaults" });
       await expect(due).toHaveAttribute("aria-checked", "true");
-      await expect(due).toHaveAccessibleDescription(/Completed work still counts/);
+      await expect(due).toHaveAccessibleDescription(/Follow each room’s cleaning frequency/);
       await due.click();
       await expect.poll(async () => (await snapshot(page)).selection.useRoomSchedule).toBe(false);
       await expect(due).toHaveAttribute("aria-checked", "false");
@@ -1078,7 +1082,11 @@ for (const narrow of [true, false]) {
       await blocked.evaluate((element) => {
         const { withGalleryRoomPreview } = window.__galleryModule;
         const state = element.getWorkspaceSnapshot();
-        element.replaceWorkspaceState(withGalleryRoomPreview({ ...state, selection: { ...state.selection,
+        // A conflict can arrive without due flags in the room catalog.
+        const plans = state.resources.plans;
+        const rooms = plans.value.rooms.map(room => ({ ...room, sharedCadenceProgress: null, sharedCadenceReasons: [] }));
+        const resources = { ...state.resources, plans: { ...plans, value: { ...plans.value, rooms } } };
+        element.replaceWorkspaceState(withGalleryRoomPreview({ ...state, resources, selection: { ...state.selection,
           roomSettings: state.selection.roomSettings.map((room) => room.roomId === "room-a" ? { ...room, cleaningMode: "mop" } : room) } },
         { blocker: "invalid_cadence_policy" }));
       });

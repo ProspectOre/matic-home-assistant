@@ -582,6 +582,9 @@ export class MaticMapShellV4 extends LitElement {
           if (state.workflow === "none") return this.#focusHomeLauncher();
           const root = state.workflow === "plans" || state.workflow === "runs";
           if (!root && previous.workflow !== "plan" && previous.workflow !== "draw" && previous.workflow !== "areaReview") return this.#focusPanel();
+          // WebKit drops focus when the editor disappears. Keep Escape in
+          // the panel until the destination control is ready.
+          if (!this.shadowRoot?.activeElement) this.#focusPanel();
           requestAnimationFrame(() => {
             const focus = state.workflow === "runs" ? this.#activity.value?.focusActivityTarget : this.#plans.value?.focusPlanTarget;
             if (!focus?.(previous, state, this.renderRoot, isVisible)) this.#focusPanel();
