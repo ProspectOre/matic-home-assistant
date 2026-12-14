@@ -30,3 +30,16 @@ export async function decodeArchiveResponse(
   const bytes = await readBody(response, signal, maxResponseBytes, "archive-response-too-large");
   return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
 }
+
+/** Browsing history is a short read. Large transfers and mutations keep their original deadline. */
+export function archiveRequestOptions(entryId: string, operation: string, body: unknown) {
+  return {
+    path: `/api/matic_robot/slam_history/${encodeURIComponent(entryId)}/${operation}`,
+    init: {
+      method: body === undefined ? "GET" : "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    },
+    timeout: operation === "manage" && body === undefined ? 15_000 : 60_000,
+  };
+}

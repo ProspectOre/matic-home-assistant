@@ -16,7 +16,7 @@ class MaticArchivePanelV4 extends LitElement {
     catalog: { attribute: false }, entryId: { attribute: false }, busy: { type: Boolean },
     authorized: { type: Boolean }, message: { type: String }, error: { type: String },
     localize: { attribute: false }, dates: { attribute: false },
-    diagnostics: { attribute: false }, detailId: { type: String }, showView: { type: Boolean },
+    diagnostics: { attribute: false }, sceneFailed: { type: Boolean }, detailId: { type: String }, showView: { type: Boolean },
     onAction: { attribute: false },
     onView: { attribute: false }, onCompare: { attribute: false }, onCompareNow: { attribute: false }, onRefresh: { attribute: false },
     _selected: { state: true }, _names: { state: true }, _otherDate: { state: true },
@@ -68,6 +68,7 @@ class MaticArchivePanelV4 extends LitElement {
   dates?: DateFormat;
   diagnostics = false;
   detailId = "";
+  sceneFailed = false;
   showView = true;
   onAction: (request: ArchiveMutation) => void = () => {};
   onView: (id: string) => void = () => {};
@@ -158,9 +159,11 @@ class MaticArchivePanelV4 extends LitElement {
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
         ${this.message ? html`<p role="status" aria-live="polite">${this.message}</p>` : nothing}
         ${row ? this.#detail(row) : catalog
-          ? html`<p role="status">${this.#t("v4_archive_detail_missing", "This saved map is no longer available. Refresh saved maps to check again.")}</p>
-            <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => this.onRefresh()}>${this.#t("v4_archive_refresh", "Refresh")}</button>`
-          : html`<p role="status">${this.#t("v4_archive_loading", "Saved-map information is not available yet. Refresh to try again.")}</p>`}
+          ? html`<p role="status">${this.#t("v4_archive_detail_missing", "This saved map is no longer available. Refresh saved maps to check again.")}</p>`
+          : this.error ? nothing : html`<p role="status">${this.#t("v4_archive_settings_loading", "Loading map history…")}</p>`}
+        ${this.error || this.sceneFailed || (catalog && !row)
+          ? html`<button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.busy} @click=${() => this.onRefresh()}>${this.#t("v4_archive_refresh", "Refresh")}</button>`
+          : nothing}
       </div>`;
     }
     if (!catalog && !this.error && !this.message) {

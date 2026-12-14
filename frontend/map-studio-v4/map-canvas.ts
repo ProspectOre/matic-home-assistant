@@ -622,7 +622,7 @@ export class MaticMapCanvasV4 extends LitElement {
   #unfollow(): void {
     if (this.state.followMode === "off") return;
     this.#renderer?.cancelFollow(false);
-    this.#intent({ type: "set-follow-mode", mode: "off" });
+    this.#intent({ type: "set-follow-mode", mode: "off", manual: true });
   }
 
   #cameraStep(label: string, shortcut: string, glyph: string, horizontal: number, vertical: number) {

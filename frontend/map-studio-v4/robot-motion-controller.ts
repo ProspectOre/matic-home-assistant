@@ -93,11 +93,13 @@ export class RobotMotionController {
         return true;
       }
       if (managed) {
-        // These services return once the robot has the run's first command,
-        // and the run's state comes from the robot. Do not show a Starting interval.
-        this.#store.dispatch({ type: "result", command: "idle" });
+        // Service acceptance can precede the first robot update. Keep Start
+        // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
-        return true;
+        if (this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
+          this.#store.dispatch({ type: "result", command: "idle" });
+          return true;
+        }
       }
       // A Pause or Resume the robot already reported has settled; a later
       // report settles it as it enters or leaves paused (effects.ts).
@@ -109,7 +111,10 @@ export class RobotMotionController {
 
       this.#settleTimer = window.setTimeout(() => {
         this.#settleTimer = null;
-        if (current() && this.#store.value.command === settlingCommand) this.#store.dispatch({ type: "result", command: "idle" });
+        if (!current() || this.#store.value.command !== settlingCommand) return;
+        this.#store.dispatch(managed
+          ? { type: "result", command: "failed", notice: notice("error", "v4_notice_action_unconfirmed", "Home Assistant can't confirm that command, so check the robot before trying again.") }
+          : { type: "result", command: "idle" });
       }, 15_000);
       return true;
     } catch (error) {

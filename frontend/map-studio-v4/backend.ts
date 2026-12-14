@@ -336,7 +336,7 @@ export class MaticBackend {
     void parser.catch(() => {});
     const headers = new Headers({ Accept: "application/vnd.matic.slam-manifest, application/vnd.matic.slam-scene" });
     if (source === "live" && !options.latest) headers.set("X-Matic-Prefer-Cached", "1");
-    return this.#request("scene", path, { headers }, REQUEST_TIMEOUTS.scene, signal, async (response, operationSignal) => {
+    return this.#request("scene", path, { headers }, source === "history" ? REQUEST_TIMEOUTS.history : REQUEST_TIMEOUTS.scene, signal, async (response, operationSignal) => {
       const revision = responseRevision(response, expectedRevision);
       const floorCoherent = floorHeader(response, expectedFloorCoherent);
       if (response.status === 304) {
@@ -418,13 +418,9 @@ export class MaticBackend {
   }
 
   async archiveRequest(entryId: string, operation: "manage" | "export" | "import" | "current", body?: unknown, signal?: AbortSignal): Promise<unknown> {
-    const { decodeArchiveResponse } = await import("./archive-request");
-    const path = `/api/matic_robot/slam_history/${encodeURIComponent(entryId)}/${operation}`;
-    return this.#request("history", path, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }, 60_000, signal, (response, operationSignal) => decodeArchiveResponse(
+    const { archiveRequestOptions, decodeArchiveResponse } = await import("./archive-request");
+    const { path, init, timeout } = archiveRequestOptions(entryId, operation, body);
+    return this.#request("history", path, init, timeout, signal, (response, operationSignal) => decodeArchiveResponse(
       response, operationSignal,
       (target, activeSignal, maxBytes, invalidCode) => this.#readBody(target, activeSignal, maxBytes, invalidCode),
       (code, status) => new BackendError(code, status),

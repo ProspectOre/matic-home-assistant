@@ -458,11 +458,10 @@ const reduceIntent = (
       return { ...state, wifiSignal: state.wifiSignal ? null : { status: "loading", surveying: false, cells: [], rooms: [] } };
     case "set-follow-mode":
       if (intent.mode !== "off" && !canFollowRobot(state, intent.mode)) return state;
-      return state.followMode === intent.mode ? state : {
-        ...state,
-        followMode: intent.mode,
-        ...(intent.mode === "ride" ? { view: "three" as const } : {}),
-      };
+      if (state.followMode === intent.mode) return state;
+      if (intent.mode === "off") return { ...state, ...(!intent.manual && state.followOrigin), followMode: "off", followOrigin: undefined };
+      return { ...state, followMode: intent.mode, view: intent.mode === "ride" ? "three" : state.view,
+        followOrigin: { view: state.view, appearance: state.appearance } };
     case "show-room-candidates": {
       const rooms = [...(state.resources.plans.value?.rooms ?? []), ...(state.resources.areas.value?.rooms ?? [])];
       const ids = new Set(rooms.map((room) => room.roomId));
@@ -953,8 +952,7 @@ export class WorkspaceStore {
       ? !noticed.scheduleDeleteRequest || !sharedCadenceDeleteRequestIsCurrent(noticed, noticed.scheduleDeleteRequest)
       : noticed.dialog?.startsWith("confirmDelete") && !deleteSubject(noticed);
     const presented = taskPresentation(this.#state, missingSubject ? { ...noticed, dialog: null, scheduleDeleteRequest: null } : noticed);
-    const committed = presented.followMode !== "off" && !canFollowRobot(presented, presented.followMode)
-      && !followWaitsForPose(this.#state, presented) ? { ...presented, followMode: "off" as const } : followView(presented);
+    const committed = followView(this.#state, presented);
     const before = this.#state;
     if (before.workflow !== committed.workflow || before.generation !== committed.generation
       || before.selection.entryId !== committed.selection.entryId || before.selection.floorId !== committed.selection.floorId
@@ -1071,7 +1069,12 @@ export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): 
 };
 
 /** Following pauses, rather than ends, while the same robot's live map waits for its next pose. */
-const followView = (s: WorkspaceState): WorkspaceState => s.followMode === "off" || !canFollowRobot(s, "follow") ? s : { ...s, followMode: s.view === "three" && canFollowRobot(s, "ride") ? "ride" : "follow" };
+const followView = (before: WorkspaceState, state: WorkspaceState): WorkspaceState => {
+  if (state.followMode === "off") return state;
+  if (!canFollowRobot(state, "follow")) return followWaitsForPose(before, state) ? state : { ...state, followMode: "off" };
+  const followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
+  return state.followMode === followMode ? state : { ...state, followMode };
+};
 const followWaitsForPose = (before: WorkspaceState, state: WorkspaceState): boolean => {
   const entry = state.resources.entry;
   return state.followMode !== "off" && state.followMode === before.followMode

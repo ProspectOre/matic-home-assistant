@@ -43,6 +43,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   _busy = false;
   _message = "";
   _error = "";
+  #readFailed = false;
   _pair: readonly [string, string] | null = null;
   readonly #comparison = new LazyChunk(this, () => import("./map-comparison-element"));
   #key = "";
@@ -124,14 +125,15 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     if (changed) this.emit({ type: "set-comparison-active", value: Boolean(ids) });
   }
 
-  #failure(error: unknown, key: string): void {
+  #failure(error: unknown, key: string, reading = false): void {
     const status = error && typeof error === "object" && "status" in error ? error.status : null;
     if (status === 401 || status === 403) {
       this.#deniedKey = key;
       this._catalog = null; this.#setPair(null);
       this.emit({ type: "archive-access-denied" });
     }
-    this._error = archiveErrorMessage(error, this.localize);
+    this.#readFailed = reading;
+    this._error = archiveErrorMessage(error, this.localize, reading);
   }
 
   async #refresh(clearError = true): Promise<void> {
@@ -145,10 +147,11 @@ class MaticArchiveWorkspaceV4 extends LitElement {
       if (controller.signal.aborted || this.#key !== key || this.#contextKey() !== key) return;
       const changed = this._catalog !== null && catalog.generation !== this._catalog.generation;
       this._catalog = catalog;
-      if (clearError) this._error = "";
+      if (clearError || this.#readFailed) this._error = "";
+      this.#readFailed = false;
       if (changed) this.#refreshHistoryView();
     } catch (error) {
-      if (!controller.signal.aborted && this.#key === key && this.#contextKey() === key) this.#failure(error, key);
+      if (!controller.signal.aborted && this.#key === key && this.#contextKey() === key) this.#failure(error, key, true);
     } finally {
       if (this.#controller === controller) { this.#controller = null; this.#afterRequest(); }
     }
@@ -164,7 +167,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     clearTimeout(this.#timer);
     const controller = new AbortController();
     this.#controller = controller;
-    this._busy = true; this._error = ""; this._message = "";
+    this.#readFailed = false; this._busy = true; this._error = ""; this._message = "";
     try {
       const client = new ArchiveClient(this.backend);
       const entryId = this.state.selection.entryId!;
@@ -258,13 +261,17 @@ class MaticArchiveWorkspaceV4 extends LitElement {
       ${!this._pair ? html`<${archiveTag} .catalog=${this._catalog} .entryId=${this.state.selection.entryId ?? ""}
         .busy=${this._busy} .authorized=${authorized} .message=${this._message} .error=${this._error}
         .localize=${this.localize} .dates=${this.dates} .detailId=${this.detailId}
-        .showView=${this.state.workflow === "history"}
+        .showView=${this.state.workflow === "history"} .sceneFailed=${this.state.resources.scene.status === "error"}
         .onAction=${this.#mutate}
         .onView=${(id: string) => this.state.workflow === "history"
           ? this.#refreshHistoryView(id) : this.emit({ type: "set-history", historyId: id })}
         .onCompare=${(ids: readonly [string, string]) => { this.#setPair(ids); }}
         .onCompareNow=${this.#compareNow}
-        .onRefresh=${() => { this.#deniedKey = ""; this.#key = this.#contextKey(); void this.#refresh(); }}
+        .onRefresh=${() => { this.#deniedKey = ""; this.#key = this.#contextKey(); if (this.#controller) return;
+          if (this.detailId && this.state.resources.scene.status === "error" && this.state.resources.history.status !== "loading") {
+            this.#refreshHistoryView(this.detailId);
+          }
+          void this.#refresh(); }}
       ></${archiveTag}>` : nothing}
       ${this._pair && authorized ? this.#comparison.status === "ready"
         ? html`<${comparisonTag} .backend=${this.backend} .state=${this.state} .catalog=${this._catalog}

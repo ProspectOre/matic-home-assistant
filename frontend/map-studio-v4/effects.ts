@@ -615,7 +615,8 @@ export class EffectController {
       ...(projection.smartStop && !previousSmartStop && this.#store.value.command === "settling"
         ? { command: "idle" as const } : {}),
       // A Pause or Resume settles once the robot enters or leaves paused.
-      ...(this.#store.value.command === "starting" && (projection.activity === "paused") !== (this.#store.value.activity === "paused")
+      ...(this.#store.value.command === "starting" && ((projection.activity === "paused") !== (this.#store.value.activity === "paused")
+        || (projection.activity === "cleaning" && this.#store.value.activity !== "cleaning"))
         ? { command: "idle" as const } : {}),
       robotLabel: projection.robotLabel,
       robots: projection.robots,

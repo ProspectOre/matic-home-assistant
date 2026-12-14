@@ -533,6 +533,7 @@ export interface ViewState {
   /** The live robot's configured zones are shown unless the user hides this layer. */
   readonly zonesVisible: boolean;
   readonly followMode: FollowMode;
+  readonly followOrigin?: Pick<WorkspaceState, "view" | "appearance"> | undefined;
   readonly homePresentation: { readonly view: MapView; readonly appearance: MapAppearance } | null;
   readonly roomCandidates: readonly string[];
   readonly quality: MapQuality;
@@ -586,7 +587,7 @@ export type WorkspaceIntent =
   | { readonly type: "toggle-wifi-signal" }
   | { readonly type: "toggle-coverage" }
   | { readonly type: "toggle-floor-types" }
-  | { readonly type: "set-follow-mode"; readonly mode: FollowMode }
+  | { readonly type: "set-follow-mode"; readonly mode: FollowMode; readonly manual?: boolean }
   | { readonly type: "show-room-candidates"; readonly roomIds: readonly string[] }
   | { readonly type: "set-room-daily-limit"; readonly roomId: string; readonly limit: number | null }
   | { readonly type: "open-workflow"; readonly workflow: Workflow }

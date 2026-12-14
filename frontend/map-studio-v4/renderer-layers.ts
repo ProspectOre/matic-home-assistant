@@ -56,6 +56,10 @@ export function drawRoomNames(
   context.textAlign = "center";
   context.textBaseline = "middle";
   const occupied: (readonly [number, number, number])[] = [];
+  // Keep the centered robot visible even at the room label anchor.
+  if (state.followMode !== "off" && state.map.exactPose) {
+    for (const dy of [-20, 0]) occupied.push([bounds.width / 2 - 20, bounds.height / 2 + dy, 40]);
+  }
   const labels: (() => void)[] = [];
   // Labels draw after all fills. Place selected/current rooms first so a
   // crowded viewport keeps the names that explain the user's current work.

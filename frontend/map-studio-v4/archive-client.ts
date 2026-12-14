@@ -72,7 +72,7 @@ export class ArchiveClient {
 }
 
 /** Only fixed copy is shown; server payloads never become visible error text. */
-export const archiveErrorMessage = (error: unknown, localize?: Localize): string => {
+export const archiveErrorMessage = (error: unknown, localize?: Localize, reading = false): string => {
   const status = error !== null && typeof error === "object" && "status" in error ? error.status : null;
   const code = error !== null && typeof error === "object" && "code" in error ? error.code : error instanceof Error ? error.message : null;
   if (status === 401 || status === 403) return translate(localize, "v4_archive_access_required", "Administrator access is required. Sign in again, then refresh saved maps.");
@@ -87,7 +87,7 @@ export const archiveErrorMessage = (error: unknown, localize?: Localize): string
   if (status === 413) return translate(localize, "v4_archive_size_error", "This map is too large to save.");
   if (status === 507) return translate(localize, "v4_archive_storage_error", "Storage is full or unavailable. Free space, then refresh before retrying.");
   if (code === "archive-file-too-large") return translate(localize, "v4_archive_file_error", "The archive is too large to import. Choose a file no larger than 68 MiB.");
-  if (code === "invalid-archive-catalog") return translate(localize, "v4_archive_catalog_error", "Saved-map information could not be read. Refresh to try again.");
+  if (reading || code === "invalid-archive-catalog") return translate(localize, "v4_archive_catalog_error", "Saved-map information could not be read. Refresh to try again.");
   if (code === "invalid-map-archive") return translate(localize, "v4_archive_format_error", "Home Assistant can’t read this archive. Export it again from a supported version.");
   return translate(localize, "v4_archive_unconfirmed_error", "The operation could not be confirmed. Refresh saved maps before retrying; no additional action has been sent.");
 };
