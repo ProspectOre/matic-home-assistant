@@ -31,10 +31,10 @@ test("selectNowActions follows the Now bar table", () => {
   for (const [name, state, actions] of rows) assert.deepEqual(offered(state), actions, name);
 });
 
-test("a button the robot cannot take now stays in place, disabled", () => {
-  // Smart Stop checking or docking: Stop waits and the detail says why.
+test("pending commands preserve focus and Smart Stop hides actions once ending", () => {
+  // Once Smart Stop is checking completion or docking, there is no further stop action.
   for (const phase of ["verifying_completion", "returning_to_dock"]) {
-    assert.deepEqual(offered({ ...ready, activity: "cleaning", smartStop: { runId: "run-1", target: null, kind: "room", phase } }), ["stop-now (disabled)"], phase);
+    assert.deepEqual(offered({ ...ready, activity: "cleaning", smartStop: { runId: "run-1", target: null, kind: "room", phase } }), [], phase);
   }
   // Stop stays one tap away while a start is in flight.
   assert.deepEqual(offered({ ...ready, activity: "docked", command: "starting" }), ["stop"]);
