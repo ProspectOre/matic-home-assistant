@@ -1,3 +1,4 @@
+import { moveAnnouncement, orderPicker } from "./plan-order";
 import { roomModePatch, modeChangeNote } from "./room-mode";
 import { LitElement, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
@@ -501,9 +502,7 @@ export class MaticPlanViewsV4 extends LitElement {
       : delta < 0
         ? this.#t("v4_room_already_first", "{room} is already first", { room: name })
         : this.#t("v4_room_already_last", "{room} is already last", { room: name });
-    const moved = area
-      ? (position: string) => this.#t("v4_area_moved", "{area} moved to position {position}", { area: name, position })
-      : (position: string) => this.#t("v4_room_moved", "{room} moved to position {position}", { room: name, position });
+    const moved = moveAnnouncement(this.#t, name, Boolean(area));
     const reason = end ? `${id}-end` : held;
     return html`<button
         class="ms-btn ms-btn--icon"
@@ -928,7 +927,6 @@ export class MaticPlanViewsV4 extends LitElement {
           : this.#editRow(row.key, nameOf(row.key), row.room, row.index, row.position, last, ordered && !query, atLimit, held, common))}
       </ul>
       ${query ? nothing : this.#areaChoices(held)}
-      <span class="ms-sr-only" role="status">${this._moved}</span>
     `, common ? [selectedSummary, settingLabel(this.#t, first)].join(" · ") : query ? selectedSummary : undefined);
     const orderGroup = this.#editGroup("cleaning-order", this.#t("plan_run_behavior", "Cleaning order"), orderSummary, html`
       <div class="order">
@@ -938,9 +936,13 @@ export class MaticPlanViewsV4 extends LitElement {
           ${order("ordered", this.#t("plan_ordered", "Saved order"))}
         </div>
         <p class="ms-meta" id="order-hint">${ordered
-          ? this.#t("v4_plan_order_ordered_hint", "Follow the list in {section}. Use the arrows to change the order.", { section: roomsLabel })
+          ? last > 0 ? this.#t("v4_plan_order_ordered_hint", "Choose a number to change the order.")
+            : this.#t("v4_plan_order_short_hint", "Add at least two rooms or areas to change the order.")
           : areas ? this.#t("v4_plan_areas_rotation_hint", "Each run starts with the rooms and areas that have waited longest.")
             : this.#t("v4_plan_order_intelligent_hint", "Each run starts with the rooms that have waited longest.")}</p>
+        ${ordered && last > 0 ? orderPicker(rows.slice(0, steps.length).map(({ key, area }) => ({
+          key, area: Boolean(area), name: area ? state.resources.areas.value?.areas.find(a => a.id === area.areaId)?.name ?? area.name : nameOf(key),
+        })), this.#t, state.locale, Boolean(held), this.#move.bind(this)) : nothing}
       </div>
     `);
     const rulesGroup = this.#editGroup("rules", this.#t("v4_plan_rules_heading", "Rules"), this.#rulesSummary(draft), html`
@@ -960,6 +962,7 @@ export class MaticPlanViewsV4 extends LitElement {
         homePinSwitch(this.#t, state, { kind: "plan", id: draft.id }, (intent) => this.#intent(intent)))
       : nothing;
     return html`<div class="edit">
+      <span class="ms-sr-only" role="status">${this._moved}</span>
       ${held ? html`<p class="ms-meta" id="edit-held">${this.#planChangeReason()}</p>` : nothing}
       <label class="field ms-field">${this.#t("plan_name", "Plan name")}
         <input

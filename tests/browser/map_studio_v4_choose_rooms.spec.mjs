@@ -1,6 +1,7 @@
 // Choosing rooms (docs/redesign/cleaning.md): the map says "Choosing rooms"
 // with Done, so the changed meaning of a tap is visible, and the composer
 // leads with the count, one settings row and the rooms, with a direct Save as plan button.
+import { chooseFrequency } from "./map_studio_v4_frequency.mjs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -360,6 +361,42 @@ test("Plan search preserves selected rooms and order on a 20-room floor @mobile"
   await expect(search).toHaveValue("");
   await expect(editor.locator('[aria-labelledby="edit-rooms"]').getByRole("checkbox", { name: /^Include / })).toHaveCount(20);
   expect((await snapshot(page)).planDraft.rooms.map(room => room.roomId)).toEqual([...before, "extra-15"]);
+  await gallery.evaluate(element => {
+    const state = element.getWorkspaceSnapshot();
+    const rooms = state.resources.plans.value.rooms.map(({ roomId }) => ({ ...state.planDraft.rooms[0], roomId }));
+    element.replaceWorkspaceState({ ...state, planDraft: { ...state.planDraft, rooms, runBehavior: "ordered" } });
+  });
+  const order = gallery.locator('[data-plan-edit-group="cleaning-order"]');
+  await order.locator(":scope > summary").click();
+  const guest = order.getByRole("combobox", { name: "Position for Guest bedroom" });
+  await expect(guest).toHaveValue("20");
+  await guest.selectOption("1");
+  await expect(guest).toHaveValue("1");
+  await expect(guest).toBeInViewport();
+  expect((await snapshot(page)).planDraft.rooms.map(room => room.roomId)).toEqual([
+    "extra-15", ...before, ...Array.from({ length: 15 }, (_, i) => "extra-" + i),
+  ]);
+});
+
+test("Saved order on a phone keeps room settings attached after a move @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  await listHeader(gallery).getByRole("button", { name: "Save as plan" }).click();
+  const order = gallery.locator('[data-plan-edit-group="cleaning-order"]');
+  await order.locator(":scope > summary").click();
+  await order.getByRole("radio", { name: "Saved order" }).click();
+  const before = (await snapshot(page)).planDraft.rooms;
+  const bedroom = order.getByRole("combobox", { name: "Position for Bedroom" });
+  await expect(bedroom).toHaveValue("4");
+  await bedroom.selectOption("1");
+  await expect(bedroom).toHaveValue("1");
+  await expect(bedroom).toBeFocused();
+  expect((await snapshot(page)).planDraft.rooms).toEqual([before[3], ...before.slice(0, 3)]);
+  await order.evaluate(element => element.scrollIntoView({ block: "center" }));
+  await panelOf(gallery).screenshot({ path: info.outputPath("saved-order.png"), scale: "css", animations: "disabled" });
+  await bedroom.selectOption("4");
+  await expect(bedroom).toHaveValue("4");
+  expect((await snapshot(page)).planDraft.rooms).toEqual(before);
 });
 
 test("Save as plan returns to the original room selection on discard @mobile", async ({ page }, info) => {
@@ -512,4 +549,41 @@ test("the room selector leaves the fitted map clear on a small phone @mobile", a
     expect(selection.x).toBeGreaterThanOrEqual(floor.x + floor.width);
     expect(selection.x + selection.width).toBeLessThanOrEqual(tools.x);
   }
+});
+
+test("fixed mode leaves shared defaults alone when the cleaning mode changes", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
+  const schedule = gallery.getByRole("group", { name: "Cleaning routine for Kitchen" });
+  await chooseFrequency(schedule, "This plan only");
+  await schedule.getByRole("switch", { name: "Mop every few cleans" }).click();
+  await schedule.getByRole("switch", { name: "Vary vacuum coverage" }).click();
+  await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }).selectOption("mop");
+  await schedule.locator(".frequency-choice > summary").click();
+  await expect(schedule.getByRole("radio", { name: "Shared across plans" })).toHaveAttribute("aria-disabled", "true");
+  await chooseFrequency(schedule, "This plan only");
+  await expect(schedule.getByRole("switch", { name: "Vary vacuum coverage" })).not.toBeChecked();
+  await expect(schedule.getByRole("switch", { name: "Mop every few cleans" })).not.toBeChecked();
+});
+
+for (const width of [320, 390]) test(`room editor adapts to available width at ${width}px @mobile`, async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow: true, viewport: { width, height: 844 } });
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  const heading = gallery.locator(".mobile-sheet .panel-heading");
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  const row = gallery.locator('li:has(> [data-room-disclosure="room-a"])');
+  await gallery.getByRole("switch", { name: "Smart Stop for Kitchen" }).click();
+  await expect(row.getByRole("slider")).toBeVisible();
+  await expect(row.locator(".ms-row__detail")).toHaveCount(0);
+  const frequency = row.locator(".frequency-choice > summary");
+  await expect(frequency).toHaveAccessibleName("Cleaning routine Shared across plans");
+  const picker = await frequency.boundingBox();
+  const menu = await row.getByRole("button", { name: "More for Kitchen" }).boundingBox();
+  expect(picker.height).toBeGreaterThanOrEqual(44);
+  expect(picker.x + picker.width).toBeLessThanOrEqual(menu.x);
+  const fields = row.locator(".room-mode select");
+  const tops = await fields.evaluateAll(items => items.map(item => item.offsetTop));
+  expect(tops[0] === tops[1]).toBe(width === 390);
+  await row.evaluate(el => el.scrollIntoView({ block: "start" }));
+  await page.screenshot({ path: info.outputPath(`editor-${width}.png`), scale: "css", animations: "disabled" });
+  expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });

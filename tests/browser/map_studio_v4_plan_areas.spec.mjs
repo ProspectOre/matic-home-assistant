@@ -293,9 +293,13 @@ test.describe("plan Edit with custom areas", () => {
     ]);
     await gallery.getByRole("radio", { name: "Saved order", exact: true }).click();
     await expect(gallery.getByRole("radiogroup", { name: "Cleaning order" })).toHaveAccessibleDescription(
-      "Follow the list in Rooms and custom areas. Use the arrows to change the order.");
+      "Choose a number to change the order.");
     await expect(gallery.getByText(/Rooms and custom areas rotate together/u)).toHaveCount(0);
     await expect(list.locator(".ms-chip.ms-num")).toHaveCount(5);
+    const entry = gallery.getByRole("combobox", { name: "Position for Entryway" });
+    await entry.selectOption("5");
+    await expect(entry).toHaveValue("5");
+    await expect(list.getByRole("button", { name: /^Settings for / }).last()).toHaveAccessibleName("Settings for Entryway");
   });
 
   test("sets an area's cleaning mode and vacuum coverage, with no coverage for Mop and no schedule", async ({ page }) => {

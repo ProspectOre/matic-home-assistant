@@ -1,3 +1,4 @@
+import { chooseFrequency } from "./map_studio_v4_frequency.mjs";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
@@ -20,13 +21,6 @@ async function loadHarness(page) {
 // A schedule's steppers and level select: two of each button pair and spinbutton, one combobox.
 const scheduleControls = (schedule) => schedule.getByRole("button", { name: /^(Decrease|Increase) / })
   .or(schedule.getByRole("spinbutton")).or(schedule.getByRole("combobox"));
-
-async function chooseFrequency(schedule, name) {
-  const radio = schedule.getByRole("radio", { name, exact: true });
-  if (!await radio.isVisible()) await schedule.locator(".frequency-choice > summary").click();
-  await radio.click();
-  await expect(schedule.locator(".frequency-choice > summary")).toHaveAccessibleName(`Cleaning routine ${name}`);
-}
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 
@@ -1226,42 +1220,4 @@ test("turn off one room interval in one tap without changing the other @mobile",
   expect((await snapshot(page)).planDraft.rooms[0].cadence).toMatchObject({ mopEveryN: null, coverageEveryN: 2 });
   await schedule.getByRole("switch", { name: "Mop every few cleans" }).click();
   await expect(mop).toHaveValue("100");
-});
-
-test("fixed mode leaves shared defaults alone when the cleaning mode changes", async ({ page }) => {
-  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-  const schedule = gallery.getByRole("group", { name: "Cleaning routine for Kitchen" });
-  await chooseFrequency(schedule, "This plan only");
-  await schedule.getByRole("switch", { name: "Mop every few cleans" }).click();
-  await schedule.getByRole("switch", { name: "Vary vacuum coverage" }).click();
-  await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }).selectOption("mop");
-  await schedule.locator(".frequency-choice > summary").click();
-  await expect(schedule.getByRole("radio", { name: "Shared across plans" })).toHaveAttribute("aria-disabled", "true");
-  await chooseFrequency(schedule, "This plan only");
-  await expect(schedule.getByRole("switch", { name: "Vary vacuum coverage" })).not.toBeChecked();
-  await expect(schedule.getByRole("switch", { name: "Mop every few cleans" })).not.toBeChecked();
-});
-
-for (const width of [320, 390]) test(`room editor adapts to available width at ${width}px @mobile`, async ({ page }, info) => {
-  await page.setViewportSize({ width, height: 844 });
-  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow: true });
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
-  const heading = gallery.locator(".mobile-sheet .panel-heading");
-  await expect(heading).toBeInViewport({ ratio: 1 });
-  const row = gallery.locator('li:has(> [data-room-disclosure="room-a"])');
-  await gallery.getByRole("switch", { name: "Smart Stop for Kitchen" }).click();
-  await expect(row.getByRole("slider")).toBeVisible();
-  await expect(row.locator(".ms-row__detail")).toHaveCount(0);
-  const frequency = row.locator(".frequency-choice > summary");
-  await expect(frequency).toHaveAccessibleName("Cleaning routine Shared across plans");
-  const picker = await frequency.boundingBox();
-  const menu = await row.getByRole("button", { name: "More for Kitchen" }).boundingBox();
-  expect(picker.height).toBeGreaterThanOrEqual(44);
-  expect(picker.x + picker.width).toBeLessThanOrEqual(menu.x);
-  const fields = row.locator(".room-mode select");
-  const tops = await fields.evaluateAll(items => items.map(item => item.offsetTop));
-  expect(tops[0] === tops[1]).toBe(width === 390);
-  await row.evaluate(el => el.scrollIntoView({ block: "start" }));
-  await page.screenshot({ path: info.outputPath(`editor-${width}.png`), scale: "css", animations: "disabled" });
-  expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });

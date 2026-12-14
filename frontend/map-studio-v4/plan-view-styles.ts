@@ -49,6 +49,9 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 [data-plan-edit-group="cleaning-order"][open] > summary small { display: none; }
 [data-plan-edit-group="cleaning-order"][open] > summary .ms-icon { grid-row: 1; }
 [data-plan-edit-group="cleaning-order"] > .edit-group__body { padding: 0 var(--ms-space-3) var(--ms-space-3); }
+.order-list { list-style: none; margin: 0; padding: 0; }
+.order-list label { display: flex; gap: var(--ms-space-3); align-items: center; padding-block: 3px; overflow-wrap: anywhere; font: var(--ms-t-body); }
+.order-list .ms-select { flex: none; inline-size: 4rem; min-block-size: 44px; }
 .edit-group__body > .order { display: grid; gap: var(--ms-space-2); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
 .edit-group__body > .ms-group-title { margin-block: 0; }
 .edit-group__body > .edit-group__nested { padding-block-start: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); }
