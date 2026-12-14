@@ -1356,9 +1356,9 @@ test.describe("Map Studio v0.4 foundation", () => {
         { roomId: "room-y", name: "Study", sensor: "binary_sensor.study" },
       ];
       const plans = catalog.plans.map((plan) => ({ ...plan, nextRunPreview: { ...plan.nextRunPreview, heldRooms } }));
-      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...catalog, plans } } } });
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...catalog, plans, occupancyChoices: [{ entityId: "binary_sensor.nursery", name: "Crib sensor" }] } } } });
     });
-    await expect(gallery.getByText("Skipped if still occupied at the start: Nursery (binary_sensor.nursery) and Study (binary_sensor.study).", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Skipped if still occupied at the start: Nursery (Crib sensor) and Study (binary_sensor.study).", { exact: true })).toBeVisible();
     await expect(gallery.getByText("3 rooms · about 33 min", { exact: true })).toBeVisible();
   });
 
@@ -1378,7 +1378,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect(gallery.getByText("3 rooms · about 33 min", { exact: true })).toBeVisible();
       await expect(gallery.getByText("Mop due in Kitchen, Living room, and Office", { exact: true })).toBeVisible();
       await expect(gallery.getByRole("heading", { name: "Next run", level: 3 })).toBeVisible();
-      await expect(gallery.getByText("Smart Order updates before each run. Rooms and areas that have waited longest go first.", { exact: true })).toBeVisible();
+      await expect(gallery.getByText("Smart Order", { exact: true })).toBeVisible();
       // Smart Order: an unnumbered list, one setting string per row.
       // role=list covers ol and ul, so the tag carries "unnumbered".
       await expect(runList(gallery)).toHaveJSProperty("tagName", "UL");
@@ -1388,7 +1388,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
       await expect(enabled).toHaveAttribute("aria-checked", "true");
       await expect(enabled).toHaveAccessibleDescription("Allow this plan to run here, in automations, and through Home Assistant actions.");
-      await expect(gallery.getByText("Returns to the dock when finished", { exact: true })).toBeVisible();
+      await expect(gallery.getByText("Returns to the dock when finished", { exact: true })).toHaveCount(0);
       await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true })).toBeEnabled();
       await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
     });
@@ -1398,7 +1398,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-ordered" });
     await settleWorkspace(gallery);
     await expect(runList(gallery).getByRole("listitem")).toHaveText(["1 Office Vacuum · Optimal", "2 Kitchen Vacuum · Optimal", "3 Living room Vacuum · Optimal"]);
-    await expect(gallery.getByText("Smart Order updates before each run. Rooms and areas that have waited longest go first.")).toHaveCount(0);
+    await expect(gallery.locator("[data-preview-order]")).toHaveText("Saved order");
 
     await gallery.evaluate((element) => element.setScenario("plan-run-areas"));
     await settleWorkspace(gallery);

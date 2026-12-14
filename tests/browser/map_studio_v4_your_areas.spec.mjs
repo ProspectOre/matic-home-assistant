@@ -286,7 +286,7 @@ test.describe("home shortcuts", () => {
     await openPlan(gallery, "Daily clean");
     const pin = gallery.getByRole("switch", { name: "Show on Home" });
     await expect(pin).toHaveAttribute("aria-checked", "true");
-    await expect(pin).toHaveAccessibleDescription("Adds a shortcut just for you.");
+    await expect(pin).toHaveAccessibleDescription("");
     await pin.click();
     await expect(pin).toHaveAttribute("aria-checked", "false");
     expect((await snapshot(page)).homePins.pins).toEqual([{ kind: "area", id: "entryway" }, { kind: "plan", id: "weekend" }]);
@@ -298,7 +298,7 @@ test.describe("home shortcuts", () => {
     const gallery = await loadGallery(page, { scenario: "area-review-saved" });
     const pin = gallery.getByRole("switch", { name: "Show on Home" });
     await expect(pin).toHaveAttribute("aria-checked", "false");
-    await expect(pin).toHaveAccessibleDescription("Adds a one-tap button for this area to the Matic Map home screen.");
+    await expect(pin).toHaveAccessibleDescription("");
     await pin.click();
     await expect(pin).toHaveAttribute("aria-checked", "true");
     await patchState(gallery, { workflow: "none" });
@@ -898,4 +898,15 @@ test("personal shortcut in a saved plan @mobile", async ({ page }, info) => {
   expect((await snapshot(page)).planDraft.dirty).toBe(false);
   await pin.click();
   await expect(pin).toBeChecked();
+});
+
+test("Next run opens a saved plan preview without starting it @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "home-shortcuts", viewport: { width: 390, height: 844 } });
+  await openPlan(gallery, "Daily clean");
+  await recordActions(page);
+  await gallery.getByRole("button", { name: "Next run", exact: true }).click();
+  await expect(gallery.getByRole("heading", { name: "Daily clean", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("list", { name: "Next run" }).getByRole("listitem")).toHaveCount(3);
+  expect(await gallery.evaluate(el => el.__actions)).not.toContain("run-plan");
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("next-run.png"), scale: "css", animations: "disabled" });
 });

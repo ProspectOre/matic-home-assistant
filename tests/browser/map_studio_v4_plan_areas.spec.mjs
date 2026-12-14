@@ -521,7 +521,7 @@ test.describe("Run and home with custom areas", () => {
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), planView: "run" }));
     await settleWorkspace(gallery);
     await expect(runList(gallery).locator("bdi")).toHaveText(["Under the dining table", "Office", "Entryway", "Living room", "Kitchen"]);
-    await expect(gallery.getByText("Smart Order updates before each run. Rooms and areas that have waited longest go first.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Smart Order", { exact: true })).toBeVisible();
     await expect(partBreaks(gallery)).toHaveCount(3);
   });
 

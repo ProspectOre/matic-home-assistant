@@ -214,9 +214,6 @@ export const homePinSwitch = (t: Translate, state: WorkspaceState, pin: HomePin,
     <label class="ms-switch-row">
       <span class="ms-row__body">
         <span id="pin-label">${t("v4_show_on_home", "Show on Home")}</span>
-        <small class="ms-meta" id="pin-hint">${pin.kind === "plan"
-          ? t("v4_show_plan_on_home_hint", "Adds a shortcut just for you.")
-          : t("v4_show_area_on_home_hint", "Adds a one-tap button for this area to the Matic Map home screen.")}</small>
       </span>
       <button
         class="ms-switch"
@@ -224,7 +221,7 @@ export const homePinSwitch = (t: Translate, state: WorkspaceState, pin: HomePin,
         role="switch"
         aria-checked=${String(pinned)}
         aria-labelledby="pin-label"
-        aria-describedby=${reason ? "pin-hint pin-reason" : "pin-hint"}
+        aria-describedby=${reason ? "pin-reason" : nothing}
         aria-disabled=${reason ? "true" : nothing}
         @click=${() => { if (!reason) emit({ type: "set-home-pin", pin, pinned: !pinned }); }}
       ></button>

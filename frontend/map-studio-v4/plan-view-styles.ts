@@ -12,6 +12,8 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .lines { display: grid; gap: 0.125rem; margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; margin: 0; color: var(--ms-text); }
 .line .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
+.run-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ms-space-2); flex-wrap: wrap; margin: var(--ms-space-3) 0 var(--ms-space-2); }
+.run-heading h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
 .ms-group:has(> .plan-list-item) { border: 1px solid var(--ms-line); }
 .plan-list-item { position: relative; isolation: isolate; }

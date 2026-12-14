@@ -323,18 +323,20 @@ export class MaticPlanViewsV4 extends LitElement {
         smartStop: this.#areaSmartStop(area),
       }));
     const smartStopSummary = this.#smartStopSummary(plan);
-    const end = draft.returnToBase ? this.#t("v4_plan_summary_return", "Returns to the dock when finished") : null;
+    const order = ordered ? this.#t("plan_ordered", "Saved order") : this.#t("plan_intelligent", "Smart Order");
     return html`
       <p class="summary"><bdi dir="auto">${summary}</bdi></p>
       ${smartStopSummary ? html`<p class="ms-meta" data-smart-stop-summary>${smartStopSummary}</p>` : nothing}
       ${this.#lines(dueLines(this.#t, state.locale, steps))}
-      <h3 class="ms-group-title" id="run-heading">${paused
+      <div class="run-heading"><h3 id="run-heading">${paused
         ? this.#t("v4_plan_rooms_heading", "In this plan")
         : state.resources.entry?.planRunning
           ? this.#t("v4_next_run_after_active", "After this run")
           : this.#t("v4_next_run_preview", "Next run")}</h3>
+        ${ready ? html`<span class="ms-meta" data-preview-order>${order}</span>` : nothing}
+      </div>
       ${!paused && preview?.heldRooms?.length ? html`<p class="ms-meta" data-held-rooms>${this.#t("v4_plan_held_rooms", "Skipped if still occupied at the start: {rooms}.", {
-        rooms: formatList(state.locale, preview.heldRooms.map((room) => this.#t("v4_plan_held_room", "{room} ({sensor})", { room: room.name, sensor: room.sensor }))),
+        rooms: formatList(state.locale, preview.heldRooms.map((room) => this.#t("v4_plan_held_room", "{room} ({sensor})", { room: room.name, sensor: catalog.occupancyChoices?.find(choice => choice.entityId === room.sensor)?.name ?? room.sensor }))),
       })}</p>` : nothing}
       ${!paused && ready && preview?.missingRooms?.length ? html`<p class="ms-meta" data-missing-rooms>${this.#t("v4_plan_missing_rooms", "Not on the map, so this run skips: {rooms}. Edit the plan to update them.", {
         rooms: formatList(state.locale, preview.missingRooms.map((room) => room.name ?? this.#t("v4_plan_room_missing_name", "Room not on the map"))),
@@ -345,7 +347,6 @@ export class MaticPlanViewsV4 extends LitElement {
         ))),
         this.#t,
       )}</p>` : nothing}
-      ${ready && !ordered ? html`<p class="ms-meta">${this.#t("v4_plan_rotation_settings", "Smart Order updates before each run. Rooms and areas that have waited longest go first.")}</p>` : nothing}
       ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "The robot cleans in {count} parts and may stop at the dock between parts.", {
         count: this.#count(boundaries.length + 1),
       })}</p>` : nothing}
@@ -356,7 +357,6 @@ export class MaticPlanViewsV4 extends LitElement {
             ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: null })}>${this.#t("v4_edit", "Edit")}</button>`
             : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
       ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ul>`}
-      ${end ? html`<p class="ms-meta">${end}</p>` : nothing}
       <div class="plan-availability">${this.#switch()}</div>
     `;
   }
