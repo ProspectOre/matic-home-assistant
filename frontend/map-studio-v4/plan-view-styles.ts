@@ -53,10 +53,14 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .sensor-rooms summary::-webkit-details-marker { display: none; }
 .sensor-rooms summary small { color: var(--ms-text-quiet); font: var(--ms-t-meta); max-inline-size: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sensor-rooms details + details { border-block-start: 1px solid var(--ms-line); }
-.sensor-rooms details[open] .ms-icon { rotate: 180deg; }
-.sensor-rooms select { inline-size: 100%; min-width: 0; }
-.sensor-rooms :is(ul,p) { margin: var(--ms-space-2) 0 var(--ms-space-3); overflow-wrap: anywhere; }
-.sensor-rooms ul { padding-inline-start: var(--ms-space-4); }
+.sensor-rooms details[open] > summary .ms-icon { rotate: 180deg; }
+.sensor-other { position: relative; display: flex; gap: 6px; align-items: center; padding-inline-start: 36px; min-block-size: 44px; font: var(--ms-t-meta); color: var(--ms-text-quiet); }
+.sensor-other select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.sensor-other:focus-within { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); }
+.sensor-rooms p { margin: var(--ms-space-2) 0 var(--ms-space-3); overflow-wrap: anywhere; }
+.sensor-choice { display: flex; align-items: center; gap: 12px; min-block-size: 44px; padding-inline: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.sensor-choice input { flex: none; inline-size: 20px; block-size: 20px; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
+.sensor-choice small { display: block; }
 .order-list { list-style: none; margin: 0; padding: 0; }
 .order-step { display: flex; position: relative; align-items: center; background: var(--ms-surface-card); }
 .order-step + .order-step { border-block-start: 1px solid var(--ms-line); }

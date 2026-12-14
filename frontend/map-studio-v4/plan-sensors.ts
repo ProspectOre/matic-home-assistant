@@ -36,20 +36,38 @@ export function sensorRows(
         if (!value) delete next[roomId];
         update(next);
       };
+      const label = t("v4_sensor_for", "Sensor for {room}", { room });
+      const others = sensors.filter(sensor => !sensor.roomIds.includes(roomId));
+      const outside = selected && !local.some(sensor => sensor.entityId === selected);
+      const option = (value: string, title: string, detail?: string) => html`
+        <label class="sensor-choice">
+          <input type="radio" name=${"occupancy-" + roomId} value=${value} .checked=${(selected ?? "") === value}
+            ?disabled=${held} @change=${change}>
+          <span><bdi>${title}</bdi>${detail ? html`<small class="ms-meta">${detail}</small>` : nothing}</span>
+        </label>`;
       return html`<details name="plan-sensors">
         <summary><bdi>${room}</bdi><small>${selected ? names.get(selected) ?? selected : count}</small>${icon(iconChevronDown)}</summary>
-        ${sensors.length || selected ? html`
-          <select class="ms-select" aria-label=${t("v4_sensor_for", "Sensor for {room}", { room })} ?disabled=${held} @change=${change}>
-            <option value="" .selected=${!selected}>${automatic}</option>
-            ${missing ? html`<option value=${selected} .selected=${true}>${selected}</option>` : nothing}
-            ${sensors.map(sensor => html`<option value=${sensor.entityId} .selected=${selected === sensor.entityId}>${names.get(sensor.entityId)}</option>`)}
-          </select>` : nothing}
+        ${local.length || selected ? html`<div role="radiogroup" aria-label=${label}>
+          ${option("", automatic, local.length > 1
+            ? t("v4_sensor_any", "Skip if any room sensor detects someone.")
+            : local.length ? t("v4_sensor_follow", "Follow this room’s sensor assignments.") : none)}
+          ${local.map(sensor => option(sensor.entityId, names.get(sensor.entityId)!))}
+          ${outside && selected ? option(selected, names.get(selected) ?? selected) : nothing}
+        </div>` : nothing}
         ${missing ? html`<p class="ms-meta">${t("v4_sensor_unlisted", "This saved sensor isn’t in the list. Choose Automatic to use the room’s sensors.")}</p>`
-          : selected ? html`<p class="ms-meta">${t("v4_sensor_override", "Only this sensor is used for this plan.")}</p>`
-          : local.length ? html`<ul>${local.map(sensor => html`<li class="ms-meta">${names.get(sensor.entityId)}</li>`)}</ul>`
+          : selected || local.length ? nothing
           : html`<p class="ms-meta">${choices
             ? t("v4_sensor_setup", "Assign an occupancy or presence sensor to this room’s Home Assistant area.")
             : t("v4_sensor_unknown", "Home Assistant didn’t provide a sensor list.")}</p>`}
+        ${others.length ? html`<label class="sensor-other">
+          <span>${t("v4_sensor_other", "Choose another sensor")}</span>${icon(iconChevronDown)}
+          <select class="ms-select" aria-label=${label} ?disabled=${held} @change=${(event: Event) => {
+          change(event);
+          (event.currentTarget as HTMLSelectElement).selectedIndex = 0;
+        }}>
+          <option disabled selected value="">${t("v4_sensor_other", "Choose another sensor")}</option>
+          ${others.map(sensor => html`<option value=${sensor.entityId}>${names.get(sensor.entityId)}</option>`)}
+        </select></label>` : nothing}
       </details>`;
     })}
   </div>`;

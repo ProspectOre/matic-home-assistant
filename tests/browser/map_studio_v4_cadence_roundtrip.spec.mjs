@@ -740,9 +740,10 @@ test("occupancy sensor override saves, reopens and returns to Automatic", async 
   for (const [before, after] of [["binary_sensor.old", "binary_sensor.table"], ["binary_sensor.table", ""]]) {
     await panel.locator('[data-plan-edit-group="rules"] > summary').click();
     await panel.locator(".sensor-rooms summary").click();
-    await expect(picker).toHaveValue(before);
+    await expect(panel.locator(".sensor-rooms input:checked")).toHaveValue(before);
     if (before === "binary_sensor.old") await expect(panel.getByText(/This saved sensor/)).toBeVisible();
-    await picker.selectOption(after);
+    if (after) await picker.selectOption(after);
+    else await panel.getByRole("radio", { name: /^Automatic/ }).click();
     await panel.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => panel.evaluate(el => {
       const state = el.getWorkspaceSnapshot();
