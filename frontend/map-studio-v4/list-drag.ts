@@ -1,26 +1,26 @@
 // Keep DOM and persisted order unchanged until the pointer is released.
-export function dragShortcut(event: PointerEvent, commit: (distance: number) => void) {
+export function dragListRow(event: PointerEvent, selector: string, commit: (distance: number) => void) {
   const handle = event.currentTarget as HTMLElement;
-  const row = handle.closest<HTMLElement>(".shortcut-edit");
+  const row = handle.closest<HTMLElement>(selector);
   const group = row?.parentElement;
   if (!row || !group || !event.isPrimary || event.button !== 0 || group.querySelector("[data-dragging]")) return;
   event.stopPropagation();
   event.preventDefault();
   handle.setPointerCapture(event.pointerId);
-  const rows = [...group.querySelectorAll<HTMLElement>(".shortcut-edit")];
+  const rows = [...group.querySelectorAll<HTMLElement>(selector)];
   const start = rows.indexOf(row);
   const top = group.getBoundingClientRect().top;
   const boxes = rows.map(item => item.getBoundingClientRect());
   const origin = boxes[start]!;
   const gap = parseFloat(getComputedStyle(group).rowGap) || 0;
-  const scroll = group.closest<HTMLElement>(".sheet-body, .workflow");
+  const scroll = scrollParent(group);
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   let target = start;
   let y = event.clientY;
   let frame = 0;
   row.dataset.dragging = "";
-  const valid = () => group.isConnected && rows.length === group.querySelectorAll(".shortcut-edit").length
+  const valid = () => group.isConnected && rows.length === group.querySelectorAll(selector).length
     && rows.every((item, i) => group.children[i] === item) && row.contains(handle);
   const paint = () => {
     cancelAnimationFrame(frame);
@@ -70,4 +70,15 @@ export function dragShortcut(event: PointerEvent, commit: (distance: number) => 
   window.addEventListener("keydown", e => {
     if (e.key === "Escape") { e.stopPropagation(); cancel(); }
   }, { ...options, capture: true });
+}
+
+function scrollParent(group: HTMLElement): HTMLElement | null {
+  let node: Element | null = group;
+  while (node) {
+    if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight
+      && /auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+    const root = node.getRootNode();
+    node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+  }
+  return null;
 }

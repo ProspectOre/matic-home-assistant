@@ -388,15 +388,30 @@ test("Saved order on a phone keeps room settings attached after a move @mobile",
   const before = (await snapshot(page)).planDraft.rooms;
   const bedroom = order.getByRole("combobox", { name: "Position for Bedroom" });
   await expect(bedroom).toHaveValue("4");
+  await order.evaluate(element => element.scrollIntoView({ block: "center" }));
+  await panelOf(gallery).screenshot({ path: info.outputPath("saved-order.png"), scale: "css", animations: "disabled" });
   await bedroom.selectOption("1");
   await expect(bedroom).toHaveValue("1");
   await expect(bedroom).toBeFocused();
   expect((await snapshot(page)).planDraft.rooms).toEqual([before[3], ...before.slice(0, 3)]);
-  await order.evaluate(element => element.scrollIntoView({ block: "center" }));
-  await panelOf(gallery).screenshot({ path: info.outputPath("saved-order.png"), scale: "css", animations: "disabled" });
   await bedroom.selectOption("4");
   await expect(bedroom).toHaveValue("4");
   expect((await snapshot(page)).planDraft.rooms).toEqual(before);
+  await order.evaluate(element => element.scrollIntoView({ block: "center" }));
+  const handles = order.locator(".order-grip");
+  const from = await handles.last().boundingBox();
+  const to = await handles.first().boundingBox();
+  for (const cancel of [true, false]) {
+    await page.mouse.move(from.x + 22, from.y + 24);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 22, to.y + 24, { steps: 8 });
+    await expect(order.locator("[data-dragging]")).toHaveCount(1);
+    expect((await snapshot(page)).planDraft.rooms).toEqual(before);
+    if (cancel) await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(bedroom).toHaveValue(cancel ? "4" : "1");
+  }
+  expect((await snapshot(page)).planDraft.rooms).toEqual([before[3], ...before.slice(0, 3)]);
 });
 
 test("Save as plan returns to the original room selection on discard @mobile", async ({ page }, info) => {

@@ -293,7 +293,7 @@ test.describe("plan Edit with custom areas", () => {
     ]);
     await gallery.getByRole("radio", { name: "Saved order", exact: true }).click();
     await expect(gallery.getByRole("radiogroup", { name: "Cleaning order" })).toHaveAccessibleDescription(
-      "Choose a number to change the order.");
+      "Drag to reorder or tap a row to choose a position.");
     await expect(gallery.getByText(/Rooms and custom areas rotate together/u)).toHaveCount(0);
     await expect(list.locator(".ms-chip.ms-num")).toHaveCount(5);
     const entry = gallery.getByRole("combobox", { name: "Position for Entryway" });

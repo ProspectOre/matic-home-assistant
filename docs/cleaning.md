@@ -10,7 +10,7 @@ Open **Plans** > **Create a plan**. Name the plan, then open **Rooms** or **Room
 and choose at least one item. Open a room to change its cleaning mode, coverage or schedule.
 New rooms use the robot's defaults. **Smart Stop** is off by default for each room and custom area.
 Choose **Cleaning order** to use **Smart Order** or **Saved order**. With **Saved order**,
-pick a number to move a room or custom area to that position. Under **Rules** > **When finished**, choose whether
+drag the handle or tap a row to choose its position. Under **Rules** > **When finished**, choose whether
 the robot returns to the dock. Select **Save**.
 
 <a id="run-and-edit"></a>

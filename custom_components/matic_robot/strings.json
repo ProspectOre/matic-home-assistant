@@ -362,7 +362,7 @@
     "v4_rooms_more": "{count} more",
     "v4_rooms_heading": "Rooms",
     "v4_plan_order_intelligent_hint": "Each run starts with the rooms that have waited longest.",
-    "v4_plan_order_ordered_hint": "Choose a number to change the order.",
+    "v4_plan_order_ordered_hint": "Drag to reorder or tap a row to choose a position.",
     "v4_plan_position_named": "Position for {name}",
     "v4_plan_order_short_hint": "Add at least two rooms or areas to change the order.",
     "v4_plan_room_limit": "Can't add more rooms until you remove one; a plan holds up to {limit}.",

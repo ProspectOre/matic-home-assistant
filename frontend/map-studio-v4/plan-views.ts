@@ -936,7 +936,7 @@ export class MaticPlanViewsV4 extends LitElement {
           ${order("ordered", this.#t("plan_ordered", "Saved order"))}
         </div>
         <p class="ms-meta" id="order-hint">${ordered
-          ? last > 0 ? this.#t("v4_plan_order_ordered_hint", "Choose a number to change the order.")
+          ? last > 0 ? this.#t("v4_plan_order_ordered_hint", "Drag to reorder or tap a row to choose a position.")
             : this.#t("v4_plan_order_short_hint", "Add at least two rooms or areas to change the order.")
           : areas ? this.#t("v4_plan_areas_rotation_hint", "Each run starts with the rooms and areas that have waited longest.")
             : this.#t("v4_plan_order_intelligent_hint", "Each run starts with the rooms that have waited longest.")}</p>

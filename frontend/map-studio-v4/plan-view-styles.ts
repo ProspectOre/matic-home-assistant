@@ -50,8 +50,17 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 [data-plan-edit-group="cleaning-order"][open] > summary .ms-icon { grid-row: 1; }
 [data-plan-edit-group="cleaning-order"] > .edit-group__body { padding: 0 var(--ms-space-3) var(--ms-space-3); }
 .order-list { list-style: none; margin: 0; padding: 0; }
-.order-list label { display: flex; gap: var(--ms-space-3); align-items: center; padding-block: 3px; overflow-wrap: anywhere; font: var(--ms-t-body); }
-.order-list .ms-select { flex: none; inline-size: 4rem; min-block-size: 44px; }
+.order-step { display: flex; position: relative; align-items: center; background: var(--ms-surface-card); }
+.order-step + .order-step { border-block-start: 1px solid var(--ms-line); }
+.order-step label { display: flex; position: relative; flex: 1; align-items: center; min-block-size: 48px; gap: var(--ms-space-2); overflow-wrap: anywhere; font: var(--ms-t-body); }
+.order-step .ms-meta { flex: none; inline-size: 2rem; text-align: center; }
+.order-step select.ms-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.order-step:has(:focus-visible) { outline: 2px solid var(--ms-accent); outline-offset: -2px; border-radius: var(--ms-radius-sm); }
+.order-grip { display: grid; place-items: center; flex: none; width: 44px; min-height: 48px; touch-action: none; cursor: grab; user-select: none; }
+.order-grip .ms-icon { inline-size: 24px; block-size: 24px; }
+.order-step:has(:disabled) .order-grip { visibility: hidden; }
+.order-step[data-dragging] { z-index: 1; box-shadow: 0 3px 12px rgb(0 0 0 / 15%); border-radius: var(--ms-radius-sm); }
+.order-step[data-dragging] .order-grip { cursor: grabbing; }
 .edit-group__body > .order { display: grid; gap: var(--ms-space-2); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
 .edit-group__body > .ms-group-title { margin-block: 0; }
 .edit-group__body > .edit-group__nested { padding-block-start: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); }

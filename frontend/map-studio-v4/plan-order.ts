@@ -1,3 +1,6 @@
+import { icon } from "./icons";
+import { iconReorder } from "./workflow-icons";
+import { dragListRow } from "./list-drag";
 import { html } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { Translate } from "./plan-copy";
@@ -15,19 +18,24 @@ export function orderPicker(
   return html`<ol class="order-list">
     ${repeat(rows, row => row.key, ({ key, name, area }, index) => {
       const id = `${key}:position`;
-      return html`<li><label>
+      const commit = (delta: number) => move(index, delta, moveAnnouncement(t, name, area), id);
+      return html`<li class="order-step"><label>
+        <span class="ms-meta ms-num" aria-hidden="true">${numbers[index]}</span>
+        <bdi>${name}</bdi>
         <select class="ms-select ms-num" data-move=${id} ?disabled=${held}
           aria-label=${t("v4_plan_position_named", "Position for {name}", { name })}
           @change=${(event: Event) => {
             const select = event.currentTarget as HTMLSelectElement;
             const delta = select.selectedIndex - index;
             select.selectedIndex = index;
-            if (delta) move(index, delta, moveAnnouncement(t, name, area), id);
+            if (delta) commit(delta);
           }}>
           ${numbers.map((number, i) => html`<option value=${i + 1} .selected=${i === index}>${number}</option>`)}
         </select>
-        <bdi>${name}</bdi>
-      </label></li>`;
+      </label>
+      <span class="order-grip" aria-hidden="true" @pointerdown=${(event: PointerEvent) => {
+        if (!held) dragListRow(event, ".order-step", commit);
+      }}>${icon(iconReorder)}</span></li>`;
     })}
   </ol>`;
 }
