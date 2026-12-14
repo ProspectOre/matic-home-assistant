@@ -1,3 +1,4 @@
+import { canManageSharedRules, sharedRulePlans } from "./shared-room-rules";
 import { smartStopEnding } from "./stop-phase";
 import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
@@ -712,8 +713,7 @@ const reduceIntent = (
       };
     case "request-schedule-delete": {
       const catalog = state.resources.plans.value;
-      const consumers = catalog?.plans.filter((plan) =>
-        plan.rooms.some((room) => room.roomId === intent.roomId && room.cadence?.scope === "shared")) ?? [];
+      const consumers = sharedRulePlans(catalog, intent.roomId);
       const request = {
         planId: intent.planId, roomId: intent.roomId, expectedToken: intent.expectedToken,
         roomName: catalog?.rooms.find((room) => room.roomId === intent.roomId)?.name ?? "",
@@ -863,17 +863,17 @@ export const sharedCadenceDeleteRequestIsCurrent = (
   request: NonNullable<WorkspaceState["scheduleDeleteRequest"]>,
 ): boolean => {
   const catalog = state.resources.plans.value;
-  const catalogRoom = catalog?.rooms.find((room) => room.roomId === request.roomId);
-  const savedRoom = catalog?.plans.find((plan) => plan.id === request.planId)?.rooms.some((room) => room.roomId === request.roomId);
+  const matches = (room: { roomId: string }) => room.roomId === request.roomId;
+  const catalogRoom = catalog?.rooms.find(matches);
+  const savedRoom = catalog?.plans.find((plan) => plan.id === request.planId)?.rooms.find(matches);
   return Boolean(
     state.workflow === "plan" && state.planView === "edit"
     && state.selection.planId === request.planId && state.planDraft.id === request.planId
-    && !state.planDraft.dirty && state.dataMode === "live" && state.command === "idle"
-    && !state.managedLock && (state.activity === "idle" || state.activity === "docked")
+    && !state.planDraft.dirty && canStartMotion(state)
     && catalogRoom?.sharedDeleteToken === request.expectedToken && /^[0-9a-f]{64}$/u.test(request.expectedToken)
-    && savedRoom && state.planDraft.rooms.some((room) => room.roomId === request.roomId)
+    && canManageSharedRules(savedRoom, request.planNames.length) && state.planDraft.rooms.some(matches)
     && request.roomName === catalogRoom.name
-    && request.roomName.trim().length
+    && request.roomName.trim()
   );
 };
 
@@ -1046,7 +1046,7 @@ const canShowPoseFrame = (state: WorkspaceState): boolean =>
   // session, and exact pose. Keep that marker only on a verified live scene;
   // a read-only snapshot must wait for its replacement even if pose arrives
   // first. Coordinate editing and motion require fully current coherence.
-  && (state.coherence === "current" || state.coherence === "degraded")
+  && state.coherence !== "verifying"
   && state.map.floorCoherent
   && state.map.sessionVerified
   && state.host.connected
@@ -1074,8 +1074,7 @@ const followWaitsForPose = (before: WorkspaceState, state: WorkspaceState): bool
 
 /** Robot-wide settings do not depend on the selected map or floor. */
 export const canChangeRobotSetting = (state: WorkspaceState): boolean =>
-  state.pageActive && state.host.administrator && state.host.connected
-  && state.host.robotConnected && state.command === "idle"
+  hostCanMove(state) && state.command === "idle"
   && state.deepMop != null && state.deepMop.enabled !== null
   && !state.managedLock && !hasStoppableWork(state);
 
@@ -1123,13 +1122,7 @@ export const hasCoordinateEditAdmission = (
  * motion, which continue to require canEditCoordinates/canStartMotion.
  */
 export const canReadFloorResources = (state: WorkspaceState): boolean =>
-  state.pageActive && canShowLiveMap(state)
-  && state.coherence === "current"
-  && state.map.floorCoherent
-  && state.map.sessionVerified
-  && state.host.connected
-  && state.host.robotConnected
-  && !state.floor.readOnly;
+  state.pageActive && state.coherence === "current" && canShowPoseFrame(state);
 
 export const canStartMotion = (state: WorkspaceState): boolean =>
   canEditCoordinates(state)

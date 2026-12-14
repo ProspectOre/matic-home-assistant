@@ -11,5 +11,5 @@ export const catalogActionNotices = {
   resetScheduleFailed: notice("error", "v4_notice_reset_schedule_failed", "Couldn’t reset schedule progress. Try again."),
   deepMopFailed: notice("error", "v4_deep_mop_failed", "Couldn't confirm double-pass mopping. Try again."),
   dailyLimitFailed: notice("error", "v4_daily_limit_save_failed", "The daily limit wasn't confirmed. Reload the rooms and try again."),
-  sharedScheduleDeleteFailed: notice("error", "v4_notice_shared_schedule_delete_failed", "The shared schedule wasn't deleted; reload plans, then try again."),
+  sharedScheduleDeleteFailed: notice("error", "v4_notice_shared_schedule_delete_failed", "Couldn’t delete the shared rules. Reload plans and try again."),
 } as const;

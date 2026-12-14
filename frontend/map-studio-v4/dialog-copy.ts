@@ -82,15 +82,15 @@ export const dialogCopy = (
       if (!request) return undefined;
       const plans = formatList(state.locale, request.planNames.map((name) => `"${name}"`));
       return {
-        title: t("v4_delete_shared_schedule_title", "Delete shared schedule?"),
+        title: t("v4_delete_shared_schedule_title", "Delete shared rules?"),
         detail: request.planNames.length
-          ? t("v4_delete_shared_schedule_detail", "{plans} will use their usual settings for {room}. The shared rules, counts and next-clean requests will be deleted. Private rules and cleaning history stay intact.", {
+          ? t("v4_delete_shared_schedule_detail", "{plans} will use their usual settings for {room}. This clears shared counts and any requests for the next clean. Private rules and cleaning history stay intact.", {
             room: request.roomName,
             plans,
           })
-          : t("v4_delete_shared_schedule_orphan_detail", "No plans use the shared rules for {room}. Deleting them clears their counts and next-clean requests. Cleaning history stays intact.", { room: request.roomName }),
+          : t("v4_delete_shared_schedule_orphan_detail", "No saved plans use these rules for {room}. One-time cleans will stop using them. Shared counts and pending requests will be cleared. Cleaning history stays intact.", { room: request.roomName }),
         cancelLabel: t("v4_cancel", "Cancel"),
-        confirmLabel: t("v4_delete_shared_schedule", "Delete shared schedule"),
+        confirmLabel: t("v4_delete_shared_schedule", "Delete shared rules"),
         action: "delete-schedule",
       };
     }

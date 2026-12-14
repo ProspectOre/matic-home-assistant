@@ -1,3 +1,4 @@
+import { sharedRulePlans } from "./shared-room-rules";
 // Plan, area, robot-setting and queue writes. effects.ts loads this module
 // only when one of those controls is used, keeping it out of startup.
 import type { DeleteSharedCadenceAction, HassProjection, PlanDraft, PlanOrigin, ResetCadenceAction, WorkspaceNotice, WorkspaceState } from "./contracts";
@@ -364,11 +365,11 @@ const sharedDeleteFailure = (helpers: CatalogWriteHelpers, error: unknown): Work
   if (domain !== "matic_robot" || typeof key !== "string") return null;
   switch (key) {
     case "cadence_delete_stale":
-      return helpers.notice("warning", "v4_notice_shared_schedule_stale", "The shared schedule changed. Reload plans before deleting it.");
+      return helpers.notice("warning", "v4_notice_shared_schedule_stale", "The shared rules changed. Reload plans before deleting them.");
     case "cadence_delete_map_changed":
-      return helpers.notice("warning", "v4_notice_shared_schedule_map_changed", "This schedule belongs to another map. Reload the current map and plans.");
+      return helpers.notice("warning", "v4_notice_shared_schedule_map_changed", "These rules belong to another map. Reload the current map and plans.");
     case "cadence_delete_blocked":
-      return helpers.notice("warning", "v4_notice_shared_schedule_blocked", "The robot is using this schedule. Wait until cleaning ends, then try again.");
+      return helpers.notice("warning", "v4_notice_shared_schedule_blocked", "Matic is using these rules. Try again after cleaning.");
     default:
       return null;
   }
@@ -379,8 +380,7 @@ export const deleteSharedCadence = async (context: CatalogWriteContext, action: 
   const live = store.value;
   const catalog = live.resources.plans.value;
   const room = catalog?.rooms.find((candidate) => candidate.roomId === action.roomId);
-  const consumers = catalog?.plans.filter((plan) =>
-    plan.rooms.some((savedRoom) => savedRoom.roomId === action.roomId && savedRoom.cadence?.scope === "shared")) ?? [];
+  const consumers = sharedRulePlans(catalog, action.roomId);
   const request = room && {
     planId: action.planId,
     roomId: action.roomId,
@@ -389,12 +389,11 @@ export const deleteSharedCadence = async (context: CatalogWriteContext, action: 
     planNames: consumers.map((plan) => plan.name),
   };
   if (!request || state.selection.entryId !== live.selection.entryId
-    || !context.helpers.sharedDeleteCurrent(live, request)
-    || !context.helpers.canEditCoordinates(live)) {
-    store.dispatch({ type: "result", notice: context.helpers.notice("warning", "v4_notice_shared_schedule_changed", "The shared schedule changed. Review plans before trying again.") });
+    || !context.helpers.sharedDeleteCurrent(live, request)) {
+    store.dispatch({ type: "result", notice: context.helpers.notice("warning", "v4_notice_shared_schedule_changed", "The shared rules changed. Review plans before trying again.") });
     return;
   }
-  const failure = context.helpers.notice("error", "v4_notice_shared_schedule_delete_failed", "The shared schedule wasn't deleted; reload plans, then try again.");
+  const failure = context.helpers.notice("error", "v4_notice_shared_schedule_delete_failed", "Couldn’t delete the shared rules. Reload plans and try again.");
   let response: unknown;
   let acknowledged = false;
   let uncertain: { completion?: Promise<unknown> } | null = null;
@@ -403,7 +402,7 @@ export const deleteSharedCadence = async (context: CatalogWriteContext, action: 
     { ...context, failure },
     "delete_room_schedule",
     { room_id: action.roomId, expected_token: action.expectedToken },
-    context.helpers.notice("success", "v4_notice_shared_schedule_deleted", "Shared schedule deleted"),
+    context.helpers.notice("success", "v4_notice_shared_schedule_deleted", "Shared rules deleted"),
     (value) => { response = value; acknowledged = true; },
     (error) => {
       const rejected = sharedDeleteFailure(context.helpers, error);
@@ -437,11 +436,11 @@ export const deleteSharedCadence = async (context: CatalogWriteContext, action: 
       const currentRoom = fresh.rooms.find((candidate) => candidate.roomId === action.roomId);
       const latest = store.value;
       const deleted = Boolean(currentRoom && !currentRoom.sharedDeleteToken && !currentRoom.sharedCadence
-        && !fresh.plans.some((plan) => plan.rooms.some((savedRoom) => savedRoom.roomId === action.roomId && savedRoom.cadence?.scope === "shared"))
+        && !sharedRulePlans(fresh, action.roomId).length
         && latest.selection.floorId === state.selection.floorId
         && latest.draftFloorOrdinal === state.draftFloorOrdinal && latest.draftMapSessionKey === state.draftMapSessionKey);
       store.dispatch({ type: "result", notice: deleted
-        ? context.helpers.notice("success", "v4_notice_shared_schedule_deleted", "Shared schedule deleted")
+        ? context.helpers.notice("success", "v4_notice_shared_schedule_deleted", "Shared rules deleted")
         : context.helpers.notice("warning", "v4_notice_shared_schedule_delete_not_confirmed", "Deletion wasn't confirmed. Review the refreshed plans before trying again.") });
       context.settled(deleted);
     }

@@ -74,11 +74,11 @@ pass therefore stays due until a tracked run confirms it.
 
 ## Choose where progress is shared
 
-Each room on a floor has its own count. Joining room defaults picks up that
-room’s existing progress. Moving from shared to private starts the private
-count at zero and leaves other plans alone. Creating or joining defaults
-requires a live map. If the map changes, check that the plan still points to the right room
-before saving. Renaming a room alone preserves progress.
+Joining room defaults requires a live map and keeps the room’s progress.
+**Customize for this plan** starts a separate count at zero. Other plans keep their progress.
+**More > Delete shared rules** removes the room’s rules and counts for all listed plans
+and one-time cleans. Private rules and cleaning history stay intact.
+After a map change, check the room before saving. Renaming it keeps progress.
 
 ## One-time room cleans
 

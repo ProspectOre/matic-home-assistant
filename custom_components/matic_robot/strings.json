@@ -133,10 +133,10 @@
     "v4_delete_area_detail": "Automations that clean \"{name}\" will stop working, and the robot won't move.",
     "v4_delete_plan": "Delete plan?",
     "v4_delete_plan_detail": "Automations that run \"{name}\" will stop working, and the robot won't move.",
-    "v4_delete_shared_schedule": "Delete shared schedule",
-    "v4_delete_shared_schedule_title": "Delete shared schedule?",
-    "v4_delete_shared_schedule_detail": "{plans} will use their usual settings for {room}. The shared rules, counts and next-clean requests will be deleted. Private rules and cleaning history stay intact.",
-    "v4_delete_shared_schedule_orphan_detail": "No plans use the shared rules for {room}. Deleting them clears their counts and next-clean requests. Cleaning history stays intact.",
+    "v4_delete_shared_schedule": "Delete shared rules",
+    "v4_delete_shared_schedule_title": "Delete shared rules?",
+    "v4_delete_shared_schedule_detail": "{plans} will use their usual settings for {room}. This clears shared counts and any requests for the next clean. Private rules and cleaning history stay intact.",
+    "v4_delete_shared_schedule_orphan_detail": "No saved plans use these rules for {room}. One-time cleans will stop using them. Shared counts and pending requests will be cleared. Cleaning history stays intact.",
     "v4_discard": "Discard",
     "v4_discard_title": "Discard changes?",
     "v4_discard_area_detail": "Your changes to \"{name}\" haven't been saved, and discarding them can't be undone.",
@@ -576,15 +576,15 @@
     "v4_notice_reset_vacuum_failed": "Couldn’t reset vacuum rotation progress. Try again.",
     "v4_notice_reset_schedule": "Schedule progress reset",
     "v4_notice_reset_schedule_failed": "Couldn’t reset schedule progress. Try again.",
-    "v4_notice_shared_schedule_deleted": "Shared schedule deleted",
+    "v4_notice_shared_schedule_deleted": "Shared rules deleted",
     "v4_notice_shared_schedule_delete_unknown": "Home Assistant hasn't confirmed deletion. Reload plans after its reply to resume editing.",
     "v4_notice_shared_schedule_delete_not_confirmed": "Deletion wasn't confirmed. Review the refreshed plans before trying again.",
-    "v4_notice_shared_schedule_delete_failed": "The shared schedule wasn't deleted; reload plans, then try again.",
+    "v4_notice_shared_schedule_delete_failed": "Couldn’t delete the shared rules. Reload plans and try again.",
     "v4_notice_shared_schedule_delete_unverified": "Home Assistant accepted the change but couldn't confirm which plans were updated. Reload plans before saving.",
-    "v4_notice_shared_schedule_changed": "The shared schedule changed. Review plans before trying again.",
-    "v4_notice_shared_schedule_stale": "The shared schedule changed. Reload plans before deleting it.",
-    "v4_notice_shared_schedule_map_changed": "This schedule belongs to another map. Reload the current map and plans.",
-    "v4_notice_shared_schedule_blocked": "The robot is using this schedule. Wait until cleaning ends, then try again.",
+    "v4_notice_shared_schedule_changed": "The shared rules changed. Review plans before trying again.",
+    "v4_notice_shared_schedule_stale": "The shared rules changed. Reload plans before deleting them.",
+    "v4_notice_shared_schedule_map_changed": "These rules belong to another map. Reload the current map and plans.",
+    "v4_notice_shared_schedule_blocked": "Matic is using these rules. Try again after cleaning.",
     "v4_notice_saved_map": "Showing the saved map from {date} without the robot's position.",
     "v4_notice_coverage_task_unknown": "Home Assistant can't confirm the current clean, so check the robot first.",
     "v4_notice_coverage_activity_unknown": "Home Assistant can't confirm whether the robot is cleaning, so check it first.",
@@ -2430,13 +2430,13 @@
       "message": "A room's cleaning setting can't be used. Check each room's cleaning mode and vacuum coverage, then try again."
     },
     "cadence_delete_stale": {
-      "message": "The shared schedule changed. Reload plans before deleting it."
+      "message": "The shared rules changed. Reload plans before deleting them."
     },
     "cadence_delete_map_changed": {
-      "message": "This schedule belongs to another map. Reload the current map and plans."
+      "message": "These rules belong to another map. Reload the current map and plans."
     },
     "cadence_delete_blocked": {
-      "message": "The robot is using this schedule. Wait until cleaning ends, then try again."
+      "message": "Matic is using these rules. Try again after cleaning."
     },
     "smart_stop_not_pending": {
       "message": "Smart Stop is no longer finishing this room or area. Check the robot before trying again."

@@ -1,3 +1,4 @@
+import { canManageSharedRules, sharedRulePlans } from "./shared-room-rules";
 import { html, nothing } from "lit";
 import type {
   CadenceReason,
@@ -522,7 +523,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     ? input.catalogRoom?.sharedDeleteToken ?? null
     : null;
   const canDeleteShared = Boolean(sharedDeleteToken && draft.id
-    && draft.rooms.some((candidate) => candidate.roomId === room.roomId));
+    && canManageSharedRules(input.saved, sharedRulePlans(state.resources.plans.value, room.roomId).length));
   const patch = (cadence: RoomCadencePolicy | null): void => {
     if (!cadence || held) return;
     const rooms = draft.rooms.map((candidate, at) => at === index ? { ...candidate, cadence } : candidate);
@@ -594,7 +595,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
                 expectedToken: sharedDeleteToken,
               });
             }}
-          >${t("v4_delete_shared_schedule", "Delete shared schedule")}</button>
+          >${t("v4_delete_shared_schedule", "Delete shared rules")}</button>
         ` : nothing}
       </div>
       ${block ? html`<div class="room-more__reason">${reasonLine("reset-reason", block, "p")}</div>` : nothing}

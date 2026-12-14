@@ -330,8 +330,8 @@ const openSharedDeleteDialog = async (page, panel) => {
   const schedule = rooms.getByRole("group", { name: "Cleaning frequency for Kitchen" });
   const more = schedule.getByRole("button", { name: "More for Kitchen", exact: true });
   await more.click();
-  await panel.getByRole("menuitem", { name: "Delete shared schedule", exact: true }).click();
-  return { schedule, more, dialog: panel.getByRole("dialog", { name: "Delete shared schedule?" }) };
+  await panel.getByRole("menuitem", { name: "Delete shared rules", exact: true }).click();
+  return { schedule, more, dialog: panel.getByRole("dialog", { name: "Delete shared rules?" }) };
 };
 
 test("shared schedule deletion confirms one token-bound write and preserves private cadence @safety", async ({ page }) => {
@@ -348,9 +348,9 @@ test("shared schedule deletion confirms one token-bound write and preserves priv
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 
   await first.more.click();
-  await panel.getByRole("menuitem", { name: "Delete shared schedule", exact: true }).click();
-  const dialog = panel.getByRole("dialog", { name: "Delete shared schedule?" });
-  await dialog.getByRole("button", { name: "Delete shared schedule", exact: true }).click();
+  await panel.getByRole("menuitem", { name: "Delete shared rules", exact: true }).click();
+  const dialog = panel.getByRole("dialog", { name: "Delete shared rules?" });
+  await dialog.getByRole("button", { name: "Delete shared rules", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
   await expect.poll(() => page.evaluate(() => {
     const panel = document.querySelector(window.__panelFixture.panelTag);
@@ -394,8 +394,8 @@ test("a shared deletion whose write module fails to load keeps the schedule and 
       }
     }).observe(shell.shadowRoot, { subtree: true, childList: true, characterData: true });
   });
-  await dialog.getByRole("button", { name: "Delete shared schedule", exact: true }).click();
-  const failed = "The shared schedule wasn't deleted; reload plans, then try again.";
+  await dialog.getByRole("button", { name: "Delete shared rules", exact: true }).click();
+  const failed = "Couldn’t delete the shared rules. Reload plans and try again.";
   await expect(panel.getByRole("region", { name: "Notifications" })).toContainText(failed);
   await expect.poll(() => page.evaluate(() => window.__spoken), "announced").toEqual([failed]);
   // Closing the dialog moves the region; it must not say the failure again.
@@ -418,7 +418,7 @@ test("server rejection of shared schedule deletion reports the stale reason @saf
   await page.evaluate(() => window.__panelFixture.failNextService("delete_room_schedule", Object.assign(
     new Error("stale token"), { translation_domain: "matic_robot", translation_key: "cadence_delete_stale" },
   )));
-  await dialog.getByRole("button", { name: "Delete shared schedule", exact: true }).click();
+  await dialog.getByRole("button", { name: "Delete shared rules", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
   await expect.poll(() => page.evaluate(() => document.querySelector(window.__panelFixture.panelTag).getWorkspaceSnapshot().notice?.key)).toBe("v4_notice_shared_schedule_stale");
   await expect.poll(() => page.evaluate(() => {
@@ -473,7 +473,7 @@ test("a private-only room has no shared schedule delete action @safety", async (
   await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
   const schedule = panel.getByRole("group", { name: "Cleaning frequency for Kitchen" });
   await schedule.getByRole("button", { name: "More for Kitchen", exact: true }).click();
-  await expect(panel.getByRole("menuitem", { name: "Delete shared schedule", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("menuitem", { name: "Delete shared rules", exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
@@ -488,7 +488,7 @@ test("shared schedule confirmation keeps its actions reachable with many plans a
   const panel = page.locator(fixture.panelTag);
   const { dialog } = await openSharedDeleteDialog(page, panel);
   await expect(dialog).toContainText("A long household cleaning plan 14");
-  const confirm = dialog.getByRole("button", { name: "Delete shared schedule", exact: true });
+  const confirm = dialog.getByRole("button", { name: "Delete shared rules", exact: true });
   await confirm.scrollIntoViewIfNeeded();
   const box = await confirm.boundingBox();
   expect(box).not.toBeNull();
@@ -527,7 +527,7 @@ for (const commitBeforeReply of [true, false]) {
       if (committed) window.__panelFixture.deferNextServiceResponse();
       else window.__panelFixture.deferNextService();
     }, commitBeforeReply);
-    await dialog.getByRole("button", { name: "Delete shared schedule", exact: true }).click();
+    await dialog.getByRole("button", { name: "Delete shared rules", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
     await page.clock.fastForward(20_000);
     const snapshot = () => page.evaluate(() => document.querySelector(window.__panelFixture.panelTag).getWorkspaceSnapshot());
@@ -567,7 +567,7 @@ test("unknown shared deletion stays fenced after a failed read until plans reloa
   const { dialog } = await openSharedDeleteDialog(page, panel);
   await page.clock.install();
   await page.evaluate(() => window.__panelFixture.deferNextServiceResponse());
-  await dialog.getByRole("button", { name: "Delete shared schedule", exact: true }).click();
+  await dialog.getByRole("button", { name: "Delete shared rules", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
   await page.clock.fastForward(20_000);
   await expect.poll(() => page.evaluate(() => document.querySelector(window.__panelFixture.panelTag).getWorkspaceSnapshot().planWriteBlock)).toBe("pending");
@@ -593,7 +593,7 @@ for (const afterTimeout of [false, true]) {
     const { dialog } = await openSharedDeleteDialog(page, panel);
     await page.clock.install();
     await page.evaluate(() => window.__panelFixture.deferNextServiceResponse());
-    await dialog.getByRole("button", { name: "Delete shared schedule", exact: true }).click();
+    await dialog.getByRole("button", { name: "Delete shared rules", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
     if (afterTimeout) await page.clock.fastForward(20_000);
     await page.evaluate(() => {
@@ -629,7 +629,7 @@ for (const remaining of ["policy", "reference", "missing-room"]) {
     const panel = page.locator(fixture.panelTag);
     const { dialog } = await openSharedDeleteDialog(page, panel);
     await page.evaluate(() => window.__panelFixture.deferNextServiceResponse());
-    await dialog.getByRole("button", { name: "Delete shared schedule", exact: true }).click();
+    await dialog.getByRole("button", { name: "Delete shared rules", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
     const uncertain = sharedScheduleCatalog();
     delete uncertain.rooms[0].shared_cadence_delete_token;
@@ -677,5 +677,42 @@ for (const [scope, selected] of [["shared", "vacuum_and_mop"], ["plan", "mop"]])
     expect(written).toMatchObject({ cleaning_mode: selected, cadence: selected === "mop"
       ? cadence("plan", null, null, null) : cadence("plan", null, 2, "heavy_duty", false, true) });
     await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.plans.value.plans[0].rooms[0].cleaningMode)).toBe(selected);
+  });
+}
+
+for (const scope of ["shared", "private", "private with progress", "unassigned"]) {
+  test(`shared rules management — ${scope} @mobile`, async ({ page }, info) => {
+    const catalog = sharedScheduleCatalog();
+    if (scope !== "shared") catalog.plans[0].rooms = structuredClone(catalog.plans[2].rooms);
+    if (scope === "private with progress") catalog.plans[0].rooms[0].cadence.do_mop_next = true;
+    if (scope === "unassigned") catalog.plans.splice(1, 1);
+    const fixture = await installPanelFixture(page, { initialPlanCatalog: catalog, moduleSource: "packaged" });
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    const panel = page.locator(fixture.panelTag);
+    await openPlanPicker(panel);
+    await panel.getByRole("button", { name: /^Daily clean/ }).click();
+    await openPlanRooms(panel);
+    await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    const more = panel.getByRole("button", { name: "More for Kitchen", exact: true });
+    if (scope === "private") await expect(more).toHaveCount(0);
+    else await more.click();
+    const action = panel.getByRole("menuitem", { name: "Delete shared rules" });
+    if (scope.startsWith("private")) {
+      if (scope === "private with progress") await expect(panel.getByRole("menuitem", { name: /Reset mopping/ })).toBeVisible();
+      await expect(action).toHaveCount(0);
+      await panel.evaluate(el => el.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(
+        new CustomEvent("matic-workspace-intent", { bubbles: true, composed: true, detail: {
+          type: "request-schedule-delete", planId: "daily", roomId: "room-a", expectedToken: "a".repeat(64),
+        } })));
+      expect(await panel.evaluate(el => el.getWorkspaceSnapshot().scheduleDeleteRequest)).toBeNull();
+    } else {
+      await action.click();
+      const dialog = panel.getByRole("dialog", { name: "Delete shared rules?" });
+      await expect(dialog).toContainText(scope === "shared" ? '"Daily clean" and "Weekend clean"' : "No saved plans use these rules for Kitchen");
+      await expect(dialog).not.toContainText("Private clean");
+      if (scope === "shared") await dialog.screenshot({ path: info.outputPath("shared-rules.png"), scale: "css", animations: "disabled" });
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+    }
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   });
 }
