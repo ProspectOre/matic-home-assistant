@@ -120,3 +120,54 @@ test("daily limit with unconfirmed app history skips only the affected room @mob
   await expect(gallery.getByRole("button", { name: /^Run plan/ })).toBeEnabled();
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("app-clean.png"), scale: "css", animations: "disabled" });
 });
+
+for (const width of [320, 390]) {
+  test(`daily limit history expands in place on a 20-room floor at ${width}px @mobile`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 844 });
+    const gallery = await loadGallery(page, "home-shortcuts");
+    await gallery.evaluate(el => {
+      el.narrow = true;
+      el.shadowRoot.querySelector(".stage").style.blockSize = "100dvh";
+      const state = el.getWorkspaceSnapshot();
+      const resource = state.resources.plans;
+      const cleans = ["app", "home_assistant", "button", "schedule", "unknown"].map((source, i) =>
+        ({ source, minute: 975 - i * 135 }));
+      const rooms = Array.from({ length: 20 }, (_, i) => i === 0
+        ? { ...resource.value.rooms[0], dailyLimit: { limit: 6, completedToday: cleans.length, reached: false, cleans } }
+        : resource.value.rooms[i] ?? { roomId: `extra-${i}`, name: `Room ${i + 1}` });
+      el.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: {
+        ...resource, value: { ...resource.value, rooms },
+      } } });
+    });
+    await gallery.getByRole("navigation", { name: "Spaces" }).getByRole("button", { name: "Plans", exact: true }).click();
+    await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+    await gallery.locator(".mobile-sheet").evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
+    await gallery.getByText("Daily clean limits", { exact: true }).click();
+    const rooms = gallery.locator("[data-limit-room]");
+    await expect(rooms).toHaveCount(20);
+    await expect.poll(() => gallery.locator(".sheet-body").evaluate(el => el.scrollTop)).toBeGreaterThan(100);
+    const room = rooms.first();
+    await room.locator("summary").first().click();
+    const earlier = room.locator(".limit-earlier summary");
+    await expect(earlier).toHaveText("Earlier cleans (3)");
+    await expect(room.getByRole("listitem")).toHaveCount(2);
+    await expect(room.getByText("Completed clean")).toBeHidden();
+    await gallery.locator(".mobile-sheet").evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
+    await expect(gallery.locator(".ms-tabbar")).toBeInViewport({ ratio: 0.99 });
+    const top = gallery.locator(".panel-top");
+    expect(await top.evaluate(el => el.clientHeight >= el.scrollHeight)).toBe(true);
+    if (width === 390) await gallery.locator(".mobile-sheet").screenshot({
+      path: info.outputPath("earlier-cleans.png"), scale: "css", animations: "disabled",
+    });
+    await earlier.press("Enter");
+    await expect(room.getByRole("listitem")).toHaveCount(5);
+    await expect(room.getByText("Completed clean")).toBeVisible();
+    expect(await room.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await earlier.press("Space");
+    await expect(earlier).toBeFocused();
+    await expect(room.getByRole("listitem")).toHaveCount(2);
+    await rooms.last().locator("summary").click();
+    await expect(rooms.last().locator(".limit-options")).toBeVisible();
+    await expect(rooms.last().locator(".limit-history")).toHaveCount(0);
+  });
+}

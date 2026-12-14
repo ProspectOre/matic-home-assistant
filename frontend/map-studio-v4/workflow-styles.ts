@@ -9,7 +9,8 @@ export const shellWorkflowStyles = css`
 
     /* Keep room and plan headings intact. Only routine battery status yields space. */
     .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]):not([data-detent="peek"]) .now-bar:has(.battery-ring):not(:has(button)) { display:none; }
-    .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]) .panel-top { flex-shrink: 0; }
+    .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"], [data-workflow="plans"]) .panel-top,
+    .mobile-sheet[data-workflow="plans"] .sheet-grip { flex-shrink: 0; }
     .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
 
     /* Back and the title already identify an open picker. Restore Done when collapsed. */

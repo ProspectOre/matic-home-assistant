@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import { icon, iconChevronDown } from "./icons";
 import type { DailyRoomLimit } from "./backend-contracts";
 import { formatNumber, type Translate } from "./plan-copy";
 
@@ -12,11 +13,20 @@ const cleanHistory = (t: Translate, locale: string, cleans: DailyRoomLimit["clea
     button: t("v4_daily_button", "Robot button"),
     unknown: t("v4_daily_completed", "Completed clean"),
   };
-  return html`<ul class="limit-history" aria-label=${t("v4_daily_history", "Cleans counted today")}
-    tabindex=${cleans.length > 4 ? 0 : nothing}>
-    ${cleans.map(clean => html`<li><span>${labels[clean.source]}</span>
+  const list = (items: typeof cleans, label: string) => html`<ul class="limit-history" aria-label=${label}>
+    ${items.map(clean => html`<li><span>${labels[clean.source]}</span>
       <time>${time.format(clean.minute * 60_000)}</time></li>`)}
   </ul>`;
+  const today = t("v4_daily_history", "Cleans counted today");
+  if (cleans.length <= 3) return list(cleans, today);
+  const earlier = t("v4_daily_earlier", "Earlier cleans ({count})", { count: formatNumber(locale, cleans.length - 2) });
+  return html`<div>
+    ${list(cleans.slice(0, 2), today)}
+    <details class="limit-earlier">
+      <summary>${earlier}${icon(iconChevronDown)}</summary>
+      ${list(cleans.slice(2), earlier)}
+    </details>
+  </div>`;
 };
 
 /** Only the confirmed limit is selected. Typing a custom value never writes it. */
@@ -74,7 +84,11 @@ export const dailyLimitControl = (
 };
 
 export const dailyLimitStyles = css`
-.limit-history { margin: 0; padding: 0; list-style: none; max-block-size: 9rem; overflow-y: auto; font: var(--ms-t-meta); }
+.limit-history { margin: 0; padding: 0; list-style: none; font: var(--ms-t-meta); }
+.limit-earlier summary { display: flex; justify-content: space-between; align-items: center; min-block-size: var(--ms-control); cursor: pointer; list-style: none; font: var(--ms-t-meta); }
+.limit-earlier summary::-webkit-details-marker { display: none; }
+.limit-earlier summary .ms-icon { inline-size: 1rem; block-size: 1rem; }
+.limit-earlier[open] > summary .ms-icon { rotate: 180deg; }
 .limit-history li { display: flex; justify-content: space-between; gap: var(--ms-space-2); padding-block: var(--ms-space-2); align-items: center; }
 .limit-history time { color: var(--ms-text-quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .room-limit { display: grid; min-inline-size: 0; gap: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }

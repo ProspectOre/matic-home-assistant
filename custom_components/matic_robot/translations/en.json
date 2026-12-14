@@ -1209,6 +1209,7 @@
     "v4_robot_trail": "Robot trail",
     "v4_notice_trail_unavailable": "That trail isn't available on this map.",
     "v4_daily_limit_plan_scope": "Saves immediately for all plans and one-time cleans.",
+    "v4_daily_earlier": "Earlier cleans ({count})",
     "v4_daily_history": "Cleans counted today",
     "v4_daily_schedule": "Robot schedule",
     "v4_daily_button": "Robot button",
