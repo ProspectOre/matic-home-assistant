@@ -129,9 +129,8 @@ one-line summary:
    first. New rooms use robot defaults for mode and vacuum coverage. Room daily
    clean limits apply across plans and one-time cleans. A row shows differences.
 2. **Cleaning order**: Smart Order or Saved order.
-3. **Rules** shows **Return to dock** and, for plans with rooms, **Skip occupied rooms**.
-   Turn on the latter to see each room’s sensors or choose an override.
-4. **On Home**: show this plan as a Home shortcut.
+3. **Skip occupied rooms** appears for plans with rooms. Turn it on to see each room’s sensors.
+4. **Show on Home** changes your personal shortcut immediately for a saved plan.
 
 **Cleaning routine** offers **Shared across plans** and **This plan only**.
 Turn both intervals off for the same clean every time. [Which cleans count?](../room-schedules.md#which-cleans-count)

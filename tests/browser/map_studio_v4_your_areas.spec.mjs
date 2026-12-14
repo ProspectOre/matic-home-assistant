@@ -52,10 +52,6 @@ const openPlan = async (root, name) => {
   await spaceTab(root, "Plans").click();
   await root.getByRole("button", { name: new RegExp(`^${name}`) }).click();
 };
-const openPlanPinSettings = async (root, name) => {
-  await openPlan(root, name);
-  await root.locator('[data-plan-edit-group="on-home"] > summary').click();
-};
 const heading = (gallery, name) => gallery.getByRole("heading", { level: 2, name, exact: true });
 const areaRows = (gallery) => gallery.locator("[data-area-row]");
 
@@ -267,13 +263,12 @@ test.describe("home shortcuts", () => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await openPlan(gallery, "Daily clean");
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "plans" });
-    await gallery.locator('[data-plan-edit-group="on-home"] > summary').click();
-    await expect(gallery.getByRole("switch", { name: "Show on home" })).toHaveAttribute("aria-checked", "true");
+    await expect(gallery.getByRole("switch", { name: "Show on Home" })).toHaveAttribute("aria-checked", "true");
     await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
     await openCustomAreas(gallery);
     await gallery.getByRole("button", { name: /^Entryway/ }).click();
     await expect(heading(gallery, "Entryway")).toBeVisible();
-    await expect(gallery.getByRole("switch", { name: "Show on home" })).toHaveAttribute("aria-checked", "true");
+    await expect(gallery.getByRole("switch", { name: "Show on Home" })).toHaveAttribute("aria-checked", "true");
   });
 
   test("a failed read shows nothing pinned and one quiet line with Try again; home still works", async ({ page }) => {
@@ -286,13 +281,12 @@ test.describe("home shortcuts", () => {
     await expect(heading(gallery, "Choose rooms")).toBeVisible();
   });
 
-  test("Show on home in Edit pins and unpins a plan in the order pinned", async ({ page }) => {
+  test("Show on Home in Edit pins and unpins a plan in the order pinned", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await openPlan(gallery, "Daily clean");
-    await gallery.locator('[data-plan-edit-group="on-home"] > summary').click();
-    const pin = gallery.getByRole("switch", { name: "Show on home" });
+    const pin = gallery.getByRole("switch", { name: "Show on Home" });
     await expect(pin).toHaveAttribute("aria-checked", "true");
-    await expect(pin).toHaveAccessibleDescription("Adds a one-tap button for this plan to the Matic Map home screen.");
+    await expect(pin).toHaveAccessibleDescription("Adds a shortcut just for you.");
     await pin.click();
     await expect(pin).toHaveAttribute("aria-checked", "false");
     expect((await snapshot(page)).homePins.pins).toEqual([{ kind: "area", id: "entryway" }, { kind: "plan", id: "weekend" }]);
@@ -300,9 +294,9 @@ test.describe("home shortcuts", () => {
     expect((await snapshot(page)).homePins.pins).toEqual([{ kind: "area", id: "entryway" }, { kind: "plan", id: "weekend" }, { kind: "plan", id: "daily" }]);
   });
 
-  test("Show on home on an area's screen pins it to home", async ({ page }) => {
+  test("Show on Home on an area's screen pins it to home", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-saved" });
-    const pin = gallery.getByRole("switch", { name: "Show on home" });
+    const pin = gallery.getByRole("switch", { name: "Show on Home" });
     await expect(pin).toHaveAttribute("aria-checked", "false");
     await expect(pin).toHaveAccessibleDescription("Adds a one-tap button for this area to the Matic Map home screen.");
     await pin.click();
@@ -311,10 +305,10 @@ test.describe("home shortcuts", () => {
     await expect(shortcutTile(gallery, "Entryway").locator(".shortcut-open")).toHaveAccessibleName("Entryway");
   });
 
-  test("Show on home switches move their thumb toward the inline end in either direction", async ({ page }) => {
+  test("Show on Home switches move their thumb toward the inline end in either direction", async ({ page }) => {
     for (const dir of ["ltr", "rtl"]) {
       const gallery = await loadGallery(page, { scenario: "area-review-saved", dir });
-      const pin = gallery.getByRole("switch", { name: "Show on home" });
+      const pin = gallery.getByRole("switch", { name: "Show on Home" });
       await expect(pin).toHaveAttribute("aria-checked", "false");
       const inlineStart = () => pin.evaluate((element) => Number.parseFloat(getComputedStyle(element, "::after").insetInlineStart));
       const uncheckedStart = await inlineStart();
@@ -327,15 +321,14 @@ test.describe("home shortcuts", () => {
   test("the switch waits while shortcuts load, says why after a failed read, and is absent without user data", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-intelligent" });
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
-    await gallery.locator('[data-plan-edit-group="on-home"] > summary').click();
-    const pin = gallery.getByRole("switch", { name: "Show on home" });
+    const pin = gallery.getByRole("switch", { name: "Show on Home" });
     for (const [status, reason] of [
       ["loading", "Loading shortcuts…"],
       ["error", "Couldn’t load shortcuts."],
     ]) {
       await patchState(gallery, { homePins: { status, pins: [] } });
       await expect(pin).toHaveAttribute("aria-disabled", "true");
-      await expect(gallery.locator('[data-plan-edit-group="on-home"]').getByRole("button", { name: "Try again" })).toHaveCount(status === "error" ? 1 : 0);
+      await expect(gallery.locator('.plan-home').getByRole("button", { name: "Try again" })).toHaveCount(status === "error" ? 1 : 0);
       await expect(pin).toHaveAccessibleDescription(new RegExp(`${reason.replace(/\./g, "\\.")}$`));
       await pin.click({ force: true });
       expect((await snapshot(page)).homePins).toEqual({ status, pins: [] });
@@ -442,15 +435,14 @@ test.describe("home shortcuts: review fixes", () => {
     await expect(gallery.getByRole("button", { name: "Back to Your areas" }).first()).toBeAttached();
   });
 
-  test("Show on home is grouped under On Home in Edit", async ({ page }) => {
+  test("Show on Home is directly accessible in Edit", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-intelligent" });
-    await expect(gallery.getByRole("switch", { name: "Show on home" })).toHaveCount(0);
+    await expect(gallery.getByRole("switch", { name: "Show on Home" })).toHaveCount(0);
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
-    const group = gallery.locator('[data-plan-edit-group="on-home"]');
+    const group = gallery.locator('.plan-home');
     await expect(group).toHaveCount(1);
-    await expect(group).toContainText("On Home");
-    await group.locator(":scope > summary").click();
-    await expect(group.getByRole("switch", { name: "Show on home" })).toBeVisible();
+    await expect(group.locator("summary")).toHaveCount(0);
+    await expect(group.getByRole("switch", { name: "Show on Home" })).toBeVisible();
   });
 });
 
@@ -772,8 +764,8 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
   test("pin and unpin are written for this robot only, keeping other robots' lists", async ({ page }) => {
     const panel = await mountPanel(page, { userData: { [KEY]: { version: 2, pins: [], excluded: [{ kind: "plan", id: "daily" }, { kind: "area", id: "entryway" }] }, [OTHER]: { version: 2, pins: [{ kind: "plan", id: "x" }], excluded: [] } } });
     await expect.poll(() => pins(page)).toMatchObject({ status: "ready" });
-    await openPlanPinSettings(panel, "Daily clean");
-    const pin = panel.getByRole("switch", { name: "Show on home" });
+    await openPlan(panel, "Daily clean");
+    const pin = panel.getByRole("switch", { name: "Show on Home" });
     await pin.click();
     await expect.poll(() => stored(page)).toEqual({ [KEY]: { version: 2, pins: [{ kind: "plan", id: "daily" }], excluded: [{ kind: "area", id: "entryway" }] }, [OTHER]: { version: 2, pins: [{ kind: "plan", id: "x" }], excluded: [] } });
     await pin.click();
@@ -800,8 +792,8 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     const panel = await mountPanel(page, { userData: { [KEY]: { version: 2, pins: [], excluded: [{ kind: "plan", id: "daily" }, { kind: "area", id: "entryway" }] } } });
     await expect.poll(() => pins(page)).toMatchObject({ status: "ready" });
     await page.evaluate(() => window.__panelFixture.failNextUserData("frontend/set_user_data"));
-    await openPlanPinSettings(panel, "Daily clean");
-    const pin = panel.getByRole("switch", { name: "Show on home" });
+    await openPlan(panel, "Daily clean");
+    const pin = panel.getByRole("switch", { name: "Show on Home" });
     await pin.click();
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [] });
     await expect(pin).toHaveAttribute("aria-checked", "false");
@@ -832,8 +824,8 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     const panel = await mountPanel(page, { initialPlanCatalog, userData: { [KEY]: { version: 2, pins, excluded: [{ kind: "area", id: "entryway" }] } } });
     await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().homePins.status)).toBe("ready");
     await page.evaluate(() => window.__panelFixture.failNextUserData("frontend/set_user_data"));
-    await openPlanPinSettings(panel, "Daily clean");
-    await panel.getByRole("switch", { name: "Show on home" }).click();
+    await openPlan(panel, "Daily clean");
+    await panel.getByRole("switch", { name: "Show on Home" }).click();
     await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().notice?.key)).toBe("v4_notice_shortcuts_save_failed");
     expect(await page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().homePins.pins)).toEqual(pins);
   });
@@ -858,7 +850,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     await spaceTab(panel, "Plans").click();
     await panel.getByRole("button", { name: /^Daily clean/ }).click();
     await expect(panel.getByRole("switch", { name: "Plan enabled" })).toBeVisible();
-    await expect(panel.getByRole("switch", { name: "Show on home" })).toHaveCount(0);
+    await expect(panel.getByRole("switch", { name: "Show on Home" })).toHaveCount(0);
   });
 });
 
@@ -892,4 +884,18 @@ test.describe("home-pins loading", () => {
     expect(result.pins).toEqual({ pins: [], excluded: [], mode: "new" });
     expect(result.writes).toEqual([]);
   });
+});
+
+test("personal shortcut in a saved plan @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "home-shortcuts", viewport: { width: 390, height: 844 } });
+  await openPlan(gallery, "Daily clean");
+  const pin = gallery.getByRole("switch", { name: "Show on Home" });
+  await expect(pin).toBeChecked();
+  await pin.scrollIntoViewIfNeeded();
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("plan-home.png"), scale: "css", animations: "disabled" });
+  await pin.click();
+  await expect(pin).not.toBeChecked();
+  expect((await snapshot(page)).planDraft.dirty).toBe(false);
+  await pin.click();
+  await expect(pin).toBeChecked();
 });

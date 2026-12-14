@@ -79,14 +79,13 @@ const focusedName = (page) => page.evaluate(() => {
 const axeFindings = (results) => results.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.flat().join(" >> ")).join(" | ")}`);
 
 test.describe("plan Edit with custom areas", () => {
-  test("Edit keeps its four settings groups closed and summarizes the saved values", async ({ page }) => {
+  test("Edit keeps its two settings groups closed and summarizes the saved values", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", groupsClosed: true });
     const groups = gallery.locator(".edit > details.edit-group");
-    await expect(groups).toHaveCount(4);
+    await expect(groups).toHaveCount(2);
     await expect(gallery.locator("details[data-plan-edit-group][open]")).toHaveCount(0);
     await expect(gallery.locator('[data-plan-edit-group="rooms"] > summary')).toContainText("Rooms");
     await expect(gallery.locator('[data-plan-edit-group="cleaning-order"] > summary')).toContainText("Saved order");
-    await expect(gallery.locator('[data-plan-edit-group="rules"] > summary')).not.toContainText("Smart Stop");
     await expect(gallery.locator('[data-plan-edit-group="rooms"] > summary')).toContainText("Smart Stop");
     await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     await expect(gallery.locator('[data-plan-edit-group="rooms"]')).toHaveAttribute("open", "");
@@ -732,7 +731,7 @@ test.describe("custom area plan saves", () => {
 
 test("Smart Stop percentages stay independent for each room @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
-  const rules = gallery.locator('[data-plan-edit-group="rules"]');
+  const rules = gallery.locator('.plan-occupancy');
   await expect(rules.getByRole("slider")).toHaveCount(0);
   await expect(rules.getByRole("switch", { name: /Smart Stop/ })).toHaveCount(0);
   await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();

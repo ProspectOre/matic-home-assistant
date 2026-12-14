@@ -729,6 +729,7 @@ test("occupancy sensor override saves, reopens and returns to Automatic", async 
     { entity_id: "binary_sensor.table", name: "Table", room_ids: [], available: true },
   ];
   catalog.plans[0].occupancy_aware = true;
+  catalog.plans[0].return_to_base = false;
   catalog.plans[0].occupancy_sensors = { "room-a": "binary_sensor.old" };
   const fixture = await installPanelFixture(page, { initialPlanCatalog: catalog, moduleSource: "packaged" });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
@@ -738,7 +739,6 @@ test("occupancy sensor override saves, reopens and returns to Automatic", async 
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
   const picker = panel.getByRole("combobox", { name: "Sensor for Kitchen" });
   for (const [before, after] of [["binary_sensor.old", "binary_sensor.table"], ["binary_sensor.table", ""]]) {
-    await panel.locator('[data-plan-edit-group="rules"] > summary').click();
     await panel.locator(".sensor-rooms summary").click();
     await expect(panel.locator(".sensor-rooms input:checked")).toHaveValue(before);
     if (before === "binary_sensor.old") await expect(panel.getByText(/This saved sensor/)).toBeVisible();
@@ -747,10 +747,9 @@ test("occupancy sensor override saves, reopens and returns to Automatic", async 
     await panel.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => panel.evaluate(el => {
       const state = el.getWorkspaceSnapshot();
-      return [state.planDraft.dirty, state.resources.plans.value.plans[0].occupancySensors];
-    })).toEqual([false, after ? { "room-a": after } : {}]);
+      return [state.planDraft.dirty, state.resources.plans.value.plans[0].returnToBase, state.resources.plans.value.plans[0].occupancySensors];
+    })).toEqual([false, false, after ? { "room-a": after } : {}]);
     await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   }
-  await panel.locator('[data-plan-edit-group="rules"] > summary').click();
   await expect(panel.locator(".sensor-rooms summary small")).toHaveText("1 sensor");
 });

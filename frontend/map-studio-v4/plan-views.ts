@@ -22,7 +22,7 @@ import {
   draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
-import { homePinSummary, homePinSwitch, savedPlanAction } from "./home-shortcuts";
+import { homePinSwitch, savedPlanAction } from "./home-shortcuts";
 import { dailyLimitHeldRoomCopy, dailyLimitHeldSummaryCopy } from "./daily-limit-copy";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
@@ -98,16 +98,6 @@ export class MaticPlanViewsV4 extends LitElement {
       <summary><span>${title}</span><small><bdi dir="auto">${summary}</bdi>${expanded ? html`<bdi dir="auto">${expanded}</bdi>` : nothing}</small>${icon(iconChevronDown)}</summary>
       <div class="edit-group__body">${body}</div>
     </details>`;
-  }
-
-  #rulesSummary(draft: WorkspaceState["planDraft"]): string {
-    const rules = [
-      ...(draft.returnToBase ? [this.#t("v4_plan_return_to_dock", "Return to dock")] : []),
-      ...(draft.rooms.length && draft.occupancyAware ? [this.#t("v4_plan_hold_occupied", "Skip occupied rooms")] : []),
-    ];
-    return rules.length
-      ? rules.join(" · ")
-      : this.#t("v4_plan_rules_none", "No rules set");
   }
 
   #smartStopSummary(plan: SavedPlan): string | null {
@@ -937,18 +927,15 @@ export class MaticPlanViewsV4 extends LitElement {
         })), this.#t, state.locale, Boolean(held), this.#move.bind(this)) : nothing}
       </div>
     `);
-    const rulesGroup = this.#editGroup("rules", this.#t("v4_plan_rules_heading", "Rules"), this.#rulesSummary(draft), html`
-      ${this.#endSwitch("return-dock", this.#t("v4_plan_return_to_dock", "Return to dock"), null,
-        draft.returnToBase, held, (on) => this.#patch({ returnToBase: on }))}
-      ${draft.rooms.length ? this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Skip occupied rooms"),
+    const occupancy = draft.rooms.length ? html`<div class="plan-occupancy">
+      ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Skip occupied rooms"),
         draft.occupancyAware ? this.#t("v4_plan_skip_sensor_hint", "Home Assistant checks once at the start. It skips a room only if a sensor detects someone.")
           : this.#t("v4_plan_hold_occupied_hint", "Home Assistant checks room sensors once, when the run starts."),
-        draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on })) : nothing}
+        draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
       ${sensorRows(draft, catalog.occupancyChoices, nameOf, this.#t, state.locale, Boolean(held), occupancySensors => this.#patch({ occupancySensors }))}
-    `);
+    </div>` : nothing;
     const homeGroup = draft.id !== null && state.homePins.status !== "unavailable"
-      ? this.#editGroup("on-home", this.#t("v4_plan_on_home_heading", "On Home"), homePinSummary(this.#t, state.homePins, draft.id),
-        homePinSwitch(this.#t, state, { kind: "plan", id: draft.id }, (intent) => this.#intent(intent)))
+      ? html`<div class="plan-home">${homePinSwitch(this.#t, state, { kind: "plan", id: draft.id }, (intent) => this.#intent(intent))}</div>`
       : nothing;
     return html`<div class="edit">
       <span class="ms-sr-only" role="status">${this._moved}</span>
@@ -973,7 +960,7 @@ export class MaticPlanViewsV4 extends LitElement {
       ` : nothing}
       ${roomsGroup}
       ${orderGroup}
-      ${rulesGroup}
+      ${occupancy}
       ${homeGroup}
     </div>`;
   }

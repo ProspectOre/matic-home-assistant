@@ -12,7 +12,7 @@ import { settingLabel } from "./plan-cadence";
 
 /**
  * Home shortcuts (owner, 2026-10-13): a saved plan or custom area the user
- * chose "Show on home" for runs with one tap. Each is gated exactly as its
+ * chose "Show on Home" for runs with one tap. Each is gated exactly as its
  * own screen's primary is: the shortcut asks `selectPrimaryAction` what that
  * screen would offer, so it runs only when Run plan or Clean this area would,
  * and otherwise shows that button's reason. The tap itself goes through the
@@ -204,18 +204,7 @@ const pinStatus = (t: Translate, status: WorkspaceState["homePins"]["status"]) =
   ? t("v4_reason_shortcuts_unavailable", "Couldn’t load shortcuts.")
   : t("v4_reason_shortcuts_loading", "Loading shortcuts…");
 
-export const homePinSummary = (t: Translate, { status, pins }: WorkspaceState["homePins"], planId: string): string => {
-  if (status !== "ready") return pinStatus(t, status);
-  return pins.some(pin => pin.kind === "plan" && pin.id === planId)
-    ? t("v4_plan_home_shown", "Shown on home")
-    : t("v4_plan_home_hidden", "Not shown on home");
-};
-
-/**
- * "Show on home" on a saved plan's Run view and a saved area's screen. It
- * waits while the shortcuts load, says why it can't change after a failed
- * read, and is absent where Home Assistant has no user data to keep it in.
- */
+/** Personal shortcuts save independently of edits to the plan or area. */
 export const homePinSwitch = (t: Translate, state: WorkspaceState, pin: HomePin, emit: (intent: WorkspaceIntent) => void) => {
   const { status, pins } = state.homePins;
   if (status === "unavailable") return nothing;
@@ -224,9 +213,9 @@ export const homePinSwitch = (t: Translate, state: WorkspaceState, pin: HomePin,
   return html`
     <label class="ms-switch-row">
       <span class="ms-row__body">
-        <span id="pin-label">${t("v4_show_on_home", "Show on home")}</span>
+        <span id="pin-label">${t("v4_show_on_home", "Show on Home")}</span>
         <small class="ms-meta" id="pin-hint">${pin.kind === "plan"
-          ? t("v4_show_plan_on_home_hint", "Adds a one-tap button for this plan to the Matic Map home screen.")
+          ? t("v4_show_plan_on_home_hint", "Adds a shortcut just for you.")
           : t("v4_show_area_on_home_hint", "Adds a one-tap button for this area to the Matic Map home screen.")}</small>
       </span>
       <button

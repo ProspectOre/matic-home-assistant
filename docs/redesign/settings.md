@@ -11,7 +11,7 @@ Each setting has one home, read by every surface (owner, 2026-12-01).
 | Smart Stop | Each room in a plan or one-time clean, or a custom area switch | Each run keeps the rule in effect when it starts |
 | Daily clean limit | The room, edited from a plan's room or the composer | Every plan and one-time clean started from Home Assistant |
 | Cleaning routine | Plans > Rooms > Cleaning routine | Shared across plans or This plan only |
-| Cleaning order, Return to the dock, Skip occupied rooms | The plan | That plan's runs |
+| Cleaning order, Skip occupied rooms | The plan | That plan's runs |
 
 Actions that omit cleaning mode or coverage default to vacuum and mop today.
 Moving them to the robot default changes what existing automations do, so it

@@ -29,7 +29,7 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 /* Edit. */
 .edit { display: grid; gap: var(--ms-space-3); }
 .edit-group { min-inline-size: 0; }
-.edit-group > summary, .plan-availability {
+.edit-group > summary, .plan-availability, .plan-occupancy, .plan-home {
   --ms-local: var(--ms-surface-card); background: var(--ms-local); border-radius: var(--ms-radius-md);
 }
 .plan-availability { margin-block-start: var(--ms-space-4); padding: var(--ms-space-3); }
@@ -45,10 +45,10 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 }
 .edit-group > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
 .edit-group__body { display: grid; gap: var(--ms-space-3); padding-block-start: var(--ms-space-2); }
-:is([data-plan-edit-group="cleaning-order"], [data-plan-edit-group="rules"])[open] { background: var(--ms-surface-card); border-radius: var(--ms-radius-md); }
-:is([data-plan-edit-group="cleaning-order"], [data-plan-edit-group="rules"])[open] > summary small { display: none; }
-:is([data-plan-edit-group="cleaning-order"], [data-plan-edit-group="rules"])[open] > summary .ms-icon { grid-row: 1; }
-:is([data-plan-edit-group="cleaning-order"], [data-plan-edit-group="rules"]) > .edit-group__body { padding: 0 var(--ms-space-3) var(--ms-space-3); }
+[data-plan-edit-group="cleaning-order"][open] { background: var(--ms-surface-card); border-radius: var(--ms-radius-md); }
+[data-plan-edit-group="cleaning-order"][open] > summary small { display: none; }
+[data-plan-edit-group="cleaning-order"][open] > summary .ms-icon { grid-row: 1; }
+[data-plan-edit-group="cleaning-order"] > .edit-group__body { padding: 0 var(--ms-space-3) var(--ms-space-3); }
 .sensor-rooms summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--ms-space-2); min-block-size: 46px; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
 .sensor-rooms summary::-webkit-details-marker { display: none; }
 .sensor-rooms summary small { color: var(--ms-text-quiet); font: var(--ms-t-meta); max-inline-size: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -77,7 +77,8 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .order-step[data-dragging] .order-grip { cursor: grabbing; }
 .edit-group__body > .order { display: grid; gap: var(--ms-space-2); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
 .edit-group__body > .ms-group-title { margin-block: 0; }
-[data-plan-edit-group="rules"] > .edit-group__body > label + label { padding-block-start: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); }
+.plan-occupancy, .plan-home { min-inline-size: 0; padding: var(--ms-space-3); }
+.plan-occupancy .sensor-rooms { margin-block-start: var(--ms-space-2); }
 .edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 .edit-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-d1) var(--ms-ease-out); }

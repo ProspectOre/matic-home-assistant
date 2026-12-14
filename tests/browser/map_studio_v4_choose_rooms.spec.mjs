@@ -392,23 +392,15 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
       plans: { ...plans, value: { ...plans.value, occupancyChoices } },
     } });
   });
-  await gallery.locator('[data-plan-edit-group="rules"] > summary').click();
-  const dock = gallery.getByRole("switch", { name: "Return to dock", exact: true });
-  await expect(dock).toBeChecked();
-  await dock.scrollIntoViewIfNeeded();
-  await panelOf(gallery).screenshot({ path: info.outputPath("return-dock.png"), scale: "css", animations: "disabled" });
-  await dock.click();
-  expect((await snapshot(page)).planDraft.returnToBase).toBe(false);
+  await expect(gallery.getByRole("switch", { name: /dock/i })).toHaveCount(0);
   const skip = gallery.getByRole("switch", { name: "Skip occupied rooms" });
   await skip.click();
-  await expect(dock).not.toBeChecked();
-  await dock.click();
   expect((await snapshot(page)).planDraft.returnToBase).toBe(true);
   await expect(skip).toBeChecked();
   await expect(skip).toHaveAccessibleDescription("Home Assistant checks once at the start. It skips a room only if a sensor detects someone.");
   const rows = gallery.locator(".sensor-rooms");
   await expect(rows.locator("summary small")).toHaveText(["2 sensors", "1 sensor", "No sensor", "1 sensor"]);
-  await gallery.locator('[data-plan-edit-group="rules"]').evaluate(el => el.scrollIntoView({ block: "start" }));
+  await gallery.locator('.plan-occupancy').evaluate(el => el.scrollIntoView({ block: "start" }));
   await panelOf(gallery).screenshot({ path: info.outputPath("skip-occupied.png"), scale: "css", animations: "disabled" });
   await rows.locator("summary").first().click();
   const auto = rows.getByRole("radio", { name: /^Automatic/ });

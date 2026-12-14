@@ -10,15 +10,15 @@ Open **Plans** > **Create a plan**. Name the plan, then open **Rooms** or **Room
 and choose at least one item. Open a room to change its cleaning mode, coverage or schedule.
 New rooms use the robot's defaults. **Smart Stop** is off by default for each room and custom area.
 Choose **Cleaning order** to use **Smart Order** or **Saved order**. With **Saved order**,
-drag the handle or tap a row to choose its position. Under **Rules**, **Return to dock** asks Matic to dock
-after cleaning. If you turn it off, Matic can still dock on its own. Select **Save**.
+drag the handle or tap a row to choose its position. Select **Save**.
+New plans ask Matic to return to the dock after cleaning.
 
 <a id="run-and-edit"></a>
 Tap a saved plan anywhere except **Run** to edit its settings. Choose **Next run**
 to preview the saved cleaning order and work due before you make changes.
 **Run** starts the clean directly from the list. **Plan enabled** controls whether the plan can start here,
 in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
-In **Edit**, **Show on home** adds a [shortcut](#home-shortcuts). **Cancel** asks before
+In **Edit**, **Show on Home** adds a [shortcut](#home-shortcuts). **Cancel** asks before
 discarding changes. **More actions** > **Delete** removes the plan.
 
 **Matic settings** (Settings > Devices & services > Matic (Unofficial) >
@@ -55,7 +55,7 @@ as listed, every time.
 <a id="occupied-rooms"></a>
 ### Occupied rooms
 
-Under **Rules**, turn on **Skip occupied rooms** and tap a room to see its sensors.
+Turn on **Skip occupied rooms** and tap a room to see its sensors.
 **Automatic** checks all enabled occupancy and presence sensors in the room’s
 Home Assistant area (the mapping used by **Clean area**). Any one can skip the room.
 Choose one sensor to use it alone for this room in this plan (`occupancy_sensors`).
@@ -143,7 +143,7 @@ Assistant; automations need only the saved name.
 
 ## Home shortcuts
 
-New plans and areas appear on **Home** by default. Turn off **Show on home** to hide one.
+New plans and areas appear on **Home** by default. Turn off **Show on Home** to hide one.
 Tap a plan to edit it or **Run** to start. If shortcuts don’t load, tap **Try again** in settings.
 Tap the dotted handle beside **Shortcuts**. Drag a row by its handle or use the arrows.
 Each move saves automatically for you and this robot. Tap **Done** to exit.
