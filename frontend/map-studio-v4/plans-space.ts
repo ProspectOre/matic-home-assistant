@@ -231,7 +231,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
             }}>${this.t("v4_retry", "Try again")}</button></div>
           </div>
         ` : nothing}
-        ${this.state.areaOrigin === "home" ? nothing : html`<label class="field ms-field">${this.t("area_name", "Area name")}
+        ${draft.id === null && this.state.areaOrigin === "home" ? nothing : html`<label class="field ms-field">${this.t("area_name", "Area name")}
           <input maxlength="128" autocomplete="off" .value=${draft.name} ?readonly=${Boolean(held)} aria-disabled=${disabled} aria-describedby=${heldBy} @input=${(event: Event) => { if (!held) this.emit({ type: "patch-area-draft", patch: { name: eventValue(event) } }); }}>
         </label>`}
         <div class="ms-split">

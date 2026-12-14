@@ -271,11 +271,11 @@ export const deleteArea = async (context: CatalogWriteContext): Promise<void> =>
       return;
     }
     store.dispatch({ type: "result", ...writeDone(store), notice: notice("success", "v4_notice_area_deleted", "Area deleted") });
-    // As a deleted plan returns to the picker, a deleted area returns to Your areas.
+    // Return to the list that opened the deleted area.
     const latest = store.value;
     if (latest.workflow === "areaReview" && latest.selection.areaId === areaId && latest.selection.entryId === state.selection.entryId) {
       context.effects.selectArea(null);
-      store.dispatch({ type: "transition", workflow: "areas" });
+      store.dispatch({ type: "transition", workflow: latest.areaOrigin === "home" ? "none" : "areas" });
     }
     await context.effects.loadAreas();
     // Home Assistant took the area out of every plan that cleaned it.

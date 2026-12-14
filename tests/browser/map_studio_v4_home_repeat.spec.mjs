@@ -260,6 +260,7 @@ test("Repeat opens without motion, dismisses and starts only the chosen recent c
   await expect(repeat.locator(".ms-icon")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(choices).toHaveCount(0);
+  await expect(repeat).toBeFocused();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toHaveLength(0);
   await repeat.click();
   await choices.nth(3).click();

@@ -498,6 +498,7 @@ const reduceIntent = (
     case "open-workflow":
       return {
         ...state,
+        areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
         workflow: intent.workflow, photoFromActivity: intent.workflow === "photos" && state.workflow === "runs",
         ...(intent.workflow === "draw" && state.workflow === "none"
           ? {
@@ -769,7 +770,7 @@ const reduceIntent = (
       return {
         ...state,
         selection: { ...state.selection, areaId: intent.areaId },
-        areaOrigin: "plans",
+        areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
         areaDraftFloorToken: null,
         workflow: intent.workflow === "areaReview" ? "areaReview" : state.workflow,
       };
@@ -876,6 +877,10 @@ export const sharedCadenceDeleteRequestIsCurrent = (
     && request.roomName.trim()
   );
 };
+
+// Opening settings establishes the return path. Redraw and retry retain it.
+const areaEntryOrigin = (state: WorkspaceState) =>
+  state.workflow === "none" ? "home" : state.workflow === "areas" ? "plans" : state.areaOrigin;
 
 // Selecting a saved area loads its draft and saved geometry; null starts a
 // fresh one. Pure, so the review gallery can play it without the effects.

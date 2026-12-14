@@ -1,6 +1,7 @@
 import { AsyncDirective, directive } from "lit/async-directive.js";
 import { dragListRow } from "./list-drag";
 import { html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 import { icon, iconSettings, iconNoticeWarning } from "./icons";
 import { iconReorder, iconMoveDown, iconMoveUp } from "./workflow-icons";
@@ -26,6 +27,7 @@ interface ShortcutHost {
   readonly held: boolean;
   readonly editing: boolean;
   readonly canReorder: boolean;
+  readonly bindReorder: (element?: Element) => void;
   readonly toggleEditing: () => void;
   readonly move: (pin: HomePin, direction: number) => Promise<void>;
   readonly run: (pin: HomePin) => void;
@@ -192,20 +194,26 @@ const homeShortcuts = (host: ShortcutHost) => {
   const areaError = state.homePins.status === "ready" && state.homePins.pins.some((pin) => pin.kind === "area") && state.resources.areas.status === "error";
   if (!visiblePins.length && state.homePins.status !== "error" && !planError && !areaError) return nothing;
   const heading = t("v4_shortcuts_heading", "Shortcuts");
+  const dismiss = (event: KeyboardEvent) => {
+    if (!editing || event.key !== "Escape" || event.defaultPrevented) return;
+    event.stopPropagation();
+    event.preventDefault();
+    host.toggleEditing();
+  };
   return html`${visiblePins.length === 1 ? nothing : html`<div class="home-shortcuts-heading">
       <h3 class="ms-section-heading" id="shortcuts-heading">${heading}</h3>
       ${canReorder ? html`<button class=${editing ? "ms-btn" : "ms-btn ms-btn--icon"} type="button"
         title=${editing ? nothing : t("v4_reorder", "Reorder")}
         aria-label=${editing ? t("v4_done_reordering_home_shortcuts", "Done reordering shortcuts") : t("v4_reorder_home_shortcuts", "Reorder shortcuts")}
-        @click=${host.toggleEditing}>${editing ? t("v4_action_done", "Done") : icon(iconReorder)}</button>` : nothing}
+        ${ref(host.bindReorder)} @keydown=${dismiss} @click=${host.toggleEditing}>${editing ? t("v4_action_done", "Done") : icon(iconReorder)}</button>` : nothing}
     </div>`}
-    <div class="quick-actions home-shortcuts" role="group" aria-label=${heading}>${rows}${state.homePins.status === "error" ? html`<p class="pins-error">${t("v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button></p>` : nothing}
+    <div class="quick-actions home-shortcuts" @keydown=${dismiss} role="group" aria-label=${heading}>${rows}${state.homePins.status === "error" ? html`<p class="pins-error">${t("v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button></p>` : nothing}
       ${planError && !visiblePins.some(pin => pin.kind === "plan" && plans.some(plan => plan.id === pin.id && plan.enabled)) ? html`<p class="pins-error">${t("v4_shortcuts_plans_unavailable", "Saved plan shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "plans" })}>${t("v4_shortcuts_open_plans", "Open Plans")}</button></p>` : nothing}
       ${areaError ? html`<p class="pins-error">${t("v4_shortcuts_areas_unavailable", "Saved area shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "areas" })}>${t("v4_shortcuts_open_areas", "Open Areas")}</button></p>` : nothing}
     </div>`;
 };
 
-interface ShortcutListHost extends Omit<ShortcutHost, "editing" | "canReorder" | "toggleEditing" | "open" | "run"> {
+interface ShortcutListHost extends Omit<ShortcutHost, "editing" | "bindReorder" | "canReorder" | "toggleEditing" | "open" | "run"> {
   launch(target: {
     key: string;
     intent: WorkspaceIntent;
@@ -216,6 +224,11 @@ interface ShortcutListHost extends Omit<ShortcutHost, "editing" | "canReorder" |
 
 export class HomeShortcutList {
   #editing = false;
+  #reorder: HTMLElement | undefined;
+  readonly #bindReorder = (element?: Element) => {
+    this.#reorder = element instanceof HTMLElement ? element : undefined;
+    if (!element) this.#editing = false;
+  };
   #owner: string | null = null;
 
   render(host: ShortcutListHost, update: () => void) {
@@ -229,7 +242,12 @@ export class HomeShortcutList {
       ...host,
       editing: this.#editing,
       canReorder: state.homePins.status === "ready" && pins.every((pin) => (pin.kind === "plan" ? state.resources.plans : state.resources.areas).status === "ready"),
-      toggleEditing: () => { this.#editing = !this.#editing; update(); },
+      bindReorder: this.#bindReorder,
+      toggleEditing: () => {
+        this.#editing = !this.#editing;
+        this.#reorder?.focus({ preventScroll: true });
+        update();
+      },
       run: (pin) => host.launch(pin.kind === "plan"
         ? { key: `run:plan:${pin.id}`, intent: { type: "select-plan", planId: pin.id, origin: "home" }, planRun: pin.id, action: "run-plan" }
         : { key: `run:area:${pin.id}`, intent: { type: "select-area", areaId: pin.id }, action: "run-area" }),

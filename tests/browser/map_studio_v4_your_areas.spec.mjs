@@ -164,6 +164,27 @@ test.describe("home shortcuts", () => {
     await expect(openArea).toHaveAccessibleName("Settings for Entryway");
     await openArea.click();
     expect((await snapshot(page)).workflow).toBe("areaReview");
+    await expect(gallery.getByRole("textbox", { name: "Area name" })).toBeEditable();
+    await gallery.getByRole("button", { name: "Back to Home" }).click();
+    await expect(openArea).toBeFocused();
+    await openArea.click();
+    await page.keyboard.press("Escape");
+    await expect(openArea).toBeFocused();
+    expect(await actions(page)).toEqual([]);
+  });
+
+  test("reorder exits on Escape or switching tabs", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
+    await recordActions(page);
+    const reorder = gallery.getByRole("button", { name: "Reorder shortcuts" });
+    await reorder.click();
+    await expect(gallery.getByRole("button", { name: "Done reordering shortcuts" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(reorder).toBeFocused();
+    await reorder.click();
+    await gallery.getByRole("tab", { name: "Activity" }).click();
+    await gallery.getByRole("tab", { name: "Home" }).click();
+    await expect(reorder).toBeVisible();
     expect(await actions(page)).toEqual([]);
   });
 

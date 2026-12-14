@@ -104,6 +104,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
         aria-label=${t("v4_repeat_clean", "Repeat")}
         aria-describedby=${disabled ? "home-repeat-description home-reason" : "home-repeat-description"}
         aria-disabled=${disabled ? "true" : nothing}
+        @click=${(event: MouseEvent) => (event.currentTarget as HTMLElement).focus({ preventScroll: true })}
         @keydown=${dismiss} popovertarget=${disabled ? nothing : "recent-cleans"}>
         ${icon(iconHistory)}<span>${t("v4_repeat_clean", "Repeat")}</span><span class="ms-sr-only" id="home-repeat-description">${rooms} · ${date}</span>
       </button>
