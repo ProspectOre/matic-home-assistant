@@ -796,7 +796,6 @@
     "v4_rotation_title": "Vacuum rotation",
     "v4_cancel_extra_mop": "Cancel extra mopping",
     "v4_stop_always_row": "Smart Stop · Always finish this room",
-    "v4_stop_plan_scope": "This plan only",
     "v4_stop_once_scope": "This clean only",
     "v4_frequency_skip": "Using your settings for this clean.",
     "v4_map_transition_hint": "Room selection is not available yet.",

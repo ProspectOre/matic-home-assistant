@@ -385,6 +385,12 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await expect(frequency).toBeInViewport({ ratio: 1 });
   await expect(editor.getByText("Which cleans count?")).toHaveCount(0);
   await panelOf(gallery).screenshot({ path: info.outputPath("kitchen.png"), scale: "css", animations: "disabled" });
+  const stop = editor.getByRole("switch", { name: "Smart Stop for Kitchen" });
+  await stop.click();
+  await expect(editor.getByRole("slider", { name: "Finish threshold for Kitchen" })).toBeVisible();
+  await expect(editor.locator("#room-stop-detail")).toBeInViewport({ ratio: 1 });
+  await panelOf(gallery).screenshot({ path: info.outputPath("kitchen-stop.png"), scale: "css", animations: "disabled" });
+  await stop.click();
   await editor.getByRole("button", { name: "Settings for Bedroom" }).click();
   await expect(frequency).toBeInViewport({ ratio: 1 });
   await frequency.click();

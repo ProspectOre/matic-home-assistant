@@ -28,13 +28,13 @@ export const roomSmartStop = (
     @click=${() => change(value + delta)}>${delta < 0 ? "−" : "+"}</button>`;
   return html`<div class="room-stop">
     <label class="ms-switch-row">
-      <span class="ms-row__body"><span class="stop-title">${title} <small class="ms-meta" id="stop-scope">${scope === "plan"
-        ? t("v4_stop_plan_scope", "This plan only") : t("v4_stop_once_scope", "This clean only")}</small></span>
+      <span class="ms-row__body"><span class="stop-title">${title}${scope === "once"
+        ? html`<small class="ms-meta" id="stop-scope">${t("v4_stop_once_scope", "This clean only")}</small>` : nothing}</span>
         ${enabled ? nothing : html`<small id=${id} class="ms-meta">${t("v4_smart_stop_room_off", "When stopped, Matic returns to the dock.")}</small>`}
       </span>
       <button type="button" class="ms-switch" role="switch" aria-label=${label}
         aria-checked=${String(enabled)} aria-disabled=${held ? "true" : nothing}
-        aria-describedby=${["stop-scope", id, held].filter(Boolean).join(" ")}
+        aria-describedby=${[scope === "once" && "stop-scope", id, held].filter(Boolean).join(" ")}
         @click=${() => { if (!held) patch({ smartStop: !enabled }); }}></button>
     </label>
     ${enabled ? html`<div class="stop-adjust">

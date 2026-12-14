@@ -154,12 +154,13 @@ test.describe("plan Edit with custom areas", () => {
     expect(added).toMatchObject({ cleaningMode: "mop", coverageSetting: "heavy_duty", smartStop: false });
   });
 
-  test("Smart Stop makes the saved plan scope and zero threshold clear @mobile", async ({ page }) => {
+  test("Smart Stop shows the threshold without repeating the plan scope @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
     await kitchen.click();
     const toggle = gallery.getByRole("switch", { name: "Smart Stop for Kitchen" });
-    await expect(toggle).toHaveAccessibleDescription(/This plan only/);
+    await expect(toggle).toHaveAccessibleDescription(/When stopped, Matic finishes this room/);
+    await expect(gallery.locator(".room-stop #stop-scope")).toHaveCount(0);
     await toggle.locator("xpath=ancestor::div[contains(@class,'room-stop')]").screenshot({
       path: test.info().outputPath("stop-plan.png"), scale: "css", animations: "disabled",
     });
@@ -190,7 +191,7 @@ test.describe("plan Edit with custom areas", () => {
     const sliderBox = await gallery.getByRole("slider").boundingBox();
     expect(sliderBox.height).toBeGreaterThanOrEqual(44);
     await roomSwitch.click();
-    await expect(roomSwitch).toHaveAccessibleDescription(/This plan only.*When stopped, Matic returns to the dock/);
+    await expect(roomSwitch).toHaveAccessibleDescription("When stopped, Matic returns to the dock.");
     await expect(gallery.getByRole("slider")).toHaveCount(0);
     let draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
     expect(draft.rooms.find((room) => room.roomId === "room-a")).toMatchObject({ smartStop: false, smartStopThreshold: changedThreshold });

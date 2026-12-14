@@ -400,6 +400,11 @@ export class MaticPlanViewsV4 extends LitElement {
       if (rooms) rooms.open = true;
       rooms?.querySelector(".edit-disclosure[aria-expanded=true]")?.closest(".ms-row")?.scrollIntoView({ block: "nearest" });
     }
+    if (this.state.planView === "edit" && previous?.expandedRoom === this.state.expandedRoom
+      && this.state.expandedRoom && this.state.planDraft.rooms.some(room => room.roomId === this.state.expandedRoom && room.smartStop)
+      && !previous.planDraft.rooms.some(room => room.roomId === this.state.expandedRoom && room.smartStop)) {
+      this.renderRoot.querySelector(".room-stop")?.closest(".ms-row")?.scrollIntoView({ block: "nearest" });
+    }
     if (this.#refocus) {
       (this.renderRoot.querySelector<HTMLElement>(this.#refocus)
         ?? this.renderRoot.querySelector<HTMLElement>(".edit input[type=checkbox]"))?.focus();
