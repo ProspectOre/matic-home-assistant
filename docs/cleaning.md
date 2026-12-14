@@ -15,7 +15,7 @@ New plans ask Matic to return to the dock after cleaning.
 
 <a id="run-and-edit"></a>
 Tap a saved plan anywhere except **Run** to edit its settings. Choose **Next run**
-to preview the saved cleaning order and work due before you make changes.
+to preview the run. **Reconnect** keeps room settings and restarts the schedule count when you save.
 **Run** starts the clean directly from the list. In **Edit**, **Plan enabled** controls whether the plan can start here,
 in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
 In **Edit**, **Show on Home** adds a [shortcut](#home-shortcuts). **Cancel** asks before

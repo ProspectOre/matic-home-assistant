@@ -792,7 +792,7 @@ test("Skipped rooms stay separate from the next run and explain a blocked plan @
   if (await expand.isVisible()) await expand.press("Enter");
   await settleWorkspace(gallery);
   const skipped = gallery.getByRole("list", { name: "Skipped for now" });
-  await expect(skipped.getByRole("listitem")).toHaveText(["Living room Occupied", "Office Daily limit reached · 2 of 2", "Bedroom Not on map"]);
+  await expect(skipped.getByRole("listitem")).toHaveText(["Living room Occupied", "Office Daily limit reached · 2 of 2", "Bedroom Reconnect"]);
   await expect(runList(gallery).getByRole("listitem")).toHaveCount(1);
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("skipped-rooms.png"), scale: "css", animations: "disabled" });
   await preview("daily_limit_reached");

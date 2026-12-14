@@ -248,7 +248,7 @@ export class MaticPlanViewsV4 extends LitElement {
           const name = room.name ?? this.#t("v4_plan_room_missing_name", "Room not on the map");
           return html`<li data-missing-rooms><button type="button"
             @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: room.roomId })}>
-            <bdi>${name}</bdi> <span class="ms-meta">${room.name ? this.#t("v4_plan_off_map", "Not on map") : this.#t("v4_edit", "Edit")}</span>
+            <bdi>${name}</bdi> <span class="ms-meta">${this.#relinkTarget(room.roomId) ? this.#t("v4_plan_reconnect", "Reconnect") : this.#t("v4_plan_review_room", "Review room")}</span>
             ${icon(iconChevronRight, { directional: true })}</button></li>`;
         })}
       </ul>`;
@@ -516,8 +516,19 @@ export class MaticPlanViewsV4 extends LitElement {
       ${room && missing ? html`<span class="ms-row__body" data-room-missing-row=${roomId}>
           <span class="ms-row__title"><bdi>${name}</bdi></span>
           <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
-          <small class="problem" data-room-missing>${this.#missingRoomProblem()}</small>
-          ${schedule ? html`<small>${schedule} · ${scope}</small>` : nothing}
+          ${schedule ? html`<small>${schedule}</small>` : nothing}
+          <small data-room-missing>${relink ? (schedule
+            ? this.#t("v4_plan_room_relink_note", "Reconnect to the current map. Settings stay the same, but the schedule count restarts.")
+            : this.#t("v4_plan_room_relink_keep", "Reconnect to the current map to keep your settings."))
+            : this.#t("v4_plan_room_unmatched", "This room is missing from the map. Uncheck it to remove it from the plan.")}</small>
+          ${relink ? html`<button class="ms-btn ms-btn--secondary relink" type="button" data-room-relink=${roomId}
+            aria-disabled=${gate.disabled} aria-describedby=${gate.described}
+            @click=${() => {
+              if (this.#held() || this.#relinkTarget(roomId)?.roomId !== relink.roomId) return;
+              this.#refocus = `[data-room-disclosure="${CSS.escape(relink.roomId)}"]`;
+              this.#intent({ type: "relink-room", roomId, toRoomId: relink.roomId });
+            }}
+          >${this.#t("v4_plan_room_relink", "Reconnect {room}", { room: relink.name })}</button>` : nothing}
         </span>` : room ? html`<button
           class="edit-disclosure"
           type="button"
@@ -543,13 +554,6 @@ export class MaticPlanViewsV4 extends LitElement {
         ${this.#arrow(roomId, position, name, -1, position === 0, held)}
         ${this.#arrow(roomId, position, name, 1, position === last, held)}
       </span>` : nothing}
-      ${relink ? html`<div class="relink">
-        <button class="ms-btn ms-btn--secondary" type="button" data-room-relink=${roomId}
-          aria-disabled=${gate.disabled} aria-describedby=${gate.described}
-          @click=${() => { if (!held) this.#intent({ type: "relink-room", roomId, toRoomId: relink.roomId }); }}
-        >${this.#t("v4_plan_room_relink", "Use the new {room}", { room: relink.name })}</button>
-        <small>${this.#t("v4_plan_room_relink_note", "Keeps its settings and schedule. Schedule progress starts over. If its occupancy sensor comes from an area, map the new room to that area in the vacuum's settings.")}</small>
-      </div>` : nothing}
       ${open && room ? html`<div class="ms-row--expanded">
         <div class="ms-split room-mode">
           <label class="field ms-field">${this.#t("v4_cleaning_system", "Cleaning mode")}
@@ -645,7 +649,7 @@ export class MaticPlanViewsV4 extends LitElement {
   }
 
   #missingRoomProblem(): string {
-    return this.#t("v4_plan_room_missing", "Removed or renumbered in the Matic app · Runs skip it");
+    return this.#t("v4_plan_room_missing", "This room is missing from the current map.");
   }
 
   /**

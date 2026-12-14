@@ -99,7 +99,9 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 [aria-labelledby="edit-rooms"] .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
 .plan-room-search input { font-size: 1rem; min-inline-size: 0; }
 .edit-moves { display: flex; }
-.relink { display: grid; flex: 1 0 100%; gap: var(--ms-space-1); padding-block-end: var(--ms-space-3); padding-inline-start: var(--ms-space-4); justify-items: start; }
+.relink { margin-block: var(--ms-space-2); max-inline-size: 100%; overflow-wrap: anywhere; white-space: normal; }
+[data-room-missing-row] [data-room-missing] { margin-block-start: var(--ms-space-2); }
+.ms-row:has([data-room-missing-row]) { align-items: flex-start; }
 .run-end { display: grid; gap: var(--ms-space-2); }
 .run-end > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
 .ms-split.room-mode { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }

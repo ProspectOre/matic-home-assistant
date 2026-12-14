@@ -27,18 +27,19 @@ async function loadGallery(page, scenario) {
 test("a re-created plan room is skipped in Run and moved in Edit", async ({ page }) => {
   const gallery = await loadGallery(page, "plan-run-room-missing");
   await expect(gallery.getByRole("list", { name: /^(Next run|In this plan|After this run)$/ }).getByRole("listitem")).toHaveCount(3);
-  await expect(gallery.locator("[data-missing-rooms]")).toHaveText("Bedroom Not on map");
-  await gallery.getByRole("button", { name: "Bedroom Not on map" }).click();
+  await expect(gallery.locator("[data-missing-rooms]")).toHaveText("Bedroom Reconnect");
+  await gallery.getByRole("button", { name: "Bedroom Reconnect" }).click();
   const list = gallery.getByRole("list", { name: "Rooms", exact: true });
   const stale = list.locator("li", { has: page.locator("[data-room-missing]") });
   await expect(stale).toContainText("Bedroom");
-  await expect(stale).toContainText("Removed or renumbered in the Matic app · Runs skip it");
+  await expect(stale).toContainText("Reconnect to the current map. Settings stay the same, but the schedule count restarts.");
   // Its saved settings show, but stay as they are until it moves.
   await expect(stale.locator("[data-room-disclosure]")).toHaveCount(0);
-  await stale.getByRole("button", { name: "Use the new Bedroom", exact: true }).click();
+  await stale.getByRole("button", { name: "Reconnect Bedroom", exact: true }).click();
 
   await expect(list.locator("[data-room-missing]")).toHaveCount(0);
   await expect(list.locator("[data-room-relink]")).toHaveCount(0);
+  await expect(list.getByRole("button", { name: "Settings for Bedroom" })).toBeFocused();
   const draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
   expect(draft.dirty).toBe(true);
   const moved = draft.rooms.at(-1);
@@ -49,8 +50,21 @@ test("a re-created plan room is skipped in Run and moved in Edit", async ({ page
 
 test("a plan room no longer on the map can be removed in Edit", async ({ page }) => {
   const gallery = await loadGallery(page, "plan-run-room-missing");
-  await gallery.getByRole("button", { name: /^Edit / }).click();
-  await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const plans = state.resources.plans;
+    const updated = plans.value.plans.map(plan => plan.id !== state.planDraft.id ? plan : {
+      ...plan, nextRunPreview: { ...plan.nextRunPreview,
+        missingRooms: plan.nextRunPreview.missingRooms.map(room => ({ ...room, matchRoomId: null })),
+      },
+    });
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...plans, value: { ...plans.value, plans: updated } },
+    } });
+  });
+  await gallery.getByRole("button", { name: "Bedroom Review room" }).click();
+  await expect(gallery.locator("[data-room-relink]")).toHaveCount(0);
+  await expect(gallery.getByText(/Uncheck it to remove it/)).toBeVisible();
   const list = gallery.getByRole("list", { name: "Rooms", exact: true });
   const stale = list.locator("li", { has: page.locator("[data-room-missing]") });
   const draftIds = async () => (await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft.rooms)).map((room) => room.roomId);
@@ -64,4 +78,15 @@ test("a plan room no longer on the map can be removed in Edit", async ({ page })
   expect(draft.dirty).toBe(true);
   // Only the missing room leaves; the others keep their place.
   expect(draft.rooms.map((room) => room.roomId)).toEqual(before.filter((id) => id !== "room-gone"));
+});
+
+test("Reconnect a room from a skipped plan on a phone @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, "plan-run-room-missing");
+  await gallery.evaluate(el => { el.narrow = true; });
+  await gallery.locator("[data-missing-rooms] button").click();
+  const reconnect = gallery.locator("[data-room-relink]");
+  await expect(reconnect).toBeVisible();
+  await expect(reconnect).toBeInViewport({ ratio: 1 });
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("reconnect-room.png"), scale: "css", animations: "disabled" });
 });
