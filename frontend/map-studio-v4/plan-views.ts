@@ -767,7 +767,7 @@ export class MaticPlanViewsV4 extends LitElement {
           </label>`}
         </div>
         ${this.#endSwitch(`smart-stop-area-${position}`, this.#t("v4_smart_stop", "Smart Stop"),
-          this.#t("v4_smart_stop_area_hint", "When you tap Stop, Matic finishes this area before docking."), area.smartStop, held,
+          this.#t("v4_smart_stop_area_hint", "Finish this area before docking."), area.smartStop, held,
           (on) => this.#patchArea(area.areaId, { smartStop: on }),
           this.#t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: name }))}
       </div>` : nothing}

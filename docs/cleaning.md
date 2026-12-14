@@ -72,8 +72,8 @@ every room is held and the plan has no custom areas, the run does not start.
 
 Open **Plans > your plan > Rooms**, choose a room and turn on **Smart Stop**.
 Drag the slider or use **−** and **+** to adjust by one percentage point.
-Each room in each plan has its own setting. For one run, use **Choose rooms**.
-The Matic app and physical robot controls keep their own stop behavior.
+For one run, use **Choose rooms**. Matic Map and [Stop cleaning](actions.md#stopping-a-plan)
+in automations follow the same rules. The Matic app and robot controls work independently.
 
 - **Off** sends the robot to the dock immediately, without checking progress.
 - **On for a room** finishes the room before docking when its estimated
@@ -82,7 +82,7 @@ The Matic app and physical robot controls keep their own stop behavior.
 - **On for a custom area** finishes that area before docking.
 
 **Finish after this room** or **Finish after this area** ends the run there.
-Progress uses time from earlier cleans. No further rooms start after Stop.
+Smart Stop estimates progress from earlier cleans. No further rooms start after Stop.
 Pause and resume keep the plan. A separate clean, Stop or Dock replaces it.
 If paused, **Resume** finishes that space before docking. **Stop now and dock**
 ends cleaning immediately. Both buttons disappear when Matic checks the result or heads back to the dock.

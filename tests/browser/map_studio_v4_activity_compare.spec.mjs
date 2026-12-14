@@ -474,7 +474,7 @@ test("one-time Smart Stop uses the room slider and remembers limits @mobile", as
   await expect(slider).toHaveValue("50");
   await slider.press("Home");
   await expect(slider).toHaveValue("0");
-  await expect(toggle).toHaveAccessibleDescription(/This clean only.*always finishes this room before docking/);
+  await expect(toggle).toHaveAccessibleDescription(/This clean only.*Always finish this room before docking/);
   await slider.press("End");
   await expect(slider).toHaveValue("100");
   await expect(toggle).toHaveAccessibleDescription(/Under 100% done.*100% done/);
