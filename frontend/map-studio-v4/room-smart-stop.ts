@@ -32,7 +32,7 @@ export const roomSmartStop = (
         ? t("v4_stop_plan_scope", "This plan only") : t("v4_stop_once_scope", "This clean only")}</small></span>
         ${enabled && value > 0 ? nothing : html`<small id=${id} class="ms-meta">${enabled
           ? t("v4_smart_stop_always", "Always finish this room before docking.")
-          : t("v4_smart_stop_room_off", "Dock right away.")}</small>`}
+          : t("v4_smart_stop_room_off", "When stopped, Matic returns to the dock.")}</small>`}
       </span>
       <button type="button" class="ms-switch" role="switch" aria-label=${label}
         aria-checked=${String(enabled)} aria-disabled=${held ? "true" : nothing}

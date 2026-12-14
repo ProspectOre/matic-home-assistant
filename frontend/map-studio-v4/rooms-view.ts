@@ -126,6 +126,9 @@ export class MaticRoomsViewV4 extends LitElement {
 .room-filter { display: flex; align-items: center; gap: var(--ms-space-2); flex-wrap: wrap; }
 .room-filter .ms-field { flex: 1 1 8rem; min-inline-size: 0; }
 .room-filter input { min-inline-size: 0; font-size: 1rem; }
+.room-limit { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }
+.room-limit .ms-row__body { flex: 1 1 8rem; }
+.room-limit .ms-select { inline-size: auto; max-inline-size: 100%; }
 .room-filter button { min-block-size: var(--ms-control); }
 ul.ms-group > li.ms-row { padding-block: 0; }
 ul.ms-group .ms-check { min-block-size: 48px; }
@@ -536,13 +539,17 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
               <small class="ms-meta">${defaults}</small>
               ${!state.selection.useRoomSchedule ? html`<small class="ms-meta">${t("v4_frequency_skip", "Using your settings for this clean.")}</small>` : nothing}
             </div>` : nothing}
-            <label class="ms-field">${t("v4_daily_limit_title", "Daily clean limit")}
+            <label class="room-limit">
+              <span class="ms-row__body">
+                <strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>
+                <small id="room-limit-scope">${t("v4_daily_limit_scope", "Saved for this room")}</small>
+              </span>
               <select
                 class="ms-select"
                 data-daily-limit=${room.roomId}
                 aria-label=${t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room: room.name })}
                 aria-disabled=${locked ? "true" : nothing}
-                aria-describedby=${this.#describe(held)}
+                aria-describedby=${this.#describe("room-limit-scope", held)}
                 .value=${room.dailyLimit?.limit === null || room.dailyLimit?.limit === undefined ? "" : String(room.dailyLimit.limit)}
                 @change=${(event: Event) => {
                   const select = event.currentTarget as HTMLSelectElement;
@@ -555,11 +562,6 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                 ${Array.from({ length: 100 }, (_, i) => i + 1).map((limit) => html`<option value=${String(limit)} ?selected=${room.dailyLimit?.limit === limit}>${t("v4_daily_limit_per_day", "{count} per day", { count: formatNumber(state.locale, limit) })}</option>`)}
               </select>
             </label>
-            ${room.dailyLimit?.reached ? html`<p class="ms-meta">${dailyLimitStatusCopy(
-              room.dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</p>` : room.dailyLimit?.limit !== null && room.dailyLimit?.limit !== undefined ? html`<p class="ms-meta">${dailyLimitProgressCopy(
-              room.dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</p>` : nothing}
           </div>
         ` : nothing}
       </li>

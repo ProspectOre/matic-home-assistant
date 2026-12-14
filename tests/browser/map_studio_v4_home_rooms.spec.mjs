@@ -93,6 +93,8 @@ test.describe("room daily limits", () => {
     await gallery.locator('[data-room-disclosure="room-a"]').click();
     const cap = gallery.getByRole("combobox", { name: "Daily clean limit for Kitchen" });
     await expect(cap).toHaveValue("3");
+    await expect(cap).toHaveAccessibleDescription("Saved for this room");
+    await expect(roomsGroup(gallery).getByText("1 of 3 completed today")).toHaveCount(1);
     await cap.selectOption("2");
     await expect.poll(() => page.evaluate(() => window.__dailyLimitIntent)).toEqual({
       type: "set-room-daily-limit", roomId: "room-a", limit: 2,

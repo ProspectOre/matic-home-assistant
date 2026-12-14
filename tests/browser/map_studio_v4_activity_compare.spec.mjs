@@ -465,6 +465,23 @@ test("cleaning settings target the chosen room without rewriting the others @mob
   await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Office" })).toBeVisible();
 });
 
+for (const width of [320, 390]) {
+  test(`expanded room distinguishes saved limits at ${width}px @mobile`, async ({ page }, info) => {
+    const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+    await page.setViewportSize({ width, height: 844 });
+    await settleWorkspace(gallery);
+    await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
+    await kitchen.click();
+    const row = kitchen.locator("xpath=ancestor::li");
+    await expect(row.getByRole("combobox", { name: "Daily clean limit for Kitchen" })).toHaveAccessibleDescription("Saved for this room");
+    await expect(row.getByRole("switch", { name: "Smart Stop for Kitchen" })).toHaveAccessibleDescription(/This clean only.*When stopped, Matic returns to the dock/);
+    await settleWorkspace(gallery);
+    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    if (width === 390) await row.screenshot({ path: info.outputPath("expanded-room.png"), scale: "css", animations: "disabled" });
+  });
+}
+
 test("one-time Smart Stop uses the room slider and remembers limits @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
   await settleWorkspace(gallery);
