@@ -1280,7 +1280,6 @@
     "v4_daily_limit_reason_invalid_policy": "Home Assistant can't confirm this room's limit.",
     "v4_daily_limit_reason_room_identity_unconfirmed": "Home Assistant can't match this room on the map.",
     "v4_daily_limit_reason_timezone_unavailable": "Home Assistant can't confirm the local day.",
-    "v4_daily_limit_reason_completion_history_unverified": "Home Assistant can't confirm this room's completed cleans.",
     "v4_daily_limit_reason_unknown": "Home Assistant can't confirm this room limit.",
     "v4_archive_access_required": "Administrator access is required. Sign in again, then refresh saved maps.",
     "v4_archive_quota_error": "Map history is full. New maps will be saved when space is available.",

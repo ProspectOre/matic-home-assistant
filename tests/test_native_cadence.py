@@ -306,6 +306,41 @@ def test_invalid_native_admission_is_fail_closed(kind):
     assert schedule["progress"] == {"mop": 0, "coverage": 0}
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_app_clean_is_not_a_verified_daily_count(hass, enabled):
+    floor, record, schedule, robot = scenario()
+    manager = memory_manager(hass)
+    robot["native_cleanings"]["enabled"] = enabled
+    manager.repository.robot("serial").update(robot)
+    identity = schedule["identity"]
+    await manager.cadence.async_set_daily_limit(
+        "serial",
+        "room-a",
+        room_identity=identity,
+        limit=2,
+        require_current=lambda: True,
+    )
+    for _ in range(2):
+        await manager.ledger.async_import_native_history("serial", floor, [record])
+    progress = manager.repository.robot("serial")["shared_room_cadence"]["room-a"][
+        "progress"
+    ]
+    assert progress["mop"] == int(enabled)
+    # Read on the completion day, including when the test runs just after midnight.
+    ended = dt_util.parse_datetime(record.session.ended_at)
+    assert manager.cadence.daily_limit_state(
+        "serial", "room-a", identity, now=ended
+    ) == {
+        "limit": 2,
+        "completed_today": 0,
+        "reached": True,
+        "reason": "completion_history_unverified",
+    }
+    assert not manager.cadence.daily_limit_state(
+        "serial", "room-a", identity, now=ended + timedelta(hours=26)
+    )["reached"]
+
+
 async def test_canonical_manager_import_resolves_protocol_uuid_not_local_room_id(hass):
     floor, record, _schedule, _robot = scenario()
     manager = memory_manager(hass)

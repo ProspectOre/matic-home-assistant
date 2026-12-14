@@ -899,7 +899,7 @@ test("Skipped rooms stay separate from the next run and explain a blocked plan @
   await expect(gallery.getByText("Daily limits reset at midnight.", { exact: true }).first()).toBeVisible();
   await expect(gallery.getByRole("button", { name: /^Run plan/ })).toBeDisabled();
   await preview("daily_limit_reached", true);
-  await expect(skipped).toContainText("Home Assistant can't confirm this room's completed cleans.");
+  await expect(skipped).toContainText("Today’s clean count is unavailable");
   await expect(gallery.getByText("Daily limits reset at midnight.", { exact: true })).toHaveCount(0);
   await expect(gallery.getByText("Today’s clean count is unavailable", { exact: true }).first()).toBeVisible();
   await preview("plan_rooms_held");

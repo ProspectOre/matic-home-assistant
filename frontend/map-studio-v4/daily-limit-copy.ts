@@ -15,7 +15,7 @@ const dailyLimitReasonCopy = (reason: string, t: DailyLimitTranslate): string =>
     case "timezone_unavailable":
       return t("v4_daily_limit_reason_timezone_unavailable", "Home Assistant can't confirm the local day.");
     case "completion_history_unverified":
-      return t("v4_daily_limit_reason_completion_history_unverified", "Home Assistant can't confirm this room's completed cleans.");
+      return t("v4_plan_count_unverified", "Today’s clean count is unavailable");
     default:
       return t("v4_daily_limit_reason_unknown", "Home Assistant can't confirm this room limit.");
   }

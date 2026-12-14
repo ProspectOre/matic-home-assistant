@@ -314,7 +314,7 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
   await expect(kitchen).toBeChecked();
   await expect(view.getByText("1 of 3 completed today")).toBeVisible();
   await expect(view.getByText("Daily limit reached · 2 of 2")).toBeVisible();
-  await expect(view.getByText("Home Assistant can't confirm this room's completed cleans.")).toBeVisible();
+  await expect(view.getByText("Today’s clean count is unavailable")).toBeVisible();
   await expect(view.getByText("Daily limit reached · 0 of 2")).toHaveCount(0);
   await expect(view.locator(".check-lines")).toContainText("Skipping Living room and Office this time.");
   await expect(view.locator(".check-lines")).not.toContainText("when the limit resets");
@@ -405,7 +405,7 @@ test("saved plan preview describes an unverified daily cap without claiming comp
   const held = view.locator("[data-daily-limit-held]");
   await expect(held).toHaveText([
     "Kitchen Daily limit reached · 2 of 2",
-    "Office Home Assistant can't confirm this room's completed cleans.",
+    "Office Today’s clean count is unavailable",
   ]);
   await expect(view.getByRole("list", { name: "Skipped for now" })).not.toContainText("0 of 1");
 });

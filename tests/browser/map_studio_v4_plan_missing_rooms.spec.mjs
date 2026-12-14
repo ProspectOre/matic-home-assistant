@@ -90,3 +90,33 @@ test("Reconnect a room from a skipped plan on a phone @mobile", async ({ page },
   await expect(reconnect).toBeInViewport({ ratio: 1 });
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("reconnect-room.png"), scale: "css", animations: "disabled" });
 });
+
+test("daily limit with unconfirmed app history skips only the affected room @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, "plan-saved-intelligent");
+  await gallery.evaluate(el => {
+    el.narrow = true;
+    const state = el.getWorkspaceSnapshot();
+    const resource = state.resources.plans;
+    const plans = resource.value.plans.map(plan => {
+      if (plan.id !== state.planDraft.id) return plan;
+      const preview = plan.nextRunPreview;
+      return { ...plan, nextRunEstimateSeconds: null, nextRunPreview: { ...preview,
+        steps: preview.steps.filter(step => step.roomId !== "room-a"),
+        dailyLimitHeldRooms: [{ roomId: "room-a", name: "Kitchen", limit: 2, completedToday: 0,
+          reached: true, reason: "completion_history_unverified" }],
+      } };
+    });
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...resource, value: { ...resource.value, plans } } } });
+  });
+  const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
+  if (await expand.isVisible()) await expand.press("Enter");
+  const next = gallery.getByRole("list", { name: "Next run" });
+  await expect(next.getByRole("listitem")).toHaveCount(2);
+  await expect(next).not.toContainText("Kitchen");
+  await expect(gallery.locator("[data-daily-limit-held]")).toHaveText("Kitchen Today’s clean count is unavailable");
+  await expect(gallery.getByText(/Daily limit reached|Resets at midnight/)).toHaveCount(0);
+  await expect(gallery.getByRole("button", { name: /^Run plan/ })).toBeEnabled();
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("app-clean.png"), scale: "css", animations: "disabled" });
+});
