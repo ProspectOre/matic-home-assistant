@@ -194,6 +194,7 @@ test.describe("home shortcuts", () => {
     await page.clock.install({ time: now });
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await gallery.evaluate((element) => { element.simulateMotion = true; });
+    await expect(runButton(gallery, "Daily clean")).toBeVisible();
     // Hold the simulated start window open even on a busy browser worker.
     await page.clock.pauseAt(now + 60_000);
     await runButton(gallery, "Daily clean").click();
