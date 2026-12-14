@@ -91,16 +91,16 @@ test.describe("room daily limits", () => {
     });
     await expect(roomsGroup(gallery).getByText("1 of 3 completed today")).toBeVisible();
     await gallery.locator('[data-room-disclosure="room-a"]').click();
-    const cap = gallery.getByRole("combobox", { name: "Daily clean limit for Kitchen" });
-    await expect(cap).toHaveValue("3");
+    const cap = gallery.getByRole("group", { name: "Daily clean limit for Kitchen" });
+    await expect(cap.getByRole("button", { pressed: true })).toHaveText("3");
     await expect(cap).toHaveAccessibleDescription("Saved for this room");
     await expect(roomsGroup(gallery).getByText("1 of 3 completed today")).toHaveCount(1);
-    await cap.selectOption("2");
+    await cap.getByRole("button", { name: "2", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__dailyLimitIntent)).toEqual({
       type: "set-room-daily-limit", roomId: "room-a", limit: 2,
     });
-    await expect(cap).toHaveValue("3");
-    await cap.selectOption("");
+    await expect(cap.getByRole("button", { pressed: true })).toHaveText("3");
+    await cap.getByRole("button", { name: "No limit" }).click();
     await expect.poll(() => page.evaluate(() => window.__dailyLimitIntent)).toEqual({
       type: "set-room-daily-limit", roomId: "room-a", limit: null,
     });
@@ -148,15 +148,15 @@ test.describe("room daily limits", () => {
         expect((await edit.boundingBox()).height).toBeGreaterThanOrEqual(44);
         await panelOf(gallery).screenshot({ path: info.outputPath("daily-blocked.png"), scale: "css", animations: "disabled" });
         await edit.click();
-        const limit = gallery.getByRole("combobox", { name: "Daily clean limit for Kitchen" });
-        await expect(limit).toBeFocused();
-        await expect(limit).toHaveValue("2");
-        await expect(roomsGroup(gallery).getByRole("combobox")).toHaveCount(1);
+        const limit = gallery.getByRole("group", { name: "Daily clean limit for Kitchen" });
+        await expect(limit.getByRole("button", { pressed: true })).toBeFocused();
+        await expect(limit.getByRole("button", { pressed: true })).toHaveText("2");
+        await expect(roomsGroup(gallery).getByRole("combobox")).toHaveCount(0);
         await expect(roomsGroup(gallery).getByRole("switch")).toHaveCount(0);
         await panelOf(gallery).screenshot({ path: info.outputPath("daily-edit.png"), scale: "css", animations: "disabled" });
-        await limit.selectOption("3");
+        await limit.getByRole("button", { name: "3", exact: true }).click();
         // The gallery has no write service. Keep the confirmed limit until refreshed.
-        await expect(limit).toHaveValue("2");
+        await expect(limit.getByRole("button", { pressed: true })).toHaveText("2");
         await gallery.evaluate((element) => {
           const state = element.getWorkspaceSnapshot();
           const plans = state.resources.plans;
@@ -165,7 +165,7 @@ test.describe("room daily limits", () => {
           const resources = { ...state.resources, plans: { ...plans, value: { ...plans.value, rooms } } };
           element.replaceWorkspaceState(window.__galleryModule.withGalleryRoomPreview({ ...state, resources }));
         });
-        await expect(limit).toHaveValue("3");
+        await expect(limit.getByRole("button", { pressed: true })).toHaveText("3");
         await expect(gallery.getByRole("button", { name: "Clean 1 room", exact: true })).toBeEnabled();
         await edit.click();
         await expect(gallery.getByRole("button", { name: "Settings for Kitchen" })).toBeVisible();

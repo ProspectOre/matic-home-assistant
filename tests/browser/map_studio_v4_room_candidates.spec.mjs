@@ -319,12 +319,51 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
   await expect(view.locator(".check-lines")).toContainText("Skipping Living room and Office this time.");
   await expect(view.locator(".check-lines")).not.toContainText("when the limit resets");
   await view.getByRole("button", { name: "Settings for Kitchen" }).click();
-  const cap = view.getByRole("combobox", { name: "Daily clean limit for Kitchen" });
-  await expect(cap).toHaveValue("3");
-  await cap.selectOption("2");
+  const cap = view.getByRole("group", { name: "Daily clean limit for Kitchen" });
+  await expect(cap.getByRole("button", { pressed: true })).toHaveText("3");
+  await cap.getByRole("button", { name: "2", exact: true }).click();
   expect(await page.evaluate(() => window.__dailyUiIntents.at(-1))).toEqual({
     type: "set-room-daily-limit", roomId: "room-a", limit: 2,
   });
+  await cap.getByRole("button", { name: "Custom" }).click();
+  const input = cap.getByRole("spinbutton");
+  await expect(input).toBeFocused();
+  const count = () => page.evaluate(() => window.__dailyUiIntents.length);
+  const before = await count();
+  for (const value of ["", "0", "101", "1.5"]) {
+    await input.fill(value);
+    await cap.getByRole("button", { name: "Save" }).click();
+    await expect(input).toBeVisible();
+    expect(await count()).toBe(before);
+  }
+  await input.fill("42");
+  await cap.getByRole("button", { name: "Cancel" }).click();
+  expect(await count()).toBe(before);
+  await expect(cap.getByRole("button", { name: "Custom" })).toBeFocused();
+  await cap.getByRole("button", { name: "Custom" }).click();
+  await input.fill("100");
+  await input.press("Enter");
+  expect(await page.evaluate(() => window.__dailyUiIntents.at(-1))).toEqual({
+    type: "set-room-daily-limit", roomId: "room-a", limit: 100,
+  });
+  expect(await count()).toBe(before + 1);
+  await view.evaluate(el => {
+    const { resources } = el.state;
+    const { plans } = resources;
+    const rooms = plans.value.rooms.map(room => room.roomId === "room-a"
+      ? { ...room, dailyLimit: { limit: 100, completedToday: 1, reached: false } } : room);
+    el.state = { ...el.state, resources: { ...resources, plans: { ...plans, value: { ...plans.value, rooms } } } };
+  });
+  await cap.getByRole("button", { name: "100 per day", pressed: true }).click();
+  await expect(input).toHaveValue("100");
+  await input.fill("42");
+  await view.evaluate(el => {
+    el.state = { ...el.state, selection: { ...el.state.selection, floorId: "another-floor" } };
+  });
+  await expect(cap).toHaveCount(0);
+  await view.getByRole("button", { name: "Settings for Kitchen" }).click();
+  await expect(cap.getByRole("button", { name: "100 per day", pressed: true })).toBeVisible();
+  expect(await count()).toBe(before + 1);
   const axe = await new AxeBuilder({ page }).include("matic-map-rooms-v4").analyze();
   expect(axe.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 });

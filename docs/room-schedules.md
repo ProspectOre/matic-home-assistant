@@ -107,8 +107,8 @@ See [Stopping a plan](cleaning.md#stopping-a-plan) for thresholds and immediate 
 ## Daily clean limit
 
 A room can also cap how often it's cleaned in a day. In **Choose rooms**, open
-**Settings for {room}** and set **Daily clean limit** to 1 to 100 per day, or
-**No daily limit**. This setting stays with the room for future cleans.
+**Settings for {room}**. Under **Daily clean limit**, tap **1**, **2**, **3** or **No limit** to save immediately.
+For another count, choose **Custom**, enter 1–100 and tap **Save**. The limit applies to future cleans.
 
 - Each confirmed, completed clean of the room counts once, on the Home
   Assistant local day it ended. Stopped, partial and skipped cleans don't.

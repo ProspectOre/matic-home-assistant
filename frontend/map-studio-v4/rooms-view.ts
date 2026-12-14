@@ -4,6 +4,7 @@ import { controls } from "./controls";
 import { dialogStyles } from "./dialog-styles";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
+import { dailyLimitControl } from "./daily-limit-control";
 import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
 import { iconDue, iconOverflow } from "./workflow-icons";
@@ -110,6 +111,7 @@ export class MaticRoomsViewV4 extends LitElement {
     state: { attribute: false },
     localize: { attribute: false },
     _open: { state: true },
+    _customLimit: { state: true },
     _query: { state: true },
     _selectedOnly: { state: true },
   };
@@ -125,12 +127,17 @@ export class MaticRoomsViewV4 extends LitElement {
 .room-filter { display: flex; align-items: center; gap: var(--ms-space-2); flex-wrap: wrap; }
 .room-filter .ms-field { flex: 1 1 8rem; min-inline-size: 0; }
 .room-filter input { min-inline-size: 0; font-size: 1rem; }
-.room-limit { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }
+.room-limit { display: grid; min-inline-size: 0; gap: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }
 .ms-row:has(.room-limit:only-child) { row-gap: 0; }
 .ms-row--expanded:has(> .room-limit:only-child) { padding-block-start: 0; }
 .room-limit:only-child { border: 0; padding-block-start: 0; }
-.room-limit .ms-row__body { flex: 1 1 8rem; }
-.room-limit .ms-select { inline-size: auto; max-inline-size: 100%; }
+.limit-heading, .limit-entry { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); }
+.limit-heading strong { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.limit-options { display: flex; flex-wrap: wrap; padding: 2px; border-radius: var(--ms-radius-md); background: var(--ms-surface-card); }
+.limit-options .ms-btn { flex: 1 0 44px; min-inline-size: 44px; padding-inline: 2px; font: var(--ms-t-meta); white-space: normal; overflow-wrap: anywhere; }
+.limit-options .ms-btn:is(:first-child,:last-child) { flex-basis: 4rem; }
+.limit-entry .ms-field { flex: 1 1 5rem; min-inline-size: 0; }
+.limit-entry input { min-inline-size: 0; font-size: 1rem; }
 .room-filter button, .room-settings.ms-btn--sm { min-block-size: var(--ms-control); }
 ul.ms-group > li.ms-row { padding-block: 0; }
 ul.ms-group .ms-check { min-block-size: 48px; }
@@ -173,6 +180,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   protected _selectedOnly = false;
   protected _open: string | null = null;
   #limitOnly = false;
+  protected _customLimit = false;
 
   readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders);
   readonly #menu = new MenuController(this, ".more", "> button");
@@ -184,8 +192,13 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("state")) return;
     const previous = changed.get("state");
-    if (previous?.owner?.userKey !== this.state.owner?.userKey || previous?.selection.entryId !== this.state.selection.entryId || previous?.selection.floorId !== this.state.selection.floorId
-      || previous?.draftFloorOrdinal !== this.state.draftFloorOrdinal || (this.state.resources.plans.value?.rooms.length ?? 0) < 8) {
+    const contextChanged = previous?.owner?.userKey !== this.state.owner?.userKey || previous?.selection.entryId !== this.state.selection.entryId || previous?.selection.floorId !== this.state.selection.floorId
+      || previous?.draftFloorOrdinal !== this.state.draftFloorOrdinal;
+    if (contextChanged) {
+      this._customLimit = false;
+      this._open = null;
+    }
+    if (contextChanged || (this.state.resources.plans.value?.rooms.length ?? 0) < 8) {
       this._query = "";
       this._selectedOnly = false;
     }
@@ -241,7 +254,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     if (path.some(topLayer)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    this.#close();
+    if (this._customLimit) this.#editLimit(false);
+    else this.#close();
   };
 
   #close(): void {
@@ -251,7 +265,17 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(selector)?.focus());
   }
 
+  #editLimit(open: boolean): void {
+    this._customLimit = open;
+    void this.updateComplete.then(() => {
+      const target = this.renderRoot.querySelector<HTMLElement>(open ? ".limit-entry input" : "[data-custom-limit]");
+      target?.focus();
+      if (target instanceof HTMLInputElement) target.select();
+    });
+  }
+
   #toggle(id: string, limitOnly = false): void {
+    this._customLimit = false;
     this.#limitOnly = limitOnly;
     this._open = this._open === id ? null : id;
   }
@@ -472,7 +496,6 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           : differs(effective, state.selection) ? settingLabel(t, effective) : null;
     const open = this._open === room.roomId;
     const editLimit = !open && !locked && run?.blocker === "daily_limit_reached" && dailyLimit?.reached && !dailyLimit.reason;
-    const limitValue = dailyLimit?.limit == null ? "" : String(dailyLimit.limit);
     const limitLocked = locked || state.command === "pending";
     const defaults = open && !problem ? scheduleLine(t, state.locale, room.sharedCadence) : null;
     const bodyId = `room-settings-${index}`;
@@ -513,7 +536,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
               this.#toggle(room.roomId, editLimit);
               if (!editLimit) return;
               await this.updateComplete;
-              this.renderRoot.querySelector<HTMLSelectElement>(`[data-daily-limit="${CSS.escape(room.roomId)}"]`)?.focus();
+              this.renderRoot.querySelector<HTMLButtonElement>('.limit-options [aria-pressed="true"]')?.focus();
             }}
           >${editLimit ? t("v4_edit_limit", "Edit limit") : icon(open ? iconChevronUp : iconChevronDown)}</button>
         ` : nothing}
@@ -550,32 +573,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                 ${!state.selection.useRoomSchedule ? html`<small class="ms-meta">${t("v4_frequency_skip", "Using your settings for this clean.")}</small>` : nothing}
               </div>` : nothing}
             `}
-            <label class="room-limit">
-              <span class="ms-row__body">
-                <strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>
-                <small id="room-limit-scope">${t("v4_daily_limit_scope", "Saved for this room")}</small>
-              </span>
-              <select
-                class="ms-select"
-                data-daily-limit=${room.roomId}
-                aria-label=${t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room: room.name })}
-                aria-disabled=${limitLocked ? "true" : nothing}
-                aria-describedby=${this.#describe("room-limit-scope", held)}
-                .value=${limitValue}
-                @change=${(event: Event) => {
-                  const select = event.currentTarget as HTMLSelectElement;
-                  const raw = select.value;
-                  // Only a refreshed room can confirm a write. Keep the control
-                  // retryable even if the request fails without a new catalog.
-                  select.value = limitValue;
-                  if (limitLocked || raw === limitValue) return;
-                  this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit: raw === "" ? null : Number(raw) });
-                }}
-              >
-                <option value="">${t("v4_daily_limit_unlimited", "No daily limit")}</option>
-                ${Array.from({ length: 100 }, (_, i) => i + 1).map((limit) => html`<option value=${String(limit)} ?selected=${dailyLimit?.limit === limit}>${t("v4_daily_limit_per_day", "{count} per day", { count: formatNumber(state.locale, limit) })}</option>`)}
-              </select>
-            </label>
+            ${dailyLimitControl(t, state.locale, room.name, dailyLimit?.limit ?? null, limitLocked,
+              this.#describe("room-limit-scope", held), this._customLimit, (edit) => this.#editLimit(edit),
+              (limit) => this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit }))}
           </div>
         ` : nothing}
       </li>
