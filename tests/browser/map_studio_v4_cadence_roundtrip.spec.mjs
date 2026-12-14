@@ -646,3 +646,36 @@ for (const remaining of ["policy", "reference", "missing-room"]) {
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service }) => service))).toEqual(["delete_room_schedule"]);
   });
 }
+
+for (const [scope, selected] of [["shared", "vacuum_and_mop"], ["plan", "mop"]]) {
+  test(`direct mode change from ${scope} restores rules and saves ${selected} @mobile`, async ({ page }) => {
+    const initial = cadence(scope, 3, 2, "heavy_duty", false, true);
+    const fixture = await installPanelFixture(page, {
+      initialPlanCatalog: planCatalog({ policy: initial }), moduleSource: "packaged",
+    });
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    const panel = page.locator(fixture.panelTag);
+    await openPlanPicker(panel);
+    await panel.getByRole("button", { name: /^Daily clean/ }).click();
+    await openPlanRooms(panel);
+    await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    const mode = panel.getByRole("combobox", { name: "Cleaning mode for Kitchen" });
+    const room = () => panel.evaluate(el => el.getWorkspaceSnapshot().planDraft.rooms[0]);
+    const original = await room();
+    await mode.selectOption("vacuum_and_mop");
+    await expect(mode).toHaveAccessibleDescription(scope === "shared" ? /Room defaults stay unchanged/ : /vacuum and mop every clean/);
+    expect((await room()).cadence).toMatchObject({ scope: "plan", mopEveryN: null, coverageEveryN: 2, doCoverageNext: true });
+    await mode.selectOption("mop");
+    expect((await room()).cadence).toMatchObject({ coverageEveryN: null, doCoverageNext: false, periodicCoverageSetting: null });
+    await mode.selectOption("vacuum");
+    expect(await room()).toEqual(original);
+    await expect(mode).toHaveAccessibleDescription("");
+    await mode.selectOption(selected);
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+    const written = await page.evaluate(() => window.__panelFixture.serviceCalls[0].data.rooms[0]);
+    expect(written).toMatchObject({ cleaning_mode: selected, cadence: selected === "mop"
+      ? cadence("plan", null, null, null) : cadence("plan", null, 2, "heavy_duty", false, true) });
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.plans.value.plans[0].rooms[0].cleaningMode)).toBe(selected);
+  });
+}

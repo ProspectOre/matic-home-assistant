@@ -1,3 +1,4 @@
+import { roomModePatch, modeChangeNote } from "./room-mode";
 import { LitElement, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -522,8 +523,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const smartStop = room ? this.#roomSmartStop(room) : null;
     const blocked = room?.cadenceReasons?.some((reason) => BLOCKING.includes(reason));
     const relink = missing ? this.#relinkTarget(roomId) : null;
-    // While the mop schedule is on, the mode stays Vacuum.
-    const modeLocked = Boolean(room?.cadence?.mopEveryN);
+    const modeNote = open && room ? modeChangeNote(room, this.#t) : null;
     return html`<li class="ms-row" data-selected=${room ? "true" : nothing}>
       <label class="ms-check"><input
         type="checkbox"
@@ -578,14 +578,14 @@ export class MaticPlanViewsV4 extends LitElement {
               class="ms-select"
               aria-label=${this.#t("v4_room_cleaning_system_named", "Cleaning mode for {room}", { room: name })}
               aria-disabled=${gate.disabled}
-              aria-describedby=${[held, modeLocked ? "mode-reason" : null].filter(Boolean).join(" ") || nothing}
+              aria-describedby=${[held, modeNote ? "mode-reason" : null].filter(Boolean).join(" ") || nothing}
               .value=${room.cleaningMode}
               @change=${(event: Event) => {
                 const select = event.currentTarget as HTMLSelectElement;
                 if (held) select.value = room.cleaningMode;
-                else this.#patchRoom(index, { cleaningMode: select.value as CleaningMode });
+                else this.#patchRoom(index, roomModePatch(room, select.value as CleaningMode));
               }}
-            >${MODES.map((mode) => html`<option value=${mode} ?selected=${mode === room.cleaningMode} ?disabled=${modeLocked && mode !== "vacuum"}>${modeLabel(this.#t, mode)}</option>`)}</select>
+            >${MODES.map((mode) => html`<option value=${mode} ?selected=${mode === room.cleaningMode}>${modeLabel(this.#t, mode)}</option>`)}</select>
           </label>
           ${room.cleaningMode === "mop" ? nothing : html`<label class="field ms-field">${this.#t("vacuum_coverage", "Vacuum coverage")}
             <select
@@ -602,7 +602,7 @@ export class MaticPlanViewsV4 extends LitElement {
             >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === room.coverageSetting}>${coverageLabel(this.#t, option)}</option>`)}</select>
           </label>`}
         </div>
-        ${modeLocked ? html`<p class="schedule-note" id="mode-reason"><span>${this.#t("v4_cadence_clear_mop_to_change_normal", "Turn off Occasional mopping to change the cleaning mode.")}</span></p>` : nothing}
+        ${modeNote ? html`<p class="schedule-note" id="mode-reason" role="status">${modeNote}</p>` : nothing}
         ${roomSmartStop(this.#t, this.state.locale, name, room, held, (patch) => this.#patchRoom(index, patch), "plan")}
         ${scheduleBlock({
           t: this.#t,

@@ -565,7 +565,7 @@ test.describe("Schedule block", () => {
     await expect(schedule.getByRole("spinbutton", { name: "Optimal vacuum every clean" })).toHaveAccessibleDescription("Due every clean");
   });
 
-  test("occasional mopping steps Off to two, clamps typed one, and releases normal mode when off", async ({ page }) => {
+  test("occasional mopping steps Off to two, clamps typed one, and leaves cleaning modes available", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
     const schedule = gallery.getByRole("group", { name: "Cleaning frequency for Kitchen" });
     const mop = schedule.getByRole("spinbutton", { name: /^(Mop|Occasional mopping)/ });
@@ -578,7 +578,7 @@ test.describe("Schedule block", () => {
     await mop.press("Tab");
     await expect(mop).toHaveValue("2");
     const mode = gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" });
-    await expect(mode.locator('option[value="vacuum_and_mop"]')).toHaveJSProperty("disabled", true);
+    await expect(mode.locator('option[value="vacuum_and_mop"]')).toHaveJSProperty("disabled", false);
     await schedule.getByRole("button", { name: "Decrease Mop every 2 cleans", exact: true }).click();
     await expect(mop).toHaveCount(0);
     await expect(mode.locator('option[value="vacuum_and_mop"]')).toHaveJSProperty("disabled", false);
@@ -596,7 +596,7 @@ test.describe("Schedule block", () => {
     await expect(mop).toHaveValue("1");
     await expect(mop).toHaveAccessibleDescription(/This saved setting mops every clean/);
     await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }))
-      .toHaveAccessibleDescription("Turn off Occasional mopping to change the cleaning mode.");
+      .toHaveAccessibleDescription("");
     const before = (await snapshot(page)).planDraft;
     await mop.focus();
     await mop.press("Tab");
@@ -672,7 +672,7 @@ test.describe("Schedule block", () => {
 
     const shared = await loadGallery(page, { scenario: "plan-cadence-shared" });
     await expect(shared.getByRole("combobox", { name: "Cleaning mode for Kitchen" }))
-      .toHaveAccessibleDescription("Turn off Occasional mopping to change the cleaning mode.");
+      .toHaveAccessibleDescription("");
   });
 
   test("a save in flight holds every schedule control", async ({ page }) => {

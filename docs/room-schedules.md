@@ -3,8 +3,7 @@
 [Cleaning guide](cleaning.md) · [Plan actions](plan-actions.md#cleaning-frequency-and-smart-stop) · [How Matic confirms results](native-cleaning-results.md)
 
 Cleaning frequency changes what Matic does **when a room is cleaned**.
-It never starts the robot. To start a run at a particular time, schedule a
-plan in Home Assistant.
+To start a run at a particular time, schedule a plan in Home Assistant.
 
 ## Choose the work and how often
 
@@ -29,8 +28,10 @@ To change just one plan, choose **Customize for this plan** first.
 - **Vacuum rotation** sets **Quick**, **Optimal** or **Heavy duty** coverage
   every 1 to 100 cleans. It needs a mode that includes vacuuming.
 
-Use the plus and minus buttons or enter a number. Turning off a rule hides
-its controls. You can restore the setting by turning it back on while editing.
+Choosing **Mop** or **Vacuum and mop** replaces occasional mopping for this plan.
+**Mop** also removes vacuum rotation. If a shared rule conflicts, the room
+switches to plan settings without changing other plans. Switch back before
+editing frequency or saving to restore the previous rules.
 **Due next clean** means the work will be included on the next eligible run.
 
 ### Example — Kitchen
