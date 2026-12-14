@@ -1,3 +1,4 @@
+import { dailyLimitValue } from "./daily-limit-value";
 import { mdiPencilOutline } from "@mdi/js";
 import { css, html, nothing } from "lit";
 import { icon, iconChevronDown } from "./icons";
@@ -40,10 +41,11 @@ export const dailyLimitControl = (
   const { locale, host } = state;
   const offline = !host.connected || !host.robotConnected;
   const name = t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room });
-  const limit = daily?.limit ?? null;
-  const custom = limit !== null && limit > 3;
+  const limit = dailyLimitValue(daily);
+  const custom = limit != null && limit > 3;
   const editing = draft !== null;
-  const current = limit === null ? t("v4_daily_limit_unlimited", "No limit")
+  const current = limit === undefined ? ""
+    : limit === null ? t("v4_daily_limit_unlimited", "No limit")
     : t("v4_daily_limit_per_day", "{count} per day", { count: formatNumber(locale, limit) });
   const after = !host.connected
     ? t("v4_daily_limit_ha_offline", "Wait for Home Assistant to reconnect.")
@@ -53,7 +55,7 @@ export const dailyLimitControl = (
   if (after && !editing) return html`<div class="room-limit" role="group" aria-label=${name}>
     <div class="limit-heading">
       ${scope === null ? nothing : html`<strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>`}
-      <small class="ms-meta" role="status">${scope === null && !daily?.reason ? nothing : html`${current} · `}${after}</small>
+      <small class="ms-meta" role="status">${limit === undefined || (scope === null && !daily?.reason) ? nothing : html`${current} · `}${after}</small>
     </div>
     ${cleanHistory(t, locale, cleans)}
   </div>`;
@@ -68,7 +70,7 @@ export const dailyLimitControl = (
   return html`<div class="room-limit" role="group" aria-label=${name} aria-describedby=${description}>
     ${scope === null ? nothing : html`<div class="limit-heading">
       <strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>
-      <small class="ms-meta" id="room-limit-scope">${scope ?? (editing
+      <small class="ms-meta" id="room-limit-scope">${scope ?? (editing && limit !== undefined
         ? t("v4_daily_limit_current", "Current limit · {limit}", { limit: current })
         : t("v4_daily_limit_scope", "Applies to plans and one-time cleans."))}</small>
     </div>`}

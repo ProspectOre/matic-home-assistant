@@ -1,3 +1,4 @@
+import { dailyLimitValue } from "./daily-limit-value";
 import { css, html, nothing, type LitElement } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
@@ -36,7 +37,7 @@ export class PlanLimits {
       this.#active = null;
       this.#submitted = this.#draft = null;
     } else if (this.#submitted !== null && state.resources.plans.status === "ready"
-      && state.resources.plans.value?.rooms.find(room => room.roomId === id)?.dailyLimit?.limit === this.#submitted) {
+      && dailyLimitValue(state.resources.plans.value?.rooms.find(room => room.roomId === id)?.dailyLimit) === this.#submitted) {
       this.#edit(null);
     }
   }
@@ -66,7 +67,7 @@ export class PlanLimits {
     const daily = room.dailyLimit;
     const count = (value: number) => formatNumber(state.locale, value);
     const offline = !state.host.connected || !state.host.robotConnected;
-    const value = offline && daily?.limit ? t("v4_daily_limit_per_day", "{count} per day", { count: count(daily.limit) })
+    const value = offline && daily?.limit && !daily.reason ? t("v4_daily_limit_per_day", "{count} per day", { count: count(daily.limit) })
       : daily?.reason ? dailyLimitStatusCopy(daily, t, count)
       : daily?.limit ? dailyLimitProgressCopy(daily, t, count) : t("v4_daily_limit_unlimited", "No limit");
     const active = this.#active?.isConnected && this.#active.dataset.limitRoom === id;

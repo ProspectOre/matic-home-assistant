@@ -19,6 +19,14 @@ const openLimit = async (page, active = false) => {
     const panel = window.__limitPanel = window.__panelFixture.createPanel();
     const original = panel.hass.fetchWithAuth;
     window.__limits = [];
+    window.__rename = changed => {
+      catalog.rooms[0].name = changed ? "Office" : "Pantry";
+      if (changed) {
+        catalog.floor_token = "a".repeat(64);
+        catalog.rooms[0].daily_limit = { limit: 6, completed_today: 0, reached: true, reason: "room_identity_unconfirmed" };
+      }
+      window.__panelFixture.setPlanCatalog(catalog);
+    };
     window.__reserve = locked => {
       catalog.rooms[0].daily_limit_locked = locked;
       window.__panelFixture.setPlanCatalog(catalog);
@@ -33,7 +41,7 @@ const openLimit = async (page, active = false) => {
         return Response.json({ error: "room_reserved" }, { status: 409 });
       }
       if (result === "refused") return new Response(null, { status: 503 });
-      catalog.rooms[0].daily_limit.limit = limit;
+      catalog.rooms[0].daily_limit = { limit, completed_today: catalog.rooms[0].daily_limit.completed_today, reached: false };
       window.__panelFixture.setPlanCatalog(catalog);
       if (result === "lost") throw new Error("Response lost");
       return Response.json(catalog.rooms[0].daily_limit);
@@ -181,3 +189,38 @@ for (const target of ["robot", "Home Assistant"]) {
     expect(await page.evaluate(() => window.__limits)).toEqual([]);
   });
 }
+
+test("daily limit follows a rename but a reused room ID needs a fresh choice @mobile", async ({ page }, info) => {
+  await page.clock.install();
+  const { row, panel } = await openLimit(page);
+  await row.locator("[data-custom-limit]").click();
+  const field = row.getByRole("textbox");
+  await field.fill("9");
+  await page.evaluate(() => window.__rename(false));
+  await page.clock.runFor(31000);
+  await expect(field).toHaveAccessibleName("Daily clean limit for Pantry");
+  await expect(field).toHaveValue("9");
+  await page.evaluate(() => window.__rename(true));
+  await page.clock.runFor(31000);
+  await expect(row).toContainText("Office");
+  await expect(field).toHaveCount(0);
+  expect(await page.evaluate(() => window.__limits)).toEqual([]);
+  await row.locator("summary").click();
+  await expect(row).toContainText("Map changed · Choose a limit");
+  await expect(row.locator('[aria-pressed="true"]')).toHaveCount(0);
+  await panel.locator(".mobile-sheet").screenshot({ path: info.outputPath("limit-remap.png"), scale: "css", animations: "disabled" });
+  await row.locator("[data-custom-limit]").click();
+  await expect(field).toHaveValue("");
+  await field.fill("6");
+  const save = row.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect.poll(() => page.evaluate(() => window.__limits)).toEqual([6]);
+  await page.evaluate(() => window.__respond("refused"));
+  await expect(save).toBeEnabled();
+  await expect(field).toHaveValue("6");
+  await save.click();
+  await expect.poll(() => page.evaluate(() => window.__limits)).toEqual([6, 6]);
+  await page.evaluate(() => window.__respond("saved"));
+  await expect(row).toContainText("0 of 6 completed today");
+  await expect(field).toHaveCount(0);
+});

@@ -1288,7 +1288,7 @@
     "v4_last_seen_during_run": "Last seen during last clean",
     "v4_room_candidates_identity_unresolved": "Matic can't tell these rooms apart. Rename them in the robot app and wait for the updated room names to appear.",
     "v4_daily_limit_reason_invalid_policy": "Home Assistant can't confirm this room's limit.",
-    "v4_daily_limit_reason_room_identity_unconfirmed": "Home Assistant can't match this room on the map.",
+    "v4_daily_limit_reason_room_identity_unconfirmed": "Map changed · Choose a limit",
     "v4_daily_limit_reason_timezone_unavailable": "Home Assistant can't confirm the local day.",
     "v4_daily_limit_reason_unknown": "Home Assistant can't confirm this room limit.",
     "v4_archive_access_required": "Administrator access is required. Sign in again, then refresh saved maps.",

@@ -1,3 +1,4 @@
+import { dailyLimitValue } from "./daily-limit-value";
 import { sharedRulePlans } from "./shared-room-rules";
 // Plan, area, robot-setting and queue writes. effects.ts loads this module
 // only when one of those controls is used, keeping it out of startup.
@@ -119,7 +120,7 @@ export const setDailyRoomLimit = async (context: CatalogWriteContext, roomId: st
   }
   const room = refreshed?.rooms.find(candidate => candidate.roomId === roomId);
   const confirmed = Boolean(room && refreshed?.floorToken === catalog.floorToken
-    && (room.dailyLimit ? room.dailyLimit.limit === limit && (limit !== null || !room.dailyLimit.reason) : limit === null));
+    && dailyLimitValue(room.dailyLimit) === limit);
   const notice = confirmed
     ? context.helpers.notice("success", "v4_daily_limit_saved", "Daily limit saved")
     : room?.dailyLimitLocked ? null : context.failure;

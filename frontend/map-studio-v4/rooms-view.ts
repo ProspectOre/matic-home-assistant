@@ -1,3 +1,4 @@
+import { dailyLimitValue } from "./daily-limit-value";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues, TemplateResult } from "lit";
 import { controls } from "./controls";
@@ -181,7 +182,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
       this.#submittedLimit = this._customLimit = null;
       this._open = null;
     } else if (this.#submittedLimit !== null && this.state.resources.plans.status === "ready"
-      && this.state.resources.plans.value?.rooms.find(room => room.roomId === this._open)?.dailyLimit?.limit === this.#submittedLimit) {
+      && dailyLimitValue(this.state.resources.plans.value?.rooms.find(room => room.roomId === this._open)?.dailyLimit) === this.#submittedLimit) {
       this.#editLimit(null);
     }
     if (contextChanged || (this.state.resources.plans.value?.rooms.length ?? 0) < 8) {

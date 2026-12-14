@@ -11,7 +11,7 @@ const dailyLimitReasonCopy = (reason: string, t: DailyLimitTranslate): string =>
     case "invalid_policy":
       return t("v4_daily_limit_reason_invalid_policy", "Home Assistant can't confirm this room's limit.");
     case "room_identity_unconfirmed":
-      return t("v4_daily_limit_reason_room_identity_unconfirmed", "Home Assistant can't match this room on the map.");
+      return t("v4_daily_limit_reason_room_identity_unconfirmed", "Map changed · Choose a limit");
     case "timezone_unavailable":
       return t("v4_daily_limit_reason_timezone_unavailable", "Home Assistant can't confirm the local day.");
     case "completion_history_unverified":
