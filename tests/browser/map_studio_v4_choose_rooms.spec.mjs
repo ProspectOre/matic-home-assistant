@@ -394,7 +394,10 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await editor.getByRole("button", { name: "Settings for Bedroom" }).click();
   await expect(frequency).toBeInViewport({ ratio: 1 });
   await frequency.click();
-  await expect(editor.getByRole("radio", { name: "Always use plan settings" })).toHaveAccessibleDescription(/leave shared counts unchanged/);
+  await expect(editor.locator(".frequency-choice")).toBeInViewport({ ratio: 1 });
+  await expect(editor.getByRole("radio", { name: "Use room defaults" })).toHaveAccessibleDescription("Plans using these defaults count cleans together.");
+  await panelOf(gallery).screenshot({ path: info.outputPath("frequency.png"), scale: "css", animations: "disabled" });
+  await expect(editor.getByRole("radio", { name: "Always use plan settings" })).toHaveAccessibleDescription("Same clean every time. No shared count.");
   expect((await snapshot(page)).planDraft.rooms.map(room => room.cleaningMode)).toEqual(["vacuum", "vacuum", "vacuum", "vacuum"]);
   await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
   await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();

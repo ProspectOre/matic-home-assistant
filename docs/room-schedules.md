@@ -14,9 +14,9 @@ To start a run at a particular time, schedule a plan in Home Assistant.
 
 | Choice | What runs | Who shares the count |
 | --- | --- | --- |
+| **Always use plan settings** | The selected mode and coverage every time | Nobody. This plan leaves shared progress unchanged. |
 | **Use room defaults** | The room’s shared mopping and vacuum rules | Other plans using these defaults and eligible one-time cleans |
 | **Customize for this plan** | The rules you set in this plan | Only this plan |
-| **Always use plan settings** | The selected mode and coverage every time | Nobody. This plan leaves shared progress unchanged. |
 
 Rooms without frequency rules keep their usual settings. Selecting room defaults
 for a room that already has them shows the existing values. Save to join, then

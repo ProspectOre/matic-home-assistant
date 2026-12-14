@@ -514,9 +514,9 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     && !context.intervals.get(room.roomId + ":custom"));
   const choice = fixed ? "fixed" : policy.scope;
   const choices = [
+    ["fixed", t("v4_frequency_fixed", "Always use plan settings")],
     ["shared", t("v4_cadence_shared", "Use room defaults")],
     ["plan", t("v4_cadence_this_plan", "Customize for this plan")],
-    ["fixed", t("v4_frequency_fixed", "Always use plan settings")],
   ] as const;
   const selectedScope = choices.find(([key]) => key === choice)?.[1];
   const sharedDeleteToken = /^[0-9a-f]{64}$/u.test(input.catalogRoom?.sharedDeleteToken ?? "")
@@ -675,7 +675,10 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     }}
   >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${rotationLabel(t, state.locale, option, null)}</option>`)}</select>`;
   return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Cleaning frequency for {room}", { room: name })}>
-    <div class="schedule-head"><details class="frequency-choice">
+    <div class="schedule-head"><details class="frequency-choice" @toggle=${(event: Event) => {
+      const picker = event.currentTarget as HTMLDetailsElement;
+      if (picker.open) picker.scrollIntoView({ block: "nearest" });
+    }}>
       <summary><h3>${t("v4_room_schedule", "Cleaning frequency")} <small>${selectedScope}</small></h3>${icon(iconChevronRight)}
       </summary>
       <fieldset class="scope ms-group">
@@ -685,10 +688,9 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           const incompatible = prior && ((prior.mopEveryN !== null && room.cleaningMode !== "vacuum")
             || (prior.coverageEveryN !== null && room.cleaningMode === "mop"));
           const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
-          const hint = scope === "shared" ? t("v4_frequency_shared_hint", "Share rules and counts across plans.")
-            : scope === "plan" ? t("v4_frequency_private_hint", "Keep rules and counts in this plan only.")
-              : [t("v4_frequency_static_hint", "Same mode and coverage every clean."),
-                t("v4_frequency_no_count", "Cleans in this plan leave shared counts unchanged.")].join(" ");
+          const hint = scope === "shared" ? t("v4_frequency_shared_hint", "Plans using these defaults count cleans together.")
+            : scope === "plan" ? t("v4_frequency_private_hint", "Only cleans in this plan count.")
+              : t("v4_frequency_static_hint", "Same clean every time. No shared count.");
           return html`<label class="ms-row ms-switch-row"><span class="ms-row__body">${label}
             <small class="ms-meta" id=${"scope-" + scope}>${hint}</small></span><input
             aria-label=${label}

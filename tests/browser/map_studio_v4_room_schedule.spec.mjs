@@ -1162,7 +1162,7 @@ test("turn off one room interval in one tap without changing the other @mobile",
   await schedule.locator(".frequency-choice > summary").click();
   const picker = schedule.locator(".frequency-choice");
   await picker.evaluate(el => el.scrollIntoView({ block: "center" }));
-  await expect(picker.getByRole("radio", { name: "Customize for this plan" })).toHaveAccessibleDescription("Keep rules and counts in this plan only.");
+  await expect(picker.getByRole("radio", { name: "Customize for this plan" })).toHaveAccessibleDescription("Only cleans in this plan count.");
   await picker.screenshot({ scale: "css", path: info.outputPath("frequency-choices.png") });
   await chooseFrequency(schedule, "Use room defaults");
   await expect(picker.locator("summary")).toBeFocused();
