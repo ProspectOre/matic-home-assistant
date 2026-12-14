@@ -40,7 +40,7 @@ const motionBlockReason = (state: WorkspaceState): Reason => {
       : { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
 };
 
-const PLAN_PAUSED: Reason = { reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused" };
+const PLAN_PAUSED: Reason = { reason: "Open Edit to turn on this plan.", reasonKey: "v4_reason_run_plan_paused" };
 
 const PLAN_PREVIEW: Reason = {
   reason: "Couldn’t load plan details",

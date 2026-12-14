@@ -15,7 +15,7 @@ import { COVERAGES, MODES, coverageLabel, modeLabel, scheduleBlock } from "./pla
 import { PLAN_VIEWS_TAG } from "./element-tags";
 import { MenuController } from "./menu-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
-import { canEditCoordinates, draftForPlan, hasStoppableWork, initialWorkspaceState } from "./state";
+import { draftForPlan, initialWorkspaceState } from "./state";
 import { actionReason, PLAN_BLOCKERS, roomBlocker, selectPrimaryAction } from "./workflow-actions";
 import { formatDuration, formatList, translate } from "./localize";
 import {
@@ -218,50 +218,14 @@ export class MaticPlanViewsV4 extends LitElement {
       : this.#t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.");
   }
 
-  /** Run's "Plan enabled" switch and why it is held. */
-  #switchReason(): string | null {
-    const state = this.state;
-    if (state.pendingAction === "save-plan" || state.planWriteBlock) return this.#planChangeReason();
-    if (state.pendingAction === "run-plan") return this.#t("v4_reason_run_plan_checking", "Waiting for Home Assistant to check the next run.");
-    if (hasStoppableWork(state)) return this.#t("v4_reason_plan_switch_busy", "Can't change this until the robot finishes.");
-    if (!state.host.connected || !state.host.robotConnected) {
-      return this.#t("v4_reason_plan_switch_offline", "Waiting for Home Assistant to reach the robot again.");
-    }
-    return canEditCoordinates(state) ? null : this.#t("v4_reason_save_plan_map", "Waiting for the map to be ready.");
-  }
-
-  #switch() {
-    const enabled = this.state.planDraft.enabled;
-    const reason = this.#switchReason();
-    return html`
-      <label class="ms-switch-row">
-        <span class="ms-row__body">
-          <span id="enabled-label">${this.#t("v4_plan_can_run", "Plan enabled")}</span>
-          <small class="ms-meta" id="enabled-hint">${this.#t("v4_plan_can_run_on", "Allow this plan to run here, in automations, and through Home Assistant actions.")}</small>
-        </span>
-        <button
-          class="ms-switch"
-          type="button"
-          role="switch"
-          aria-checked=${String(enabled)}
-          aria-labelledby="enabled-label"
-          aria-describedby=${reason ? "enabled-hint enabled-reason" : "enabled-hint"}
-          aria-disabled=${reason ? "true" : nothing}
-          @click=${() => { if (!reason) this.#intent({ type: "set-plan-enabled", enabled: !enabled }); }}
-        ></button>
-      </label>
-      ${reason ? html`<p class="ms-meta" id="enabled-reason">${reason}</p>` : nothing}
-    `;
-  }
-
   /** One Run row: the position in Saved order, the name, its setting, and "Needs attention" on the blocking room. */
-  #runRow(name: string, setting: string, position: number | null, options: { readonly part?: number; readonly blocked?: boolean; readonly problem?: string | null; readonly smartStop?: string | null } = {}) {
+  #runRow(name: string, setting: string | null, position: number | null, options: { readonly part?: number; readonly blocked?: boolean; readonly problem?: string | null; readonly smartStop?: string | null } = {}) {
     return html`<li class="ms-row" ?data-break=${options.part !== undefined}>
       ${options.part === undefined ? nothing : html`<span class="ms-sr-only">${this.#t("v4_part_break", "Part {number} starts here; the robot may stop at the dock first", { number: this.#count(options.part) })}</span>`}
       ${position === null ? nothing : html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position)}</span>`}
       <span class="ms-row__body">
         <span class="ms-row__title"><bdi>${name}</bdi></span>
-        <span class="ms-row__detail">${setting}</span>
+        ${setting ? html`<span class="ms-row__detail">${setting}</span>` : nothing}
         ${options.smartStop ? html`<small data-smart-stop>${options.smartStop}</small>` : nothing}
         ${options.problem ? html`<small class="problem">${options.problem}</small>` : nothing}
         ${options.blocked ? this.#attention() : nothing}
@@ -304,10 +268,14 @@ export class MaticPlanViewsV4 extends LitElement {
           ? this.#t("v4_plan_summary_rooms_estimate_duration_one", "1 room · about {duration}", { duration })
           : this.#t("v4_plan_summary_rooms_estimate_duration", "{count} rooms · about {duration}", { count: this.#count(count), duration });
     const boundaries = ready && preview ? preview.missionBoundaries : [];
+    const first = steps[0];
+    const common = first && steps.length > 1 && steps.every(step =>
+      step.cleaningMode === first.cleaningMode && (first.cleaningMode === "mop" || step.coverageSetting === first.coverageSetting))
+      ? settingLabel(this.#t, first) : null;
     const rows = ready
       ? steps.map((step, index) => {
         const part = boundaries.indexOf(index);
-        return this.#runRow(step.name, settingLabel(this.#t, step), ordered ? index + 1 : null, {
+        return this.#runRow(step.name, common ? null : settingLabel(this.#t, step), ordered ? index + 1 : null, {
           ...(part < 0 ? {} : { part: part + 2 }), smartStop: this.#stepSmartStop(plan, step),
         });
       })
@@ -356,8 +324,8 @@ export class MaticPlanViewsV4 extends LitElement {
           : blocker === "room_missing"
             ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: null })}>${this.#t("v4_edit", "Edit")}</button>`
             : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
-      ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading">${rows}</ul>`}
-      <div class="plan-availability">${this.#switch()}</div>
+      ${common ? html`<p class="run-setting" id="run-setting">${common}</p>` : nothing}
+      ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ul>`}
     `;
   }
 
@@ -953,10 +921,10 @@ export class MaticPlanViewsV4 extends LitElement {
           @input=${(event: Event) => this.#patch({ name: (event.currentTarget as HTMLInputElement).value })}
         >
       </label>
-      ${state.directPlanEdit && draft.id !== null ? html`
+      ${draft.id !== null ? html`
         ${this.#endSwitch("edit-enabled", this.#t("v4_plan_can_run", "Plan enabled"), null,
           draft.enabled, held, (enabled) => this.#patch({ enabled }))}
-        ${this.#editorPreview()}
+        ${state.directPlanEdit ? this.#editorPreview() : nothing}
       ` : nothing}
       ${roomsGroup}
       ${orderGroup}

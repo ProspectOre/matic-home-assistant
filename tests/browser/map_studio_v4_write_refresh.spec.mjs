@@ -48,6 +48,11 @@ async function mount(page, initialPlanCatalog = catalog) {
   return panel;
 }
 
+// Exercise the existing immediate-write intent independently of the editor's draft.
+const switchPlan = panel => panel.evaluate(element => element.shadowRoot.querySelector("matic-map-shell-v4")
+  .dispatchEvent(new CustomEvent("matic-workspace-intent", { bubbles: true, composed: true,
+    detail: { type: "set-plan-enabled", enabled: !element.getWorkspaceSnapshot().planDraft.enabled } })));
+
 async function edit(page, panel) {
   await panel.getByRole("button", { name: "Edit Daily", exact: true }).click();
   // Wait for the view's scheduled focus handoff before typing in WebKit.
@@ -62,7 +67,7 @@ async function edit(page, panel) {
 for (const operation of ["save", "delete", "reset", "switch"]) {
   test(`acknowledged ${operation} reports a failed refresh and recovers by opening Plans again`, async ({ page }) => {
     const panel = await mount(page);
-    if (operation === "switch") await panel.getByRole("switch", { name: "Plan enabled", exact: true }).click();
+    if (operation === "switch") await switchPlan(panel);
     else if (operation === "save") {
       await edit(page, panel);
       await panel.getByRole("button", { name: "Save", exact: true }).click();
@@ -198,7 +203,7 @@ test("a switch on a plan deleted elsewhere goes back to Plans and sends nothing"
   await panel.getByRole("button", { name: /^Daily/ }).click();
   await panel.locator("[data-plan-preview]").click();
   await page.evaluate(() => { window.__planGone.armed = true; });
-  await panel.getByRole("switch", { name: "Plan enabled", exact: true }).click();
+  await switchPlan(panel);
   await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
   await expect(panel.getByText("This plan was removed elsewhere, so nothing was changed.", { exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(0);

@@ -1383,11 +1383,10 @@ test.describe("Map Studio v0.4 foundation", () => {
       // role=list covers ol and ul, so the tag carries "unnumbered".
       await expect(runList(gallery)).toHaveJSProperty("tagName", "UL");
       const rows = runList(gallery).getByRole("listitem");
-      await expect(rows).toHaveText(["Kitchen Vacuum · Optimal", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
+      await expect(rows).toHaveText(["Kitchen", "Living room", "Office"]);
+      await expect(runList(gallery)).toHaveAccessibleDescription("Vacuum · Optimal");
       await expect(rows.locator(".ms-chip.ms-num")).toHaveCount(0);
-      const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
-      await expect(enabled).toHaveAttribute("aria-checked", "true");
-      await expect(enabled).toHaveAccessibleDescription("Allow this plan to run here, in automations, and through Home Assistant actions.");
+      await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveCount(0);
       await expect(gallery.getByText("Returns to the dock when finished", { exact: true })).toHaveCount(0);
       await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true })).toBeEnabled();
       await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
@@ -1397,7 +1396,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("Run numbers Saved order and marks each part break", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-ordered" });
     await settleWorkspace(gallery);
-    await expect(runList(gallery).getByRole("listitem")).toHaveText(["1 Office Vacuum · Optimal", "2 Kitchen Vacuum · Optimal", "3 Living room Vacuum · Optimal"]);
+    await expect(runList(gallery).getByRole("listitem")).toHaveText(["1 Office", "2 Kitchen", "3 Living room"]);
     await expect(gallery.locator("[data-preview-order]")).toHaveText("Saved order");
 
     await gallery.evaluate((element) => element.setScenario("plan-run-areas"));
@@ -1413,6 +1412,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       "Part 4 starts here; the robot may stop at the dock first 5 Under the dining table Mop",
     ]);
     await expect(runList(gallery).getByText(/^Part \d+ starts here; the robot may stop at the dock first$/)).toHaveCount(3);
+
   });
 
   test("Run lists custom areas in their place and counts them apart from rooms", async ({ page }) => {
@@ -1446,15 +1446,21 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByText("0 rooms", { exact: true })).toHaveCount(0);
   });
 
-  test("a paused plan lists its rooms and turns on from the switch", async ({ page }) => {
+  test("a paused plan lists its rooms and can be enabled in Edit", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-run-paused" });
     await expect(gallery.getByText("3 rooms", { exact: true })).toBeVisible();
     await expect(gallery.getByRole("heading", { name: "In this plan", level: 3 })).toBeVisible();
     await expect(runList(gallery).getByRole("listitem")).toHaveText(["Kitchen Vacuum · Optimal", "Living room Vacuum · Optimal", "Office Vacuum · Optimal"]);
-    await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveAttribute("aria-checked", "false");
+    await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
     await expect(gallery.locator(".problem")).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true })).toBeDisabled();
+    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
+    const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
+    await expect(enabled).not.toBeChecked();
+    await enabled.click();
+    await expect(enabled).toBeChecked();
+    expect((await snapshot(page)).planDraft.dirty).toBe(true);
   });
 
   test("a paused plan with custom areas lists them in their places, in the picker and in Edit", async ({ page }) => {
@@ -1516,28 +1522,16 @@ test.describe("Map Studio v0.4 foundation", () => {
     expect(await intents.evaluate((seen) => seen)).toContainEqual({ type: "open-workflow", workflow: "plan" });
   });
 
-  test("the Run switch says why it is held", async ({ page }) => {
+  test("Edit holds Plan enabled during a save", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-intelligent" });
-    await settleWorkspace(gallery);
+    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
-    await expect(enabled).not.toHaveAttribute("aria-disabled", "true");
-    const base = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
-    const hint ="Allow this plan to run here, in automations, and through Home Assistant actions.";
-    for (const [patch, reason] of [
-      [{ command: "pending", pendingAction: "save-plan" }, "Waiting for Home Assistant to save the plan."],
-      [{ command: "pending", pendingAction: "run-plan" }, "Waiting for Home Assistant to check the next run."],
-      [{ activity: "cleaning" }, "Can't change this until the robot finishes."],
-      [{ host: { connected: true, robotConnected: false } }, "Waiting for Home Assistant to reach the robot again."],
-      [{ pageActive: false }, "Waiting for the map to be ready."],
-    ]) {
-      await gallery.evaluate((element, { value, base }) => {
-        element.replaceWorkspaceState({ ...base, ...value, ...(value.host ? { host: { ...base.host, ...value.host } } : {}) });
-      }, { value: patch, base });
-      await expect(enabled, reason).toHaveAttribute("aria-disabled", "true");
-      await expect(enabled, reason).toHaveAccessibleDescription(`${hint} ${reason}`);
-      await enabled.dispatchEvent("click");
-      expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft.enabled), reason).toBe(true);
-    }
+    await expect(enabled).toBeEnabled();
+    await gallery.evaluate(el => el.replaceWorkspaceState({ ...el.getWorkspaceSnapshot(), command: "pending", pendingAction: "save-plan" }));
+    await expect(enabled).toBeDisabled();
+    await expect(enabled).toHaveAccessibleDescription("Waiting for Home Assistant to save the plan.");
+    await enabled.dispatchEvent("click");
+    await expect(enabled).toBeChecked();
   });
 
   test("Run heads the list After this run while a plan is running", async ({ page }) => {
@@ -1551,7 +1545,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("heading", { name: "Next run", level: 3 })).toHaveCount(0);
   });
 
-  test("the Run switch pauses a saved plan through Home Assistant and says so", async ({ page }) => {
+  test("Edit saves Plan enabled through Home Assistant only after Save", async ({ page }) => {
     const rooms = [
       { room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [3, 0], [3, 3], [0, 3]] },
       { room_id: "hall", name: "Hall", boundary: [[3, 0], [6, 0], [6, 3], [3, 3]] },
@@ -1575,23 +1569,19 @@ test.describe("Map Studio v0.4 foundation", () => {
     await panel.getByRole("button", { name: /^Daily clean/ }).click();
     await panel.locator("[data-plan-preview]").click();
     await expect(panel.getByRole("button", { name: "Edit Daily clean", exact: true })).toBeFocused();
+    await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const enabled = panel.getByRole("switch", { name: "Plan enabled" });
     await expect(enabled).toHaveAttribute("aria-checked", "true");
     // From the keyboard, so every engine gives the switch focus (Safari does not on a click).
     await enabled.focus();
     await page.keyboard.press("Space");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(0);
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
     const call = await page.evaluate(() => window.__panelFixture.serviceCalls[0]);
     expect(call).toMatchObject({ domain: "matic_robot", service: "save_plan", data: { plan_id: "daily", enabled: false } });
-    await expect(panel.locator("[data-notice-slot], [data-notice-toast]").filter({ hasText: "Plan paused" }).first()).toBeVisible();
-    await expect(enabled).toHaveAttribute("aria-checked", "false");
-    // Focus stays on the switch after success and after failure.
-    await expect(enabled).toBeFocused();
-    await page.evaluate(() => window.__panelFixture.failNextService("save_plan"));
-    await page.keyboard.press("Space");
-    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(2);
-    await expect(enabled).toHaveAttribute("aria-checked", "false");
-    await expect(enabled).toBeFocused();
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().planDraft.enabled)).toBe(false);
+    await expect(panel.getByRole("switch", { name: "Plan enabled" })).toHaveCount(0);
   });
 
   test("Run's summary uses the one-room forms", async ({ page }) => {
@@ -1677,10 +1667,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     const base = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
     await gallery.evaluate((element, base) => element.replaceWorkspaceState({ ...base, command: "pending", pendingAction: "save-plan",
       planDraft: { ...base.planDraft, enabled: true } }), base);
-    await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveAttribute("aria-checked", "true");
+    await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveCount(0);
     await expect(gallery.locator(".problem")).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
-    await expect(gallery.getByText("Can't run this plan until you turn it on.")).toHaveCount(0);
+    await expect(gallery.getByText("Open Edit to turn on this plan.")).toHaveCount(0);
     // The save is done but the preview still says paused: it is stale, so it is retried.
     await gallery.evaluate((element, base) => element.replaceWorkspaceState({ ...base, planDraft: { ...base.planDraft, enabled: true } }), base);
     await expect(gallery.locator(".problem")).toHaveText("Home Assistant couldn't check this plan's next run.");
@@ -9300,7 +9290,7 @@ test.describe("plan primary action", () => {
   test("a paused plan says so before any blocker; a malformed token asks for a retry", async ({ page }) => {
     expect(await primary(page, "plan-cadence-blocked", { state: run, draft: { enabled: false } })).toMatchObject({
       id: "run-plan", enabled: false,
-      reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused", jump: undefined,
+      reason: "Open Edit to turn on this plan.", reasonKey: "v4_reason_run_plan_paused", jump: undefined,
     });
     expect(await primary(page, "plan-saved-intelligent", { preview: { previewToken: "not-a-token" } })).toMatchObject({
       enabled: false, reason: "Couldn’t load plan details", reasonKey: "v4_reason_run_plan_preview",
@@ -10630,6 +10620,7 @@ test.describe("Map Studio resolved theme colours", () => {
 
   test("checked switches keep their knob distinct from a custom theme's indicator", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-intelligent" });
+    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const toggle = gallery.getByRole("switch", { name: "Plan enabled", exact: true });
     for (const vars of [HA_LIGHT, HA_DARK, { ...HA_LIGHT, "--primary-color": "#777777", "--text-primary-color": "#777777" }]) {
       await theme(page, vars);
@@ -10804,9 +10795,10 @@ test.describe("Map Studio resolved theme colours", () => {
     await gallery.getByRole("button", { name: /^Brush width, / }).click();
     await expect.poll(() => style(gallery.getByRole("slider", { name: "Brush width slider" }), "accentColor"), "brush slider").toBe(indicator);
 
-    // Run's "Plan enabled" switch, on for an enabled plan.
+    // Edit’s "Plan enabled" switch, on for an enabled plan.
     await gallery.evaluate((element) => element.setScenario("plan-saved-intelligent"));
     await settleWorkspace(gallery);
+    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
     await expect(enabled).toHaveAttribute("aria-checked", "true");
     await expect.poll(() => enabled.evaluate((element) => getComputedStyle(element, "::before").backgroundColor), "checked switch").toBe(indicator);

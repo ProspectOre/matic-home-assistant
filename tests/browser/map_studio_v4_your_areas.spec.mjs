@@ -907,6 +907,8 @@ test("Next run opens a saved plan preview without starting it @mobile", async ({
   await gallery.getByRole("button", { name: "Next run", exact: true }).click();
   await expect(gallery.getByRole("heading", { name: "Daily clean", exact: true })).toBeVisible();
   await expect(gallery.getByRole("list", { name: "Next run" }).getByRole("listitem")).toHaveCount(3);
+  await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveCount(0);
+  await expect(gallery.getByText("Vacuum · Optimal", { exact: true })).toHaveCount(1);
   expect(await gallery.evaluate(el => el.__actions)).not.toContain("run-plan");
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("next-run.png"), scale: "css", animations: "disabled" });
 });

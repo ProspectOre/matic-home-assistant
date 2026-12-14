@@ -31,10 +31,12 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 /* Edit. */
 .edit { display: grid; gap: var(--ms-space-3); }
 .edit-group { min-inline-size: 0; }
-.edit-group > summary, .plan-availability, .plan-occupancy, .plan-home {
+.edit-group > summary, .plan-occupancy, .plan-home {
   --ms-local: var(--ms-surface-card); background: var(--ms-local); border-radius: var(--ms-radius-md);
 }
-.plan-availability { margin-block-start: var(--ms-space-4); padding: var(--ms-space-3); }
+.run-setting { margin: 0; padding: var(--ms-space-3) var(--ms-space-4); border-radius: var(--ms-radius-md) var(--ms-radius-md) 0 0; background: var(--ms-surface-card); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+.run-setting + [aria-describedby="run-setting"] { border-radius: 0 0 var(--ms-radius-md) var(--ms-radius-md); border-block-start: 1px solid var(--ms-line); }
+.run-setting + [aria-describedby="run-setting"] > .ms-row { min-block-size: 44px; }
 :host > .ms-meta { margin-block: var(--ms-space-2); }
 .edit-group > summary::-webkit-details-marker { display: none; }
 .edit-group[open] > summary .ms-icon { rotate: 180deg; }
