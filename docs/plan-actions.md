@@ -8,11 +8,14 @@
 | --- | --- |
 | List cleaning plans (`list_plans`) | Returns saved plans with their rooms, custom areas, settings and IDs, and the default plan. |
 | Preview next plan run (`preview_plan`) | Returns `plan`'s next order and settings, its `entries` (rooms and custom areas in run order) and a `preview_token` for Run plan, without running it. |
-| Create or replace cleaning plan (`save_plan`) | Saves `name` and `rooms` (rooms and custom areas, in order). The ID comes from the name unless you pass `plan_id`; saving an existing ID replaces that plan. |
+| Create or replace cleaning plan (`save_plan`) | Saves `name` and `rooms` (rooms and custom areas, in order). The ID comes from the name unless you pass `plan_id`. Saving an existing ID replaces that plan by default. |
 | Delete cleaning plan (`delete_plan`) | Deletes `plan`; refused while it runs. |
 | Reset room cleaning history (`reset_plan_history`) | Clears which rooms `plan` has cleaned, or every plan with `all_plans: true`. |
 | Reset room schedule progress (`reset_room_cadence`) | Resets mopping, vacuum rotation or both (`modes`) for one `room_id`, or every scheduled room, in the required `plan`. |
 | Delete shared room schedule (`delete_room_schedule`) | Removes one room's shared schedule from every plan that uses it, given its `room_id` and current `expected_token` from Matic Map. Usual cleaning settings and cleaning history remain. |
+
+Set `create_only: true` to reject a name or ID that already exists. Matic Map
+uses this protection for new plans. Editing a saved plan keeps its ID.
 
 `save_plan` also accepts `enabled` (default `true`), `run_behavior`
 (`intelligent` for Smart Order, the default, or `ordered` for Saved order),

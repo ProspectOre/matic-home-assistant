@@ -138,7 +138,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         : !canStartMotion(state) ? motionBlockReason(state)
           : state.manualRoomPreview.status === "error" ? { reason: "Can't start until Home Assistant checks the room settings.", reasonKey: "v4_reason_room_preview_unavailable" }
             : preview?.blocker === "daily_limit_reached" ? preview.dailyLimitHeldRooms?.some(room => room.reason)
-              ? { reason: "Some daily limits couldn’t be verified.", reasonKey: "v4_daily_limit_unverified" }
+              ? { reason: "Couldn’t confirm today’s clean count.", reasonKey: "v4_daily_limit_unverified" }
               : { reason: "Daily limits reset at midnight.", reasonKey: "v4_daily_limit_blocker" }
             : preview?.blocker ? { reason: "Can't start until you change the settings noted above.", reasonKey: "v4_reason_room_preview_blocked" }
               : { reason: "Waiting for the room settings check.", reasonKey: "v4_reason_room_preview_loading" }),

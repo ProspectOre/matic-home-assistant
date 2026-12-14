@@ -17,7 +17,7 @@ import { canEditCoordinates, draftForPlan, hasStoppableWork, initialWorkspaceSta
 import { actionReason, PLAN_BLOCKERS, roomBlocker, selectPrimaryAction } from "./workflow-actions";
 import { formatDuration, formatList, translate } from "./localize";
 import {
-  draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, withPlanAreas,
+  draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSummary, homePinSwitch, savedPlanAction } from "./home-shortcuts";
@@ -855,7 +855,9 @@ export class MaticPlanViewsV4 extends LitElement {
         .map((room) => ({ key: room.roomId, room: null, area: undefined, index: -1, position: -1 })),
     ];
     const areas = draft.areas.length;
-    const roomSummary = draft.rooms.length || areas
+    const roomSummary = state.planOrigin === "rooms" && !draft.id && !areas && draft.rooms.length
+      ? shortRoomList(this.#t, state.locale, draft.rooms.map((room) => nameOf(room.roomId)))
+      : draft.rooms.length || areas
       ? roomsAndAreas(this.#t, state.locale, draft.rooms.length, areas)
       : this.#t("v4_plan_rooms_empty_summary", "No rooms or custom areas selected");
     const needsAttention = draft.areas.some((area) => state.resources.areas.value?.areas
@@ -932,6 +934,8 @@ export class MaticPlanViewsV4 extends LitElement {
       <label class="field ms-field">${this.#t("plan_name", "Plan name")}
         <input
           maxlength="128"
+          placeholder=${draft.id ? nothing : this.#t("v4_plan_name_example", "e.g. Morning clean")}
+          enterkeyhint="done"
           autocomplete="off"
           ?readonly=${Boolean(held)}
           aria-disabled=${gate.disabled}

@@ -19,9 +19,9 @@ import {
 import { ROOMS_VIEW_TAG } from "./element-tags";
 import { isNativeSelectControl } from "./gesture-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
-import { formatList, translate } from "./localize";
+import { translate } from "./localize";
 import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
-import { dueLines, formatNumber, roomsAndAreas, type Translate } from "./plan-copy";
+import { dueLines, formatNumber, roomsAndAreas, shortRoomList, type Translate } from "./plan-copy";
 import { admittedManualRoomPreview, canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
 import {
   dailyLimitHeldSummaryCopy,
@@ -41,10 +41,6 @@ const catalogNames = (state: WorkspaceState, roomIds: readonly string[]): string
     const name = roomName(state, roomId);
     return name === null ? [] : [name];
   });
-
-const shortRoomList = (t: Translate, locale: string, names: string[]): string => names.length <= 3
-    ? formatList(locale, names)
-    : formatList(locale, [...names.slice(0, 2), t("v4_rooms_more", "{count} more", { count: formatNumber(locale, names.length - 2) })]);
 
 /**
  * The action bar's line: the rooms in preview order once a preview is

@@ -336,6 +336,9 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await panelOf(gallery).screenshot({ path: info.outputPath("save-as-plan.png"), scale: "css", animations: "disabled" });
   await save.click();
   await expect(gallery.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("heading", { name: "New plan", exact: true })).toBeVisible();
+  await expect(gallery.getByText("Kitchen, Living room, and 2 more", { exact: true })).toBeVisible();
+  await panelOf(gallery).screenshot({ path: info.outputPath("new-plan.png"), scale: "css", animations: "disabled" });
   expect((await snapshot(page)).planDraft.rooms.map(room => room.cleaningMode)).toEqual(["vacuum", "vacuum", "vacuum", "vacuum"]);
   await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
   await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();

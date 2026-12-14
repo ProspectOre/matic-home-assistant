@@ -11,6 +11,10 @@ export type Translate = (key: string, fallback: string, placeholders?: Readonly<
 /** A count as the language writes it. */
 export const formatNumber = (locale: string, value: number): string => new Intl.NumberFormat(locale).format(value);
 
+export const shortRoomList = (t: Translate, locale: string, names: string[]): string => names.length <= 3
+    ? formatList(locale, names)
+    : formatList(locale, [...names.slice(0, 2), t("v4_rooms_more", "{count} more", { count: formatNumber(locale, names.length - 2) })]);
+
 /**
  * A saved plan's entries in run order: a custom area, or null for the plan's
  * next room. Map Studio edits rooms only, so its areas come from the entries

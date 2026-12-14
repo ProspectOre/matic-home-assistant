@@ -73,6 +73,10 @@ MAX_SAVED_PLANS_PER_ROBOT = 256
 _MAX_PERSISTED_ROOM_FRAME_POINTS_PER_ROBOT = MAX_FLOOR_PLAN_BOUNDARY_POINTS
 
 
+class PlanAlreadyExistsError(HomeAssistantError):
+    """A new plan would replace an existing plan."""
+
+
 class SavedPlanLimitError(HomeAssistantError):
     """Raised when a robot already has the maximum saved plans."""
 
@@ -361,6 +365,7 @@ class PlanCatalog:
         plan: Mapping[str, Any],
         *,
         select: bool = True,
+        create_only: bool = False,
         floor_token: str | None = None,
         room_identities: Mapping[str, str] | None = None,
     ) -> None:
@@ -368,6 +373,14 @@ class PlanCatalog:
 
         async def commit(_lease: MetadataLockLease) -> None:
             async with self.cadence.cadence_commit(serial_number) as mutations:
+                if create_only:
+                    plans = self.repository.robot(serial_number)["plans"]
+                    name = str(plan["name"]).strip().casefold()
+                    if plan_id in plans or any(
+                        str(item.get("name", key)).strip().casefold() == name
+                        for key, item in plans.items()
+                    ):
+                        raise PlanAlreadyExistsError(plan_id)
                 mutations.append(
                     self.save_plan_transaction(
                         serial_number,

@@ -475,6 +475,9 @@
     "v4_room_search_empty": "No matching rooms",
     "v4_select_all_rooms": "Select all",
     "v4_edit_plan": "Edit plan",
+    "v4_plan_name_taken": "A plan already uses this name. Choose another name.",
+    "v4_plan_name_invalid": "Use letters or numbers in the plan name.",
+    "v4_plan_name_example": "e.g. Morning clean",
     "v4_new_plan": "New plan",
     "v4_plan_unsaved": "Unsaved changes",
     "v4_edit": "Edit",
@@ -1206,7 +1209,7 @@
     "v4_daily_limit_held_rooms": "Skipping {rooms} this time.",
     "v4_edit_limit_named": "Edit limit for {room}",
     "v4_edit_limit": "Edit limit",
-    "v4_daily_limit_unverified": "Some daily limits couldn’t be verified.",
+    "v4_daily_limit_unverified": "Couldn’t confirm today’s clean count.",
     "v4_daily_limit_blocker": "Daily limits reset at midnight.",
     "v4_daily_limit_room_named": "Daily clean limit for {room}",
     "v4_daily_limit_room_progress": "{room} ({progress})",
@@ -2387,6 +2390,9 @@
     "room_schedule_map_unconfirmed": {
       "message": "Home Assistant can't match a shared room schedule to a room on the current map. Open Matic Map, check the room, then save the plan again."
     },
+    "plan_already_exists": {
+      "message": "A plan already uses this name or ID. Choose another name or ID."
+    },
     "plan_name_unusable": {
       "message": "Home Assistant can't make a plan ID from this name. Add letters or numbers to the name, or set a plan ID."
     },
@@ -2941,6 +2947,10 @@
       "name": "Create or replace cleaning plan",
       "description": "Creates a plan or replaces an existing plan with the same ID.",
       "fields": {
+        "create_only": {
+          "name": "Create only",
+          "description": "Keep existing plans unchanged if the name or ID is already in use."
+        },
         "plan_id": {
           "name": "Plan ID",
           "description": "ID of the plan to replace. Omit it to derive the ID from the plan name."

@@ -18,7 +18,7 @@ from .client import CleaningMode, CoverageSetting
 from .managed_run import (
     validation_error,
 )
-from .plan_catalog import SavedPlanLimitError
+from .plan_catalog import PlanAlreadyExistsError, SavedPlanLimitError
 from .plan_model import (
     SharedRoomScheduleLockedError,
     SharedRoomScheduleMapChangedError,
@@ -313,9 +313,12 @@ async def _async_save_plan(
             plan_id,
             plan,
             select=call.data["select"],
+            create_only=call.data.get("create_only", False),
             floor_token=cadence_floor_token,
             room_identities=room_identities,
         )
+    except PlanAlreadyExistsError as err:
+        raise validation_error("Plan already exists", "plan_already_exists") from err
     except SavedPlanLimitError as err:
         raise validation_error(
             "The saved-plan limit is reached", "plan_limit_reached"

@@ -401,6 +401,7 @@ LIST_PLANS_SCHEMA = cv.make_entity_service_schema({})
 
 SAVE_PLAN_SCHEMA = cv.make_entity_service_schema(
     {
+        probatio.Optional("create_only", default=False): cv.boolean,
         probatio.Optional("plan_id"): probatio.All(
             cv.string, probatio.Length(min=1, max=64)
         ),

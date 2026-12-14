@@ -288,6 +288,15 @@ export const savePlan = async (context: CatalogWriteContext): Promise<void> => {
     const acknowledgedId = response === undefined && draft.id ? draft.id : parseSavedPlanId(response);
     if (draft.id && acknowledgedId !== draft.id) throw new BackendError("invalid-plan-save-response");
     savedId = acknowledgedId;
+  }, (error) => {
+    const { translation_domain: domain, translation_key: key } = (error ?? {}) as Record<string, unknown>;
+    if (domain === "matic_robot" && key === "plan_already_exists") {
+      return notice("error", "v4_plan_name_taken", "A plan already uses this name. Choose another name.");
+    }
+    if (domain === "matic_robot" && key === "plan_name_unusable") {
+      return notice("error", "v4_plan_name_invalid", "Use letters or numbers in the plan name.");
+    }
+    return context.failure;
   });
   if (saved) {
     // A save may finish after Back/discard or after another editor opens.
@@ -567,7 +576,7 @@ const refreshPlansAfterWrite = (context: CatalogWriteContext) => {
  * its settings; parked rooms and areas never are.
  */
 const planSaveRequest = (draft: PlanDraft, select: boolean): Record<string, unknown> => ({
-  ...(draft.id ? { plan_id: draft.id } : {}),
+  ...(draft.id ? { plan_id: draft.id } : { create_only: true }),
   name: draft.name.trim(),
   enabled: draft.enabled,
   run_behavior: draft.runBehavior,

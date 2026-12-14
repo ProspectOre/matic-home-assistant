@@ -134,7 +134,7 @@ if (!customElements.get(PLAN_TOOLS_TAG)) customElements.define(PLAN_TOOLS_TAG, M
 
 // The plan's heading: Run's plan name isolated in <bdi>, and the chip that
 // says the draft has unsaved changes.
-export const planTitle = (state: WorkspaceState, title: string, t: Translate) => html`${state.planView === "run" ? html`<bdi>${title}</bdi>` : title}${state.planDraft.dirty
+export const planTitle = (state: WorkspaceState, title: string, t: Translate) => html`${state.planView === "run" ? html`<bdi>${title}</bdi>` : title}${state.planDraft.id && state.planDraft.dirty
   ? html` <span class="ms-chip">${t("v4_plan_unsaved", "Unsaved changes")}</span>` : nothing}`;
 
 const planToolsTag = unsafeStatic(PLAN_TOOLS_TAG);
@@ -238,6 +238,11 @@ export const focusPlanTarget = (
   root: ParentNode,
   visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
 ): boolean => {
+  // The deferred heading focus must not interrupt typing in the new view.
+  if (state.workflow === "plan" && state.planView === "edit") {
+    const panel = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot;
+    if (panel?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot?.activeElement) return true;
+  }
   const target = planFocusTarget(previous, state, root);
   if (!visible(target)) return false;
   target.scrollIntoView({ block: "nearest" });
