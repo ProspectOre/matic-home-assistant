@@ -1,3 +1,4 @@
+import { PlanLimits, planLimitStyles } from "./plan-limits";
 import { sensorRows } from "./plan-sensors";
 import { moveAnnouncement, orderPicker } from "./plan-order";
 import { roomModePatch, modeChangeNote } from "./room-mode";
@@ -55,7 +56,8 @@ export class MaticPlanViewsV4 extends LitElement {
     });
   }
 
-  static override styles = planViewStyles;
+  static override styles = [...planViewStyles, ...planLimitStyles];
+  readonly #limits = new PlanLimits(this, intent => this.#intent(intent));
 
   static override properties = {
     state: { attribute: false },
@@ -185,12 +187,12 @@ export class MaticPlanViewsV4 extends LitElement {
     </li>`;
   }
 
-  // Plans' root: the plans, then Custom areas.
   #picker() {
     const catalog = this.state.resources.plans.value;
     const create = this.#t("v4_create_plan", "Create a plan");
     const areas = html`<div class="ms-group areas-row">${shelfRow(() => this.#intent({ type: "open-workflow", workflow: "areas" }),
-      this.#t("v4_custom_areas", "Custom areas"), iconNewArea, "areas")}</div>`;
+      this.#t("v4_custom_areas", "Custom areas"), iconNewArea, "areas")}
+      ${this.#limits.list(this.state, this.#t)}</div>`;
     if (!catalog?.plans.length) {
       return html`<div class="ms-empty">
         <p>${this.#t("v4_no_plans_hint", "Create a plan to reuse your rooms, areas, and cleaning settings.")}</p>
@@ -587,6 +589,7 @@ export class MaticPlanViewsV4 extends LitElement {
         </div>
         ${modeNote ? html`<p class="schedule-note" id="mode-reason" role="status">${modeNote}</p>` : nothing}
         ${roomSmartStop(this.#t, this.state.locale, name, room, held, (patch) => this.#patchRoom(index, patch), "plan")}
+        ${this.#limits.row(this.state, this.#t, roomId, true)}
         ${scheduleBlock({
           t: this.#t,
           state: this.state,

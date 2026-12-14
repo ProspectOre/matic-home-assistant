@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { formatNumber, type Translate } from "./plan-copy";
 
 /** Only the confirmed limit is selected. Typing a custom value never writes it. */
@@ -53,3 +53,20 @@ export const dailyLimitControl = (
     </div>`}
   </div>`;
 };
+
+export const dailyLimitStyles = css`
+.room-limit { display: grid; min-inline-size: 0; gap: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }
+.ms-row:has(.room-limit:only-child) { row-gap: 0; }
+.ms-row--expanded:has(> .room-limit:only-child) { padding-block-start: 0; }
+.room-limit:only-child { border: 0; padding-block-start: 0; }
+.limit-heading { display: grid; gap: 2px; }
+.limit-entry { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); }
+.limit-heading strong { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.limit-options { display: flex; flex-wrap: wrap; padding: 2px; border-radius: var(--ms-radius-md); background: var(--ms-surface-card); }
+.limit-options .ms-btn { flex: 1 0 44px; min-inline-size: 44px; padding-inline: 2px; font: var(--ms-t-meta); white-space: normal; overflow-wrap: anywhere; }
+.limit-options .ms-btn:is(:first-child,:last-child) { flex-basis: 4rem; }
+.limit-entry .ms-field { flex: 1 1 5rem; min-inline-size: 0; }
+.limit-entry input { min-inline-size: 0; font-size: 1rem; }
+.limit-entry input[aria-invalid="true"] { border-color: var(--ms-danger); }
+.limit-entry .ms-meta { flex-basis: 100%; margin: 0; }
+`;

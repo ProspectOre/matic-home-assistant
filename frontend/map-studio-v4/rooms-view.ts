@@ -4,7 +4,7 @@ import { controls } from "./controls";
 import { dialogStyles } from "./dialog-styles";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
-import { dailyLimitControl } from "./daily-limit-control";
+import { dailyLimitControl, dailyLimitStyles } from "./daily-limit-control";
 import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
 import { iconDue } from "./workflow-icons";
@@ -111,7 +111,7 @@ export class MaticRoomsViewV4 extends LitElement {
     _selectedOnly: { state: true },
   };
 
-  static override styles = [tokens, base, controls, dialogStyles, formControls, listStyles, css`
+  static override styles = [tokens, base, controls, dailyLimitStyles, dialogStyles, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
 .list-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
@@ -122,20 +122,7 @@ export class MaticRoomsViewV4 extends LitElement {
 .room-filter { display: flex; align-items: center; gap: var(--ms-space-2); flex-wrap: wrap; }
 .room-filter .ms-field { flex: 1 1 8rem; min-inline-size: 0; }
 .room-filter input { min-inline-size: 0; font-size: 1rem; }
-.room-limit { display: grid; min-inline-size: 0; gap: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }
-.ms-row:has(.room-limit:only-child) { row-gap: 0; }
-.ms-row--expanded:has(> .room-limit:only-child) { padding-block-start: 0; }
-.room-limit:only-child { border: 0; padding-block-start: 0; }
-.limit-heading { display: grid; gap: 2px; }
-.limit-entry { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); }
-.limit-heading strong { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-.limit-options { display: flex; flex-wrap: wrap; padding: 2px; border-radius: var(--ms-radius-md); background: var(--ms-surface-card); }
-.limit-options .ms-btn { flex: 1 0 44px; min-inline-size: 44px; padding-inline: 2px; font: var(--ms-t-meta); white-space: normal; overflow-wrap: anywhere; }
-.limit-options .ms-btn:is(:first-child,:last-child) { flex-basis: 4rem; }
-.limit-entry .ms-field { flex: 1 1 5rem; min-inline-size: 0; }
-.limit-entry input { min-inline-size: 0; font-size: 1rem; }
-.limit-entry input[aria-invalid="true"] { border-color: var(--ms-danger); }
-.limit-entry .ms-meta { flex-basis: 100%; margin: 0; }
+
 .room-filter button, .room-settings { min-block-size: var(--ms-control); }
 ul.ms-group > li.ms-row { padding-block: 0; }
 ul.ms-group .ms-check { min-block-size: 48px; }
