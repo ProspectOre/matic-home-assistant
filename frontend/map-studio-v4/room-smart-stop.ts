@@ -19,7 +19,7 @@ export const roomSmartStop = (
   const title = t("v4_smart_stop", "Smart Stop");
   const label = t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: name });
   const threshold = t("v4_smart_stop_threshold_named", "Finish threshold for {room}", { room: name });
-  const id = enabled && value > 0 ? "room-stop-detail" : "room-stop";
+  const id = "room-stop-detail";
   const change = (next: number) => {
     if (!held && next >= 0 && next <= 100) patch({ smartStopThreshold: next });
   };
@@ -30,9 +30,7 @@ export const roomSmartStop = (
     <label class="ms-switch-row">
       <span class="ms-row__body"><span class="stop-title">${title} <small class="ms-meta" id="stop-scope">${scope === "plan"
         ? t("v4_stop_plan_scope", "This plan only") : t("v4_stop_once_scope", "This clean only")}</small></span>
-        ${enabled && value > 0 ? nothing : html`<small id=${id} class="ms-meta">${enabled
-          ? t("v4_smart_stop_always", "Always finish this room before docking.")
-          : t("v4_smart_stop_room_off", "When stopped, Matic returns to the dock.")}</small>`}
+        ${enabled ? nothing : html`<small id=${id} class="ms-meta">${t("v4_smart_stop_room_off", "When stopped, Matic returns to the dock.")}</small>`}
       </span>
       <button type="button" class="ms-switch" role="switch" aria-label=${label}
         aria-checked=${String(enabled)} aria-disabled=${held ? "true" : nothing}
@@ -50,13 +48,12 @@ export const roomSmartStop = (
           else change(input.valueAsNumber);
         }}>
       ${step(1, t("v4_stepper_increase", "Increase {label}", { label: threshold }))}
+      <span class="stop-value ms-num" aria-hidden="true">${percent}%</span>
     </div>
-    ${value ? html`<div id=${id} class="stop-outcomes ms-meta">
-      <span class="ms-num">${t("v4_stop_below", "Under {percent}% done", { percent })}</span>
-      <span>${t("v4_stop_dock_now", "Dock right away")}</span>
-      <span class="ms-num">${value === 100 ? t("v4_stop_complete", "{percent}% done", { percent }) : t("v4_stop_at", "{percent}% or more", { percent })}</span>
-      <span>${t("v4_stop_finish_first", "Finish the room, then dock")}</span>
-      <span class="stop-unknown">${t("v4_smart_stop_room_on", "If progress is unknown, Matic finishes the room.")}</span>
-    </div>` : nothing}` : nothing}
+    <p id=${id} class="ms-meta">${value === 0
+      ? t("v4_smart_stop_always", "Always finish this room before docking.")
+      : value === 100
+        ? t("v4_stop_full_threshold", "When stopped, Matic finishes this room if progress is estimated at 100% or unknown. Otherwise, it docks right away.")
+        : t("v4_stop_threshold_detail", "When stopped, Matic finishes this room if it’s at least {percent}% done or progress is unknown. Otherwise, it docks right away.", { percent })}</p>` : nothing}
   </div>`;
 };

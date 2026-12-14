@@ -180,7 +180,7 @@ test.describe("plan Edit with custom areas", () => {
     const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
     const slider = gallery.getByRole("slider", { name: "Finish threshold for Kitchen", exact: true });
     await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
-    await expect(roomSwitch).toHaveAccessibleDescription(/Under 80% done.*Dock right away.*80% or more.*Finish the room, then dock.*If progress is unknown/);
+    await expect(roomSwitch).toHaveAccessibleDescription(/at least 80% done or progress is unknown.*Otherwise, it docks right away/);
     await expect(slider).toHaveValue("80");
     await slider.focus();
     await slider.press("ArrowRight");

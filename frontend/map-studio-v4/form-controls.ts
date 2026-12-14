@@ -25,14 +25,12 @@ font: var(--ms-t-meta);
 .ms-check input[aria-disabled="true"] { cursor: not-allowed; }
 /* A held row reads in the disabled colour, as a demoted card does. */
 .ms-check:has(input[aria-disabled="true"]) :is(bdi, small) { color: var(--ms-text-disabled); }
-.stop-adjust { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-2); }
+.stop-adjust { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 5ch; align-items: center; gap: var(--ms-space-2); }
 .stop-adjust .ms-range { min-inline-size: 0; padding: 0; touch-action: pan-y; }
 .stop-adjust .ms-btn { font-size: 1.25rem; padding: 0; }
 .room-stop { min-inline-size: 0; }
 .stop-title #stop-scope { display: inline; margin-inline-start: var(--ms-space-1); }
-.stop-outcomes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--ms-space-1) var(--ms-space-2); }
-.stop-outcomes .ms-num { color: var(--ms-text); font-weight: var(--ms-w-medium); }
-.stop-unknown { grid-column: 1 / -1; }
+.stop-value { font-weight: var(--ms-w-medium); text-align: end; }
 .room-stop .ms-meta { margin: 0; overflow-wrap: anywhere; }
 /* .ms-range: 44 px tall, no UA margin (MS-RESP-09), the indicator colour. */
 .ms-range { display: block; inline-size: 100%; min-block-size: var(--ms-control); margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
