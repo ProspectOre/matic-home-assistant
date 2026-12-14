@@ -398,5 +398,5 @@ test("the Activity timeline reaches Photos after its photo-load error and saved 
   await page.keyboard.press("Escape");
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
   await expect(heading(panel, "Activity")).toBeVisible();
-  await expect(panel.getByRole("region", { name: "Activity timeline" }).getByRole("combobox", { name: "Filter by type" })).toBeFocused();
+  await expect(panel.getByRole("region", { name: "Activity timeline" }).locator(".map-entry button").first()).toBeFocused();
 });

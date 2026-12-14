@@ -162,7 +162,7 @@ export class MaticRunHistoryV4 extends LitElement {
     const id = this.initialFilters?.mapId;
     const target = id ? this.renderRoot.querySelector<HTMLElement>(`[data-map-id="${CSS.escape(id)}"]`)
       : this.renderRoot.querySelector<HTMLElement>("[data-map-history]");
-    this.#waitingForMap = !!id && !target && this.state.resources.history.status === "loading";
+    this.#waitingForMap = !!id && !target && ["idle", "loading"].includes(this.state.resources.history.status);
     if (!target?.isConnected || target.offsetParent === null) return false;
     target.focus();
     return true;
@@ -903,16 +903,13 @@ export class MaticRunHistoryV4 extends LitElement {
       <p id="history-error" role="status">${history ? this.#t("v4_runs_stale", "Showing saved cleans. Couldn’t refresh history.")
         : this.#t("v4_runs_unavailable", "Couldn’t load cleaning history.")}</p>
       <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="history-error" @click=${() => this.emit({ type: "open-workflow", workflow: "runs" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing;
-    if (!history) {
-      return html`<div class="stack">${this.#next()}${!cleans || failure !== nothing ? failure
-        : html`<p class="ms-meta" role="status">${this.#t("v4_runs_loading", "Loading cleaning history…")}</p>`}
-        ${this.#timeline(null)}</div>`;
-    }
+    // Keep the timeline mounted while the independent clean history loads.
+    const loading = cleans && !history && failure === nothing;
     return html`
       <div class="stack">
         ${this.#next()}
-        ${failure}
-        ${!cleans || history.robotHistory || resource.status === "error" ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
+        ${loading ? html`<p class="ms-meta" role="status">${this.#t("v4_runs_loading", "Loading cleaning history…")}</p>` : failure}
+        ${!cleans || !history || history.robotHistory || resource.status === "error" ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
         ${this.#timeline(history)}
       </div>
     `;

@@ -324,3 +324,36 @@ test("Maps shows the saved name, floor and time and opens the selected version @
   await expect(timeline.getByRole("combobox", { name: "Day", exact: true })).toHaveValue("2026-08-29");
   await expect(latest).toBeFocused();
 });
+
+for (const move of [false, true]) {
+  test(`late Activity data respects ${move ? "new focus" : "the saved map opener"} @mobile`, async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
+    await gallery.evaluate(el => {
+      const state = el.getWorkspaceSnapshot();
+      window.originalResources = state.resources;
+      el.replaceWorkspaceState({ ...state, trail: null });
+    });
+    const timeline = gallery.getByRole("region", { name: "Activity timeline" });
+    const filter = timeline.getByRole("combobox", { name: "Filter by type" });
+    await filter.selectOption("maps");
+    const map = timeline.locator('[data-map-id="current-new"]');
+    await map.tap();
+    await gallery.evaluate(el => {
+      const state = el.getWorkspaceSnapshot();
+      const pending = { status: "loading", value: null, problem: null };
+      el.replaceWorkspaceState({ ...state, resources: { ...state.resources, history: pending, runs: pending } });
+    });
+    await gallery.getByRole("button", { name: "Back to Activity" }).tap();
+    await expect(filter).toBeFocused();
+    const history = timeline.getByRole("button", { name: "Map history" });
+    if (move) await history.focus();
+    for (const key of ["history", "runs"]) {
+      await gallery.evaluate((el, key) => {
+        const state = el.getWorkspaceSnapshot();
+        el.replaceWorkspaceState({ ...state, resources: { ...state.resources, [key]: window.originalResources[key] } });
+      }, key);
+      await expect(map).toBeVisible();
+      await expect(move ? history : map).toBeFocused();
+    }
+  });
+}
