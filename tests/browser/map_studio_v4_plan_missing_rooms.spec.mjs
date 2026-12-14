@@ -1,3 +1,4 @@
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 import { expect, test } from "@playwright/test";
 
 // A saved plan room that a map edit in the Matic app re-created with a new
@@ -318,4 +319,72 @@ test("daily limit reached by every room in the plan @mobile", async ({ page }, i
   await expect(gallery.locator("#run-heading")).toBeFocused();
   await expect(run).toBeEnabled();
   await expect(gallery.getByRole("list", { name: "Next run" }).getByRole("listitem")).toHaveCount(3);
+});
+
+test("occupied rooms leave the next run until the sensor clears @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, "plan-saved-intelligent");
+  const update = free => gallery.evaluate((el, free) => {
+    el.narrow = true;
+    const state = el.__beforeOccupancy ??= el.getWorkspaceSnapshot();
+    const resource = structuredClone(state.resources.plans);
+    const plan = resource.value.plans.find(item => item.id === state.planDraft.id);
+    const preview = plan.nextRunPreview;
+    const sensors = ["Island presence", "Sofa sensor", "binary_sensor.office"];
+    resource.value.occupancyChoices = sensors.map((name, index) => ({
+      entityId: index === 2 ? name : "binary_sensor.room_" + index, name,
+    }));
+    preview.heldRooms = preview.steps.map((step, i) => ({
+      roomId: step.roomId, name: step.name, sensor: resource.value.occupancyChoices[i].entityId,
+    })).slice(free);
+    preview.steps = preview.steps.slice(0, free);
+    if (!free) {
+      preview.blocker = "plan_rooms_held";
+      preview.previewToken = null;
+    }
+    plan.nextRunEstimateSeconds = null;
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: resource } });
+  }, free);
+  await update(0);
+  const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
+  if (await expand.isVisible()) await expand.press("Enter");
+  const list = gallery.getByRole("list", { name: "All rooms are occupied" });
+  await expect(list.locator("[data-held-rooms]")).toHaveCount(3);
+  await expect(list).not.toContainText("binary_sensor");
+  const run = gallery.getByRole("button", { name: /^Run plan/ });
+  await expect(run).toHaveCount(0);
+  const check = gallery.getByRole("button", { name: "Check again" });
+  await expect(check).toHaveAccessibleDescription("All rooms are occupied");
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("occupied-rooms.png"), scale: "css", animations: "disabled" });
+  await check.press("Enter");
+  await update(1);
+  await expect(run).toBeEnabled();
+  await expect(gallery.getByRole("list", { name: "Next run" }).getByRole("listitem")).toHaveCount(1);
+  await expect(gallery.locator("[data-held-rooms]")).toHaveCount(2);
+  await expect(check).toBeEnabled();
+  await update(3);
+  await expect(check).toHaveCount(0);
+  await expect(gallery.locator("[data-held-rooms]")).toHaveCount(0);
+});
+
+test("occupied rooms replace Run with Check again on Home and Plans @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, "home-shortcuts");
+  await gallery.evaluate(el => {
+    el.narrow = true;
+    const state = el.getWorkspaceSnapshot();
+    const resource = structuredClone(state.resources.plans);
+    const plan = resource.value.plans.find(item => item.id === "daily");
+    plan.nextRunPreview = { ...plan.nextRunPreview, steps: [], blocker: "plan_rooms_held",
+      previewToken: null, heldRooms: plan.rooms.map(({ roomId }) => ({
+        roomId, name: resource.value.rooms.find(room => room.roomId === roomId).name,
+        sensor: "binary_sensor.presence",
+      })) };
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: resource } });
+  });
+  const shortcut = gallery.locator(".quick-actions .shortcut").filter({ hasText: "Daily clean" });
+  await expect(shortcut.getByRole("button", { name: "Check again" })).toHaveAccessibleDescription("All rooms are occupied");
+  await spaceTab(gallery, "Plans").click();
+  await expect(gallery.locator('[data-plan-row="daily"]')).toContainText("All rooms are occupied");
+  await expect(gallery.getByRole("button", { name: "Check again" })).toHaveAccessibleDescription("All rooms are occupied");
 });

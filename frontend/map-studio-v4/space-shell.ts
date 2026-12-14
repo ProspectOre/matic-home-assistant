@@ -21,6 +21,7 @@ export { listStyles } from "./list-styles";
 // The Run preview explains shared room holds inline. Keep the reason available to shortcuts.
 export const selectPrimaryAction = (state: WorkspaceState): PrimaryAction | NoButtonAction => {
   const action = workflowAction(state);
+  if ("label" in action && action.reasonKey === "v4_plan_all_occupied") return noButton("rooms-occupied");
   if (action.id === "run-plan" && "label" in action && (action.reasonKey === "v4_daily_limit_blocker"
     || action.reasonKey === "v4_plan_count_unverified")) {
     const plan = state.resources.plans.value?.plans.find(item => item.id === state.planDraft.id);

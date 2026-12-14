@@ -745,6 +745,7 @@
     "v4_plan_limits_reset": "Reset at midnight",
     "v4_plan_all_limited": "Daily limit reached · Resets at midnight",
     "v4_plan_skipped": "Skipped for now",
+    "v4_plan_all_occupied": "All rooms are occupied",
     "v4_plan_occupied": "Occupied",
     "v4_plan_reconnect": "Reconnect",
     "v4_plan_review_room": "Review room",

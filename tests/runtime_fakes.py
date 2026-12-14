@@ -204,6 +204,7 @@ def entity_slam_map() -> SimpleNamespace:
 def mock_cadence() -> SimpleNamespace:
     """Return a cadence owner with no schedules and no daily limits."""
     return SimpleNamespace(
+        daily_limit_locked=MagicMock(return_value=False),
         daily_limit_state=MagicMock(return_value={"limit": None, "reached": False}),
         shared_cadence_delete_token=MagicMock(return_value=None),
         cadence_editor_state=MagicMock(return_value={"cadence": None}),

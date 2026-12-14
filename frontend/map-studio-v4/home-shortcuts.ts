@@ -80,7 +80,8 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     host.open(pin);
     if (review && action.jump) host.emit({ type: "set-plan-view", view: "edit", roomId: action.jump.roomId });
   };
-  const recheck = action?.reasonKey === "v4_plan_count_unverified";
+  const occupied = action?.reasonKey === "v4_plan_all_occupied";
+  const recheck = occupied || action?.reasonKey === "v4_plan_count_unverified";
   const check = pin.kind === "plan" && !held && !paused &&
     (recheck || action?.reasonKey === "v4_reason_run_plan_preview" || action?.id === "plans-unavailable");
   const checking = check && status === "loading";
@@ -91,6 +92,7 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     ${capped ? html`<small id=${reasonId}>${capped}</small>` : review ? html`<small id=${reasonId}>${actionReason(t, action, false, host.emit)}</small>`
       : check ? html`<small id=${reasonId} role="status">${checking
       ? t("v4_checking_schedule", "Loading plan…")
+      : occupied ? t("v4_plan_all_occupied", "All rooms are occupied")
       : recheck ? t("v4_plan_count_unverified", "Today’s clean count is unavailable")
       : t("v4_reason_run_plan_preview", "Couldn’t load plan details")}</small>` : lines}
     ${reasonAction?.reason ? html`<span class="card-lines"><span class="line" id=${reasonId} data-tone="warning">${icon(iconNoticeWarning)}${actionReason(t, reasonAction, false, host.emit)}</span></span>` : nothing}

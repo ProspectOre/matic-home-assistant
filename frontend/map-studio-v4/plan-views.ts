@@ -20,7 +20,7 @@ import { draftForPlan, initialWorkspaceState } from "./state";
 import { actionReason, planBlockReason, roomBlocker, selectPrimaryAction } from "./workflow-actions";
 import { formatDuration, translate } from "./localize";
 import {
-  planLimitState, dailyLimitSummary, draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
+  allRoomsOccupied, planLimitState, dailyLimitSummary, draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch, retryFocus, savedPlanAction } from "./home-shortcuts";
@@ -146,9 +146,11 @@ export class MaticPlanViewsV4 extends LitElement {
     const runAction = "label" in action && action.id === "run-plan" ? action : null;
     const runnable = Boolean(runAction?.enabled);
     const previewUnavailable = runAction?.reasonKey === "v4_reason_run_plan_preview";
-    const recheck = runAction?.reasonKey === "v4_plan_count_unverified";
+    const occupied = runAction?.reasonKey === "v4_plan_all_occupied";
+    const recheck = occupied || runAction?.reasonKey === "v4_plan_count_unverified";
     const capped = runAction?.reasonKey === "v4_daily_limit_blocker" ? dailyLimitSummary(this.#t, plan) : null;
-    const line2 = recheck ? this.#t("v4_plan_count_unverified", "Today’s clean count is unavailable") : previewUnavailable
+    const line2 = occupied ? this.#t("v4_plan_all_occupied", "All rooms are occupied")
+      : recheck ? this.#t("v4_plan_count_unverified", "Today’s clean count is unavailable") : previewUnavailable
       ? this.#t("v4_plan_preview_pending", "Next run unavailable")
       : capped ?? planRowLine2(this.#t, this.state.locale, plan);
     const reason = !recheck && !capped && plan.enabled && runAction && !runAction.enabled && runAction.reason
@@ -237,23 +239,29 @@ export class MaticPlanViewsV4 extends LitElement {
     </li>`;
   }
 
-  #skipped(preview: NonNullable<SavedPlan["nextRunPreview"]>, sensors: NonNullable<PlansCatalog["occupancyChoices"]>, limitState: ReturnType<typeof planLimitState>) {
+  #skipped(preview: NonNullable<SavedPlan["nextRunPreview"]>, sensors: NonNullable<PlansCatalog["occupancyChoices"]>, plan: SavedPlan) {
+    const limitState = planLimitState(plan);
+    const occupied = allRoomsOccupied(plan);
     const { heldRooms = [], dailyLimitHeldRooms = [], missingRooms = [] } = preview;
     if (!heldRooms.length && !dailyLimitHeldRooms.length && !missingRooms.length) return nothing;
     const capped = limitState === "reached";
     const unknown = limitState === "unknown";
-    const check = preview.blocker === "plan_rooms_held" || dailyLimitHeldRooms.some(room =>
+    const check = preview.blocker === "plan_rooms_held" || heldRooms.length > 0 || dailyLimitHeldRooms.some(room =>
       room.reason === "completion_history_unverified" || room.reason === "timezone_unavailable");
     const loading = this.state.resources.plans.status === "loading";
     return html`
       <div class="run-heading">
-        <h3 id="skipped-heading" tabindex="-1">${unknown ? this.#t("v4_plan_count_unverified", "Today’s clean count is unavailable")
+        <h3 id="skipped-heading" tabindex="-1">${occupied ? this.#t("v4_plan_all_occupied", "All rooms are occupied")
+          : unknown ? this.#t("v4_plan_count_unverified", "Today’s clean count is unavailable")
           : capped ? this.#t("v4_plan_limits_reached", "Daily limits reached") : this.#t("v4_plan_skipped", "Skipped for now")}</h3>
         ${capped ? html`<span class="ms-meta">${this.#t("v4_plan_limits_reset", "Reset at midnight")}</span>` : nothing}
       </div>
       <ul class="ms-group skipped" role="list" aria-labelledby="skipped-heading">
         ${heldRooms.map(room => {
-          const sensor = sensors.find(choice => choice.entityId === room.sensor)?.name;
+          const name = sensors.find(choice => choice.entityId === room.sensor)?.name;
+          const sensor = name && name !== room.sensor ? name : null;
+          if (occupied) return html`<li data-held-rooms><bdi>${room.name}</bdi>
+            ${sensor ? html`<bdi class="ms-meta">${sensor}</bdi>` : nothing}</li>`;
           return html`<li data-held-rooms><bdi>${room.name}</bdi>
             <span class="ms-meta">${this.#t("v4_plan_occupied", "Occupied")}${sensor ? html` · <bdi>${sensor}</bdi>` : nothing}</span></li>`;
         })}
@@ -334,7 +342,7 @@ export class MaticPlanViewsV4 extends LitElement {
       }));
     const allSkipped = !paused && (blocker === "plan_rooms_held" || blocker === "daily_limit_reached" || blocker === "room_missing");
     const skipped = !paused && (ready || allSkipped) && preview
-      ? this.#skipped(preview, catalog.occupancyChoices ?? [], planLimitState(plan)) : nothing;
+      ? this.#skipped(preview, catalog.occupancyChoices ?? [], plan) : nothing;
     if (allSkipped && skipped !== nothing) return skipped;
     const order = ordered ? this.#t("plan_ordered", "Saved order") : this.#t("plan_intelligent", "Smart Order");
     return html`

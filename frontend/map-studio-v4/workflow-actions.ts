@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceIntent, type WorkspaceState } from "./contracts";
 import { translate } from "./localize";
-import type { Translate } from "./plan-copy";
+import { allRoomsOccupied, type Translate } from "./plan-copy";
 import { robotName } from "./shell-presentation";
 import {
   admittedManualRoomPreview,
@@ -65,6 +65,7 @@ export const PLAN_BLOCKERS: Partial<Record<NextRunPreviewBlocker, Reason>> = {
 };
 
 export const planBlockReason = (plan: SavedPlan) => {
+  if (allRoomsOccupied(plan)) return { reason: "All rooms are occupied", reasonKey: "v4_plan_all_occupied" };
   const preview = plan.nextRunPreview;
   if (preview?.blocker === "daily_limit_reached" && preview.dailyLimitHeldRooms?.some(room => room.reason)) {
     return { reason: "Today’s clean count is unavailable", reasonKey: "v4_plan_count_unverified" };

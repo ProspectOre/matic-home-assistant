@@ -100,6 +100,14 @@ export const dueLines = (t: Translate, locale: string, steps: readonly NextRunPr
   ].filter((line): line is string => Boolean(line));
 };
 
+export const allRoomsOccupied = (plan: SavedPlan): boolean => {
+  const preview = plan.nextRunPreview;
+  if (preview?.blocker !== "plan_rooms_held" || preview.steps.length || !preview.heldRooms?.length
+    || preview.missingRooms?.length || preview.dailyLimitHeldRooms?.length || planAreas(plan).length) return false;
+  const occupied = new Set(preview.heldRooms.map(room => room.roomId));
+  return plan.rooms.length > 0 && plan.rooms.every(room => occupied.has(room.roomId));
+};
+
 export const planLimitState = (plan: SavedPlan): "reached" | "unknown" | null => {
   const preview = plan.nextRunPreview;
   const limits = preview?.dailyLimitHeldRooms;

@@ -64,6 +64,7 @@ export const shellWorkflowStyles = css`
 
     .panel-back { flex: none; }
     .panel-heading { margin-block-end: var(--ms-space-2); }
+    .mobile-sheet[data-workflow="none"] .panel-heading:has(> .ms-sr-only:only-child) { margin-block-end: 0; }
     .queue [aria-current="step"] .ms-row__lead {
       background: var(--ms-resolved-accent-fill, var(--ms-accent)); color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent));
     }
