@@ -459,9 +459,9 @@ export const withoutLegacyCoverage = (policy: RoomCadencePolicy): RoomCadencePol
 /** Why Reset can't run now, or null: it needs a clean draft, an idle robot and a live map. */
 export const resetBlock = (t: Translate, state: WorkspaceState): string | null =>
   state.planDraft.dirty
-    ? t("v4_reason_reset_unsaved", "Can't reset until you save or cancel your changes.")
+    ? t("v4_reason_reset_unsaved", "Save or cancel your changes first.")
     : state.command !== "idle" || state.managedLock || (state.activity !== "idle" && state.activity !== "docked") || state.dataMode !== "live"
-      ? t("v4_reason_reset_busy", "Can't reset until the robot is idle and the map is live.")
+      ? t("v4_reason_reset_busy", "Wait for Matic to be idle and the map to be live.")
       : null;
 
 /** What the schedule block needs from the Edit view that shows it. */
@@ -535,9 +535,6 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     : row.status ? html`<small class=${row.every === null || row.every === 1 ? "ms-sr-only" : "ms-meta"} id=${id}>${row.status}</small>` : nothing;
   // Reset requires a clean draft, an idle robot and a live map.
   const block = resetBlock(t, state);
-  const deleteBlock = !block ? null : state.planDraft.dirty
-    ? t("v4_reason_delete_schedule_unsaved", "Save or cancel your changes before deleting this schedule.")
-    : t("v4_reason_delete_schedule_busy", "Wait until the robot is idle and the map is live before deleting this schedule.");
   const resetOff = Boolean(held || block);
   const resetButton = (kind: CadenceResetMode, className: string, reasonId: string, role: "menuitem" | null = null) => html`<button
     class=${className}
@@ -586,7 +583,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
             role="menuitem"
             tabindex="-1"
             aria-disabled=${resetOff ? "true" : nothing}
-            aria-describedby=${(held ?? (deleteBlock ? "delete-schedule-reason" : null)) ?? nothing}
+            aria-describedby=${(held ?? (block ? "reset-reason" : null)) ?? nothing}
             @click=${() => {
               if (resetOff || !draft.id || !sharedDeleteToken) return;
               context.menu.close(false);
@@ -601,7 +598,6 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         ` : nothing}
       </div>
       ${block ? html`<div class="room-more__reason">${reasonLine("reset-reason", block, "p")}</div>` : nothing}
-      ${canDeleteShared && deleteBlock ? html`<div class="room-more__reason">${reasonLine("delete-schedule-reason", deleteBlock, "p")}</div>` : nothing}
     </div>` : nothing}
   </div>` : nothing;
   const row = (kind: ScheduleKind, data: ScheduleRow, level: unknown) => {

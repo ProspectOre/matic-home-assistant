@@ -341,7 +341,7 @@ test("shared schedule deletion confirms one token-bound write and preserves priv
 
   const first = await openSharedDeleteDialog(page, panel);
   await expect(first.dialog).toContainText('"Daily clean" and "Weekend clean"');
-  await expect(first.dialog).toContainText("Those plans keep their usual cleaning settings");
+  await expect(first.dialog).toContainText("will use their usual settings for Kitchen");
   await first.dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(first.dialog).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Settings for Kitchen", exact: true })).toBeFocused();
@@ -435,7 +435,7 @@ test("paused shared schedule remains deletable without reset controls @safety", 
   const { schedule, dialog } = await openSharedDeleteDialog(page, panel);
   await expect(schedule.getByRole("button", { name: "Reset mopping progress for Kitchen", exact: true })).toHaveCount(0);
   await expect(schedule.getByRole("button", { name: "Reset vacuum rotation progress for Kitchen", exact: true })).toHaveCount(0);
-  await expect(dialog).toContainText("every plan using it");
+  await expect(dialog).toContainText('"Daily clean" and "Weekend clean" will use their usual settings for Kitchen.');
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

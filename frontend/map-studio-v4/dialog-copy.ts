@@ -36,10 +36,10 @@ export const dialogCopy = (
   const plans = state.resources.plans.value;
   const resetRoomName = (request && plans?.rooms.find((room) => room.roomId === request.roomId)?.name)
     || request?.roomId || "room";
-  const sharedCadence = request
+  const policy = request
     ? plans?.plans.find((plan) => plan.id === request.planId)
-      ?.rooms.find((room) => room.roomId === request.roomId)?.cadence?.scope === "shared"
-    : false;
+      ?.rooms.find((room) => room.roomId === request.roomId)?.cadence
+    : undefined;
   const resetMode = request?.mode ?? "mop";
   switch (dialog) {
     case "confirmDeletePlan":
@@ -84,11 +84,11 @@ export const dialogCopy = (
       return {
         title: t("v4_delete_shared_schedule_title", "Delete shared schedule?"),
         detail: request.planNames.length
-          ? t("v4_delete_shared_schedule_detail", "This removes {room}'s shared schedule, progress, and next-clean requests from every plan using it: {plans}. Those plans keep their usual cleaning settings. Private schedules and cleaning history are unchanged.", {
+          ? t("v4_delete_shared_schedule_detail", "{plans} will use their usual settings for {room}. The shared rules, counts and next-clean requests will be deleted. Private rules and cleaning history stay intact.", {
             room: request.roomName,
             plans,
           })
-          : t("v4_delete_shared_schedule_orphan_detail", "No plans use {room}'s shared schedule. This removes the unused schedule, progress, and next-clean requests. Plans and cleaning history are unchanged.", { room: request.roomName }),
+          : t("v4_delete_shared_schedule_orphan_detail", "No plans use the shared rules for {room}. Deleting them clears their counts and next-clean requests. Cleaning history stays intact.", { room: request.roomName }),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("v4_delete_shared_schedule", "Delete shared schedule"),
         action: "delete-schedule",
@@ -102,12 +102,14 @@ export const dialogCopy = (
             ? t("v4_reset_mop_cadence_title", "Reset mopping progress?")
             : t("v4_reset_coverage_cadence_title", "Reset vacuum rotation progress?"),
         detail: resetMode === "both"
-          ? t("v4_reset_shared_cadence_both_detail", "Reset both counts for {room} in all plans sharing this schedule. Any work moved up to the next clean returns to its usual schedule. Cleaning history doesn't change.", { room: resetRoomName })
-          : sharedCadence
-            ? t("v4_reset_shared_cadence_detail", "Reset the count for {room} in all plans sharing this schedule. Any work moved up to the next clean returns to its usual schedule. Other work and cleaning history don't change.", { room: resetRoomName })
-            : t("v4_reset_private_cadence_detail", "Reset the count for {room} in this plan only. Any work moved up to the next clean returns to its usual schedule. Other work and cleaning history don't change.", { room: resetRoomName }),
+          ? t("v4_reset_shared_cadence_both_detail", "Both counts for {room} will restart at zero across all plans using room defaults. Cleaning history stays intact.", { room: resetRoomName })
+          : policy?.scope === "shared"
+            ? t("v4_reset_shared_cadence_detail", "The count for {room} will restart at zero across all plans using room defaults. Other counts and cleaning history stay intact.", { room: resetRoomName })
+            : t("v4_reset_private_cadence_detail", "The count for {room} will restart at zero in this plan only. Other counts and cleaning history stay intact.", { room: resetRoomName }),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("v4_reset", "Reset"),
+        ...((resetMode !== "coverage" && policy?.doMopNext) || (resetMode !== "mop" && policy?.doCoverageNext)
+          ? { consequence: t("v4_reset_next_request", "This also cancels the request to do this work on the next clean.") } : {}),
         action: "reset-room-cadence",
       };
   }

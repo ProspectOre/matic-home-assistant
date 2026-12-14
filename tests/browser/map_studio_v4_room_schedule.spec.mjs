@@ -478,11 +478,11 @@ test.describe("room schedule model", () => {
         history: m.resetBlock(t, { ...state, dataMode: "history" }),
         command: m.resetBlock(t, { ...state, command: "pending" }),
       };`);
-    const busy = "Can't reset until the robot is idle and the map is live.";
+    const busy = "Wait for Matic to be idle and the map to be live.";
     expect(result).toEqual({
       none: { mop: false, coverage: false }, zero: { mop: false, coverage: false }, counted: { mop: true, coverage: false },
       flagged: { mop: false, coverage: true }, unverified: { mop: false, coverage: true },
-      idle: null, dirty: "Can't reset until you save or cancel your changes.", busy, history: busy, command: busy,
+      idle: null, dirty: "Save or cancel your changes first.", busy, history: busy, command: busy,
     });
   });
 });
@@ -1078,8 +1078,8 @@ test.describe("room menu and Reset", () => {
   });
 
   for (const [why, setup, reason] of [
-    ["unsaved changes", "dirty", "Can't reset until you save or cancel your changes."],
-    ["a busy robot", "{ ...s, activity: \"cleaning\" }", "Can't reset until the robot is idle and the map is live."],
+    ["unsaved changes", "dirty", "Save or cancel your changes first."],
+    ["a busy robot", "{ ...s, activity: \"cleaning\" }", "Wait for Matic to be idle and the map to be live."],
   ]) {
     test(`Reset waits for ${why}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
@@ -1145,7 +1145,7 @@ test.describe("Reset through Home Assistant", () => {
       await panel.getByRole("dialog", { name: "Reset mopping progress?" }).getByRole("button", { name: "Reset", exact: true }).click();
       await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data])))
         .toEqual([["reset_room_cadence", { plan: "daily", room_id: "room-a", modes: ["mop"] }]]);
-      await expect(panel.getByText(failing ? "Mopping progress wasn't reset; try again." : "Mopping progress reset", { exact: true }).first()).toBeVisible();
+      await expect(panel.getByText(failing ? "Couldn’t reset mopping progress. Try again." : "Mopping progress reset", { exact: true }).first()).toBeVisible();
       await expect(schedule).toBeVisible();
       await expect(panel.getByRole("button", { name: "Done", exact: true })).toBeVisible();
     });
