@@ -1205,6 +1205,7 @@
     "v4_viewpoint_no_map": "Connect to the live map to add a viewpoint.",
     "v4_robot_trail": "Robot trail",
     "v4_notice_trail_unavailable": "That trail isn't available on this map.",
+    "v4_daily_limit_plan_scope": "Saves immediately for all plans and one-time cleans.",
     "v4_daily_limit_scope": "Applies to plans and one-time cleans.",
     "v4_daily_limits": "Daily clean limits",
     "v4_daily_limit_title": "Daily clean limit",

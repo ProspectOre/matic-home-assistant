@@ -5,7 +5,7 @@ import { formatNumber, type Translate } from "./plan-copy";
 export const dailyLimitControl = (
   t: Translate, locale: string, room: string, limit: number | null, locked: boolean,
   description: string | typeof nothing, draft: string | null, edit: (value: string | null) => void,
-  save: (value: number | null) => void,
+  save: (value: number | null) => void, scope?: string,
 ) => {
   const name = t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room });
   const custom = limit !== null && limit > 3;
@@ -23,9 +23,9 @@ export const dailyLimitControl = (
   return html`<div class="room-limit" role="group" aria-label=${name} aria-describedby=${description}>
     <div class="limit-heading">
       <strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>
-      <small class="ms-meta" id="room-limit-scope">${editing
+      <small class="ms-meta" id="room-limit-scope">${scope ?? (editing
         ? t("v4_daily_limit_current", "Current limit · {limit}", { limit: current })
-        : t("v4_daily_limit_scope", "Applies to plans and one-time cleans.")}</small>
+        : t("v4_daily_limit_scope", "Applies to plans and one-time cleans."))}</small>
     </div>
     ${editing ? html`<form class="limit-entry" @submit=${(event: SubmitEvent) => {
       event.preventDefault();

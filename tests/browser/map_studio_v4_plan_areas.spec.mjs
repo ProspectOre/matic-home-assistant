@@ -808,12 +808,15 @@ test("Skipped rooms stay separate from the next run and explain a blocked plan @
   await expect(gallery.getByRole("button", { name: "Check again", exact: true })).toBeVisible();
 });
 
-test("daily limit in plan room settings uses the shared room control @mobile", async ({ page }) => {
+test("daily limit in plan room settings uses the shared room control @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
   await gallery.locator("[data-limit-room] summary").click();
   const group = gallery.getByRole("group", { name: "Daily clean limit for Kitchen" });
   await expect(group).toBeVisible();
-  await expect(group).toHaveAccessibleDescription("Applies to plans and one-time cleans.");
+  await expect(group).toHaveAccessibleDescription("Saves immediately for all plans and one-time cleans.");
   await expect(group.getByText("Custom", { exact: true })).toBeInViewport();
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("plan-limit.png"), scale: "css", animations: "disabled" });
 });
