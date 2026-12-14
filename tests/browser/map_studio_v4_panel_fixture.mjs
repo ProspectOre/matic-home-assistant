@@ -395,6 +395,7 @@ export async function installPanelFixture(page, {
         if (!window.__holdRuns) return json(window.__runHistory);
         return new Promise((resolve) => (window.__heldRuns ??= []).push(() => resolve(json(window.__runHistory))));
       }
+      if (path.includes("runs/synthetic-entry?trail=") && window.__testTrail) return json(window.__testTrail);
       // No live trail is stored before a run records a point.
       if (path.endsWith("runs/synthetic-entry?trail=live")) return new Response(null, { status: 404 });
       if (/areas\/synthetic(?:-entry)?(?:-b)?$/.test(path)) {

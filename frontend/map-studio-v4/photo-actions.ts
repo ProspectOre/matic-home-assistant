@@ -305,6 +305,8 @@ export class PhotoActions extends LitElement {
   #readVersion = 0;
   #until = 0;
   #failed = false;
+  #roomChecks = 0;
+  #roomTimer = 0;
   #tour = false;
 
   #t(key: string, fallback: string, values?: Record<string, string | number>) {
@@ -318,6 +320,7 @@ export class PhotoActions extends LitElement {
       this.#libraryKey = key;
       this.#tours = readTours(key,this.mapKey ?? "");
       this.#libraryOpen = this.#failed = false;
+      this.#roomChecks = 0;
       window.clearTimeout(this.#timer);
       this.#life.abort();
       this.#life = new AbortController();
@@ -337,6 +340,7 @@ export class PhotoActions extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    window.clearTimeout(this.#roomTimer);
     this.#life.abort();
     this.#clear();
     this.#answers = [];
@@ -378,6 +382,7 @@ export class PhotoActions extends LitElement {
   }
 
   async #load() {
+    window.clearTimeout(this.#roomTimer);
     const { signal } = this.#life;
     const version = ++this.#readVersion;
     window.clearTimeout(this.#timer);
@@ -390,6 +395,14 @@ export class PhotoActions extends LitElement {
         (previous?.progress?.id !== state.progress.id || previous.progress.saved !== state.progress.saved);
       this.#failed = false;
       this.#set(state);
+      if (state.vacuum && Object.keys(state.rooms).length) this.#roomChecks = 0;
+      else if (!state.running && !this.#tour && this.#roomChecks < 3) {
+        // Only retry reads on the landing page. Never replace a privacy or tour draft.
+        const delay = [5000, 10000, 12000][this.#roomChecks++]!;
+        this.#roomTimer = window.setTimeout(() => {
+          if (!signal.aborted && !this.#busy && this.#mode === "home" && version === this.#readVersion) void this.#load();
+        }, delay);
+      }
       if (added || (finished && !this.#tour)) await this.refresh(false);
     } catch {
       if (signal.aborted || version !== this.#readVersion) return;
@@ -927,8 +940,11 @@ export class PhotoActions extends LitElement {
           <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#open("tour")}>${this.#t("v4_photo_tour", "Photo tour")}</button>
           <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
         </div>${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
-      ${!this.#busy && !s.running && (!s.button || !s.vacuum || !Object.keys(s.rooms).length) && this.#mode !== "privacy"
-        ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
+      ${!this.#busy && !s.running && !this.#tour && this.#mode === "home" && (!s.button || !s.vacuum || !Object.keys(s.rooms).length)
+        ? html`<p class="ms-meta" role="status">${!s.button ? nothing : !s.vacuum
+          ? this.#t("v4_photo_robot_wait", "Photo tours need a connected robot.")
+          : this.#t("v4_photo_rooms_wait", "Photo tours need the room map.")}
+          <button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_photo_retry_controls", "Reload photo controls")}</button></p>` : nothing}
       ${this.#message ? html`<p class="feedback" role="status">${this.#message}</p>` : nothing}
       ${(this.#tour || s.running) && this.#failed ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
       ${this.#answers.map(answer => html`<p class="summary">${answer}</p>`)}

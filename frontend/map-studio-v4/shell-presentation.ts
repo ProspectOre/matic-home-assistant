@@ -66,7 +66,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   const roomProgressEstimate = (): string | undefined => {
     const timing = state.lastRun?.outcome === "running" ? state.lastRun.estimate : undefined;
     const area = roomKey(state.currentArea);
-    return state.activity === "cleaning" && state.coherence === "current" && timing && area
+    return state.activity === "cleaning" && state.coherence === "current" && timing && timing.percent < 100 && area
       && (area === roomKey(timing.room) || area === roomKey(timing.roomId))
       ? t("v4_room_estimate", "About {percent}% of this room", { percent: timing.percent }) : undefined;
   };
@@ -146,8 +146,8 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     const run = state.robotRun;
     const minutes = run?.remainingSeconds == null ? null : Math.max(1, Math.round(run.remainingSeconds / 60));
     // The robot's whole-run estimate stands in when no room estimate applies.
-    const estimate = roomProgressEstimate() ?? (run?.percent != null && minutes !== null
-      ? t("v4_run_time_left", "{percent}% done · about {minutes} min left", { percent: run.percent, minutes })
+    const estimate = roomProgressEstimate() ?? (run?.percent != null && run.percent < 100 && minutes !== null
+      ? t("v4_run_time_left", "{percent}% overall · about {minutes} min left", { percent: run.percent, minutes })
       : undefined);
     // Nothing is confirmed during a run's first mission, so "0 done" would
     // read as no progress: without the queue, say nothing about the count.

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { catalogEntry, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
-import { openPhotos, robotPicker, spaceTab } from "./map_studio_v4_space_nav.mjs";
+import { openCustomAreas, openPhotos, robotPicker, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // A photo check's notification opens /matic-map?entry=<entry id>&photo=<id>:
 // Matic Map opens Photos with that photo in the viewer, then drops the link
@@ -167,5 +167,110 @@ test("a notification switches from another robot before opening the photo", asyn
   });
   await expect(panel.locator("matic-photo-gallery-v4").getByRole("dialog")).toHaveAccessibleName(/^Hall/);
   expect(await current()).toBe(first.entry_id);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+for (const traversal of ["direct", "normal", "delayed"]) {
+  test(`retained Custom areas returns to Plans after Activity photos, ${traversal}`, async ({ page }) => {
+    const panel = await mount(page, null);
+    await expect(spaceTab(panel, "Plans")).toBeVisible();
+    await panel.evaluate(el => {
+      window.photoPops = [];
+      window.addEventListener("popstate", () => {
+        window.photoPops.push(new URLSearchParams(location.search).has("photo"));
+        // Home Assistant hands the changed route to the mounted panel.
+        el.route = { prefix: "/matic-map", path: "" };
+      });
+    });
+    await openCustomAreas(panel);
+    const back = panel.getByRole("button", { name: "Back to Plans" });
+    await expect(back).toBeVisible();
+    if (traversal !== "direct") {
+      await spaceTab(panel, "Activity").click();
+      await expect.poll(() => page.evaluate(() => window.photoPops.length)).toBe(1);
+      const feed = panel.getByRole("region", { name: "Activity timeline" });
+      await feed.getByRole("combobox", { name: "Filter by type" }).selectOption("photos");
+      await feed.locator(".photo-entry .ms-row").first().click();
+      await expect(panel.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(panel.getByRole("dialog")).toHaveCount(0);
+      await spaceTab(panel, "Plans").click();
+      await expect(back).toBeVisible();
+    }
+    if (traversal === "delayed") await page.evaluate(() => {
+      const go = history.go.bind(history);
+      history.go = delta => { window.finishTraversal = () => go(delta); };
+    });
+    await back.click();
+    if (traversal === "delayed") {
+      await expect(panel.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
+      await page.evaluate(() => window.finishTraversal());
+    }
+    await expect.poll(() => page.evaluate(() => window.photoPops.length)).toBe(traversal === "direct" ? 1 : 2);
+    await expect(panel.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
+    await expect(panel.getByRole("dialog")).toHaveCount(0);
+    expect(await page.evaluate(() => window.photoPops)).not.toContain(true);
+  });
+}
+
+test("partial bootstrap keeps photos usable through delayed map and room reads", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged", photoGallery: GALLERY });
+  await page.clock.install();
+  await page.evaluate(() => {
+    const f = window.__panelFixture;
+    f.deferNextSceneRead();
+    window.__photoControls = { revision:"preview", vacuum:"vacuum.synthetic", button:"button.snap",
+      rooms:{}, tasks:{}, allowed:true, blocked:[], seconds:900, wait:0, running:false };
+    document.body.append(f.createPanel());
+  });
+  const panel = page.locator(panelTag);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingSceneReadCount())).toBe(1);
+  await page.clock.fastForward(9000);
+  await spaceTab(panel, "Plans").click();
+  await expect(panel.getByText("Loading rooms and plans…", { exact:true }).first()).toBeVisible();
+  await openPhotos(panel);
+  const controls = panel.locator("matic-photo-actions-v4");
+  await expect(panel.locator(".shot").first()).toBeVisible();
+  await expect(controls.getByRole("button", {name:"Try again"})).toHaveCount(0);
+  await expect(controls.getByText(/Photo tours need the room map/)).toBeVisible();
+  await page.evaluate(() => {
+    window.__photoControls.rooms = { r1:"Kitchen" };
+  });
+  await page.clock.fastForward(5000);
+  await expect(controls.getByRole("button", { name: "Reload photo controls" })).toHaveCount(0);
+  await expect(panel.locator(".shot").first()).toBeVisible();
+  await page.clock.fastForward(12000);
+  await page.evaluate(() => window.__panelFixture.releaseSceneRead());
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+  await spaceTab(panel, "Plans").click();
+  await expect(panel.getByText("Loading rooms and plans…", { exact:true })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("a hung photo library times out and recovers without reloading the panel", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged", photoGallery: GALLERY });
+  await page.clock.install();
+  await page.evaluate(() => {
+    const panel = window.__panelFixture.createPanel();
+    const fetch = panel.hass.fetchWithAuth.bind(panel.hass);
+    panel.hass = { ...panel.hass, fetchWithAuth: async (path,...args) => {
+      if (path.endsWith("/photo_gallery/synthetic-entry") && !window.hungPhoto) {
+        window.hungPhoto = true;
+        return new Promise(resolve => {window.finishOldPhotoRead = () => resolve(new Response("{}", {status:503}));});
+      }
+      return fetch(path,...args);
+    }};
+    document.body.append(panel);
+  });
+  const panel = page.locator(panelTag);
+  await openPhotos(panel);
+  await expect.poll(() => page.evaluate(() => window.hungPhoto)).toBe(true);
+  await page.clock.fastForward(15100);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await expect(gallery.getByRole("alert")).toContainText("Couldn't load the photos.");
+  await gallery.getByRole("button", { name:"Try again" }).click();
+  await expect(gallery.locator(".shot").first()).toBeVisible();
+  await page.evaluate(() => window.finishOldPhotoRead());
+  await expect(gallery.getByRole("alert")).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

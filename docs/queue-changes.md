@@ -58,6 +58,12 @@ beside another room or custom area to edit it. Check the name above the controls
 before choosing **Skip**, **Clean next** or **Clean again**. Selecting a row alone
 doesn't change the queue.
 
+Changing a room’s mode or coverage creates a draft. You can switch rooms and
+come back to it while that visit is still waiting. Choose **Apply settings** for
+a waiting room or **Restart room** to start the current room over. The queue
+shows the robot’s confirmed settings until the change comes through. These
+changes apply to this clean only. The saved plan stays the same.
+
 For the custom area being cleaned, **Skip** moves on and **Clean again** adds it
 to the end of the run. A room outside the queue has **Add room** instead. It sends
 the selected cleaning mode and coverage through `clean_room_again`. A custom area

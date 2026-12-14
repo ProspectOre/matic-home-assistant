@@ -14,7 +14,6 @@ import { formatDateTime, formatDuration, formatList, translate } from "./localiz
 import type { MaticBackend } from "./backend";
 import { photosInRunWindow, activityRooms, activityTimeline, filterActivityTimeline, groupActivityDays, type ActivityKindFilter } from "./activity-timeline-data";
 import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
-import { setPhotoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
 import type { RunHistory, RunItem, RunItemResult, RunRecord, TrailPoint } from "./run-history-data";
@@ -30,6 +29,17 @@ const RUN_HISTORY_TAG = "matic-run-history-v4";
  * room cleaned.
  */
 export class MaticRunHistoryV4 extends LitElement {
+  static #remembered = new WeakMap<MaticBackend, {
+    scope: string;
+    filters: Pick<MaticRunHistoryV4["filters"], "kind" | "room" | "day" | "shown">;
+  }>();
+
+  #scope() {
+    const { host, owner, selection } = this.state;
+    return host.connected && host.administrator && selection.entryId
+      ? JSON.stringify([owner?.userKey, selection.entryId]) : "";
+  }
+
   static override properties = {
     state: { attribute: false },
     backend: { attribute: false },
@@ -150,12 +160,24 @@ export class MaticRunHistoryV4 extends LitElement {
   _day: string | null = null;
   _shown = 50;
   #openedMap: string | null = null;
+  #openedPhotoRow: string | null = null;
+  #openedPhotoId: string | null = null;
+  #waitingForPhoto = false;
   #waitingForMap = false;
   #focusedMap: HTMLElement | null = null;
   get filters() {
-    return { kind: this._kind, room: this._room, day: this._day, shown: this._shown, mapId: this.#openedMap };
+    return { kind: this._kind, room: this._room, day: this._day, shown: this._shown, mapId: this.#openedMap, photoRow: this.#openedPhotoRow, photoId: this.#openedPhotoId };
   }
   initialFilters?: MaticRunHistoryV4["filters"] | null;
+
+  restorePhotoFocus(): boolean {
+    const row = this.initialFilters?.photoRow;
+    const target = row && this.renderRoot.querySelector<HTMLElement>(`[data-photo-row="${CSS.escape(row)}"]`);
+    this.#waitingForPhoto = !!row && !target && this._galleryStatus === "loading";
+    if (!target || !target.isConnected || target.offsetParent === null) return false;
+    target.focus();
+    return true;
+  }
 
   // A saved map can change while its timeline is open. Return to the original
   // Activity row even when the live floor has already replaced the selection.
@@ -195,12 +217,17 @@ export class MaticRunHistoryV4 extends LitElement {
   // A link to a run (space-link.ts) opens its row and focuses it once drawn;
   // one that is gone, or the last run, which is always open, opens none.
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (!this.hasUpdated && this.initialFilters) {
-      const { kind, room, day, shown } = this.initialFilters;
-      this._kind = kind;
-      this._room = room;
-      this._day = day;
-      this._shown = shown;
+    if (!this.hasUpdated && this.backend) {
+      const remembered = MaticRunHistoryV4.#remembered.get(this.backend);
+      MaticRunHistoryV4.#remembered.delete(this.backend);
+      const filters = this.initialFilters ?? (remembered?.scope === this.#scope() ? remembered.filters : null);
+      if (filters) {
+        const { kind, room, day, shown } = filters;
+        this._kind = kind;
+        this._room = room;
+        this._day = day;
+        this._shown = shown;
+      }
     }
     const active = this.shadowRoot?.activeElement;
     this.#focusedMap = active instanceof HTMLElement && active.dataset.mapId
@@ -327,6 +354,10 @@ export class MaticRunHistoryV4 extends LitElement {
       if (!this.restoreMapFocus()) this.renderRoot.querySelector<HTMLElement>('[data-launcher="type"]')?.focus();
     }
     this.#focusedMap = null;
+    if (this.#waitingForPhoto) {
+      if (this.shadowRoot?.activeElement?.matches('[data-launcher="type"]')) this.restorePhotoFocus();
+      else this.#waitingForPhoto = false;
+    }
     if (this.#waitingForMap) {
       // Never move focus away from a control the user has since chosen.
       if (this.shadowRoot?.activeElement?.matches('[data-launcher="type"]')) this.restoreMapFocus();
@@ -346,6 +377,10 @@ export class MaticRunHistoryV4 extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    if (this.backend && this.state && this.#scope()) {
+      const { kind, room, day, shown } = this.filters;
+      MaticRunHistoryV4.#remembered.set(this.backend, { scope: this.#scope(), filters: { kind, room, day, shown } });
+    }
     super.disconnectedCallback();
     this.#pause();
     this._viewer = null;
@@ -716,6 +751,9 @@ export class MaticRunHistoryV4 extends LitElement {
   }
 
   #clearFilters() {
+    this.#openedPhotoRow = null;
+    this.#openedPhotoId = null;
+    this.#waitingForPhoto = false;
     this.#openedMap = null;
     this.#waitingForMap = false;
     this._kind = "all";
@@ -809,12 +847,12 @@ export class MaticRunHistoryV4 extends LitElement {
                 ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo tour");
               const detail = single ? photos[0]?.area : this.#photoCount(matches.length);
               return html`<article class="entry photo-entry">
-                <button class="ms-row" type="button" @click=${() => this.#openPhoto(photos[0])}>
+                <button class="ms-row" type="button" data-photo-row=${entry.id} @click=${() => this.#openPhoto(entry.id, photos[0])}>
                   <span class="ms-row__body"><strong>${title}</strong>
                     <small>${detail ? html`<bdi>${detail}</bdi> · ` : nothing}${photos[0] ? formatDateTime(photos[0].capturedAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
                 </button>
                 <span class="thumbs">${photos.map(photo => this._previews[photo.id]
-                  ? html`<button type="button" @click=${() => this.#openPhoto(photo)}>
+                  ? html`<button type="button" @click=${() => this.#openPhoto(entry.id, photo)}>
                       <img src=${this._previews[photo.id]} alt=${[photo.area ?? this.#t("v4_photo_alt", "Photo"), formatDateTime(photo.capturedAt, this.dates)].join(" · ")} loading="lazy">
                     </button>` : nothing)}</span>
               </article>`;
@@ -861,10 +899,11 @@ export class MaticRunHistoryV4 extends LitElement {
     `;
   }
 
-  #openPhoto(photo?: GalleryPhoto) {
+  #openPhoto(row: string, photo?: GalleryPhoto) {
     const entryId = this.state.resources.entry?.entryId;
     if (!entryId || !photo) return;
-    setPhotoLink(entryId, photo.id);
+    this.#openedPhotoRow = row;
+    this.#openedPhotoId = photo.id;
     this.emit({ type: "open-workflow", workflow: "photos" });
   }
 

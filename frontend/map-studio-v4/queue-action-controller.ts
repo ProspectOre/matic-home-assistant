@@ -165,7 +165,9 @@ const queueChangeNotice = (
     switch (action.change) {
       case "skip_room": return makeNotice("success", "v4_notice_queue_skipped", "{room} skipped.", { room: action.name });
       case "clean_room_next": return makeNotice("success", "v4_notice_queue_next", "{room} is next.", { room: action.name });
-      case "clean_room_again": return makeNotice("success", "v4_notice_queue_again", "{room} will be cleaned again.", { room: action.name });
+      case "clean_room_again": return action.cleaningMode || action.coverageSetting
+        ? makeNotice("success", "v4_queue_sent", "Settings sent for {room}.", { room: action.name })
+        : makeNotice("success", "v4_notice_queue_again", "{room} will be cleaned again.", { room: action.name });
     }
   }
   const { translation_key: key } = (error ?? {}) as Record<string, unknown>;

@@ -163,6 +163,9 @@ class MaticArchivePanelV4 extends LitElement {
           : html`<p role="status">${this.#t("v4_archive_loading", "Saved-map information is not available yet. Refresh to try again.")}</p>`}
       </div>`;
     }
+    if (!catalog && !this.error && !this.message) {
+      return html`<p role="status" aria-busy="true">${this.#t("v4_archive_settings_loading", "Loading map history…")}</p>`;
+    }
     const rows = catalog?.records.filter((row) => row.retention !== "trash") ?? [];
     const selected = this.diagnostics ? rows.filter((row) => this._selected.includes(row.id)) : [];
     return html`<div class="storage stack" aria-busy=${String(this.busy)}>

@@ -1,3 +1,4 @@
+import { draftSteps } from "../map-studio-v4/plan-copy";
 import { parseWifiSignal } from "../map-studio-v4/wifi-signal";
 import { liveCameraKey } from "../map-studio-v4/camera-preferences";
 import type {
@@ -930,4 +931,27 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
     }
   }
   return state;
+};
+
+// Walkthrough-only writes live in this frame and vanish on reload.
+export const saveGalleryPlan = (state: WorkspaceState): WorkspaceState => {
+  const catalog = state.resources.plans.value;
+  const draft = state.planDraft;
+  if (!catalog || !draft.name.trim() || (!draft.rooms.length && !draft.areas.length)) return state;
+  const existing = catalog.plans.find(plan => plan.id === draft.id);
+  const saved: SavedPlan = {
+    id: draft.id ?? crypto.randomUUID(), name: draft.name.trim(), enabled: draft.enabled,
+    rooms: draft.rooms, roomOrder: draft.rooms.map(room => room.roomId),
+    runBehavior: draft.runBehavior, returnToBase: draft.returnToBase,
+    occupancyAware: draft.occupancyAware, occupancySensors: draft.occupancySensors,
+    finishCurrentRoom: existing?.finishCurrentRoom, finishCurrentRoomThreshold: existing?.finishCurrentRoomThreshold ?? 50,
+    nextRunEstimateSeconds: null,
+    ...(draft.areas.length ? {} : { nextRunPreview: previewFor(draft.rooms) }),
+    entries: draftSteps(draft).map(({area, room}) => area
+      ? { kind: "area", ...area } : { kind: "room", roomId: room!.roomId }),
+  };
+  const plans = existing ? catalog.plans.map(plan => plan === existing ? saved : plan) : [...catalog.plans, saved];
+  return { ...withPlans(state, { ...catalog, plans }), planDraft: draftForPlan(saved),
+    selection: { ...state.selection, planId: saved.id }, workflow: "plans", dialog: null,
+    notice: notice("success", "v4_notice_plan_saved", "Plan saved") };
 };

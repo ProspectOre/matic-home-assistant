@@ -400,3 +400,62 @@ test("desktop launch fits a distant saved camera and keeps both layer keys compa
     await expect(legend).toHaveJSProperty("open", true);
   }
 });
+
+test("packaged trail distinguishes a waiting path from a recorded one", async ({page}) => {
+  const panel = await mount(page);
+  await openLayers(panel);
+  const trail = quick(panel,"trail");
+  await trail.click();
+  await expect(trail).toHaveAttribute("aria-pressed","true");
+  await expect(panel.getByText("The trail appears as the robot moves.")).toBeVisible();
+  await trail.click();
+  await page.evaluate(() => { window.__testTrail = {trail:"live",map_session_key:"a".repeat(64),segments:[[[1,1],[2,2],[3,3]]]}; });
+  await trail.click();
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().trail?.segments[0]?.length)).toBeGreaterThanOrEqual(3);
+  await expect(panel.getByText("The trail appears as the robot moves.")).toHaveCount(0);
+});
+
+test("packaged Map history shows loading, unavailable, then confirmed settings",async ({page}) => {
+  const panel = await mount(page);
+  await panel.evaluate(el => {
+    const original = el.hass.fetchWithAuth;
+    el.hass = {...el.hass,fetchWithAuth:async(path,init) => {
+      if (!path.endsWith("/manage")) return original(path,init);
+      if (!window.releaseSettings) return new Promise(resolve => {window.releaseSettings=()=>resolve(new Response(null,{status:404}));});
+      return Response.json({ generation:7,capture_paused:false,retention_days:30,capacity_blocked:false,records:[],
+        usage:{record_count:0,automatic_count:0,kept_count:0,trash_count:0,compressed_bytes:0,active_compressed_bytes:0,
+          trash_compressed_bytes:0,reserved_bytes:0,reserved_count:0} });
+    }};
+  });
+  await panel.locator(".robot-name").click();
+  await panel.getByRole("button",{name:/^Map history/}).click();
+  await expect(panel.getByText("Loading map history…")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!window.releaseSettings)).toBe(true);
+  await page.evaluate(() => window.releaseSettings());
+  await expect(panel.locator(".storage [role=alert]")).toBeVisible();
+  await panel.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(panel.getByRole("switch",{name:"Save map history"})).toBeChecked();
+  await expect(panel.getByRole("combobox",{name:"Keep history for"})).toHaveValue("30");
+});
+
+test("packaged enlarged Plans rows wrap the full name and summary beside Run",async ({page}) => {
+  await page.setViewportSize({width:320,height:720});
+  const makePlan = (id,name) => ({id,name,enabled:true,run_behavior:"ordered",rooms:[{room_id:"room-a",cleaning_mode:"vacuum",coverage_setting:"standard"}],
+    room_order:["room-a"],return_to_base:true,finish_current_room:false,finish_current_room_threshold:50,
+    next_run_preview:{preview_token:"e".repeat(64),blocker:null,mission_boundaries:[],entries:[
+      {kind:"room",room_id:"room-a",name:"Kitchen",cleaning_mode:"vacuum",coverage_setting:"standard",cadence_reasons:[]}]}});
+  const panel = await mount(page,{initialPlanCatalog:{rooms:[{room_id:"room-a",name:"Kitchen"}],
+    plans:[makePlan("a","Daily clean"),makePlan("b","Daily clean · Upstairs 家庭")],selected_plan:"a"}});
+  await page.evaluate(() => {document.documentElement.style.fontSize="24px";});
+  await panel.getByRole("navigation",{name:"Spaces"}).getByRole("button",{name:"Plans",exact:true}).click();
+  await expect(panel.locator("[data-plan-run]")).toHaveCount(2);
+  for (const row of await panel.locator(".plan-list-row").all()) {
+    expect(await row.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return [...el.querySelectorAll(".ms-row__title bdi,.ms-row__detail,.ms-chip,.plan-run")].every(n => {
+        const rect = n.getBoundingClientRect();
+        return n.scrollWidth <= n.clientWidth+1 && rect.left>=box.left-1 && rect.right<=box.right+1;
+      }) && box.right<=window.innerWidth;
+    })).toBe(true);
+  }
+});

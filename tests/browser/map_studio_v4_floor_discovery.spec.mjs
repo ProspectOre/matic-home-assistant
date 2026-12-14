@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
-import { openSavedMaps } from "./map_studio_v4_space_nav.mjs";
+import { openSavedMaps, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // The catalog row of one robot in a home with `floors` floors, on `floor`.
 const entry = (floors, floor = 1) => ({
@@ -197,4 +197,43 @@ test("Activity opens Map history after the floor list has exhausted its retries"
   await expect(mappedFloors.getByRole("button", { name: /^Home/ })).toBeVisible();
   await expect(mappedFloors.getByRole("button", { name: /^Loft/ })).toBeVisible();
   expect(await historyReads(page)).toBe(1);
+});
+
+for (const [tab, workflow] of Object.entries({ Plans: "plans", Home: "none", Photos: "photos", Activity: "runs" })) {
+  test(`global saved floor returns to ${tab}`, async ({ page }) => {
+    const panel = await mount(page, 2);
+    await listed(panel);
+    await spaceTab(panel, "Activity").click();
+    await spaceTab(panel, tab).click();
+    await expect.poll(() => snapshot(panel, "state.workflow")).toBe(workflow);
+    await floorPicker(panel).selectOption({ label: "Loft" });
+    await expect.poll(() => snapshot(panel, "state.workflow")).toBe("history");
+    await panel.locator(".panel-back").click();
+    await expect.poll(() => snapshot(panel, "[state.workflow,state.selection.floorId,state.coherence]")).toEqual([workflow,"current","current"]);
+  });
+}
+
+test("a delayed then missing saved floor clears the live renderer until Back", async ({page}) => {
+  const panel = await mount(page,2);
+  await listed(panel);
+  const canvas = panel.locator("matic-map-canvas-v4");
+  const points = () => canvas.evaluate(el => el.rendererDiagnostics()?.sourcePoints);
+  await expect.poll(points).toBeGreaterThan(0);
+  await panel.evaluate(el => {
+    const fetch = el.hass.fetchWithAuth;
+    el.hass = {...el.hass, fetchWithAuth:(path,options) => path.endsWith("/slam_scene/history")
+      ? new Promise(resolve => { window.missingFloor = () => resolve(new Response(null,{status:404})); })
+      : fetch(path,options)};
+  });
+  await spaceTab(panel,"Plans").click();
+  await floorPicker(panel).selectOption({label:"Loft"});
+  await expect(canvas.getByText("Loading saved map",{exact:true})).toBeVisible();
+  await expect.poll(points).toBe(0);
+  await page.evaluate(() => window.missingFloor());
+  await expect(canvas.getByText("Saved map unavailable",{exact:true})).toBeVisible();
+  expect(await points()).toBe(0);
+  expect(await snapshot(panel,"[state.resources.scene.value,state.map.available,state.map.exactPose]")).toEqual([null,false,false]);
+  await panel.locator(".panel-back").click();
+  await expect.poll(points).toBeGreaterThan(0);
+  await expect.poll(() => snapshot(panel,"[state.workflow,state.selection.floorId]")).toEqual(["plans","current"]);
 });

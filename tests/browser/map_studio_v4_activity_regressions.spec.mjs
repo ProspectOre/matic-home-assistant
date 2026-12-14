@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 import { loadGallery } from "./map_studio_v4_gallery_fixture.mjs";
 
 test("an Activity link reveals and focuses a filtered run beyond the first page", async ({ page }) => {
@@ -364,5 +365,36 @@ for (const move of [false, true]) {
       }, pending);
       await expect(move ? history : pending ? filter : map).toBeFocused();
     }
+  });
+}
+
+for (const narrow of [false, true]) {
+  test(`Office photo return preserves Activity filters and focus${narrow ? " @mobile" : ""}`, async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "runs", narrow });
+    await gallery.evaluate(el => {
+      el.replaceWorkspaceState({ ...el.getWorkspaceSnapshot(), trail: null });
+    });
+    const feed = gallery.getByRole("region", { name: "Activity timeline" });
+    const type = feed.getByRole("combobox", { name: "Filter by type" });
+    const room = feed.getByRole("combobox", { name: "Room", exact: true });
+    await type.selectOption("photos");
+    await room.selectOption("Office");
+    const latest = feed.locator(".photo-entry .ms-row").first();
+    const title = await latest.innerText();
+    await latest.click();
+    await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
+    await page.keyboard.press("Escape");
+    await expect(gallery.getByRole("dialog")).toHaveCount(0);
+    await gallery.getByRole("button", { name: "Back to Activity" }).click();
+    await expect(type).toHaveValue("photos");
+    await expect(room).toHaveValue("Office");
+    await expect(latest).toHaveText(title, { useInnerText: true });
+    await expect(latest).toBeFocused();
+    await spaceTab(gallery, "Plans").click();
+    await spaceTab(gallery, "Activity").click();
+    await expect(type).toHaveValue("photos");
+    await expect(room).toHaveValue("Office");
+    await feed.getByRole("button", { name: "Clear filters" }).click();
+    await expect(type).toHaveValue("all");
   });
 }

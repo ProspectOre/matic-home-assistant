@@ -437,11 +437,11 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         element.hass = { ...element.hass, states };
       }, fields);
       await update({ percent: "100" });
-      await expect(estimate).toContainText("About 100% of this room");
+      await expect(estimate).toHaveCount(0);
       await expect(shell.locator(".now-copy")).toContainText("1 of 3 rooms done");
       await expect(stop).toBeVisible();
       await shell.getByRole("button", { name: "Full map", exact: true }).click();
-      await expect(shell.locator(".now-pill .now-detail")).toContainText("About 100% of this room");
+      await expect(shell.locator(".now-pill .now-detail")).not.toContainText("100%");
       await expect(stop).toBeVisible();
       await shell.getByRole("button", { name: "Exit full map", exact: true }).click();
       await update({ room: "Study" });

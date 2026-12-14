@@ -10,6 +10,7 @@ import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
 import { iconPlus } from "./workflow-icons";
 import { formatNumber, plansWithArea, type Translate } from "./plan-copy";
 import { circleUnionArea, roomsTouchedByCircles } from "./area-review-metrics";
+import { needsDraftConfirmation } from "./draft-navigation";
 import { SpaceView } from "./space-view";
 // Plans' views, and Draw's precision controls, which the shell renders only
 // in the draw workflow.
@@ -59,6 +60,24 @@ const eventValue = (event: Event): string => (event.currentTarget as HTMLInputEl
 
 /** The Plans space: the plan picker, a plan's Run and Edit, Your areas, Draw and an area's review. */
 export class MaticPlansSpaceV4 extends SpaceView {
+  readonly #beforeUnload = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = true;
+  };
+
+  protected override updated(): void {
+    if (this.isConnected && needsDraftConfirmation(this.state, { type: "open-workflow", workflow: "none" })) {
+      window.addEventListener("beforeunload", this.#beforeUnload);
+    } else {
+      window.removeEventListener("beforeunload", this.#beforeUnload);
+    }
+  }
+
+  override disconnectedCallback(): void {
+    window.removeEventListener("beforeunload", this.#beforeUnload);
+    super.disconnectedCallback();
+  }
+
   #modeLabel(mode: CleaningMode): string {
     return modeLabel(this.tr, mode);
   }

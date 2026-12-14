@@ -9,9 +9,9 @@ export const shellWorkflowStyles = css`
 
     /* Keep room and plan headings intact. Only routine battery status yields space. */
     .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]):not([data-detent="peek"]) .now-bar:has(.battery-ring):not(:has(button)) { display:none; }
-    .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"], [data-workflow="plans"]) .panel-top,
+    .mobile-sheet .sheet-panel > .panel-top,
     .mobile-sheet[data-workflow="plans"] .sheet-grip { flex-shrink: 0; }
-    .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
+    .root:not(.compact) .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
 
     /* Back and the title already identify an open picker. Restore Done when collapsed. */
     .narrow .workspace:not(.full-map):has(.mobile-sheet[data-workflow="rooms"]:not([data-detent="peek"])) .map-canvas::part(room-mode) { display:none; }
@@ -54,6 +54,8 @@ export const shellWorkflowStyles = css`
     }
 
     .panel-back { flex: none; }
+    .panel-heading bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .panel-description { margin: var(--ms-space-1) 0 var(--ms-space-4); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .panel-heading { margin-block-end: var(--ms-space-2); }
     .mobile-sheet[data-workflow="none"] .panel-heading:has(> .ms-sr-only:only-child) { margin-block-end: 0; }
     .queue [aria-current="step"] .ms-row__lead {
@@ -115,6 +117,7 @@ export const shellWorkflowStyles = css`
 
     .paired { grid-template-columns: 1fr 1fr; align-items: center; }
     .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }
+    .compact .sheet-grip .action-reason .ms-sr-only { position: static; clip-path: none; margin: 0; }
     .compact .sheet-grip .action-reason { flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .paired > .ms-btn[data-dialog-launcher="discardDraft"]:only-of-type { grid-column: 1 / -1; }
     .paired .action-reason { grid-column: 1 / -1; order: 1; }
@@ -168,6 +171,9 @@ export const shellWorkflowStyles = css`
     }
 
     .narrow .sheet-precision { display: block; margin-block-end: var(--ms-space-2); }
+    .narrow .sheet-tools { display: block; padding-block: var(--ms-space-1) var(--ms-space-2); }
+    .sheet-tools > :is(.loading, .problem) { margin-block-end: var(--ms-space-2); }
+    .compact .sheet-tools { padding-block: var(--ms-space-1) 0; }
     .sheet-tools .panel-top { max-block-size: none; padding-block: 0 var(--ms-space-2); }
     .sheet-tools .panel-heading h2 { flex: 0 1 auto; font: var(--ms-t-head); overflow-wrap: anywhere; }
 

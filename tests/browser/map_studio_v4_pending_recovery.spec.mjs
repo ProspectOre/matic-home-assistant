@@ -23,17 +23,21 @@ for (const coherence of ["degraded", "unavailable"]) {
         document.body.replaceChildren(element);
       }, { panelTag, coherence, pending });
       const shell = page.locator("matic-map-shell-v4");
-      const retry = shell.locator(".home-actions").getByRole("button", { name: "Try again", exact: true });
+      const retry = shell.locator(".home-actions").getByRole("button", { name: coherence === "degraded" ? "Check map again" : "Try again", exact: true });
       await expect(retry).toBeVisible();
       await retry.focus();
       const before = await retry.boundingBox();
       await shell.evaluate(element => {
         element.state = { ...element.state, homePins: { status: "ready", pins: [] } };
       });
-      await expect(shell.getByRole("group", { name: "Ways to clean" })).toBeVisible();
+      // Preferences alone cannot make a degraded map safe to clean.
+      await shell.evaluate(element => element.updateComplete);
+      await expect(shell.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
       await expect(retry).toBeFocused();
       const after = await retry.boundingBox();
       expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+      await shell.evaluate(element => { element.state = { ...element.state, coherence: "current" }; });
+      await expect(shell.getByRole("group", { name: "Ways to clean" })).toBeVisible();
     });
   }
 }

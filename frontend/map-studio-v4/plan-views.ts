@@ -83,6 +83,17 @@ export class MaticPlanViewsV4 extends LitElement {
     translate(this.localize, key, fallback, placeholders);
 
   #intent(intent: WorkspaceIntent): void {
+    if (intent.type === "patch-plan-draft" && intent.patch.dirty === undefined) {
+      const draft = { ...this.state.planDraft, ...intent.patch };
+      const saved = this.state.resources.plans.value?.plans.find(plan => plan.id === draft.id);
+      const original = saved ? draftForPlan(saved) : draft.id === null ? initialWorkspaceState().planDraft : null;
+      // Parked settings support undo. They never participate in a save.
+      const fields = (value: typeof draft) => JSON.stringify([
+        value.name, value.enabled, value.runBehavior, value.returnToBase, value.occupancyAware,
+        Object.entries(value.occupancySensors).sort(), value.rooms, value.areas,
+      ]);
+      if (original) intent = { ...intent, patch: { ...intent.patch, dirty: fields(draft) !== fields(original) } };
+    }
     this.dispatchEvent(new CustomEvent(WORKSPACE_INTENT_EVENT, { detail: intent, bubbles: true, composed: true }));
   }
 
@@ -951,8 +962,8 @@ export class MaticPlanViewsV4 extends LitElement {
     const occupancy = draft.rooms.length ? html`<div class="plan-occupancy">
       ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Skip occupied rooms"),
         !draft.occupancyAware ? null
-          : !catalog.occupancyChoices ? this.#t("v4_sensor_unknown", "Home Assistant didn’t provide a sensor list.")
-          : !catalog.occupancyChoices.length ? this.#t("v4_sensor_setup", "Add an occupancy or presence sensor to a room in Home Assistant.")
+          : !catalog.occupancyChoices ? this.#t("v4_sensor_unknown", "Sensor list unavailable. Only rooms reporting occupancy are skipped. Check each room’s sensors in Home Assistant.")
+          : !catalog.occupancyChoices.length ? this.#t("v4_sensor_setup", "No sensors found. Rooms will still be cleaned. Add an occupancy or presence sensor to a room in Home Assistant.")
           : this.#t("v4_plan_skip_sensor_hint", "Checks for people when the clean starts."),
         draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
       ${sensorRows(draft, catalog.occupancyChoices, nameOf, this.#t, state.locale, Boolean(held), occupancySensors => this.#patch({ occupancySensors }))}

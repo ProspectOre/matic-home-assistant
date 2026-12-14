@@ -50,7 +50,7 @@ export class RobotMotionController {
   }
 
   #clearSettleTimer(): void {
-    if (this.#settleTimer !== null) window.clearTimeout(this.#settleTimer);
+    window.clearTimeout(this.#settleTimer ?? undefined);
     this.#settleTimer = null;
   }
 
@@ -70,21 +70,21 @@ export class RobotMotionController {
     if (!projection || !entityId || state.selection.entryId !== projection.entryKey
       || !(stopping ? canStopMotion(state) : pausing ? canPauseMotion(state)
         : resuming ? canResumeMotion(state) : canStartMotion(state))) return false;
-    // HA may keep a room-sequence service call open for the whole run. Stop
-    // must be reachable before that call acknowledges, even while the last
+    // Stop must be reachable before a start acknowledges, even while the last
     // vacuum state still says docked. A newer Stop owns all subsequent UI
     // updates; a late start response must never replace its outcome.
     const revision = ++this.#revision;
     const entryKey = projection.entryKey;
     const current = (): boolean => !this.#callbacks.disposed()
       && revision === this.#revision && entryKey === this.#callbacks.projection()?.entryKey;
+    const toggle = pausing || resuming;
     const settlingCommand = stopping ? "settling" : "starting";
-    if (this.#settleTimer !== null) window.clearTimeout(this.#settleTimer);
-    this.#settleTimer = null;
+    this.#clearSettleTimer();
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
-      // A lost Stop acknowledgement must not hold the controls forever.
-      await this.#backend.service(domain, service, data, entityId, stopping ? { acknowledgementTimeout: "mutation" } : undefined);
+      // A lost acknowledgement must not hold the controls forever.
+      const managed = domain === "matic_robot" && (service === "clean_room_sequence" || service === "run_selected_plan");
+      await this.#backend.service(domain, service, data, entityId, stopping || toggle || managed ? { acknowledgementTimeout: "mutation" } : undefined);
       if (!current()) return false;
       if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
         // The backend has confirmed that this run will finish its current
@@ -92,7 +92,7 @@ export class RobotMotionController {
         this.#store.dispatch({ type: "result", command: "idle" });
         return true;
       }
-      if (domain === "matic_robot" && (service === "clean_room_sequence" || service === "run_selected_plan")) {
+      if (managed) {
         // These services return once the robot has the run's first command,
         // and the run's state comes from the robot. Do not show a Starting interval.
         this.#store.dispatch({ type: "result", command: "idle" });
@@ -101,12 +101,12 @@ export class RobotMotionController {
       }
       // A Pause or Resume the robot already reported has settled; a later
       // report settles it as it enters or leaves paused (effects.ts).
-      if ((pausing || resuming) && this.#store.value.activity !== state.activity) {
+      if (toggle && this.#store.value.activity !== state.activity) {
         this.#store.dispatch({ type: "result", command: "idle" });
         return true;
       }
       this.#store.dispatch({ type: "result", command: settlingCommand });
-      if (this.#settleTimer !== null) window.clearTimeout(this.#settleTimer);
+
       this.#settleTimer = window.setTimeout(() => {
         this.#settleTimer = null;
         if (current() && this.#store.value.command === settlingCommand) this.#store.dispatch({ type: "result", command: "idle" });
@@ -114,18 +114,12 @@ export class RobotMotionController {
       return true;
     } catch (error) {
       if (!current()) return false;
-      let failureNotice: WorkspaceNotice;
-      if (stopping) {
-        failureNotice = STOP_UNCONFIRMED;
-      } else {
-        const writes = await this.#callbacks.failureNotice(error, { domain, service, data });
-        if (!current()) return false;
-        failureNotice = writes;
-      }
-      if (!current()) return false;
+      const failureNotice = stopping ? STOP_UNCONFIRMED
+        : await this.#callbacks.failureNotice(error, { domain, service, data });
+      if (!current() || (toggle && this.#store.value.command !== "starting")) return false;
       this.#store.dispatch({
         type: "result",
-        command: "failed",
+        command: toggle ? "idle" : "failed",
         notice: failureNotice,
       });
       return false;

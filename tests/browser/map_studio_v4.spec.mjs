@@ -1265,7 +1265,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   });
 
   for (const [width, narrow] of [[390, true], [1024, false]]) {
-    test(`a long plan name ends in an ellipsis and keeps its chips on line 1 at ${width}px`, async ({ page }) => {
+    test(`a long plan name wraps in full and keeps its chips inside the row at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       const gallery = await loadGallery(page, { scenario: "plans", narrow });
       await settleWorkspace(gallery);
@@ -1288,10 +1288,10 @@ test.describe("Map Studio v0.4 foundation", () => {
           ellipsis: getComputedStyle(bdi).textOverflow,
           truncated: bdi.scrollWidth > bdi.clientWidth,
           inside: name.right <= body.right + 0.5 && chipBox.right <= body.right + 0.5,
-          sameLine: Math.abs(chipBox.top + chipBox.height / 2 - (name.top + name.height / 2)) < 4,
+          separate: chipBox.top >= name.bottom - 1 || chipBox.left >= name.right - 1,
         };
       });
-      expect(layout).toEqual({ ellipsis: "ellipsis", truncated: true, inside: true, sameLine: true });
+      expect(layout).toEqual({ ellipsis: "clip", truncated: false, inside: true, separate: true });
     });
   }
 

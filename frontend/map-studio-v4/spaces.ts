@@ -38,7 +38,7 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
       if (state.workflow === "draw" && state.areaDraft.id !== null) return "areaReview";
       return state.areaOrigin === "home" ? "none" : "areas";
     case "photos": return state.photoFromActivity ? "runs" : null;
-    case "history": return "runs";
+    case "history": return state.floorOrigin ?? "runs";
     case "robot": return spacePlace(state, state.robotReturn);
     default: return null;
   }
@@ -86,6 +86,11 @@ export const clearRoomSelectionOnHomeExit = (before: WorkspaceState, next: Works
  */
 export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): WorkspaceState => {
   if (next === before) return next;
+  // Global floor previews return to the tab that opened them.
+  if (next.workflow === "history" && before.workflow !== "history") {
+    next = { ...next, floorOrigin: next.selection.floorId !== before.selection.floorId
+      ? SPACE_ROOT[activeSpace(before)] : "runs" };
+  }
   // A run link (space-link.ts) opens its row once: leaving Cleaning history forgets it.
   const shown: WorkspaceState = next.workflow !== "runs" && next.selection.runId
     ? { ...next, selection: { ...next.selection, runId: null } } : next;
@@ -103,7 +108,7 @@ export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): Work
   // The space left keeps the workflow it was left at; the space entered, the one opened.
   const places = [before, state].reduce((held, view) => {
     const space = activeSpace(view);
-    return view.workflow === "robot" || held[space] === view.workflow ? held : { ...held, [space]: view.workflow };
+    return view.workflow === "robot" || view.workflow === "history" || held[space] === view.workflow ? held : { ...held, [space]: view.workflow };
   }, state.places);
   return places === state.places ? state : { ...state, places };
 };

@@ -104,6 +104,15 @@ test("a running plan counts the rooms left from the queue until rooms are confir
   const steps = [step("office"), step("bedroom"), step("bath"), step("bath"), step("rug", "area")];
   assert.match(statusCopy(cleaning({ steps })).detail, /^3 of 8 rooms left/u);
   assert.match(statusCopy(cleaning({ steps, source: "executor" })).detail, /^3 of 8 rooms left/u);
+  const dining = { ...cleaning({ steps: Array.from({ length: 8 }, (_, i) => step(String(i))) }),
+    currentArea: "Dining Room", lastRun: { ...run, estimate: { room: "Dining Room", roomId: "dining", percent: 100 } } };
+  assert.match(statusCopy(dining).detail, /8 of 8 rooms left/u);
+  assert.equal(statusCopy(dining).estimate, undefined);
+  const kitchen = { ...dining, ...cleaning({ steps }), lastRun: dining.lastRun, currentArea: "Kitchen",
+    robotRun: { percent: 17, remainingSeconds: 4800 } };
+  assert.match(statusCopy(kitchen).detail, /3 of 8 rooms left/u);
+  assert.equal(statusCopy(kitchen).estimate, "17% overall · about 80 min left");
+  assert.equal(statusCopy({ ...kitchen, robotRun: { percent: 100, remainingSeconds: 0 } }).estimate, undefined);
   // Anything less than this run's own queue falls back to the confirmed
   // count, which says nothing until a room is confirmed.
   for (const queue of [null, { steps, runId: "run-2" }, { steps, entryId: "other" }, { steps, source: "current_room" },

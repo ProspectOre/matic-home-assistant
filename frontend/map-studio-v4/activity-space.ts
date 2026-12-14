@@ -28,6 +28,7 @@ export const focusActivityTarget = (
   const space = root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot;
   const timeline = state.workflow === "runs" ? space?.querySelector<MaticRunHistoryV4>("matic-run-history-v4") : null;
   if (previous.workflow === "history" && timeline?.restoreMapFocus()) return true;
+  if (previous.workflow === "photos" && timeline?.restorePhotoFocus()) return true;
   const row = timeline?.shadowRoot?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(launcher)}"]`);
   if (!visible(row)) return false;
   row.focus({ preventScroll: true });
@@ -54,11 +55,12 @@ export class MaticActivitySpaceV4 extends SpaceView {
     if (!changed.has("state")) return;
     const { workflow, selection, host, owner, resources } = this.state;
     const previous = changed.get("state");
-    // Keep only the list choices during a saved-map visit, never the photos or a detached view.
+    // Only retain list choices for a detail opened from this Activity feed.
+    const detail = workflow === "history" || (workflow === "photos" && this.state.photoFromActivity);
     if (!host.connected || !host.administrator || previous?.owner?.userKey !== owner?.userKey
-      || previous?.resources.entry?.entryId !== resources.entry?.entryId || (workflow !== "history" && workflow !== "runs")) {
+      || previous?.resources.entry?.entryId !== resources.entry?.entryId || (!detail && workflow !== "runs")) {
       this.#filters = null;
-    } else if (previous?.workflow === "runs" && workflow === "history") {
+    } else if (previous?.workflow === "runs" && detail) {
       this.#filters = this.renderRoot.querySelector<MaticRunHistoryV4>("matic-run-history-v4")?.filters ?? null;
     }
     if (workflow !== "runs" || !this.state.trail) this.removeAttribute("trail-review");
@@ -207,7 +209,8 @@ export class MaticActivitySpaceV4 extends SpaceView {
   #photoGallery() {
     this.#photos.request();
     if (this.#photos.status !== "ready") return chunkStatus(this.#photos.status, this.localize, this.retry);
-    return html`<matic-photo-gallery-v4 @photo-editing=${(e: CustomEvent<boolean>) => this.toggleAttribute("photo-editing", e.detail)} .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
+    return html`<matic-photo-gallery-v4 .activityPhotoId=${this.state.photoFromActivity ? this.#filters?.photoId ?? null : null}
+      @photo-editing=${(e: CustomEvent<boolean>) => this.toggleAttribute("photo-editing", e.detail)} .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
       .localize=${this.localize} .dates=${this.dates} .emit=${this.emit} .marks=${this.#shownMarks()}
       .userKey=${this.state.owner?.userKey ?? null} .sessionKey=${this.state.resources.entry?.mapSessionKey ?? null}
       .mapData=${this.state.dataMode === "live" && this.state.resources.scene.status === "ready" && this.state.resources.scene.value?.source === "live" ? this.state.resources.scene.value.metadata : null}></matic-photo-gallery-v4>`;

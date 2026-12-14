@@ -131,7 +131,7 @@ for (const scenario of ["access", "robot-offline"]) {
 }
 
 async function openPanel(page, states = {}, initialPlanCatalog = undefined) {
-  const fixture = await installPanelFixture(page, { sceneRooms: [KITCHEN], initialPlanCatalog, initialRobotStates: {
+  const fixture = await installPanelFixture(page, { moduleSource: "packaged", sceneRooms: [KITCHEN], initialPlanCatalog, initialRobotStates: {
     "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry", battery_level: 70 } },
     "sensor.synthetic_current_room": { state: "Kitchen", attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } },
     ...states,
@@ -384,3 +384,27 @@ test("Smart Stop only shows progress belonging to its run", async ({ page }) => 
   await patchState(gallery, { lastRun: { ...lastRun, runId: "run-old" } });
   await expect(nowBar(gallery)).not.toContainText("76%");
 });
+
+for (const early of [false, true]) {
+  test(`packaged Pause with lost acknowledgement, early state ${early}`, async ({ page }) => {
+    const panel = await openPanel(page);
+    const pause = nowBar(panel).getByRole("button", { name: "Pause" });
+    await expect(pause).toBeVisible();
+    await page.clock.install();
+    await page.evaluate(() => window.__panelFixture.deferNextService());
+    await pause.click();
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
+    if (early) await setStates(page, { vacuum: "paused" });
+    await page.clock.fastForward(21000);
+    if (!early) {
+      await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().notice?.tone)).toBe("error");
+      await pause.click();
+      await expect.poll(() => motionCalls(page)).toHaveLength(2);
+      await setStates(page, { vacuum: "paused" });
+    }
+    await page.evaluate(() => window.__panelFixture.releaseService());
+    await expect(nowBar(panel).getByRole("button", { name: "Resume" })).toBeVisible();
+    expect(await motionCalls(page)).toHaveLength(early ? 1 : 2);
+    expect(await panel.evaluate(el => el.getWorkspaceSnapshot().notice?.tone)).not.toBe("error");
+  });
+}

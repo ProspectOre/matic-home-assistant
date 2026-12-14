@@ -481,9 +481,9 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
   await rows.getByRole("radio", { name: /^Automatic/ }).click();
   await expect(rows).toHaveCount(0);
   await expect(skip).toBeFocused();
-  await expect(skip).toHaveAccessibleDescription("Add an occupancy or presence sensor to a room in Home Assistant.");
+  await expect(skip).toHaveAccessibleDescription("No sensors found. Rooms will still be cleaned. Add an occupancy or presence sensor to a room in Home Assistant.");
   await setChoices(null);
-  await expect(skip).toHaveAccessibleDescription("Home Assistant didn’t provide a sensor list.");
+  await expect(skip).toHaveAccessibleDescription("Sensor list unavailable. Only rooms reporting occupancy are skipped. Check each room’s sensors in Home Assistant.");
   await expect(rows).toHaveCount(0);
   await setChoices([{ name: "Desk", entityId: "binary_sensor.desk", roomIds: ["room-c"], available: true }]);
   await expect(rows.locator("summary").nth(2)).toContainText("1 sensor");

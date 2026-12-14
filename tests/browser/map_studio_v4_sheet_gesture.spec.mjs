@@ -444,3 +444,22 @@ test("@mobile Draw at peek shows info and warning once beside the tools", async 
     await expect(toast).toBeHidden();
   }
 });
+
+test("800px stacked map handle drag leaves no native selection", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto("/map-studio-v4-stage-frame#steps=ready");
+  await page.locator("html[data-stage-ready]").waitFor({state:"attached"});
+  const sheet = page.locator(".mobile-sheet");
+  const handle = sheet.locator(".sheet-handle");
+  await expect(handle).toBeVisible();
+  const before = await sheet.getAttribute("data-detent");
+  const box = await handle.boundingBox();
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(x + 8, Math.max(5, box.y - 330), { steps: 18 });
+  await page.mouse.up();
+  await expect(sheet).not.toHaveAttribute("data-detent", before);
+  expect(await page.evaluate(() => document.getSelection().isCollapsed)).toBe(true);
+  await page.screenshot({path:test.info().outputPath("after-drag.png")});
+});

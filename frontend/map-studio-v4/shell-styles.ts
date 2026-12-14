@@ -129,10 +129,8 @@ export const shellStyles = [tokens, base, controls, css`
 
     .panel-heading { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
     .panel-heading h2 { flex: 1; margin: 0; min-inline-size: 0; font: var(--ms-t-title); }
-    .panel-heading bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .panel-heading h2:focus { outline: none; }
     .panel-heading h2:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 4px; border-radius: var(--ms-radius-xs); }
-    .panel-description { margin: var(--ms-space-1) 0 var(--ms-space-4); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
     /* Notice slot and toast: the
        text stays --ms-text on the tone's tint; the glyph carries the tone. */
@@ -247,8 +245,6 @@ export const shellStyles = [tokens, base, controls, css`
       background: var(--ms-line-strong);
       transform: translateX(-50%);
     }
-    .narrow .sheet-tools { display: block; padding-block: var(--ms-space-1) var(--ms-space-2); }
-    .sheet-tools > :is(.loading, .problem) { margin-block-end: var(--ms-space-2); }
     .narrow .sheet-panel { display: flex; flex: auto; flex-direction: column; min-block-size: 0; }
     /* On a short sheet the pinned heading and notice give the body at least half. */
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
@@ -295,6 +291,4 @@ export const shellStyles = [tokens, base, controls, css`
     /* The Now bar's status and detail share one line when they fit, so peek keeps the map. */
     .sheet-grip .battery-ring + .now-copy, .compact .now-copy { display: flex; flex-wrap: wrap; column-gap: var(--ms-space-2); align-items: baseline; }
     .compact .now-title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-    /* Draw at peek: the grip row and one 44 px tool row. */
-    .compact .sheet-tools { padding-block: var(--ms-space-1) 0; }
   `];

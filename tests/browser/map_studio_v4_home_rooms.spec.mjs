@@ -1921,14 +1921,16 @@ test.describe("change this clean", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, queue: {
         status: "ready", problem: null, value: { entryId: state.selection.entryId, runId: "run-a",
-          source: "robot", observedAt: 100, currentRoomId: "room-kitchen", areas: [], steps: [
-            { kind: "room", id: "room-kitchen", name: "Kitchen", position: "current", source: "robot", cleaningMode: "vacuum", coverageSetting: "standard" },
+          source: "robot", observedAt: 100, currentRoomId: "room-a", areas: [], steps: [
+            { kind: "room", id: "room-a", name: "Kitchen", position: "current", source: "robot", cleaningMode: "vacuum", coverageSetting: "standard" },
           ] },
       } } });
     });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
+    await expect(queue.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText(["Clean again"]);
     await expect(queue.getByRole("list", { name: "This clean's queue" })).toContainText("Kitchen");
     await queue.getByRole("combobox", { name: "Room" }).selectOption({ label: "Office" });
+    await expect(queue.getByRole("group", { name: "Change Office" }).getByRole("button")).toHaveText(["Add room"]);
     const add = queue.getByRole("button", { name: "Add room" });
     await expect(add).toBeDisabled();
     await queue.getByRole("combobox", { name: "Cleaning mode" }).selectOption("mop");
