@@ -138,6 +138,8 @@ export class MaticRoomsViewV4 extends LitElement {
 .limit-options .ms-btn:is(:first-child,:last-child) { flex-basis: 4rem; }
 .limit-entry .ms-field { flex: 1 1 5rem; min-inline-size: 0; }
 .limit-entry input { min-inline-size: 0; font-size: 1rem; }
+.limit-entry input[aria-invalid="true"] { border-color: var(--ms-danger); }
+.limit-entry .ms-meta { flex-basis: 100%; margin: 0; }
 .room-filter button, .room-settings.ms-btn--sm { min-block-size: var(--ms-control); }
 ul.ms-group > li.ms-row { padding-block: 0; }
 ul.ms-group .ms-check { min-block-size: 48px; }
@@ -180,7 +182,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   protected _selectedOnly = false;
   protected _open: string | null = null;
   #limitOnly = false;
-  protected _customLimit = false;
+  protected _customLimit: string | null = null;
 
   readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders);
   readonly #menu = new MenuController(this, ".more", "> button");
@@ -195,7 +197,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const contextChanged = previous?.owner?.userKey !== this.state.owner?.userKey || previous?.selection.entryId !== this.state.selection.entryId || previous?.selection.floorId !== this.state.selection.floorId
       || previous?.draftFloorOrdinal !== this.state.draftFloorOrdinal;
     if (contextChanged) {
-      this._customLimit = false;
+      this._customLimit = null;
       this._open = null;
     }
     if (contextChanged || (this.state.resources.plans.value?.rooms.length ?? 0) < 8) {
@@ -254,7 +256,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     if (path.some(topLayer)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (this._customLimit) this.#editLimit(false);
+    if (this._customLimit !== null) this.#editLimit(null);
     else this.#close();
   };
 
@@ -265,8 +267,11 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(selector)?.focus());
   }
 
-  #editLimit(open: boolean): void {
-    this._customLimit = open;
+  #editLimit(value: string | null): void {
+    const open = value !== null;
+    const focusChanged = open !== (this._customLimit !== null);
+    this._customLimit = value;
+    if (!focusChanged) return;
     void this.updateComplete.then(() => {
       const target = this.renderRoot.querySelector<HTMLElement>(open ? ".limit-entry input" : "[data-custom-limit]");
       target?.focus();
@@ -275,7 +280,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   }
 
   #toggle(id: string, limitOnly = false): void {
-    this._customLimit = false;
+    this._customLimit = null;
     this.#limitOnly = limitOnly;
     this._open = this._open === id ? null : id;
   }

@@ -154,6 +154,16 @@ test.describe("room daily limits", () => {
         await expect(roomsGroup(gallery).getByRole("combobox")).toHaveCount(0);
         await expect(roomsGroup(gallery).getByRole("switch")).toHaveCount(0);
         await panelOf(gallery).screenshot({ path: info.outputPath("daily-edit.png"), scale: "css", animations: "disabled" });
+        await limit.getByRole("button", { name: "Custom" }).click();
+        const entry = limit.getByRole("textbox");
+        await expect(entry).toBeFocused();
+        await entry.fill("2");
+        await expect(limit.getByRole("button", { name: "Save" })).toBeDisabled();
+        await entry.fill("5");
+        await expect(entry).toHaveAccessibleDescription(/Current limit · 2 per day/);
+        await expect(limit.getByRole("button", { name: "Save" })).toBeEnabled();
+        await panelOf(gallery).screenshot({ path: info.outputPath("custom-limit.png"), scale: "css", animations: "disabled" });
+        await limit.getByRole("button", { name: "Cancel" }).click();
         await limit.getByRole("button", { name: "3", exact: true }).click();
         // The gallery has no write service. Keep the confirmed limit until refreshed.
         await expect(limit.getByRole("button", { pressed: true })).toHaveText("2");

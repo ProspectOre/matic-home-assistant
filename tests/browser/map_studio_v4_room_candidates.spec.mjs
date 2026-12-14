@@ -326,13 +326,15 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
     type: "set-room-daily-limit", roomId: "room-a", limit: 2,
   });
   await cap.getByRole("button", { name: "Custom" }).click();
-  const input = cap.getByRole("spinbutton");
+  const input = cap.getByRole("textbox");
   await expect(input).toBeFocused();
   const count = () => page.evaluate(() => window.__dailyUiIntents.length);
   const before = await count();
-  for (const value of ["", "0", "101", "1.5"]) {
+  for (const value of ["", "0", "101", "1.5", "1e2", "-1", "abc"]) {
     await input.fill(value);
-    await cap.getByRole("button", { name: "Save" }).click();
+    await expect(cap.getByRole("button", { name: "Save" })).toBeDisabled();
+    await expect(input).toHaveAccessibleDescription(value ? /Enter a whole number from 1 to 100/ : /1–100 cleans per day/);
+    await input.press("Enter");
     await expect(input).toBeVisible();
     expect(await count()).toBe(before);
   }
@@ -356,6 +358,7 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
   });
   await cap.getByRole("button", { name: "100 per day", pressed: true }).click();
   await expect(input).toHaveValue("100");
+  await expect(cap.getByRole("button", { name: "Save" })).toBeDisabled();
   await input.fill("42");
   await view.evaluate(el => {
     el.state = { ...el.state, selection: { ...el.state.selection, floorId: "another-floor" } };
