@@ -724,6 +724,8 @@ export interface NoButtonAction {
 }
 
 export interface HassEntityLike {
+  readonly last_updated?: string;
+  readonly last_reported?: string;
   readonly state: string;
   readonly attributes?: Readonly<Record<string, unknown>>;
 }

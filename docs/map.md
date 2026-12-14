@@ -37,6 +37,9 @@ If the map fails to load, select **Try again**.
 ## Now bar
 
 The Now bar shows robot status and, when idle, battery level. It stays visible in **Full map** and above the collapsed phone panel.
+The room count includes only confirmed results. It can update several rooms at once.
+Crossing a room or reordering the queue doesn’t count as finishing it.
+**Overall** refers to the full clean. **Of this room** estimates progress in the current room only.
 During a clean, choose **Pause**, **Resume** or **Stop**. Smart Stop names the room or area the robot will finish first.
 Controls disappear when the robot is offline or you lose access. You can’t resume a paused plan once Home Assistant ends it.
 Select **Exit full map** to bring back the panel.

@@ -53,16 +53,6 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     translate(localize, key, fallback, placeholders, dates);
   const confirmedRooms = (run: { completedRoomCount: number; roomCount: number }): string =>
     t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount });
-  // Home Assistant confirms a mission's rooms from the robot's record of it,
-  // which it reads when the mission ends. Until then the queue says what is left.
-  const roomsLeft = (run: { runId: string; roomCount: number }): string | undefined => {
-    const queue = state.resources.queue.value;
-    if (!queue || queue.entryId !== state.selection.entryId || queue.runId !== run.runId
-      || (queue.source !== "robot" && queue.source !== "executor")) return undefined;
-    const left = new Set(queue.steps.filter((step) => step.kind === "room").map((step) => step.id)).size;
-    return left > 0 && left <= run.roomCount
-      ? t("v4_rooms_left", "{left} of {total} rooms left", { left, total: run.roomCount }) : undefined;
-  };
   const roomProgressEstimate = (): string | undefined => {
     const timing = state.lastRun?.outcome === "running" ? state.lastRun.estimate : undefined;
     const area = roomKey(state.currentArea);
@@ -118,7 +108,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       detail: saved ? t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count }) : "",
     };
   }
-  if (!state.comparisonActive && (state.coherence === "verifying" || state.coherence === "booting")) {
+  if (!working && !state.comparisonActive && (state.coherence === "verifying" || state.coherence === "booting")) {
     return { title: t("v4_locating", "Locating"), detail: state.map.floorCoherent
       ? t("v4_finding_map", "Checking the live map") : t("v4_reason_locating", "Confirming the current floor") };
   }
@@ -140,19 +130,20 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
   // Row 11: the room the robot reports, when it is a room on this floor.
   const area = roomKey(state.currentArea);
-  const room = state.dataMode === "live" && area && state.resources.scene.value?.metadata.rooms.find((candidate) => roomKey(candidate.name) === area || roomKey(candidate.id) === area)?.name;
+  const room = state.dataMode === "live" && state.coherence === "current" && area && state.resources.scene.value?.metadata.rooms.find((candidate) => roomKey(candidate.name) === area || roomKey(candidate.id) === area)?.name;
   if (state.activity === "cleaning") {
     const progress = state.lastRun?.outcome === "running" ? state.lastRun : null;
     const run = state.robotRun;
-    const minutes = run?.remainingSeconds == null ? null : Math.max(1, Math.round(run.remainingSeconds / 60));
-    // The robot's whole-run estimate stands in when no room estimate applies.
-    const estimate = roomProgressEstimate() ?? (run?.percent != null && run.percent < 100 && minutes !== null
+    const minutes = run?.remainingSeconds == null || run.remainingSeconds <= 0 ? null : Math.max(1, Math.round(run.remainingSeconds / 60));
+    // Keep one scope as the robot crosses rooms. A room estimate can reach
+    // 100% long before the run finishes, and is meaningful only in that room.
+    const estimate = run?.percent != null && run.percent < 100 && minutes !== null
       ? t("v4_run_time_left", "{percent}% overall · about {minutes} min left", { percent: run.percent, minutes })
-      : undefined);
-    // Nothing is confirmed during a run's first mission, so "0 done" would
-    // read as no progress: without the queue, say nothing about the count.
-    const rooms = progress
-      ? roomsLeft(progress) ?? (progress.completedRoomCount ? confirmedRooms(progress) : "") : "";
+      : run?.percent == null && run?.remainingSeconds == null ? roomProgressEstimate() : undefined;
+    // A queue is a changing route, not a completion record. Only the run
+    // ledger confirms rooms, sometimes in a batch at the end of a mission.
+    const rooms = progress?.completedRoomCount && progress.completedRoomCount < progress.roomCount
+      ? confirmedRooms(progress) : "";
     const title = run?.phase === "interior" ? t("v4_cleaning_interior", "Cleaning the interior")
       : run?.phase === "edges" ? t("v4_cleaning_edges", "Cleaning edges")
       : run?.phase === "toekicks" ? t("v4_cleaning_toekicks", "Cleaning toekicks")
