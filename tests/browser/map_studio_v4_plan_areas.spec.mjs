@@ -803,7 +803,7 @@ test("Skipped rooms stay separate from the next run and explain a blocked plan @
   await preview("daily_limit_reached", true);
   await expect(skipped).toContainText("Home Assistant can't confirm this room's completed cleans.");
   await expect(gallery.getByText("Daily limits reset at midnight.", { exact: true })).toHaveCount(0);
-  await expect(gallery.getByText("Couldn’t confirm today’s clean count.", { exact: true }).first()).toBeVisible();
+  await expect(gallery.getByText("Today’s clean count is unavailable", { exact: true }).first()).toBeVisible();
   await preview("plan_rooms_held");
   await expect(runList(gallery)).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: "Check again", exact: true })).toBeVisible();
@@ -867,6 +867,10 @@ test("@mobile daily limits replace Run only when every room is confirmed at its 
     el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
       plans: { ...resource, value: { ...resource.value, plans } } } });
   }, uncertain);
+  await update(true);
+  const shortcut = gallery.locator(".quick-actions .shortcut").filter({ hasText: "Daily clean" });
+  await expect(shortcut.getByRole("button", { name: "Check again" })).toBeVisible();
+  await expect(shortcut).toContainText("Today’s clean count is unavailable");
   await update(false);
   const reset = "Daily limit reached · Resets at midnight";
   await expect(gallery.locator(".quick-actions .shortcut").filter({ hasText: "Daily clean" })).toContainText(reset);
@@ -878,7 +882,20 @@ test("@mobile daily limits replace Run only when every room is confirmed at its 
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("all-limited.png"), scale: "css", animations: "disabled" });
   await update(true);
   await expect(daily).not.toContainText("midnight");
-  await expect(gallery.getByText("Couldn’t confirm today’s clean count.", { exact: true })).toBeVisible();
+  await expect(gallery.getByText("Today’s clean count is unavailable", { exact: true })).toBeVisible();
+  const retry = gallery.getByRole("button", { name: "Check again", exact: true });
+  await expect(retry).toHaveAccessibleDescription("Today’s clean count is unavailable");
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("history-check.png"), scale: "css", animations: "disabled" });
+  await gallery.evaluate(el => {
+    el.shadowRoot.querySelector("matic-map-shell-v4").addEventListener("matic-workspace-intent", event => {
+      window.__retryIntent = event.detail.type;
+    }, { capture: true, once: true });
+  });
+  await retry.click();
+  expect(await page.evaluate(() => window.__retryIntent)).toBe("reload-plans");
+  await update(false);
+  await expect(daily).toContainText(reset);
+  await expect(retry).toHaveCount(0);
   await daily.click();
   await expect(gallery.getByRole("heading", { name: "Edit plan", exact: true })).toBeVisible();
 });

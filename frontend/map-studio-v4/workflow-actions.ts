@@ -67,7 +67,7 @@ export const PLAN_BLOCKERS: Partial<Record<NextRunPreviewBlocker, Reason>> = {
 export const planBlockReason = (plan: SavedPlan) => {
   const preview = plan.nextRunPreview;
   if (preview?.blocker === "daily_limit_reached" && preview.dailyLimitHeldRooms?.some(room => room.reason)) {
-    return { reason: "Couldn’t confirm today’s clean count.", reasonKey: "v4_plan_count_unverified" };
+    return { reason: "Today’s clean count is unavailable", reasonKey: "v4_plan_count_unverified" };
   }
   return preview?.blocker ? PLAN_BLOCKERS[preview.blocker] : undefined;
 };

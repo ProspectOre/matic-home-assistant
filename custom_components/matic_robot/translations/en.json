@@ -749,7 +749,7 @@
     "v4_plan_room_relink_keep": "Reconnect to the current map to keep your settings.",
     "v4_plan_room_unmatched": "This room is missing from the map. Uncheck it to remove it from the plan.",
     "v4_plan_check_again": "Check again",
-    "v4_plan_count_unverified": "Couldn’t confirm today’s clean count.",
+    "v4_plan_count_unverified": "Today’s clean count is unavailable",
     "v4_plan_room_missing_name": "Room not on the map",
     "v4_area_include_named": "Include {area}",
     "v4_area_settings_named": "Settings for {area}",

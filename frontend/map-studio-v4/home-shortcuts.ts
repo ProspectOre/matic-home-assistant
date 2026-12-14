@@ -61,8 +61,9 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     host.open(pin);
     if (review && action.jump) host.emit({ type: "set-plan-view", view: "edit", roomId: action.jump.roomId });
   };
+  const recheck = action?.reasonKey === "v4_plan_count_unverified";
   const check = pin.kind === "plan" && !held && !paused &&
-    (action?.reasonKey === "v4_reason_run_plan_preview" || action?.id === "plans-unavailable");
+    (recheck || action?.reasonKey === "v4_reason_run_plan_preview" || action?.id === "plans-unavailable");
   const checking = check && status === "loading";
   const reasonAction = capped || review || check || paused || held || enabled ? null : action;
   const reasonId = `shortcut-reason-${position}`;
@@ -71,6 +72,7 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     ${capped ? html`<small id=${reasonId}>${capped}</small>` : review ? html`<small id=${reasonId}>${actionReason(t, action, false, host.emit)}</small>`
       : check ? html`<small id=${reasonId} role="status">${checking
       ? t("v4_checking_schedule", "Loading plan…")
+      : recheck ? t("v4_plan_count_unverified", "Today’s clean count is unavailable")
       : t("v4_reason_run_plan_preview", "Couldn’t load plan details")}</small>` : lines}
     ${reasonAction?.reason ? html`<span class="card-lines"><span class="line" id=${reasonId} data-tone="warning">${icon(iconNoticeWarning)}${actionReason(t, reasonAction, false, host.emit)}</span></span>` : nothing}
   </span>`;
@@ -107,7 +109,7 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     ${paused || capped || checking ? nothing : review ? html`<button class="ms-btn ms-btn--secondary" type="button"
       aria-describedby=${reasonId} @click=${open}>${t("v4_review_shortcut", "Review")}</button>`
       : check ? html`<button class="ms-btn ms-btn--secondary" type="button"
-      aria-describedby=${reasonId} @click=${() => host.emit({ type: "reload-plans" })}>${t("v4_retry", "Try again")}</button>`
+      aria-describedby=${reasonId} @click=${() => host.emit({ type: "reload-plans" })}>${recheck ? t("v4_plan_check_again", "Check again") : t("v4_retry", "Try again")}</button>`
       : html`<button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
       aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}
       aria-describedby=${held ? "home-reason" : reasonAction?.reason ? reasonId : nothing} @click=${() => { if (enabled) host.run(pin); }}>${t("v4_run", "Run")}</button>`}

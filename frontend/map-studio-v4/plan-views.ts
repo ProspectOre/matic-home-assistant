@@ -147,11 +147,12 @@ export class MaticPlanViewsV4 extends LitElement {
     const runAction = "label" in action && action.id === "run-plan" ? action : null;
     const runnable = Boolean(runAction?.enabled);
     const previewUnavailable = runAction?.reasonKey === "v4_reason_run_plan_preview";
+    const recheck = runAction?.reasonKey === "v4_plan_count_unverified";
     const capped = runAction?.reasonKey === "v4_daily_limit_blocker" ? dailyLimitSummary(this.#t, plan) : null;
-    const line2 = previewUnavailable
+    const line2 = recheck ? this.#t("v4_plan_count_unverified", "Today’s clean count is unavailable") : previewUnavailable
       ? this.#t("v4_plan_preview_pending", "Next run unavailable")
       : capped ?? planRowLine2(this.#t, this.state.locale, plan);
-    const reason = !capped && plan.enabled && runAction && !runAction.enabled && runAction.reason
+    const reason = !recheck && !capped && plan.enabled && runAction && !runAction.enabled && runAction.reason
       ? actionReason(this.#t, runAction, false, (intent) => this.#intent(intent)) : null;
     const reasonId = `plan-run-reason-${position}`;
     return html`<li class="plan-list-item">
@@ -167,10 +168,13 @@ export class MaticPlanViewsV4 extends LitElement {
           <span class="ms-row__title"><bdi>${plan.name}</bdi>${isDefault
             ? html`<span class="ms-chip" title=${hint}>${this.#t("v4_plan_default", "Default")}</span>`
             : nothing}${plan.enabled ? nothing : html`<span class="ms-chip">${this.#t("v4_paused", "Paused")}</span>`}</span>
-          <span class="ms-row__detail"><bdi dir="auto">${line2}</bdi></span>
+          <span class="ms-row__detail" id=${recheck ? reasonId : nothing}><bdi dir="auto">${line2}</bdi></span>
         </span>
-        ${runnable ? nothing : html`<span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>`}
+        ${runnable || recheck ? nothing : html`<span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>`}
       </button>
+      ${recheck ? html`<button type="button" class="ms-btn ms-btn--secondary plan-run"
+        aria-describedby=${reasonId} @click=${() => this.#intent({ type: "reload-plans" })}>
+        ${this.#t("v4_plan_check_again", "Check again")}</button>` : nothing}
       ${runnable ? html`<button
         class="ms-btn ms-btn--primary plan-run"
         type="button"
