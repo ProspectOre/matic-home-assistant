@@ -9,22 +9,25 @@ integration has), **robot** (needs new robot evidence).
 
 | Button | Does | Tag |
 | --- | --- | --- |
-| **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Room schedules and daily limits apply. | panel |
+| **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Shared frequency rules and daily limits apply. | panel |
 | **Choose rooms** | Switches the map to 2D room colors and starts a selection. | panel |
 | **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
-| **Repeat** + last clean's summary ("Kitchen + 2 · yesterday") | Sends `redo_last_clean`, like Clean again in the Matic app. Names the rooms in the robot’s latest ended session. A managed run can span several sessions. Hide Repeat when the target is unknown and recheck its ID before sending. | panel |
+| **Repeat** | Opens a list of up to five recent cleans. Check the rooms and date before choosing a clean. | panel |
 
-Shortcuts sit under it as tiles (a plan or custom area with one Run button
-each; Run starts it at once). Then one line for the next scheduled run from
-`calendar.matic_native_schedules` ("Matic app schedule · Tue 9:00 · Weekday clean") and
-one for the last clean's result ("Last clean · 7 of 8 rooms · stopped: low
-battery"), which opens its run in Activity. Both are **panel** reads.
+Tap a plan shortcut to edit its settings. Only **Run** starts the plan.
+If shortcuts fail to load, retry in settings without losing changes.
+
+Home shows the next future clean from the Matic app calendar. An interrupted
+clean can appear in the status bar when there is no more urgent alert.
+Open Activity for routine results.
 
 ## Choosing rooms
 
-Tap rooms on the map or in the list. Select all keeps the rooms already chosen in order and appends the other rooms on this floor. Remove individual rooms before starting the clean. A chip at
-the top of the map says "Choosing rooms · Done", so the changed meaning of a
-tap is visible. The sheet shows the composer:
+Tap rooms on the map or in the list. On a phone, the open sheet replaces the map’s “Choosing rooms · Done” control with a single Back button. Collapsing the sheet brings Done back. The open picker hides routine battery status while keeping alerts and active controls visible.
+
+Floors with eight or more rooms offer **Find a room**. Search leaves the selection intact and hides bulk actions so they cannot change hidden rooms. **Selected** shows the chosen rooms in selection order. Tap it again to return to the full floor, or type to search all rooms. **Select all** preserves the order of existing selections and appends the remaining rooms.
+
+The sheet shows the composer:
 
 ```
 3 rooms                                    Clear
@@ -38,19 +41,16 @@ Kitchen, Living room, Office, then back to the dock
 
 - **Settings** is one row ("Vacuum · Optimal"), starting from the robot's
   default cleaning mode and coverage. It opens a small sheet with cleaning
-  mode and vacuum coverage for the whole clean, and "Set per room" to give a
-  room its own. A room with its own setting shows it on its row.
+  mode and vacuum coverage for the whole clean. To change just one room, expand its row in the selected rooms list. Each override appears on its room row.
 - **What wins** is shown, not implied: when a room schedule makes a room mop
-  this time, its row says "Mop due" and the setting sheet says "Kitchen's
-  room schedule adds mopping this time."
-- **Save as plan** sits in the composer's overflow. One-time cleans and plans
-  share the same model, so anything a plan can do (Smart Order, Return to
-  the dock, Hold occupied rooms, and Smart Stop for each room) can be set for
-  one clean under "Options". This removes the difference in how a clean ends
-  depending on how it started. **backend**: `matic_robot.clean` takes only
-  rooms, cleaning mode, vacuum coverage and `ordered`, so the options need a
-  run of an unsaved plan through the plan executor. Until then "Options"
-  offers only "Save as plan".
+  this time, its row says "Mop due" and the setting sheet says "Also mopping Kitchen."
+- **Save as plan** opens a new draft with the selected rooms in order, including
+  their cleaning modes, vacuum coverage and Smart Stop settings. It copies the
+  chosen settings, not extra work due today. Name the plan and save it, or
+  cancel and discard the draft to return to the same room selection.
+- Open **Rooms** to see shared cleaning settings once or compare different settings
+  beside each room. Tap an unselected room to add it. On floors with eight or
+  more rooms, **Find a room** filters the list without changing the cleaning order.
 
 ## Room card
 
@@ -100,9 +100,9 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
 The integration saves each room’s switch and percent, and each custom area’s
 switch, with that plan. It keeps a copy for the run when the run starts.
 On Stop, off entries dock without reading progress. A room with Smart Stop on
-finishes if its estimate meets the threshold or is unavailable; below the
-threshold it docks at once. An area with it on finishes before docking and
-does not start the next entry. The run keeps the frozen switch and room
+finishes at or above its threshold. Lower or unknown progress sends Matic
+to the dock immediately unless the threshold is 0% (always finish).
+An enabled area finishes before docking. No further entries start. The run keeps the frozen switch and room
 threshold, which labels Stop; status follows the reported phase and dock state,
 not just service success. Editing the plan affects the next run.
 
@@ -129,13 +129,12 @@ one-line summary:
    first. New rooms use robot defaults for mode and vacuum coverage. Room daily
    clean limits apply across plans and one-time cleans. A row shows differences.
 2. **Cleaning order**: Smart Order or Saved order.
-3. **Rules**, summarized from the saved plan: room schedules, Hold occupied
-   rooms and When finished. When finished contains only Return to the dock;
-   its summary can include the enabled Smart Stop room and area counts.
-4. **On Home**: show this plan as a Home shortcut.
+3. **Skip occupied rooms** appears for plans with rooms. Turn it on to see each room’s sensors.
+4. **Show on Home** changes your personal shortcut immediately for a saved plan.
 
-Room schedules keep "Across all plans" as the default; Joining, leaving and
-Reset stay in the schedule sheet, while the plan form shows only the summary.
+**Cleaning routine** offers **Shared across plans** and **This plan only**.
+Turn both intervals off for the same clean every time. [Which cleans count?](../room-schedules.md#which-cleans-count)
+explains shared progress, manual starts and the Matic app.
 
 Drawing an area from Plans or a room card moves through Draw and Review. Review
 shows the circles the robot can clean, approximate size and the map rooms they touch.
@@ -143,6 +142,5 @@ shows the circles the robot can clean, approximate size and the map rooms they t
 ## Robot settings, not cleaning settings
 
 Default cleaning mode and coverage, Double-pass mopping, Wi-Fi survey and
-photo privacy live in robot settings. A clean shows them only as effects
-("Double-pass mopping is on"). [Settings](settings.md) lists where each
+photo privacy live in robot settings. Double-pass mopping applies to every mop run on the selected robot. [Settings](settings.md) lists where each
 setting lives.

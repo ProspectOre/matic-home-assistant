@@ -141,6 +141,7 @@ def advance_cadence(
     *,
     verified_mode: str,
     verified_coverage: str | None,
+    credit_mop: bool = True,
 ) -> dict[str, int]:
     """Advance counters once; incomplete periodic work remains due."""
     progress = progress if isinstance(progress, Mapping) else {}
@@ -150,7 +151,9 @@ def advance_cadence(
     }
     mop_interval = snapshot.get("mop_every_n")
     if isinstance(mop_interval, int):
-        if snapshot.get("mop_due") is True:
+        if credit_mop and verified_mode in {"mop", "vacuum_and_mop"}:
+            result["mop"] = 0
+        elif snapshot.get("mop_due") is True:
             if verified_mode == "vacuum_and_mop":
                 result["mop"] = 0
             else:

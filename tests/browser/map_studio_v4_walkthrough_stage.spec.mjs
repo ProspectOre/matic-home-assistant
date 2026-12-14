@@ -157,11 +157,117 @@ test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
   await expect(comparison.getByRole("status")).toContainText("don't line up");
 });
 
+test("a precise tour stop sends the dragged position and heading without saving by default", async ({ page }) => {
+  await openFrame(page, "steps=photos");
+  const gallery = page.locator("matic-photo-gallery-v4");
+  await gallery.getByRole("button", { name: "Photo tour", exact: true }).click();
+  await gallery.evaluate(el => {
+    window.cameraCalls = [];
+    el.backend.service = async (domain, action, data) => {
+      window.cameraCalls.push({ domain, action, data });
+      return { robots: [{entity_id:"vacuum.preview", photos:[{room:"Kitchen"}]}] };
+    };
+
+  });
+  const floor = gallery.locator("svg.floor");
+  const kitchen = floor.getByRole("button", { name: "Kitchen" });
+  await kitchen.click();
+  await kitchen.click();
+  await gallery.getByRole("button", { name: "Set position" }).click();
+  const drag = async (pin, dx, dy) => {
+    const box = await pin.boundingBox();
+    const x = box.x + box.width/2, y = box.y + box.height/2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x+dx, y+dy, {steps:5});
+    await page.mouse.up();
+  };
+  const pins = floor.locator(".camera .pin");
+  await drag(pins.last(), -12, 8);
+  await drag(pins.first(), -10, -18);
+  const angle = Number(await gallery.getByRole("slider").inputValue());
+  expect(angle).toBeGreaterThan(0);
+  await gallery.getByLabel("Photos at this viewpoint").selectOption("2");
+  await gallery.getByRole("button", { name:"Done", exact:true }).click();
+  await expect(floor.locator(".overview .cone")).toHaveCount(2);
+  await expect(floor.locator(".overview .caption")).toHaveText("Kitchen");
+  await expect(gallery.getByLabel("Add a stop")).toHaveCount(0);
+  await kitchen.click();
+  await expect(gallery.getByRole("slider")).toHaveValue(String(angle));
+  await gallery.getByRole("button", { name: "Done", exact: true }).click();
+  expect(await page.evaluate(() => window.cameraCalls)).toEqual([]);
+  await gallery.getByRole("button", {name:"Start tour"}).click();
+  await expect.poll(() => page.evaluate(() => window.cameraCalls.length)).toBe(1);
+  const [call] = await page.evaluate(() => window.cameraCalls);
+  expect(call.action).toBe("run_photo_tour");
+  const [stop] = call.data.stops;
+  expect(stop).toMatchObject({room:"room-a",look_around:2,pose:{map_session_key:"a".repeat(64)}});
+  expect(stop.pose.x).toBeLessThan(2.25);
+  expect(stop.pose.y).toBeLessThan(1.75);
+  expect(Math.round(stop.pose.heading*180/Math.PI)).toBe(angle);
+});
+
+test("a saved camera can be reused and dragged earlier in a tour", async ({ page }) => {
+  await openFrame(page, "steps=photos");
+  const gallery = page.locator("matic-photo-gallery-v4");
+  await gallery.getByRole("button", { name: "Photo tour", exact: true }).click();
+  await gallery.evaluate(el => {
+    window.cameraCalls = [];
+    el.backend.saveViewpoint = async (_, value) => {
+      window.cameraCalls.push({action:"save", data:value});
+      return {...value, id:"new", roomId:"room-a", missionId:7};
+    };
+  });
+  const kitchen = gallery.locator("svg.floor").getByRole("button", { name:"Kitchen" });
+  await kitchen.click();
+  await kitchen.click();
+  await gallery.getByRole("button", { name:"Set position" }).click();
+  await gallery.getByRole("button", { name:"Save as viewpoint" }).click();
+  await gallery.getByRole("textbox", { name:"Viewpoint name" }).fill("Sink");
+  await gallery.getByRole("button", { name:"Save", exact:true }).click();
+  await expect(gallery.getByText("Viewpoint saved.")).toBeVisible();
+  await gallery.getByRole("button", { name:"Done", exact:true }).click();
+  await gallery.getByRole("button", { name:"Stop list" }).click();
+  await gallery.getByLabel("Add a stop").selectOption({label:"Sink"});
+  await gallery.getByRole("button", { name: "Stop list" }).click();
+  await expect(gallery.getByLabel("Add a stop")).toHaveCount(0);
+  await expect(gallery.locator(".overview .number")).toHaveText("2");
+  const handles = gallery.locator(".handle");
+  await handles.last().dragTo(handles.first());
+  await expect(gallery.locator(".stop bdi")).toHaveText(["Sink", "Kitchen"]);
+  expect(await page.evaluate(() => window.cameraCalls.map(c => c.action))).toEqual(["save"]);
+});
+
 test("Photos walkthrough covers populated, empty and forbidden libraries", async ({ page }) => {
   await openFrame(page, "steps=photos");
   let gallery = page.locator("matic-photo-gallery-v4");
-  await expect(gallery.getByRole("heading", { name: "Photos" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Photos", exact: true })).toBeVisible();
   await expect(gallery.getByRole("group", { name: "Filter photos" })).toBeVisible();
+
+  await gallery.getByRole("button", { name: "Photo tour", exact: true }).click();
+  const floor = gallery.locator("svg.floor");
+  await expect(floor.getByRole("button", { name: "Bedroom" })).toHaveCount(0);
+  await floor.getByRole("button", { name: "Kitchen" }).click();
+  await floor.getByRole("button", { name: "Office" }).press("Enter");
+  await expect(floor.locator(".selected .number")).toHaveText(["1", "2"]);
+  await expect(gallery.locator(".route")).toBeHidden();
+  await floor.getByRole("button", { name: "Kitchen" }).click();
+  await expect(gallery.getByLabel("Add a stop")).toHaveCount(0);
+  await gallery.getByRole("button", {name:"Set position"}).click();
+  const slider = gallery.getByRole("slider", {name:"Camera direction"});
+  await slider.fill("35");
+  await expect(gallery.locator("output")).toHaveText("35°");
+  await floor.getByRole("group", {name:"Camera direction"}).press("ArrowUp");
+  await expect(slider).toHaveValue("40");
+  await gallery.getByRole("button", {name:"Later"}).click();
+  await gallery.getByRole("button", {name:"Done", exact:true}).click();
+  await expect(floor.getByRole("button", { name: "Office" }).locator(".number")).toHaveText("1");
+  await floor.getByRole("button", {name:"Kitchen"}).click();
+  await gallery.getByRole("button", {name:"Remove", exact:true}).click();
+  await gallery.getByRole("button", {name:"Stop list"}).click();
+  await gallery.getByLabel("Add a stop").selectOption("v:back-door");
+  await expect(gallery.locator(".stop bdi")).toHaveText(["Office", "Back door"]);
+  await expect(gallery.getByText("2 of 12 photos")).toBeVisible();
 
   await openFrame(page, "steps=photos,photos-empty&step=2");
   gallery = page.locator("matic-photo-gallery-v4");

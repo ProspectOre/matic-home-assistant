@@ -285,29 +285,22 @@ test("cleaning with an empty v2 shortcut set loads the verified room catalog aft
     .some(({ type, key }) => type === "frontend/get_user_data" && key === "matic_robot_home_shortcuts.synthetic-entry"))).toBe(true);
 });
 
-test("a failed current room catalog read has reload recovery instead of loading forever", async ({ page }) => {
+test("a failed room read recovers in place while Stop stays available", async ({ page }) => {
   await page.goto("/");
   const fixture = await installPanelFixture(page, { moduleSource: "typescript", initialPlanCatalog: QUEUE_CATALOG,
     initialRobotStates: CLEANING_ROBOT, userData: QUEUE_USER_DATA });
   await page.evaluate(() => window.__panelFixture.failNextPlansRead());
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
-  await expect(panel.getByRole("alert").filter({ hasText: "rooms for this clean couldn't be read" })).toBeVisible();
+  await expect(panel.getByRole("alert").filter({ hasText: "Couldn’t load rooms for this clean." })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   const firstReadCount = await page.evaluate(() => window.__panelFixture.planReads);
   await page.waitForTimeout(100);
   expect(await page.evaluate(() => window.__panelFixture.planReads)).toBe(firstReadCount);
-  const currentUrl = page.url();
-  const navigation = page.waitForRequest((request) => request.isNavigationRequest() && request.url() === currentUrl);
-  const response = navigation.then((request) => page.waitForResponse((candidate) => candidate.request() === request));
   await panel.getByRole("button", { name: "Try again", exact: true }).click();
-  const result = await response;
-  await result.finished();
-  await page.waitForLoadState("load");
-  await fixture.remount();
-  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const resumed = page.locator(fixture.panelTag);
-  await expect(resumed.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
+  expect(await page.evaluate(() => window.__panelFixture.planReads)).toBe(firstReadCount + 1);
 });
 
 test("push invalidation and periodic polling refresh the active clean room list without shortcuts", async ({ page }) => {
@@ -553,7 +546,7 @@ test("a failed room catalog keeps its retry visible when the map is unavailable"
   });
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(false);
-  await expect(panel.getByRole("alert").filter({ hasText: "rooms for this clean couldn't be read" })).toBeVisible();
+  await expect(panel.getByRole("alert").filter({ hasText: "Couldn’t load rooms for this clean." })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
 });

@@ -203,11 +203,18 @@ class RepeatTarget(TypedDict):
     rooms: list[str]
 
 
+class CoverageMap(TypedDict):
+    id: str
+    started_at: str
+
+
 class RunHistory(TypedDict):
+    coverage_maps: NotRequired[list[CoverageMap]]
     entry_id: str
     map_session_key: str | None
     robot_history: bool
     repeat_target: RepeatTarget | None
+    repeat_targets: list[RepeatTarget]
     runs: list[RunRecord]
 
 
@@ -357,6 +364,7 @@ class HistoryRecord(HistoryMetadata):
 class HistoryManagement(TypedDict):
     generation: int
     capture_paused: bool
+    retention_days: int | None
     capacity_blocked: bool
     usage: HistoryUsage
     records: list[HistoryRecord]
@@ -379,6 +387,7 @@ type HistoryAction = Literal[
     "permanent_delete",
     "pause_capture",
     "resume_capture",
+    "set_retention",
 ]
 
 
@@ -391,6 +400,7 @@ class HistoryMutation(TypedDict):
     request_id: str
     name: NotRequired[str]
     allow_kept: NotRequired[bool]
+    retention_days: NotRequired[int]
 
 
 class HistoryAcknowledgement(TypedDict):

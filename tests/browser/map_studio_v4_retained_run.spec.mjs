@@ -45,6 +45,10 @@ test("retained outcomes are entry-scoped, invalidate on outcome-only changes, re
       states["sensor.one_history"].attributes.run = run({ outcome });
       terminalOutcomes[outcome] = adapter.project(hass, undefined, "one").lastRun?.outcome ?? null;
     }
+    states["vacuum.one"].state = "paused";
+    states["sensor.one_history"].attributes.run = run({ outcome: "stopped_docked" });
+    const stalePause = adapter.project(hass, undefined, "one").lastRun?.outcome;
+    states["vacuum.one"].state = "docked";
     const activeResults = [];
     for (const fields of [{ target: false }, { target: [] }, { target: {} }, { target: "run-1" },
       { target: { kind: "dock", id: "kitchen" } }, { target: { kind: "room", id: 7 } },
@@ -59,7 +63,7 @@ test("retained outcomes are entry-scoped, invalidate on outcome-only changes, re
     const store = new WorkspaceStore(initialWorkspaceState());
     return { first: first.lastRun, second: second.lastRun, changedIdentity: updated !== first,
       updated: updated.lastRun, unchangedIdentity: unchanged === updated, running: running.lastRun, malformed: malformed.lastRun,
-      reduced: store.value.lastRun, invalidCounts, terminalOutcomes, activeResults, areaOnly };
+      reduced: store.value.lastRun, invalidCounts, terminalOutcomes, stalePause, activeResults, areaOnly };
   }, HARNESS);
   expect(result).toEqual({
     first: { runId: "run-1", outcome: "partial", completedRoomCount: 2, roomCount: 4 },
@@ -71,7 +75,8 @@ test("retained outcomes are entry-scoped, invalidate on outcome-only changes, re
     malformed: null,
     reduced: null,
     invalidCounts: [null, null, null, null, null],
-    terminalOutcomes: { failed: "partial", stopped_docked: "partial", cancelled: "partial", unverified: "unverified", completed: null, recharge_suspended: "partial", running: "running" },
+    stalePause: "partial",
+    terminalOutcomes: { failed: "partial", stopped_docked: null, cancelled: "partial", unverified: "unverified", completed: null, recharge_suspended: "partial", running: "running" },
     // A malformed target or phase is dropped; the running run still shows.
     activeResults: Array.from({ length: 9 }, (_, index) => ({
       runId: "run-1", outcome: "running", completedRoomCount: 2, roomCount: 4,
@@ -177,7 +182,7 @@ test("a retained result preserves current map warning and active-run priority an
     document.body.append(shell);
   });
   const shell = page.locator("#retained-result-shell");
-  await expect(shell.locator(".now-title")).toHaveText("Map limited");
+  await expect(shell.locator(".now-title")).toHaveText("Map is read-only");
   await shell.evaluate(element => element.state = { ...element.state, coherence: "current" });
   await expect(shell.locator(".now-title")).toHaveText("Last run unverified");
   await expect(shell.locator(".now-detail")).toHaveCount(0);
@@ -206,7 +211,7 @@ test("comparison keeps active robot status visible in the packaged shell", async
   const shell = page.locator("#comparison-status-shell");
   await expect(shell.locator(".now-title")).toHaveText("Cleaning");
   await expect(shell.locator(".now-detail")).toHaveText("1 of 3 rooms done");
-  for (const [activity, title] of [["paused", "Paused"], ["returning", "Returning"], ["recharging", "Charging to resume"]]) {
+  for (const [activity, title] of [["paused", "Paused"], ["returning", "Returning to the dock"], ["recharging", "Charging to resume"]]) {
     await shell.evaluate((element, activity) => element.state = { ...element.state, activity }, activity);
     await expect(shell.locator(".now-title")).toHaveText(title);
   }

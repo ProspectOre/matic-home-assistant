@@ -81,6 +81,7 @@ def count_partial_work(
         run.plan_id,
         replace(room, cleaning_mode=mode),
         run.checkpoint.cadence_by_room.get(room.room_id),
+        partial=True,
         completion_id=managed_completion_id(run.run_id, room.room_id, partial=True),
         completed_at=settled_at.timestamp(),
     )

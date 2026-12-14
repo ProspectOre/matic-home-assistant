@@ -41,6 +41,7 @@ export const relinkPlanRoom = (state: WorkspaceState, roomId: string, toRoomId: 
     || rooms.some((room) => room.roomId === toRoomId)) return state;
   return {
     ...state,
+    expandedRoom: null,
     planDraft: {
       ...state.planDraft,
       dirty: true,

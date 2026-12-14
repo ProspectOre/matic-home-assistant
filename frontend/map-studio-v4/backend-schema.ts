@@ -168,11 +168,18 @@ export interface RepeatTarget {
   readonly rooms: readonly string[];
 }
 
+export interface CoverageMap {
+  readonly id: string;
+  readonly started_at: string;
+}
+
 export interface RunHistory {
+  readonly coverage_maps?: readonly CoverageMap[];
   readonly entry_id: string;
   readonly map_session_key: string | null;
   readonly robot_history: boolean;
   readonly repeat_target: RepeatTarget | null;
+  readonly repeat_targets: readonly RepeatTarget[];
   readonly runs: readonly RunRecord[];
 }
 
@@ -332,6 +339,7 @@ export interface HistoryRecord extends HistoryMetadata {
 export interface HistoryManagement {
   readonly generation: number;
   readonly capture_paused: boolean;
+  readonly retention_days: number | null;
   readonly capacity_blocked: boolean;
   readonly usage: HistoryUsage;
   readonly records: readonly HistoryRecord[];
@@ -352,9 +360,10 @@ export interface HistoryMutation {
   readonly request_id: string;
   readonly name?: string;
   readonly allow_kept?: boolean;
+  readonly retention_days?: number;
 }
 
-export type HistoryAction = "keep" | "unkeep" | "rename" | "delete" | "restore" | "permanent_delete" | "pause_capture" | "resume_capture";
+export type HistoryAction = "keep" | "unkeep" | "rename" | "delete" | "restore" | "permanent_delete" | "pause_capture" | "resume_capture" | "set_retention";
 
 /** A committed change; an import names the records it added. */
 export interface HistoryAcknowledgement {
@@ -597,11 +606,19 @@ export interface SavedPlan {
   readonly next_run_estimate_seconds: number | null;
 }
 
+/** A counted clean, timed in Home Assistant local minutes since midnight. */
+export interface DailyClean {
+  readonly minute: number;
+  readonly source: "home_assistant" | "app" | "schedule" | "button" | "unknown";
+}
+
 /** A room on the current map, with its shared schedule and daily cap. */
 export interface PlanCatalogRoom {
   readonly room_id: string;
   readonly name: string;
   readonly daily_limit?: DailyLimit;
+  readonly daily_limit_locked?: boolean;
+  readonly daily_cleans?: readonly DailyClean[];
   readonly shared_cadence_delete_token?: string;
   readonly shared_cadence?: CadencePolicy;
   readonly shared_cadence_progress?: CadenceProgress | null;
@@ -614,7 +631,15 @@ export interface CleaningDefaults {
   readonly coverage_setting: CoverageSetting;
 }
 
+export interface OccupancySensorChoice {
+  readonly entity_id: string;
+  readonly name: string;
+  readonly room_ids: readonly string[];
+  readonly available: boolean;
+}
+
 export interface PlansCatalog {
+  readonly occupancy_choices?: readonly OccupancySensorChoice[];
   readonly entry_id: string;
   readonly floor_token: string;
   readonly cleaning_defaults: CleaningDefaults;

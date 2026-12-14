@@ -1,4 +1,6 @@
+import { canManageSharedRules, sharedRulePlans } from "./shared-room-rules";
 import { html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
 import type {
   CadenceReason,
   CleaningMode,
@@ -10,9 +12,10 @@ import type {
 } from "./backend-contracts";
 import { CLEANING_MODES } from "./backend-contracts";
 import type { CadenceResetMode, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { formatNumber, type Translate } from "./plan-copy";
+import { formatList } from "./localize";
+import { formatNumber, shortRoomList, type Translate } from "./plan-copy";
 import { roomBlockReason } from "./workflow-actions";
-import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
+import { icon, iconChevronDown, iconChevronRight, iconNoticeWarning } from "./icons";
 import { iconOverflow } from "./workflow-icons";
 import type { MenuController } from "./menu-controller";
 import { MOP_INTERVAL_MIN, snapInterval, stepper } from "./stepper";
@@ -42,23 +45,23 @@ export const cadenceProblem = (t: Translate, reasons: readonly CadenceReason[]):
     return t("v4_cadence_identity_blocked", "This room's schedule was set up on a different map, so it can't run. Review the room's schedule before cleaning.");
   }
   if (reasons.includes("shared_schedule_unavailable")) {
-    return t("v4_cadence_shared_unavailable", "The shared room schedule is unavailable. Review its settings before cleaning.");
+    return t("v4_cadence_shared_unavailable", "The shared routine is unavailable. Review this room before cleaning.");
   }
   if (reasons.includes("mop_progress_unverified") || reasons.includes("coverage_progress_unverified")) {
     const unverified: string[] = [];
     if (reasons.includes("mop_progress_unverified")) {
-      unverified.push(t("v4_cadence_mop_progress_unverified", "Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm."));
+      unverified.push(t("v4_cadence_mop_progress_unverified", "Reset the mop count to resume this routine."));
     }
     if (reasons.includes("coverage_progress_unverified")) {
-      unverified.push(t("v4_cadence_coverage_progress_unverified", "Can't run this schedule until you reset its vacuum rotation progress, which Home Assistant can't confirm."));
+      unverified.push(t("v4_cadence_coverage_progress_unverified", "Reset the vacuum count to resume this routine."));
     }
     return unverified.join(" ");
   }
   if (reasons.includes("cadence_progress_unverified")) {
-    return t("v4_cadence_progress_unverified", "Can't run this schedule until you reset its progress, which Home Assistant can't confirm.");
+    return t("v4_cadence_progress_unverified", "Reset schedule progress to resume this schedule.");
   }
   if (reasons.includes("invalid_cadence_policy")) {
-    return t("v4_cadence_policy_invalid", "The room schedule needs review before it can be applied.");
+    return t("v4_cadence_policy_invalid", "Check the cleaning routine for this room.");
   }
   return null;
 };
@@ -87,8 +90,6 @@ export interface ScheduleInput {
   readonly catalogRoom: PlansCatalog["rooms"][number] | undefined;
   /** The room's name, for {room}. */
   readonly name: string;
-  /** The level chosen while the rotation is Off, held by the view (never a draft patch). */
-  readonly offLevel: CoverageSetting | null;
 }
 
 interface ScheduleRow {
@@ -97,6 +98,7 @@ interface ScheduleRow {
   readonly label: string;
   /** The status line; null shows none. */
   readonly status: string | null;
+  readonly dueNext?: boolean;
   /** A reason that replaces the status line. */
   readonly reason: string | null;
   /** A mode conflict: the stepper is held by `reason`. */
@@ -108,9 +110,6 @@ interface ScheduleRow {
 interface NextClean {
   readonly label: string;
   readonly on: boolean;
-  /** The label names mopping: the work brought forward while on, else the work it can bring forward. */
-  readonly mop: boolean;
-  readonly coverage: boolean;
   /** The row whose mode conflict holds the switch, as it holds that row's stepper; else null. */
   readonly blocked: ScheduleKind | null;
 }
@@ -161,21 +160,15 @@ const ROTATION: Record<CoverageSetting, (t: Translate, count: string | null, one
       : t("v4_cadence_coverage_heavy", "Heavy duty vacuum every {count} cleans", { count }),
 };
 
-const NEXT: Record<CoverageSetting, (t: Translate, mop: boolean) => string> = {
-  quick: (t, mop) => mop
-    ? t("v4_cadence_next_mop_quick", "Mop and quick vacuum on the next clean")
-    : t("v4_cadence_next_quick", "Quick vacuum on the next clean"),
-  standard: (t, mop) => mop
-    ? t("v4_cadence_next_mop_optimal", "Mop and optimal vacuum on the next clean")
-    : t("v4_cadence_next_optimal", "Optimal vacuum on the next clean"),
-  heavy_duty: (t, mop) => mop
-    ? t("v4_cadence_next_mop_heavy", "Mop and heavy duty vacuum on the next clean")
-    : t("v4_cadence_next_heavy", "Heavy duty vacuum on the next clean"),
+const NEXT: Record<CoverageSetting, (t: Translate) => string> = {
+  quick: t => t("v4_cadence_next_quick", "Quick vacuum on the next clean"),
+  standard: t => t("v4_cadence_next_optimal", "Optimal vacuum on the next clean"),
+  heavy_duty: t => t("v4_cadence_next_heavy", "Heavy duty vacuum on the next clean"),
 };
 
 const mopLabel = (t: Translate, locale: string, every: number | null): string =>
   every === null
-    ? t("v4_cadence_mop_off", "Occasional mopping")
+    ? t("v4_cadence_mop_off", "Mop every few cleans")
     : every === 1
       ? t("v4_cadence_mop_interval_one", "Mop every clean")
       : t("v4_cadence_mop_interval", "Mop every {count} cleans", { count: formatNumber(locale, every) });
@@ -292,43 +285,42 @@ const modeBlocked = ({ room }: ScheduleInput, f: Facts): { readonly mop: boolean
   coverage: !f.reasons.includes("coverage_progress_unverified") && room.cleaningMode === "mop",
 });
 
-const statusLine = (t: Translate, locale: string, f: Facts, kind: ScheduleKind): string | null => {
+const statusLine = (t: Translate, locale: string, f: Facts, kind: ScheduleKind): Pick<ScheduleRow, "status" | "dueNext"> => {
   const every = f.policy[FIELDS[kind].every];
   const due = nextIn(f, kind);
-  if (every === null) return t("v4_cadence_status_off", "Not scheduled");
-  if (every === 1) return t("v4_cadence_status_every", "Due every clean");
+  if (every === null) return { status: t("v4_cadence_status_off", "Not scheduled") };
+  if (every === 1) return { status: t("v4_cadence_status_every", "Due every clean") };
   // Due next clean (the flag, or the count the save keeps) wins over "Keeps the progress so far".
-  if (f.policy[FIELDS[kind].flag] || due === 1) return t("v4_cadence_status_next", "Due next clean");
-  if (edited(f, kind)) return t("v4_cadence_status_edited", "Keeps the progress so far");
-  if (scopeChanged(f) || due === null) return null;
-  return t("v4_cadence_status_in", "Due in {count} cleans", { count: formatNumber(locale, due) });
+  if (f.policy[FIELDS[kind].flag] || due === 1) return { dueNext: true, status: t("v4_cadence_status_next", "Due next clean") };
+  if (edited(f, kind)) return { status: t("v4_cadence_status_edited", "Keeps the progress so far") };
+  if (scopeChanged(f) || due === null) return { status: null };
+  return { status: t("v4_cadence_status_in", "Due in {count} cleans", { count: formatNumber(locale, due) }) };
 };
 
-const explanation = (t: Translate, f: Facts, name: string): string | null => {
+const explanation = (t: Translate, f: Facts): string | null => {
   const { policy, participating } = f;
   const scheduled = hasSchedule(policy);
   if (f.joinPending) {
-    return t("v4_cadence_shared_join_effect", "Saving shares this room's progress with every plan that uses it, picking up any progress already counted.");
+    return t("v4_cadence_shared_join_effect", "Save to keep this room’s progress. Reopen the plan to edit the shared routine.");
   }
   if (participating && policy.scope === "plan") {
-    return t("v4_cadence_shared_leave_effect", "Saving starts new progress for this plan only, and other plans keep the shared schedule.");
+    return t("v4_cadence_shared_leave_effect", "This plan starts counting from zero. Other plans keep their progress.");
   }
   if (!participating && policy.scope === "shared" && scheduled) {
-    return t("v4_cadence_new_shared_effect", "Starts counting from zero, across plans that use these settings.");
+    return t("v4_cadence_new_shared_effect", "Plans that share this schedule count cleans together, starting at zero.");
   }
+  if (participating) return null;
   // A paused private schedule keeps its counters, so a row turned back on
   // resumes them (cadence.py:93-99); only a row with none starts from zero.
   const resumes = (["mop", "coverage"] as const).some((kind) =>
     policy[FIELDS[kind].every] !== null && (f.savedProgress?.[FIELDS[kind].count] ?? 0) > 0);
   if (policy.scope === "plan" && scheduled && !hasSchedule(f.savedPolicy) && !resumes) {
-    return t("v4_cadence_new_private_effect", "Starts counting completed cleans in this plan only, from zero.");
+    return t("v4_cadence_new_private_effect", "Only cleans completed in this plan count. The count starts at zero.");
   }
   if (f.savedPolicy && (policy.mopEveryN !== f.savedPolicy.mopEveryN || policy.coverageEveryN !== f.savedPolicy.coverageEveryN)) {
-    return t("v4_cadence_existing_effect", "Changing how often keeps your progress. Turning this off pauses counting.");
+    return t("v4_cadence_existing_effect", "Changing the frequency keeps your progress. Turning the schedule off pauses the count.");
   }
-  return participating
-    ? t("v4_cadence_shared_edit_effect", "Changes apply to every plan using {room}'s room schedule.", { room: name })
-    : null;
+  return null;
 };
 
 export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput): ScheduleModel => {
@@ -336,19 +328,13 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
   const { policy, reasons } = f;
   const { room, saved, name } = input;
   const coverageOn = policy.coverageEveryN !== null;
-  const level = (coverageOn ? null : input.offLevel) ?? policy.periodicCoverageSetting ?? "heavy_duty";
+  const level = policy.periodicCoverageSetting ?? "heavy_duty";
   const has = (reason: CadenceReason): boolean => reasons.includes(reason);
   const mopUnverified = has("mop_progress_unverified");
   const { mop: mopBlocked, coverage: coverageBlocked } = modeBlocked(input, f);
   const coverageUnverified = has("coverage_progress_unverified");
   const legacyCoverage = !coverageUnverified && room.cleaningMode === "mop" && coverageOn;
   const block = roomBlockReason(reasons.filter((reason) => ROOM_REASONS.includes(reason)), name);
-  const on = policy.doMopNext || policy.doCoverageNext;
-  // While on, the label names the work brought forward (its flags), so a row
-  // edited afterwards never joins a checked label it wouldn't do; off, it
-  // names the work it can bring forward.
-  const labelMop = on ? policy.doMopNext : named(f, "mop");
-  const labelCoverage = on ? policy.doCoverageNext : named(f, "coverage");
   const savedHas = (count: number | undefined, flag: boolean | undefined, reason: CadenceReason): boolean =>
     saved !== undefined && ((count ?? 0) > 0 || Boolean(flag) || Boolean(saved.cadenceReasons?.includes(reason)));
   return {
@@ -357,9 +343,9 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
     mop: {
       every: policy.mopEveryN,
       label: mopLabel(t, locale, policy.mopEveryN),
-      status: statusLine(t, locale, f, "mop"),
+      ...statusLine(t, locale, f, "mop"),
       reason: mopUnverified
-        ? t("v4_cadence_mop_progress_unverified", "Can't run this schedule until you reset its mopping progress, which Home Assistant can't confirm.")
+        ? t("v4_cadence_mop_progress_unverified", "Reset the mop count to resume this routine.")
         : mopBlocked ? t("v4_cadence_mop_requires_vacuum", "This mode already mops every clean. Choose Vacuum above for occasional mopping.") : null,
       blocked: mopBlocked,
       unverified: mopUnverified,
@@ -367,9 +353,9 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
     coverage: {
       every: policy.coverageEveryN,
       label: rotationLabel(t, locale, level, policy.coverageEveryN),
-      status: statusLine(t, locale, f, "coverage"),
+      ...statusLine(t, locale, f, "coverage"),
       reason: coverageUnverified
-        ? t("v4_cadence_coverage_progress_unverified", "Can't run this schedule until you reset its vacuum rotation progress, which Home Assistant can't confirm.")
+        ? t("v4_cadence_coverage_progress_unverified", "Reset the vacuum count to resume this routine.")
         : legacyCoverage
           ? coverageNeedsVacuum(t)
           : coverageBlocked
@@ -383,16 +369,10 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
     sharedHint: f.shared !== undefined && f.sharedFits && !f.participating && policy.scope === "shared" && !hasSchedule(policy),
     joinPending: f.joinPending,
     participating: f.participating,
-    next: labelMop || labelCoverage
-      ? {
-        label: labelCoverage ? NEXT[level](t, labelMop) : t("v4_cadence_next_mop", "Mop on the next clean"),
-        on,
-        mop: labelMop,
-        coverage: labelCoverage,
-        blocked: labelMop && mopBlocked ? "mop" : labelCoverage && coverageBlocked ? "coverage" : null,
-      }
+    next: policy.doCoverageNext || named(f, "coverage")
+      ? { label: NEXT[level](t), on: policy.doCoverageNext, blocked: coverageBlocked ? "coverage" : null }
       : null,
-    explanation: explanation(t, f, name),
+    explanation: explanation(t, f),
     scope: !hasSchedule(policy) && f.shared?.mopEveryN === 1 && !f.joinPending && !f.participating
       ? "plan" : policy.scope,
     resettable: {
@@ -417,7 +397,8 @@ const joined = (f: Facts): RoomCadencePolicy | null =>
  * broken, would fail the save once the backend adopts it (plans.py:2384-2398),
  * so the room counts in this plan only.
  */
-const unjoinable = (f: Facts): boolean => f.sharedExists && (!f.sharedFits || f.sharedBroken) && !f.participating;
+const unjoinable = (f: Facts): boolean => f.sharedExists && (!f.sharedFits || f.sharedBroken)
+  && (!f.participating || f.policy.scope !== "shared");
 
 /** The room's next cadence for a new "how often", or null when nothing may change. */
 export const withInterval = (input: ScheduleInput, kind: ScheduleKind, every: number | null): RoomCadencePolicy | null => {
@@ -443,7 +424,7 @@ export const withInterval = (input: ScheduleInput, kind: ScheduleKind, every: nu
   }
   if (every === null) return { ...policy, coverageEveryN: null, doCoverageNext: false };
   return policy.coverageEveryN === null
-    ? { ...policy, coverageEveryN: every, periodicCoverageSetting: input.offLevel ?? policy.periodicCoverageSetting ?? "heavy_duty" }
+    ? { ...policy, coverageEveryN: every, periodicCoverageSetting: policy.periodicCoverageSetting ?? "heavy_duty" }
     : { ...policy, coverageEveryN: every, doCoverageNext: keepFlag && policy.doCoverageNext };
 };
 
@@ -453,19 +434,11 @@ export const withLevel = (input: ScheduleInput, level: CoverageSetting): RoomCad
   return f.joinPending || f.policy.coverageEveryN === null ? null : { ...f.policy, periodicCoverageSetting: level };
 };
 
-/** The next-clean switch: on flags the work its label names, off clears both. */
+/** Only vacuum coverage can be brought forward. Preserve external mop flags. */
 export const withNextClean = (input: ScheduleInput, on: boolean): RoomCadencePolicy | null => {
   const f = facts(input);
-  if (f.joinPending) return null;
-  const mop = named(f, "mop");
-  const coverage = named(f, "coverage");
-  if (!mop && !coverage && !f.policy.doMopNext && !f.policy.doCoverageNext) return null;
-  const blocked = modeBlocked(input, f);
-  // Work its row holds for a mode conflict can't be brought forward (cadence.py:45-46, 66-70).
-  if (on && ((mop && blocked.mop) || (coverage && blocked.coverage))) return null;
-  return on
-    ? { ...f.policy, doMopNext: mop, doCoverageNext: coverage }
-    : { ...f.policy, doMopNext: false, doCoverageNext: false };
+  if (f.joinPending || modeBlocked(input, f).coverage || (!named(f, "coverage") && !f.policy.doCoverageNext)) return null;
+  return { ...f.policy, doCoverageNext: on };
 };
 
 /**
@@ -490,9 +463,9 @@ export const withoutLegacyCoverage = (policy: RoomCadencePolicy): RoomCadencePol
 /** Why Reset can't run now, or null: it needs a clean draft, an idle robot and a live map. */
 export const resetBlock = (t: Translate, state: WorkspaceState): string | null =>
   state.planDraft.dirty
-    ? t("v4_reason_reset_unsaved", "Can't reset until you save or cancel your changes.")
+    ? t("v4_reason_reset_unsaved", "Save or cancel your changes first.")
     : state.command !== "idle" || state.managedLock || (state.activity !== "idle" && state.activity !== "docked") || state.dataMode !== "live"
-      ? t("v4_reason_reset_busy", "Can't reset until the robot is idle and the map is live.")
+      ? t("v4_reason_reset_busy", "Wait for Matic to be idle and the map to be live.")
       : null;
 
 /** What the schedule block needs from the Edit view that shows it. */
@@ -502,16 +475,14 @@ interface ScheduleContext {
   readonly intent: (intent: WorkspaceIntent) => void;
   /** The shared reason's id while every Edit control is held, else null. */
   readonly held: string | null;
-  /** The rotation level chosen while it is Off, for this room (view state). */
-  readonly offLevel: CoverageSetting | null;
-  /** Remembers a level chosen while Off; null forgets it once the draft carries the choice. */
-  readonly setOffLevel: (level: CoverageSetting | null) => void;
+  readonly intervals: Map<string, number>;
+  readonly choices: Map<string, RoomCadencePolicy>;
   /** The room's "More for {room}" menu. */
   readonly menu: MenuController;
 }
 
 /** The room schedule's inputs from the draft, the saved plan and the catalog. */
-const scheduleInput = (state: WorkspaceState, room: PlanRoom, name: string, offLevel: CoverageSetting | null): ScheduleInput => {
+const scheduleInput = (state: WorkspaceState, room: PlanRoom, name: string): ScheduleInput => {
   const catalog = state.resources.plans.value;
   const draftId = state.planDraft.id;
   return {
@@ -519,7 +490,6 @@ const scheduleInput = (state: WorkspaceState, room: PlanRoom, name: string, offL
     saved: draftId ? catalog?.plans.find((plan) => plan.id === draftId)?.rooms.find((candidate) => candidate.roomId === room.roomId) : undefined,
     catalogRoom: catalog?.rooms.find((candidate) => candidate.roomId === room.roomId),
     name,
-    offLevel,
   };
 };
 
@@ -532,22 +502,39 @@ const withRoom = (text: string, name: string) => {
   return after.length ? html`${before}<bdi>${name}</bdi>${after.join(name)}` : text;
 };
 
+// Reveal the whole menu after focus moves to its first item.
+const revealRoomMenu = (menu?: Element) => {
+  if (menu) queueMicrotask(() => {
+    if (menu.isConnected) menu.scrollIntoView({ block: "nearest" });
+  });
+};
+
 /** The Schedule block in an open Edit row. */
 export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: number, name: string) => {
   const { t, state, held } = context;
   const draft = state.planDraft;
-  const input = scheduleInput(state, room, name, context.offLevel);
+  const input = scheduleInput(state, room, name);
   // Visible sentences carry a mark for the room, replaced by <bdi>{room}</bdi>.
   const model = scheduleModel(t, state.locale, { ...input, name: ROOM_MARK });
   const reasonLine = (id: string | null, text: unknown, tag: "small" | "p" = "small") => tag === "p"
     ? html`<p class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></p>`
     : html`<small class="ms-meta sched-reason" id=${id ?? nothing}>${icon(iconNoticeWarning)}<span>${text}</span></small>`;
   const { policy, next } = model;
+  const fixed = !room.cadence || (policy.scope === "plan" && !hasSchedule(policy)
+    && !context.intervals.get(room.roomId + ":custom"));
+  const choice = fixed ? "plan" : policy.scope;
+  const choices = [
+    ["shared", t("v4_cadence_shared", "Shared across plans")],
+    ["plan", t("v4_cadence_this_plan", "This plan only")],
+  ] as const;
+  const selectedScope = choices.find(([key]) => key === choice)?.[1];
   const sharedDeleteToken = /^[0-9a-f]{64}$/u.test(input.catalogRoom?.sharedDeleteToken ?? "")
     ? input.catalogRoom?.sharedDeleteToken ?? null
     : null;
+  const consumers = sharedRulePlans(state.resources.plans.value, room.roomId);
+  const otherPlans = consumers.filter(plan => plan.id !== draft.id).map(plan => plan.name);
   const canDeleteShared = Boolean(sharedDeleteToken && draft.id
-    && draft.rooms.some((candidate) => candidate.roomId === room.roomId));
+    && canManageSharedRules(input.saved, consumers.length));
   const patch = (cadence: RoomCadencePolicy | null): void => {
     if (!cadence || held) return;
     const rooms = draft.rooms.map((candidate, at) => at === index ? { ...candidate, cadence } : candidate);
@@ -557,13 +544,9 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   const ids = (...list: (string | null)[]): string | null => list.filter(Boolean).join(" ") || null;
   const line = (id: string, row: ScheduleRow) => row.reason
     ? reasonLine(id, row.reason)
-    : row.status ? html`<small class="ms-meta" id=${id}>${row.status}</small>` : nothing;
-  // Reset: a clean draft, an idle robot and a live map,
-  // else held with its reason. No launcher mark: focus returns to the room.
+    : row.status ? html`<small ?data-due-next=${row.dueNext} class=${row.every === null || row.every === 1 ? "ms-sr-only" : "ms-meta"} id=${id}>${row.status}</small>` : nothing;
+  // Reset requires a clean draft, an idle robot and a live map.
   const block = resetBlock(t, state);
-  const deleteBlock = !block ? null : state.planDraft.dirty
-    ? t("v4_reason_delete_schedule_unsaved", "Save or cancel your changes before deleting this schedule.")
-    : t("v4_reason_delete_schedule_busy", "Wait until the robot is idle and the map is live before deleting this schedule.");
   const resetOff = Boolean(held || block);
   const resetButton = (kind: CadenceResetMode, className: string, reasonId: string, role: "menuitem" | null = null) => html`<button
     class=${className}
@@ -573,8 +556,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     aria-label=${kind === "both"
       ? t("v4_reset_cadence_button_named", "Reset schedule progress for {room}", { room: name })
       : kind === "mop"
-        ? t("v4_reset_mop_cadence_button_named", "Reset mopping progress for {room}", { room: name })
-        : t("v4_reset_coverage_cadence_button_named", "Reset vacuum rotation progress for {room}", { room: name })}
+        ? t("v4_reset_mop_cadence_button_named", "Reset mop count for {room}", { room: name })
+        : t("v4_reset_coverage_cadence_button_named", "Reset vacuum count for {room}", { room: name })}
     aria-disabled=${resetOff ? "true" : nothing}
     aria-describedby=${(held ?? (block ? reasonId : null)) ?? nothing}
     @click=${() => {
@@ -584,7 +567,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     }}
   >${kind === "both"
     ? t("v4_reset_cadence_button", "Reset schedule progress")
-    : kind === "mop" ? t("v4_reset_mop_cadence_button", "Reset mopping") : t("v4_reset_coverage_cadence_button", "Reset vacuum rotation")}</button>`;
+    : kind === "mop" ? t("v4_reset_mop_cadence_button", "Reset mop count") : t("v4_reset_coverage_cadence_button", "Reset vacuum count")}</button>`;
   const more = t("v4_room_more_named", "More for {room}", { room: name });
   const { menu } = context;
   const overflow = draft.id && (model.resettable.mop || model.resettable.coverage || canDeleteShared) ? html`<div class="room-more" @keydown=${menu.keydown} @focusout=${menu.focusout}>
@@ -600,7 +583,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       aria-describedby=${gate.described}
       @click=${() => { if (!held) menu.toggle(); }}
     >${icon(iconOverflow)}</button>
-    ${menu.open && !held ? html`<div class="menu ms-surface ms-surface--overlay" @mousedown=${(event: Event) => event.preventDefault()}>
+    ${menu.open && !held ? html`<div ${ref(revealRoomMenu)} class="menu ms-surface ms-surface--overlay" @mousedown=${(event: Event) => event.preventDefault()}>
       <div role="menu" aria-label=${more}>
         ${model.resettable.mop ? resetButton("mop", "ms-row ms-row--menu", "reset-reason", "menuitem") : nothing}
         ${model.resettable.coverage ? resetButton("coverage", "ms-row ms-row--menu", "reset-reason", "menuitem") : nothing}
@@ -612,7 +595,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
             role="menuitem"
             tabindex="-1"
             aria-disabled=${resetOff ? "true" : nothing}
-            aria-describedby=${(held ?? (deleteBlock ? "delete-schedule-reason" : null)) ?? nothing}
+            aria-describedby=${(held ?? (block ? "reset-reason" : null)) ?? nothing}
             @click=${() => {
               if (resetOff || !draft.id || !sharedDeleteToken) return;
               context.menu.close(false);
@@ -623,43 +606,84 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
                 expectedToken: sharedDeleteToken,
               });
             }}
-          >${t("v4_delete_shared_schedule", "Delete shared schedule")}</button>
+          >${t("v4_delete_shared_schedule", "Delete shared routine")}</button>
         ` : nothing}
       </div>
       ${block ? html`<div class="room-more__reason">${reasonLine("reset-reason", block, "p")}</div>` : nothing}
-      ${canDeleteShared && deleteBlock ? html`<div class="room-more__reason">${reasonLine("delete-schedule-reason", deleteBlock, "p")}</div>` : nothing}
     </div>` : nothing}
   </div>` : nothing;
   const row = (kind: ScheduleKind, data: ScheduleRow, level: unknown) => {
     const id = `sched-${kind}`;
     const lineId = data.reason || data.status ? `${id}-status` : null;
+    const active = data.every !== null;
+    if (model.joinPending) {
+      if (!active && !data.reason) return nothing;
+      return html`<div class="ms-row"><div class="ms-row__body">
+        <span class="ms-row__title">${data.label}</span>
+        ${line(`${id}-status`, data)}
+      </div></div>`;
+    }
+    const lock = held ?? (data.blocked && !active ? lineId : null);
+    const key = room.roomId + ":" + choice + ":" + kind;
+    const title = kind === "mop" ? t("v4_cadence_mop_off", "Mop every few cleans") : t("v4_rotation_title", "Vary vacuum coverage");
+    const toggle = (event: Event) => {
+      if (lock) return;
+      if (data.every !== null) context.intervals.set(key, data.every);
+      if (policy.scope === "plan") context.intervals.set(room.roomId + ":custom", 1);
+      if (kind === "coverage" && model.legacyCoverage) patch(withoutLegacyCoverage(policy));
+      else {
+        const target = !room.cadence ? { ...input, room: { ...room, cadence: { ...OFF, scope: "plan" as const } } } : input;
+        const initial = kind === "coverage" && policy.periodicCoverageSetting != null ? 1 : 2;
+        patch(withInterval(target, kind, active ? null : context.intervals.get(key) ?? initial));
+        if (!active) {
+          const row = (event.currentTarget as HTMLElement).closest(".ms-row");
+          requestAnimationFrame(() => {
+            if (row?.isConnected && row.querySelector(".sched-controls")) row.scrollIntoView({ block: "nearest" });
+          });
+        }
+      }
+    };
     return html`<div class="ms-row"><div class="ms-row__body sched-body">
-      <label class="ms-row__title" id=${`${id}-label`} for=${id}>${data.label}</label>
-      <div class="sched-controls">
-        ${level}
+      <div class="sched-summary">
+        <div class="sched-work">
+          ${active && kind === "coverage" ? level : html`<label class="ms-row__title" for=${id + "-toggle"}>
+            ${active ? modeLabel(t, "mop") : title}</label>`}
+          ${line(`${id}-status`, data)}
+        </div>
+        <button type="button" role="switch" class="ms-switch" id=${id + "-toggle"} aria-label=${title}
+          aria-checked=${String(active)} aria-disabled=${lock ? "true" : nothing}
+          aria-describedby=${ids(lock, active && !lock ? lineId : null) ?? nothing}
+          @click=${toggle}></button>
+      </div>
+      ${active ? html`<div class="sched-controls">
+        <label for=${id}>${t("v4_interval_every", "Every")}</label>
         ${stepper({
           id,
-          labelId: `${id}-label`,
           label: data.label,
           value: data.every,
           minimum: kind === "mop" ? MOP_INTERVAL_MIN : 1,
           describedBy: ids(lineId, policy.mopEveryN === 1 && kind === "mop" ? "sched-mop-guide" : null, held),
           heldBy: held ?? (data.blocked ? lineId : null),
-          readonly: model.joinPending,
           t,
           commit: (every) => patch(withInterval(input, kind, every)),
         })}
-      </div>
-      ${line(`${id}-status`, data)}
-      ${kind === "mop" ? html`<small class="ms-meta" id="sched-mop-guide">${policy.mopEveryN === 1
-        ? t("v4_cadence_mop_legacy_hint", "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum and mop above.")
-        : t("v4_cadence_mop_smart_hint", "Every 2 cleans or more. For mopping on every clean, turn this off and choose Vacuum and mop above.")}</small>` : nothing}
+        <span aria-hidden="true">${data.every === 1 ? t("v4_interval_clean", "clean") : t("v4_interval_cleans", "cleans")}</span>
+      </div>` : nothing}
+      ${kind === "mop" && policy.doMopNext ? html`<button type="button" class="ms-btn ms-btn--secondary"
+        ?disabled=${!!held} @click=${(event: Event) => {
+          if (held) return;
+          (event.currentTarget as HTMLElement).closest(".sched-body")?.querySelector<HTMLElement>(".ms-switch")?.focus();
+          patch({ ...policy, doMopNext: false });
+        }}>
+        ${t("v4_cancel_extra_mop", "Cancel extra mopping")}
+      </button>` : nothing}
+      ${kind === "mop" && policy.mopEveryN === 1 ? html`<small class="ms-meta" id="sched-mop-guide">${t("v4_cadence_mop_legacy_hint", "This saved setting mops every clean. Choose 2 or more for occasional mopping, or turn it off and select Vacuum and mop above.")}</small>` : nothing}
       ${data.unverified && draft.id ? html`${resetButton(kind, "ms-btn ms-btn--secondary", `${id}-reset-reason`)}
         ${block ? reasonLine(`${id}-reset-reason`, block, "p") : nothing}` : nothing}
     </div></div>`;
   };
   const levelHeld = held ?? (model.coverage.blocked ? "sched-coverage-status" : null);
-  const level = model.joinPending ? nothing : html`<select
+  const level = model.joinPending ? nothing : html`<span class="sched-picker"><select
     class="ms-select sched-level"
     aria-label=${t("v4_cadence_level_named", "Vacuum level for {room}", { room: name })}
     aria-disabled=${levelHeld ? "true" : nothing}
@@ -671,39 +695,78 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         select.value = model.level;
         return;
       }
-      // While on, the draft carries the choice and an older one remembered
-      // from Off is forgotten, so turning off shows the latest level.
       const chosen = select.value as CoverageSetting;
       const next = withLevel(input, chosen);
-      context.setOffLevel(next ? null : chosen);
+
       if (next) patch(next);
     }}
-  >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${coverageLabel(t, option)}</option>`)}</select>`;
-  return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Room schedule for {room}", { room: name })}>
-    <div class="schedule-head"><h3>${t("v4_room_schedule", "Room schedule")}</h3>${overflow}</div>
-    <p class="schedule-note">${t("v4_cadence_smart_intro", "Add mopping or vary vacuum coverage automatically, based on completed cleans.")}</p>
+  >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${rotationLabel(t, state.locale, option, null)}</option>`)}</select>${icon(iconChevronDown)}</span>`;
+  return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Cleaning routine for {room}", { room: name })}>
+    <div class="schedule-head"><details class="frequency-choice" @toggle=${(event: Event) => {
+      const picker = event.currentTarget as HTMLDetailsElement;
+      if (picker.open) (fixed ? picker.closest(".schedule") : picker)?.scrollIntoView({ block: "nearest" });
+    }}>
+      <summary><h3>${t("v4_room_schedule", "Cleaning routine")} <small>${selectedScope}</small></h3>${icon(iconChevronRight)}
+      </summary>
+      <fieldset class="scope ms-group">
+        <legend class="ms-sr-only">${t("v4_cadence_scope", "How should this plan clean?")}</legend>
+        ${choices.map(([scope, label]) => {
+          const prior = context.choices.get(room.roomId + ":" + scope);
+          const incompatible = prior && ((prior.mopEveryN !== null && room.cleaningMode !== "vacuum")
+            || (prior.coverageEveryN !== null && room.cleaningMode === "mop"));
+          const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
+          const hint = scope === "shared"
+            ? t("v4_frequency_shared_hint", "Count cleans from all plans using this routine.")
+            : t("v4_frequency_private_hint", "Count only cleans from this plan.");
+          const preview = scope === "shared" && !off ? scheduleLine(t, state.locale, input.catalogRoom?.sharedCadence) : null;
+          return html`<label class="ms-row ms-switch-row"><span class="ms-row__body">${label}
+            <small class="ms-meta" id=${"scope-" + scope}>${hint}${preview ? html`<br>${preview}` : nothing}</small></span><input
+            aria-label=${label}
+            @click=${(event: Event) => {
+              if (off || scope !== choice || fixed) return;
+              const field = (event.currentTarget as HTMLElement).closest("details");
+              if (field) {
+                field.open = false;
+                field.querySelector("summary")?.focus({ preventScroll: true });
+              }
+            }}
+            type="radio"
+            name="sched-scope"
+            value=${scope}
+            .checked=${choice === scope}
+            aria-disabled=${off ? "true" : nothing}
+            aria-describedby=${off ?? "scope-" + scope}
+            @change=${(event: Event) => {
+              // A held choice shows the draft's scope again and changes nothing.
+              const field = (event.currentTarget as HTMLElement).closest("details");
+              const selected = off ? null : (incompatible ? null : prior) ?? withScope(input, scope);
+              if (selected) {
+                if (!fixed) context.choices.set(room.roomId + ":" + choice, policy);
+                context.intervals.set(room.roomId + ":custom", Number(scope === "plan"));
+                patch(selected);
+                if (field) {
+                  field.open = false;
+                  field.querySelector("summary")?.focus({ preventScroll: true });
+                }
+              }
+              else (event.currentTarget as HTMLElement).closest("fieldset")?.querySelectorAll<HTMLInputElement>("input").forEach((radio) => { radio.checked = radio.value === choice; });
+            }}
+          ></label>`;
+        })}
+        ${model.sharedReason ? reasonLine("sched-scope-reason", model.sharedReason, "p") : nothing}
+      </fieldset>
+    </details>${overflow}</div>
     ${model.roomReason ? reasonLine(null, withRoom(model.roomReason, name), "p") : nothing}
     ${model.resettable.both && draft.id ? html`${resetButton("both", "ms-btn ms-btn--secondary", "sched-reset-reason")}
       ${block ? reasonLine("sched-reset-reason", block, "p") : nothing}` : nothing}
-    ${model.sharedHint ? html`<p class="schedule-note">${withRoom(input.catalogRoom?.sharedCadence?.mopEveryN === 1
-      ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. New room schedules stay in this plan; use Advanced to join the existing setting.", { room: ROOM_MARK })
-      : t("v4_cadence_shared_available", "{room} has a shared schedule, and turning on a row uses it.", { room: ROOM_MARK }), name)}</p>` : nothing}
-    <div class="ms-group">
+    <div class="ms-group" ?data-idle-routine=${fixed}>
       ${row("mop", model.mop, nothing)}
       ${row("coverage", model.coverage, level)}
     </div>
-    ${model.legacyCoverage ? html`<button
-      type="button"
-      class="ms-btn ms-btn--secondary sched-off"
-      aria-label=${t("v4_cadence_turn_off_named", "Turn off the vacuum rotation in {room}", { room: name })}
-      aria-disabled=${gate.disabled}
-      aria-describedby=${gate.described}
-      @click=${() => patch(withoutLegacyCoverage(policy))}
-    >${t("v4_cadence_clear_room_coverage", "Turn off")}</button>` : nothing}
-    ${next ? html`<label class="ms-switch-row">
+    ${next && !model.joinPending ? html`<label class="ms-switch-row">
       <span class="ms-row__body">
         <span id="sched-next-label">${next.label}</span>
-        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Do it once on the next clean, then resume the usual pattern.")}</small>
+        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Your usual schedule resumes afterward.")}</small>
       </span>
       <button
         class="ms-switch"
@@ -711,44 +774,37 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         role="switch"
         aria-checked=${String(next.on)}
         aria-labelledby="sched-next-label"
-        aria-describedby=${ids("sched-next-hint", held ?? (model.joinPending ? "sched-join" : next.blocked ? `sched-${next.blocked}-status` : null)) ?? nothing}
-        aria-disabled=${held || model.joinPending || next.blocked ? "true" : nothing}
+        aria-describedby=${ids("sched-next-hint", held ?? (next.blocked ? `sched-${next.blocked}-status` : null)) ?? nothing}
+        aria-disabled=${held || next.blocked ? "true" : nothing}
         @click=${() => { if (!next.blocked) patch(withNextClean(input, !next.on)); }}
       ></button>
     </label>` : nothing}
-    ${model.joinPending ? html`<p class="schedule-note" id="sched-join">${withRoom(t("v4_cadence_join_pending", "Uses {room}'s shared schedule; change it after you save, or choose \"In this plan only\" under Advanced.", { room: ROOM_MARK }), name)}</p>` : nothing}
-    ${model.explanation ? html`<p class="schedule-note">${withRoom(model.explanation, name)}</p>` : nothing}
-    <details class="advanced">
-      <summary>${t("v4_advanced", "Advanced")}${icon(iconChevronRight)}</summary>
-      <fieldset class="scope">
-        <legend>${t("v4_cadence_scope", "Count completed cleans")}</legend>
-        ${([["shared", t("v4_cadence_shared", "Across all plans (recommended)")], ["plan", t("v4_cadence_this_plan", "In this plan only")]] as const).map(([scope, label]) => {
-          const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
-          return html`<label class="ms-switch-row"><span class="ms-row__body">${label}</span><input
-            type="radio"
-            name="sched-scope"
-            value=${scope}
-            .checked=${model.scope === scope}
-            aria-disabled=${off ? "true" : nothing}
-            aria-describedby=${off ?? nothing}
-            @change=${(event: Event) => {
-              // A held choice shows the draft's scope again and changes nothing.
-              const next = off ? null : withScope(input, scope);
-              if (next) patch(next);
-              else (event.currentTarget as HTMLElement).closest("fieldset")?.querySelectorAll<HTMLInputElement>("input").forEach((radio) => { radio.checked = radio.value === model.scope; });
-            }}
-          ></label>`;
-        })}
-        ${model.sharedReason ? reasonLine("sched-scope-reason", model.sharedReason, "p") : nothing}
-      </fieldset>
-      <p class="schedule-note">${t("v4_cadence_description", "Only cleans the robot confirms count toward these schedules, and due work stays due until a clean is confirmed.")}</p>
-    </details>
+    ${choice === "shared" && model.participating && otherPlans.length ? html`<p class="schedule-note" data-shared-impact>
+      ${withRoom(t("v4_cadence_shared_edit_effect", "Changes also apply to {plans}.", { plans: ROOM_MARK }), shortRoomList(t, state.locale, otherPlans))}
+    </p>` : nothing}
+    ${!fixed && model.explanation ? html`<p class="schedule-note" id=${model.joinPending ? "sched-join" : nothing}>${withRoom(model.explanation, name)}</p>` : nothing}
+    ${fixed ? nothing : html`<details class="advanced" @toggle=${(event: Event) => {
+      const help = event.currentTarget as HTMLDetailsElement;
+      if (help.open) help.scrollIntoView({ block: "nearest" });
+    }}>
+      <summary>${t("v4_schedule_counts", "Which cleans count?")}${icon(iconChevronRight)}</summary>
+      ${choice === "shared" ? html`
+        <p class="schedule-note"><strong>${otherPlans.length
+          ? withRoom(t("v4_count_other_plans", "Also used by {plans}", { plans: ROOM_MARK }), formatList(state.locale, otherPlans))
+          : t("v4_count_no_other_plans", "No other plans use this routine yet.")}</strong>
+          ${withRoom(t("v4_count_join_plan", "Open {room} in another plan. Under Cleaning routine, choose “Shared across plans” and save.", { room: ROOM_MARK }), name)}</p>
+        <p class="schedule-note"><strong>${t("v4_source_map", "Matic Map")}</strong> ${t("v4_count_map", "Shared plans and one-time room cleans count together.")}</p>
+        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Completed rooms count if “App-started cleanings” is on.")}</p>
+        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count if “Use shared room schedule” is on. Custom areas never count.")}</p>`
+        : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Cleaning this room any other way leaves its progress unchanged.")}</p>`}
+      <p class="schedule-note">${room.smartStop
+        ? html`<strong>${t("v4_smart_stop", "Smart Stop")}</strong> ${t("v4_frequency_stop_count", "Confirmed rooms count. Skipped rooms keep their progress.")}`
+        : t("v4_cadence_description", "Skipped work stays due until Matic confirms it.")}</p>
+    </details>`}
   </section>`;
 };
-
 /**
- * A room's cleaning mode and vacuum coverage as one whole string
- * (`v4_room_setting_*`); mop alone has no coverage.
+ * Mop alone has no vacuum coverage.
  */
 export const settingLabel = (t: Translate, room: Pick<PlanRoom, "cleaningMode" | "coverageSetting">): string => {
   if (room.cleaningMode === "mop") return t("v4_room_setting_mop", "Mop");

@@ -18,6 +18,7 @@ _RESET_ID = re.compile(r"reset:[0-9]+\Z")
 MAX_LEDGER_EVENTS = 1024
 _SNAPSHOT_KEYS = {
     "scope",
+    "credit_mop",
     "schedule_active",
     "mop_every_n",
     "coverage_every_n",
@@ -91,7 +92,13 @@ def _snapshot(value: object) -> dict[str, Any] | None:
             not isinstance(result[key], str) or result[key] not in COVERAGE_SETTINGS
         ):
             return None
-    for key in ("mop_due", "coverage_due", "do_mop_next", "do_coverage_next"):
+    for key in (
+        "mop_due",
+        "coverage_due",
+        "do_mop_next",
+        "do_coverage_next",
+        "credit_mop",
+    ):
         if key in result and not isinstance(result[key], bool):
             return None
     # Retain only cadence evidence. In particular, omit room names, vendor IDs,
@@ -240,6 +247,7 @@ def _replay(schedule: dict[str, Any], accounting: dict[str, Any]) -> None:
                 progress,
                 verified_mode=event["mode"],
                 verified_coverage=event["coverage"],
+                credit_mop=snap.get("credit_mop") is True,
             )
         else:
             policy = {
@@ -265,6 +273,7 @@ def _replay(schedule: dict[str, Any], accounting: dict[str, Any]) -> None:
                 progress,
                 verified_mode=event["mode"],
                 verified_coverage=event["coverage"],
+                credit_mop=snap.get("credit_mop") is True,
             )
     existing_progress = schedule.get("progress")
     if isinstance(existing_progress, dict):

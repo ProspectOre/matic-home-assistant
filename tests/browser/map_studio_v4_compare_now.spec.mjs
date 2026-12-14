@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { archiveId as id, closeArchive, mountArchive } from "./archive_workspace_fixture.mjs";
 
-test.beforeEach(async ({ page }) => { await mountArchive(page, { detail: true }); });
+test.beforeEach(async ({ page }) => { await mountArchive(page, { detail: true });
+  await page.locator(".detail").evaluate((node) => { node.getRootNode().host.diagnostics = true; }); });
 test.afterEach(async ({ page }) => { await closeArchive(page); });
 
 test("Compare with now captures a distinct map and opens the mounted comparison", async ({ page }) => {

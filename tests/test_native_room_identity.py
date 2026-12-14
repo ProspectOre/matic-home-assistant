@@ -1,11 +1,12 @@
 """Canonical native room history is scoped to a floor partition and room UUID."""
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 
 from homeassistant.util import dt as dt_util
 
+from custom_components.matic_robot import daily_room_limit, plan_model
 from custom_components.matic_robot.client.models import (
     CleaningModeResult,
     CleaningSession,
@@ -125,3 +126,32 @@ def test_canonical_daily_hold_uses_floor_and_room_uuid_not_duplicate_name():
     assert import_daily_native_uncertainty(robot, floor_a, [floor_a_record])
     assert "room-a" in robot["daily_room_completions"]
     assert "room-b" not in robot["daily_room_completions"]
+
+
+def test_daily_limit_follows_a_rename_but_not_a_reused_room_id():
+    room = Room("kitchen", "Kitchen", "p", b"k", ())
+    floor = _floor(2, "partition", room)
+    renamed = replace(floor, rooms=(replace(room, name="Pantry"),))
+    remapped = replace(renamed, mission_id=3)
+    identity = plan_model.room_cadence_identity(floor, room.id)
+    robot = {"daily_room_limits": {room.id: {"identity": identity, "limit": 6}}}
+    now = datetime(2026, 12, 13, 18, tzinfo=UTC)
+    daily_room_limit.record_completion(
+        robot, room.id, identity, now.isoformat(), now=now
+    )
+
+    def state(current: FloorPlan):
+        return daily_room_limit.daily_state(
+            robot,
+            room.id,
+            plan_model.room_cadence_identity(current, room.id),
+            now=now,
+            timezone=UTC,
+        )
+
+    assert plan_model.plan_floor_token(renamed) == plan_model.plan_floor_token(floor)
+    assert state(renamed)["completed_today"] == 1
+    assert plan_model.plan_floor_token(remapped) != plan_model.plan_floor_token(floor)
+    held = state(remapped)
+    assert held["reason"] == "room_identity_unconfirmed"
+    assert held["reached"] and held["completed_today"] == 0

@@ -22,8 +22,6 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   await gallery.locator(".stage").evaluate((stage) => { stage.style.minBlockSize = "0"; stage.style.blockSize = "568px"; });
   await openPlanPicker(gallery);
   await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-  // Run rests at half; Edit's long form opens at full.
-  await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   await settleSheet(gallery);
   const sheet = gallery.locator(".mobile-sheet");
   await expect(sheet).toHaveAttribute("data-detent", "full");
@@ -31,7 +29,7 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   await gallery.locator("details[data-plan-edit-group]").evaluateAll((groups) => {
     for (const group of groups) group.open = true;
   });
-  const runEnd = gallery.getByRole("switch", { name: "Return to the dock when finished" });
+  const runEnd = gallery.getByRole("switch", { name: "Skip occupied rooms" });
   await runEnd.scrollIntoViewIfNeeded();
   await expect(runEnd).toBeInViewport();
   const footer = await gallery.locator(".action-bar").boundingBox();
@@ -39,4 +37,64 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   const body = await sheet.boundingBox();
   const view = await gallery.getByRole("button", { name: "Map options", exact: true }).boundingBox();
   expect(body.y).toBeGreaterThan(view.y + view.height);
+});
+
+test("plan settings overview on a phone @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { narrow: true });
+  await gallery.locator(".stage").evaluate(stage => { stage.style.blockSize = "100dvh"; });
+  await openPlanPicker(gallery);
+  await gallery.getByRole("button", { name: /^Daily clean/ }).click();
+  await settleSheet(gallery);
+  const options = gallery.locator(".plan-options");
+  await expect(options.getByRole("switch")).toHaveCount(2);
+  const footer = await gallery.locator(".action-bar").boundingBox();
+  for (const row of await gallery.locator(".plan-options > *, .edit-group > summary, .plan-occupancy").all()) {
+    const box = await row.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height).toBeLessThanOrEqual(footer.y);
+  }
+  const actions = gallery.locator(".action-bar");
+  await expect(actions.getByRole("button")).toHaveText(["Done"]);
+  const done = actions.getByRole("button", { name: "Done" });
+  expect((await done.boundingBox()).width).toBeGreaterThan(340);
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("plan-overview.png"), scale: "css", animations: "disabled" });
+  await gallery.getByRole("textbox", { name: "Plan name" }).fill("New name");
+  await expect(actions.getByRole("button")).toHaveText(["Cancel", "Save"]);
+  await actions.getByRole("button", { name: "Cancel" }).click();
+  await gallery.getByRole("button", { name: "Keep editing" }).click();
+  await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("New name");
+});
+
+test("Done leaves unchanged plan settings while the robot is offline @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { narrow: true });
+  await openPlanPicker(gallery);
+  await gallery.getByRole("button", { name: /^Daily clean/ }).click();
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({ ...state, coherence: "verifying", host: { ...state.host, robotConnected: false } });
+  });
+  const footer = gallery.locator(".action-bar");
+  await expect(footer.getByRole("button")).toHaveText(["Done"]);
+  await footer.getByRole("button", { name: "Done" }).click();
+  await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("dialog")).toHaveCount(0);
+});
+
+test("unsaved plan dialog keeps editing safe on a phone @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { narrow: true });
+  await openPlanPicker(gallery);
+  await gallery.getByRole("button", { name: /^Daily clean/ }).click();
+  const field = gallery.getByRole("textbox", { name: "Plan name" });
+  await field.fill("Evening clean");
+  const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel" });
+  await cancel.click();
+  const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Daily clean” unchanged.");
+  await expect(dialog.getByRole("button", { name: "Keep editing" })).toBeFocused();
+  await expect(dialog.locator(".ms-btn--primary")).toHaveText("Save");
+  await dialog.screenshot({ path: info.outputPath("unsaved-plan.png"), scale: "css", animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeFocused();
+  await expect(field).toHaveValue("Evening clean");
 });

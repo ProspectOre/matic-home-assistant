@@ -506,6 +506,7 @@ export interface ReportedState {
 /** What the user has open: the workflow, its drafts and selection, and the cameras. */
 export interface ViewState {
   readonly workflow: Workflow;
+  readonly photoFromActivity?: boolean;
   /** The last workflow open in each space; a space opens where it was left. */
   readonly places: Readonly<Record<Space, Workflow>>;
   /** The space robot settings were opened from, and return to. */
@@ -544,6 +545,7 @@ export interface ViewState {
   readonly planDraft: PlanDraft;
   /** Inside the plan workflow: the saved plan's Run view or the draft's Edit view. */
   readonly planView: PlanView;
+  readonly directPlanEdit?: boolean;
   /** Where the open plan was opened from; Back and Escape from Run return there. */
   readonly planOrigin: PlanOrigin;
   /** The Edit row whose settings are open; one at a time. */
@@ -551,7 +553,7 @@ export interface ViewState {
   readonly areaDraft: AreaDraft;
   readonly areaDraftFloorToken: string | null;
   /** Where a new custom area was opened, so Cancel and Back return there. */
-  readonly areaOrigin: PlanOrigin;
+  readonly areaOrigin: "home" | "plans";
 }
 
 export interface WorkspaceState extends ReportedState, ViewState {}
@@ -645,7 +647,7 @@ export type WorkspaceIntent =
   | { readonly type: "invalidate-history"; readonly historyIds: readonly string[] }
   | { readonly type: "archive-access-denied" }
   | { readonly type: "set-comparison-active"; readonly value: boolean }
-  | { readonly type: "select-plan"; readonly planId: string | null; readonly origin?: "home" }
+  | { readonly type: "select-plan"; readonly planId: string | null; readonly origin?: "home" | "rooms"; readonly edit?: boolean }
   | { readonly type: "select-area"; readonly areaId: string | null; readonly workflow?: "areaReview" }
   | { readonly type: "set-plan-view"; readonly view: PlanView; readonly roomId?: string | null }
   | { readonly type: "set-plan-enabled"; readonly enabled: boolean }
@@ -655,7 +657,8 @@ export type WorkspaceIntent =
   | { readonly type: "open-dialog"; readonly dialog: DialogKind }
   | { readonly type: "dismiss-top-layer" }
   | { readonly type: "set-home-pin"; readonly pin: HomePin; readonly pinned: boolean }
-  | { readonly type: "move-home-pin"; readonly pin: HomePin; readonly direction: -1 | 1 }
+  | { readonly type: "move-home-pin"; readonly pin: HomePin; readonly direction: number }
+  | { readonly type: "reload-plans" }
   | { readonly type: "reload-home-pins" }
   /** Draws a trail on the map, `live` for the run in progress; null hides it. */
   | { readonly type: "show-trail"; readonly trail: string | null; readonly snapshotId?: string }
@@ -683,7 +686,7 @@ interface HomePins {
 
 type PrimaryActionKind = "primary" | "neutral" | "link";
 
-export type PlanOrigin = "home" | "plans";
+export type PlanOrigin = "home" | "plans" | "rooms";
 
 export interface PrimaryAction {
   readonly id: string;
@@ -915,6 +918,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "dismiss-top-layer": true,
   "set-home-pin": true,
   "move-home-pin": true,
+  "reload-plans": true,
   "reload-home-pins": true,
   "show-trail": true,
   "inspect-trail-point": true,

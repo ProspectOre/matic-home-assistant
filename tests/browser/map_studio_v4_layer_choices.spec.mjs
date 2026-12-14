@@ -262,7 +262,7 @@ test("Map options makes room on a phone and returns the sheet without losing a s
   await expect(menu).toBeFocused();
   await expect(palette).toHaveCount(0);
   await expect(sheet).toHaveAttribute("data-detent", "half");
-  await sheet.getByRole("button", { name: "Collapse panel" }).tap();
+  await sheet.getByRole("button", { name: "Collapse panel" }).press("Enter");
   await menu.tap();
   await expect(palette).toBeVisible();
   await menu.tap();
@@ -347,4 +347,25 @@ test("Reset on a saved map preserves hidden live layers", async ({ page }) => {
   await panel.getByRole("button", { name: "Reset layers" }).click();
   await expect(panel.locator(".layer-count")).toHaveText("1 of 1 on");
   await expect.poll(choices).toEqual({ ...live, labels: true });
+});
+
+test("Layers explains hidden restrictions and empty data without changing control names @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const panel = await mount(page, { initialAreasCatalog: AREAS });
+  await openLayers(panel);
+  const zones = quick(panel, "zones");
+  await zones.tap();
+  await expect(zones).toHaveAccessibleName("Zones");
+  await expect(zones).toHaveAccessibleDescription("Hidden on the map. Restrictions still apply.");
+  await zones.tap();
+  await expect(zones).toHaveAccessibleDescription("");
+  for (const key of ["trail", "floor-types", "wifi"]) await quick(panel, key).tap();
+  await expect(panel.locator(".layer-count")).toHaveText("5 of 5 on");
+  await expect(quick(panel, "wifi")).toHaveAccessibleDescription(/No readings yet/);
+  await expect(quick(panel, "floor-types")).toHaveAccessibleDescription(/Brown for carpet/);
+  await expect(quick(panel, "wifi")).toBeInViewport({ ratio: 0.98 });
+  await panel.getByRole("button", { name: "Reset layers" }).tap();
+  await expect(panel.locator(".layer-count")).toHaveText("2 of 5 on");
+  await expect(quick(panel, "wifi")).toHaveAccessibleDescription("");
+  await expect(quick(panel, "floor-types")).toHaveAccessibleDescription("");
 });

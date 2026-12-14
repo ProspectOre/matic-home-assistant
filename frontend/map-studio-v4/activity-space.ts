@@ -1,3 +1,4 @@
+import { statusCopy } from "./shell-presentation";
 import { html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { PropertyValues } from "lit";
@@ -32,7 +33,7 @@ export const focusActivityTarget = (
   return true;
 };
 
-/** Activity keeps the merged timeline, photo gallery and saved-map history under one parent. */
+/** Activity and Photos share the lazy media bundle. */
 export class MaticActivitySpaceV4 extends SpaceView {
   static override properties = {
     ...SpaceView.properties,
@@ -47,8 +48,12 @@ export class MaticActivitySpaceV4 extends SpaceView {
   #historyRequestKey = "";
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    this.toggleAttribute("saved-status", this.state?.workflow === "history" && !!statusCopy(this.state).saved);
     if (!changed.has("state")) return;
     const { workflow, selection } = this.state;
+    if (workflow !== "runs" || !this.state.trail) this.removeAttribute("trail-review");
+    this.toggleAttribute("trail-quiet", workflow === "runs" && ["docked","idle"].includes(this.state.activity));
+    if (workflow !== "photos") this.removeAttribute("photo-editing");
     const key = `${workflow}:${selection.floorId}:${selection.historyId ?? "live"}`;
     if (key !== this.#historySelectionKey) {
       this.#historySelectionKey = key;
@@ -114,7 +119,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
               >
                 <span>${candidate.label || (candidate.active
                   ? this.t("v4_current_floor", "Current floor")
-                  : this.t("v4_saved_floor", "Saved floor {number}", { number: candidate.ordinal ?? index }))}</span>
+                  : this.t("v4_saved_floor", "Saved floor {number}", { number: candidate.ordinal ?? index + 1 }))}</span>
                 <small>${candidate.active ? live : this.t("v4_saved_map", "Saved map")}</small>
               </button>
             `)}
@@ -148,10 +153,13 @@ export class MaticActivitySpaceV4 extends SpaceView {
             </label>
             <p class="timeline-ends" aria-hidden="true"><span>${this.t("map_timeline_oldest", "Oldest")}</span><span>${liveEnd ? live : this.t("map_timeline_newest", "Newest")}</span></p>
           ` : nothing}
+          ${snapshots.length > 0 && snapshots.length < 3 ? html`<h3 class="ms-section-heading">${this.t("v4_map_versions", "Saved versions")}</h3>` : nothing}
           <div class="list">
             ${snapshots.map((snapshot, index) => html`
               <button class="snapshot ms-row" type="button" aria-current=${String(snapshot.id === this.state.selection.historyId)} aria-disabled=${disabled} aria-describedby=${heldBy} @click=${() => { if (!held) this.emit({ type: "set-history", historyId: snapshot.id }); }}>
-                <span>${formatDateTime(snapshot.createdAt, this.dates)}</span><small>${this.t("v4_history_position", "{position} of {count}", { position: index + 1, count: snapshots.length })}</small>
+                <span>${formatDateTime(snapshot.createdAt, this.dates)}</span>${snapshots.length < 3
+                  ? snapshot.id === this.state.selection.historyId ? html`<small>${this.t("v4_map_selected", "Selected")}</small>` : nothing
+                  : html`<small>${this.t("v4_history_position", "{position} of {count}", { position: index + 1, count: snapshots.length })}</small>`}
               </button>
             `)}
           </div>
@@ -171,9 +179,11 @@ export class MaticActivitySpaceV4 extends SpaceView {
 
   // Activity's root is one timeline; filters open the same photo and map details.
   #runs() {
+    if (this.state.resources.runs.problem === "runs-module-unavailable") return chunkStatus("failed", this.localize, this.retry);
     this.#runHistory.request();
     return this.#runHistory.status === "ready"
-      ? html`<matic-run-history-v4 .state=${this.state} .backend=${this.backend}
+      ? html`<matic-run-history-v4 .narrow=${this.narrow}
+          @trail-review=${(event:CustomEvent<boolean>) => this.toggleAttribute("trail-review", event.detail)} .state=${this.state} .backend=${this.backend}
           .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}></matic-run-history-v4>`
       : chunkStatus(this.#runHistory.status, this.localize, this.retry);
   }
@@ -187,8 +197,10 @@ export class MaticActivitySpaceV4 extends SpaceView {
   #photoGallery() {
     this.#photos.request();
     if (this.#photos.status !== "ready") return chunkStatus(this.#photos.status, this.localize, this.retry);
-    return html`<matic-photo-gallery-v4 .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
-      .localize=${this.localize} .dates=${this.dates} .emit=${this.emit} .marks=${this.#shownMarks()}></matic-photo-gallery-v4>`;
+    return html`<matic-photo-gallery-v4 @photo-editing=${(e: CustomEvent<boolean>) => this.toggleAttribute("photo-editing", e.detail)} .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
+      .localize=${this.localize} .dates=${this.dates} .emit=${this.emit} .marks=${this.#shownMarks()}
+      .userKey=${this.state.owner?.userKey ?? null} .sessionKey=${this.state.resources.entry?.mapSessionKey ?? null}
+      .mapData=${this.state.dataMode === "live" && this.state.resources.scene.status === "ready" && this.state.resources.scene.value?.source === "live" ? this.state.resources.scene.value.metadata : null}></matic-photo-gallery-v4>`;
   }
 
   protected override render() {

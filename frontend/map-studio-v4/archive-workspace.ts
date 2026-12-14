@@ -51,14 +51,16 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #historyResource: WorkspaceState["resources"]["history"] | null = null;
   #refreshQueued = false;
-  #download: string | null = null;
-  #downloadTimer: ReturnType<typeof setTimeout> | undefined;
 
-  #contextKey(): string {
+  #eligibleKey(): string {
     const { host, owner, pageActive, selection, workflow } = this.state;
-    const key = this.isConnected && this.backend && host.administrator && host.connected && pageActive
+    return this.isConnected && this.backend && host.administrator && host.connected && pageActive
       && (workflow === "history" || workflow === "robot") && owner && selection.entryId
       ? JSON.stringify([owner.userKey, selection.entryId]) : "";
+  }
+
+  #contextKey(): string {
+    const key = this.#eligibleKey();
     return key === this.#deniedKey ? "" : key;
   }
 
@@ -87,10 +89,8 @@ class MaticArchiveWorkspaceV4 extends LitElement {
 
   #reset(): void {
     this.#controller?.abort(); this.#controller = null;
-    clearTimeout(this.#timer); clearTimeout(this.#downloadTimer);
+    clearTimeout(this.#timer);
     this.#refreshQueued = false;
-    if (this.#download) URL.revokeObjectURL(this.#download);
-    this.#download = null;
     this._catalog = null; this.#setPair(null); this._busy = false;
     this._message = ""; this._error = "";
   }
@@ -230,32 +230,6 @@ class MaticArchiveWorkspaceV4 extends LitElement {
     });
   };
 
-  readonly #import = (file: File): void => {
-    const generation = this._catalog?.generation;
-    if (generation === undefined) return;
-    const id = crypto.randomUUID();
-    void this.#run(async (client, entry, signal) => { await client.importArchive(entry, file, generation, id, signal); });
-  };
-
-  readonly #export = (ids: readonly string[]): void => {
-    const generation = this._catalog?.generation;
-    if (generation === undefined) return;
-    const key = this.#contextKey();
-    void this.#run(async (client, entry, signal) => {
-      const archive = await client.exportArchive(entry, ids, generation, signal);
-      if (signal.aborted || this.#contextKey() !== key || this.state.selection.entryId !== entry) return;
-      if (this.#download) URL.revokeObjectURL(this.#download);
-      clearTimeout(this.#downloadTimer);
-      this.#download = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: "application/json" }));
-      const link = document.createElement("a");
-      link.href = this.#download; link.download = "matic-saved-maps.json"; link.click();
-      this.#downloadTimer = setTimeout(() => {
-        if (this.#download) URL.revokeObjectURL(this.#download);
-        this.#download = null;
-      }, 60_000);
-    });
-  };
-
   readonly #compareNow = (recordId: string): void => {
     if (this.state.workflow !== "history" || this.detailId !== recordId) return;
     void this.#run(async (client, entryId, signal) => {
@@ -275,6 +249,9 @@ class MaticArchiveWorkspaceV4 extends LitElement {
   };
 
   protected override render() {
+    // Host access and connection notices belong to the parent. A server denial
+    // is retryable only when the same user can still request this catalog.
+    if (!this.#eligibleKey()) return nothing;
     const authorized = Boolean(this.#contextKey());
     if (this._pair) this.#comparison.request();
     return html`
@@ -282,8 +259,8 @@ class MaticArchiveWorkspaceV4 extends LitElement {
         .busy=${this._busy} .authorized=${authorized} .message=${this._message} .error=${this._error}
         .localize=${this.localize} .dates=${this.dates} .detailId=${this.detailId}
         .showView=${this.state.workflow === "history"}
-        .onAction=${this.#mutate} .onImport=${this.#import}
-        .onExport=${this.#export} .onView=${(id: string) => this.state.workflow === "history"
+        .onAction=${this.#mutate}
+        .onView=${(id: string) => this.state.workflow === "history"
           ? this.#refreshHistoryView(id) : this.emit({ type: "set-history", historyId: id })}
         .onCompare=${(ids: readonly [string, string]) => { this.#setPair(ids); }}
         .onCompareNow=${this.#compareNow}

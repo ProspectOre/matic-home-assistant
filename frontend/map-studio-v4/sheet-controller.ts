@@ -1,6 +1,11 @@
 import type { LitElement } from "lit";
 import type { WorkspaceState, Workflow } from "./contracts";
+import { trailVisible } from "./renderer-overlays";
 import { hasFocusable } from "./shell-focus";
+
+/** Browsing history needs the map only when a trail or viewpoint is active. */
+export const fullFeed = (state: WorkspaceState): boolean =>
+  state.workflow === "photos" && !state.photoMarks?.draft || state.workflow === "runs" && !trailVisible(state);
 
 type SheetDetent = "peek" | "half" | "full";
 
@@ -158,12 +163,12 @@ export class SheetController {
   captureFocus(): void { this.#focused = this.#host.shadowRoot?.activeElement ?? null; }
 
   afterRender(): void {
-    const instant = this.#host.renderRoot.querySelector<HTMLElement>(".mobile-sheet.instant");
-    if (instant) { void getComputedStyle(instant).blockSize; instant.classList.remove("instant"); }
-    const focused = this.#focused;
+    const sheet = this.#host.renderRoot.querySelector(".mobile-sheet");
+    if (sheet?.classList.contains("instant")) { void getComputedStyle(sheet).blockSize; sheet.classList.remove("instant"); }
+    // A disappearing action may already have handed focus to its row.
+    const focused = this.#host.shadowRoot?.activeElement ?? this.#focused;
     this.#focused = null;
     if (focused && (!focused.isConnected || focused.closest("[hidden]"))) this.#callbacks.focusPanel();
-    const sheet = this.#host.renderRoot.querySelector(".mobile-sheet");
     if (sheet !== this.#observedSheet) {
       this.#sheetResizeObserver?.disconnect();
       this.#observedSheet = sheet;
@@ -238,7 +243,7 @@ export class SheetController {
     const full = this.#compact ? available * 0.72 : Math.min(available * 0.92, available - rem * 9);
     // Mirrors the CSS detents in shell-styles.ts (.narrow .mobile-sheet[data-detent]).
     // The tab bar adds a control (at least 44 px) and its 1px rule.
-    const half = Math.min(Math.min(available * 0.56, rem * 30) + Math.max(44, rem * 2.75) + 1, full);
+    const half = this.#detent === "half" ? sheet.offsetHeight : Math.min(Math.min(available * 0.56, rem * 30) + Math.max(44, rem * 2.75) + 1, full);
     return { peek: Math.min(chrome, half), half, full };
   }
 
@@ -350,6 +355,8 @@ export class SheetController {
   }
 
   readonly bodyDown = (event: PointerEvent): void => {
+    const state = this.#callbacks.state();
+    if (fullFeed(state)) return;
     if (event.pointerType === "mouse") return;
     if (this.#startsOnInteractiveSheetDescendant(event)) return;
     const scroller = this.#swipeScroller(event);

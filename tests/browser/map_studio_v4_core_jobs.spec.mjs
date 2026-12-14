@@ -17,7 +17,6 @@ async function home(page, scenario = "home-daily-summary") {
 
 for (const [scenario, name, action] of [
   ["home-daily-summary", "Clean everything", "clean-everything"],
-  ["home-daily-summary", "Repeat", "repeat-clean"],
   ["cleaning", "Stop cleaning", "stop"],
 ]) {
   test(`${name} takes one tap from Home at 390 px`, async ({ page }) => {
@@ -29,10 +28,14 @@ for (const [scenario, name, action] of [
 
 test("Home shows the last clean's result and one tap opens that clean", async ({ page }) => {
   const panel = await home(page);
-  const lastClean = panel.getByRole("button", { name: /Last clean/i });
+  const lastClean = panel.locator(".sheet-grip .now-bar");
+  await expect(lastClean).toContainText("Cleaning stopped");
   await expect(lastClean).toBeVisible();
   await expect(lastClean).toContainText(/battery/i);
-  await lastClean.click();
+  await expect(lastClean.getByRole("button", { name: "Open this run" })).toBeVisible();
+  const bounds = await lastClean.boundingBox();
+  expect(bounds.width).toBeGreaterThanOrEqual(366);
+  await page.mouse.click(bounds.x + 48, bounds.y + bounds.height / 2);
   await expect.poll(() => panel.evaluate((gallery) => {
     const { workflow, selection } = gallery.getWorkspaceSnapshot();
     return [workflow, selection.runId];
@@ -71,4 +74,12 @@ test("the walkthrough opens the same Kitchen card as a map tap", async ({ page }
   const panel = await home(page, "home-room-card");
   const card = panel.locator(".inspect");
   await expect(card.getByRole("heading", { name: "Kitchen" })).toBeVisible();
+});
+
+test("Repeat waits for a recent clean selection at 390 px", async ({ page }) => {
+  const panel = await home(page, "home-daily-summary");
+  await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  expect(await page.evaluate(() => window.homeActions)).toEqual([]);
+  await panel.locator("[data-repeat-option]").first().click();
+  await expect.poll(() => page.evaluate(() => window.homeActions)).toEqual(["repeat-clean"]);
 });

@@ -61,21 +61,15 @@ export interface RepeatTarget {
 }
 
 export interface RunHistory {
+  readonly coverageMaps?: readonly { id: string; startedAt: string }[] | undefined;
   readonly repeatTarget: RepeatTarget | null;
+  readonly repeatTargets?: readonly RepeatTarget[] | undefined;
   readonly entryId: string;
   readonly mapSessionKey: string | null;
   /** False when the robot's own history could not be read this time. */
   readonly robotHistory: boolean;
   readonly runs: readonly RunRecord[];
 }
-
-/** Bounds photos to a known run interval; only an explicitly running run may end now. */
-export const runPhotoInterval = (run: RunRecord, now = Date.now()): readonly [number, number] | null => {
-  if (!run.startedAt) return null;
-  const start = Date.parse(run.startedAt);
-  const end = run.endedAt ? Date.parse(run.endedAt) : run.outcome === "running" ? now : NaN;
-  return Number.isFinite(start) && Number.isFinite(end) && end >= start ? [start, end] : null;
-};
 
 /**
  * Map metres, then the robot's own time of that pose in epoch seconds
@@ -182,6 +176,15 @@ export const parseRunHistory = (value: unknown): RunHistory => {
     entryId: text(payload.entry_id, 128, "invalid-runs"),
     mapSessionKey: optionalText(payload.map_session_key, 128, "invalid-runs"),
     robotHistory: payload.robot_history === true,
+    coverageMaps: payload.robot_history === true && Array.isArray(payload.coverage_maps)
+      ? payload.coverage_maps.slice(0, MAX_RUNS).flatMap((item) => {
+        const startedAt = time(item?.started_at);
+        return startedAt && typeof item?.id === "string" && /^robot-[a-f0-9]{20}$/.test(item.id)
+          ? [{ id: item.id as string, startedAt }] : [];
+      }) : undefined,
+    repeatTargets: payload.robot_history === true && Array.isArray(payload.repeat_targets)
+      ? payload.repeat_targets.slice(0, 5).map(repeatTarget).filter((item): item is RepeatTarget => item !== null)
+      : undefined,
     repeatTarget: payload.robot_history === true ? repeatTarget(payload.repeat_target) : null,
     runs: payload.runs.map((candidate) => {
       const run: Unchecked<wire.RunRecord> = record(candidate, "invalid-run");
@@ -394,7 +397,7 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
   const pollInterval = 2_000;
   const visible = (state: WorkspaceState): boolean => state.workflow === "runs"
     || (state.workflow === "none" && state.optionalUiReady && canReadFloorResources(state));
-  const hasRunningRecord = (state: WorkspaceState): boolean => visible(state)
+  const hasRunningRecord = (state: WorkspaceState): boolean => visible(state) && state.resources.runs.status === "ready"
     && (state.resources.runs.value?.runs.some((run) => run.outcome === "running") ?? false);
   const refresh = (): void => {
     if (disposed || !visible(store.value)) return;

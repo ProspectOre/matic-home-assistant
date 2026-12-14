@@ -18,6 +18,8 @@ async function setup(page, plans = [plan("daily", "Daily")]) {
   const panel = page.locator(fixture.panelTag);
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: new RegExp(`^${plans[0].name}`) }).click();
+  // Exercise the separate preview-to-editor history path.
+  await panel.locator("[data-plan-preview]").click();
   await panel.getByRole("button", { name: `Edit ${plans[0].name}`, exact: true }).click();
   // Opening Edit moves focus to its heading a frame later; typing before
   // that would lose the keystrokes to the focus move.
@@ -53,7 +55,7 @@ test.describe("UX2 discard dialog navigation", () => {
     const name = panel.getByRole("textbox", { name: "Plan name" });
     await name.fill("Daily, renamed");
     await back(page);
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveClass(/ms-modal/);
     expect(await dialog.evaluate((element) => element.matches("dialog:modal"))).toBe(true);
@@ -80,7 +82,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await beforeOpen?.();
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
     await back(page);
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     return { panel, fixture, dialog };
   }
@@ -120,7 +122,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(panel.getByRole("alert")).toHaveText("Status refreshed");
     await watchLiveInsertions(page, fixture.panelTag);
     await back(page);
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
     await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().dialog)).toBeNull();
@@ -142,7 +144,7 @@ test.describe("UX2 discard dialog navigation", () => {
       send({ type: "open-dialog", dialog: "discardDraft" });
       send({ type: "set-notice", notice: { tone: "error", key: "v4_notice_status_refreshed", fallback: "Status refreshed" } });
     }, fixture.panelTag);
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog.locator('[role="alert"][aria-atomic]')).toHaveText("Status refreshed");
     const inserted = await page.evaluate(() => window.__liveInserted.filter((region) => region.inDialog));
     expect(inserted.map((region) => region.text)).toEqual(["", ""]);
@@ -167,7 +169,7 @@ test.describe("UX2 discard dialog navigation", () => {
     const { panel } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(panel.getByRole("heading", { level: 2, name: "Daily tidy" })).toBeVisible();
@@ -181,7 +183,7 @@ test.describe("UX2 discard dialog navigation", () => {
     const { panel } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Back save");
     await back(page);
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -208,7 +210,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await panel.getByRole("textbox", { name: "Plan name" }).fill("New plan");
     await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().check();
     await back(page);
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     await page.evaluate(() => window.__panelFixture.deferNextService());
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -245,7 +247,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Escaped plan");
     await panel.getByRole("list", { name: "Rooms", exact: true }).getByRole("checkbox").first().check();
     await panel.getByRole("textbox", { name: "Plan name" }).press("Escape");
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -260,7 +262,7 @@ test.describe("UX2 discard dialog navigation", () => {
       const { panel, fixture } = await setup(page);
       await panel.getByRole("textbox", { name: "Plan name" }).fill("Held edit");
       await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-      const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+      const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await sendIntent(page, fixture.panelTag, {
         type: "set-notice", notice: { tone, key: "v4_notice_status_refreshed", fallback: "Status refreshed" },
@@ -290,7 +292,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Discarded edit");
     await panel.getByRole("button", { name: "Save", exact: true }).click();
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().planDraft.name)).toBe("Daily");
@@ -311,7 +313,7 @@ test.describe("UX2 discard dialog navigation", () => {
       type: "set-notice", notice: { tone: "info", key: "v4_notice_status_refreshed", fallback: "Status refreshed" },
     });
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().notice?.key ?? null)).toBe("v4_notice_status_refreshed");
@@ -319,6 +321,24 @@ test.describe("UX2 discard dialog navigation", () => {
     release();
     await expect(dialog).toHaveCount(0);
     await expect(panel.getByRole("heading", { level: 2, name: "Notice kept" })).toBeVisible();
+  });
+
+  test("@mobile plan deletion checks the catalog after a lost response", async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const weekend = plan("weekend", "Weekend refresh");
+    const { panel } = await setup(page, [plan("daily", "Daily clean"), weekend]);
+    await panel.getByRole("button", { name: "More actions", exact: true }).click();
+    await panel.getByRole("menuitem", { name: "Delete", exact: true }).click();
+    const dialog = panel.getByRole("dialog", { name: "Delete plan?" });
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await dialog.screenshot({ path: info.outputPath("delete-plan.png"), scale: "css", animations: "disabled" });
+    await page.evaluate((remaining) => {
+      window.__panelFixture.setPlanCatalog({ plans: [remaining], selected_plan: remaining.id });
+      window.__panelFixture.failNextService("delete_plan");
+    }, weekend);
+    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
+    await expect(panel.getByText("Plan deleted", { exact: true }).first()).toBeVisible();
   });
 
   test("Delete lands on the picker, the Plans root", async ({ page }) => {
@@ -338,7 +358,7 @@ test.describe("UX2 discard dialog navigation", () => {
     const { panel } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Kept draft");
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-    const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await page.evaluate(() => {
       const shell = document.querySelector("matic-map-panel-v0-4-0").shadowRoot.querySelector("matic-map-shell-v4");
       window.__spoken = [];
@@ -358,7 +378,7 @@ test.describe("UX2 discard dialog navigation", () => {
       const { panel } = await setup(page);
       await panel.getByRole("textbox", { name: "Plan name" }).fill("Kept after disconnect");
       await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-      const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+      const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
       await page.evaluate(() => window.__panelFixture.deferNextService());
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
@@ -409,7 +429,7 @@ test.describe("UX2 discard dialog navigation", () => {
         shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "areaReview" }, bubbles: true, composed: true }));
         shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: { type: "open-dialog", dialog: "discardDraft" }, bubbles: true, composed: true }));
       }, fixture.panelTag);
-      const dialog = panel.getByRole("dialog", { name: "Discard changes?" });
+      const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
       await expect(dialog).toBeVisible();
       await page.evaluate(() => window.__panelFixture.deferNextAreaWrite());
       await dialog.getByRole("button", { name: "Save", exact: true }).click();

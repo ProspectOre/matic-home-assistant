@@ -1,19 +1,23 @@
+import { LazyChunk, chunkStatus } from "./lazy-chunk";
+import type { MaticPhotoGalleryV4 } from "./photo-gallery";
+import { coverageControl } from "./cleaning-coverage";
 import type { Translate } from "./plan-copy";
 import { LitElement, css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp } from "./icons";
+import { mdiCheckCircleOutline, mdiPause, mdiPlay } from "@mdi/js";
 import { controls } from "./controls";
 import { rowContentStyles } from "./list-styles";
 import { base, tokens } from "./tokens";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { formatDateTime, formatDuration, formatList, translate } from "./localize";
 import type { MaticBackend } from "./backend";
-import { activityRooms, activityTimeline, filterActivityTimeline, groupActivityDays, type ActivityKindFilter } from "./activity-timeline-data";
+import { photosInRunWindow, activityRooms, activityTimeline, filterActivityTimeline, groupActivityDays, type ActivityKindFilter } from "./activity-timeline-data";
 import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
 import { setPhotoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
-import { runPhotoInterval, type RunHistory, type RunItem, type RunItemResult, type RunRecord, type TrailPoint } from "./run-history-data";
+import type { RunHistory, RunItem, RunItemResult, RunRecord, TrailPoint } from "./run-history-data";
 import { runOutcomeLabel, runStarterLabel, smartStopTargetName } from "./last-clean";
 import { trailFrameKey } from "./renderer-overlays";
 
@@ -32,6 +36,7 @@ class MaticRunHistoryV4 extends LitElement {
     localize: { attribute: false },
     dates: { attribute: false },
     emit: { attribute: false },
+    narrow: { type:Boolean },
     _open: { state: true },
     _kind: { state: true },
     _room: { state: true },
@@ -41,6 +46,7 @@ class MaticRunHistoryV4 extends LitElement {
     _gallery: { state: true },
     _galleryStatus: { state: true },
     _previews: { state: true },
+    _viewer: { state: true },
   };
 
   static override styles = [tokens, base, controls, rowContentStyles, css`
@@ -51,45 +57,84 @@ class MaticRunHistoryV4 extends LitElement {
 .filters > .ms-btn { flex: 1 1 auto; white-space: normal; }
 .scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--ms-space-2); }
 .filters > [aria-pressed="true"] { --ms-local: var(--ms-surface-card); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
+.scope-filters select { border-radius:.875rem; }
 .scope-filters label { display: grid; gap: var(--ms-space-1); min-inline-size: 0; }
 .day { display: grid; gap: var(--ms-space-2); }
-.day h3 { margin: 0; }
+.day h3 { margin:0; font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text); }
 .entry > .ms-row > .ms-icon { color: var(--ms-text-quiet); }
 .entry > .ms-row[aria-expanded="true"] { border-end-start-radius: 0; border-end-end-radius: 0; }
 .clear-filters { justify-self: start; }
 .feed > p { margin: 0; }
-.entries { border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
+.entries { background:var(--ms-surface-card); border-radius:var(--ms-radius-md); }
 .entry { min-inline-size: 0; }
 .entry + .entry { border-block-start: 1px solid var(--ms-line); }
-.entry > .ms-row { --ms-local: var(--ms-surface-card); min-inline-size: 0; flex-wrap: wrap; overflow-wrap: anywhere; border-radius: 0; }
+.entry > .ms-row { min-block-size:4.25rem; --ms-local: var(--ms-surface-card); min-inline-size: 0; flex-wrap: wrap; overflow-wrap: anywhere; border-radius: 0; }
 .entry:first-child > .ms-row { border-start-start-radius: var(--ms-radius-md); border-start-end-radius: var(--ms-radius-md); }
 .entry:last-child > .ms-row { border-end-start-radius: var(--ms-radius-md); border-end-end-radius: var(--ms-radius-md); }
+.trail-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ms-space-1); }
+.trail-actions button { min-inline-size:0; white-space:normal; overflow-wrap:anywhere; }
+.trail-actions .ms-btn--secondary { flex:1 1 11rem; }
+.trail-actions .ms-meta { flex-basis:100%; }
 .entry > .stack { padding: var(--ms-space-3); }
 @media (forced-colors: active) { .filters > [aria-pressed="true"] { color: HighlightText; background: Highlight; } }
 .entry .ms-row__body { flex: 1 1 8rem; }
-.thumbs { display: flex; gap: var(--ms-space-1); overflow: hidden; }
+.photo-entry { display:flex; align-items:center; flex-wrap:wrap; }
+.photo-entry > .ms-row { flex:1 1 9rem; }
+.thumbs { display:flex; gap:.25rem; padding-inline:.625rem; flex-wrap:wrap; }
+.thumbs button { display:grid; place-items:center; padding:0; min-block-size:2.75rem; min-inline-size:2.75rem; cursor:pointer; border:none; background:transparent; border-radius:.5rem; }
+.thumbs button:focus-visible { outline:2px solid var(--ms-accent); }
 .thumbs:empty { display: none; }
 .thumbs img { inline-size: 3rem; block-size: 2.25rem; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
+.run-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(6rem,100%),1fr)); gap:var(--ms-space-2); max-inline-size:32rem; }
+.run-photo { position:relative; display:grid; gap:var(--ms-space-1); min-inline-size:0; padding:0; border:0; background:none; color:inherit; cursor:pointer; }
+.run-photo:only-child { max-inline-size:12rem; }
+.run-photo :is(img,.placeholder) { display:grid; place-items:center; inline-size:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--ms-radius-sm); background:var(--ms-surface-sunken); }
+.run-photo time { font:var(--ms-t-meta); }
+.run-photo .extra { position:absolute; inset-inline-end:4px; inset-block-start:4px; background:var(--ms-surface-card); padding:2px 6px; border-radius:var(--ms-radius-sm); font:var(--ms-t-meta); }
 .more { min-block-size: 2.75rem; }
-.run-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: var(--ms-space-2); }
-.run-photo { display: grid; gap: var(--ms-space-1); min-inline-size: 0; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
-.run-photo img { inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
-.run-photo time { font: var(--ms-t-meta); }
-.trail-scrubber { display: grid; gap: var(--ms-space-1); }
+.review { display:grid; gap:.5rem; background:var(--ms-surface-card); border-radius:1.25rem; padding:.75rem 1rem; }
+.review header { display:flex; align-items:center; gap:.75rem; justify-content:space-between; }
+.review header div { display:grid; gap:.125rem; min-inline-size:0; overflow-wrap:anywhere; }
+.review h3 { margin:0; font:var(--ms-t-title); }
+.review header button { min-block-size:2.75rem; border-radius:1rem; }
+.review .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
+.review .trail-scrubber { text-align:center; }
+.review .trail-scrubber input { accent-color:var(--ms-accent); margin:0; }
+@media (max-height:480px) and (min-width:600px) {
+  .review { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); column-gap:1rem; align-items:center; padding-block:.25rem; }
+  .review h3 { font:var(--ms-t-body); font-weight:var(--ms-w-medium); }
+  .review .trail-scrubber { display:flex; align-items:center; gap:.5rem; }
+  .review .trail-scrubber input { min-inline-size:4rem; flex:1; }
+  .review .trail-scrubber .ms-meta { max-inline-size:9rem; }
+}
+.playback { display:flex; align-items:center; gap:.75rem; }
+.playback button { flex:none; padding:0; inline-size:2.75rem; block-size:2.75rem; border-radius:50%; }
+.trail-scrubber { display:grid; min-inline-size:0; flex:1; }
+.entry > .stack { border-block-start:1px solid var(--ms-line); }
+.entry > .stack p { margin:0; }
+.entry .result { margin-block-start:.375rem; color:var(--ms-text); font-weight:var(--ms-w-medium); }
+.entry .guidance { font:var(--ms-t-meta); color:var(--ms-text-quiet); line-height:1.45; }
+.entry .ms-btn { min-block-size:2.75rem; border-radius:.875rem; }
 .trail-scrubber input { inline-size: 100%; min-block-size: 2.75rem; }
-.trail-preview { display: block; inline-size: min(100%, 17rem, 26dvh); aspect-ratio: 1; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
-.trail-preview path { fill: none; stroke: var(--ms-text); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.trail-preview circle { fill: var(--ms-accent); stroke: var(--ms-text); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.trail-preview .trail-position { fill: none; stroke: var(--ms-accent); stroke-width: 4; vector-effect: non-scaling-stroke; }
+.trail-preview { display: block; inline-size:100%; block-size:clamp(9rem, 26dvh, 17rem); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
+.trail-preview :is(path, polyline) { fill:none; stroke:var(--ms-text-quiet); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.trail-preview path { opacity:.55; }
+.trail-preview polyline { stroke:var(--ms-accent); }
+.trail-preview circle { fill:var(--ms-text-quiet); }
+.trail-preview .trail-position { fill:var(--ms-accent); stroke:var(--ms-surface-card); stroke-width:2.5; vector-effect:non-scaling-stroke; }
+.trail-preview ~ .playback .trail-scrubber { text-align:center; }
+.trail-preview ~ .playback input { margin:0; }
+.trail-preview ~ .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
 .run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .run p { margin: 0; font: var(--ms-t-meta); }
-.items { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ms-space-1) var(--ms-space-3); margin: 0; font: var(--ms-t-meta); }
-.items dt { overflow-wrap: anywhere; }
-.items dd { margin: 0; color: var(--ms-text-quiet); }
-.items [data-done] { color: inherit; }
-.list { display: grid; gap: var(--ms-space-2); }
-.list .run { padding: 0; border: 0; }
+.items { display:grid; margin:0; gap:.625rem; }
+.items div { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; flex-wrap:wrap; }
+.items dt { overflow-wrap:anywhere; font:var(--ms-t-body); }
+.items dd { display:flex; align-items:center; gap:.3rem; margin:0; font:var(--ms-t-meta); color:var(--ms-text-quiet); }
+.items [data-attention] { color:var(--ms-text); font-weight:var(--ms-w-medium); }
+.items .ms-icon { color:var(--ms-accent); inline-size:1rem; block-size:1rem; }
+.thumbnail[hidden] { display: none; }
 .thumbnail { display: block; inline-size: 100%; max-block-size: 12rem; object-fit: contain; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .next p { white-space: pre-line; }
 `];
@@ -101,6 +146,7 @@ class MaticRunHistoryV4 extends LitElement {
   /** The Activity space's intent dispatch; keeps the map canvas module out of this chunk. */
   emit: (intent: WorkspaceIntent) => void = () => {};
   /** The earlier run whose details are open; one at a time. */
+  narrow = false;
   _open: string | null = null;
   _kind: ActivityKindFilter = "all";
   _room: string | null = null;
@@ -111,6 +157,14 @@ class MaticRunHistoryV4 extends LitElement {
   _galleryStatus: "idle" | "loading" | "ready" | "error" = "idle";
   _previews: Readonly<Record<string, string>> = {};
 
+  _viewer: MaticPhotoGalleryV4["runViewer"] = null;
+  readonly #viewerChunk = new LazyChunk(this, () => import("./photo-gallery"));
+  #queued = new Set<string>();
+  #extraRead: AbortController | null = null;
+  #extraIds = "";
+  #extraUrls = new Map<string, string>();
+  #reviewing = false;
+  #timer: number | null = null;
   #linkedRun: string | null = null;
   #focusRun: string | null = null;
   #galleryKey = "";
@@ -124,10 +178,16 @@ class MaticRunHistoryV4 extends LitElement {
       const state = this.state;
       const entryId = state.resources.entry?.entryId;
       const previous = changed.get("state");
+      if (previous?.trail !== state.trail || previous?.resources.entry?.entryId !== entryId) {
+        this.#pause();
+        this._trailPosition = null;
+      }
       if (previous && (previous.resources.entry?.entryId !== entryId
         || (previous.host.administrator && !state.host.administrator))) this.#clearFilters();
       const key = state.host.administrator && state.host.connected && entryId ? entryId : "";
-      if (key !== this.#galleryKey || this.backend !== this.#galleryBackend) {
+      if (key !== this.#galleryKey || this.backend !== this.#galleryBackend || previous?.owner?.userKey !== state.owner?.userKey) {
+        this._viewer = null;
+        this.#runPreviews([]);
         this.#galleryKey = key;
         this.#galleryBackend = this.backend;
         this.#galleryController?.abort();
@@ -156,6 +216,7 @@ class MaticRunHistoryV4 extends LitElement {
       this._galleryStatus = "ready";
       this.requestUpdate();
       const queue = gallery.albums.flatMap((album) => album.photos.slice(0, 3)).slice(0, 60);
+      this.#queued = new Set(queue.map(photo => photo.id));
       const read = async (): Promise<void> => {
         for (let photo = queue.shift(); photo && !controller.signal.aborted; photo = queue.shift()) {
           const blob = await readPhotoPreview(backend, photo.previewUrl, controller.signal).catch(() => null);
@@ -173,9 +234,30 @@ class MaticRunHistoryV4 extends LitElement {
     }
   }
 
+  // A clean can include photos outside the timeline's initial preview batch.
+  #runPreviews(photos: readonly GalleryPhoto[]) {
+    const key = JSON.stringify(photos.map(photo => photo.previewUrl));
+    if (key === this.#extraIds) return;
+    this.#extraIds = key;
+    this.#extraRead?.abort();
+    for (const url of this.#extraUrls.values()) URL.revokeObjectURL(url);
+    this.#extraUrls.clear();
+    if (!photos.length || !this.backend) return;
+    const controller = this.#extraRead = new AbortController();
+    for (const photo of photos) {
+      void readPhotoPreview(this.backend, photo.previewUrl, controller.signal).then(blob => {
+        if (controller.signal.aborted || !blob) return;
+        this.#extraUrls.set(photo.id, URL.createObjectURL(blob));
+        this.requestUpdate();
+      }).catch(() => { /* The labelled button still opens the full image. */ });
+    }
+  }
+
   #retryGallery(): void {
     const entryId = this.state.resources.entry?.entryId;
     if (!entryId || !this.backend || !this.state.host.administrator || !this.state.host.connected) return;
+    this._viewer = null;
+    this.#runPreviews([]);
     this.#galleryController?.abort();
     for (const url of Object.values(this._previews)) URL.revokeObjectURL(url);
     this._previews = {};
@@ -186,11 +268,32 @@ class MaticRunHistoryV4 extends LitElement {
 
   // Cleaning history asks for the pictures of the runs it shows: the last one
   // and the earlier one open.
-  protected override updated(): void {
+  protected override updated(changed: PropertyValues<this>): void {
+    const review = this.renderRoot.querySelector<HTMLElement>(".review");
+    if (!!review !== this.#reviewing) {
+      this.#reviewing = !!review;
+      this.dispatchEvent(new CustomEvent("trail-review", {detail:this.#reviewing}));
+      if (review) (review.querySelector<HTMLElement>(".playback button") ?? review.querySelector<HTMLElement>(".done"))?.focus({preventScroll:true});
+      else if (this._open) {
+        const row = this.renderRoot.querySelector<HTMLElement>(`[data-run="${CSS.escape(this._open)}"]`);
+        row?.focus({preventScroll:true});
+        row?.closest("article")?.scrollIntoView({block:"nearest"});
+      }
+    }
+    const controls = this.renderRoot.querySelector<HTMLElement>(".playback");
+    if (!controls) this.#pause();
+    if (controls && !review && changed.has("state") && changed.get("state")?.trail?.id !== this.state.trail?.id) {
+      controls.scrollIntoView({ block:"nearest" });
+    }
     const history = this.#history();
     this.#focusLinkedRun(history);
+    if (this._viewer && !this._viewer.opener.isConnected) this._viewer = null;
     const runs = history?.runs ?? [];
-    for (const run of [runs[0], runs.find((candidate) => candidate.id === this._open)]) {
+    const expanded = runs.find(candidate => candidate.id === this._open);
+    const photos = expanded && this.renderRoot.querySelector(".run-photos")
+      ? photosInRunWindow(expanded, this._gallery).slice(0, 3) : [];
+    this.#runPreviews(photos.filter(photo => !this.#queued.has(photo.id)));
+    for (const run of [runs[0], expanded]) {
       if (run?.thumbnail && !(run.thumbnail in this.state.runThumbnails)) {
         this.emit({ type: "load-run-thumbnail", id: run.thumbnail });
       }
@@ -199,6 +302,9 @@ class MaticRunHistoryV4 extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#pause();
+    this._viewer = null;
+    this.#runPreviews([]);
     this.#galleryController?.abort();
     for (const url of Object.values(this._previews)) URL.revokeObjectURL(url);
     this._previews = {};
@@ -255,23 +361,22 @@ class MaticRunHistoryV4 extends LitElement {
     return names.length ? formatList(this.dates?.language || "en", names) : this.#t("v4_run_clean", "Clean");
   }
 
-  #when(run: RunRecord, timeOnly = false): string {
+  #when(run: RunRecord, expanded: boolean): string {
     if (!run.startedAt) return this.#t("v4_run_time_unknown", "Time not reported");
-    const started = formatDateTime(run.startedAt, this.dates, timeOnly ? { timeStyle: "short" } : undefined);
-    const seconds = run.endedAt ? (Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000 : NaN;
-    return seconds >= 0 ? `${started} · ${formatDuration(this.dates?.language || "en", seconds)}` : started;
-  }
-
-  #interval(run: RunRecord): string {
-    if (!run.startedAt || !run.endedAt) return this.#when(run);
-    return this.#t("v4_run_interval", "{start} to {end}", {
-      start: formatDateTime(run.startedAt, this.dates),
-      end: formatDateTime(run.endedAt, this.dates),
-    });
+    const start = formatDateTime(run.startedAt, this.dates, { timeStyle:"short" });
+    if (!run.endedAt) return start;
+    const seconds = (Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000;
+    if (!(seconds >= 0)) return start;
+    const day = (value:string) => formatDateTime(value, this.dates, { dateStyle:"medium" });
+    const sameDay = !expanded || day(run.startedAt) === day(run.endedAt);
+    const end = formatDateTime(run.endedAt, this.dates, sameDay ? { timeStyle:"short" } : undefined);
+    const range = expanded && start !== end ? this.#t("v4_run_interval", "{start} to {end}", { start, end }) : start;
+    return `${range} · ${formatDuration(this.dates?.language || "en", seconds)}`;
   }
 
   #outcome(run: RunRecord): string | TemplateResult {
     const t: Translate = (key, fallback, values) => this.#t(key, fallback, values);
+    if (run.ending === "low_battery") return this.#t("v4_run_battery_short", "Stopped early · Low battery");
     if (run.ending !== "smart_stop" || !run.smartStopTarget) return runOutcomeLabel(run, t);
     const marker = "\uE000";
     const phrase = runOutcomeLabel(run, t, marker);
@@ -279,16 +384,17 @@ class MaticRunHistoryV4 extends LitElement {
     return position < 0 ? phrase : html`${phrase.slice(0, position)}<bdi>${smartStopTargetName(run.smartStopTarget, t)}</bdi>${phrase.slice(position + marker.length)}`;
   }
 
-  // One next step, only where the record supports it.
   #nextStep(run: RunRecord): string | null {
-    if (run.ending === "low_battery") return this.#t("v4_run_next_battery", "Let the robot charge, then clean the rest.");
+    if (run.ending === "low_battery" || run.ending === "smart_stop") return null;
+    if (run.smartStopTarget && ["connection_lost", "home_assistant", "unknown"].includes(run.ending)) {
+      return this.#t("v4_run_check_dock", "Check whether Matic docked before starting another clean.");
+    }
     if (run.ending === "robot_problem") return this.#t("v4_run_next_problem", "Check the robot, then clean the rest.");
     const unfinished = [...run.rooms, ...run.areas].some((item) => item.result !== "completed");
     return run.source === "home_assistant" && run.outcome === "not_finished" && unfinished
       ? this.#t("v4_run_next_unfinished", "Rooms and areas that didn't finish weren't marked as cleaned.")
       : null;
   }
-
   #result(result: RunItemResult): string {
     switch (result) {
       case "completed": return this.#t("v4_run_item_completed", "Done");
@@ -307,7 +413,9 @@ class MaticRunHistoryV4 extends LitElement {
 
   #items(items: readonly RunItem[]) {
     return items.length ? html`<dl class="items">${items.map((item) => html`
-      <dt><bdi>${item.name}</bdi></dt><dd ?data-done=${item.result === "completed"}>${this.#result(item.result)}</dd>`)}</dl>` : nothing;
+      <div><dt><bdi>${item.name}</bdi></dt>
+        <dd ?data-attention=${["interrupted","problem","unreachable","partial"].includes(item.result)}>
+          ${item.result === "completed" ? icon(mdiCheckCircleOutline) : nothing}${this.#result(item.result)}</dd></div>`)}</dl>` : nothing;
   }
 
   #trailChoices(run: RunRecord) {
@@ -343,45 +451,54 @@ class MaticRunHistoryV4 extends LitElement {
     const maxX = Math.max(...xs);
     const minY = Math.min(...ys);
     const maxY = Math.max(...ys);
-    const span = Math.max(maxX - minX, maxY - minY, 0.2);
+    const scale = Math.min(1320 / Math.max(maxX - minX, 0.2), 840 / Math.max(maxY - minY, 0.2));
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
     const project = (point: TrailPoint): readonly [number, number] => [
-      500 + ((point[0] - centerX) / span) * 920,
-      500 - ((point[1] - centerY) / span) * 920,
+      750 + (point[0] - centerX) * scale,
+      500 - (point[1] - centerY) * scale,
     ];
-    const selected = points[Math.max(0, Math.min(selectedPosition ?? points.length - 1, points.length - 1))]!;
-    const [selectedX, selectedY] = project(selected);
-    return svg`<svg class="trail-preview" viewBox="0 0 1000 1000" role="img" aria-label=${label}>
+    const position = Math.max(0, Math.min(selectedPosition ?? points.length - 1, points.length - 1));
+    const [selectedX, selectedY] = project(points[position]!);
+    let offset = 0;
+    return svg`<svg class="trail-preview" viewBox="0 0 1500 1000" role="img" aria-label=${label}>
       <title>${label}</title>
-      ${trail.segments.filter((segment) => segment.length > 0).map((segment) => {
-        const path = segment.map((point, index) => {
+      ${trail.segments.map(segment => {
+        const count = position + 1 - offset;
+        offset += segment.length;
+        if (!segment.length) return nothing;
+        if (segment.length === 1) {
+          const [x, y] = project(segment[0]!);
+          return svg`<circle cx=${x} cy=${y} r="14"></circle>`;
+        }
+        const coords = segment.map(point => {
           const [x, y] = project(point);
-          return `${index ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`;
-        }).join(" ");
-        return segment.length === 1
-          ? svg`<circle cx=${project(segment[0]!)[0]} cy=${project(segment[0]!)[1]} r="12"></circle>`
-          : svg`<path d=${path}></path>`;
+          return `${x.toFixed(2)},${y.toFixed(2)}`;
+        });
+        return svg`<path d=${"M" + coords.join(" L")}></path>
+          ${count > 1 ? svg`<polyline points=${coords.slice(0, count).join(" ")}></polyline>` : nothing}`;
       })}
-      <circle class="trail-position" cx=${selectedX} cy=${selectedY} r="20"></circle>
+      <circle class="trail-position" cx=${selectedX} cy=${selectedY} r="32"></circle>
     </svg>`;
   }
 
-  // An earlier run's row already states its outcome, so its details do not.
-  #details(run: RunRecord, outcome: boolean) {
+  #details(run: RunRecord) {
     const choices = this.#trailChoices(run);
     const frameKey = trailFrameKey(this.state);
     const selected = this.state.trail;
     const next = this.#nextStep(run);
     const picture = run.thumbnail ? this.state.runThumbnails[run.thumbnail] : undefined;
+    const preview = picture ? html`<img class="thumbnail" src=${picture}
+      @error=${(e: Event) => (e.currentTarget as HTMLImageElement).hidden = true}
+      @load=${(e: Event) => (e.currentTarget as HTMLImageElement).hidden = false}
+      alt=${this.#t("v4_run_map_picture", "The robot's map of this clean")}>` : nothing;
     return html`
-      ${picture ? html`<img class="thumbnail" src=${picture} alt=${this.#t("v4_run_map_picture", "The robot's map of this clean")}>` : nothing}
-      <p class="ms-meta">${this.#interval(run)}</p>
-      ${outcome ? html`<p><strong>${this.#outcome(run)}</strong></p>` : nothing}
+      ${run.source === "robot" && run.thumbnail === run.id
+        ? coverageControl(this.state, this.dates, this.#t.bind(this), this.emit, run.id, preview) : preview}
       ${run.source === "robot" ? html`<p class="ms-meta">${runStarterLabel(run, (key, fallback, values) => this.#t(key, fallback, values))}</p>` : nothing}
       ${run.rooms.length || run.areas.length ? this.#items([...run.rooms, ...run.areas])
         : html`<p class="ms-meta">${this.#t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}
-      ${next ? html`<p>${next}</p>` : nothing}
+      ${next ? html`<p class="guidance">${next}</p>` : nothing}
       ${choices.length ? html`<div class="stack" role="group" aria-label=${this.#t("v4_run_trails", "Trails from this clean")}>
         ${choices.map((choice, index) => {
           const shown = selected?.id === choice.id;
@@ -390,34 +507,116 @@ class MaticRunHistoryV4 extends LitElement {
           const savedMap = matchesFrame ? null : this.#savedMapForTrail(choice.mapSessionKey);
           const when = this.#trailWhen(run, choice.startedAt, index);
           const label = matchesFrame
-            ? this.#t("v4_run_show_trail", "Show trail on map")
-            : shown
-              ? this.#t("v4_run_hide_trail_frame", "Hide trail from {date}", { date: when })
-              : this.#t("v4_run_show_trail_frame", "Show trail from {date}", { date: when });
+            ? shown ? this.#t("v4_run_hide_trail", "Hide trail") : this.#t("v4_run_show_trail", "Show trail on map")
+            : shown ? this.#t("v4_run_hide_preview", "Hide preview")
+              : savedMap ? this.#t("v4_run_preview", "Preview") : this.#t("v4_run_preview_trail", "Preview trail");
+          const change = (trail: string | null, snapshotId?: string) => {
+            this.#pause();
+            this._trailPosition = null;
+            this.emit({ type: "show-trail", trail, ...(snapshotId ? { snapshotId } : {}) });
+          };
           return html`<div class="stack">
-            <button class="ms-btn ms-btn--secondary" type="button" aria-pressed=${String(shown)}
-              @click=${() => {
-                this._trailPosition = null;
-                this.emit({ type: "show-trail", trail: shown ? null : choice.id });
-              }}>${label}</button>
-            ${savedMap ? html`<button class="ms-btn ms-btn--secondary" type="button"
-              aria-label=${this.#t("v4_run_show_trail_saved_map_named", "Show trail from {date} on saved map", { date: when })}
-              @click=${() => {
-                this._trailPosition = null;
-                this.emit({ type: "show-trail", trail: choice.id, snapshotId: savedMap.id });
-              }}>${this.#t("v4_run_show_trail_saved_map", "Show on saved map")}</button>` : nothing}
+            <div class="trail-actions" role="group" aria-label=${when}>
+              ${choices.length > 1 ? html`<span class="ms-meta">${when}</span>` : nothing}
+              ${savedMap ? html`<button class="ms-btn ms-btn--secondary" type="button"
+                @click=${() => change(choice.id, savedMap.id)}>
+                ${this.#t("v4_run_show_trail_saved_map", "Show trail on saved map")}
+              </button>` : nothing}
+              <button class=${savedMap ? "ms-btn" : "ms-btn ms-btn--secondary"} type="button" aria-pressed=${String(shown)}
+                @click=${() => change(shown ? null : choice.id)}>${label}</button>
+            </div>
             ${shown && !matchesFrame && selected
               ? this.#trailPreview(selected, this.#t("v4_run_trail_preview", "Path preview from {date}", { date: when }), this._trailPosition)
               : nothing}
-            ${shown && !matchesFrame ? html`<p class="ms-meta">${this.#t("v4_run_trail_other_map", "Recorded on another map.")}</p>` : nothing}
-            ${shown && selected?.id === choice.id ? this.#trailScrubber() : nothing}
+            ${shown && !matchesFrame && !savedMap ? html`<p class="ms-meta">${this.#t("v4_run_trail_other_map", "The map for this trail is unavailable.")}</p>` : nothing}
+            ${shown && selected?.id === choice.id ? this.#trailScrubber(this.narrow && !matchesFrame) : nothing}
           </div>`;
         })}
       </div>` : nothing}
     `;
   }
 
-  #trailScrubber() {
+  #pause() {
+    if (this.#timer === null) return;
+    window.clearInterval(this.#timer);
+    this.#timer = null;
+    this.requestUpdate();
+  }
+
+  #seek(position: number) {
+    this._trailPosition = position;
+    this.emit({ type: "inspect-trail-point", position });
+  }
+
+  // Sample recorded points in order. Never draw a path across missing segments.
+  #play(last: number) {
+    if (this.#timer !== null) return this.#pause();
+    const from = this._trailPosition ?? last;
+    const start = from >= last ? 0 : from;
+    const frames = Math.min(last, 120);
+    let frame = 0;
+    this.#seek(start);
+    this.#timer = window.setInterval(() => {
+      if (document.hidden) return this.#pause();
+      const position = Math.min(last, start + Math.floor(++frame * last / frames));
+      this.#seek(position);
+      if (position === last) this.#pause();
+    }, Math.max(100, Math.min(700, 12000 / frames)));
+    this.requestUpdate();
+  }
+
+  #review(run: RunRecord) {
+    return html`<section class="review" aria-label=${this.#t("v4_run_trail_scrub", "Clean trail")}>
+      <header>
+        <div><h3><bdi>${this.#title(run)}</bdi></h3>
+          ${run.startedAt ? html`<time class="ms-meta" datetime=${run.startedAt}>${formatDateTime(run.startedAt, this.dates)}</time>` : nothing}
+        </div>
+        <button class="ms-btn done" type="button" @click=${() => {
+          this.#pause();
+          this.emit({type:"show-trail", trail:null});
+        }}>${this.#t("v4_run_trail_done", "Done")}</button>
+      </header>
+      ${this.#trailScrubber(true)}
+    </section>`;
+  }
+
+  // Snap to recorded positions only, even across gaps in the route.
+  #recordingTimes(points: readonly TrailPoint[]) {
+    const start = points[0]?.[2];
+    if (start == null) return null;
+    const times: number[] = [];
+    for (const point of points) {
+      if (point[2] == null) return null;
+      const ms = Math.round((point[2] - start) * 1000);
+      if (ms <= (times.at(-1) ?? -1)) return null;
+      times.push(ms);
+    }
+    return times.at(-1)! >= 1000 ? times : null;
+  }
+
+  #nearest(times: number[], value: number) {
+    let low = 0, high = times.length - 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (times[mid]! < value) low = mid + 1;
+      else high = mid;
+    }
+    return low && value - times[low - 1]! < times[low]! - value ? low - 1 : low;
+  }
+
+  #trailProgress(times: number[], position: number) {
+    const end = times.at(-1)!;
+    const clock = (ms: number) => {
+      const seconds = Math.floor(ms / 1000);
+      const minutes = Math.floor(seconds / 60);
+      const pad = (value: number) => String(value).padStart(2, "0");
+      const prefix = end >= 3600000 ? Math.floor(minutes / 60) + ":" + pad(minutes % 60) : minutes;
+      return prefix + ":" + pad(seconds % 60);
+    };
+    return clock(times[position]!) + " / " + clock(end);
+  }
+
+  #trailScrubber(compact = false) {
     const trail = this.state.trail;
     const points = trail?.segments.flat() ?? [];
     if (!trail || points.length < 2) return nothing;
@@ -426,22 +625,40 @@ class MaticRunHistoryV4 extends LitElement {
     const valueText = typeof point?.[2] === "number"
       ? formatDateTime(new Date(point[2] * 1000).toISOString(), this.dates)
       : this.#t("v4_inspect_point_of", "{number} of {count}", { number: position + 1, count: points.length });
-    return html`<label class="trail-scrubber">${this.#t("v4_run_trail_scrub", "Clean trail")}
-      <input class="ms-range" type="range" min="0" max=${String(points.length - 1)} step="1" .value=${String(position)}
+    const times = compact ? this.#recordingTimes(points) : null;
+    const progress = times ? this.#trailProgress(times, position)
+      : this.#t("v4_run_trail_point", "Point {number} of {count}", { number: position + 1, count: points.length });
+    const playing = this.#timer !== null;
+    return html`<div class="playback">
+      <button class="ms-btn ms-btn--secondary" type="button"
+        aria-label=${playing ? this.#t("v4_run_pause", "Pause trail") : this.#t("v4_run_play", "Play trail")}
+        @click=${() => this.#play(points.length - 1)}>${icon(playing ? mdiPause : mdiPlay)}</button>
+      <label class="trail-scrubber"><span class="ms-sr-only">${this.#t("v4_run_trail_scrub", "Clean trail")}</span>
+      <input class="ms-range" type="range" min="0" max=${String(times?.at(-1) ?? points.length - 1)} step="1" .value=${String(times?.[position] ?? position)}
         aria-valuetext=${valueText}
+        @keydown=${(event: KeyboardEvent) => {
+          if (!times || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+          event.preventDefault();
+          const rtl = (event.currentTarget as HTMLElement).matches(":dir(rtl)");
+          const forward = event.key === "ArrowUp" || event.key === (rtl ? "ArrowLeft" : "ArrowRight");
+          this.#pause();
+          this.#seek(Math.max(0, Math.min(times.length - 1, position + (forward ? 1 : -1))));
+        }}
         @input=${(event: Event) => {
           const selected = Number((event.currentTarget as HTMLInputElement).value);
-          this._trailPosition = selected;
-          this.emit({ type: "inspect-trail-point", position: selected });
+          this.#pause();
+          const index = times ? this.#nearest(times, selected) : selected;
+          if (times) (event.currentTarget as HTMLInputElement).value = String(times[index]);
+          this.#seek(index);
         }}>
-      <output class="ms-meta">${valueText}</output>
-    </label>`;
+      <span class="ms-meta ms-num" aria-hidden="true" dir="auto">${compact ? progress : valueText}</span>
+    </label></div>`;
   }
 
   // The next run of a schedule set in the Matic app; read only, edited there.
   #next() {
     const next = this.state.nextSchedule;
-    if (!next) return nothing;
+    if (!next || !(Date.parse(next.startsAt) > Date.now())) return nothing;
     return html`
       <section class="run next" aria-labelledby="next-schedule">
         <h3 id="next-schedule">${this.#t("v4_schedule_next", "Next scheduled clean")}</h3>
@@ -451,18 +668,6 @@ class MaticRunHistoryV4 extends LitElement {
         <p class="ms-meta">${this.#t("v4_schedule_from_app", "Set in the Matic app")}</p>
       </section>
     `;
-  }
-
-  #photosForRun(run: RunRecord): readonly GalleryPhoto[] {
-    if (!run.startedAt || !this._gallery) return [];
-    const interval = runPhotoInterval(run);
-    if (!interval) return [];
-    const [start, end] = interval;
-    return this._gallery.albums.flatMap((album) => album.photos)
-      .filter((photo) => {
-        const captured = Date.parse(photo.capturedAt);
-        return captured >= start && captured <= end;
-      }).sort((left, right) => Date.parse(right.capturedAt) - Date.parse(left.capturedAt));
   }
 
   #clearFilters() {
@@ -480,13 +685,22 @@ class MaticRunHistoryV4 extends LitElement {
     // A refresh can temporarily drop the selected room or date. Keep both
     // choices visible until the user clears them, even when no rows match.
     const language = this.dates?.language ?? "en";
-    const rooms = activityRooms(all, language, this._room);
+    const scoped = filterActivityTimeline(all, this._kind, null);
+    const rooms = this._kind === "maps" ? [] : activityRooms(scoped, language, this._room);
     const selectedRoom = this._room?.toLocaleLowerCase();
-    const days = new Map(all.map((entry) => [entry.dayKey ?? "unknown", entry.dayHeading]));
+    const days = new Map(scoped.map((entry) => [entry.dayKey ?? "unknown", entry.dayHeading]));
     if (this._day && !days.has(this._day)) {
       days.set(this._day, this._day === "unknown" ? this.#t("v4_activity_no_date", "Date not reported")
         : formatDateTime(this._day, { language, timeZone: "UTC" }, { dateStyle: "long" }));
     }
+    const photos = this._kind === "all" || this._kind === "photos";
+    const savedMaps = this._kind === "all" || this._kind === "maps";
+    const mapsOnly = this._kind === "maps";
+    const historyAccess = mapsOnly && this.state.host.administrator && this.state.host.connected;
+    const showDay = mapsOnly ? days.size > 1 || !!this._day : days.size > 0;
+    const canShowEmpty = ((this._kind !== "cleans" && this._kind !== "all") || this.state.resources.runs.status === "ready")
+      && (!photos || (this._galleryStatus !== "loading" && this._galleryStatus !== "error"))
+      && (!savedMaps || !["loading", "error"].includes(this.state.resources.history.status));
     const filtered = filterActivityTimeline(all, this._kind, this._room, this._day);
     const grouped = groupActivityDays(filtered.slice(0, this._shown));
     return html`
@@ -500,24 +714,26 @@ class MaticRunHistoryV4 extends LitElement {
           ] as const).map(([kind, label]) => {
             return html`<button class="ms-btn" type="button" aria-pressed=${String(this._kind === kind)}
               data-launcher=${kind}
-              @click=${() => { this._kind = kind; this._shown = 50; }}>${label}</button>`;
+              @click=${() => { this._kind = kind; if (kind === "maps") this._room = null; this._shown = 50; }}>${label}</button>`;
           })}
         </div>
-        ${rooms.length || days.size ? html`<div class="scope-filters">
-          ${rooms.length ? html`<label class="room-filter ms-meta">${this.#t("v4_activity_filter_room", "Room")}
-            <select class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
+        ${rooms.length || showDay || historyAccess ? html`<div class="scope-filters">
+          ${rooms.length ? html`<label class="room-filter ms-meta">
+            <select aria-label=${this.#t("v4_activity_filter_room", "Room")} class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._room}>${this.#t("v4_activity_all_rooms", "All rooms")}</option>
               ${rooms.map((room) => html`<option dir="auto" value=${room} .selected=${room.toLocaleLowerCase() === selectedRoom}>${room}</option>`)}
             </select>
           </label>` : nothing}
-          ${days.size ? html`<label class="date-filter ms-meta">${this.#t("v4_activity_filter_day", "Day")}
-            <select class="ms-select" @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
+          ${showDay ? html`<label class="date-filter ms-meta">
+            <select aria-label=${this.#t("v4_activity_filter_day", "Day")} class="ms-select" @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._day}>${this.#t("v4_activity_all_days", "All days")}</option>
               ${[...days].map(([key, heading]) => html`<option value=${key} .selected=${key === this._day}>${heading}</option>`)}
             </select>
           </label>` : nothing}
+          ${historyAccess ? html`<button class="ms-btn ms-btn--secondary" type="button"
+            @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
         </div>` : nothing}
-        ${this._kind !== "all" || this._room || this._day ? html`
+        ${this._room || this._day ? html`
           <button type="button" class="clear-filters ms-btn ms-btn--secondary" @click=${() => {
             this.#clearFilters();
             this.renderRoot.querySelector<HTMLButtonElement>('[data-launcher="all"]')?.focus();
@@ -530,83 +746,133 @@ class MaticRunHistoryV4 extends LitElement {
               const open = this._open === run.id;
               return html`<article class="entry">
                 <button class="ms-row" type="button" data-run=${run.id} aria-expanded=${String(open)} @click=${() => { this._open = open ? null : run.id; }}>
-                  <span class="ms-row__body"><strong><bdi>${this.#title(run)}</bdi></strong><small>${this.#when(run, true)} · ${this.#outcome(run)}</small></span>
+                  <span class="ms-row__body"><strong><bdi>${this.#title(run)}</bdi></strong><small>${this.#when(run, open)}${open ? nothing : html` · ${this.#outcome(run)}`}</small>
+                    ${open ? html`<small class="result">${this.#outcome(run)}</small>` : nothing}</span>
                   ${icon(open ? iconChevronUp : iconChevronDown)}
                 </button>
-                ${open ? html`<div class="stack">${this.#details(run, true)}${this.#runPhotos(run)}</div>` : nothing}
+                ${open ? html`<div class="stack">${this.#details(run)}${this.#runPhotos(run)}</div>` : nothing}
               </article>`;
             }
             if (entry.kind === "photos") {
-              const photos = entry.album.photos.slice(0, 3);
-              return html`<article class="entry">
-                <button class="ms-row" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>
-                  <span class="ms-row__body"><strong>${this.#t("v4_activity_photo_tour", "Photo tour")}</strong>
-                    <small>${this.#photoCount(entry.album.photos.length)} · ${entry.occurredAt ? formatDateTime(entry.occurredAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
-                  ${photos.length ? html`<span class="thumbs" aria-hidden="true">${photos.map((photo) => this._previews[photo.id]
-                    ? html`<img src=${this._previews[photo.id]} alt="" loading="lazy">`
-                    : nothing)}</span>` : nothing}
+              const matches = selectedRoom ? entry.album.photos.filter(photo => photo.area?.toLocaleLowerCase() === selectedRoom) : entry.album.photos;
+              const photos = matches.slice(0, 3);
+              return html`<article class="entry photo-entry">
+                <button class="ms-row" type="button" @click=${() => this.#openPhoto(photos[0])}>
+                  <span class="ms-row__body"><strong>${entry.album.id === "manual"
+                    ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo tour")}</strong>
+                    <small>${this.#photoCount(matches.length)} · ${photos[0] ? formatDateTime(photos[0].capturedAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
                 </button>
+                <span class="thumbs">${photos.map(photo => this._previews[photo.id]
+                  ? html`<button type="button" @click=${() => this.#openPhoto(photo)}>
+                      <img src=${this._previews[photo.id]} alt=${[photo.area ?? this.#t("v4_photo_alt", "Photo"), formatDateTime(photo.capturedAt, this.dates)].join(" · ")} loading="lazy">
+                    </button>` : nothing)}</span>
               </article>`;
             }
-            return html`<article class="entry">
+            const name = entry.snapshot.name?.trim();
+            const floor = entry.floor.label?.trim() || (entry.floor.active
+              ? this.#t("v4_current_floor", "Current floor")
+              : this.#t("v4_saved_floor", "Saved floor {number}", { number: entry.floor.ordinal ?? (maps?.floors.indexOf(entry.floor) ?? 0) + 1 }));
+            const time = formatDateTime(entry.snapshot.createdAt, this.dates, { timeStyle: "short" });
+            return html`<article class="entry map-entry">
               <button class="ms-row" type="button" @click=${() => this.emit({ type: "set-history", historyId: entry.snapshot.id })}>
-                <span class="ms-row__body"><strong>${this.#t("v4_activity_map_updated", "Map updated")}</strong>
-                  <small><bdi>${entry.floor.label}</bdi> · ${formatDateTime(entry.snapshot.createdAt, this.dates, { timeStyle: "short" })}</small></span>
+                <span class="ms-row__body">
+                  <strong><bdi>${mapsOnly ? name || floor : this.#t("v4_activity_map_updated", "Map updated")}</bdi></strong>
+                  ${!mapsOnly || name && name !== floor ? html`<small><bdi>${floor}</bdi></small>` : nothing}
+                </span>
+                <time class="ms-meta ms-num" datetime=${entry.snapshot.createdAt}>${time}</time>
                 ${icon(iconChevronRight, { directional: true })}
               </button>
             </article>`;
           })}</div>
         </section>`) : this._kind === "photos" && this._galleryStatus === "ready" && !this._gallery?.albums.length
           ? html`<div><p>${this.#t("v4_activity_photos_empty", "No photos are saved yet.")}</p>
-            <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button></div>`
-          : this.state.resources.runs.status !== "ready" ? nothing : html`<p>${all.length
+          </div>`
+          : mapsOnly && !scoped.length && this.state.resources.history.status === "ready"
+            ? html`<p>${this.#t("v4_activity_maps_empty", "No saved maps yet.")}</p>`
+          : !canShowEmpty ? nothing : html`<p>${all.length
             ? this.#t("v4_activity_no_matches", "No activity matches these filters.")
             : this.#t("v4_activity_empty", "Cleans, photo tours, and saved maps will appear here.")}</p>`}
         ${this._shown < filtered.length
           ? html`<button class="ms-btn ms-btn--secondary more" type="button" @click=${() => { this._shown += 50; }}>${this.#t("v4_activity_show_more", "Show more")}</button>` : nothing}
-        ${this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
-        ${this._galleryStatus === "error" ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_photos_unavailable", "Home Assistant can't load photos right now. Try again.")}</p>
-          <button class="ms-btn ms-btn--secondary" type="button" @click=${this.#retryGallery}>${this.#t("v4_retry", "Try again")}</button>
-          <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "photos" })}>${this.#t("v4_activity_open_photos", "Open Photos")}</button></div>` : nothing}
-        ${this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
-          ? html`<div><p class="ms-meta" role="status">${this.#t("v4_activity_maps_unavailable", "Home Assistant can't load saved maps right now. Try again.")}</p>
-            <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "refresh-history" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}
+        ${photos && this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
+        ${photos && this._galleryStatus === "error" ? html`<div><p class="ms-meta" id="photos-error" role="status">${this.#t("v4_activity_photos_unavailable", "Home Assistant can't load photos right now. Try again.")}</p>
+          <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="photos-error" @click=${this.#retryGallery}>${this.#t("v4_retry", "Try again")}</button>
+          </div>` : nothing}
+        ${historyAccess && !scoped.length && this.state.resources.history.status === "loading"
+          ? html`<p class="ms-meta" role="status">${this.#t("v4_loading_history", "Loading map history…")}</p>` : nothing}
+        ${savedMaps && this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
+          ? html`<div><p class="ms-meta" id="maps-error" role="status">${this.#t("v4_activity_maps_unavailable", "Home Assistant can't load saved maps right now. Try again.")}</p>
+            <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="maps-error" @click=${() => this.emit({ type: "refresh-history" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}
       </section>
     `;
   }
 
+  #openPhoto(photo?: GalleryPhoto) {
+    const entryId = this.state.resources.entry?.entryId;
+    if (!entryId || !photo) return;
+    setPhotoLink(entryId, photo.id);
+    this.emit({ type: "open-workflow", workflow: "photos" });
+  }
+
   #runPhotos(run: RunRecord) {
-    const photos = this.#photosForRun(run);
+    const photos = photosInRunWindow(run, this._gallery);
     if (!photos.length) return nothing;
-    return html`<section class="stack" aria-label=${this.#t("v4_run_photos_during", "Photos captured during this run")}>
-      <p>${this.#t("v4_run_photos_during", "Photos captured during this run")}</p>
-      <div class="run-photos">${photos.slice(0, 6).map((photo) => html`<button class="run-photo" type="button"
-        @click=${() => {
-          const entryId = this.state.resources.entry?.entryId;
-          if (!entryId) return;
-          setPhotoLink(entryId, photo.id);
-          this.emit({ type: "open-workflow", workflow: "photos" });
+    const title = this.#t("v4_run_photos_during", "Photos from the same time");
+    const viewer = this._viewer;
+    const preview = (photo: GalleryPhoto) => this._previews[photo.id] ?? this.#extraUrls.get(photo.id);
+    return html`<section class="stack" aria-label=${title}>
+      <strong>${title} · ${photos.length}</strong>
+      <div class="run-photos">${photos.slice(0, 3).map((photo, index) => html`<button class="run-photo" type="button"
+        aria-haspopup="dialog" aria-label=${[photo.area ?? this.#t("v4_photo_alt", "Photo"), formatDateTime(photo.capturedAt, this.dates)].join(" · ")}
+        @click=${(event: Event) => {
+          if (!this._gallery) return;
+          this.#pause();
+          this._viewer = { gallery: this._gallery, ids: new Set(photos.map(item => item.id)), photo, opener: event.currentTarget as HTMLElement };
+          this.#viewerChunk.request();
         }}>
-        ${this._previews[photo.id] ? html`<img src=${this._previews[photo.id]} alt=${photo.area ?? this.#t("v4_photo_alt", "Photo")} loading="lazy">` : nothing}
-        <time datetime=${photo.capturedAt}>${formatDateTime(photo.capturedAt, this.dates)}</time>
+        ${preview(photo) ? html`<img src=${preview(photo)} alt="" loading="lazy">`
+          : html`<span class="placeholder">${photo.area ?? this.#t("v4_photo_alt", "Photo")}</span>`}
+        ${index === 2 && photos.length > 3 ? html`<span class="extra">+${photos.length - 3}</span>` : nothing}
+        <time datetime=${photo.capturedAt}>${formatDateTime(photo.capturedAt, this.dates, { timeStyle:"short" })}</time>
       </button>`)}</div>
+      ${!viewer ? nothing : this.#viewerChunk.status !== "ready"
+        ? chunkStatus(this.#viewerChunk.status, this.localize, () => window.location.reload())
+        : html`<matic-photo-gallery-v4 .runViewer=${viewer} .backend=${this.backend} .entryId=${this.#galleryKey}
+            .dates=${this.dates} .localize=${this.localize}
+            @run-viewer-closed=${(event: CustomEvent<PhotoGallery>) => {
+              this._gallery = event.detail;
+              this._viewer = null;
+            }}></matic-photo-gallery-v4>`}
     </section>`;
   }
 
   protected override render() {
     const resource = this.state.resources.runs;
     const history = this.#history();
+    // Only replace the timeline when the selected recording is visible on this map.
+    const trail = this.state.trail;
+    if (this.narrow && trail && trail.id !== "live" && trail.mapSessionKey === trailFrameKey(this.state)
+      && trail.segments.reduce((count, segment) => count + segment.length, 0) > 1 && !this.#focusRun) {
+      const run = history?.runs.find(candidate => candidate.id === this._open);
+      if (run && this.#trailChoices(run).some(choice => choice.id === trail.id && choice.mapSessionKey === trail.mapSessionKey)) {
+        return this.#review(run);
+      }
+    }
+    const cleans = this._kind === "all" || this._kind === "cleans";
+    const failure = cleans && resource.status === "error" ? html`<div>
+      <p id="history-error" role="status">${history ? this.#t("v4_runs_stale", "Showing saved cleans. Couldn’t refresh history.")
+        : this.#t("v4_runs_unavailable", "Couldn’t load cleaning history.")}</p>
+      <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="history-error" @click=${() => this.emit({ type: "open-workflow", workflow: "runs" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing;
     if (!history) {
-      return html`<div class="stack">${this.#next()}${resource.status === "error"
-        ? html`<div><p>${this.#t("v4_runs_unavailable", "Home Assistant can't load cleaning history right now. Try again.")}</p>
-          <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "open-workflow", workflow: "runs" })}>${this.#t("v4_retry", "Try again")}</button></div>`
+      return html`<div class="stack">${this.#next()}${!cleans || failure !== nothing ? failure
         : html`<p class="ms-meta" role="status">${this.#t("v4_runs_loading", "Loading cleaning history…")}</p>`}
         ${this.#timeline(null)}</div>`;
     }
     return html`
       <div class="stack">
         ${this.#next()}
-        ${history.robotHistory ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
+        ${failure}
+        ${!cleans || history.robotHistory || resource.status === "error" ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
         ${this.#timeline(history)}
       </div>
     `;

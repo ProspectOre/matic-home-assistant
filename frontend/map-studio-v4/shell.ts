@@ -1,4 +1,4 @@
-import { SheetController } from "./sheet-controller";
+import { SheetController, fullFeed } from "./sheet-controller";
 import { LitElement, adoptStyles, nothing } from "lit";
 import { shellStyles } from "./shell-styles";
 import { html, unsafeStatic } from "lit/static-html.js";
@@ -40,7 +40,6 @@ import {
   icon,
   iconBack,
   iconChevronDown,
-  iconChevronUp,
   iconClose,
   iconDiagnostics,
   iconSettings,
@@ -61,7 +60,7 @@ import { translate } from "./localize";
 import { homeOffersRooms, renderHomeRoot } from "./home-root";
 import type { RendererModuleStatus } from "./renderer-controller";
 
-import { needsDraftConfirmation } from "./draft-navigation";
+import { leavePlanEditor, needsDraftConfirmation } from "./draft-navigation";
 import { activeSpace, parentOf, spaceOf, spaceTarget, type Space } from "./spaces";
 import { spaceTabs } from "./space-tabs";
 import {
@@ -255,7 +254,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   readonly #views = (state = this.state): LazyChunk<SpaceModule> =>
-    ({ home: this.#home, plans: this.#plans, activity: this.#activity, robot: this.#robot })[chunkOf(state)];
+    ({ home: this.#home, plans: this.#plans, photos: this.#activity, activity: this.#activity, robot: this.#robot })[chunkOf(state)];
   // Shared space code (space-shell.ts): the open space's, or any loaded one's, so Home keeps a visited space's lines.
   readonly #shared = (state = this.state): SpaceModule | undefined => this.#views(state).value ?? [this.#home, this.#plans, this.#activity, this.#robot].find((chunk) => chunk.value)?.value;
 
@@ -517,9 +516,7 @@ export class MaticMapShellV4 extends LitElement {
           // Browser Back opens this dialog in the history controller, outside
           // #intent. Capture the view Back was leaving before a save changes it.
           if (previous.workflow === "plan") {
-            this.#pendingNavigation = previous.planDraft.id !== null && previous.planView === "edit"
-              ? { type: "set-plan-view", view: "run" }
-              : { type: "open-workflow", workflow: "plans" };
+            this.#pendingNavigation = leavePlanEditor(previous);
           } else {
             this.#pendingNavigation = { type: "dismiss-top-layer" };
           }
@@ -585,6 +582,9 @@ export class MaticMapShellV4 extends LitElement {
           if (state.workflow === "none") return this.#focusHomeLauncher();
           const root = state.workflow === "plans" || state.workflow === "runs";
           if (!root && previous.workflow !== "plan" && previous.workflow !== "draw" && previous.workflow !== "areaReview") return this.#focusPanel();
+          // WebKit drops focus when the editor disappears. Keep Escape in
+          // the panel until the destination control is ready.
+          if (!this.shadowRoot?.activeElement) this.#focusPanel();
           requestAnimationFrame(() => {
             const focus = state.workflow === "runs" ? this.#activity.value?.focusActivityTarget : this.#plans.value?.focusPlanTarget;
             if (!focus?.(previous, state, this.renderRoot, isVisible)) this.#focusPanel();
@@ -1094,7 +1094,9 @@ export class MaticMapShellV4 extends LitElement {
       this.#queuePanel ??= new home.LiveQueuePanel(() => this.requestUpdate());
       return this.#queuePanel.render({
         state, localize: this.localize, dates: this.dates, currentState: () => this.state,
-        dispatch: (action) => this.#dispatchAction(action), retry: this.#retry,
+        dispatch: (action) => this.#dispatchAction(action),
+        retry: (event) => state.map.available && state.resources.plans.problem !== "plan-module-unavailable"
+          ? this.#intent({ type: "reload-plans" }) : this.#retry(event),
       });
     }
     if (this.#home.status === "failed") {
@@ -1123,7 +1125,6 @@ export class MaticMapShellV4 extends LitElement {
       state,
       t: this.#t,
       dates: this.dates,
-      dispatch: this.#intent,
       dispatchAction: (id) => this.#dispatchAction(id),
       launch: (workflow, held) => this.#launch(workflow, held),
       openRobot: this.#openRobot,
@@ -1267,15 +1268,16 @@ export class MaticMapShellV4 extends LitElement {
     const narrow = this.#sheet.narrow ?? state.narrowHint;
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
-    const status = statusCopy(state, this.localize, this.dates);
+    const liveStatus = statusCopy(state, this.localize, this.dates);
+    const status = this.#homeExtras.value?.homeAlert(state, liveStatus, this.#t, this.localize) ?? liveStatus;
     const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
       onAction: (id: NowActionId) => this.#dispatchAction(id),
-      onOpen: status.history && state.lastRun ? () => this.#intent({ type: "open-run", runId: state.lastRun!.runId }) : null };
+      onOpen: status.history ? () => this.#intent({ type: "open-run", runId: status.history! }) : null };
     const now = nowBar(nowParts);
     // No access, no robot or the selected one gone: Home says so, and no space opens.
     const tabs = spacesClosed(state) ? nothing : spaceTabs(activeSpace(state), narrow, this.#t, this.#openSpace);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
-    const robot = selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
+    const robot = !state.host.robotCount ? null : selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
     const shared = this.#shared(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
       ?? shared?.selectPrimaryAction(state) ?? { id: "workflow-loading", enabled: false };
@@ -1347,7 +1349,7 @@ export class MaticMapShellV4 extends LitElement {
             ` : nothing}
           </header>
 
-          <main class=${`workspace ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
+          <main class=${`workspace ${fullFeed(state) ? state.activity === "docked" || state.activity === "idle" ? "gallery quiet" : "gallery" : ""} ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
             <div class="canvas">
               <${mapCanvasTag}
                 class="map-canvas"
@@ -1414,13 +1416,12 @@ export class MaticMapShellV4 extends LitElement {
                   ${state.fullMap ? nothing : now}
                   ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
-                    class="ms-btn ms-btn--icon ms-btn--sm"
+                    class="skip-link ms-btn ms-btn--primary"
                     type="button"
-                    aria-label=${step < 0 ? this.#t("v4_show_less", "Collapse panel") : this.#t("v4_show_more", "Expand panel")}
                     aria-controls="sheet-panel"
                     ?disabled=${this.#helpReturnsFull || this.#sheet.detent === (step < 0 ? "peek" : "full")}
                     @click=${() => this.#sheet.step(step)}
-                  >${icon(step < 0 ? iconChevronDown : iconChevronUp)}</button>`)}
+                  >${step < 0 ? this.#t("v4_show_less", "Collapse panel") : this.#t("v4_show_more", "Expand panel")}</button>`)}
                 </div>
                 ${showDrawTools ? html`
                   <div class="sheet-tools">
@@ -1430,27 +1431,18 @@ export class MaticMapShellV4 extends LitElement {
                     ${drawReady ? this.#drawTools.value?.renderDrawTools(state, { intent: this.#intent, openBrush: () => this.#intent({ type: "set-precision-open", value: !this.state.precisionOpen }), t: this.#t }, "grid") : nothing}
                   </div>
                 ` : nothing}
-                <div
-                  class="sheet-panel"
-                  id="sheet-panel"
-                  @pointerdown=${this.#sheet.bodyDown}
-                  @pointermove=${this.#sheet.bodyMove}
-                  @pointerup=${this.#sheet.bodyUp}
-                  @pointercancel=${this.#sheet.bodyUp}
-                >
-                  ${showDrawTools ? nothing : this.#panelTop(state)}
-                  <div class="sheet-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                </div>
-                ${compact ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
-                ${this.#sheet.detent === "peek" ? nothing : tabs}
-              ` : html`
-                ${state.fullMap ? nothing : html`${now}${tabs}`}
-                <section class="workflow">
-                  ${this.#panelTop(state)}
-                  <div class="workflow-body" role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                  ${this.#actionBar(state, primary, secondary, tertiary)}
-                </section>
-              `}
+              ` : state.fullMap ? nothing : html`${now}${tabs}`}
+              <section class=${narrow ? "sheet-panel" : "workflow"} id=${narrow ? "sheet-panel" : nothing}
+                @pointerdown=${narrow ? this.#sheet.bodyDown : nothing}
+                @pointermove=${narrow ? this.#sheet.bodyMove : nothing}
+                @pointerup=${narrow ? this.#sheet.bodyUp : nothing}
+                @pointercancel=${narrow ? this.#sheet.bodyUp : nothing}>
+                ${showDrawTools ? nothing : this.#panelTop(state)}
+                <div class=${narrow ? "sheet-body" : "workflow-body"} role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
+                ${narrow ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
+              </section>
+              ${narrow && !compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
+              ${narrow && this.#sheet.detent !== "peek" ? tabs : nothing}
             </aside>
 
             ${state.fullMap ? html`

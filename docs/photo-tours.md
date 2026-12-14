@@ -2,17 +2,26 @@
 
 [Actions](actions.md#photo-tours) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
 
-`matic_robot.run_photo_tour` visits its stops in order, photographs each
-one and returns the photos, up to 12 photos in all. A stop is either:
+`matic_robot.run_photo_tour` visits stops in order and returns up to 12 photos.
 
-- a room, `room: Kitchen`. The robot stops where it chooses in that room and
-  faces whichever way it ends up.
-- a saved viewpoint, `viewpoint: Front door`. The robot parks on the saved spot
-  facing the saved direction. Add `look_around: 2` to `4` to turn in place and
-  take that many photos, an equal share of a full turn apart.
+- `room: Kitchen` lets Matic choose where to stop and face.
+- For one tour, an admin can send one robot a room ID and `pose` with `x` and `y` in metres, `heading` in radians and the current `map_session_key`.
+- `viewpoint: Front door` uses a saved position and direction. For either precise option, `look_around` takes 2 to 4 photos evenly spaced around a full turn.
 
-Viewpoints are in beta: no real robot has driven to one yet. A simulator run
-shows that the integration and the simulator agree, nothing more.
+Precise stops have been tested in simulation. Testing on a robot is still pending.
+In **Photos**, choose **Take photo** where Matic stands or open **Photo tour** and tap rooms in visit order.
+Tap a numbered room and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
+Aim with the dot or angle slider. The cone indicates direction only. Walls and the camera’s field of view affect the photo.
+Choose **Done** for this tour or **Save as viewpoint** to reuse the position.
+Use **Stop list** for saved viewpoints, repeated rooms and drag reordering. Each stop also offers **Earlier**, **Later** or **Remove**.
+**Save tour** keeps a named route in this browser for your account, robot and map. **Run again** opens the last successful tour for review.
+Both keep positions and angles without AI questions or consent. Check the route and choose **Start tour** to send it.
+Review **Photo privacy** for exclusions, tour permission and cooldown. Under **Ask AI about each photo**, choose a task
+and confirm sharing for this tour. Answers appear only while Photos stays open.
+Choose **Start tour** to begin and **Stop tour** to interrupt. Leaving Photos does not stop the robot.
+
+Open a photo and choose **Ask AI**. This appears when an available Home Assistant AI task supports images.
+Review the task before choosing **Send photo and question**. Its provider may use the cloud.
 
 ## Viewpoints
 
@@ -108,21 +117,17 @@ false) and a short `summary`. The answer is returned to the caller only: it is
 not added to the photo event, an entity or the log. The copy handed to the
 entity is deleted when the answer arrives.
 
-The **Matic: Photo check on alert** blueprint sends the robot to a viewpoint or
-room when a sensor turns on or an alarm goes off. The phone hears "Matic is on
-its way to look." at once, with a **Send home** button; the same notification
-then shows the photo, captioned with your AI Task entity's answer or the place
-and time. A look-around adds its other photos to the same stack. If the robot
-is busy, no photo could be taken or Send home stopped the check, the
-notification says why in a few words, such as "Matic couldn't reach Front
-door. Is a door closed?" Previews are pixelated unless **Send the full photo** is
-on, and **Time-sensitive notifications** marks them time sensitive on iPhone
-and high priority on Android.
+The **Matic: Photo check on alert** blueprint sends Matic to a room or viewpoint
+when a sensor turns on or an alarm goes off. Tap **Send home** to stop the trip.
+Tap the notification or **Open photo** to see the saved image. **Send Matic again**
+requests another trip, even during the cooldown. The caption shows the capture
+time or AI answer. Look-around photos stay together. If the check fails or stops,
+the notification explains why. Previews are pixelated unless you enable
+**Send the full photo**. **Time-sensitive notifications** sets time-sensitive
+delivery on iPhone and high priority on Android.
 
-Administrators can also ask Assist or an MCP client: `MaticTakePhoto` returns
-a pixelated preview of one room or viewpoint, and `MaticInvestigate` adds a
-question for an AI Task entity you name. Both run a one-stop tour with
-every check above.
+Admins using Assist or MCP can request a pixelated preview with `MaticTakePhoto` or ask an AI Task entity a question with `MaticInvestigate`.
+Both run a one-stop tour with every check above.
 
 ## Stops and errors
 

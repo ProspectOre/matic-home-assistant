@@ -230,7 +230,7 @@ export class MaticBackend {
         headers: Object.fromEntries(headers.entries()),
         signal: controller.signal,
       };
-      const execute = async (): Promise<T> => {
+      const execute = async (retry = !init.method || init.method === "GET"): Promise<T> => {
         let response: Response;
         if (typeof hass?.fetchWithAuth === "function") {
           response = await hass.fetchWithAuth(path, requestInit);
@@ -243,6 +243,10 @@ export class MaticBackend {
         try {
           receivedResponse = true;
           if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+          // A gateway miss can clear before the original deadline. Never replay a write.
+          if (retry && (response.status === 502 || response.status === 504) && !response.headers.has("Retry-After")) {
+            return execute(false);
+          }
           requestFailed(response);
           if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
           return await consume(response, controller.signal);
@@ -480,7 +484,8 @@ export class MaticBackend {
   /** Authenticated photo mutations, called by the lazy photo change module. */
   async photoChange(path: string, init: RequestInit, signal?: AbortSignal): Promise<unknown> {
     return this.#request("photos", path, { ...init, headers: { Accept: "application/json", ...init.headers } },
-      REQUEST_TIMEOUTS.mutation, signal, async (response, operationSignal) => {
+      init.method === "POST" && path.endsWith("/controls") ? 120_000 : REQUEST_TIMEOUTS.mutation,
+      signal, async (response, operationSignal) => {
         const { photoChangeResponse } = await import("./photo-changes");
         return photoChangeResponse(response, operationSignal,
           (target, activeSignal, maxBytes) => this.#readBody(target, activeSignal, maxBytes));
@@ -631,7 +636,7 @@ export class MaticBackend {
     service: string,
     data: Readonly<Record<string, unknown>>,
     entityId: string,
-    options: { returnResponse?: boolean; acknowledgementTimeout?: "mutation" } = {},
+    options: { timeoutMs?: number; returnResponse?: boolean; acknowledgementTimeout?: "mutation" } = {},
   ): Promise<unknown> {
     const hass = this.#getHass();
     if (this.#disposed || typeof hass?.callService !== "function") throw new BackendError("service-unavailable");
@@ -661,7 +666,7 @@ export class MaticBackend {
             reject(Object.assign(new DOMException("Aborted", "AbortError"), { completion: request }));
           };
           this.#serviceWaits.add(cancelWait);
-          timeout = window.setTimeout(() => reject(Object.assign(new BackendError("mutation-timeout"), { completion: request })), REQUEST_TIMEOUTS.mutation);
+          timeout = window.setTimeout(() => reject(Object.assign(new BackendError("mutation-timeout"), { completion: request })), options.timeoutMs ?? REQUEST_TIMEOUTS.mutation);
         }),
       ]);
     } catch (error) {

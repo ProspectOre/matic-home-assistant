@@ -19,10 +19,10 @@ test("comparison status is read-only and authorization/connectivity gates retain
   const locating = { ...comparing, comparisonActive: false, coherence: "verifying" };
   assert.equal(statusCopy(locating).title, "Locating");
 
-  assert.equal(statusCopy({ ...comparing, host: { ...comparing.host, connected: false } }).title, "Reconnecting");
+  assert.equal(statusCopy({ ...comparing, host: { ...comparing.host, connected: false } }).title, "Reconnecting to Home Assistant");
   assert.equal(statusCopy({ ...comparing, host: { ...comparing.host, administrator: false } }).title, "Access required");
   assert.equal(statusCopy({ ...comparing, host: { ...comparing.host, robotConnected: false } }).title, "Robot offline");
-  assert.equal(statusCopy({ ...comparing, activity: "problem" }).title, "Needs attention");
+  assert.equal(statusCopy({ ...comparing, activity: "problem" }).title, "Robot needs help");
   assert.equal(statusCopy({ ...comparing, command: "settling" }).title, "Stopping");
   assert.equal(statusCopy({ ...comparing, resources: { ...comparing.resources, entry: { ...comparing.resources.entry, stopSettlePending: true } } }).title, "Stopping");
   assert.equal(statusCopy({ ...comparing, smartStop: { phase: "returning_to_dock", kind: "room", target: null } }).title, "Smart Stop");

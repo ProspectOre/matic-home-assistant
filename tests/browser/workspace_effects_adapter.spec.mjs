@@ -416,7 +416,7 @@ test("an authorization snapshot invalidates spatial caches even when its floor i
       edit: false, motion: false });
     expect(after.catalogStillPending).toBe(true);
     expect(after.services).toEqual([["matic_robot", "stop_intelligent_cleaning",
-      { include_unmanaged: true }, "vacuum.x"]]);
+      { include_unmanaged: true }, "vacuum.x", { acknowledgementTimeout: "mutation" }]]);
   });
 
 for (const recovery of ["explicit retry", "HA reconnect"]) {
@@ -476,7 +476,7 @@ test(`HA RPC denial clears protected data until ${recovery} authenticates`, asyn
     h.controller.dispose();
   });
   expect(await page.evaluate(() => window.adapterHarness.services)).toEqual([
-    ["matic_robot", "stop_intelligent_cleaning", { include_unmanaged: true }, "vacuum.x"],
+    ["matic_robot", "stop_intelligent_cleaning", { include_unmanaged: true }, "vacuum.x", { acknowledgementTimeout: "mutation" }],
   ]);
 });
 }

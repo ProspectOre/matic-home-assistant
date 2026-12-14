@@ -9,6 +9,10 @@ const dailyPlan = {
   rooms: [{ room_id: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard" }],
   room_order: ["room-a"], return_to_base: true, finish_current_room: false,
   finish_current_room_threshold: 50,
+  next_run_preview: {
+    preview_token: "e".repeat(64), blocker: null, mission_boundaries: [],
+    entries: [{ kind: "room", room_id: "room-a", name: "Kitchen", cleaning_mode: "vacuum", coverage_setting: "standard", cadence_reasons: [] }],
+  },
 };
 const PLAN_CATALOG = {
   rooms: [{ room_id: "room-a", name: "Kitchen" }],
@@ -259,7 +263,8 @@ test("shortcut tiles separate navigation from their named Run action", async ({ 
     return { workflow, planId: selection.planId, areaId: selection.areaId };
   });
   await expect.poll(snapshot).toMatchObject({ workflow: "plan", planId: "daily" });
-  await panel.locator("button.panel-back").click();
+  await expect(panel.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily clean");
+  await panel.getByRole("button", { name: "Done", exact: true }).click();
   await expect(openPlan).toBeFocused();
   const openArea = panel.getByRole("button", { name: "Entryway", exact: true });
   await openArea.click();
@@ -278,10 +283,10 @@ test("robot schedule links to Activity and disappears when no next run exists", 
     const { hass } = window.__pinPanel;
     window.__pinPanel.hass = { ...hass, states: { ...hass.states,
       "calendar.synthetic": { state: "on", attributes: { matic_entry_id: "synthetic-entry",
-        matic_next_run: { name: "Weekday clean", start: "2026-12-08T09:00:00-08:00" } } } } };
+        matic_next_run: { name: "Weekday clean", start: "2099-12-08T09:00:00-08:00" } } } } };
   });
   const schedule = panel.locator("button.home-schedule");
-  await expect(schedule).toContainText("Matic app schedule");
+  await expect(schedule).toContainText("Next clean");
   await expect(schedule).toContainText("Weekday clean");
   await expect(schedule).toContainText(/Dec|12\/8|08\/12/u);
   await schedule.click();

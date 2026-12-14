@@ -44,8 +44,7 @@ reachable. Close the controls with the same button, Escape or a tap outside.
 - Outside choosing, a tap inspects: robot, trail point, room, zone, or a Wi-Fi
   reading at that spot when the layer is on, in one card with the current
   priority order (`map-inspect.ts`).
-- While choosing, a tap toggles a room; the "Choosing rooms · Done" chip says
-  so.
+- A tap in the room picker toggles a room. The open phone sheet provides Back. The collapsed sheet and wide map keep **Done** on the map. On dense floors, zoom in to reveal names that do not fit. Selected rooms and the robot’s room get priority.
 - While placing a viewpoint or drawing, the tool's own chip says so.
 
 Inspect cards gain actions: a room offers Clean, Go to room, Photos and

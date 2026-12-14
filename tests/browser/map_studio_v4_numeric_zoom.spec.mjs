@@ -92,7 +92,7 @@ test("Draw keeps its draft when Robot settings is declined, and keyboard and tou
   expect(zoomed.draw.circles).toEqual(before.draw.circles);
 
   await gallery.locator(".robot-name").click();
-  const discard = gallery.getByRole("dialog", { name: "Discard changes?" });
+  const discard = gallery.getByRole("dialog", { name: "Unsaved changes" });
   await expect(discard).toBeVisible();
   await discard.getByRole("button", { name: "Keep editing", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "draw", draw: { dirty: true, circles: before.draw.circles } });
@@ -147,7 +147,7 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes
 test("Map zoom closes when keyboard or pointer focus leaves its controls", async ({ page, browserName }) => {
   const gallery = await mount(page, "ready", false);
   let dialog = await openZoom(gallery);
-  const mapsAndStorage = gallery.getByRole("button", { name: /^Maps and storage/u });
+  const mapsAndStorage = gallery.getByRole("button", { name: /^Map history/u });
   const display = gallery.getByRole("button", { name: "Map display", exact: true });
 
   await dialog.getByRole("button", { name: "Close", exact: true }).focus();
@@ -309,4 +309,27 @@ for (const [width, depth] of [[1, 1], [10, 1]]) test(`numeric presets persist on
     await selectMapView(gallery, mode === "2D" ? "2D photo" : "3D");
     await expect.poll(() => percent(canvas)).toBeCloseTo(1000, 5);
   }
+});
+
+test("Map display expands inline and the next settings row opens with one tap @mobile", async ({ page }) => {
+  const gallery = await mount(page, "ready", true);
+  const menu = await openMapDisplay(gallery);
+  const storage = gallery.getByRole("button", { name: /^Map history/ });
+  const efficient = menu.getByRole("menuitemradio", { name: "Efficient", exact: true });
+  await expect(efficient).toHaveAccessibleDescription("Less detail for smoother movement");
+  await efficient.tap();
+  await expect(efficient).toBeChecked();
+  const box = await menu.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual((await storage.boundingBox()).y + 1);
+  await storage.tap();
+  await expect(storage).toHaveAttribute("aria-expanded", "true");
+  await expect(menu).toHaveCount(0);
+});
+
+test("docked map keeps layer controls available without an unusable ride button @mobile", async ({ page }) => {
+  const gallery = await mount(page, "ready", true);
+  await gallery.getByRole("button", { name: "Map options", exact: true }).tap();
+  await expect(gallery.getByRole("heading", { name: "Layers" })).toBeVisible();
+  await expect(gallery.locator("[data-ride-along]")).toHaveCount(0);
+  await expect(gallery.locator("[data-layer-control=trail]")).toBeInViewport();
 });

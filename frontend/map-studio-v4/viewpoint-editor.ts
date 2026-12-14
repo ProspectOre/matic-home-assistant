@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
+import { formControls } from "./form-controls";
 import { controls } from "./controls";
 import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, WorkspaceIntent } from "./contracts";
 import { translate } from "./localize";
@@ -12,10 +13,10 @@ export const VIEWPOINT_EDITOR_TAG = "matic-viewpoint-editor-v4";
 const TURN = Math.PI / 12;
 
 /** What the server's refusal means to someone placing a viewpoint. */
-const REFUSALS: Readonly<Record<string, readonly [string, string]>> = {
+export const REFUSALS: Readonly<Record<string, readonly [string, string]>> = {
   viewpoint_name_invalid: ["v4_viewpoint_name_invalid", "Give the viewpoint a name of up to 64 characters."],
   viewpoint_name_taken: ["v4_viewpoint_name_taken", "Another viewpoint already has this name."],
-  viewpoint_name_is_room: ["v4_viewpoint_name_is_room", "A room has this name. Choose another, so a photo tour stop can't mean either."],
+  viewpoint_name_is_room: ["v4_viewpoint_name_is_room", "A room already uses this name. Choose another."],
   viewpoint_limit: ["v4_viewpoint_limit", "This robot has 50 viewpoints. Delete one to save another."],
   viewpoint_outside_rooms: ["v4_viewpoint_outside_rooms", "Place the viewpoint inside a room."],
   viewpoint_room_no_photo: ["v4_viewpoint_room_no_photo", "Photos are off in this room. Place the viewpoint in another room."],
@@ -39,22 +40,34 @@ export class MaticViewpointEditorV4 extends LitElement {
     emit: { attribute: false },
     viewpoints: { attribute: false },
     marks: { attribute: false },
+    _expanded: { state: true },
     _name: { state: true },
     _error: { state: true },
     _busy: { state: true },
     _confirm: { state: true },
   };
 
-  static override styles = [tokens, base, controls, css`
+  static override styles = [tokens, base, controls, formControls, css`
 :host { display: block; }
 section { display: grid; gap: var(--ms-space-2); }
+h3 button { display:flex; align-items:center; justify-content:space-between; min-block-size:var(--ms-control); inline-size:100%;
+  background:transparent; padding:0; border:none; border-block-start:1px solid var(--ms-line); font:inherit; color:inherit; cursor:pointer; }
+h3 button::after { content:"+"; font-size:1.25rem; }
+h3 button[aria-expanded=true]::after { content:"−"; }
 h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 p { margin: 0; font: var(--ms-t-meta); }
 ul { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; list-style: none; }
 li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); font: var(--ms-t-meta); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
 .ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
-.draft { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line-strong); border-radius: var(--ms-radius-md); }
+.draft { display:grid; gap:.75rem; }
+.draft .actions { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; }
+.draft .actions:last-child { grid-template-columns:2fr 1fr; }
+.draft p { font:var(--ms-t-body); }
+.draft input { inline-size:100%; min-inline-size:0; }
+section .ms-btn { min-block-size:2.75rem; }
+section .add { inline-size:100%; }
+li span { overflow-wrap:anywhere; }
 [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); }
 `];
 
@@ -67,6 +80,7 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
   viewpoints: readonly GalleryViewpoint[] = [];
   /** The marks on the map Photos shows; null while that map is unknown. */
   marks: PhotoMarks | null = null;
+  _expanded = false;
   _name = "";
   _error: string | null = null;
   _busy = false;
@@ -76,11 +90,15 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
   /** Focus Add viewpoint once it is back, after a save, cancel or delete. */
   #returnFocus = false;
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("marks") && changed.get("marks")?.draft?.spot !== this.marks?.draft?.spot) this._error = null;
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     const placing = !!this.marks?.draft;
-    if (placing && !this.#placing) this.renderRoot.querySelector<HTMLInputElement>("input")?.focus();
+    if (placing && !this.#placing) this.renderRoot.querySelector<HTMLElement>("[role=status]")?.focus();
     this.#placing = placing;
-    if (changed.has("_confirm") && this._confirm) this.renderRoot.querySelector<HTMLButtonElement>(".confirm .ms-btn--danger")?.focus();
+    if (changed.has("_confirm") && this._confirm) this.renderRoot.querySelector<HTMLButtonElement>(".confirm .keep")?.focus();
     // The list and the draft arrive back through the workspace, a render or two after the press.
     const add = this.#returnFocus && this.renderRoot.querySelector<HTMLButtonElement>(".add");
     if (add) {
@@ -129,7 +147,7 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
     if (!backend || !entryId || !draft || this._busy) return;
     const name = this._name.trim();
     if (!draft.spot) {
-      this._error = this.#t("v4_viewpoint_place_first", "Tap the map where the robot should stand.");
+      this._error = this.#t("v4_viewpoint_place_first", "Tap the map to place Matic.");
       return;
     }
     if (!name) {
@@ -151,6 +169,7 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
         this.emit({ type: "edit-viewpoint", draft: null });
       }
     } catch (error) {
+      if (this.marks?.draft !== draft) return;
       this._error = this.#refusal(error) ?? this.#t("v4_viewpoint_save_failed", "Couldn't save the viewpoint. Try again.");
     } finally {
       this._busy = false;
@@ -183,10 +202,15 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
 
   #row(viewpoint: GalleryViewpoint) {
     if (this._confirm === viewpoint.id) {
-      return html`<li class="confirm"><p>${this.#t("v4_viewpoint_delete_confirm", "Delete {name}? Photo tours that stop there will stop working.", { name: viewpoint.name })}</p>
+      return html`<li class="confirm"><p>${this.#t("v4_viewpoint_delete_confirm", "Delete {name}? Update any tours that use this stop before running them again.", { name: viewpoint.name })}</p>
         <span class="actions">
           <button class="ms-btn ms-btn--sm ms-btn--primary ms-btn--danger" type="button" aria-disabled=${String(this._busy)} @click=${() => void this.#delete(viewpoint)}>${this.#t("v4_viewpoint_delete", "Delete viewpoint")}</button>
-          <button class="ms-btn ms-btn--sm" type="button" @click=${() => { this._confirm = null; }}>${this.#t("v4_keep", "Keep")}</button>
+          <button class="ms-btn ms-btn--sm keep" type="button" ?disabled=${this._busy} @click=${async () => {
+            this._confirm = null;
+            this._error = null;
+            await this.updateComplete;
+            this.renderRoot.querySelectorAll<HTMLButtonElement>("li button")[this.viewpoints.indexOf(viewpoint)]?.focus();
+          }}>${this.#t("v4_keep", "Keep")}</button>
         </span></li>`;
     }
     return html`<li><span>${viewpoint.name}</span>
@@ -197,16 +221,16 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
   #draft() {
     const spot = this.marks!.draft!.spot;
     return html`<form class="draft" @submit=${(event: Event) => void this.#save(event)}>
-      <p role="status">${spot
-        ? this.#t("v4_viewpoint_aim", "Tap the map where the camera should look, or turn it here.")
-        : this.#t("v4_viewpoint_place_first", "Tap the map where the robot should stand.")}</p>
+      <p role="status" tabindex="-1">${spot
+        ? this.#t("v4_viewpoint_aim", "Tap the map to aim the camera.")
+        : this.#t("v4_viewpoint_place_first", "Tap the map to place Matic.")}</p>
       ${spot ? html`<div class="actions">
-        <button class="ms-btn ms-btn--sm ms-btn--secondary" type="button" @click=${() => this.#turn(1)}>${this.#t("v4_viewpoint_turn_left", "Turn left")}</button>
-        <button class="ms-btn ms-btn--sm ms-btn--secondary" type="button" @click=${() => this.#turn(-1)}>${this.#t("v4_viewpoint_turn_right", "Turn right")}</button>
+        <button class="ms-btn ms-btn--sm ms-btn--secondary" type="button" @click=${() => this.#turn(1)}>${this.#t("v4_viewpoint_turn_left", "Turn left 15°")}</button>
+        <button class="ms-btn ms-btn--sm ms-btn--secondary" type="button" @click=${() => this.#turn(-1)}>${this.#t("v4_viewpoint_turn_right", "Turn right 15°")}</button>
         <button class="ms-btn ms-btn--sm ms-btn--secondary" type="button" @click=${() => this.emit({ type: "edit-viewpoint", draft: { spot: null, heading: this.marks!.draft!.heading } })}>${this.#t("v4_viewpoint_move", "Move")}</button>
       </div>` : nothing}
       <label class="ms-field">${this.#t("v4_viewpoint_name", "Name")}
-        <input type="text" maxlength="64" autocomplete="off" .value=${this._name} @input=${(event: Event) => { this._name = (event.currentTarget as HTMLInputElement).value; }}></label>
+        <input type="text" maxlength="64" autocomplete="off" .value=${this._name} @input=${(event: Event) => { this._error = null; this._name = (event.currentTarget as HTMLInputElement).value; }}></label>
       ${this._error ? html`<p role="alert">${this._error}</p>` : nothing}
       <div class="actions">
         <button class="ms-btn ms-btn--primary" type="submit" aria-disabled=${String(this._busy)}>${this._busy ? this.#t("v4_saving", "Saving…") : this.#t("v4_viewpoint_save", "Save viewpoint")}</button>
@@ -216,15 +240,17 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
   }
 
   protected override render() {
-    const placing = !!this.marks?.draft;
+    if (this.marks?.draft) return html`<section>${this.#draft()}</section>`;
     return html`<section>
-      <h3>${this.#t("v4_photos_viewpoints", "Saved viewpoints")}</h3>
+      <h3><button type="button" aria-expanded=${String(this._expanded)} ?disabled=${this._busy}
+        @click=${() => { this._expanded = !this._expanded; this._confirm = null; }}>${this.#t("v4_photos_viewpoints", "Saved viewpoints")}</button></h3>
+      ${this._expanded ? html`
       ${this.viewpoints.length ? html`<ul>${this.viewpoints.map((viewpoint) => this.#row(viewpoint))}</ul>`
-        : html`<p class="ms-meta">${this.#t("v4_viewpoint_none", "A viewpoint is a spot and direction a photo tour can stop at to take a photo.")}</p>`}
-      ${this._error && !placing ? html`<p role="alert">${this._error}</p>` : nothing}
-      ${placing ? this.#draft()
-        : this.marks ? html`<div><button class="ms-btn ms-btn--secondary add" type="button" @click=${() => this.#start()}>${this.#t("v4_viewpoint_add", "Add viewpoint")}</button></div>`
-        : html`<p class="ms-meta">${this.#t("v4_viewpoint_no_map", "Viewpoints can be added once the robot's current map is shown.")}</p>`}
+        : html`<p class="ms-meta">${this.#t("v4_viewpoint_none", "Save a camera position and angle for future tours.")}</p>`}
+      ${this._error ? html`<p role="alert">${this._error}</p>` : nothing}
+      ${this.marks ? html`<div><button class="ms-btn ms-btn--secondary add" type="button" @click=${() => this.#start()}>${this.#t("v4_viewpoint_add", "Add viewpoint")}</button></div>`
+        : html`<p class="ms-meta">${this.#t("v4_viewpoint_no_map", "Connect to the live map to add a viewpoint.")}</p>`}
+      ` : nothing}
     </section>`;
   }
 }

@@ -5,7 +5,7 @@ import type { Space } from "./spaces";
 type Translate = (key: string, fallback: string) => string;
 
 /**
- * The three spaces (docs/redesign/structure.md). A phone gets a tab bar of
+ * The four spaces (docs/redesign/structure.md). A phone gets a tab bar of
  * buttons with the current one marked as the page; a wide screen gets a
  * segmented tab list under the Now bar. A tab adds no history entry of its
  * own: the browser's entries follow the place each space shows
@@ -16,6 +16,7 @@ export const spaceTabs = (current: Space, narrow: boolean, t: Translate, open: (
   const spaces: readonly (readonly [Space, string, string])[] = [
     ["home", t("v4_space_home", "Home"), iconHome],
     ["plans", t("v4_space_plans", "Plans"), iconPlan],
+    ["photos", t("v4_photos", "Photos"), "M3 3H21V21H3ZM5 5V17L10 11L13 14L16 10L19 14V5ZM7 8A1.5 1.5 0 1 0 10 8A1.5 1.5 0 1 0 7 8"],
     ["activity", t("v4_space_activity", "Activity"), iconHistory],
   ];
   const tabs = spaces.map(([space, name, glyph]) => html`<button

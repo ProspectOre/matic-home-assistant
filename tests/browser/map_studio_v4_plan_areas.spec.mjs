@@ -1,3 +1,4 @@
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
@@ -79,14 +80,14 @@ const focusedName = (page) => page.evaluate(() => {
 const axeFindings = (results) => results.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.flat().join(" >> ")).join(" | ")}`);
 
 test.describe("plan Edit with custom areas", () => {
-  test("Edit keeps its four settings groups closed and summarizes the saved values", async ({ page }) => {
+  test("Edit keeps its two settings groups closed and summarizes the saved values", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", groupsClosed: true });
     const groups = gallery.locator(".edit > details.edit-group");
-    await expect(groups).toHaveCount(4);
+    await expect(groups).toHaveCount(2);
     await expect(gallery.locator("details[data-plan-edit-group][open]")).toHaveCount(0);
     await expect(gallery.locator('[data-plan-edit-group="rooms"] > summary')).toContainText("Rooms");
     await expect(gallery.locator('[data-plan-edit-group="cleaning-order"] > summary')).toContainText("Saved order");
-    await expect(gallery.locator('[data-plan-edit-group="rules"] > summary')).toContainText("Smart Stop");
+    await expect(gallery.locator('[data-plan-edit-group="rooms"] > summary')).toContainText("Smart Stop");
     await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     await expect(gallery.locator('[data-plan-edit-group="rooms"]')).toHaveAttribute("open", "");
   });
@@ -153,27 +154,44 @@ test.describe("plan Edit with custom areas", () => {
     expect(added).toMatchObject({ cleaningMode: "mop", coverageSetting: "heavy_duty", smartStop: false });
   });
 
+  test("Smart Stop shows the threshold without repeating the plan scope @mobile", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
+    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
+    await kitchen.click();
+    const toggle = gallery.getByRole("switch", { name: "Smart Stop for Kitchen" });
+    await expect(toggle).toHaveAccessibleDescription(/Finish this room if/);
+    await expect(gallery.locator(".room-stop #stop-scope")).toHaveCount(0);
+    await toggle.locator("xpath=ancestor::div[contains(@class,'room-stop')]").screenshot({
+      path: test.info().outputPath("stop-plan.png"), scale: "css", animations: "disabled",
+    });
+    await gallery.getByRole("slider", { name: "Finish threshold for Kitchen" }).press("Home");
+    await kitchen.click();
+    await expect(kitchen).toContainText("Smart Stop · Always finish this room");
+  });
+
   test("Smart Stop is usable at 400% effective viewport in RTL, keeps thresholds, and gives areas no slider", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });
     const rows = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
-    await expect(rows.getByRole("button", { name: /^Settings for Kitchen/ })).toContainText("Smart Stop 80%");
+    await expect(rows.getByRole("button", { name: /^Settings for Kitchen/ })).toContainText("Smart Stop at 80% or more");
     await expect(rows.getByRole("button", { name: /^Settings for Entryway/ })).toContainText("Smart Stop");
 
     await rows.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
-    const slider = gallery.getByRole("slider", { name: "Finish the room if it's at least 80% done", exact: true });
+    const slider = gallery.getByRole("slider", { name: "Finish threshold for Kitchen", exact: true });
     await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(roomSwitch).toHaveAccessibleDescription(/at least 80% done.*Otherwise, return to the dock/);
     await expect(slider).toHaveValue("80");
     await slider.focus();
     await slider.press("ArrowRight");
     const changedThreshold = Number(await gallery.getByRole("slider").inputValue());
     expect(changedThreshold).not.toBe(80);
-    await expect(gallery.getByRole("slider")).toHaveAccessibleName(`Finish the room if it's at least ${changedThreshold}% done`);
+    await expect(gallery.getByRole("slider")).toHaveAttribute("aria-valuetext", `${changedThreshold}%`);
     const sliderBox = await gallery.getByRole("slider").boundingBox();
     expect(sliderBox.height).toBeGreaterThanOrEqual(44);
     await roomSwitch.click();
+    await expect(roomSwitch).toHaveAccessibleDescription("When stopped, Matic returns to the dock.");
     await expect(gallery.getByRole("slider")).toHaveCount(0);
     let draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
     expect(draft.rooms.find((room) => room.roomId === "room-a")).toMatchObject({ smartStop: false, smartStopThreshold: changedThreshold });
@@ -183,7 +201,7 @@ test.describe("plan Edit with custom areas", () => {
     await rows.getByRole("button", { name: "Settings for Entryway", exact: true }).click();
     const areaSwitch = gallery.getByRole("switch", { name: "Smart Stop for Entryway", exact: true });
     await expect(areaSwitch).toHaveAttribute("aria-checked", "true");
-    await expect(gallery.getByText("Finish the area first", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Finish this area before docking.", { exact: true })).toBeVisible();
     await expect(gallery.getByRole("slider")).toHaveCount(0);
     await areaSwitch.click();
     draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
@@ -199,7 +217,7 @@ test.describe("plan Edit with custom areas", () => {
     const rows = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
     await rows.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
-    const slider = gallery.getByRole("slider", { name: "Finish the room if it's at least 80% done", exact: true });
+    const slider = gallery.getByRole("slider", { name: "Finish threshold for Kitchen", exact: true });
     await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
     await expect(slider).toBeVisible();
     const sliderBox = await slider.boundingBox();
@@ -214,9 +232,9 @@ test.describe("plan Edit with custom areas", () => {
   test("next run marks only enabled room and area entries at 400% effective viewport", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     const gallery = await loadGallery(page, { scenario: "plan-run-smart-stop", narrow: true });
-    await expect(gallery.getByText("Smart Stop in 1 room and 1 custom area.", { exact: true })).toBeVisible();
-    await expect(runList(gallery).getByText("Smart Stop 80%", { exact: true })).toBeVisible();
-    await expect(runList(gallery).getByText("Smart Stop", { exact: true })).toBeVisible();
+    await expect(gallery.locator("[data-smart-stop-summary]")).toHaveCount(0);
+    await expect(runList(gallery).getByText("Smart Stop at 80% or more", { exact: true })).toBeVisible();
+    await expect(runList(gallery).getByText("Smart Stop · Finish this area", { exact: true })).toBeVisible();
     await expect(runList(gallery).locator("[data-smart-stop]")).toHaveCount(2);
     expect(axeFindings((await new AxeBuilder({ page }).include(GALLERY_TAG).analyze()).violations)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -267,15 +285,21 @@ test.describe("plan Edit with custom areas", () => {
   test("Smart Order includes every room and area without promising a fixed order", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-areas-rotation" });
     const list = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
-    await expect(gallery.getByText("Smart Order chooses the longest-waiting rooms and areas first. Saved order follows your list.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Each run starts with the rooms and areas that have waited longest.", { exact: true })).toBeVisible();
     await expect(list.locator(".ms-chip.ms-num")).toHaveCount(0);
     await expect(list.getByRole("button", { name: /^Move / })).toHaveCount(0);
     await expect(list.getByRole("button", { name: /^Settings for / })).toHaveText([
       /^\s*Kitchen/u, /^\s*Entryway/u, /^\s*Living room/u, /^\s*Office/u, /^\s*Under the dining table/u,
     ]);
     await gallery.getByRole("radio", { name: "Saved order", exact: true }).click();
+    await expect(gallery.getByRole("radiogroup", { name: "Cleaning order" })).toHaveAccessibleDescription(
+      "Drag to reorder or tap a row to choose a position.");
     await expect(gallery.getByText(/Rooms and custom areas rotate together/u)).toHaveCount(0);
     await expect(list.locator(".ms-chip.ms-num")).toHaveCount(5);
+    const entry = gallery.getByRole("combobox", { name: "Position for Entryway" });
+    await entry.selectOption("5");
+    await expect(entry).toHaveValue("5");
+    await expect(list.getByRole("button", { name: /^Settings for / }).last()).toHaveAccessibleName("Settings for Entryway");
   });
 
   test("sets an area's cleaning mode and vacuum coverage, with no coverage for Mop and no schedule", async ({ page }) => {
@@ -291,9 +315,9 @@ test.describe("plan Edit with custom areas", () => {
     await mode.selectOption("mop");
     await expect(coverage).toHaveCount(0);
     await expect(settings).toContainText("Mop");
-    await expect(list.getByRole("switch", { name: "Double-pass mopping" })).toBeVisible();
+    await expect(list.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
     // An area runs every time: it has no room schedule.
-    await expect(list.getByRole("group", { name: /^Room schedule for / })).toHaveCount(0);
+    await expect(list.getByRole("group", { name: /^Cleaning routine for / })).toHaveCount(0);
     const { planDraft } = await snapshot(page);
     expect(planDraft.areas.find((area) => area.areaId === "entryway")).toMatchObject({ cleaningMode: "mop", coverageSetting: "heavy_duty" });
     // One row is open at a time: opening a room closes the area.
@@ -472,7 +496,7 @@ test.describe("Run and home with custom areas", () => {
     await expect(runList(gallery).locator("bdi")).toHaveText(["Kitchen", "Entryway", "Living room", "Office", "Under the dining table"]);
     await expect(runList(gallery).getByRole("listitem").filter({ hasText: "Kitchen" }).locator(".ms-chip.ms-num")).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(partBreaks(gallery)).toHaveCount(3);
-    await expect(gallery.getByText("The robot cleans in 4 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("4 parts · Matic may dock between parts", { exact: true })).toBeVisible();
   });
 
   test("Run explains rooms held by the daily limit", async ({ page }) => {
@@ -490,7 +514,7 @@ test.describe("Run and home with custom areas", () => {
       };
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, value: plansValue } } });
     });
-    await expect(gallery.locator("[data-daily-limit-held]")).toHaveText("Held by daily clean limits: Kitchen: 2 of 2 completed today. Change a room limit or refresh room details. Home Assistant keeps each room on hold until it can match the room on the map and confirm today's clean count.");
+    await expect(gallery.locator("[data-daily-limit-held]")).toHaveText("Kitchen Daily limit reached · 2 of 2");
   });
 
   test("Intelligent Run shows the mixed server order even when areas cross rooms", async ({ page }) => {
@@ -498,7 +522,7 @@ test.describe("Run and home with custom areas", () => {
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), planView: "run" }));
     await settleWorkspace(gallery);
     await expect(runList(gallery).locator("bdi")).toHaveText(["Under the dining table", "Office", "Entryway", "Living room", "Kitchen"]);
-    await expect(gallery.getByText("Smart Order checks before each run and cleans the longest-waiting rooms and areas first.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Smart Order", { exact: true })).toBeVisible();
     await expect(partBreaks(gallery)).toHaveCount(3);
   });
 
@@ -506,19 +530,20 @@ test.describe("Run and home with custom areas", () => {
     const gallery = await loadGallery(page, { scenario: "plan-run-areas-only" });
     await expect(gallery.getByText("2 custom areas", { exact: true })).toBeVisible();
     await expect(gallery.getByText("0 rooms", { exact: true })).toHaveCount(0);
-    await expect(gallery.getByText("The robot cleans in 2 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("2 parts · Matic may dock between parts", { exact: true })).toBeVisible();
     await expect(runList(gallery).locator("bdi")).toHaveText(["Entryway", "Under the dining table"]);
   });
 
   test("a home shortcut for a plan with areas counts them", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcut-areas" });
-    await expect(gallery.getByText(/^3 rooms · 2 custom areas · /u)).toBeVisible();
-    await expect(gallery.getByText(/^2 custom areas · /u)).toBeVisible();
+    await expect(gallery.getByText("3 rooms · 2 areas · Smart Order", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("2 areas", { exact: true })).toBeVisible();
   });
 });
 
 test.describe("Your areas with plans", () => {
-  test("each area names the plans that clean it", async ({ page }) => {
+  test("each area names the plans that clean it", async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     const gallery = await loadGallery(page, { scenario: "areas-in-plans" });
     const row = (id) => gallery.locator(`[data-area-row="${id}"]`);
     await expect(row("entryway")).toContainText("In 2 plans: \"Daily clean\" and \"Spots\"");
@@ -531,17 +556,36 @@ test.describe("Your areas with plans", () => {
     // Delete says which plans stop cleaning it.
     await gallery.locator("[data-dialog-launcher=confirmDeleteArea]").click();
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
-    await expect(dialog).toContainText("Automations that clean \"Entryway\" will stop working, and \"Daily clean\" and \"Spots\" won't clean it anymore. The robot won't move.");
+    await dialog.screenshot({ path: info.outputPath("shared-area.png"), scale: "css" });
+    await expect(dialog).toContainText("This removes \"Entryway\" from \"Daily clean\" and \"Spots\". Automations can no longer clean this area.");
+    // A refresh can turn a shared area into the only target of several plans.
+    await gallery.evaluate((element) => {
+      const state = structuredClone(element.getWorkspaceSnapshot());
+      for (const plan of state.resources.plans.value.plans) {
+        if (plan.entries?.some((entry) => entry.areaId === "entryway")) {
+          plan.entries = plan.entries.filter((entry) => entry.areaId === "entryway");
+          plan.rooms = [];
+        }
+      }
+      element.replaceWorkspaceState(state);
+    });
+    const blocked = gallery.getByRole("dialog", { name: "Can’t delete “Entryway”" });
+    await expect(blocked).toContainText('This is the only area in "Daily clean" and "Spots".');
+    await expect(blocked.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    await expect(blocked.getByRole("button", { name: "Close" })).toBeFocused();
   });
 
   test("one plan reads in the singular, and a plan the area is all of isn't promised to change", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-delete-refused" });
     await expect(gallery.getByText("In 1 plan: \"Entryway only\"", { exact: true })).toBeVisible();
     // The refused delete's notice names the plan to change first.
-    await expect(gallery.getByText("Can't delete this area because it's all that \"Entryway only\" cleans. Edit or delete that plan first.").first()).toBeVisible();
+    await expect(gallery.getByText("This is the only area in \"Entryway only\". Add a room or another area to that plan first.").first()).toBeVisible();
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), notice: null, dialog: "confirmDeleteArea" }));
-    const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
-    await expect(dialog).toContainText("Automations that clean \"Entryway\" will stop working, and the robot won't move.");
+    const dialog = gallery.getByRole("dialog", { name: "Can’t delete “Entryway”" });
+    await expect(dialog).toContainText('This is the only area in "Entryway only".');
+    await expect(dialog.getByRole("button")).toHaveCount(1);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
   });
 
   for (const scenario of ["areas-in-plans", "area-delete-refused"]) {
@@ -554,7 +598,7 @@ test.describe("Your areas with plans", () => {
   }
 });
 
-test.describe("custom area plan saves", () => {
+test.describe("plan refresh and saves", () => {
   // `window.planEffects(scenario)`: an EffectController over a gallery
   // scenario with a synced robot and a current map; `run.calls` lists
   // [service, data] per Home Assistant call (as map_studio_v4.spec.mjs).
@@ -592,6 +636,104 @@ test.describe("custom area plan saves", () => {
           resources: { ...store.value.resources, plans: initial.resources.plans, areas: initial.resources.areas } });
         return run;
       };
+    });
+  }
+
+  async function loadDailyRecovery(page, workflow, overnight = false) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.install();
+    await loadPlanEffects(page);
+    await page.evaluate(async ({ workflow, tag, overnight }) => {
+      await import("/map_studio_v4-review/review.js");
+      const gallery = document.createElement(tag);
+      gallery.controls = false;
+      gallery.scenario = "home-shortcuts";
+      gallery.narrow = true;
+      document.body.style.margin = "0";
+      document.body.append(gallery);
+      await gallery.updateComplete;
+      const run = window.recovery = await window.planEffects("home-shortcuts");
+      const { initial, store } = run;
+      const catalog = structuredClone(initial.resources.plans.value);
+      const plan = catalog.plans[0];
+      const preview = plan.nextRunPreview;
+      if (overnight) {
+        catalog.plans = [plan];
+        plan.name = "Nightly clean";
+      }
+      plan.nextRunPreview = { ...preview, blocker: "daily_limit_reached", previewToken: null, steps: [],
+        dailyLimitHeldRooms: preview.steps.map(step => ({ roomId: step.roomId, name: step.name,
+          reached: true, limit: 1, ...(overnight ? { completedToday: 1 }
+            : { completedToday: 0, reason: "completion_history_unverified" }) })) };
+      run.reads = 0;
+      run.plans = () => {
+        run.reads++;
+        if (overnight) {
+          if (Date.now() < Date.parse("2026-12-14T08:00:00Z")) return catalog;
+          const next = structuredClone(catalog);
+          next.plans[0].nextRunPreview = { ...preview,
+            steps: preview.steps.filter(step => step.name !== "Office"),
+            dailyLimitHeldRooms: plan.nextRunPreview.dailyLimitHeldRooms.filter(room => room.name === "Office") };
+          return next;
+        }
+        if (run.reads === 1) throw new Error("Temporary connection loss");
+        return structuredClone(initial.resources.plans.value);
+      };
+      store.replace({ ...store.value, workflow: workflow === "plans" ? "plans" : initial.workflow,
+        homePins: initial.homePins, resources: { ...store.value.resources, plans: { status: "ready", value: catalog, problem: null } } });
+      store.subscribe(state => gallery.replaceWorkspaceState(state));
+    }, { workflow, tag: GALLERY_TAG, overnight });
+    await settleWorkspace(page.locator(GALLERY_TAG));
+    if (overnight) await page.clock.setSystemTime(new Date("2026-12-14T07:59:52Z"));
+    return page.locator(GALLERY_TAG);
+  }
+
+  test("daily limit resets on the first confirmed preview after local midnight @mobile", async ({ page }, info) => {
+    const gallery = await loadDailyRecovery(page, "plans", true);
+    const row = gallery.locator('[data-plan-row="daily"]');
+    const run = gallery.locator('[data-plan-run="daily"]');
+    await expect(row).toContainText("Resets at midnight");
+    await page.clock.fastForward(5000);
+    await expect(run).toHaveCount(0);
+    await page.clock.fastForward(5000);
+    await expect(row).toContainText("2 rooms · Office reached its daily limit");
+    await expect(run).toBeEnabled();
+    await gallery.locator(".mobile-sheet").screenshot({
+      path: info.outputPath("midnight.png"), scale: "css", animations: "disabled",
+    });
+    expect(await page.evaluate(() => {
+      window.recovery.effects.dispose();
+      return window.recovery.calls;
+    })).toEqual([]);
+  });
+
+  for (const workflow of ["home", "plans"]) {
+    test(`daily limit recovers automatically on ${workflow} after a failed refresh @mobile`, async ({ page }, info) => {
+      const gallery = await loadDailyRecovery(page, workflow);
+      const check = gallery.getByRole("button", { name: "Check again", exact: true });
+      await expect(check).toBeVisible();
+      await check.focus();
+      await page.clock.fastForward(5000);
+      expect(await page.evaluate(() => window.recovery.reads)).toBe(1);
+      await expect(check).toBeVisible();
+      await expect(check).toBeFocused({ timeout: 500 });
+      await page.clock.fastForward(5000);
+      await expect(check).toHaveCount(0);
+      const run = gallery.locator(workflow === "plans" ? '[data-plan-run="daily"]' : '[data-launcher="run:plan:daily"]');
+      await expect(run).toBeEnabled();
+      await expect(run).toBeVisible();
+      const open = gallery.locator(workflow === "plans" ? '[data-plan-row="daily"]' : '[data-launcher="open:plan:daily"]');
+      await expect(open).toBeFocused({ timeout: 1000 });
+      if (workflow === "plans") await gallery.locator(".mobile-sheet").screenshot({
+        path: info.outputPath("auto-ready.png"), scale: "css", animations: "disabled",
+      });
+      expect(await page.evaluate(() => {
+        const { effects, reads, calls } = window.recovery;
+        effects.dispose();
+        return { reads, calls };
+      })).toEqual({ reads: 2, calls: [] });
+      await page.clock.fastForward(30000);
+      expect(await page.evaluate(() => window.recovery.reads)).toBe(2);
     });
   }
 
@@ -704,4 +846,130 @@ test.describe("custom area plan saves", () => {
     });
     expect(result).toEqual({ held: [false, "v4_reason_save_plan_areas"], done: ["Done", true], ready: true, unknown: true });
   });
+});
+
+test("Smart Stop percentages stay independent for each room @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
+  const rules = gallery.locator('.plan-occupancy');
+  await expect(rules.getByRole("slider")).toHaveCount(0);
+  await expect(rules.getByRole("switch", { name: /Smart Stop/ })).toHaveCount(0);
+  await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+  await gallery.getByRole("button", { name: "Increase Finish threshold for Kitchen" }).click();
+  await expect(gallery.getByRole("slider", { name: "Finish threshold for Kitchen" })).toHaveValue("81");
+  await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
+  await gallery.getByRole("switch", { name: "Smart Stop for Living room" }).click();
+  await gallery.getByRole("button", { name: "Decrease Finish threshold for Living room" }).click();
+  const draft = (await snapshot(page)).planDraft;
+  expect(draft.rooms.find(r => r.roomId === "room-a")).toMatchObject({ smartStop: true, smartStopThreshold: 81 });
+  expect(draft.rooms.find(r => r.roomId === "room-b")).toMatchObject({ smartStop: true, smartStopThreshold: 49 });
+});
+
+test("Mixed preview keeps Smart Stop with the right room and area @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "plan-run-smart-stop", narrow: true });
+  const sheet = gallery.locator(".mobile-sheet");
+  const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
+  if (await expand.isVisible()) await expand.press("Enter");
+  await settleWorkspace(gallery);
+  const list = runList(gallery);
+  await expect(list.locator("[data-smart-stop]")).toHaveCount(2);
+  const rows = list.getByRole("listitem");
+  await expect(rows.filter({ hasText: "Kitchen" }).locator("[data-smart-stop]")).toHaveText("Smart Stop at 80% or more");
+  await expect(rows.filter({ hasText: "Entryway" }).locator("[data-smart-stop]")).toHaveText("Smart Stop · Finish this area");
+  await expect(rows.last().locator(".ms-row__detail")).toHaveText("Mop");
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  expect((await rows.last().boundingBox()).y + (await rows.last().boundingBox()).height)
+    .toBeLessThanOrEqual((await gallery.locator(".action-bar").boundingBox()).y);
+  await sheet.screenshot({ path: info.outputPath("mixed-preview.png"), scale: "css", animations: "disabled" });
+});
+
+test("daily limit in plan room settings uses the shared room control @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+  await gallery.locator("[data-limit-room] summary").click();
+  const group = gallery.getByRole("group", { name: "Daily clean limit for Kitchen" });
+  await expect(group).toBeVisible();
+  await expect(group).toHaveAccessibleDescription("Saves immediately for all plans and one-time cleans.");
+  await expect(group.getByText("Custom", { exact: true })).toBeInViewport();
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("plan-limit.png"), scale: "css", animations: "disabled" });
+});
+
+test("@mobile daily limit shared by morning and evening plans updates both run counts", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "home-shortcuts", narrow: true });
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const resource = state.resources.plans;
+    const plans = resource.value.plans.map((plan, i) => {
+      const preview = plan.nextRunPreview;
+      const kitchen = { roomId: "room-a", name: "Kitchen", limit: 1, completedToday: 1, reached: true };
+      return { ...plan, name: i ? "Evening" : "Morning", nextRunEstimateSeconds: null,
+        nextRunPreview: { ...preview, steps: preview.steps.filter(step => step.roomId !== kitchen.roomId),
+          dailyLimitHeldRooms: [kitchen] } };
+    });
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...resource, value: { ...resource.value, plans } } } });
+  });
+  await expect(gallery.locator(".quick-actions .shortcut").filter({ hasText: "Evening" })).toContainText("2 rooms · 1 skipped");
+  await spaceTab(gallery, "Plans").click();
+  await expect(gallery.locator("[data-plan-row] .ms-row__detail")).toHaveText(Array(2).fill("2 rooms · Kitchen reached its daily limit"));
+  await expect(gallery.locator("[data-plan-run]")).toHaveCount(2);
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("evening.png"), scale: "css", animations: "disabled" });
+});
+
+test("@mobile daily limits replace Run only when every room is confirmed at its limit", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "home-shortcuts", narrow: true });
+  const update = uncertain => gallery.evaluate((el, uncertain) => {
+    const state = el.getWorkspaceSnapshot();
+    const resource = state.resources.plans;
+    const plans = resource.value.plans.map((plan, i) => {
+      if (i) return { ...plan, name: "Bedroom", rooms: [{ ...plan.rooms[0], roomId: "room-d" }],
+        nextRunPreview: { ...plan.nextRunPreview,
+          steps: [{ ...plan.nextRunPreview.steps[0], roomId: "room-d", name: "Bedroom" }] } };
+      const dailyLimitHeldRooms = plan.rooms.map(({ roomId }) => ({
+        roomId, name: resource.value.rooms.find(room => room.roomId === roomId).name,
+        limit: 1, completedToday: 1, reached: true,
+        ...(uncertain ? { reason: "completion_history_unverified" } : {}),
+      }));
+      return { ...plan, nextRunEstimateSeconds: null, nextRunPreview: {
+        ...plan.nextRunPreview, blocker: "daily_limit_reached", previewToken: null, steps: [], dailyLimitHeldRooms,
+      } };
+    });
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...resource, value: { ...resource.value, plans } } } });
+  }, uncertain);
+  await update(true);
+  const shortcut = gallery.locator(".quick-actions .shortcut").filter({ hasText: "Daily clean" });
+  await expect(shortcut.getByRole("button", { name: "Check again" })).toBeVisible();
+  await expect(shortcut).toContainText("Today’s clean count is unavailable");
+  await update(false);
+  const reset = "Daily limit reached · Resets at midnight";
+  await expect(gallery.locator(".quick-actions .shortcut").filter({ hasText: "Daily clean" })).toContainText(reset);
+  await expect(gallery.locator('[data-launcher="run:plan:daily"]')).toHaveCount(0);
+  await spaceTab(gallery, "Plans").click();
+  const daily = gallery.locator('[data-plan-row="daily"]');
+  await expect(daily).toContainText(reset);
+  await expect(gallery.locator("[data-plan-run]")).toHaveCount(1);
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("all-limited.png"), scale: "css", animations: "disabled" });
+  await update(true);
+  await expect(daily).not.toContainText("midnight");
+  await expect(gallery.getByText("Today’s clean count is unavailable", { exact: true })).toBeVisible();
+  const retry = gallery.getByRole("button", { name: "Check again", exact: true });
+  await expect(retry).toHaveAccessibleDescription("Today’s clean count is unavailable");
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("history-check.png"), scale: "css", animations: "disabled" });
+  await gallery.evaluate(el => {
+    el.shadowRoot.querySelector("matic-map-shell-v4").addEventListener("matic-workspace-intent", event => {
+      window.__retryIntent = event.detail.type;
+    }, { capture: true, once: true });
+  });
+  await retry.click();
+  expect(await page.evaluate(() => window.__retryIntent)).toBe("reload-plans");
+  await update(false);
+  await expect(daily).toContainText(reset);
+  await expect(retry).toHaveCount(0);
+  await daily.click();
+  await expect(gallery.getByRole("heading", { name: "Edit plan", exact: true })).toBeVisible();
 });

@@ -10,8 +10,8 @@ These are the integration's main additions:
 | Matic Map | A sidebar page with a photographic 3D map and a 2D plan, a 3D robot that shows its live position and heading, room selection, plans, custom areas, no-go, stair and pass-through zones from the Matic app (read only) and saved map history. Works with a mouse, touch or keyboard. |
 | Plans with rooms and custom areas | Save rooms and custom areas in one order, each with its own cleaning mode and vacuum coverage, and preview the next run. Rooms next to each other run in one part; each custom area is its own part, after which the robot usually returns to the dock. [How a plan runs](cleaning.md#how-a-plan-runs). |
 | Smart Order | Clean the rooms and custom areas that have waited longest first on the next run, or keep your saved order. |
-| Room schedules | Mop every few cleans or rotate the vacuum coverage, counted across all plans or in one plan. One-time room cleans can include work that's due. Only confirmed work counts. [Guide](room-schedules.md). |
-| Smart Stop | When you press Stop, finish the current room if it's far enough along, or stop now and dock. |
+| Cleaning routine | Share progress across participating plans, customize one plan or keep fixed settings. [Which cleans count?](room-schedules.md#which-cleans-count) |
+| Smart Stop | Set a separate [finish threshold](cleaning.md#stopping-a-plan) for each room. Custom areas use an on/off switch. |
 | Home-driven cleaning | Combine presence, schedules, pet devices and other Home Assistant triggers with plans or named custom areas. |
 | Finish events | React to Room finished, Plan finished and Cleaning finished in automations. |
 | Room statistics | Put last-cleaned times and cleaning durations on dashboards and in Recorder. |

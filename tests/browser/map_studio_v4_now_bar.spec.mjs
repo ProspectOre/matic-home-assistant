@@ -45,12 +45,12 @@ for (const narrow of [false, true]) {
       const sheet = gallery.locator(".mobile-sheet");
       const collapse = gallery.getByRole("button", { name: "Collapse panel", exact: true });
       const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
-      while (await collapse.isEnabled()) await collapse.click();
+      while (await collapse.isEnabled()) await collapse.press("Enter");
       for (const detent of ["peek", "half", "full"]) {
         await expect(sheet).toHaveAttribute("data-detent", detent);
         await expect(stopButton(gallery)).toBeVisible();
         await expect(stopButton(gallery)).toHaveClass(/ms-btn--danger/);
-        if (detent !== "full") await expand.click();
+        if (detent !== "full") await expand.press("Enter");
       }
     } else {
       await expect(stopButton(gallery)).toBeVisible();
@@ -122,7 +122,7 @@ for (const scenario of ["access", "robot-offline"]) {
   test(`someone without access sees no actions and one reason: ${scenario}`, async ({ page }) => {
     const gallery = await loadGallery(page, scenario, false);
     await patchState(gallery, { activity: "cleaning" });
-    const reason = scenario === "access" ? "Administrator only" : "Last known map · read only";
+    const reason = scenario === "access" ? "Administrator only" : "Showing the last map. Check power and Wi-Fi.";
     await expect(nowBar(gallery).locator(".now-title")).toHaveText(scenario === "access" ? "Access required" : "Robot offline");
     await expect(nowBar(gallery).getByRole("button")).toHaveCount(0);
     await expect(gallery.getByText(reason, { exact: true })).toHaveCount(1);
@@ -218,7 +218,7 @@ test("Discard from Open this run lands on the run", async ({ page }) => {
   await send({ type: "patch-area-draft", patch: { name: "Hall" } });
   await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
   await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
-  await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();
+  await gallery.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard", exact: true }).click();
   await expect.poll(() => gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return { workflow: state.workflow, dialog: state.dialog, runId: state.selection.runId };
@@ -348,7 +348,8 @@ test("Stop label follows the server's threshold decision for the current room", 
   const cases = [
     { label: "below threshold", enabled: false, percent: 35, button: "Stop cleaning" },
     { label: "at threshold", enabled: true, percent: 50, button: "Finish after this room" },
-    { label: "unknown estimate", enabled: true, percent: null, button: "Finish after this room" },
+    { label: "unknown estimate at 50%", enabled: false, percent: null, button: "Stop cleaning" },
+    { label: "always finish with unknown estimate", enabled: true, percent: null, button: "Finish after this room" },
     { label: "disabled policy", enabled: false, percent: 100, button: "Stop cleaning" },
   ];
   for (const scenario of cases) {
@@ -371,4 +372,15 @@ test("Finish after this area uses the named active area and immediate Stop stays
   await patchState(gallery, { smartStop: { runId: "run-area", target: "Kitchen", kind: "area", phase: "finishing_area" } });
   await expect(nowBar(gallery).getByRole("button", { name: "Stop now and dock", exact: true })).toBeVisible();
   await expect(nowBar(gallery).getByRole("button", { name: "Finish after this area", exact: true })).toHaveCount(0);
+});
+
+test("Smart Stop only shows progress belonging to its run", async ({ page }) => {
+  const gallery = await loadGallery(page, "cleaning", false);
+  const lastRun = { runId: "run-new", outcome: "running", roomCount: 1, completedRoomCount: 0,
+    estimate: { roomId: "room-kitchen", room: "Kitchen", percent: 76 } };
+  const smartStop = { runId: "run-new", target: "Kitchen", kind: "room", phase: "finishing_room" };
+  await patchState(gallery, { currentArea: "Kitchen", lastRun, smartStop });
+  await expect(nowBar(gallery)).toContainText("About 76% done");
+  await patchState(gallery, { lastRun: { ...lastRun, runId: "run-old" } });
+  await expect(nowBar(gallery)).not.toContainText("76%");
 });

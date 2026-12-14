@@ -137,6 +137,7 @@ test("a coverage guard rejection maps to its notice key", async ({ page }) => {
     translation_domain: "matic_robot",
     translation_key: "coverage_native_session_active",
   }));
+  await panel.locator("[data-plan-preview]").click();
   // `v4_action_run_plan_named`: Run plan is named with the plan.
   await panel.getByRole("button", { name: "Run plan Daily clean", exact: true }).first().click();
 
@@ -304,7 +305,7 @@ test("@mobile info and warning notices toast only while the sheet is at peek", a
   await expect(gallery.locator("[data-notice-slot]")).toBeVisible();
   await expect(toast).toBeHidden();
 
-  await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).click();
+  await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "peek");
   await setGalleryNotice(page, sampleNotice("warning", "Warning at peek"));
   await expect(toast).toBeVisible();
@@ -321,7 +322,7 @@ test("@mobile info and warning notices toast only while the sheet is at peek", a
   await expect(toast).toBeVisible();
   await expect(toast).toContainText("Info at peek");
 
-  await gallery.getByRole("button", { name: "Expand panel" }).click();
+  await gallery.getByRole("button", { name: "Expand panel" }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "half");
   await expect(toast).toBeHidden();
   await expect(gallery.locator("[data-notice-slot]")).toContainText("Info at peek");
@@ -625,7 +626,7 @@ const readRegion = (page, name) => page.evaluate((region) => window.__regionChan
 
 test("@mobile the polite region holds only the newest message and a cleared notice writes nothing", async ({ page }) => {
   const gallery = await loadGallery(page, { narrow: true });
-  await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).click();
+  await gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
   await expect(gallery.locator('.root > [aria-live="polite"]')).toHaveText("Cleaning panel, collapsed");
   await watchRegions(page);
 
@@ -637,7 +638,7 @@ test("@mobile the polite region holds only the newest message and a cleared noti
   expect(await readRegion(page, "polite")).toEqual(["Newest sample"]);
 });
 
-test("Try again on a limited map rereads the catalog once and is disabled meanwhile", async ({ page }) => {
+test("Check map again on a limited map rereads the catalog once and is disabled meanwhile", async ({ page }) => {
   const limited = {
     entry_id: "synthetic-entry",
     scene_url: "/api/matic_robot/slam_scene/synthetic",
@@ -669,9 +670,9 @@ test("Try again on a limited map rereads the catalog once and is disabled meanwh
   const panel = await mountPanel(page, { initialCatalogEntries: [limited] });
   // The fixture panel fills a 1280 px page, so the strip is the inspector's.
   const strip = panel.locator(".now-copy");
-  await expect(strip).toContainText("Map limited");
-  await expect(strip).toContainText("Cleaning can't start");
-  const retry = panel.locator(".home-actions").getByRole("button", { name: "Try again", exact: true });
+  await expect(strip).toContainText("Map is read-only");
+  await expect(strip).toContainText("Wait for Matic to confirm the map before cleaning.");
+  const retry = panel.locator(".home-actions").getByRole("button", { name: "Check map again", exact: true });
   await expect(retry).not.toHaveAttribute("aria-disabled", "true");
 
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
@@ -685,11 +686,11 @@ test("Try again on a limited map rereads the catalog once and is disabled meanwh
 
   await page.evaluate(() => window.__panelFixture.releaseCatalog());
   await expect(retry).not.toHaveAttribute("aria-disabled", "true");
-  await expect(strip).toContainText("Cleaning can't start");
+  await expect(strip).toContainText("Wait for Matic to confirm the map before cleaning.");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 
   // The controller that set the flag clears it when it ends: a detach in
-  // mid-recheck leaves Try again working for the reattached panel.
+  // mid-recheck leaves Check map again working for the reattached panel.
   await page.evaluate(() => window.__panelFixture.deferNextCatalog());
   await retry.click();
   await expect(retry).toHaveAttribute("aria-disabled", "true");
@@ -703,7 +704,7 @@ test("Try again on a limited map rereads the catalog once and is disabled meanwh
   const before = await page.evaluate(() => window.__panelFixture.catalogReads);
   await retry.click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.catalogReads),
-    "catalog reads after Try again on the reattached panel").toBeGreaterThan(before);
+    "catalog reads after Check map again on the reattached panel").toBeGreaterThan(before);
   await page.evaluate(() => window.__panelFixture.releaseCatalog());
 });
 
@@ -971,7 +972,7 @@ test("the heading and notice slot stay put while the plan editor body scrolls", 
     await setGalleryNotice(page, sampleNotice("warning", `Pinned at ${width}`));
     await expect(gallery.locator("[data-notice-slot]")).toBeVisible();
     // The body holds only "Loading…" until the workflow views chunk arrives.
-    await expect(gallery.getByRole("group", { name: "Room schedule for Kitchen" })).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "Cleaning routine for Kitchen" })).toBeVisible();
     const moved = await gallery.getByRole("heading", { level: 2 }).evaluate(async (heading) => {
       const root = heading.getRootNode();
       const body = root.querySelector(".workflow-body, .sheet-body");

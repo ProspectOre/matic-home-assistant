@@ -4,6 +4,7 @@ import { needsDraftConfirmation } from "./draft-navigation";
 import { formatList, translate } from "./localize";
 import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { deleteSubject } from "./state";
+import { sharedRulePlans } from "./shared-room-rules";
 import { plansWithArea } from "./plan-copy";
 
 export interface DialogPresentation {
@@ -13,7 +14,7 @@ export interface DialogPresentation {
   readonly consequence?: string;
   readonly cancelLabel: string;
   readonly confirmLabel: string;
-  readonly action: "discard" | "delete-plan" | "delete-area" | "delete-schedule" | "reset-room-cadence";
+  readonly action: "close" | "discard" | "delete-plan" | "delete-area" | "delete-schedule" | "reset-room-cadence";
 }
 
 /**
@@ -36,16 +37,16 @@ export const dialogCopy = (
   const plans = state.resources.plans.value;
   const resetRoomName = (request && plans?.rooms.find((room) => room.roomId === request.roomId)?.name)
     || request?.roomId || "room";
-  const sharedCadence = request
+  const policy = request
     ? plans?.plans.find((plan) => plan.id === request.planId)
-      ?.rooms.find((room) => room.roomId === request.roomId)?.cadence?.scope === "shared"
-    : false;
+      ?.rooms.find((room) => room.roomId === request.roomId)?.cadence
+    : undefined;
   const resetMode = request?.mode ?? "mop";
   switch (dialog) {
     case "confirmDeletePlan":
       return subject && {
         title: t("v4_delete_plan", "Delete plan?"),
-        detail: t("v4_delete_plan_detail", "Automations that run \"{name}\" will stop working, and the robot won't move.", { name: subject.name }),
+        detail: t("v4_delete_plan_detail", "Automations will no longer be able to run \"{name}\".", { name: subject.name }),
         ...(subject.successor === undefined ? {} : {
           consequence: subject.successor === null
             ? t("v4_delete_plan_none", "You'll have no default plan.")
@@ -56,21 +57,32 @@ export const dialogCopy = (
         action: "delete-plan",
       };
     case "confirmDeleteArea": {
-      // Home Assistant takes the area out of every plan that cleans it; a
-      // plan it is all of refuses the delete, which says so (catalog-writes.ts).
+      const blockers = plansWithArea(plans?.plans.filter((plan) => plan.entries?.length === 1), state.areaDraft.id ?? "");
+      if (subject && blockers.length) {
+        const names = formatList(state.locale, blockers);
+        return {
+          title: t("v4_area_needed", "Can’t delete “{name}”", { name: subject.name }),
+          detail: blockers.length === 1
+            ? t("v4_notice_area_in_plans_one", "This is the only area in {plans}. Add a room or another area to that plan first.", { plans: names })
+            : t("v4_notice_area_in_plans", "This is the only area in {plans}. Add a room or another area to each plan first.", { plans: names }),
+          cancelLabel: t("v4_close", "Close"),
+          confirmLabel: "",
+          action: "close",
+        };
+      }
       const inPlans = plansWithArea(plans?.plans.filter((plan) => Array.isArray(plan.entries) && plan.entries.length > 1), state.areaDraft.id ?? "");
       return subject && {
         title: t("v4_delete_area", "Delete area?"),
         detail: inPlans.length
-          ? t("v4_delete_area_detail_plans", "Automations that clean \"{name}\" will stop working, and {plans} won't clean it anymore. The robot won't move.", {
+          ? t("v4_delete_area_detail_plans", "This removes \"{name}\" from {plans}. Automations can no longer clean this area.", {
             name: subject.name,
             plans: formatList(state.locale, inPlans),
           })
-          : t("v4_delete_area_detail", "Automations that clean \"{name}\" will stop working, and the robot won't move.", { name: subject.name }),
+          : t("v4_delete_area_detail", "Automations will no longer clean \"{name}\".", { name: subject.name }),
         ...(subject.successor === undefined ? {} : {
           consequence: subject.successor === null
             ? t("v4_delete_area_none", "No custom area will be selected.")
-            : t("v4_delete_area_selected", "{area} becomes the selected custom area.", { area: subject.successor }),
+            : t("v4_delete_area_selected", "“{area}” will be selected.", { area: subject.successor }),
         }),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("area_delete", "Delete"),
@@ -80,36 +92,49 @@ export const dialogCopy = (
     case "confirmDeleteSchedule": {
       const request = state.scheduleDeleteRequest;
       if (!request) return undefined;
-      const plans = formatList(state.locale, request.planNames.map((name) => `"${name}"`));
+      const names = formatList(state.locale, request.planNames.map(name => `“${name}”`));
+      const shared = plans?.rooms.find(room => room.roomId === request.roomId)?.sharedCadence;
       return {
-        title: t("v4_delete_shared_schedule_title", "Delete shared schedule?"),
-        detail: request.planNames.length
-          ? t("v4_delete_shared_schedule_detail", "This removes {room}'s shared schedule, progress, and next-clean requests from every plan using it: {plans}. Those plans keep their usual cleaning settings. Private schedules and cleaning history are unchanged.", {
-            room: request.roomName,
-            plans,
-          })
-          : t("v4_delete_shared_schedule_orphan_detail", "No plans use {room}'s shared schedule. This removes the unused schedule, progress, and next-clean requests. Plans and cleaning history are unchanged.", { room: request.roomName }),
+        title: t("v4_delete_shared_schedule_title", "Delete the shared routine for {room}?", { room: request.roomName }),
+        detail: names
+          ? t("v4_delete_shared_schedule_detail", "{plans} will use their usual settings. One-time cleans will stop using this routine.", { plans: names })
+          : t("v4_delete_shared_schedule_orphan_detail", "No saved plans use this routine. One-time cleans will stop using it."),
+        consequence: !shared || shared.doMopNext || shared.doCoverageNext
+          ? t("v4_delete_shared_schedule_pending", "This clears shared counts and any requests for the next clean. Cleaning history stays intact.")
+          : t("v4_delete_shared_schedule_counts", "This clears shared counts. Cleaning history stays intact."),
         cancelLabel: t("v4_cancel", "Cancel"),
-        confirmLabel: t("v4_delete_shared_schedule", "Delete shared schedule"),
+        confirmLabel: t("v4_delete_shared_schedule", "Delete shared routine"),
         action: "delete-schedule",
       };
     }
-    case "confirmResetCadence":
+    case "confirmResetCadence": {
+      const shared = policy?.scope === "shared";
+      const affected = shared && request ? sharedRulePlans(plans, request.roomId) : [];
+      const names = formatList(state.locale, affected.map(plan => `“${plan.name}”`));
+      const scope = shared && names
+        ? t("v4_reset_shared_cadence_detail", "{room}’s shared count returns to zero for {plans}.", { room: resetRoomName, plans: names })
+        : t("v4_reset_private_cadence_detail", "{room}’s count returns to zero in this plan only.", { room: resetRoomName });
+      const preserved = resetMode === "mop"
+        ? t("v4_reset_keep_vacuum", "The vacuum count and cleaning history stay the same.")
+        : t("v4_reset_keep_mop", "The mop count and cleaning history stay the same.");
       return {
         title: resetMode === "both"
           ? t("v4_reset_cadence_title", "Reset schedule progress?")
           : resetMode === "mop"
-            ? t("v4_reset_mop_cadence_title", "Reset mopping progress?")
-            : t("v4_reset_coverage_cadence_title", "Reset vacuum rotation progress?"),
+            ? t("v4_reset_mop_cadence_title", "Reset mop count?")
+            : t("v4_reset_coverage_cadence_title", "Reset vacuum count?"),
         detail: resetMode === "both"
-          ? t("v4_reset_shared_cadence_both_detail", "Mopping and vacuum rotation counts for {room} start again in every plan that shares its schedule, and work brought forward to the next clean goes back to its schedule. Cleaning history doesn't change.", { room: resetRoomName })
-          : sharedCadence
-            ? t("v4_reset_shared_cadence_detail", "The count for {room} starts again in every plan that shares its schedule, and work brought forward to the next clean goes back to its schedule. Other work and cleaning history don't change.", { room: resetRoomName })
-            : t("v4_reset_private_cadence_detail", "The count for {room} starts again in this plan only, and work brought forward to the next clean goes back to its schedule. Other work and cleaning history don't change.", { room: resetRoomName }),
+          ? names
+            ? t("v4_reset_shared_cadence_both_detail", "Both counts for {room} return to zero in {plans}. Cleaning history stays intact.", { room: resetRoomName, plans: names })
+            : t("v4_reset_both_detail", "Both counts for {room} return to zero. Cleaning history stays intact.", { room: resetRoomName })
+          : [scope, preserved].join(" "),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("v4_reset", "Reset"),
+        ...((resetMode !== "coverage" && policy?.doMopNext) || (resetMode !== "mop" && policy?.doCoverageNext)
+          ? { consequence: t("v4_reset_next_request", "This also cancels the extra work requested for the next clean.") } : {}),
         action: "reset-room-cadence",
       };
+    }
   }
 };
 
@@ -160,7 +185,7 @@ export const confirmDialog = (
     roomId: sharedDelete.roomId,
     expectedToken: sharedDelete.expectedToken,
   });
-  else dispatch(action);
+  else if (action !== "close") dispatch(action);
 };
 
 /**

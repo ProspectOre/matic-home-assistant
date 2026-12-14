@@ -5,7 +5,7 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays } from "./activity-timeline-data"; export { parseRunHistory, runPhotoInterval } from "./run-history-data";',
+    contents: 'export { photosInRunWindow, activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays } from "./activity-timeline-data"; export { parseRunHistory } from "./run-history-data";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },
@@ -15,7 +15,7 @@ const { outputFiles } = await build({
   format: "esm",
   target: "es2022",
 });
-const { activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays, parseRunHistory, runPhotoInterval } = await import(
+const { photosInRunWindow, activityTimeline, activityRooms, filterActivityTimeline, groupActivityDays, parseRunHistory } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
@@ -44,11 +44,18 @@ const gallery = {
 const dates = { language: "en-US", timeZone: "America/Los_Angeles" };
 const now = new Date("2026-12-01T17:00:00Z");
 
-test("photo association requires a known end unless the run is explicitly running", () => {
-  const start = Date.parse("2026-12-01T16:00:00Z");
-  assert.equal(runPhotoInterval(run("finished", "2026-12-01T16:00:00Z"), start + 60_000), null);
-  assert.deepEqual(runPhotoInterval({ ...run("running", "2026-12-01T16:00:00Z"), outcome: "running" }, start + 60_000), [start, start + 60_000]);
-  assert.deepEqual(runPhotoInterval({ ...run("ended", "2026-12-01T16:00:00Z"), endedAt: "2026-12-01T16:10:00Z" }), [start, start + 10 * 60_000]);
+test("photo matches require a bounded clean and an absolute capture time", () => {
+  const clean = { ...run("one", "2026-11-30T15:40:00-08:00"), endedAt:"2026-11-30T23:45:00Z" };
+  const shots = { ...gallery, albums:[{ id:"manual", photos:[
+    ...gallery.albums[0].photos, photo("bad", "invalid"), photo("local", "2026-11-30T23:42:00"),
+    photo("early", "2026-11-30T23:39:59Z"), photo("mid", "2026-11-30T23:41:00Z"),
+  ] }] };
+  assert.deepEqual(photosInRunWindow(clean, shots).map(item => item.id), ["mid", "p1"]);
+  for (const patch of [{startedAt:null}, {endedAt:null, outcome:"running"}, {endedAt:clean.startedAt},
+    {endedAt:"2026-11-30T23:30:00Z"}, {startedAt:"2026-11-30"}, {endedAt:"invalid"}]) {
+    assert.deepEqual(photosInRunWindow({...clean, ...patch}, shots), []);
+  }
+  assert.deepEqual(photosInRunWindow(clean, null), []);
 });
 
 test("timeline merges real records newest first and groups by local day", () => {
@@ -56,10 +63,10 @@ test("timeline merges real records newest first and groups by local day", () => 
     run("today", "2026-12-01T16:00:00Z", [{ name: "Study", result: "completed" }]),
     run("yesterday", "2026-11-30T22:00:00Z", [{ name: "Kitchen", result: "completed" }]),
   ], gallery, history, dates, now);
-  assert.deepEqual(entries.map(({ id }) => id), ["run:today", "album:tour", "map:floor:map-old", "run:yesterday"]);
+  assert.deepEqual(entries.map(({ id }) => id), ["run:today", "album:tour:2026-11-30", "map:floor:map-old", "run:yesterday"]);
   assert.deepEqual(groupActivityDays(entries).map(({ heading, items }) => [heading, items.map(({ id }) => id)]), [
     ["Today", ["run:today"]],
-    ["Yesterday", ["album:tour", "map:floor:map-old", "run:yesterday"]],
+    ["Yesterday", ["album:tour:2026-11-30", "map:floor:map-old", "run:yesterday"]],
   ]);
 });
 
@@ -71,8 +78,8 @@ test("kind and room filters use record evidence and expose stable room choices",
   assert.deepEqual(activityRooms(entries, "en", "KITCHEN"), ["Hall", "Kitchen"]);
   assert.deepEqual(activityRooms(entries, "en", "Den"), ["Den", "Hall", "Kitchen"]);
   assert.deepEqual(activityRooms([], "en", "Den"), ["Den"]);
-  assert.deepEqual(filterActivityTimeline(entries, "photos", null).map(({ id }) => id), ["album:tour"]);
-  assert.deepEqual(filterActivityTimeline(entries, "all", "kitchen").map(({ id }) => id), ["run:kitchen", "album:tour"]);
+  assert.deepEqual(filterActivityTimeline(entries, "photos", null).map(({ id }) => id), ["album:tour:2026-11-30"]);
+  assert.deepEqual(filterActivityTimeline(entries, "all", "kitchen").map(({ id }) => id), ["run:kitchen", "album:tour:2026-11-30"]);
   assert.deepEqual(filterActivityTimeline(entries, "maps", "Kitchen"), []);
 });
 

@@ -1,3 +1,5 @@
+import { dailyLimitValue } from "./daily-limit-value";
+import { sharedRulePlans } from "./shared-room-rules";
 // Plan, area, robot-setting and queue writes. effects.ts loads this module
 // only when one of those controls is used, keeping it out of startup.
 import type { DeleteSharedCadenceAction, HassProjection, PlanDraft, PlanOrigin, ResetCadenceAction, WorkspaceNotice, WorkspaceState } from "./contracts";
@@ -95,23 +97,39 @@ export const setDailyRoomLimit = async (context: CatalogWriteContext, roomId: st
   const { state, store, signal, backend } = context;
   const catalog = state.resources.plans.value;
   const owner = state.owner;
-  const current = (): boolean => !context.disposed() && !signal.aborted
-    && store.value.owner?.entryKey === owner?.entryKey && store.value.owner?.userKey === owner?.userKey
-    && store.value.resources.plans.value?.floorToken === catalog?.floorToken;
+  const sameOwner = (): boolean => !context.disposed() && !signal.aborted
+    && store.value.owner?.entryKey === owner?.entryKey && store.value.owner?.userKey === owner?.userKey;
+  const current = () => sameOwner() && store.value.resources.plans.value?.floorToken === catalog?.floorToken;
   if (!catalog?.entryId || !catalog.floorToken || !catalog.rooms.some((room) => room.roomId === roomId) || !current()
     || !context.helpers.canEditCoordinates(store.value)) return;
-  store.dispatch({ type: "result", command: "pending", notice: null });
+  store.dispatch({ type: "result", command: "pending", notice: context.helpers.notice("info", "v4_notice_saving", "Saving…") });
+  const saving = store.value.notice;
   try {
     context.markSent();
     await backend.setDailyRoomLimit(catalog.entryId, catalog.floorToken, roomId, limit, signal);
-    if (!current()) return;
-    store.dispatch({ type: "result", ...writeDone(store), manualRoomPreview: { status: "idle", value: null, problem: null } });
-    context.release();
-    await context.effects.loadPlans({ force: true, inPlace: true });
-    context.settled(current());
-  } catch (error) {
-    if (!context.helpers.isAbort(error) && current()) store.dispatch({ type: "result", ...writeDone(store), notice: context.failure });
+  } catch {
+    // A dropped response does not tell us whether the limit was stored.
+    // Read it back once, without repeating the write.
   }
+  const refreshed = current() ? await context.effects.loadPlans({ force: true, inPlace: true }) : null;
+  if (!sameOwner()) return;
+  if (!current()) {
+    store.dispatch({ type: "result", ...writeDone(store), ...(store.value.notice === saving ? { notice: null } : {}) });
+    context.settled(false);
+    return;
+  }
+  const room = refreshed?.rooms.find(candidate => candidate.roomId === roomId);
+  const confirmed = Boolean(room && refreshed?.floorToken === catalog.floorToken
+    && dailyLimitValue(room.dailyLimit) === limit);
+  const notice = confirmed
+    ? context.helpers.notice("success", "v4_daily_limit_saved", "Daily limit saved")
+    : room?.dailyLimitLocked ? null : context.failure;
+  store.dispatch({
+    type: "result", ...writeDone(store),
+    ...(store.value.notice === saving ? { notice } : {}),
+    manualRoomPreview: { status: "idle", value: null, problem: null },
+  });
+  context.settled(confirmed);
 };
 
 /** Change the existing robot setting; never store it in a room or plan draft. */
@@ -247,8 +265,8 @@ export const deleteArea = async (context: CatalogWriteContext): Promise<void> =>
         type: "result",
         ...writeDone(store),
         notice: plans.length === 1
-          ? notice("error", "v4_notice_area_in_plans_one", "Can't delete this area because it's all that {plans} cleans. Edit or delete that plan first.", { plans: names })
-          : notice("error", "v4_notice_area_in_plans", "Can't delete this area because it's all that {plans} clean. Edit or delete those plans first.", { plans: names }),
+          ? notice("error", "v4_notice_area_in_plans_one", "This is the only area in {plans}. Add a room or another area to that plan first.", { plans: names })
+          : notice("error", "v4_notice_area_in_plans", "This is the only area in {plans}. Add a room or another area to each plan first.", { plans: names }),
       });
       return;
     }
@@ -282,6 +300,15 @@ export const savePlan = async (context: CatalogWriteContext): Promise<void> => {
     const acknowledgedId = response === undefined && draft.id ? draft.id : parseSavedPlanId(response);
     if (draft.id && acknowledgedId !== draft.id) throw new BackendError("invalid-plan-save-response");
     savedId = acknowledgedId;
+  }, (error) => {
+    const { translation_domain: domain, translation_key: key } = (error ?? {}) as Record<string, unknown>;
+    if (domain === "matic_robot" && key === "plan_already_exists") {
+      return notice("error", "v4_plan_name_taken", "A plan already uses this name. Choose another name.");
+    }
+    if (domain === "matic_robot" && key === "plan_name_unusable") {
+      return notice("error", "v4_plan_name_invalid", "Use letters or numbers in the plan name.");
+    }
+    return context.failure;
   });
   if (saved) {
     // A save may finish after Back/discard or after another editor opens.
@@ -311,21 +338,36 @@ export const deletePlan = async (context: CatalogWriteContext): Promise<void> =>
   const planId = state.selection.planId;
   const entryId = state.selection.entryId;
   if (!planId) return;
-  const deleted = await serviceMutation(
-    context, "delete_plan", { plan: planId }, context.helpers.notice("success", "v4_notice_plan_deleted", "Plan deleted"),
-  );
-  if (deleted) {
-    const current = store.value;
-    if (current.selection.entryId === entryId && current.planDraft.id === planId) {
-      store.dispatch({
-        type: "transition",
-        selection: { planId: null },
-        planDraft: context.helpers.initialWorkspaceState().planDraft,
-      });
-      if (current.workflow === "plan") store.dispatch({ type: "transition", workflow: "plans", precisionOpen: false });
-    }
-    await refreshPlansAfterWrite(context);
+  const writer = planWriter(context);
+  if (!writer || !context.helpers.canEditCoordinates(state)) return;
+  const pending = context.helpers.notice("info", "v4_notice_deleting_plan", "Deleting plan…");
+  const success = context.helpers.notice("success", "v4_notice_plan_deleted", "Plan deleted");
+  store.dispatch({ type: "result", command: "pending", pendingAction: "save-plan", notice: pending });
+  const deleted = await writer.send("delete_plan", { plan: planId });
+  if (deleted === null) return;
+  if (!deleted) {
+    // A missing acknowledgement can follow a successful delete. Never replay it.
+    const catalog = await context.effects.loadPlans({ force: true, inPlace: true }).catch(() => null);
+    if (!writer.current()) return;
+    const removed = catalog && !catalog.plans.some((plan) => plan.id === planId);
+    const notice = store.value.notice;
+    store.dispatch({
+      type: "result", ...writeDone(store),
+      ...(notice?.key === pending.key || notice?.key === "v4_notice_plan_removed" ? { notice: removed ? success : context.failure } : {}),
+    });
+    return;
   }
+  store.dispatch({ type: "result", ...writeDone(store), notice: success });
+  const current = store.value;
+  if (current.selection.entryId === entryId && current.planDraft.id === planId) {
+    store.dispatch({
+      type: "transition",
+      selection: { planId: null },
+      planDraft: context.helpers.initialWorkspaceState().planDraft,
+    });
+    if (current.workflow === "plan") store.dispatch({ type: "transition", workflow: "plans", precisionOpen: false });
+  }
+  await refreshPlansAfterWrite(context);
 };
 
 export const resetRoomCadence = async (context: CatalogWriteContext, action: ResetCadenceAction): Promise<void> => {
@@ -341,8 +383,8 @@ export const resetRoomCadence = async (context: CatalogWriteContext, action: Res
     action.mode === "both"
       ? notice("success", "v4_notice_reset_schedule", "Schedule progress reset")
       : action.mode === "mop"
-        ? notice("success", "v4_notice_reset_mop", "Mopping progress reset")
-        : notice("success", "v4_notice_reset_vacuum", "Vacuum rotation progress reset"),
+        ? notice("success", "v4_notice_reset_mop", "Mop count reset")
+        : notice("success", "v4_notice_reset_vacuum", "Vacuum count reset"),
   );
   if (!reset) return;
   const catalog = await refreshPlansAfterWrite(context);
@@ -364,11 +406,11 @@ const sharedDeleteFailure = (helpers: CatalogWriteHelpers, error: unknown): Work
   if (domain !== "matic_robot" || typeof key !== "string") return null;
   switch (key) {
     case "cadence_delete_stale":
-      return helpers.notice("warning", "v4_notice_shared_schedule_stale", "The shared schedule changed. Reload plans before deleting it.");
+      return helpers.notice("warning", "v4_notice_shared_schedule_stale", "The shared routine changed. Reload plans before deleting it.");
     case "cadence_delete_map_changed":
-      return helpers.notice("warning", "v4_notice_shared_schedule_map_changed", "This schedule belongs to another map. Reload the current map and plans.");
+      return helpers.notice("warning", "v4_notice_shared_schedule_map_changed", "These rules belong to another map. Reload the current map and plans.");
     case "cadence_delete_blocked":
-      return helpers.notice("warning", "v4_notice_shared_schedule_blocked", "The robot is using this schedule. Wait until cleaning ends, then try again.");
+      return helpers.notice("warning", "v4_notice_shared_schedule_blocked", "Matic is using these rules. Try again after cleaning.");
     default:
       return null;
   }
@@ -379,8 +421,7 @@ export const deleteSharedCadence = async (context: CatalogWriteContext, action: 
   const live = store.value;
   const catalog = live.resources.plans.value;
   const room = catalog?.rooms.find((candidate) => candidate.roomId === action.roomId);
-  const consumers = catalog?.plans.filter((plan) =>
-    plan.rooms.some((savedRoom) => savedRoom.roomId === action.roomId && savedRoom.cadence?.scope === "shared")) ?? [];
+  const consumers = sharedRulePlans(catalog, action.roomId);
   const request = room && {
     planId: action.planId,
     roomId: action.roomId,
@@ -389,12 +430,11 @@ export const deleteSharedCadence = async (context: CatalogWriteContext, action: 
     planNames: consumers.map((plan) => plan.name),
   };
   if (!request || state.selection.entryId !== live.selection.entryId
-    || !context.helpers.sharedDeleteCurrent(live, request)
-    || !context.helpers.canEditCoordinates(live)) {
-    store.dispatch({ type: "result", notice: context.helpers.notice("warning", "v4_notice_shared_schedule_changed", "The shared schedule changed. Review plans before trying again.") });
+    || !context.helpers.sharedDeleteCurrent(live, request)) {
+    store.dispatch({ type: "result", notice: context.helpers.notice("warning", "v4_notice_shared_schedule_changed", "The shared routine changed. Review plans before trying again.") });
     return;
   }
-  const failure = context.helpers.notice("error", "v4_notice_shared_schedule_delete_failed", "The shared schedule wasn't deleted; reload plans, then try again.");
+  const failure = context.helpers.notice("error", "v4_notice_shared_schedule_delete_failed", "Couldn’t delete the shared routine. Reload plans and try again.");
   let response: unknown;
   let acknowledged = false;
   let uncertain: { completion?: Promise<unknown> } | null = null;
@@ -403,7 +443,7 @@ export const deleteSharedCadence = async (context: CatalogWriteContext, action: 
     { ...context, failure },
     "delete_room_schedule",
     { room_id: action.roomId, expected_token: action.expectedToken },
-    context.helpers.notice("success", "v4_notice_shared_schedule_deleted", "Shared schedule deleted"),
+    context.helpers.notice("success", "v4_notice_shared_schedule_deleted", "Shared routine deleted"),
     (value) => { response = value; acknowledged = true; },
     (error) => {
       const rejected = sharedDeleteFailure(context.helpers, error);
@@ -437,11 +477,11 @@ export const deleteSharedCadence = async (context: CatalogWriteContext, action: 
       const currentRoom = fresh.rooms.find((candidate) => candidate.roomId === action.roomId);
       const latest = store.value;
       const deleted = Boolean(currentRoom && !currentRoom.sharedDeleteToken && !currentRoom.sharedCadence
-        && !fresh.plans.some((plan) => plan.rooms.some((savedRoom) => savedRoom.roomId === action.roomId && savedRoom.cadence?.scope === "shared"))
+        && !sharedRulePlans(fresh, action.roomId).length
         && latest.selection.floorId === state.selection.floorId
         && latest.draftFloorOrdinal === state.draftFloorOrdinal && latest.draftMapSessionKey === state.draftMapSessionKey);
       store.dispatch({ type: "result", notice: deleted
-        ? context.helpers.notice("success", "v4_notice_shared_schedule_deleted", "Shared schedule deleted")
+        ? context.helpers.notice("success", "v4_notice_shared_schedule_deleted", "Shared routine deleted")
         : context.helpers.notice("warning", "v4_notice_shared_schedule_delete_not_confirmed", "Deletion wasn't confirmed. Review the refreshed plans before trying again.") });
       context.settled(deleted);
     }
@@ -563,7 +603,7 @@ const refreshPlansAfterWrite = (context: CatalogWriteContext) => {
  * its settings; parked rooms and areas never are.
  */
 const planSaveRequest = (draft: PlanDraft, select: boolean): Record<string, unknown> => ({
-  ...(draft.id ? { plan_id: draft.id } : {}),
+  ...(draft.id ? { plan_id: draft.id } : { create_only: true }),
   name: draft.name.trim(),
   enabled: draft.enabled,
   run_behavior: draft.runBehavior,

@@ -24,13 +24,13 @@ test.describe("Schedule block appearance", () => {
       // The emulated media is in force before anything is read (as the
       // acceptance spec waits for it); the forced-colors CSS is checked too.
       await expect.poll(() => page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(forced);
-      const schedule = gallery.getByRole("group", { name: "Room schedule for Kitchen" });
-      await schedule.getByText("Advanced", { exact: true }).click();
-      await expect(schedule.getByRole("radio", { name: "Across all plans (recommended)" })).toBeChecked();
+      const schedule = gallery.getByRole("group", { name: "Cleaning routine for Kitchen" });
+      await schedule.getByText("Which cleans count?", { exact: true }).click();
+      await expect(schedule.getByRole("radio", { name: "Shared across plans", includeHidden: true })).toBeChecked();
       // The open chevron points down in either direction, and the room's name is isolated.
       expect(await schedule.locator(".advanced > summary .ms-icon").evaluate((icon) => getComputedStyle(icon).rotate))
         .toBe(label === "right-to-left" ? "-90deg" : "90deg");
-      await expect(schedule.locator(".schedule-note bdi")).toHaveText("Kitchen");
+      await expect(schedule.locator(".advanced .schedule-note bdi")).toHaveText("Kitchen");
       // Under forced colors the platform owns every colour, and axe 4.13 has
       // no forced-colors handling: emulated system colours on Linux WebKit
       // fail its contrast rule, so that rule is not a finding there. The
@@ -46,14 +46,14 @@ test.describe("Schedule block appearance", () => {
         const row = getComputedStyle(element.closest(".ms-row--expanded"));
         return getComputedStyle(element.querySelector(".ms-stepper")).borderTopColor === row.color && row.backgroundColor !== "rgba(0, 0, 0, 0)";
       })).toBe(forced);
-      // Forced colours drop the select's gradient chevron, so there the
+      // Forced colours hide the picker’s SVG chevron, so there the
       // browser draws its own arrow.
       expect(await schedule.getByRole("combobox", { name: "Vacuum level for Kitchen", exact: true })
-        .evaluate((select) => [getComputedStyle(select).appearance, getComputedStyle(select).backgroundImage.startsWith("conic-gradient(")]))
+        .evaluate((select) => [getComputedStyle(select).appearance, getComputedStyle(select.nextElementSibling).display !== "none"]))
         .toEqual(forced ? ["auto", false] : ["none", true]);
       const escaped = await schedule.evaluate((element) => {
         const card = element.closest("li").getBoundingClientRect();
-        return [...element.querySelectorAll(".ms-stepper button, .advanced > summary .ms-icon, .room-more > button")]
+        return [...element.querySelectorAll(".sched-picker, .ms-stepper button, .advanced > summary .ms-icon, .room-more > button")]
           .map((control) => control.getBoundingClientRect())
           .filter((box) => box.left < card.left - 1 || box.right > card.right + 1).length;
       });

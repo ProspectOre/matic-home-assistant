@@ -3,12 +3,13 @@
 [Redesign](README.md) · [Cleaning](cleaning.md) · [Map](map.md) ·
 [Activity](activity.md)
 
-## Three spaces
+## Four spaces
 
 | Space | Answers | Holds |
 | --- | --- | --- |
-| **Home** | What is the robot doing, and what should it do now? | The live map, the Now bar, the Clean bar, shortcuts, the next scheduled run, the last clean's result. While cleaning: the live queue. |
+| **Home** | What is the robot doing, and what should it do now? | The live map, the Now bar, the Clean bar, shortcuts, the next scheduled run, an interrupted clean when relevant. While cleaning: the live queue. |
 | **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
+| **Photos** | What can I see? | Gallery, camera, photo tours, saved viewpoints and privacy. Select a room on the map or choose a stop from the list. |
 | **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
 
 Home Assistant owns sidebar navigation. When its sidebar is hidden, the
@@ -20,8 +21,8 @@ setup links. Its accessible name identifies the selected robot. In homes with
 more than one robot, the name also appears beside the gear.
 
 The ten current workflows map onto these: `none`, `rooms` and the live queue
-→ Home; `plans`, `plan`, `areas`, `draw`, `areaReview` → Plans; `runs`,
-`photos`, `history` and comparison → Activity; `support` and the archive's
+→ Home; `plans`, `plan`, `areas`, `draw`, `areaReview` → Plans; `photos` → Photos;
+`runs`, `history` and comparison → Activity; `support` and the archive's
 storage tools → robot settings.
 
 ## Layout
@@ -53,16 +54,20 @@ the same place:
 
 | Robot | Status | Detail | Buttons |
 | --- | --- | --- | --- |
-| Docked, idle | Ready | 92% · last clean 2 h ago | none |
+| Docked, idle | Docked | 92% | none |
 | Cleaning | Cleaning Kitchen | 3 of 6 rooms · 24 min left | Pause, Stop |
 | Paused | Paused in Kitchen | Resumes where it stopped | Resume, Stop |
 | Returning | Returning to the dock | Low battery | Stop |
-| Problem | Needs help | Bag is full | Fix (opens the Repair) |
-| Offline | Can't reach the robot | Last seen 10 min ago | none |
+| Full bag | Bag is full | Replace the bag and close the lid. | none |
+| Missing bag | Bag not detected | Insert the bag fully and close the lid. | none |
+| Unidentified robot error | Robot needs help | Check for alerts in the Matic app. | none |
+| Robot offline with map | Robot offline | Showing the last map. Check power and Wi-Fi. | none |
+| Robot offline without map | Robot offline | Check the robot’s power and Wi-Fi. | none |
+| Home Assistant disconnected | Reconnecting to Home Assistant | Last known map · read only (when available) | none |
 
 Status comes from the existing `statusCopy` truth model; the bar only lays
 it out. Tapping the bar opens what explains it: the queue while cleaning, the
-run detail after a clean, the Repair for a problem. Pause and Resume are new
+run detail after a clean. Bag alerts show the fix directly and clear when the robot recovers. Pause and Resume are new
 in the panel (the vacuum entity already supports them).
 
 ## The primary action
@@ -84,9 +89,9 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 - Inside a space, details push and Back pops. Back is a chevron with the
   parent's name ("Plans", "Activity"). There's one rule for Back, Esc and
   browser Back: return to the parent; if a draft has unsaved changes, ask
-  once ("Discard changes?" with Discard and Keep editing).
-- Forms (Edit plan, Draw area) are full-height on phones with Cancel and
-  Save in the header, so the sticky action bar is never doubled.
+  once. **Unsaved changes** offers **Keep editing**, **Discard** and, when available, **Save**.
+- The full-height plan editor has one footer on phones. An unchanged saved
+  plan shows **Done**. New or edited plans show **Cancel** and **Save**.
 - A saved map is a detail of Activity. Leaving it always returns the map to
   live; there's no separate global "saved map mode".
 - Deep links: `#home`, `#plans/{id}`, `#activity/{run id}`, `#room/{id}`.
@@ -94,8 +99,18 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 
 ## Empty, offline and access states
 
-Each space has one empty state with a single action: no robot → Open
-integration; no map yet → "Start a clean in the Matic app to map your home";
+Each space has one empty state with a single action: no robot → **Open Matic settings** to add a robot or check its connection; a failed map request → **Try again**;
 no plans → Create a plan; no activity → "Cleans, photo tours, and saved maps will appear here."
-Offline and access states keep the last known map, dated, and hide actions
-the household can't take, with the reason in the Now bar only.
+When a ready floor has no named rooms, Home offers **Clean an area** and any available **Repeat** action. **Choose rooms** and **Clean everything** return when named rooms arrive.
+
+Once the floor is verified, **Loading the current map** appears until the first live map arrives. An active clean keeps its Pause and Stop controls.
+
+While locating, Home shows whether Matic is confirming the floor or checking the live map. If verification lasts eight seconds after the Home tools load, **Check map again** becomes available. Switching robots resets that wait.
+
+When Home can display the map but cannot verify it, **Check map again** refreshes its status without starting a clean. The map controls remain available. Cleaning shortcuts return when the map is verified and the robot is ready.
+
+If the live map fails to load while the robot is idle and no saved map is available, Home replaces cleaning shortcuts with **Try again**. A transient read failure can also recover automatically. An active clean retains its Stop control.
+
+While reconnecting to Home Assistant, Home keeps the last known map read-only. If the robot is still offline after Home Assistant reconnects, Home switches to the robot’s connection status.
+
+When the robot is offline, Home shows the last known map if available. It hides cleaning controls until the robot reconnects. The panel fits the connection message so the map and tabs stay visible.

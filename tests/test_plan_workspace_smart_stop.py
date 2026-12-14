@@ -74,6 +74,7 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
         response.headers["Cache-Control"] == PRIVATE_NO_STORE_HEADERS["Cache-Control"]
     )
     assert json.loads(response.body) == {
+        "occupancy_choices": [],
         "entry_id": "entry",
         "cleaning_defaults": {
             "cleaning_mode": "vacuum_and_mop",

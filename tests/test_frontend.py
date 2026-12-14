@@ -256,7 +256,7 @@ def _space_static_source(name: str) -> str:
 def test_dialog_copy_ships_in_the_lazy_space_chunks() -> None:
     """Only workflow controls open delete and reset dialogs, so their copy is lazy."""
     startup = _startup_source()
-    assert "Reset mopping progress?" not in startup
+    assert "Reset mop count?" not in startup
     assert "Delete plan?" not in startup
 
 
@@ -564,7 +564,7 @@ def test_tabular_numbers_are_one_shared_control_style() -> None:
 def test_the_shell_root_renders_one_dialog() -> None:
     """The shell and each isolated viewer manage one native modal in their own root."""
     sources = _studio_sources()
-    isolated = {"photo-gallery.ts", "rooms-view.ts"}
+    isolated = {"photo-gallery.ts", "rooms-view.ts", "cleaning-coverage.ts"}
     sites = {
         name: len(re.findall(r"<dialog\b", text))
         for name, text in sources.items()
@@ -793,7 +793,7 @@ def test_rooms_view_ships_in_the_home_chunk() -> None:
     # The tag itself is in element-tags.ts, which startup already holds; the
     # view's copy only ships with the Home space.
     assert "matic-map-rooms-v4" in startup
-    for marker in ("v4_set_per_room", "v4_include_due_schedule"):
+    for marker in ("v4_room_cleaning_system_named", "v4_include_due_schedule"):
         assert marker not in startup
         assert marker in home
         assert marker not in _space_static_source("activity-space")

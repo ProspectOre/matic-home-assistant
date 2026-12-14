@@ -13,16 +13,9 @@ export async function openCustomAreas(root) {
   await root.getByRole("button", { name: /^Custom areas/ }).click();
 }
 
-// Photos: the Activity root's Photos row.
+// Photos opens directly from the main navigation.
 export async function openPhotos(root) {
-  await spaceTab(root, "Activity").click();
-  const timeline = root.getByRole("region", { name: "Activity timeline" });
-  await timeline.getByRole("button", { name: "Photos", exact: true }).click();
-  const tour = timeline.getByRole("button", { name: /^Photo tour/ }).first();
-  const open = timeline.getByRole("button", { name: "Open Photos", exact: true });
-  await expect(tour.or(open)).toBeVisible();
-  if (await tour.isVisible()) await tour.click();
-  else await open.click();
+  await spaceTab(root, "Photos").click();
 }
 
 // Map history: a saved-map item in the Activity timeline.
@@ -30,7 +23,7 @@ export async function openSavedMaps(root) {
   await spaceTab(root, "Activity").click();
   const timeline = root.getByRole("region", { name: "Activity timeline" });
   await timeline.getByRole("button", { name: "Maps", exact: true }).click();
-  const updated = timeline.getByRole("button", { name: /^Map updated/ }).first();
+  const updated = timeline.locator(".map-entry").getByRole("button").first();
   await expect(updated).toBeVisible();
   await updated.click();
   await expect(root.getByRole("heading", { name: "Map history", exact: true })).toBeVisible();

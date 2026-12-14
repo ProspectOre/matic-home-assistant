@@ -7,16 +7,64 @@ import { css } from "lit";
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
 
+    /* Keep room and plan headings intact. Only routine battery status yields space. */
+    .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]):not([data-detent="peek"]) .now-bar:has(.battery-ring):not(:has(button)) { display:none; }
+    .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"], [data-workflow="plans"]) .panel-top,
+    .mobile-sheet[data-workflow="plans"] .sheet-grip { flex-shrink: 0; }
+    .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
+
+    /* Back and the title already identify an open picker. Restore Done when collapsed. */
+    .narrow .workspace:not(.full-map):has(.mobile-sheet[data-workflow="rooms"]:not([data-detent="peek"])) .map-canvas::part(room-mode) { display:none; }
+    .inspector[data-workflow="rooms"] .action-bar:has(.ms-btn--secondary) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+    .inspector[data-workflow="rooms"] .action-bar > :is(.action-summary, .action-reason) { grid-column: 1 / -1; }
+    .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]) .panel-heading { margin-block-end: var(--ms-space-1); }
+
+    /* The map already shows its saved date above the half-height sheet. */
+    .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .now-bar:not(:has(button)) { display:none; }
+    .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
+    /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
+    .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
+    .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
+    .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
+    @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
+    .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
+    .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
+
+    .gallery:not(.full-map) > .canvas { visibility: hidden; grid-area: 1 / 1; }
+    .gallery .sheet-handle, .gallery .sheet-grip > .skip-link { display: none; }
+    .gallery > .inspector, .narrow .gallery > .mobile-sheet[data-detent] {
+      grid-area: 1 / 1 / 2 / -1; position: relative; inset: auto; transform: none; border: 0;
+      block-size: 100%; max-block-size: 100%; border-radius: 0; box-shadow: none;
+    }
+    .gallery:has([photo-editing]) .panel-heading { display:none; }
+    /* Settle the map and the scrollable trail controls in the same layout pass. */
+    .narrow .mobile-sheet[data-workflow="runs"][data-detent="half"] { transition:none; }
+    .narrow .mobile-sheet:has([trail-review]) .panel-heading { display:none; }
+    .narrow .mobile-sheet:has([trail-review][trail-quiet]) .sheet-grip:not(:has(.now-actions, .action-bar)) .now-bar:not(:has(button)) { display:none; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) { block-size:auto; max-block-size:60%; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-panel { flex:0 1 auto; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-body { flex:0 1 auto; }
+    .workspace:has([trail-review]) .sheet-scrim { display:none; }
+    .gallery .workflow { inline-size: min(100%, 72rem); margin-inline: auto; }
+    .gallery.quiet .sheet-grip:not(:has(.now-actions, .action-bar)), .gallery.quiet .now-bar:not(:has(button)) { display:none; }
+    .gallery .sheet-grip { pointer-events: none; }
+    .gallery .sheet-grip button { pointer-events: auto; }
     .workspace.comparison { grid-template-columns: minmax(0, 1fr); }
     .workspace.comparison > .canvas { display: none; }
+    .comparison .panel-heading, .comparison .panel-description, .comparison .sheet-handle,
+    .comparison .sheet-grip > .skip-link, .comparison .sheet-scrim { display:none; }
+    .comparison .sheet-grip { pointer-events:none; }
+    .comparison .sheet-grip button { pointer-events:auto; }
     .workspace.comparison > .inspector,
     .narrow .workspace.comparison > .mobile-sheet[data-detent] {
-      grid-column: 1; position: relative; inset: auto; transform: none;
+      grid-area: 1 / 1 / 2 / -1; position: relative; inset: auto; transform: none;
+      border-radius:0; box-shadow:none; transition:none;
       block-size: 100%; max-block-size: 100%; border-inline-start: 0;
     }
 
     .panel-back { flex: none; }
     .panel-heading { margin-block-end: var(--ms-space-2); }
+    .mobile-sheet[data-workflow="none"] .panel-heading:has(> .ms-sr-only:only-child) { margin-block-end: 0; }
     .queue [aria-current="step"] .ms-row__lead {
       background: var(--ms-resolved-accent-fill, var(--ms-accent)); color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent));
     }
@@ -26,20 +74,32 @@ export const shellWorkflowStyles = css`
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
-    .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; margin-block: 0 var(--ms-space-1); }
+    .narrow .clean-bar:has(~ .home-shortcuts):not(:has(~ .home-shortcuts-heading)) { margin-block-end: var(--ms-space-3); }
+    .narrow .home-shortcuts:last-child { margin-block-end: var(--ms-space-2); }
+    .home-shortcuts-heading { display: flex; align-items: center; justify-content: space-between; min-block-size: var(--ms-control-sm); margin-block: 0 var(--ms-space-1); }
+    /* The heading already provides space between these two groups. */
+    .narrow .clean-bar:has(~ .home-shortcuts-heading),
+    .narrow .home-shortcuts-heading { margin-block-end: 0; }
     .home-shortcuts-heading h3 { margin: 0; }
-    .quick-actions.home-shortcuts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     .home-shortcuts .shortcut { --ms-local: var(--ms-surface-card); display: grid; grid-template-rows: 1fr auto; gap: var(--ms-space-2); align-items: stretch; min-inline-size: 0; padding: var(--ms-space-2); }
-    .home-shortcuts article:only-child { grid-template: auto / minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-1); padding: var(--ms-space-1); }
-    .home-shortcuts article:only-child .ms-row__lead { display: none; }
-    /* Keep full due copy in the short phone sheet without shrinking controls. */
-    .narrow .home-shortcuts article:only-child { padding-block: 0.0625rem; }
-    .narrow .home-shortcuts article:only-child .card-lines .line { line-height: 0.9375rem; }
-    .home-shortcuts .shortcut-open { --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
-    .shortcut .ms-row__lead { inline-size: 1.25rem; block-size: 1.25rem; background: transparent; }
-    .shortcut .ms-row__lead .ms-icon { inline-size: 1rem; }
+    .home-shortcuts article.shortcut { grid-template: auto / minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-1); padding: var(--ms-space-1); }
+    .narrow .home-shortcuts article.shortcut { padding: var(--ms-space-2); }
+    .narrow .home-shortcuts article.shortcut:not(:only-child) { padding: 2px var(--ms-space-2); min-block-size: 3.25rem; }
+    .narrow .home-shortcuts article:not(:only-child) .shortcut-open { padding-block: 2px; min-block-size: var(--ms-control); align-items: center; }
+    .home-shortcuts article.shortcut { position: relative; isolation: isolate; }
+    .home-shortcuts .shortcut-open::after { content: ""; position: absolute; inset: 0; }
+    .home-shortcuts article.shortcut > .ms-btn { position: relative; z-index: 1; }
+    .home-shortcuts .shortcut-open { position: static; --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
     .shortcut > .ms-btn { border-color: transparent; border-radius: var(--ms-radius-pill); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
-    .shortcut-order { display: flex; justify-content: space-between; }
+    .home-shortcuts .shortcut-edit {
+      grid-template: auto / auto minmax(0, 1fr) auto; align-items: center;
+      min-block-size: 3.25rem; padding: 2px var(--ms-space-1); gap: var(--ms-space-1);
+    }
+    .shortcut-grip { display: grid; place-items: center; inline-size: var(--ms-control); min-block-size: var(--ms-control);
+      touch-action: none; user-select: none; cursor: grab; }
+    .shortcut-edit[data-dragging] { z-index: 1; border-color: var(--ms-accent); box-shadow: 0 3px 12px rgb(0 0 0 / 15%); }
+    .shortcut-edit[data-dragging] .shortcut-grip { cursor: grabbing; }
+    .shortcut-order { display: flex; }
     .pins-error { grid-column: 1 / -1; }
     .quick-actions .card-title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; }
     .quick-actions .card-name { min-inline-size: 0; overflow-wrap: anywhere; }
@@ -57,6 +117,9 @@ export const shellWorkflowStyles = css`
     .pins-error { margin: 0; padding: var(--ms-space-3); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
     .paired { grid-template-columns: 1fr 1fr; align-items: center; }
+    .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }
+    .compact .sheet-grip .action-reason { flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .paired > .ms-btn[data-dialog-launcher="discardDraft"]:only-of-type { grid-column: 1 / -1; }
     .paired .action-reason { grid-column: 1 / -1; order: 1; }
     .compact .action-summary { display: none; }
     .action-summary { margin: 0; overflow: hidden; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

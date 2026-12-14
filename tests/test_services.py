@@ -2259,7 +2259,7 @@ async def test_clean_room_sequence_schedule_selection_controls_shared_accounting
     assert snapshot["coverage_due"] is use_room_schedule
     expected_progress = (
         {"mop": 0, "coverage": 1}
-        if use_room_schedule and effective_mode == "vacuum_and_mop"
+        if use_room_schedule and effective_mode in {"mop", "vacuum_and_mop"}
         else {"mop": 1, "coverage": 1}
     )
     assert (
@@ -3362,7 +3362,7 @@ async def test_intelligent_exact_preview_stop_and_reset_actions(hass) -> None:
     plan = manager.catalog.plan("serial", "upstairs")
     plan_id = plan.pop("id")
     plan["rooms"][0]["smart_stop"] = True
-    plan["rooms"][0]["smart_stop_threshold"] = 50
+    plan["rooms"][0]["smart_stop_threshold"] = 0
     await manager.catalog.async_save_plan("serial", plan_id, plan, select=False)
     services.async_call.reset_mock()
     stop = ServiceCall(
@@ -5034,6 +5034,41 @@ async def test_plan_runs_reject_disabled_plans_and_unknown_selection(hass) -> No
             await _registered_handler(services, "run_selected_plan")(disabled)
         with pytest.raises(ServiceValidationError, match="Unknown Matic cleaning"):
             await _registered_handler(services, "run_selected_plan")(missing)
+
+
+async def test_save_plan_create_only_preserves_existing_plan(hass) -> None:
+    manager = memory_manager(hass)
+    services = await _registered_services(hass, manager)
+    context = ("vacuum.test", SimpleNamespace(), "serial", {"room-kitchen": "Kitchen"})
+    handler = _registered_handler(services, "save_plan")
+
+    def request(name: str, **extra) -> ServiceCall:
+        data = SAVE_PLAN_SCHEMA(
+            {
+                "entity_id": ["vacuum.test"],
+                "name": name,
+                "rooms": [{"room": "Kitchen"}],
+                **extra,
+            }
+        )
+        return ServiceCall(hass, DOMAIN, "save_plan", data)
+
+    with patch(
+        "custom_components.matic_robot.service_context.saved_plan_context",
+        return_value=context,
+    ):
+        await handler(request("Morning clean", create_only=True))
+        original = manager.catalog.plans("serial")
+        for call in (
+            request("Morning-clean", create_only=True),
+            request("MORNING CLEAN", plan_id="other", create_only=True),
+        ):
+            with pytest.raises(ServiceValidationError) as raised:
+                await handler(call)
+            assert raised.value.translation_key == "plan_already_exists"
+            assert manager.catalog.plans("serial") == original
+        await handler(request("Renamed", plan_id="morning_clean"))
+        assert manager.catalog.plans("serial")["morning_clean"]["name"] == "Renamed"
 
 
 async def test_save_plan_rejects_names_that_produce_no_plan_id(hass) -> None:

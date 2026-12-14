@@ -10,20 +10,20 @@ Open **Plans** > **Create a plan**. Name the plan, then open **Rooms** or **Room
 and choose at least one item. Open a room to change its cleaning mode, coverage or schedule.
 New rooms use the robot's defaults. **Smart Stop** is off by default for each room and custom area.
 Choose **Cleaning order** to use **Smart Order** or **Saved order**. With **Saved order**,
-use the arrows to rearrange the list. Under **Rules** > **When finished**, choose whether
-the robot returns to the dock. Select **Save**.
+drag the handle or tap a row to choose its position. Select **Save**.
+New plans ask Matic to return to the dock after cleaning.
 
 <a id="run-and-edit"></a>
-Open a saved plan to preview its next run, including cleaning settings and work due.
-**Run plan** starts the clean. **Plan enabled** controls whether the plan can start here,
+Tap a saved plan anywhere except **Run** to edit its settings. Choose **Next run**
+to preview the run. **Reconnect** keeps room settings and restarts the schedule count when you save.
+**Run** starts the clean directly from the list. In **Edit**, **Plan enabled** controls whether the plan can start here,
 in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
-In **Edit**, **Show on home** adds a [shortcut](#home-shortcuts). **Cancel** asks before
-discarding changes. **More actions** > **Delete** removes the plan.
+**Show on Home** updates your [shortcuts](#home-shortcuts) immediately. Tap **Done** to leave an unchanged plan.
+After edits, tap **Save** or **Cancel**. Cancel asks before discarding changes. **More actions** > **Delete** removes the plan.
 
-A plan defines what to clean; Home Assistant automations decide when it runs.
 **Matic settings** (Settings > Devices & services > Matic (Unofficial) >
 Configure) sets the default plan and resets room cleaning history. Rooms can
-also have [room schedules](room-schedules.md) for mopping or deeper vacuuming.
+also have [cleaning routines](room-schedules.md).
 
 <a id="how-a-plan-runs"></a>
 ### How a plan runs
@@ -55,54 +55,57 @@ as listed, every time.
 <a id="occupied-rooms"></a>
 ### Occupied rooms
 
-With **Hold occupied rooms** on, a plan leaves out any room whose occupancy or
-presence sensor is on when the run starts. The sensors are the `binary_sensor`
-entities with the **Occupancy** or **Presence** class in the Home Assistant
-area the room is assigned to (the same area **Clean area** uses). A plan can
-name one sensor for a room instead with `occupancy_sensors`.
+Turn on **Skip occupied rooms** and tap a room to see its sensors.
+**Automatic** skips the room if any enabled occupancy or presence sensor in its Home Assistant area detects someone.
+Choose one sensor to use it alone for this room in this plan (`occupancy_sensors`).
+For example, choosing Kitchen’s sensor for Office skips Office when Kitchen is occupied.
+Kitchen’s settings stay the same. Choose **Automatic** to clear the override and save the plan. Custom areas are unaffected.
 
 A held room is not cleaned, gets no result and keeps its place, so under Smart
-Order it is first in line for the next run. The Run view lists held rooms and
-the sensor holding each one, and each held room fires **Room held**. A sensor
+Order its priority carries over to the next run. **Skipped for now** shows why a room is skipped.
+Tap a missing room to update it. Each occupied room held back fires **Room held**. A sensor
 that is off, unknown or unavailable never holds a room. Occupancy is read once
 when the run starts; a room that becomes occupied later is still cleaned. If
 every room is held and the plan has no custom areas, the run does not start.
 
 ### Stopping a plan
 
-Stop uses the Smart Stop setting for the current room or custom area in this
-plan:
+Open **Plans > your plan > Rooms**, choose a room and turn on **Smart Stop**.
+Drag the slider or use **−** and **+** to adjust by one percentage point.
+For one run, use **Choose rooms**. Matic Map and [Stop cleaning](actions.md#stopping-a-plan)
+in automations follow the same rules. The Matic app and robot controls work independently.
 
 - **Off** sends the robot to the dock immediately, without checking progress.
 - **On for a room** finishes the room before docking when its estimated
-  progress is unknown or reaches its threshold (50% by default). Below that
-  percent the robot docks immediately. Choose **0%** to always finish.
+  progress reaches its threshold (50% by default). If progress is lower or
+  unknown, Matic docks immediately. Choose **0%** to always finish the room,
+  even when progress is unknown.
 - **On for a custom area** finishes that area before docking.
 
-The robot starts no further rooms; an immediate stop leaves progress unchanged.
-Changes apply to future runs. While a room finishes, **Stop now and dock** stops
-right away. Progress is estimated from earlier cleans, not measured floor area.
-Pause and resume keep the plan; a separate clean, Stop or Dock replaces it.
+**Finish after this room** or **Finish after this area** ends the run there.
+Smart Stop estimates progress from earlier cleans. No further rooms start after Stop.
+Pause and resume keep the plan. A separate clean, Stop or Dock replaces it.
+If paused, **Resume** finishes that space before docking. **Stop now and dock**
+ends cleaning immediately. Both buttons disappear when Matic checks the result or heads back to the dock.
 
 <a id="map-studio"></a>
 
 ## Matic Map
 
-See [Matic Map](map.md) for the tabs, moving around, map options, past cleans
-and saved maps.
+See [Matic Map](map.md) for navigation, layers, past cleans and saved maps.
 
 ## One-time cleaning
 
 For a spill, choose **Home** > **Clean an area**, draw on the current floor, review the spot and tap **Clean once**. There is no need to name or save it.
 
-On **Home**, **Clean everything** uses the robot's defaults, room schedules and daily limits for every room on its floor.
-**Repeat** starts the named clean; **Choose rooms** selects rooms from the map or list.
-**Cleaning settings** starts from robot defaults; set mode and coverage for the whole clean.
-**Set per room** changes one room and its [daily clean limit](room-schedules.md#daily-clean-limit).
-Coverage is **Quick**, **Optimal** or **Heavy duty** and doesn't change mopping;
-the robot's **Double-pass mopping** setting adds a mop pass. When a room's
-schedule has work due, **Use room schedules** includes it; turn it off to use
-only your settings ([room schedules](room-schedules.md#one-time-room-cleans)).
+On **Home**, **Clean everything** uses the robot's defaults, shared frequency rules and daily limits for every room on its floor.
+Tap **Repeat** to pick from the last five cleans. Tap outside to cancel.
+In **Choose rooms**, select rooms on the map or list. **Cleaning settings** sets the mode and coverage.
+Expand a room to change its settings or [daily clean limit](room-schedules.md#daily-clean-limit).
+Coverage affects vacuuming. **Double-pass mopping** adds a mop pass across the robot’s cleans.
+**Use shared routines** includes [work due today](room-schedules.md#one-time-room-cleans).
+**Save as plan** copies your chosen settings and Smart Stop thresholds into a draft.
+Extra work due today stays separate. Discard the draft to return to your selection.
 The line above the button lists the rooms in order, then "back to the dock",
 and says when the clean needs more than one part. Pause, Resume and Stop are in
 the [Now bar](map.md#now-bar).
@@ -140,9 +143,7 @@ Assistant; automations need only the saved name.
 
 ## Home shortcuts
 
-New plans and custom areas show on **Home** under **Shortcuts** until you turn
-**Show on home** off on their screen. **Edit shortcuts**, at the end of the
-**Shortcuts** heading, moves items up or down; choose **Done editing
-shortcuts** when finished. Choices and order are saved per Home Assistant user
-and robot. A shortcut runs exactly as **Run plan** or **Clean this area**
-would, says why when it can't, and shows **Stop** while it runs.
+New plans and areas appear on **Home** by default. Turn off **Show on Home** to hide one.
+Tap a plan to edit it or **Run** to start. If shortcuts don’t load, tap **Try again** in settings.
+Tap the dotted handle beside **Shortcuts**. Drag a row by its handle or use the arrows.
+Each move saves automatically for you and this robot. Tap **Done** to exit.

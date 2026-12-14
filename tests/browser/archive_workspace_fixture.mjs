@@ -28,7 +28,7 @@ export async function mountArchive(page, { detail = false } = {}) {
     const rows = [1, 2].map((n) => ({ id: id(n), content_id: "a".repeat(24), created_at: "2026-10-31T10:00:00Z",
       revision: 7, point_count: 5300, scene_url: `/saved/${id(n)}`, name: `Saved ${n}`, retention: "automatic",
       deleted_until: null, imported: false, comparison_group: null, frame: null, compressed_bytes: 50 }));
-    const wireCatalog = () => ({ generation: control.generation, capture_paused: control.capturePaused,
+    const wireCatalog = () => ({ generation: control.generation, capture_paused: control.capturePaused, retention_days: control.retentionDays,
       capacity_blocked: control.capacityBlocked, records: rows,
       usage: { record_count: rows.length, automatic_count: rows.length, kept_count: 0, trash_count: 0, compressed_bytes: rows.reduce((sum, row) => sum + row.compressed_bytes, 0),
         active_compressed_bytes: rows.reduce((sum, row) => sum + row.compressed_bytes, 0), trash_compressed_bytes: 0, reserved_bytes: 0, reserved_count: 0 } });
@@ -36,9 +36,9 @@ export async function mountArchive(page, { detail = false } = {}) {
     history.floors = [history.floors[0]];
     history.floors[0].snapshots = rows.map((row) => ({ id: row.id, createdAt: row.created_at, revision: row.revision,
       pointCount: row.point_count, sceneUrl: row.scene_url }));
-    const control = { capture: null, captureError: null, pendingCapture: null, deny: false, failReadback: false, missingCaptureCatalog: false, ambiguousDelete: false, deleteApplied: false,
-      capacityBlocked: false, capturePaused: false, generation: 7, acknowledged: false, exportGate: null,
-      calls: [], sceneReads: [], events: [], downloads: [], urls: [] };
+    const control = { retentionDays: 30, capture: null, captureError: null, pendingCapture: null, deny: false, failReadback: false, missingCaptureCatalog: false, ambiguousDelete: false, deleteApplied: false,
+      capacityBlocked: false, capturePaused: false, generation: 7, acknowledged: false,
+      calls: [], sceneReads: [], events: [] };
     const backend = {
       catalog: async () => [entry], history: async () => history,
       scene: async (path, revision, _complete, source) => {
@@ -63,10 +63,17 @@ export async function mountArchive(page, { detail = false } = {}) {
           }
           return control.missingCaptureCatalog ? result : { ...result, catalog: wireCatalog() };
         }
-        if (operation === "export") return new Promise((resolve) => { control.exportGate = resolve; });
         if (control.deny) throw Object.assign(new Error("denied"), { status: 403 });
         if (body) {
           control.acknowledged = true;
+          if (body.action === "set_retention") {
+            control.retentionDays = body.retention_days;
+            return { generation: ++control.generation, request_id: body.request_id };
+          }
+          if (body.action === "pause_capture" || body.action === "resume_capture") {
+            control.capturePaused = body.action === "pause_capture";
+            return { generation: ++control.generation, request_id: body.request_id };
+          }
           if (control.ambiguousDelete && (body.action === "delete" || body.action === "permanent_delete")) {
             const deleted = new Set(body.record_ids);
             rows.splice(0, rows.length, ...rows.filter((row) => !deleted.has(row.id)));
@@ -103,19 +110,15 @@ export async function mountArchive(page, { detail = false } = {}) {
       if (intent.type === "refresh-history") void effects.refreshHistory(intent.historyId);
     };
     const unsubscribe = store.subscribe((state) => { element.state = state; mainCanvas.state = state; });
-    const create = URL.createObjectURL.bind(URL);
-    URL.createObjectURL = (blob) => { const url = create(blob); control.urls.push(url); return url; };
-    const click = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = function () { control.downloads.push({ href: this.href, download: this.download }); };
     document.body.append(mainCanvas, element);
     window.archiveRun = { element, mainCanvas, store, effects, control, backend,
-      cleanup: () => { unsubscribe(); element.remove(); mainCanvas.remove(); effects.dispose(); URL.createObjectURL = create; HTMLAnchorElement.prototype.click = click; } };
+      cleanup: () => { unsubscribe(); element.remove(); mainCanvas.remove(); effects.dispose(); } };
     await element.updateComplete;
   }, detail);
   if (detail) {
     await expect(page.getByRole("region", { name: "Saved map details" })).toBeVisible();
   } else {
-    await expect(page.getByRole("checkbox", { name: "Saved 1", exact: true })).toBeVisible();
+    await expect(page.locator("article.record summary").filter({ hasText: "Saved 1" })).toBeVisible();
   }
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.resources.scene.value?.source)).toBe("history");
 }

@@ -52,6 +52,15 @@ async function stableSheetHeight(sheet) {
   });
 }
 
+test("Robot settings leaves the small map preview clear until Full map opens", async ({ page }) => {
+  const gallery = await stage(page, "robot", { width: 390, height: 844 });
+  await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "full");
+  const camera = gallery.locator(".camera-steps");
+  await expect(camera).toBeHidden();
+  await gallery.getByRole("button", { name: "Full map", exact: true }).click();
+  await expect(camera).toBeVisible();
+});
+
 test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
   test("Stop accepted reads Stopping at once, and Stop waits in place", async ({ page }) => {
     const gallery = await stage(page, "stopping-command", { width: 1440, height: 900 });
@@ -87,16 +96,18 @@ test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
   });
 
   test("no status detail restates its title", async ({ page }) => {
-    // The walk takes about 22 seconds locally; leave room for a slow shard.
     test.setTimeout(60_000);
     const gallery = await stage(page, "ready", { width: 1440, height: 900 });
     // Every gallery scenario, with and without a battery reading, walked in the
     // page: one round trip per scenario made this the suite's slowest test.
     const strips = await gallery.evaluate(async (element) => {
       const { GALLERY_SCENARIOS } = await import("/map_studio_v4-review/review.js");
-      // Lit renders in microtasks, so a task boundary is enough; waiting for
-      // frames would also wait for the map to draw each scenario.
-      const settle = () => new Promise((resolve) => setTimeout(resolve));
+      // The status strip belongs to the shell. Wait for its actual render
+      // without scheduling a full map redraw between every battery reading.
+      const settle = async () => {
+        await element.updateComplete;
+        await element.shadowRoot.querySelector(".shell").updateComplete;
+      };
       // Every match through open shadow roots, as a Playwright locator reads.
       const findAll = (root, selector) => [
         ...root.querySelectorAll(selector),
@@ -108,10 +119,10 @@ test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
           .join("")
           .trim();
       const seen = [];
-      for (const battery of [92, null]) {
-        for (const scenario of GALLERY_SCENARIOS) {
-          element.setScenario(scenario);
-          await settle();
+      for (const scenario of GALLERY_SCENARIOS) {
+        element.setScenario(scenario);
+        await settle();
+        for (const battery of [92, null]) {
           element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), batteryPercent: battery });
           await settle();
           seen.push({ scenario, battery, title: text(".now-title"), detail: text(".now-detail") });
@@ -205,7 +216,11 @@ test.describe("compact sheet at 844×390 (MS-RESP-01, -02, -03)", () => {
     await patch(gallery, { view: "three", fullMap: true });
     const canvas = gallery.locator("matic-map-canvas-v4");
     await expect(canvas).not.toHaveAttribute("data-short", /.*/u);
-    await expect(canvas.locator(".camera-steps")).toBeVisible();
+    const camera = canvas.getByRole("toolbar", { name: "Map camera controls" });
+    await expect(camera).toBeVisible();
+    for (const label of ["Rotate left", "Lower viewing angle", "Raise viewing angle", "Rotate right"]) {
+      await expect(camera.getByRole("button", { name: label, exact: true })).toHaveAttribute("title", label);
+    }
     const view = canvas.getByRole("button", { name: "Map options", exact: true });
     await expect(view).toBeVisible();
     await view.click();

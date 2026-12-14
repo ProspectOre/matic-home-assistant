@@ -1,3 +1,4 @@
+import { leavePlanEditor } from "./draft-navigation";
 import type { RoomPreviewController } from "./room-preview-controller";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
@@ -163,7 +164,7 @@ export class EffectController {
     this.#pins.saveHomePin(pin, pinned, previous);
     return true;
   }
-  moveHomePin(pin: HomePin, direction: -1 | 1): void {
+  moveHomePin(pin: HomePin, direction: number): void {
     if (!this.#pins || this.#store.value.homePins.status !== "ready") {
       this.#store.dispatch({ type: "result", notice: notice("warning", "v4_pins_unavailable", "Home shortcuts are still loading. Try again shortly.") });
       return;
@@ -265,7 +266,7 @@ export class EffectController {
       disposed: () => this.#disposed,
       refreshCatalog: () => { void this.refreshCatalog(true); },
       failureNotice: async (error, request) => {
-        if (request.data.command === "redo_last_clean") {
+        if (request.data.command === "redo_last_clean" || request.data.command === "redo_recent_clean") {
           return this.#runs?.repeatFailure(error) ?? actionUnconfirmedNotice;
         }
         const writes = await this.#catalogWritesModule();
@@ -444,7 +445,7 @@ export class EffectController {
   }
 
   /** Reports a failed effects chunk on the read it stops; whether it said so. */
-  #unavailable(read: "plans" | "areas" | "history", problem: string): boolean {
+  #unavailable(read: "plans" | "areas" | "history" | "runs", problem: string): boolean {
     const state = this.#store.value;
     if (this.#disposed || !this.#pageLifecycle.active
       || (read === "history" ? !state.host.connected : !canReadFloorResources(state))) return false;
@@ -457,7 +458,9 @@ export class EffectController {
   #runResources(): Promise<InstanceType<typeof import("./run-history-resources").RunHistoryResources> | null> {
     if (this.#runs) return Promise.resolve(this.#runs);
     if (this.#disposed) return Promise.resolve(null);
-    this.#runsLoad ??= import("./run-history-resources").then(({ RunHistoryResources }) => {
+    this.#runsLoad ??= this.#effectsChunk(import("./run-history-resources")).then((module) => {
+      if (!module) return null;
+      const { RunHistoryResources } = module;
       if (this.#disposed) return null;
       this.#runs ??= new RunHistoryResources(this.#store, this.#backend, this.#requests, {
         disposed: () => this.#disposed,
@@ -466,7 +469,10 @@ export class EffectController {
       });
       return this.#runs;
     }).catch(() => null);
-    return this.#runsLoad;
+    return this.#runsLoad.then((runs) => {
+      if (!runs) this.#unavailable("runs", "runs-module-unavailable");
+      return runs;
+    });
   }
 
   #suspendPage(): void {
@@ -863,8 +869,8 @@ export class EffectController {
   }
 
   // The home plan card passes origin "home".
-  selectPlan(planId: string | null, preserveNotice = false, origin?: PlanOrigin): void {
-    this.#store.dispatch({ type: "transition", ...planSelection(this.#store.value, planId, preserveNotice, origin) });
+  selectPlan(planId: string | null, preserveNotice = false, origin?: PlanOrigin, edit = false): void {
+    this.#store.dispatch({ type: "transition", ...planSelection(this.#store.value, planId, preserveNotice, origin, edit) });
     // Edit offers the saved custom areas, so a plan reads them as Your areas does.
     if (this.#store.value.resources.areas.status === "idle") void this.loadAreas();
   }
@@ -1082,9 +1088,9 @@ export class EffectController {
         await this.saveArea(settled);
         return;
       case "save-plan":
-        // A clean saved plan has nothing to write: Done returns to Run.
+        // A clean saved plan has nothing to write: Done returns to the editor’s launcher.
         if (this.#store.value.planDraft.id && !this.#store.value.planDraft.dirty) {
-          this.#store.dispatch({ type: "set-plan-view", view: "run" });
+          this.#store.dispatch(leavePlanEditor(this.#store.value));
           settled?.(true);
         } else await this.savePlan(settled);
         return;

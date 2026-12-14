@@ -424,3 +424,29 @@ def test_viewpoint_actions_take_exactly_one_robot(entity_ids: list[str]) -> None
         service_photos._one_robot(entity_ids)
 
     assert raised.value.translation_key == "single_robot_required"
+
+
+def test_one_tour_position_requires_current_map_and_safe_room(monkeypatch) -> None:
+    key = "a" * 64
+    monkeypatch.setattr(photo_tours, "map_session_key", lambda _: key)
+    pose = {"map_session_key": key, "x": 3, "y": 1, "heading": math.pi / 2}
+    data = {"room": "study", "pose": pose, "look_around": 2}
+    stop = TourStop(**PHOTO_TOUR_STOP_SCHEMA(data))
+    entry = _tour_entry(DESK)
+    entry.runtime_data.viewpoints = None
+    shots = photo_tours._shots(entry, [stop])
+    assert [s.heading for s in shots] == pytest.approx([math.pi / 2, -math.pi / 2])
+    for invalid in ({"x": math.inf}, {"heading": math.nan}, {"map_session_key": ""}):
+        with pytest.raises(probatio.Invalid):
+            PHOTO_TOUR_STOP_SCHEMA(data | {"pose": pose | invalid})
+    with pytest.raises(probatio.Invalid):
+        PHOTO_TOUR_STOP_SCHEMA({"viewpoint": "Desk", "pose": pose})
+    for unsafe in (
+        replace(stop, room="kitchen"),
+        replace(stop, pose=pose | {"map_session_key": "b" * 64}),
+    ):
+        with pytest.raises(HomeAssistantError):
+            photo_tours._shots(entry, [unsafe])
+    with pytest.raises(HomeAssistantError) as blocked:
+        photo_tours._shots(_tour_entry(DESK, zones=(NO_GO_AT_DESK,)), [stop])
+    assert blocked.value.translation_key == "photo_tour_viewpoint_in_no_go_zone"

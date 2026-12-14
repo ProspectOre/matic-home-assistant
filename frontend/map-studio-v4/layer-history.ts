@@ -4,9 +4,9 @@ import { needsDraftConfirmation } from "./draft-navigation";
 import { parentOf } from "./spaces";
 
 // Browser Back follows the one Back rule (parentOf) to the space's root; a
-// saved plan's Edit sits one step above its Run view.
+// saved plan adds a step only when opened from its preview.
 const workflowDepth = (state: WorkspaceState): number => {
-  let depth = state.workflow === "plan" && state.planView === "edit" && state.planDraft.id !== null ? 1 : 0;
+  let depth = state.workflow === "plan" && state.planView === "edit" && state.planDraft.id !== null && !state.directPlanEdit ? 1 : 0;
   for (let parent = parentOf(state); parent !== null; parent = parentOf({ ...state, workflow: parent })) depth += 1;
   return depth;
 };
@@ -18,7 +18,7 @@ const layerDepth = (state: WorkspaceState): number =>
   + (state.dialog ? 1 : 0);
 
 /** A hash shaped as a link into the panel (space-link.ts parses it). */
-export const LINK_HASH = /^#(?:home|plans|activity|room)\b/u;
+export const LINK_HASH = /^#(?:home|plans|photos|activity|room)\b/u;
 
 interface LayerMarker {
   readonly owner: string;

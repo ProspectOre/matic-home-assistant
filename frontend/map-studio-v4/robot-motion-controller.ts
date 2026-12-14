@@ -83,7 +83,8 @@ export class RobotMotionController {
     this.#settleTimer = null;
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
-      await this.#backend.service(domain, service, data, entityId);
+      // A lost Stop acknowledgement must not hold the controls forever.
+      await this.#backend.service(domain, service, data, entityId, stopping ? { acknowledgementTimeout: "mutation" } : undefined);
       if (!current()) return false;
       if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
         // The backend has confirmed that this run will finish its current

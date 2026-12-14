@@ -267,8 +267,12 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
   const activityState = galleryActivityState(scenario, state, createGalleryState);
   if (activityState) return activityState;
   switch (scenario) {
-    case "ready":
-      return state;
+    case "ready": {
+      const history = syntheticRuns();
+      return { ...state, resources: { ...state.resources, runs: {
+        status: "ready", value: { ...history, runs: history.runs.slice(1) }, problem: null,
+      } } };
+    }
     case "wifi-survey": {
       const entry = { ...syntheticEntry(), wifiHeatmapUrl: "/api/matic_robot/wifi_heatmap/synthetic" };
       return { ...state, wifiSignal: galleryWifiSurvey(), resources: { ...state.resources, entry,
@@ -740,11 +744,12 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
     // The last managed clean stopped early. An older robot record can be
     // repeated, and the next scheduled clean has a name but no room count.
     case "home-room-card":
-    case "home-daily-summary":
-      return {
-        ...state,
-        nextSchedule: { name: "Weekday clean", startsAt: "2026-11-03T09:00:00-08:00", detail: null },
-      };
+    case "home-daily-summary": {
+      const next = new Date();
+      next.setHours(9, 0, 0, 0);
+      do next.setDate(next.getDate() + 1); while (next.getDay() === 0 || next.getDay() === 6);
+      return { ...state, nextSchedule: { name: "Weekday clean", startsAt: next.toISOString(), detail: null } };
+    }
     case "home-plan-due": {
       const saved = savedDailyPlan();
       const rooms = saved.rooms.map((room, index): PlanRoom => index === 0
@@ -760,7 +765,9 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         nextRunEstimateSeconds: null,
       }]));
     case "home-plan-blocked":
-      return withPlans(state, catalogWith([planWithRooms(savedDailyPlan(), savedDailyPlan().rooms, {
+      return withPlans(state, catalogWith([planWithRooms(savedDailyPlan(), savedDailyPlan().rooms.map((room, index): PlanRoom => index === 0
+        ? { ...room, cadence: { ...sharedCadencePolicy(), scope: "plan" }, cadenceReasons: ["cadence_progress_unverified"] }
+        : room), {
         nextRunPreview: previewFor([], { blocker: "cadence_progress_unverified" }),
         nextRunEstimateSeconds: null,
       })]));
@@ -911,7 +918,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       const review = createGalleryState("area-review-saved");
       return {
         ...withAreas(withPlans(review, catalogWith([savedDailyPlan(), only]))),
-        notice: notice("error", "v4_notice_area_in_plans_one", "Can't delete this area because it's all that {plans} cleans. Edit or delete that plan first.", {
+        notice: notice("error", "v4_notice_area_in_plans_one", "This is the only area in {plans}. Add a room or another area to that plan first.", {
           plans: "\"Entryway only\"",
         }),
       };

@@ -30,7 +30,7 @@ These change defaults; existing installs keep what they have.
   firmware Repair says what changed and what still works, in the three-part
   form, and offers one action or none.
 - **One vocabulary**, from [copy style](../copy-style.md#vocabulary): Smart
-  Order and Smart Stop are the feature names; "room schedule" everywhere
+  Order and Smart Stop are the feature names; "Cleaning routine" in room settings
   ("Smart cleaning" and "cadence" go); "Matic app schedules", not "Robot
   schedules"; "Cleaning history" for past runs across the entity, panel and
   docs. Action IDs, fields and wire values keep their names.
@@ -69,7 +69,8 @@ Smart Stop is configured per saved plan entry. Each room or area entry has a
 `smart_stop_threshold` from 0 to 100, default 50. There is no plan-wide
 control. With Smart Stop off, Stop docks immediately and leaves the plan's
 progress unchanged. With it on, a room finishes when its estimated progress is
-unknown or at least its threshold; an area always finishes. Legacy
+at least its threshold. Only 0% finishes a room with unknown progress.
+An enabled area always finishes. Legacy
 `finish_current_room` and `finish_current_room_threshold` plan inputs remain
 accepted but deprecated, and seed only entry settings that were not supplied.
 

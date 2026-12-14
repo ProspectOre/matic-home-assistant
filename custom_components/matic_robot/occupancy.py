@@ -9,13 +9,15 @@ cannot stop the house from being cleaned.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+
+from .plan_schema import OccupancySensorChoice
 
 OCCUPANCY_DEVICE_CLASSES = frozenset({"occupancy", "presence"})
 HOLD_REASON_OCCUPIED = "occupied"
@@ -69,21 +71,46 @@ def area_occupancy_sensors(hass: HomeAssistant, area_id: str) -> list[str]:
     An entity without its own area inherits its device's area, as it does
     everywhere else in Home Assistant.
     """
+    return sorted(sensor for sensor, area in _eligible_sensors(hass) if area == area_id)
+
+
+def _eligible_sensors(hass: HomeAssistant) -> Iterator[tuple[str, str | None]]:
     entities = er.async_get(hass)
     devices = dr.async_get(hass)
-    sensors: list[str] = []
     for entry in entities.entities.values():
         if entry.domain != "binary_sensor" or entry.disabled_by is not None:
             continue
         entry_area = entry.area_id
         if entry_area is None and entry.device_id is not None:
             entry_area = getattr(devices.async_get(entry.device_id), "area_id", None)
-        if entry_area != area_id:
-            continue
         device_class = entry.device_class or entry.original_device_class
         if device_class in OCCUPANCY_DEVICE_CLASSES:
-            sensors.append(entry.entity_id)
-    return sorted(sensors)
+            yield entry.entity_id, entry_area
+
+
+def occupancy_choices(
+    hass: HomeAssistant, entry_id: str, rooms: Iterable[str]
+) -> list[OccupancySensorChoice]:
+    """Use the same area rules as a run, including device-inherited areas."""
+    vacuum = entry_vacuum_entity_id(hass, entry_id)
+    areas = room_area_ids(hass, vacuum) if vacuum else {}
+    by_area: dict[str, list[str]] = {}
+    for room in rooms:
+        if room in areas:
+            by_area.setdefault(areas[room], []).append(room)
+    result: list[OccupancySensorChoice] = []
+    for sensor, area in _eligible_sensors(hass):
+        state = hass.states.get(sensor)
+        name = " ".join(state.name.split()) if state else sensor
+        result.append(
+            {
+                "entity_id": sensor,
+                "name": name[:255] if name.isprintable() and name else sensor,
+                "room_ids": by_area.get(area, []) if area else [],
+                "available": state is not None and state.state in {"on", "off"},
+            }
+        )
+    return sorted(result, key=lambda item: (item["name"].casefold(), item["entity_id"]))
 
 
 def occupancy_holds(

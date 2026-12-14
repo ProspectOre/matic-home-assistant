@@ -45,10 +45,29 @@ const homeReason = (root) => root.locator("matic-map-shell-v4").locator("#home-r
 const follows = (first, second) => first.evaluate((element, other) =>
   Boolean(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), second);
 
+test("a deliberate stop clears the last-clean alert even for a partial managed run", async ({ page }) => {
+  const gallery = await stage(page, { width: 390, height: 844 }, "steps=home-daily-summary");
+  const status = nowBar(gallery);
+  await expect(status).toContainText("Low battery");
+  const resources = await gallery.evaluate(element => element.getWorkspaceSnapshot().resources);
+  const { runs } = resources;
+  const latest = runs.value.runs[0];
+  for (const ending of ["stopped", "smart_stop"]) {
+    await patch(gallery, "state", { lastRun: { runId: latest.id, outcome: "partial", completedRoomCount: 1, roomCount: 3 },
+      resources: { ...resources, runs: { ...runs, value: { ...runs.value, runs: [{ ...latest, ending }] } } } });
+    await expect(status.locator(".battery-ring")).toBeVisible();
+    await expect(status.getByRole("button", { name: "Open this run" })).toHaveCount(0);
+  }
+});
+
 test("the idle battery indicator follows the reported charge and clears with missing data", async ({ page }) => {
   const gallery = await stage(page, { width: 1280, height: 800 });
   const status = nowBar(gallery);
   const ring = status.locator(".battery-ring");
+  const resources = await gallery.evaluate(element => element.getWorkspaceSnapshot().resources);
+  const { runs } = resources;
+  await patch(gallery, "state", { resources: { ...resources,
+    runs: { ...runs, value: { ...runs.value, runs: [] } } } });
   for (const batteryPercent of [0, 100]) {
     await patch(gallery, "state", { batteryPercent });
     await expect(status).toContainText(`${batteryPercent}% battery`);
@@ -122,11 +141,11 @@ test("Repeat needs an explicit robot session even when Last clean has a thumbnai
   });
   await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
   const lastClean = gallery.getByRole("button", { name: /Last clean/ });
-  await expect(lastClean).toBeVisible();
+  await expect(lastClean).toHaveCount(0);
+  await expect(gallery.locator(".now-bar")).not.toContainText(/Last clean|Cleaning stopped/);
   await repeat.click();
+  await gallery.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.__actions)).toContain("repeat-clean");
-  await lastClean.click();
-  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().selection.runId)).toBe("robot-run");
 });
 
 test("Home lazily loads its cleaning-history recovery action", async ({ page }) => {
@@ -540,14 +559,14 @@ for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400%
     await expect(repeat).toBeEnabled();
     const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
     const sheet = gallery.locator(".mobile-sheet");
-    while (await sheet.count() && await sheet.getAttribute("data-detent") !== "full" && await expand.isEnabled()) await expand.click();
+    while (await sheet.count() && await sheet.getAttribute("data-detent") !== "full" && await expand.isEnabled()) await expand.press("Enter");
     await bar(gallery).scrollIntoViewIfNeeded();
     const fit = await bar(gallery).evaluate((group) => {
       const box = group.getBoundingClientRect();
       return {
         overflow: group.scrollWidth - group.clientWidth,
         page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        buttons: [...group.querySelectorAll("button")].map((button) => {
+        buttons: [...group.querySelectorAll(":scope > button")].map((button) => {
           const own = button.getBoundingClientRect();
           return { clipped: button.scrollWidth - button.clientWidth, start: own.left - box.left, end: box.right - own.right };
         }),
@@ -565,3 +584,29 @@ for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400%
     await expect(bar(gallery).getByRole("button").nth(2)).toHaveText("Clean an area");
   });
 }
+
+test("Home fits one shortcut without a redundant heading and keeps the group named", async ({ page }) => {
+  const gallery = await stage(page, { width: 390, height: 844 });
+  const group = gallery.getByRole("group", { name: "Shortcuts", exact: true });
+  await expect(group.getByRole("button", { name: "Run Daily clean", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("heading", { name: "Shortcuts" })).toHaveCount(0);
+  const sheet = gallery.locator('.mobile-sheet[data-detent="half"]');
+  await expect.poll(async () => (await sheet.boundingBox())?.height).toBeLessThan(380);
+  const body = sheet.locator(".sheet-body");
+  expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+test("three Home shortcuts clear the navigation bar on a phone", async ({ page }) => {
+  const gallery = await stage(page, { width: 390, height: 844 }, "steps=home-shortcuts");
+  const shortcuts = gallery.locator(".home-shortcuts article");
+  await expect(shortcuts).toHaveCount(3);
+  const nav = gallery.getByRole("navigation", { name: "Spaces" });
+  await expect.poll(async () => {
+    const last = await shortcuts.last().boundingBox();
+    return (await nav.boundingBox()).y - last.y - last.height;
+  }).toBeGreaterThanOrEqual(8);
+  const reorder = gallery.getByRole("button", { name: "Reorder shortcuts" });
+  expect((await reorder.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await reorder.press("Enter");
+  await expect(gallery.getByRole("button", { name: "Done reordering shortcuts" })).toBeVisible();
+});

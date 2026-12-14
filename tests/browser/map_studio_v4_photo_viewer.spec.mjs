@@ -29,8 +29,8 @@ const GALLERY = {
   ] }],
 };
 
-const mount = async (page) => {
-  const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });
+const mount = async (page, photoGallery = GALLERY) => {
+  const { panelTag } = await installPanelFixture(page, { photoGallery });
   await page.evaluate(async (tag) => {
     const panel = window.__panelFixture.createPanel();
     document.body.append(panel);
@@ -40,7 +40,7 @@ const mount = async (page) => {
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
-  await expect(gallery.locator(".shot img")).toHaveCount(6);
+  await expect(gallery.locator(".shot img")).toHaveCount(photoGallery.albums[0].photos.length);
   return gallery;
 };
 const open = async (gallery, index) => {
@@ -105,7 +105,7 @@ test("Compare with earlier shows the newest earlier photo of the same view besid
   await viewer.getByRole("button", { name: "Compare with earlier" }).click();
   // The turned photo shares the spot but not the view, so "near" is chosen.
   await expect(viewer.getByRole("img")).toHaveCount(2);
-  await expect(viewer.locator("figcaption")).toHaveText([/^Hall · /, /^Hall · /]);
+  await expect(viewer.locator("figcaption")).toHaveText([/^Earlier.*Nov 19/, /^Selected.*Nov 19/]);
   const reads = await page.evaluate(() => window.__photoReads);
   expect(reads).toContain(`${ROUTE}/near`);
   expect(reads).not.toContain(`${ROUTE}/turned`);
@@ -125,7 +125,7 @@ test("Compare with earlier shows the newest earlier photo of the same view besid
   // Without a pose, photos of the same area compare.
   await viewer.getByRole("button", { name: "Older" }).click();
   await viewer.getByRole("button", { name: "Compare with earlier" }).click();
-  await expect(viewer.locator("figcaption")).toHaveText([/^Den · Nov 16/, /^Den · Nov 17/]);
+  await expect(viewer.locator("figcaption")).toHaveText([/^Earlier.*Nov 16/, /^Selected.*Nov 17/]);
 });
 
 for (const { orientation, viewport, safe, fontSize } of [
@@ -189,4 +189,71 @@ test("photo actions and navigation can scroll into the safe area at large text s
   await expect(viewer.getByRole("img")).toBeInViewport({ ratio: 0.95 });
   await viewer.getByRole("button", { name: "Close" }).click();
   await expect(viewer).toHaveCount(0);
+});
+
+for (const failed of ["near", "now"]) {
+  test(`Compare recovers just the failed ${failed} photo without dropping the other`, async ({ page }) => {
+    const gallery = await mount(page);
+    await page.evaluate(path => { window.__photoFailures = [path]; }, `${ROUTE}/${failed}`);
+    await gallery.locator(".shot").first().click();
+    const viewer = gallery.getByRole("dialog");
+    await viewer.getByRole("button", { name: "Compare with earlier" }).click();
+    await expect(viewer.getByRole("alert")).toHaveText("Couldn't load this photo.");
+    await expect(viewer.getByRole("img")).toHaveCount(1);
+    const retained = await viewer.getByRole("img").getAttribute("src");
+    await page.evaluate(() => { window.__photoFailures = []; });
+    await viewer.getByRole("button", { name: "Try again" }).click();
+    await expect(viewer.getByRole("img")).toHaveCount(2);
+    await expect(viewer.getByRole("alert")).toHaveCount(0);
+    expect(await viewer.getByRole("img").evaluateAll(images => images.map(image => image.src))).toContain(retained);
+  });
+}
+
+test("Compare skips photos taken at the same instant or on another floor with the same room name", async ({ page }) => {
+  const gallery = await mount(page, { ...GALLERY, albums: [{ album:"manual", photos:[
+    shot("a", "2026-11-19T18:00:00Z"),
+    shot("b", "2026-11-19T18:00:00Z"),
+    shot("other", "2026-11-19T17:00:00Z", { pose: { ...AT_DOOR, mission_id:8 } }),
+    shot("earlier", "2026-11-18T18:00:00Z"),
+  ] }] });
+  const viewer = await open(gallery, 0);
+  await viewer.getByRole("button", { name:"Compare with earlier" }).click();
+  await expect(viewer.getByRole("img")).toHaveCount(2);
+  await expect(viewer.locator("figcaption").first()).toContainText("Nov 18");
+  expect(await page.evaluate(() => window.__photoReads)).not.toContain(ROUTE + "/other");
+});
+
+test("the viewer stays in the selected room and ignores vertical drags", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await mount(page);
+  await gallery.getByLabel("Room or viewpoint").selectOption("Den");
+  const viewer = await open(gallery, 0);
+  await expect(viewer.locator(".position")).toHaveText("1 of 2");
+  await page.mouse.move(250, 260);
+  await page.mouse.down();
+  await page.mouse.move(160, 540, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.press("ArrowLeft");
+  await expect(viewer.locator(".position")).toHaveText("1 of 2");
+  await page.keyboard.press("ArrowRight");
+  await expect(viewer.locator(".position")).toHaveText("2 of 2");
+  await expect(viewer).toHaveAccessibleName(/^Den/);
+});
+
+test("unstar in a filtered viewer keeps the photo open and skips unstarred comparisons", async ({ page }) => {
+  const data = structuredClone(GALLERY);
+  data.albums[0].photos[0].starred = true;
+  const gallery = await mount(page, data);
+  await gallery.getByRole("button", { name: "Starred only" }).click();
+  const viewer = await open(gallery, 0);
+  await viewer.getByRole("button", { name: "Compare with earlier" }).click();
+  await expect(viewer.locator("figcaption").first()).toContainText("Nov 18");
+  await viewer.getByRole("button", { name: "Show one photo" }).click();
+  await viewer.getByRole("button", { name: "Star", exact: true }).click();
+  await expect(viewer.getByRole("button", { name: "Star", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await viewer.getByRole("button", { name: "Older" }).click();
+  await expect(viewer).toHaveAccessibleName(/Nov 18/);
+  await expect(viewer.getByRole("button", { name: "Newer" })).toHaveAttribute("aria-disabled", "true");
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(gallery.locator(".shot")).toHaveCount(1);
 });

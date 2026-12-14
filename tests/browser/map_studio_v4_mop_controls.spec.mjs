@@ -189,22 +189,29 @@ async function gallery(page, scenario) {
 }
 
 for (const mobile of [false, true]) {
-  test(`contextual mop controls preserve values and report unknown without a false off state${mobile ? " @mobile" : ""}`, async ({ page }) => {
+  test(`only robot settings expose double-pass mopping and preserve unknown state${mobile ? " @mobile" : ""}`, async ({ page }) => {
     const ui = await gallery(page, "rooms-ready");
     await ui.getByRole("button", { name: /^Cleaning settings / }).click();
     const settings = ui.getByRole("dialog", { name: "Cleaning settings" });
     const mode = settings.getByRole("combobox", { name: "Cleaning mode", exact: true });
     const coverage = settings.getByRole("combobox", { name: "Vacuum coverage", exact: true });
     // The fixture has scheduled mopping due even though its base mode is Vacuum.
-    await expect(settings.getByRole("switch", { name: "Double-pass mopping" })).toBeVisible();
-    await settings.getByRole("switch", { name: "Use room schedules" }).click();
+    await expect(settings.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
+    await settings.getByRole("switch", { name: "Use shared routines" }).click();
     await expect(settings.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
     await coverage.selectOption("heavy_duty");
     await mode.selectOption("mop");
     await expect(coverage).toHaveCount(0);
-    const toggle = settings.getByRole("switch", { name: "Double-pass mopping" });
+    await expect(settings.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
+    await mode.selectOption("vacuum_and_mop");
+    await expect(coverage).toHaveValue("heavy_duty");
+    await settings.getByRole("button", { name: "Done" }).click();
+    await ui.locator(".robot-name").click();
+    const toggle = ui.getByRole("switch", { name: "Double-pass mopping" });
+    await expect(toggle).toHaveCount(1);
     await expect(toggle).toHaveAttribute("aria-checked", "false");
-    await expect(toggle).toHaveAccessibleDescription("Every mopping clean · saves right away");
+    await expect(toggle).toHaveAccessibleDescription("Mop each area twice on every run.");
+    await page.screenshot({ path: test.info().outputPath("robot-mop.png"), scale: "css", animations: "disabled" });
     await ui.evaluate(element => {
       const state = element.getWorkspaceSnapshot();
       element.__mopActions = [];
@@ -219,8 +226,8 @@ for (const mobile of [false, true]) {
       element.replaceWorkspaceState({ ...state, deepMop: { ...state.deepMop, enabled: null } });
     });
     await expect(toggle).toHaveCount(0);
-    await expect(settings.getByText("Double-pass mopping", { exact: true })).toBeVisible();
-    await expect(settings.getByText("Unavailable", { exact: true })).toBeVisible();
+    await expect(ui.getByText("Double-pass mopping", { exact: true })).toBeVisible();
+    await expect(ui.getByText("Unavailable", { exact: true })).toBeVisible();
     await ui.evaluate(element => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, coherence: "current", map: { ...state.map, complete: true }, deepMop: { ...state.deepMop, enabled: true } });
@@ -234,11 +241,6 @@ for (const mobile of [false, true]) {
     await expect(toggle).toHaveAttribute("aria-busy", "true");
     await expect(toggle).toHaveAccessibleDescription("Saving…");
     await ui.evaluate(element => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), command: "idle", pendingAction: null }));
-    await mode.selectOption("vacuum_and_mop");
-    await expect(coverage).toHaveValue("heavy_duty");
-    await mode.selectOption("vacuum");
-    await expect(toggle).toHaveCount(0);
-    await expect(coverage).toHaveValue("heavy_duty");
   });
 }
 
@@ -255,7 +257,7 @@ for (const scenario of ["area-review-saved", "plan-edit-areas"]) {
     await coverage.selectOption("heavy_duty");
     await mode.selectOption("mop");
     await expect(coverage).toHaveCount(0);
-    await expect(ui.getByRole("switch", { name: "Double-pass mopping" })).toBeVisible();
+    await expect(ui.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
     await mode.selectOption("vacuum_and_mop");
     await expect(coverage).toHaveValue("heavy_duty");
     await mode.selectOption("vacuum");

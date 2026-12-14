@@ -1,3 +1,4 @@
+import { leavePlanEditor } from "./draft-navigation";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
@@ -62,7 +63,7 @@ class MaticPlanToolsV4 extends LitElement {
   #deleteReason(): string | null {
     const { command, pendingAction, planDraft } = this.state;
     if (pendingAction === "save-plan") return this.#t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.");
-    if (planDraft.dirty) return this.#t("v4_delete_plan_unsaved", "Can't delete this plan until you save or cancel your changes.");
+    if (planDraft.dirty) return this.#t("v4_delete_plan_unsaved", "Save or discard your changes first.");
     return command === "pending" ? this.#t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.") : null;
   }
 
@@ -133,7 +134,7 @@ if (!customElements.get(PLAN_TOOLS_TAG)) customElements.define(PLAN_TOOLS_TAG, M
 
 // The plan's heading: Run's plan name isolated in <bdi>, and the chip that
 // says the draft has unsaved changes.
-export const planTitle = (state: WorkspaceState, title: string, t: Translate) => html`${state.planView === "run" ? html`<bdi>${title}</bdi>` : title}${state.planDraft.dirty
+export const planTitle = (state: WorkspaceState, title: string, t: Translate) => html`${state.planView === "run" ? html`<bdi>${title}</bdi>` : title}${state.planDraft.id && state.planDraft.dirty
   ? html` <span class="ms-chip">${t("v4_plan_unsaved", "Unsaved changes")}</span>` : nothing}`;
 
 const planToolsTag = unsafeStatic(PLAN_TOOLS_TAG);
@@ -147,7 +148,7 @@ export const planTools = (state: WorkspaceState, localize: Localize | undefined,
 ></${planToolsTag}>`;
 
 /**
- * Edit's Cancel: back to Run, or to the picker for a new
+ * Done or Cancel returns to Run, or to the picker for a new
  * plan, asking first when there are edits. Only a save in flight holds it,
  * and then Save's own reason line, when shown, is Cancel's too.
  */
@@ -158,18 +159,19 @@ export const planCancel = (
   leave: (intent: WorkspaceIntent, launcher: EventTarget | null) => void,
 ) => {
   const busy = state.pendingAction === "save-plan";
+  const done = state.planDraft.id !== null && !state.planDraft.dirty;
   const reasonId = primary?.id === "save-plan" ? "primary-reason" : "cancel-reason";
   return html`
     <button
-      class="ms-btn ms-btn--block ms-btn--lg ms-btn--secondary"
+      class=${done ? "ms-btn ms-btn--block ms-btn--lg ms-btn--primary" : "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary"}
       type="button"
       data-dialog-launcher="discardDraft"
       aria-disabled=${busy ? "true" : nothing}
       aria-describedby=${busy ? reasonId : nothing}
       @click=${(event: Event) => {
-        if (!busy) leave(state.planDraft.id ? { type: "set-plan-view", view: "run" } : { type: "open-workflow", workflow: "plans" }, event.currentTarget);
+        if (!busy) leave(leavePlanEditor(state), event.currentTarget);
       }}
-    >${t("v4_cancel", "Cancel")}</button>
+    >${done ? t("v4_action_done", "Done") : t("v4_cancel", "Cancel")}</button>
     ${busy && reasonId === "cancel-reason" ? html`<p class="action-reason" id=${reasonId}>${t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.")}</p>` : nothing}
   `;
 };
@@ -237,6 +239,11 @@ export const focusPlanTarget = (
   root: ParentNode,
   visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
 ): boolean => {
+  // The deferred heading focus must not interrupt typing in the new view.
+  if (state.workflow === "plan" && state.planView === "edit") {
+    const panel = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot;
+    if (panel?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot?.activeElement) return true;
+  }
   const target = planFocusTarget(previous, state, root);
   if (!visible(target)) return false;
   target.scrollIntoView({ block: "nearest" });

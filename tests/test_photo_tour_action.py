@@ -3,8 +3,9 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from homeassistant.core import ServiceCall
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.photo_tours import TourStop
@@ -146,3 +147,30 @@ async def test_a_stop_one_robot_lacks_is_reported_for_every_robot() -> None:
         "viewpoint_unknown",
     ]
     tour.assert_not_awaited()
+
+
+async def test_temporary_camera_positions_require_an_administrator() -> None:
+    hass = SimpleNamespace(data={})
+    services = await _registered_services(hass)
+    call = ServiceCall(
+        hass,
+        DOMAIN,
+        "run_photo_tour",
+        {
+            "entity_id": ["vacuum.a"],
+            "stops": [
+                {
+                    "room": "kitchen",
+                    "pose": {"x": 1, "y": 1, "heading": 0, "map_session_key": "a" * 64},
+                }
+            ],
+        },
+    )
+    with (
+        patch(
+            "custom_components.matic_robot.service_context.resolve_loaded_matic_vacuums",
+            return_value=["vacuum.a"],
+        ),
+        pytest.raises(Unauthorized),
+    ):
+        await _registered_handler(services, "run_photo_tour")(call)

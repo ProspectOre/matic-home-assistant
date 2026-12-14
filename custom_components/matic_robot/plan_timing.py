@@ -340,12 +340,12 @@ def smart_stop_finishes_target(
 ) -> bool:
     """Whether Stop will finish the admitted room or area before docking.
 
-    An enabled area has no estimate, and an unknown room estimate safely
-    keeps the current entry. Callers must short-circuit disabled policies.
+    Enabled areas and rooms set to 0% always finish. Positive room
+    thresholds require a known estimate. Callers handle disabled policies.
     """
-    return (
-        threshold is None or estimated_percent is None or estimated_percent >= threshold
-    )
+    if threshold is None or threshold == 0:
+        return True
+    return estimated_percent is not None and estimated_percent >= threshold
 
 
 def _estimated_progress(

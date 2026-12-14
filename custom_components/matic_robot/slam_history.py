@@ -86,6 +86,7 @@ class SlamHistoryStore:
         # changes only when this store instance is closed or removed.
         self._lifecycle_generation = 0
         self._capture_paused = False
+        self._retention_days: int | None = 30
         self._capacity_blocked = False
         self._reserved_bytes = 0
         self._requests: dict[str, tuple[str, HistoryAcknowledgement]] = {}
@@ -114,6 +115,17 @@ class SlamHistoryStore:
         self._generation = generation
         self._lifecycle_generation += 1
         self._capture_paused = paused
+        # Never age out an existing library just because the integration upgraded.
+        days = (
+            stored.get("retention_days")
+            if isinstance(stored, Mapping) and stored
+            else 30
+        )
+        self._retention_days = (
+            days
+            if type(days) is int and days in _history_format.RETENTION_DAYS
+            else None
+        )
         # Each stored reply is one this store sent.
         self._requests = cast(dict[str, tuple[str, HistoryAcknowledgement]], requests)
         migrated: list[_history_format.SlamHistorySnapshot] = []
@@ -277,6 +289,11 @@ class SlamHistoryStore:
         return self._generation
 
     @property
+    def retention_days(self) -> int | None:
+        """Age limit for automatic maps, or capacity-only rotation on upgrade."""
+        return self._retention_days
+
+    @property
     def capture_paused(self) -> bool:
         return self._capture_paused
 
@@ -437,6 +454,7 @@ class SlamHistoryStore:
         request_id: str,
         name: str | None = None,
         allow_kept: bool = False,
+        retention_days: int | None = None,
         now: datetime | None = None,
     ) -> HistoryAcknowledgement:
         """Apply one idempotent durable user mutation to exact record IDs."""
@@ -448,11 +466,32 @@ class SlamHistoryStore:
             or len(record_ids) > _history_format.MAX_HISTORY_ITEMS
             or any(not isinstance(record_id, str) for record_id in record_ids)
             or len(set(record_ids)) != len(record_ids)
-            or (action not in {"pause_capture", "resume_capture"} and not record_ids)
+            or (
+                action not in {"pause_capture", "resume_capture", "set_retention"}
+                and not record_ids
+            )
+            or (action != "set_retention" and retention_days is not None)
+            or (
+                action == "set_retention"
+                and (
+                    type(retention_days) is not int
+                    or retention_days not in _history_format.RETENTION_DAYS
+                    or record_ids
+                    or name is not None
+                    or allow_kept
+                )
+            )
         ):
             raise HistoryRequestError("invalid-history-mutation")
         fingerprint = json.dumps(
-            [action, sorted(record_ids), name, allow_kept], separators=(",", ":")
+            [
+                action,
+                sorted(record_ids),
+                name,
+                allow_kept,
+                *([retention_days] if retention_days is not None else []),
+            ],
+            separators=(",", ":"),
         )
         async with self._mutation_lock:
             prior = self._requests.get(request_id)
@@ -474,6 +513,7 @@ class SlamHistoryStore:
             before = list(self._snapshots)
             before_generation = self._generation
             before_paused = self._capture_paused
+            before_days = self._retention_days
             before_capacity_blocked = self._capacity_blocked
             if action == "keep":
                 for item in selected:
@@ -533,6 +573,8 @@ class SlamHistoryStore:
                     for item in self._snapshots
                     if item.record_id not in set(record_ids)
                 ]
+            elif action == "set_retention":
+                self._retention_days = retention_days
             elif action == "pause_capture":
                 self._capture_paused = True
             elif action == "resume_capture":
@@ -543,16 +585,7 @@ class SlamHistoryStore:
                 self._snapshots = [by_id[item.record_id] for item in self._snapshots]
             if action in {"permanent_delete", "unkeep"}:
                 self._capacity_blocked = False
-            if action in {"delete", "restore", "permanent_delete"}:
-                self._generation += 1
-            elif action in {
-                "keep",
-                "unkeep",
-                "rename",
-                "pause_capture",
-                "resume_capture",
-            }:
-                self._generation += 1
+            self._generation += 1
             response: HistoryAcknowledgement = {
                 "generation": self._generation,
                 "request_id": request_id,
@@ -567,22 +600,36 @@ class SlamHistoryStore:
                 self._snapshots = before
                 self._generation = before_generation
                 self._capture_paused = before_paused
+                self._retention_days = before_days
                 self._capacity_blocked = before_capacity_blocked
                 self._requests.pop(request_id, None)
                 raise
         self._notify()
         return response
 
+    def _deadline(self, item: _history_format.SlamHistorySnapshot) -> datetime | None:
+        if item.retention == "trash":
+            return item.deleted_until
+        if (
+            item.retention != "automatic"
+            or self._capture_paused
+            or not self._retention_days
+        ):
+            return None
+        try:
+            return item.created_at + timedelta(days=self._retention_days)
+        except OverflowError:
+            return None
+
     async def async_expire_trash(self, *, now: datetime | None = None) -> int:
-        """Permanently remove expired trash after revoking it from readers."""
+        """Expire automatic versions and trash in one durable update."""
         timestamp = (now or datetime.now(UTC)).astimezone(UTC)
         async with self._mutation_lock:
             expired = [
                 item
                 for item in self._snapshots
-                if item.retention == "trash"
-                and item.deleted_until is not None
-                and item.deleted_until <= timestamp
+                if (deadline := self._deadline(item)) is not None
+                and deadline <= timestamp
             ]
             if not expired:
                 return 0
@@ -602,13 +649,13 @@ class SlamHistoryStore:
         return len(expired)
 
     async def async_expire_trash_until_closed(self) -> None:
-        """Expire trash at its nearest deadline; task cancellation follows unload."""
+        """Expire saved maps at the nearest deadline until unload."""
         retry_delay = 1.0
         while not self._closed:
             deadlines = [
-                item.deleted_until
+                deadline
                 for item in self._snapshots
-                if item.retention == "trash" and item.deleted_until is not None
+                if (deadline := self._deadline(item)) is not None
             ]
             if not deadlines:
                 self._expiry_changed.clear()
@@ -630,7 +677,7 @@ class SlamHistoryStore:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                _LOGGER.exception("Failed to expire saved-map trash; retrying")
+                _LOGGER.exception("Failed to expire saved maps; retrying")
                 await asyncio.sleep(retry_delay)
                 retry_delay = min(retry_delay * 2, 300.0)
 
@@ -840,6 +887,7 @@ class SlamHistoryStore:
             self._generation,
             self._capture_paused,
             self._requests,
+            self._retention_days,
         )
         await self._store.async_save(data)
 
@@ -869,6 +917,7 @@ class SlamHistoryStore:
                 self._generation,
                 self._capture_paused,
                 self._requests,
+                self._retention_days,
             )
             await self._store.async_save(data)
 
@@ -896,6 +945,7 @@ class SlamHistoryStore:
                 self._generation,
                 self._capture_paused,
                 self._requests,
+                self._retention_days,
             ),
             SAVE_DELAY_SECONDS,
         )

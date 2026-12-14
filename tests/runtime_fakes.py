@@ -67,6 +67,7 @@ class HistoryPublisher(Publisher):
         self.snapshots: tuple[Any, ...] = ()
         self.generation = 0
         self.capture_paused = False
+        self.retention_days = 30
         self.capacity_blocked = False
 
     def catalog(self) -> tuple[Any, ...]:
@@ -166,6 +167,7 @@ def mock_history() -> SimpleNamespace:
         async_scene=AsyncMock(return_value=None),
         generation=0,
         capture_paused=False,
+        retention_days=30,
         capacity_blocked=False,
         async_add_listener=MagicMock(return_value=MagicMock()),
     )
@@ -202,6 +204,7 @@ def entity_slam_map() -> SimpleNamespace:
 def mock_cadence() -> SimpleNamespace:
     """Return a cadence owner with no schedules and no daily limits."""
     return SimpleNamespace(
+        daily_limit_locked=MagicMock(return_value=False),
         daily_limit_state=MagicMock(return_value={"limit": None, "reached": False}),
         shared_cadence_delete_token=MagicMock(return_value=None),
         cadence_editor_state=MagicMock(return_value={"cadence": None}),

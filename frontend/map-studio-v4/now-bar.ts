@@ -1,3 +1,4 @@
+import { smartStopEnding, stopInFlight } from "./stop-phase";
 import { html, nothing, type TemplateResult } from "lit";
 import type { Localize, WorkspaceState } from "./contracts";
 import { icon, iconChevronRight, iconRobot } from "./icons";
@@ -15,13 +16,7 @@ export interface NowAction {
   readonly finishLabel?: "room" | "area";
 }
 
-const stopInFlight = (state: WorkspaceState): boolean =>
-  state.command === "settling" || state.activity === "stopping" || state.resources.entry?.stopSettlePending === true;
-
-// While Smart Stop finishes the room, Stop is the immediate override. While it
-// checks the result or docks, and while a Stop settles, Stop stays in place
-// disabled and the status says why. Once the robot reports stopping there is
-// nothing left to stop, and the shell hands focus on (MS-KEY-01).
+// Only offer an immediate override while Smart Stop is finishing a target.
 const finishLabel = (state: WorkspaceState): "room" | "area" | undefined => {
   const run = state.lastRun;
   const target = run?.target;
@@ -34,8 +29,7 @@ const finishLabel = (state: WorkspaceState): "room" | "area" | undefined => {
 
 const stopAction = (state: WorkspaceState): NowAction | null => {
   if (!hasStoppableWork(state)) return null;
-  const phase = state.smartStop?.phase;
-  const enabled = canStopMotion(state) && phase !== "verifying_completion" && phase !== "returning_to_dock";
+  const enabled = canStopMotion(state);
   const label = state.smartStop ? undefined : finishLabel(state);
   return { id: state.smartStop ? "stop-now" : "stop", enabled,
     ...(label === undefined ? {} : { finishLabel: label }) };
@@ -56,7 +50,7 @@ const motionAction = (state: WorkspaceState): NowAction | null => {
  * the panel can't read them yet, so a problem offers no Fix.
  */
 export const selectNowActions = (state: WorkspaceState): readonly NowAction[] => {
-  if (!hostCanMove(state)) return [];
+  if (!hostCanMove(state) || smartStopEnding(state)) return [];
   return [motionAction(state), stopAction(state)].filter((action): action is NowAction => action !== null);
 };
 

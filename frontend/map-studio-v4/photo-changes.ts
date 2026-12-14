@@ -13,7 +13,7 @@ export const photoChangeResponse = async (
   if (response.status === 204) return null;
   let value: unknown = null;
   try {
-    value = JSON.parse(new TextDecoder().decode(await readBody(response, signal, 4096)));
+    value = JSON.parse(new TextDecoder().decode(await readBody(response, signal, response.url.endsWith("/controls") ? 65536 : 4096)));
   } catch {
     if (response.ok) throw new ContractError("invalid-json-response");
   }

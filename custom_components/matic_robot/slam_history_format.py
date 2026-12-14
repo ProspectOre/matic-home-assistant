@@ -26,6 +26,7 @@ from .scene_encoding import (
 # Canonical record/archive limits. The state store imports these through this
 # module so persistence and quota checks cannot drift apart.
 MAX_HISTORY_ITEMS = 12
+RETENTION_DAYS = (7, 30, 90)
 MAX_HISTORY_COMPRESSED_BYTES = 48 * 1024 * 1024
 MAX_HISTORY_REQUESTS = 64
 MAX_ARCHIVE_BYTES = 68 * 1024 * 1024
@@ -151,11 +152,13 @@ def serialize_history(
     generation: int = 0,
     capture_paused: bool = False,
     requests: Mapping[str, tuple[str, Mapping[str, object]]] | None = None,
+    retention_days: int | None = None,
 ) -> dict[str, Any]:
     return {
         "group_salt": base64.b64encode(group_salt).decode("ascii"),
         "generation": generation,
         "capture_paused": capture_paused,
+        "retention_days": retention_days,
         "requests": {
             key: {"fingerprint": value[0], "response": value[1]}
             for key, value in (requests or {}).items()

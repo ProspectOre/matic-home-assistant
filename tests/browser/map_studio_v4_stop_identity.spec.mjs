@@ -27,21 +27,21 @@ test("@safety Smart Stop cannot send an immediate override while checking or ret
     const store = new WorkspaceStore({ ...initial, activity: "idle", host });
     const calls = [];
     const effects = new EffectController(store, { service: async (...args) => calls.push(args), dispose() {} });
-    const base = { host, activity: "idle", batteryPercent: 61, robotLabel: "Robot",
+    const base = { host, activity: "paused", batteryPercent: 61, robotLabel: "Robot",
       robots: [{ entryId: "synthetic-entry", label: "Robot" }], language: "en",
       userKey: "stop-test", entryKey: "synthetic-entry", vacuumEntityId: "vacuum.synthetic" };
     const actions = [];
     try {
       for (const phase of ["verifying_completion", "returning_to_dock"]) {
         effects.sync({ ...base, smartStop: { runId: "run-123", target: "Master Bedroom", kind: "room", phase } });
-        const action = (selectNowActions(store.value).find(({ id }) => id === "stop" || id === "stop-now") ?? { id: null, enabled: false });
-        actions.push({ id: action.id, enabled: action.enabled });
+        actions.push(selectNowActions(store.value));
+        await effects.executeAction("resume");
         await effects.executeAction("stop-now");
       }
       return { actions, calls };
     } finally { effects.dispose(); }
   });
-  expect(result.actions).toEqual([{ id: "stop-now", enabled: false }, { id: "stop-now", enabled: false }]);
+  expect(result.actions).toEqual([[], []]);
   expect(result.calls).toEqual([]);
 });
 

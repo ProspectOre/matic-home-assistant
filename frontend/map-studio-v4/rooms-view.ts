@@ -1,13 +1,14 @@
+import { dailyLimitValue } from "./daily-limit-value";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues, TemplateResult } from "lit";
 import { controls } from "./controls";
 import { dialogStyles } from "./dialog-styles";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
-import { mopControl } from "./mop-control";
+import { dailyLimitControl, dailyLimitStyles } from "./daily-limit-control";
+import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
-import { iconDue, iconOverflow } from "./workflow-icons";
-import { MenuController } from "./menu-controller";
+import { iconDue } from "./workflow-icons";
 import { base, tokens } from "./tokens";
 import type { CadenceReason, CleaningMode, CoverageSetting, NextRunPreviewRoom, PlanRoom } from "./backend-contracts";
 import {
@@ -19,12 +20,11 @@ import {
 import { ROOMS_VIEW_TAG } from "./element-tags";
 import { isNativeSelectControl } from "./gesture-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
-import { formatList, translate } from "./localize";
-import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, settingLabel } from "./plan-cadence";
-import { dueLines, formatNumber, roomsAndAreas, type Translate } from "./plan-copy";
+import { translate } from "./localize";
+import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
+import { dueLines, formatNumber, roomsAndAreas, shortRoomList, type Translate } from "./plan-copy";
 import { admittedManualRoomPreview, canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
 import {
-  dailyLimitHeldRoomCopy,
   dailyLimitHeldSummaryCopy,
   dailyLimitProgressCopy,
   dailyLimitStatusCopy,
@@ -52,9 +52,7 @@ export const roomsSummary = (t: Translate, state: WorkspaceState): TemplateResul
   const admitted = admittedManualRoomPreview(state)?.preview;
   const names = catalogNames(state, admitted ? admitted.rooms.map((room) => room.roomId) : state.selection.roomIds);
   if (names.length === 0) return "";
-  const rooms = names.length <= 3
-    ? formatList(state.locale, names)
-    : formatList(state.locale, [...names.slice(0, 2), t("v4_rooms_more", "{count} more", { count: formatNumber(state.locale, names.length - 2) })]);
+  const rooms = shortRoomList(t, state.locale, names);
   const summary = t("v4_clean_rooms_summary", "{rooms}, then back to the dock", { rooms: "\u0000" });
   const [before, after] = summary.split("\u0000");
   return html`${before}<bdi dir="auto">${rooms}</bdi>${after}`;
@@ -80,7 +78,7 @@ export const roomTapAnnouncement = (t: Translate, before: WorkspaceState, after:
   return is ? t("v4_room_added", "{room} added", { room: name }) : t("v4_room_removed", "{room} removed", { room: name });
 };
 
-const eventValue = (event: Event): string => (event.currentTarget as HTMLSelectElement).value;
+const eventValue = (event: Event): string => (event.currentTarget as HTMLSelectElement | HTMLInputElement).value;
 
 type Setting = Pick<PlanRoom, "cleaningMode" | "coverageSetting">;
 
@@ -98,7 +96,7 @@ const addsMop = (state: WorkspaceState, room: CatalogRoom, setting: Setting, pre
 
 /**
  * The Rooms composer: the description, the header (the count, Clear and the
- * overflow's Save as plan), the whole-clean setting row that opens the
+ * Save as plan), the whole-clean setting row that opens the
  * Cleaning settings modal, the check lines and the room rows in catalog
  * order. One layer is open at a time (`_open`: "settings" for the modal or a
  * room id for its disclosure). While the selection is locked, every control
@@ -109,19 +107,36 @@ export class MaticRoomsViewV4 extends LitElement {
     state: { attribute: false },
     localize: { attribute: false },
     _open: { state: true },
+    _customLimit: { state: true },
+    _query: { state: true },
+    _selectedOnly: { state: true },
   };
 
-  static override styles = [tokens, base, controls, dialogStyles, formControls, listStyles, css`
+  static override styles = [tokens, base, controls, dailyLimitStyles, dialogStyles, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
-.stack { display: grid; gap: var(--ms-space-3); }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
 .list-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
-.list-header h3 { flex: 1; margin: 0; }
+.room-defaults { flex: 1 1 8rem; min-inline-size: 0; }
+.list-header .ms-row { padding-inline: var(--ms-space-2); gap: var(--ms-space-1); }
+.list-header .ms-row__title { font: var(--ms-t-meta); overflow-wrap: anywhere; }
+.selection-action { border: 0; padding-inline: var(--ms-space-1); background: transparent; }
+.room-filter { display: flex; align-items: center; gap: var(--ms-space-2); flex-wrap: wrap; }
+.room-filter .ms-field { flex: 1 1 8rem; min-inline-size: 0; }
+.room-filter input { min-inline-size: 0; font-size: 1rem; }
+
+.room-filter button, .room-settings { min-block-size: var(--ms-control); }
+ul.ms-group > li.ms-row { padding-block: 0; }
+ul.ms-group .ms-check { min-block-size: 48px; }
+ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
+@media (min-height: 640px) {
+  .room-filter { position: sticky; inset-block-start: 0; z-index: 2; background: var(--ms-surface-app); padding-block: 2px; }
+  ul.ms-group > li { scroll-margin-block-start: 4rem; }
+}
 @media (any-pointer: coarse) { .selection-action { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
-/* The overflow: one menu under its button (plan-heading.ts). */
-.more { position: relative; }
-.menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 12rem; padding: var(--ms-space-1); }
-.menu .ms-row { justify-content: flex-start; }
+.save-plan { color: var(--ms-text); min-block-size: var(--ms-control); white-space: normal; }
 .ms-modal[open] { display: grid; gap: var(--ms-space-3); }
+.ms-modal__actions .ms-btn { flex: 1; white-space: normal; overflow-wrap: anywhere; }
+
 .ms-modal__body { display: grid; gap: var(--ms-space-3); }
 /* Check lines: the glyph carries the tone, the text keeps its colour. */
 .check-lines { display: grid; gap: var(--ms-space-2); }
@@ -144,10 +159,14 @@ export class MaticRoomsViewV4 extends LitElement {
   state: WorkspaceState = initialWorkspaceState();
   localize?: Localize;
   /** The open disclosure: "settings" or a selected room id, one at a time (§5). */
+  protected _query = "";
+  protected _selectedOnly = false;
   protected _open: string | null = null;
+  #limitOnly = false;
+  protected _customLimit: string | null = null;
+  #submittedLimit: number | null = null;
 
   readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders);
-  readonly #menu = new MenuController(this, ".more", "> button");
 
   #intent(intent: WorkspaceIntent): void {
     this.dispatchEvent(new CustomEvent(WORKSPACE_INTENT_EVENT, { detail: intent, bubbles: true, composed: true }));
@@ -155,9 +174,25 @@ export class MaticRoomsViewV4 extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("state")) return;
-    // A deselected room's disclosure closes with it, and the overflow with the last room.
+    const previous = changed.get("state");
+    const contextChanged = previous?.owner?.userKey !== this.state.owner?.userKey || previous?.selection.entryId !== this.state.selection.entryId || previous?.selection.floorId !== this.state.selection.floorId
+      || previous?.resources.plans.value?.floorToken !== this.state.resources.plans.value?.floorToken
+      || previous?.draftFloorOrdinal !== this.state.draftFloorOrdinal;
+    if (contextChanged) {
+      this.#submittedLimit = this._customLimit = null;
+      this._open = null;
+    } else if (this.#submittedLimit !== null && this.state.resources.plans.status === "ready"
+      && dailyLimitValue(this.state.resources.plans.value?.rooms.find(room => room.roomId === this._open)?.dailyLimit) === this.#submittedLimit) {
+      this.#editLimit(null);
+    }
+    if (contextChanged || (this.state.resources.plans.value?.rooms.length ?? 0) < 8) {
+      this._query = "";
+      this._selectedOnly = false;
+    }
+
+    // A deselected room's disclosure closes with it.
     if (this._open && this._open !== "settings" && !this.state.selection.roomIds.includes(this._open)) this._open = null;
-    if (!this.state.selection.roomIds.length) this.#menu.open = false;
+    if (!this.state.selection.roomIds.length) this._selectedOnly = false;
   }
 
   override connectedCallback(): void {
@@ -179,14 +214,16 @@ export class MaticRoomsViewV4 extends LitElement {
     if ((changed as Map<string, unknown>).has("_open") && this._open !== null) this.renderRoot.querySelector(".ms-row--expanded")?.scrollIntoView({ block: "nearest" });
   }
 
-  // Escape closes the settings modal or the open disclosure and returns to
-  // its button before the shell sees it, from anywhere in the shell
-  // (the action bar, the closed Map options button after Escape 1 closed the
-  // menu; Review Focus 4) unless the overflow menu (its own Escape) or an open
-  // top layer outside this view (a menu, a dialog, an expanded launcher) is on
-  // the path. A native select keeps Escape.
+  // Escape returns focus to the launcher unless a native select or another
+  // open layer owns the key.
   readonly #keydown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || this._open === null || this.#menu.open || isNativeSelectControl(event)) return;
+    if (event.key === "Escape" && this._query && event.composedPath()[0] === this.renderRoot.querySelector('input[type="search"]')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this._query = "";
+      return;
+    }
+    if (event.key !== "Escape" || this._open === null || isNativeSelectControl(event)) return;
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const path = event.composedPath();
     const panel = (this.getRootNode() as ShadowRoot).host;
@@ -197,27 +234,40 @@ export class MaticRoomsViewV4 extends LitElement {
     if (path.some(topLayer)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    this.#close();
+    if (this.#submittedLimit !== null && this.state.command === "pending") return;
+    if (this._customLimit !== null) this.#editLimit(null);
+    else this.#close();
   };
 
   #close(): void {
     if (this._open === null) return;
     const selector = this._open === "settings" ? '[data-disclosure="settings"]' : `[data-room-disclosure="${CSS.escape(this._open)}"]`;
-    this.#focusAfter(selector, null);
-  }
-
-  // Opens `open` (or closes everything) and moves focus to `selector` once rendered.
-  #focusAfter(selector: string, open: string | null): void {
-    this._open = open;
+    this._open = null;
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(selector)?.focus());
   }
 
-  #toggle(id: string): void {
+  #editLimit(value: string | null): void {
+    const open = value !== null;
+    const focusChanged = open !== (this._customLimit !== null);
+    this.#submittedLimit = null;
+    this._customLimit = value;
+    if (!focusChanged) return;
+    void this.updateComplete.then(() => {
+      const target = this.renderRoot.querySelector<HTMLElement>(open ? ".limit-entry input" : "[data-custom-limit]")
+        ?? this.renderRoot.querySelector<HTMLElement>(`[data-room-disclosure="${CSS.escape(this._open ?? "")}"]`);
+      target?.focus();
+      if (target instanceof HTMLInputElement) target.select();
+    });
+  }
+
+  #toggle(id: string, limitOnly = false): void {
+    this.#submittedLimit = this._customLimit = null;
+    this.#limitOnly = limitOnly;
     this._open = this._open === id ? null : id;
   }
 
   // Save as plan: New plan in Plans with the chosen rooms and their settings.
-  // The three intents are handled before the next render detaches this view.
+  // Both intents are handled before the next render detaches this view.
   #saveAsPlan(): void {
     const { roomIds, roomSettings, cleaningMode, coverageSetting } = this.state.selection;
     const rooms = roomIds.map((roomId): PlanRoom => {
@@ -230,9 +280,7 @@ export class MaticRoomsViewV4 extends LitElement {
         ...(own?.smartStopThreshold === undefined ? {} : { smartStopThreshold: own.smartStopThreshold }),
       };
     });
-    this.#menu.close(false);
-    this.#intent({ type: "select-plan", planId: null });
-    this.#intent({ type: "set-plan-view", view: "edit" });
+    this.#intent({ type: "select-plan", planId: null, origin: "rooms" });
     this.#intent({ type: "patch-plan-draft", patch: { rooms } });
   }
 
@@ -256,7 +304,7 @@ export class MaticRoomsViewV4 extends LitElement {
   #settingsRow(state: WorkspaceState) {
     const t = this.#t;
     return html`
-      <div class="ms-group"><button
+      <div class="ms-group room-defaults"><button
         class="ms-row"
         type="button"
         data-disclosure="settings"
@@ -269,17 +317,15 @@ export class MaticRoomsViewV4 extends LitElement {
   }
 
   // The modal: cleaning mode and vacuum coverage for the whole clean, the
-  // mop and room schedule switches, what a room schedule adds, and Set per
-  // room, which hands off to the first chosen room's own settings.
+  // schedule changes, and direct navigation to a selected room.
   #settingsDialog(state: WorkspaceState, rooms: readonly CatalogRoom[], held: string | null, anyDue: boolean,
-    preview: readonly NextRunPreviewRoom[] | null, previewRoom: (roomId: string) => NextRunPreviewRoom | null) {
+    previewRoom: (roomId: string) => NextRunPreviewRoom | null) {
     const t = this.#t;
     const mode = state.selection.cleaningMode;
     const coverage = state.selection.coverageSetting;
     const locked = held !== null;
     const chosen = rooms.filter((room) => state.selection.roomIds.includes(room.roomId));
     const added = chosen.filter((room) => addsMop(state, room, this.#setting(state, room.roomId), previewRoom(room.roomId)));
-    const first = chosen[0];
     return html`
       <dialog
         class="ms-modal"
@@ -309,11 +355,13 @@ export class MaticRoomsViewV4 extends LitElement {
               >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === coverage}>${coverageLabel(t, option)}</option>`)}</select>
             </label>`}
           </div>
-          ${mopControl(t, state, preview?.some((room) => room.cleaningMode !== "vacuum") ? "vacuum_and_mop" : mode, "clean")}
           ${anyDue ? html`
             <label class="ms-switch-row">
               <span class="ms-row__body">
-                <span id="due-label">${t("v4_include_due_schedule", "Use room schedules")}</span>
+                <span id="due-label">${t("v4_include_due_schedule", "Use shared routines")}</span>
+                <small class="ms-meta" id="due-help">${state.selection.useRoomSchedule
+                  ? t("v4_count_once", "Follow each room’s cleaning routine.")
+                  : t("v4_once_off", "Only your choices apply this time. Completed work still counts.")}</small>
               </span>
               <button
                 class="ms-switch"
@@ -321,18 +369,27 @@ export class MaticRoomsViewV4 extends LitElement {
                 role="switch"
                 aria-checked=${String(state.selection.useRoomSchedule)}
                 aria-labelledby="due-label"
-                aria-describedby=${this.#describe(held)}
+                aria-describedby=${this.#describe("due-help", held)}
                 aria-disabled=${locked ? "true" : nothing}
                 @click=${() => { if (!locked) this.#intent({ type: "set-use-room-schedule", value: !state.selection.useRoomSchedule }); }}
               ></button>
             </label>
           ` : nothing}
-          ${added.map((room) => html`<p class="line" data-tone="due">${icon(iconDue)}<span>${t("v4_compose_schedule_adds_mop", "{room}'s room schedule adds mopping this time.", { room: room.name })}</span></p>`)}
+          ${added.length ? html`<p class="line" data-tone="due">${icon(iconDue)}<span>${t("v4_compose_schedule_adds_mop", "Also mopping {rooms}.", {
+            rooms: shortRoomList(t, state.locale, added.map((room) => room.name)),
+          })}</span></p>` : nothing}
+          ${state.selection.useRoomSchedule ? COVERAGES.map((level) => {
+            const names = chosen.filter(({ roomId }) => {
+              const effective = previewRoom(roomId);
+              return effective?.coverageSetting === level && effective.cleaningMode !== "mop"
+                && effective.cadenceReasons.includes("coverage_due") && this.#setting(state, roomId).coverageSetting !== level;
+            }).map((room) => room.name);
+            return names.length ? html`<p class="line" data-tone="due">${icon(iconDue)}<span>${t("v4_once_coverage", "{level} vacuum in {rooms}.", {
+              level: coverageLabel(t, level), rooms: shortRoomList(t, state.locale, names),
+            })}</span></p>` : nothing;
+          }) : nothing}
         </div>
         <div class="ms-modal__actions">
-          ${first ? html`<button class="ms-btn ms-btn--secondary" type="button"
-            @click=${() => this.#focusAfter(`[data-room-disclosure="${CSS.escape(first.roomId)}"]`, first.roomId)}
-          >${t("v4_set_per_room", "Set per room")}</button>` : nothing}
           <button class="ms-btn ms-btn--primary" type="button" @click=${() => this.#close()}>${t("v4_action_done", "Done")}</button>
         </div>
       </dialog>
@@ -345,51 +402,17 @@ export class MaticRoomsViewV4 extends LitElement {
       ?? { roomId, cleaningMode: state.selection.cleaningMode, coverageSetting: state.selection.coverageSetting };
   }
 
-  // The header's overflow: Save as plan.
-  #more() {
-    const t = this.#t;
-    const label = t("v4_more_actions", "More actions");
-    return html`
-      <div class="more" @keydown=${this.#menu.keydown} @focusout=${this.#menu.focusout}>
-        <button
-          class="ms-btn ms-btn--icon"
-          type="button"
-          aria-label=${label}
-          aria-haspopup="menu"
-          aria-expanded=${String(this.#menu.open)}
-          @click=${() => this.#menu.toggle()}
-        >${icon(iconOverflow)}</button>
-        ${this.#menu.open ? html`
-          <div class="menu ms-surface ms-surface--overlay" @mousedown=${(event: Event) => event.preventDefault()}>
-            <div role="menu" aria-label=${label}><button
-              class="ms-row ms-row--menu"
-              type="button"
-              role="menuitem"
-              tabindex="-1"
-              @click=${() => this.#saveAsPlan()}
-            >${t("v4_save_as_plan", "Save as plan")}</button></div>
-          </div>
-        ` : nothing}
-      </div>
-    `;
-  }
-
   #checkLines(state: WorkspaceState, preview: readonly NextRunPreviewRoom[] | null, blocker: string | null) {
     const t = this.#t;
     const failed = state.manualRoomPreview.status === "error";
     const due = preview ? dueLines(t, state.locale, preview) : [];
     const dailyHeld = admittedManualRoomPreview(state)?.preview.dailyLimitHeldRooms ?? [];
-    const dailyHeldCopy = dailyHeld.length
-      ? dailyLimitHeldSummaryCopy(formatList(state.locale, dailyHeld.map((room) => dailyLimitHeldRoomCopy(
-        room, t, (value) => formatNumber(state.locale, value),
-      ))), t)
-      : null;
-    const blockedLine = blocker === null ? null
-      : blocker === "daily_limit_reached"
-        ? t("v4_daily_limit_blocker", "Can't run while daily limits hold the selected rooms. Review the reasons, refresh the plan, or change the room limits.")
+    const dailyHeldCopy = dailyHeld.length && blocker !== "daily_limit_reached"
+      ? dailyLimitHeldSummaryCopy(shortRoomList(t, state.locale, dailyHeld.map((room) => room.name)), t) : null;
+    const blockedLine = blocker === null || blocker === "daily_limit_reached" ? null
       : blocker === "invalid_cadence_policy" && state.selection.useRoomSchedule
         && state.selection.roomSettings.some((room) => room.cleaningMode !== "vacuum")
-        ? t("v4_room_preview_schedule_override", "Turn off \"Use room schedules\" to use this cleaning mode.")
+        ? t("v4_room_preview_schedule_override", "Turn off \"Use shared routines\" to use this cleaning mode.")
         : t("v4_room_preview_blocked", "These rooms can't be cleaned with the current settings. Change the settings or the rooms, then try again.");
     if (!due.length && !failed && !blockedLine && !dailyHeldCopy) return nothing;
     return html`
@@ -415,7 +438,8 @@ export class MaticRoomsViewV4 extends LitElement {
     const loading = state.manualRoomPreview.status === "loading";
     const reasons = previewRoom?.cadenceReasons ?? room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? [];
     const problem = checked ? cadenceProblem(t, reasons) : null;
-    const dailyLimit = admittedManualRoomPreview(state)?.preview.dailyLimitHeldRooms
+    const run = admittedManualRoomPreview(state)?.preview;
+    const dailyLimit = run?.dailyLimitHeldRooms
       ?.find((candidate) => candidate.roomId === room.roomId)
       ?? previewRoom?.dailyLimit ?? room.dailyLimit;
     // The row says what wins: mopping a room schedule adds, else a setting
@@ -426,6 +450,10 @@ export class MaticRoomsViewV4 extends LitElement {
         : addsMop(state, room, settings, previewRoom) ? t("v4_compose_mop_due", "Mop due")
           : differs(effective, state.selection) ? settingLabel(t, effective) : null;
     const open = this._open === room.roomId;
+    const atDailyLimit = run?.blocker === "daily_limit_reached" && dailyLimit?.reached && !dailyLimit.reason;
+    const editLimit = !open && !locked && atDailyLimit;
+    const limitLocked = locked || state.command === "pending";
+    const defaults = open && !problem ? scheduleLine(t, state.locale, room.sharedCadence) : null;
     const bodyId = `room-settings-${index}`;
     const mop = settings.cleaningMode === "mop";
     return html`
@@ -442,106 +470,74 @@ export class MaticRoomsViewV4 extends LitElement {
           <span class="ms-row__body">
             <span class="ms-row__title"><bdi>${room.name}</bdi></span>
             ${detail ? html`<span class="ms-row__detail">${detail}</span>` : nothing}
+            ${checked && !open && settings.smartStop ? html`<small data-smart-stop>${roomStopSummary(t, state.locale, settings.smartStopThreshold ?? 50)}</small>` : nothing}
             ${problem ? html`<small class="problem-line">${icon(iconNoticeWarning)}<span>${problem}</span></small>` : nothing}
-            ${dailyLimit?.reached ? html`<small class="problem-line" data-daily-limit-reached>${icon(iconNoticeWarning)}<span>${dailyLimitStatusCopy(
-              dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</span></small>` : dailyLimit?.limit !== null && dailyLimit?.limit !== undefined ? html`<small data-daily-limit-progress>${dailyLimitProgressCopy(
-              dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</small>` : nothing}
+            ${dailyLimit && (dailyLimit.reached || dailyLimit.limit != null) ? html`
+              <small ?data-daily-limit-reached=${dailyLimit.reached} ?data-daily-limit-progress=${!dailyLimit.reached}>
+                ${(dailyLimit.reached && !atDailyLimit ? dailyLimitStatusCopy : dailyLimitProgressCopy)(
+                  dailyLimit, t, value => formatNumber(state.locale, value),
+                )}
+              </small>` : nothing}
           </span>
         </label>
         ${checked ? html`
           <button
-            class="ms-btn ms-btn--icon room-settings"
+            class="ms-btn room-settings ms-btn--icon"
             type="button"
             data-room-disclosure=${room.roomId}
-            aria-label=${t("v4_room_settings_named", "Settings for {room}", { room: room.name })}
+            aria-label=${editLimit || (open && this.#limitOnly) ? t("v4_edit_limit_named", "Edit limit for {room}", { room: room.name })
+              : t("v4_room_settings_named", "Settings for {room}", { room: room.name })}
             aria-expanded=${String(open)}
             aria-controls=${bodyId}
-            @click=${() => this.#toggle(room.roomId)}
+            @click=${async () => {
+              this.#toggle(room.roomId, editLimit);
+              if (!editLimit) return;
+              await this.updateComplete;
+              this.renderRoot.querySelector<HTMLButtonElement>('.limit-options [aria-pressed="true"]')?.focus();
+            }}
           >${icon(open ? iconChevronUp : iconChevronDown)}</button>
         ` : nothing}
         ${open ? html`
           <div class="ms-row--expanded" id=${bodyId}>
-            <div class="ms-split">
-              <label class="ms-field">${t("v4_cleaning_system", "Cleaning mode")}
-                <select
-                  class="ms-select"
-                  aria-label=${t("v4_room_cleaning_system_named", "Cleaning mode for {room}", { room: room.name })}
-                  aria-disabled=${locked ? "true" : nothing}
-                  aria-describedby=${this.#describe(held)}
-                  .value=${settings.cleaningMode}
-                  @change=${this.#select(locked, settings.cleaningMode, (next) => this.#intent({ type: "patch-room-settings", roomId: room.roomId, cleaningMode: next as CleaningMode }))}
-                >${MODES.map((option) => html`<option value=${option} ?selected=${option === settings.cleaningMode}>${modeLabel(t, option)}</option>`)}</select>
-              </label>
-              ${settings.cleaningMode === "mop" ? nothing : html`<label class="ms-field">${t("vacuum_coverage", "Vacuum coverage")}
-                <select
-                  class="ms-select"
-                  aria-label=${t("v4_room_vacuum_coverage_named", "Vacuum coverage for {room}", { room: room.name })}
-                  aria-disabled=${locked || mop ? "true" : nothing}
-                  aria-describedby=${this.#describe(held)}
-                  .value=${settings.coverageSetting}
-                  @change=${this.#select(locked || mop, settings.coverageSetting, (next) => this.#intent({ type: "patch-room-settings", roomId: room.roomId, coverageSetting: next as CoverageSetting }))}
-                >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === settings.coverageSetting}>${coverageLabel(t, option)}</option>`)}</select>
-              </label>`}
-            </div>
-            <label class="ms-check">
-              <input
-                type="checkbox"
-                aria-label=${t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: room.name })}
-                aria-disabled=${locked ? "true" : nothing}
-                .checked=${settings.smartStop === true}
-                @change=${(event: Event) => this.#intent({
-                  type: "patch-room-settings",
-                  roomId: room.roomId,
-                  smartStop: (event.currentTarget as HTMLInputElement).checked,
-                })}
-              >
-              <span>${t("v4_smart_stop", "Smart Stop")}</span>
-            </label>
-            ${settings.smartStop === true ? html`<label class="ms-field">
-              ${t("v4_smart_stop_room_threshold", "Finish the room if it's at least {percent}% done", { percent: formatNumber(state.locale, settings.smartStopThreshold ?? 50) })}
-              <input
-                class="ms-range"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                aria-label=${t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: room.name })}
-                aria-valuetext=${t("v4_smart_stop_room_threshold", "Finish the room if it's at least {percent}% done", { percent: formatNumber(state.locale, settings.smartStopThreshold ?? 50) })}
-                .value=${String(settings.smartStopThreshold ?? 50)}
-                @input=${(event: Event) => this.#intent({
-                  type: "patch-room-settings",
-                  roomId: room.roomId,
-                  smartStopThreshold: Number((event.currentTarget as HTMLInputElement).value),
-                })}
-              >
-            </label>` : nothing}
-            ${mopControl(t, state, settings.cleaningMode === "vacuum" ? previewRoom?.cleaningMode ?? "vacuum" : settings.cleaningMode, `room-${index}`)}
-            <label class="ms-field">${t("v4_daily_limit_title", "Daily clean limit")}
-              <select
-                class="ms-select"
-                data-daily-limit=${room.roomId}
-                aria-label=${t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room: room.name })}
-                aria-disabled=${locked ? "true" : nothing}
-                aria-describedby=${this.#describe(held)}
-                .value=${room.dailyLimit?.limit === null || room.dailyLimit?.limit === undefined ? "" : String(room.dailyLimit.limit)}
-                @change=${(event: Event) => {
-                  const select = event.currentTarget as HTMLSelectElement;
-                  if (locked) { select.value = room.dailyLimit?.limit == null ? "" : String(room.dailyLimit.limit); return; }
-                  const raw = select.value;
-                  this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit: raw === "" ? null : Number(raw) });
-                }}
-              >
-                <option value="">${t("v4_daily_limit_unlimited", "No daily limit")}</option>
-                ${Array.from({ length: 100 }, (_, i) => i + 1).map((limit) => html`<option value=${String(limit)} ?selected=${room.dailyLimit?.limit === limit}>${t("v4_daily_limit_per_day", "{count} per day", { count: formatNumber(state.locale, limit) })}</option>`)}
-              </select>
-            </label>
-            ${room.dailyLimit?.reached ? html`<p class="ms-meta">${dailyLimitStatusCopy(
-              room.dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</p>` : room.dailyLimit?.limit !== null && room.dailyLimit?.limit !== undefined ? html`<p class="ms-meta">${dailyLimitProgressCopy(
-              room.dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</p>` : nothing}
+            ${this.#limitOnly ? nothing : html`
+              <div class="ms-split">
+                <label class="ms-field">${t("v4_cleaning_system", "Cleaning mode")}
+                  <select
+                    class="ms-select"
+                    aria-label=${t("v4_room_cleaning_system_named", "Cleaning mode for {room}", { room: room.name })}
+                    aria-disabled=${locked ? "true" : nothing}
+                    aria-describedby=${this.#describe(held)}
+                    .value=${settings.cleaningMode}
+                    @change=${this.#select(locked, settings.cleaningMode, (next) => this.#intent({ type: "patch-room-settings", roomId: room.roomId, cleaningMode: next as CleaningMode }))}
+                  >${MODES.map((option) => html`<option value=${option} ?selected=${option === settings.cleaningMode}>${modeLabel(t, option)}</option>`)}</select>
+                </label>
+                ${settings.cleaningMode === "mop" ? nothing : html`<label class="ms-field">${t("vacuum_coverage", "Vacuum coverage")}
+                  <select
+                    class="ms-select"
+                    aria-label=${t("v4_room_vacuum_coverage_named", "Vacuum coverage for {room}", { room: room.name })}
+                    aria-disabled=${locked || mop ? "true" : nothing}
+                    aria-describedby=${this.#describe(held)}
+                    .value=${settings.coverageSetting}
+                    @change=${this.#select(locked || mop, settings.coverageSetting, (next) => this.#intent({ type: "patch-room-settings", roomId: room.roomId, coverageSetting: next as CoverageSetting }))}
+                  >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === settings.coverageSetting}>${coverageLabel(t, option)}</option>`)}</select>
+                </label>`}
+              </div>
+              ${roomSmartStop(t, state.locale, room.name, settings, held, (patch) =>
+                this.#intent({ type: "patch-room-settings", roomId: room.roomId, ...patch }), "once")}
+              ${defaults ? html`<div class="ms-row__body" data-room-frequency>
+                <span class="ms-row__title">${t("v4_room_schedule", "Cleaning routine")}</span>
+                <small class="ms-meta">${defaults}</small>
+                ${!state.selection.useRoomSchedule ? html`<small class="ms-meta">${t("v4_frequency_skip", "Using your settings for this clean.")}</small>` : nothing}
+              </div>` : nothing}
+            `}
+            ${dailyLimitControl(t, state, room.name, dailyLimit, limitLocked,
+              this.#describe("room-limit-scope", held), this._customLimit, (edit) => this.#editLimit(edit),
+              (limit) => {
+                this.#submittedLimit = this._customLimit === null ? null : limit;
+                this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit });
+              }, undefined,
+              !dailyLimit?.reason && dailyLimit?.completedToday === room.dailyLimit?.completedToday
+                ? room.dailyLimit?.cleans : undefined, room.dailyLimitLocked)}
           </div>
         ` : nothing}
       </li>
@@ -565,40 +561,60 @@ export class MaticRoomsViewV4 extends LitElement {
     // The shared description while work runs, else an sr-only reason.
     const held = locked ? (busy ? "rooms-description" : "rooms-held") : null;
     const count = state.selection.roomIds.length;
+    const query = this._query.trim().toLocaleLowerCase(state.locale);
+    const byId = this._selectedOnly ? new Map(rooms.map((room) => [room.roomId, room])) : null;
+    const visible = byId
+      ? state.selection.roomIds.flatMap((id) => byId.get(id) ?? [])
+      : query ? rooms.filter((room) => room.name.toLocaleLowerCase(state.locale).includes(query)) : rooms;
+    const search = t("v4_search_rooms", "Find a room");
     const atLimit = count >= MAX_ROOM_SEQUENCE_SIZE;
     const canAddAll = rooms.length <= MAX_ROOM_SEQUENCE_SIZE && rooms.some(({ roomId }) => !state.selection.roomIds.includes(roomId));
     const admitted = admittedManualRoomPreview(state)?.preview ?? null;
     const preview = admitted ? admitted.rooms.map((room) => ({ ...room, name: roomName(state, room.roomId) ?? room.name })) : null;
     const previewRoom = (roomId: string): NextRunPreviewRoom | null => preview?.find((room) => room.roomId === roomId) ?? null;
-    const anyDue = (preview ?? []).some((room) => room.cadenceReasons.some((reason) => DUE.includes(reason)))
+    const anyDue = !state.selection.useRoomSchedule || admitted?.blocker === "invalid_cadence_policy"
+      || (preview ?? []).some((room) => room.cadenceReasons.some((reason) => DUE.includes(reason)))
       || rooms.some((room) => state.selection.roomIds.includes(room.roomId)
         && (room.sharedCadenceProgress?.mopDue || room.sharedCadenceProgress?.coverageDue
           || (room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? []).some((reason) => DUE.includes(reason))));
     const description = busy
       ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
       : empty
-        ? t("v4_no_rooms_plans", "This floor has no rooms yet. Name rooms in the Matic app to see them here.")
-        : t("v4_choose_rooms_detail", "Select rooms on the map or in the list below.");
+        ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")
+        : t("v4_choose_rooms_detail", "Tap the map or choose from the list.");
     return html`
       <div class="stack">
-        <p class="ms-meta" id="rooms-description">${description}</p>
+        ${busy || empty ? html`<p class="ms-meta" id="rooms-description">${description}</p>` : nothing}
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
-            <h3 class="ms-section-heading">${count
+            ${!busy ? html`<p class="ms-sr-only" id="rooms-description">${description}</p>` : nothing}
+            <h3 class="ms-sr-only">${count
               ? html`<bdi dir="auto">${roomsAndAreas(t, state.locale, count, 0)}</bdi>`
               : t("v4_rooms_to_clean", "Rooms to clean")}</h3>
-            ${canAddAll || count ? this.#selectionAction(canAddAll ? "select-all-rooms" : "clear-selection", locked, held) : nothing}
-            ${canAddAll && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
-            ${count ? this.#more() : nothing}
+            ${this.#settingsRow(state)}
+            ${!query && !this._selectedOnly && canAddAll ? this.#selectionAction("select-all-rooms", locked, held) : nothing}
+            ${!query && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
+            ${count ? html`<button type="button" class="ms-btn ms-btn--sm ms-btn--secondary save-plan"
+              @click=${() => this.#saveAsPlan()}>${t("v4_save_as_plan", "Save as plan")}</button>` : nothing}
           </div>
           ${atLimit ? html`<p class="ms-meta" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
-          ${this.#settingsRow(state)}
           ${this.#checkLines(state, preview, admitted?.blocker ?? null)}
+          ${rooms.length >= 8 ? html`
+            <div class="room-filter">
+              <label class="ms-field"><input type="search" aria-label=${search} placeholder=${search}
+                .value=${this._query} @input=${(event: Event) => { this._selectedOnly = false; this._query = eventValue(event); }}></label>
+              ${count ? html`<button type="button" class="ms-btn ms-btn--sm ms-btn--secondary"
+                aria-pressed=${String(this._selectedOnly)}
+                @click=${() => { this._selectedOnly = !this._selectedOnly; this._query = ""; }}
+              >${t("v4_selected_rooms_count", "Selected ({count})", { count: formatNumber(state.locale, count) })}</button>` : nothing}
+            </div>
+            ${!visible.length ? html`<span class="ms-meta" role="status">${t("v4_room_search_empty", "No matching rooms")}</span>` : nothing}
+          ` : nothing}
           <ul class="ms-group" role="list" aria-label=${t("v4_rooms_to_clean", "Rooms to clean")}>
-            ${rooms.map((room, index) => this.#row(state, room, index, held, atLimit, previewRoom(room.roomId)))}
+            ${visible.map((room, index) => this.#row(state, room, index, held, atLimit, previewRoom(room.roomId)))}
           </ul>
-          ${this._open === "settings" ? this.#settingsDialog(state, rooms, held, anyDue, preview, previewRoom) : nothing}
+          ${this._open === "settings" ? this.#settingsDialog(state, rooms, held, anyDue, previewRoom) : nothing}
         `}
       </div>
     `;

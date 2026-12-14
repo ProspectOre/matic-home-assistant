@@ -112,7 +112,8 @@ async function mountPanelWithFailedFirstMap(page, robotState, savedMap = false) 
 for (const robotState of ["cleaning", "docked"]) {
   test(`a failed first map says so and Try again reads it again while ${robotState}`, async ({ page }) => {
     const panel = await mountPanelWithFailedFirstMap(page, robotState);
-    const problem = panel.getByRole("alert").filter({ hasText: "Home Assistant couldn't load the map." });
+    const problem = robotState === "cleaning" ? panel.getByRole("alert").filter({ hasText: "Home Assistant couldn't load the map." })
+      : panel.locator(".home-actions").filter({ hasText: "Try again" });
     await expect(problem).toBeVisible();
     await expect(panel.getByText("Loading your saved home choices…")).toHaveCount(0);
     await expect(panel.getByText("Loading the current map")).toHaveCount(0);
@@ -181,3 +182,71 @@ test("the workspace snapshot leaves a failed live map's Try again while a saved 
   await expect(alert.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__firstMap.reads)).toBe(1);
 });
+
+test("Draw can retry a failed floor check without leaving the editor", async ({ page }) => {
+  await installPanelFixture(page, { moduleSource: "packaged" });
+  await mountPanelWithFailedRequest(page, "areas");
+  await page.evaluate(() => { window.__resourceRetry.armed = true; });
+  await openWorkflow(page, "draw");
+  await expect.poll(() => page.evaluate(() => window.__resourcePanel.getWorkspaceSnapshot().resources.areas.status)).toBe("error");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const state = window.__resourcePanel.getWorkspaceSnapshot();
+    return [state.workflow, state.resources.areas.status];
+  })).toEqual(["draw", "ready"]);
+  expect(await page.evaluate(() => window.__resourceRetry.calls)).toBe(2);
+});
+
+test("a transient first map failure recovers without a tap", async ({ page }) => {
+  const panel = await mountPanelWithFailedFirstMap(page, "docked");
+  await page.evaluate(() => { window.__firstMap.fail = false; });
+  await expect.poll(() => panel.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    return [state.map.available, state.resources.scene.value?.source];
+  }), { timeout: 8500 }).toEqual([true, "live"]);
+  await expect(panel.locator(".home-actions").getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => window.__firstMap.reads)).toBe(2);
+});
+
+for (const activity of ["docked", "cleaning"]) {
+  test(`a pending first map preserves the right controls while ${activity} @mobile`, async ({ page }) => {
+    const fixture = await installPanelFixture(page, {
+      moduleSource: "packaged",
+      initialRobotStates: { "vacuum.synthetic": { state: activity, attributes: { matic_entry_id: "synthetic-entry" } } },
+      initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [], selected_plan: null },
+    });
+    await page.evaluate(() => {
+      const panel = window.__panelFixture.createPanel();
+      const original = panel.hass.fetchWithAuth.bind(panel.hass);
+      const gate = new Promise((resolve) => { window.__showMap = resolve; });
+      panel.hass = { ...panel.hass, fetchWithAuth: async (path, ...args) => {
+        if (path.endsWith("slam_scene/synthetic")) await gate;
+        return original(path, ...args);
+      } };
+      document.body.append(panel);
+    });
+    const panel = page.locator(fixture.panelTag);
+    await expect.poll(() => panel.evaluate((el) => el.getWorkspaceSnapshot().resources.scene.status)).toBe("loading");
+    const clean = panel.getByRole("group", { name: "Ways to clean" });
+    const stop = panel.getByRole("button", { name: "Stop cleaning", exact: true });
+    if (activity === "docked") {
+      await expect(panel.locator(".now-title")).toHaveText("Loading the current map");
+      await expect(panel.locator(".map-message strong")).toBeHidden();
+      await expect(panel.getByRole("button", { name: "Try again" })).toHaveCount(0);
+      await page.screenshot({ path: test.info().outputPath("first-map.png"), scale: "css", animations: "disabled" });
+      await expect(clean).toHaveCount(0);
+    } else {
+      await expect(stop).toBeEnabled();
+      await expect(clean.getByRole("button", { name: "Clean everything" })).toBeDisabled();
+    }
+    await expect(panel.locator(".map-message")).toHaveText("Loading the current map");
+    await expect(panel.locator("matic-map-canvas-v4 .ms-sr-only[aria-live]")).toBeEmpty();
+    await page.evaluate(() => window.__showMap());
+    await expect.poll(() => panel.evaluate((el) => el.getWorkspaceSnapshot().map.available)).toBe(true);
+    await expect(panel.locator(".map-message")).toHaveCount(0);
+    if (activity === "docked") await expect(clean).toBeVisible();
+    else await expect(stop).toBeEnabled();
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -54,11 +55,16 @@ _DIGEST = probatio.All(cv.string, _sha256_hex)
 
 
 def _one_place(stop: dict[str, Any]) -> dict[str, Any]:
-    """Require a room or a viewpoint; only a viewpoint can look around."""
+    """Only a saved viewpoint or an explicit camera pose can turn in place."""
     if ("room" in stop) == ("viewpoint" in stop):
         raise probatio.Invalid("a stop names either a room or a viewpoint")
-    if "room" in stop and stop["look_around"] != 1:
-        raise probatio.Invalid("only a viewpoint stop can look around")
+    if "pose" in stop:
+        if "room" not in stop:
+            raise probatio.Invalid("a camera position needs a room")
+        if not all(math.isfinite(stop["pose"][k]) for k in ("x", "y", "heading")):
+            raise probatio.Invalid("expected finite camera coordinates")
+    elif "room" in stop and stop["look_around"] != 1:
+        raise probatio.Invalid("choose a viewpoint or camera position to look around")
     return stop
 
 
@@ -66,6 +72,12 @@ PHOTO_TOUR_STOP_SCHEMA = probatio.All(
     {
         probatio.Optional("room"): _NAME,
         probatio.Optional("viewpoint"): _NAME,
+        probatio.Optional("pose"): {
+            probatio.Required("map_session_key"): _DIGEST,
+            probatio.Required("x"): probatio.Coerce(float),
+            probatio.Required("y"): probatio.Coerce(float),
+            probatio.Required("heading"): probatio.Coerce(float),
+        },
         probatio.Optional("look_around", default=1): probatio.All(
             probatio.Coerce(int), probatio.Range(min=1, max=4)
         ),
@@ -389,6 +401,7 @@ LIST_PLANS_SCHEMA = cv.make_entity_service_schema({})
 
 SAVE_PLAN_SCHEMA = cv.make_entity_service_schema(
     {
+        probatio.Optional("create_only", default=False): cv.boolean,
         probatio.Optional("plan_id"): probatio.All(
             cv.string, probatio.Length(min=1, max=64)
         ),

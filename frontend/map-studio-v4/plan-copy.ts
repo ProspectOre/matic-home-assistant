@@ -11,6 +11,10 @@ export type Translate = (key: string, fallback: string, placeholders?: Readonly<
 /** A count as the language writes it. */
 export const formatNumber = (locale: string, value: number): string => new Intl.NumberFormat(locale).format(value);
 
+export const shortRoomList = (t: Translate, locale: string, names: string[]): string => names.length <= 3
+    ? formatList(locale, names)
+    : formatList(locale, [...names.slice(0, 2), t("v4_rooms_more", "{count} more", { count: formatNumber(locale, names.length - 2) })]);
+
 /**
  * A saved plan's entries in run order: a custom area, or null for the plan's
  * next room. Map Studio edits rooms only, so its areas come from the entries
@@ -61,11 +65,13 @@ export const plansWithArea = (plans: readonly SavedPlan[] | undefined, areaId: s
   (plans ?? []).filter((plan) => planAreas(plan).some((area) => area.areaId === areaId)).map((plan) => `"${plan.name}"`);
 
 /** "2 rooms · 1 custom area": a plan's rooms (none when it has only areas) and its custom areas. */
-export const roomsAndAreas = (t: Translate, locale: string, rooms: number, areas: number): string => [
+export const roomsAndAreas = (t: Translate, locale: string, rooms: number, areas: number, context: "plan" | "home" = "plan"): string => [
   ...rooms || !areas ? [rooms === 1
     ? t("v4_plan_summary_rooms_one", "1 room")
     : t("v4_plan_summary_rooms", "{count} rooms", { count: formatNumber(locale, rooms) })] : [],
-  ...areas ? [areas === 1
+  ...areas && context === "home" ? [areas === 1
+    ? t("v4_home_area_one", "1 area")
+    : t("v4_home_areas", "{count} areas", { count: formatNumber(locale, areas) })] : areas ? [areas === 1
     ? t("v4_plan_summary_areas_one", "1 custom area")
     : t("v4_plan_summary_areas", "{count} custom areas", { count: formatNumber(locale, areas) })] : [],
 ].join(" · ");
@@ -94,8 +100,66 @@ export const dueLines = (t: Translate, locale: string, steps: readonly NextRunPr
   ].filter((line): line is string => Boolean(line));
 };
 
+export const allRoomsOccupied = (plan: SavedPlan): boolean => {
+  const preview = plan.nextRunPreview;
+  if (preview?.blocker !== "plan_rooms_held" || preview.steps.length || !preview.heldRooms?.length
+    || preview.missingRooms?.length || preview.dailyLimitHeldRooms?.length || planAreas(plan).length) return false;
+  const occupied = new Set(preview.heldRooms.map(room => room.roomId));
+  return plan.rooms.length > 0 && plan.rooms.every(room => occupied.has(room.roomId));
+};
+
+export const planLimitState = (plan: SavedPlan): "reached" | "unknown" | null => {
+  const preview = plan.nextRunPreview;
+  const limits = preview?.dailyLimitHeldRooms;
+  if (preview?.blocker !== "daily_limit_reached" || preview.steps.length || !limits?.length
+    || preview.heldRooms?.length || preview.missingRooms?.length || planAreas(plan).length
+    || limits.some(room => !room.reached || room.limit == null)) return null;
+  const held = new Set(limits.map(room => room.roomId));
+  if (!plan.rooms.length || !plan.rooms.every(room => held.has(room.roomId))) return null;
+  if (limits.every(room => !room.reason)) return "reached";
+  return limits.every(room => room.reason === "completion_history_unverified") ? "unknown" : null;
+};
+
+export const dailyLimitSummary = (t: Translate, plan: SavedPlan): string | null =>
+  planLimitState(plan) === "reached" ? t("v4_plan_all_limited", "Daily limit reached · Resets at midnight") : null;
+
+const reducedRun = (t: Translate, locale: string, plan: SavedPlan, home = false): string | null => {
+  const preview = plan.nextRunPreview;
+  if (!plan.enabled || !preview || preview.blocker || !preview.steps.length || !/^[0-9a-f]{64}$/u.test(preview.previewToken ?? "")) return null;
+  const limited = preview.dailyLimitHeldRooms ?? [];
+  const skipped = limited.length + (preview.heldRooms?.length ?? 0) + (preview.missingRooms?.length ?? 0);
+  if (!skipped) return null;
+  const rooms = preview.steps.filter(step => "roomId" in step).length;
+  const scope = roomsAndAreas(t, locale, rooms, preview.steps.length - rooms, home ? "home" : "plan");
+  const room = limited[0];
+  const reason = !home && skipped === 1 && room?.reached && !room.reason
+    ? t("v4_plan_limit_reached_named", "{room} reached its daily limit", { room: room.name })
+    : t("v4_plan_skipped_count", "{count} skipped", { count: formatNumber(locale, skipped) });
+  return `${scope} · ${reason}`;
+};
+
+export const shortcutSummary = (t: Translate, locale: string, plan: SavedPlan): string => {
+  const reduced = reducedRun(t, locale, plan, true);
+  if (reduced) return reduced;
+  const preview = plan.enabled && plan.nextRunPreview;
+  if (preview && !preview.blocker && preview.steps.some(step => step.cadenceReasons.some(reason => reason === "mop_due" || reason === "coverage_due"))) {
+    const { steps } = preview;
+    const rooms = steps.filter(step => "roomId" in step).length;
+    const scope = roomsAndAreas(t, locale, rooms, steps.length - rooms, "home");
+    const vacuum = steps.some(step => step.cleaningMode !== "mop");
+    const mop = steps.some(step => step.cleaningMode !== "vacuum" || step.cadenceReasons.includes("mop_due"));
+    const mode = vacuum && mop ? t("v4_home_vacuum_mop", "Vacuum and mop")
+      : vacuum ? t("v4_mode_vacuum", "Vacuum") : t("v4_mode_mop", "Mop");
+    return `${scope} · ${mode}`;
+  }
+  const scope = roomsAndAreas(t, locale, plan.rooms.length, planAreas(plan).length, "home");
+  return plan.runBehavior === "ordered" ? scope : `${scope} · ${t("plan_intelligent", "Smart Order")}`;
+};
+
 /** A plan row's second line: room count and run order (`v4_plan_row_*`). */
 export const planRowLine2 = (t: Translate, locale: string, plan: SavedPlan): string => {
+  const reduced = reducedRun(t, locale, plan);
+  if (reduced) return reduced;
   const count = plan.rooms.length;
   const ordered = plan.runBehavior === "ordered";
   const areas = planAreas(plan).length;
@@ -112,18 +176,4 @@ export const planRowLine2 = (t: Translate, locale: string, plan: SavedPlan): str
   return ordered
     ? t("v4_plan_row_ordered", "{count} rooms · Saved order", { count: formatNumber(locale, count) })
     : t("v4_plan_row_rotation", "{count} rooms · Smart Order", { count: formatNumber(locale, count) });
-};
-
-type PlanRowLine3 = { readonly blocked: string } | { readonly due: readonly string[] } | null;
-
-/**
- * A plan row's third line: the due work, or the one blocked line. A paused
- * plan shows only its chip, so it has none.
- */
-export const planRowLine3 = (t: Translate, locale: string, plan: SavedPlan): PlanRowLine3 => {
-  if (!plan.enabled) return null;
-  const blocker = plan.nextRunPreview?.blocker;
-  if (blocker && blocker !== "plan_disabled") return { blocked: t("v4_plan_row_blocked", "Needs attention before it can run") };
-  const due = dueLines(t, locale, plan.nextRunPreview?.steps ?? []);
-  return due.length ? { due } : null;
 };

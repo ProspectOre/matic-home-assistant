@@ -21,7 +21,7 @@ For everyday use, start with [plans and stopping](cleaning.md#saved-plans).
    dispatched and `matic_robot_area_finished` when that owned session ends;
    `matic_robot_area_failed` carries a `reason_code` such as
    `native_task_taken_over`. Area results update area rotation history only,
-   never room schedules, and `room_count` in `plan_finished` counts rooms only.
+   never frequency rules, and `room_count` in `plan_finished` counts rooms only.
 2. **Trigger provenance.** The run record carries the safe `trigger` label and
    Home Assistant service name. It never carries a context user ID, account
    name, or email. An OEM-app, physical, or robot-originated action remains

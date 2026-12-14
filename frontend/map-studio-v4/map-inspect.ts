@@ -22,7 +22,7 @@ export type Inspected =
   | { readonly kind: "robot" }
   | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint }
-  | { readonly kind: "trail"; readonly point: TrailPoint };
+  | { readonly kind: "trail"; readonly point: TrailPoint; readonly scrub?: boolean };
 
 /** Taps inspect the live map on home and in Cleaning history; the other workflows use them to pick. */
 const canInspect = (state: WorkspaceState): boolean =>
@@ -278,6 +278,8 @@ const robotDetails = (context: InspectContext): Details => {
 /** The details card for what was tapped, with the actions that fit the robot's state. */
 export const inspectPanel = (context: InspectContext) => {
   const { inspected, t, close } = context;
+  // On a phone the scrubber already shows the position. Keep the map clear.
+  if (inspected.kind === "trail" && inspected.scrub) return nothing;
   const details = inspected.kind === "robot" ? robotDetails(context)
     : inspected.kind === "room" ? roomDetails(context, inspected)
       : inspected.kind === "zone" ? zoneDetails(context, inspected)

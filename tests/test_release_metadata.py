@@ -353,7 +353,9 @@ _DENYLIST = tuple(
     "|certificate|TLS|workspace|Map Studio|routine|cleaning system|intent".split("|")
 )
 _DENIED = re.compile(
-    r"\b(?:" + "|".join(map(re.escape, _DENYLIST)) + r")(?:s|es)?\b|\bverif\w*",
+    r"\b(?:"
+    + "|".join(re.escape(term) for term in _DENYLIST if term != "routine")
+    + r"|(?<!cleaning )(?<!shared )(?<!this )routine)(?:s|es)?\b|\bverif\w*",
     re.IGNORECASE,
 )
 _TEMPLATE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}|\{[a-z0-9_]+\}", re.DOTALL)
@@ -695,6 +697,8 @@ def test_household_docs_use_the_copy_style(doc: str) -> None:
 
 
 def test_denylist_scanner_matches_plurals_and_verify_family() -> None:
+    assert _DENIED.findall("Cleaning routine, shared routines, this routine") == []
+    assert _DENIED.findall("Run a routine") == ["routine"]
     assert _DENIED.findall("Missions, verified tokens; Map Studio") == [
         "Missions",
         "verified",

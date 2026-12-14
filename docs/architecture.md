@@ -15,7 +15,7 @@ out their own.
 | Robot session | The client, the robot's live state and whether the robot is reachable | Let anything but the state watch write robot state |
 | Heartbeat | The floor the robot reports and its matching floor plan | Treat a cached floor as current after a floor change |
 | Map store | Which map data is admitted as live, and its size limits | Restore a floor's identity from old geometry |
-| Cleaning policy | Rotation, room schedules, effective settings and their explanations | Send commands or decide that a room is done |
+| Cleaning policy | Rotation, frequency rules, effective settings and their explanations | Send commands or decide that a room is done |
 | Managed executor | Sending each leg, ownership, handoffs, stop settlement and restart recovery | Keep a second record of what completed |
 | Completion accounting | Room results the robot confirmed, area missions the run owned, and counting each once | Take completion from the interface or from the robot's unnamed area summary |
 | Services, HTTP views, assistant tools and the frontend | Authorized, bounded views of the above | Carry cleaning or map rules of their own |

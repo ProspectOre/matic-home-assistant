@@ -1,5 +1,11 @@
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
-import { spaceTarget } from "./spaces";
+import { parentOf, spaceTarget } from "./spaces";
+
+// Return to the place that opened the editor, including after a discard.
+export const leavePlanEditor = (state: WorkspaceState): WorkspaceIntent =>
+  state.planDraft.id !== null && !state.directPlanEdit
+    ? { type: "set-plan-view", view: "run" }
+    : { type: "open-workflow", workflow: parentOf(state) ?? "plans" };
 
 // Keep navigation protection shared by toolbar actions, nested workflows and
 // browser Back. Display-only layers can close without throwing away edits.

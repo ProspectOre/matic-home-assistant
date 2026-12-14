@@ -322,6 +322,20 @@ test.describe("page suspension preserves transmitted map mutations", () => {
     });
   }
 
+  test("new plan collision leaves the draft ready to rename", async ({ page }) => {
+    await pauseClockAt(page, new Date("2026-09-30T12:00:00Z"));
+    await createPendingMutation(page, "plan", { planId: null, planName: "Daily" });
+    const result = await page.evaluate(async () => {
+      const run = window.__pageMutation;
+      run.pending.reject({ translation_domain: "matic_robot", translation_key: "plan_already_exists" });
+      await run.saving;
+      const { planDraft, notice } = run.store.value;
+      run.effects.dispose();
+      return { name: planDraft.name, dirty: planDraft.dirty, notice: notice?.key, writes: run.writes.length };
+    });
+    expect(result).toEqual({ name: "Daily", dirty: true, notice: "v4_plan_name_taken", writes: 1 });
+  });
+
   test("new plan acknowledgement owns the created ID while hidden", async ({ page }) => {
     await pauseClockAt(page, new Date("2026-09-30T12:00:00Z"));
     await createPendingMutation(page, "plan", { planId: null, planName: "New plan draft" });
@@ -356,7 +370,7 @@ test.describe("page suspension preserves transmitted map mutations", () => {
       kind: "plan",
       domain: "matic_robot",
       service: "save_plan",
-      data: { name: "New plan draft" },
+      data: { name: "New plan draft", create_only: true },
     });
     expect(settled.write.data).not.toHaveProperty("plan_id");
     expect(settled).toMatchObject({

@@ -109,9 +109,9 @@ test("Activity keeps both filters within thumb reach and previews inside their r
   const tour = timeline.getByRole("button", { name: /^Photo tour/ }).first();
   // The tour's row says what its number counts.
   await expect(tour.locator("small")).toHaveText(/^\d+ photos? · /);
-  await expect(tour.locator("img").first()).toBeVisible();
-  await tour.locator("img").first().click();
-  await expect(gallery.getByRole("heading", { name: "Photos", exact: true })).toBeVisible();
+  const row = tour.locator("xpath=ancestor::article");
+  await row.getByRole("button", { name: /^Office · / }).click();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
 });
 
 test("Clear filters restores every activity type, room and day and returns keyboard focus", async ({ page }) => {
@@ -119,9 +119,9 @@ test("Clear filters restores every activity type, room and day and returns keybo
   const timeline = gallery.getByRole("region", { name: "Activity timeline" });
   const room = timeline.getByRole("combobox", { name: "Room", exact: true });
   const day = timeline.getByRole("combobox", { name: "Day", exact: true });
-  await timeline.getByRole("button", { name: "Maps", exact: true }).click();
-  await room.selectOption({ index: 1 });
-  await day.selectOption({ index: 1 });
+  await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
+  await room.selectOption("Kitchen");
+  await day.selectOption("2026-10-27");
   await expect(timeline.getByText("No activity matches these filters.")).toBeVisible();
   const clear = timeline.getByRole("button", { name: "Clear filters" });
   await clear.press("Enter");
@@ -192,3 +192,123 @@ for (const change of ["switching robots", "losing administrator access"]) {
     await expect(timeline.locator("option:checked:not([value=''])")).toHaveCount(0);
   });
 }
+
+test("Activity gives history the full phone screen and scopes filters to the selected type @mobile", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs", narrow:true});
+  const timeline = gallery.getByRole("region", {name:"Activity timeline"});
+  // The runs fixture starts with a trail selected. Closing it restores the feed.
+  await expect(gallery.locator("matic-map-canvas-v4")).toBeVisible();
+  await gallery.evaluate(el => el.replaceWorkspaceState({...el.getWorkspaceSnapshot(), trail:null}));
+  await expect(gallery.locator("matic-map-canvas-v4")).toBeHidden();
+  await timeline.getByRole("button", {name:"Cleans", exact:true}).click();
+  const room = timeline.getByRole("combobox", {name:"Room", exact:true});
+  await room.selectOption("Kitchen");
+  await expect(timeline.locator("[data-run]")).toHaveCount(2);
+  await timeline.getByRole("button", {name:"Maps", exact:true}).click();
+  await expect(room).toHaveCount(0);
+  await expect(timeline.locator(".entry").first()).toBeVisible();
+  await timeline.getByRole("button", {name:"All", exact:true}).click();
+  await expect(room).toHaveValue("");
+});
+
+test("Activity separates manual photos across local dates and opens the filtered room", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs"});
+  const timeline = gallery.getByRole("region", {name:"Activity timeline"});
+  await timeline.getByRole("button", {name:"Photos", exact:true}).click();
+  await expect(timeline.locator(".photo-entry")).toHaveCount(2);
+  await gallery.evaluate(el => { el.dates = {language:"en-US", timeZone:"Asia/Tokyo"}; });
+  await expect(timeline.locator(".photo-entry")).toHaveCount(3);
+  await timeline.getByRole("combobox", {name:"Room", exact:true}).selectOption("Office");
+  const tour = timeline.getByRole("button", {name:/^Photo tour/});
+  await expect(tour.locator("small")).toHaveText(/^1 photo · /);
+  await tour.click();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
+});
+
+test("only timestamp matches appear in clean details @mobile", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs", narrow:true});
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const runs = state.resources.runs;
+    const run = {...runs.value.runs[0], startedAt:"2026-12-01T09:05:00Z", endedAt:"2026-12-01T09:25:00Z"};
+    el.replaceWorkspaceState({...state, trail:null, resources:{...state.resources, runs:{...runs, value:{...runs.value, runs:[run]}}}});
+  });
+  const cleans = gallery.getByRole("button", {name:"Cleans",exact:true});
+  await cleans.click();
+  const row = gallery.locator('[data-run="run-3"]');
+  await row.click();
+  const detail = row.locator("xpath=ancestor::article");
+  await expect(detail.getByRole("button", {name:"Show trail on map"})).toBeVisible();
+  const timeline = gallery.getByRole("region", {name:"Activity timeline"});
+  const photos = detail.getByRole("region", {name:"Photos from the same time"});
+  await expect(photos.locator("img")).toHaveCount(2);
+  const kitchen = photos.getByRole("button", {name:/^Kitchen/});
+  await kitchen.tap();
+  const dialog = gallery.getByRole("dialog");
+  await expect(dialog.getByText("1 of 2")).toBeVisible();
+  await dialog.getByRole("button", {name:"Older"}).tap();
+  await expect(dialog).toHaveAccessibleName(/^Office/);
+  await dialog.getByRole("button", {name:"Close",exact:true}).tap();
+  await expect(kitchen).toBeFocused();
+  await expect(row).toHaveAttribute("aria-expanded","true");
+  const changeEnd = endedAt => gallery.evaluate((el, end) => {
+    const s = el.getWorkspaceSnapshot();
+    const runs = s.resources.runs;
+    const run = {...runs.value.runs[0], endedAt:end};
+    el.replaceWorkspaceState({...s, resources:{...s.resources, runs:{...runs,value:{...runs.value,runs:[run]}}}});
+  }, endedAt);
+  await changeEnd("2026-12-01T09:12:00Z");
+  await expect(photos.locator("img")).toHaveCount(1);
+  await expect(kitchen).toHaveCount(0);
+  await changeEnd("2026-12-01T09:08:00Z");
+  await expect(photos).toHaveCount(0);
+  await changeEnd(null);
+  await expect(photos).toHaveCount(0);
+  const filter = timeline.getByRole("button", {name:"Photos",exact:true});
+  await filter.tap();
+  await expect(filter).toHaveAttribute("aria-pressed","true");
+  await expect(timeline.getByRole("button", {name:"Open Photos"})).toHaveCount(0);
+  await expect(cleans).toHaveAttribute("aria-pressed","false");
+  await expect(row).toHaveCount(0);
+  const tour = timeline.getByRole("button", {name:/^Photo tour/});
+  await expect(tour).toBeVisible();
+  await expect(timeline.locator(".photo-entry img")).toHaveCount(4);
+  await page.screenshot({path:test.info().outputPath("activity-photos.png"),scale:"css",animations:"disabled"});
+  await timeline.getByRole("button",{name:/^Office · /}).tap();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
+});
+
+test("Maps shows the saved name, floor and time and opens the selected version @mobile", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs", narrow:true});
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const history = state.resources.history;
+    const floors = history.value.floors.map(floor => ({...floor, snapshots:floor.snapshots.map(snapshot =>
+      snapshot.id === "current-new" ? {...snapshot, name:"Kitchen update"} : snapshot)}));
+    el.replaceWorkspaceState({...state, trail:null, resources:{...state.resources,
+      history:{...history, value:{...history.value, floors}}}});
+    el.addEventListener("matic-workspace-intent", event => {
+      if (event.detail.type === "set-history") window.selectedMap = event.detail.historyId;
+    },true);
+  });
+  const timeline = gallery.getByRole("region", {name:"Activity timeline"});
+  await timeline.getByRole("button", {name:"Maps", exact:true}).tap();
+  const latest = timeline.getByRole("button",{name:/Kitchen update/});
+  await expect(latest).toContainText("House");
+  await expect(latest.locator("time")).toHaveAttribute("datetime","2026-08-29T16:12:00Z");
+  await expect(timeline.getByText("Map updated")).toHaveCount(0);
+  await expect(timeline.getByRole("button",{name:"Map history"})).toBeInViewport();
+  await page.screenshot({path:test.info().outputPath("activity-maps.png"),scale:"css",animations:"disabled"});
+  await gallery.evaluate(el => {
+    const s = el.getWorkspaceSnapshot();
+    const history = s.resources.history;
+    const floors = history.value.floors.map(floor => ({...floor, label:null}));
+    el.replaceWorkspaceState({...s,resources:{...s.resources,history:{...history,value:{...history.value,floors}}}});
+  });
+  await expect(latest).toContainText("Current floor");
+  await expect(timeline.getByText("Saved floor 2")).toBeVisible();
+  await timeline.getByRole("combobox",{name:"Day",exact:true}).selectOption("2026-08-29");
+  await expect(timeline.locator(".map-entry")).toHaveCount(2);
+  await latest.tap();
+  expect(await page.evaluate(() => window.selectedMap)).toBe("current-new");
+});

@@ -264,7 +264,7 @@ test.describe("help", () => {
     const panel = panelOf(gallery);
     await expect(panel).toHaveAttribute("data-detent", "full");
 
-    await panel.getByRole("button", { name: "Collapse panel", exact: true }).click();
+    await panel.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
     await expect(panel).toHaveAttribute("data-detent", "peek");
     const help = await openHelp(gallery);
     const dialog = helpDialog(gallery);
@@ -799,7 +799,7 @@ test.describe("Draw tools", () => {
     await expect(hint).toHaveText("Drag to paint · two fingers to move the map");
     await gallery.getByRole("button", { name: "Points", exact: true }).click();
     await expect(hint).toHaveText("Tap to add points · two fingers to move the map");
-    await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+    await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
     await expect(hint).toHaveCount(1);
     await gallery.getByRole("button", { name: "Move map", exact: true }).click();
     await expect(hint).toHaveCount(0);
@@ -835,8 +835,8 @@ test.describe("Draw bar and Custom areas", () => {
     await patchState(gallery, { draw: { ...state.draw, dirty: true, strokeCount: 1, circles: [{ x: 1, z: 1, radius: 0.3 }] } });
     const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true });
     await cancel.click();
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
-    await expect(dialog).toHaveAccessibleDescription("This new area hasn't been saved, and discarding it can't be undone.");
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
+    await expect(dialog).toHaveAccessibleDescription("Discarding removes this new area.");
     await dialog.getByRole("button", { name: "Keep editing", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(cancel).toBeFocused();
@@ -855,8 +855,8 @@ test.describe("Draw bar and Custom areas", () => {
     const state = await snapshot(page);
     await patchState(gallery, { draw: { ...state.draw, circles: [], dirty: true, strokeCount: 1 } });
     await gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
-    await expect(dialog).toHaveAccessibleDescription("Your changes to \"Entryway\" haven't been saved, and discarding them can't be undone.");
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
+    await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Entryway” unchanged.");
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
     const after = await snapshot(page);
@@ -874,7 +874,7 @@ test.describe("Draw bar and Custom areas", () => {
   for (const narrow of [false, true]) {
     test(`held Draw controls say why while a command runs${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "draw", narrow });
-      if (narrow) await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+      if (narrow) await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
       const toolbar = toolbarOf(narrow ? gallery.locator(".sheet-tools") : canvasOf(gallery));
       const panel = narrow ? gallery.locator(".mobile-sheet") : panelOf(gallery);
       const before = (await snapshot(page)).draw;
@@ -1206,7 +1206,7 @@ test.describe("Area review", () => {
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
       await expect.poll(cameraZoom).toBeGreaterThan(before + 0.5);
       await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
-      await gallery.getByRole("dialog", { name: "Discard changes?" })
+      await gallery.getByRole("dialog", { name: "Unsaved changes" })
         .getByRole("button", { name: "Discard", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
       await expect.poll(async () => canvasOf(gallery).evaluate(element => element.rendererDiagnostics().fitActive)).toBe(true);
@@ -1303,7 +1303,7 @@ test.describe("History", () => {
     await expect(gallery.locator("matic-map-canvas-v4 .scene-window")).toHaveAttribute(
       "aria-label", "Saved read-only map for Saved floor 1. Live robot position is hidden.",
     );
-    await expect(panel.getByText("Each saved map shows one floor at a point in time. You can't edit it or see the robot's live position.", { exact: true })).toHaveCount(1);
+    await expect(panel.getByText("Saved maps don’t show the robot’s current location.", { exact: true })).toHaveCount(1);
     await expect(panel.getByText(/Return to current floor/)).toHaveCount(0);
     await expect(panel.getByText("Current", { exact: true })).toHaveCount(0);
     await expect(panel.getByText("Read only", { exact: true })).toHaveCount(0);
@@ -1527,7 +1527,7 @@ test.describe("Announcements", () => {
     const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
     await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "half");
     await speakGerman(gallery);
-    await gallery.getByRole("button", { name: "Expand panel" }).click();
+    await gallery.getByRole("button", { name: "Expand panel" }).press("Enter");
     await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "full");
     await expect.poll(() => announced(page)).toEqual(["Bedienfeld, volle Höhe"]);
     await patchState(gallery, { activity: "cleaning" });
@@ -1890,7 +1890,7 @@ test.describe("Codex review", () => {
     await expect(gallery.getByRole("region", { name: "Notifications" })).toBeVisible();
     expect(await shown("[data-notice-toast] .ms-notice, [data-notice-toast] > *")).toEqual({ inside: true, hit: true });
     await patchState(gallery, { dialog: "discardDraft" });
-    const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
+    const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
     expect(await shown("dialog.ms-modal [autofocus]")).toEqual({ inside: true, hit: true });
     await expect(dialog.locator("[autofocus]")).toBeFocused();

@@ -2,10 +2,11 @@
 
 from copy import deepcopy
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.util import dt as dt_util
@@ -306,6 +307,74 @@ def test_invalid_native_admission_is_fail_closed(kind):
     assert schedule["progress"] == {"mop": 0, "coverage": 0}
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("source", ["app", "schedule", "button"])
+async def test_verified_external_clean_counts_once_independently_of_routines(
+    hass, enabled, source, monkeypatch
+):
+    now = datetime(
+        2026, 12, 14, 12, 30, tzinfo=ZoneInfo(hass.config.time_zone)
+    ).astimezone(dt_util.UTC)
+    monkeypatch.setattr(dt_util, "utcnow", lambda: now)
+    floor, record, schedule, robot = scenario()
+    manager = memory_manager(hass)
+    record = replace(record, session=replace(record.session, initiator=source))
+    robot["native_cleanings"]["enabled"] = enabled
+    manager.repository.robot("serial").update(robot)
+    identity = schedule["identity"]
+    await manager.cadence.async_set_daily_limit(
+        "serial",
+        "room-a",
+        room_identity=identity,
+        limit=2,
+        require_current=lambda: True,
+    )
+    await manager.catalog.async_save_plan(
+        "serial",
+        "evening",
+        {
+            "name": "Evening",
+            "rooms": [
+                {
+                    "room_id": "room-a",
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "standard",
+                }
+            ],
+        },
+    )
+
+    def preview():
+        return manager.planning.preview(
+            "serial", {"room-a": "Kitchen"}, "evening", floor_plan=floor
+        )
+
+    for _ in range(2):
+        await manager.ledger.async_import_native_history("serial", floor, [record])
+    assert preview()["rooms"][0]["room_id"] == "room-a"
+    progress = manager.repository.robot("serial")["shared_room_cadence"]["room-a"][
+        "progress"
+    ]
+    assert progress["mop"] == int(enabled)
+    assert manager.cadence.daily_limit_state("serial", "room-a", identity) == {
+        "limit": 2,
+        "completed_today": 1,
+        "reached": False,
+    }
+    second = replace(record, key=history_key(UUID(int=900)))
+    await manager.ledger.async_import_native_history("serial", floor, [record, second])
+    assert manager.cadence.daily_limit_state("serial", "room-a", identity) == {
+        "limit": 2,
+        "completed_today": 2,
+        "reached": True,
+    }
+    assert preview()["rooms"] == []
+    assert preview()["daily_limit_held_rooms"][0]["completed_today"] == 2
+    assert not manager.cadence.daily_limit_state(
+        "serial", "room-a", identity, now=now + timedelta(hours=26)
+    )["reached"]
+
+
 async def test_canonical_manager_import_resolves_protocol_uuid_not_local_room_id(hass):
     floor, record, _schedule, _robot = scenario()
     manager = memory_manager(hass)
@@ -427,3 +496,22 @@ async def test_malformed_revision_retracts_cached_canonical_statistics(hass):
         "robot_last_completed"
         not in manager.repository.robot("serial")["rooms"]["room-a"]
     )
+
+
+def test_early_mop_restarts_only_mopping_and_replays_corrections():
+    floor, record, schedule, robot = scenario()
+    schedule["progress"]["mop"] = 1
+    mop = replace(
+        record,
+        session=replace(
+            record.session,
+            mode_results=(
+                CleaningModeResult("Kitchen", "mop", "completed", 60, "room-proto"),
+            ),
+        ),
+    )
+    assert import_native_cadence(robot, floor, [mop])
+    assert schedule["progress"] == {"mop": 0, "coverage": 1}
+    assert not import_native_cadence(robot, floor, [mop])
+    assert import_native_cadence(robot, floor, [record])
+    assert schedule["progress"] == {"mop": 2, "coverage": 1}

@@ -6,7 +6,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 - **Past cleans and the robot trail.** Matic Map's **Activity** tab lists recent
   cleans, how each one ended and the path the robot took.
-- **Hold occupied rooms.** A plan can skip rooms whose occupancy or presence
+- **Skip occupied rooms.** A plan can skip rooms whose occupancy or presence
   sensor is on when the run starts.
 - **Sink refill and Go to room.** Send the robot to its sink location or to any
   room without cleaning it.
@@ -18,6 +18,14 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   and pass-through zones on the map, bag alerts, maintenance reminders and an opt-in Wi-Fi signal map.
 
 ## Matic Map
+
+- **[Cleaning routine](room-schedules.md).** Share progress across plans
+  or keep it in one plan. An early confirmed mop starts
+  the mop count over. The vacuum count stays independent. Previous results
+  keep their original credit.
+- **[Smart Stop](cleaning.md#stopping-a-plan).** Set a separate percentage for
+  each room in a plan or one-time clean. If the room’s progress is unknown,
+  Matic docks immediately unless you chose 0% to always finish the room.
 
 - **Choose rooms.** On phones, the floor picker and **Done** sit together above
   the map so you can see the room names as you select them.
@@ -74,11 +82,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Plans
 
-- **Hold occupied rooms.** With **Hold occupied rooms** on, a plan leaves out
+- **Skip occupied rooms.** With **Skip occupied rooms** on, a plan leaves out
   rooms whose occupancy or presence sensor in the room's Home Assistant area is
   on when the run starts. A plan can name one sensor for a room instead.
 - **Held rooms keep their place.** A held room isn't cleaned, and under Smart
-  Order it is first in line for the next run. The Run view names the sensor
+  Order its priority carries over to the next run. The Run view names the sensor
   holding each room, and each held room fires **Room held**.
 - **Rooms removed from the map.** If a map edit in the Matic app removes a room
   a plan uses, a Repair links to the affected plans; plan names appear after
@@ -268,7 +276,7 @@ and the first use of each logs a warning. Matic 0.7 removes them.
 - **Old custom areas.** Custom areas saved before 0.5 that 0.5 never updated
   must be redrawn. A Repair lists them, and plans that use them won't run until
   they are.
-- **What carries over.** Your plans, room schedules and saved maps carry over.
+- **What carries over.** Your plans, cleaning routines and saved maps carry over.
 - **Install.** HACS installs `matic_robot.zip` from the release. For a manual
   install, unpack that zip into `custom_components/matic_robot`.
 

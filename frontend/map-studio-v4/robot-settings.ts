@@ -5,6 +5,7 @@ import { icon, iconChevronDown, iconChevronUp } from "./icons";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
 import { isSelectedRobotUnavailable } from "./state";
+import { mopControl } from "./mop-control";
 import { MapOptions } from "./map-options";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 
@@ -57,7 +58,6 @@ export class MaticRobotSettingsV4 extends SpaceView {
     return html`<matic-map-diagnostics-v4
       .state=${this.state}
       .localize=${this.localize}
-      .disabled=${this.state.command !== "idle" && this.state.command !== "failed"}
     ></matic-map-diagnostics-v4>`;
   }
 
@@ -77,20 +77,22 @@ export class MaticRobotSettingsV4 extends SpaceView {
     const open = this._diagnostics;
     return html`<div class="stack">
       ${this.#robots()}
+      ${this.state.host.administrator && this.state.host.robotCount && !isSelectedRobotUnavailable(this.state)
+        ? html`<div class="ms-group settings-group">${mopControl(this.tr, this.state)}</div>` : nothing}
       <div class="ms-group settings-group">
         ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
         ${this.state.host.administrator ? html`<div>
           <button class="ms-row" type="button" aria-expanded=${String(this._mapsStorage)}
             @click=${() => { this._mapsStorage = !this._mapsStorage; }}>
-            <span class="ms-row__body"><strong>${this.t("v4_archive_title", "Maps and storage")}</strong>
-              <small>${this.t("v4_archive_settings_detail", "Manage saved maps and automatic history.")}</small></span>
+            <span class="ms-row__body"><strong>${this.t("v4_archive_title", "Map history")}</strong>
+              ${this._mapsStorage ? nothing : html`<small>${this.t("v4_archive_settings_detail", "Choose whether to save map changes.")}</small>`}</span>
             <span class="ms-row__trail">${icon(this._mapsStorage ? iconChevronUp : iconChevronDown)}</span>
           </button>
           ${this.#storage()}
         </div>` : nothing}
         <div>
           <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${() => { this._diagnostics = !open; }}>
-            <span class="ms-row__body"><strong>${this.t("v4_map_details", "Map details")}</strong><small>${this.t("v4_diagnostics_quick_detail", "Check the map and copy details for support.")}</small></span>
+            <span class="ms-row__body"><strong>${this.t("v4_map_details", "Map details")}</strong>${open ? nothing : html`<small>${this.t("v4_diagnostics_quick_detail", "Map status and support")}</small>`}</span>
             <span class="ms-row__trail">${icon(open ? iconChevronUp : iconChevronDown)}</span>
           </button>
           ${open ? this.#details() : nothing}

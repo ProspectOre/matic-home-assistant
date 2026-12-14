@@ -313,18 +313,60 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
   const kitchen = view.getByRole("checkbox", { name: "Kitchen" });
   await expect(kitchen).toBeChecked();
   await expect(view.getByText("1 of 3 completed today")).toBeVisible();
-  await expect(view.getByText("Daily limit reached · 2 of 2 completed today")).toBeVisible();
-  await expect(view.getByText("Daily limit held · Home Assistant can't confirm this room's completed cleans.")).toBeVisible();
-  await expect(view.getByText("Daily limit reached · 0 of 2 completed today")).toHaveCount(0);
-  await expect(view.locator(".check-lines")).toContainText("Held by daily clean limits: Living room: 2 of 2 completed today and Office: held because Home Assistant can't confirm this room's completed cleans.");
+  await expect(view.getByText("Daily limit reached · 2 of 2")).toBeVisible();
+  await expect(view.getByText("Today’s clean count is unavailable")).toBeVisible();
+  await expect(view.getByText("Daily limit reached · 0 of 2")).toHaveCount(0);
+  await expect(view.locator(".check-lines")).toContainText("Skipping Living room and Office this time.");
   await expect(view.locator(".check-lines")).not.toContainText("when the limit resets");
   await view.getByRole("button", { name: "Settings for Kitchen" }).click();
-  const cap = view.getByRole("combobox", { name: "Daily clean limit for Kitchen" });
-  await expect(cap).toHaveValue("3");
-  await cap.selectOption("2");
+  const cap = view.getByRole("group", { name: "Daily clean limit for Kitchen" });
+  await expect(cap.getByRole("button", { pressed: true })).toHaveText("3");
+  await cap.getByRole("button", { name: "2", exact: true }).click();
   expect(await page.evaluate(() => window.__dailyUiIntents.at(-1))).toEqual({
     type: "set-room-daily-limit", roomId: "room-a", limit: 2,
   });
+  await cap.getByRole("button", { name: "Custom" }).click();
+  const input = cap.getByRole("textbox");
+  await expect(input).toBeFocused();
+  const count = () => page.evaluate(() => window.__dailyUiIntents.length);
+  const before = await count();
+  for (const value of ["", "0", "101", "1.5", "1e2", "-1", "abc"]) {
+    await input.fill(value);
+    await expect(cap.getByRole("button", { name: "Save" })).toBeDisabled();
+    await expect(input).toHaveAccessibleDescription(value ? /Enter a whole number from 1 to 100/ : /1–100 cleans per day/);
+    await input.press("Enter");
+    await expect(input).toBeVisible();
+    expect(await count()).toBe(before);
+  }
+  await input.fill("42");
+  await cap.getByRole("button", { name: "Cancel" }).click();
+  expect(await count()).toBe(before);
+  await expect(cap.getByRole("button", { name: "Custom" })).toBeFocused();
+  await cap.getByRole("button", { name: "Custom" }).click();
+  await input.fill("100");
+  await input.press("Enter");
+  expect(await page.evaluate(() => window.__dailyUiIntents.at(-1))).toEqual({
+    type: "set-room-daily-limit", roomId: "room-a", limit: 100,
+  });
+  expect(await count()).toBe(before + 1);
+  await view.evaluate(el => {
+    const { resources } = el.state;
+    const { plans } = resources;
+    const rooms = plans.value.rooms.map(room => room.roomId === "room-a"
+      ? { ...room, dailyLimit: { limit: 100, completedToday: 1, reached: false } } : room);
+    el.state = { ...el.state, resources: { ...resources, plans: { ...plans, value: { ...plans.value, rooms } } } };
+  });
+  await cap.getByRole("button", { name: "100 per day", pressed: true }).click();
+  await expect(input).toHaveValue("100");
+  await expect(cap.getByRole("button", { name: "Save" })).toBeDisabled();
+  await input.fill("42");
+  await view.evaluate(el => {
+    el.state = { ...el.state, selection: { ...el.state.selection, floorId: "another-floor" } };
+  });
+  await expect(cap).toHaveCount(0);
+  await view.getByRole("button", { name: "Settings for Kitchen" }).click();
+  await expect(cap.getByRole("button", { name: "100 per day", pressed: true })).toBeVisible();
+  expect(await count()).toBe(before + 1);
   const axe = await new AxeBuilder({ page }).include("matic-map-rooms-v4").analyze();
   expect(axe.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 });
@@ -361,7 +403,9 @@ test("saved plan preview describes an unverified daily cap without claiming comp
 
   const view = page.locator("matic-map-plan-views-v4");
   const held = view.locator("[data-daily-limit-held]");
-  await expect(held).toContainText("Held by daily clean limits: Kitchen: 2 of 2 completed today and Office: held because Home Assistant can't confirm this room's completed cleans.");
-  await expect(held).not.toContainText("0 of 1 completed today");
-  await expect(held).not.toContainText("when the limit resets");
+  await expect(held).toHaveText([
+    "Kitchen Daily limit reached · 2 of 2",
+    "Office Today’s clean count is unavailable",
+  ]);
+  await expect(view.getByRole("list", { name: "Skipped for now" })).not.toContainText("0 of 1");
 });

@@ -59,40 +59,31 @@ Photos from this clean  [▢][▢]
 
 ## Saved maps
 
-A saved map opens dated and read-only, with no robot. Its actions:
-
-- **Compare with now** asks Home Assistant to save the current floor before opening the comparison. The selected saved map stays available
-  during capture and catalog readback. If it is the only map that could make room,
-  the capture stops and the original stays saved.
-  Administrators can do this with automatic saving paused. An identical map keeps its original
-  date. If the selected map already matches, Activity says so. If saving fails, the existing comparison stays open.
-- **Compare with…** opens another saved date. Both dates appear above the maps, which share a camera and a reveal slider.
-  Room changes use the robot’s stable room IDs and the cells observed in both maps.
-  A room is added or removed only when the opposite map accounts for every planning room. Earlier maps and maps with missing room outlines leave that change unknown.
-  An incomplete outline, an unverified floor match or missing survey coverage leaves the result **Unknown**.
-- **Keep** (protects it from automatic removal) and **Delete** (to Recently
-  deleted, restorable for 24 hours).
+Select a date to see a read-only map without the robot’s live position.
+Home Assistant rotates older versions automatically. Viewing a saved map leaves the live map unchanged.
+Comparison is limited to diagnostics.
 
 ## Photos
 
-The photo filter shows a grid grouped by tour, with a caption on each tile
-(room or viewpoint, time). Filters: room, starred. A photo opens full screen
-with swipe, star, download and **Compare with earlier**, which lets the
-household pick the earlier photo instead of auto-picking. Take photo sits in
-the Activity header while photos are on. **panel**.
+Choose the **Photos** tab for the full gallery. In **Activity**, the **Photos** filter
+shows photo events in the timeline. Tap a thumbnail to open that photo.
+The gallery groups
+photos by tour, with separate single photos. Filter by room, viewpoint or star.
+Open a photo to swipe through the set, star it, download it or compare it
+with the most recent earlier photo of the same place.
 
-## Robot settings: Maps and storage
+Administrators can take a photo, set up a tour and edit privacy here.
+See [Photo tours](../photo-tours.md) for room restrictions and optional AI analysis.
 
-Moved from Map history:
+## Robot settings: Map history
 
-- Storage use as one sentence and a bar ("9 of 12 saved maps · 31 of 48 MiB").
-- Automatic saving: on or paused.
-- Recently deleted (24 hours), Export maps, Import maps.
+Administrators can turn **Save map history** on or off. Turning it off pauses capture and age-based expiry. **Keep history for** offers 7, 30 or 90 days from capture. New installations default to 30 days. Existing installations keep capacity-based rotation until a duration is chosen. Shortening the duration can expire older automatic versions immediately. Previously protected versions stay protected. History holds up to 12 maps or 48 MiB across all floors. Older automatic versions rotate out as space fills up.
 
-Engineering units ("compressed MiB") and per-record internals stay in the
-diagnostics download. Map details (today's Map diagnostics) is a list of
-plain checks with one verdict at the top ("The map is up to date") and Copy
-summary.
+## Map details
+
+The first line reports the live map’s status. **Copy summary** copies the
+readings grouped under **Technical details**, including zero failure counts and the absence of a blocker. The screen hides these routine results. If clipboard access fails,
+the summary appears with its text selected for manual copying. The summary reports Home Assistant and robot connectivity separately. If Home Assistant disconnects, the robot’s connection is unknown.
 
 ## Empty and limited states
 

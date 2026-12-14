@@ -1,4 +1,4 @@
-/*! Material Design Icons geometry: Apache-2.0. Original robot geometry: MIT. */
+/*! Material Design Icons geometry: Apache-2.0. Original robot and tilt geometry: MIT. */
 import { html, type TemplateResult } from "lit";
 import {
   mdiAlert,
@@ -37,8 +37,10 @@ export const iconExitFullMap = mdiFullscreenExit;
 export const iconChevronRight = mdiChevronRight;
 export const iconChevronUp = mdiChevronUp;
 export const iconChevronDown = mdiChevronDown;
-export const iconTiltUp = mdiChevronUp;
-export const iconTiltDown = mdiChevronDown;
+// A tilted plane distinguishes camera pitch from the sheet's resize chevrons.
+const plane = "M5 14H8L5 20H19L16 14H19L22 22H2Z";
+export const iconTiltUp = plane + "M11 16V6L7 10L5.5 8.5L12 2L18.5 8.5L17 10L13 6V16Z";
+export const iconTiltDown = plane + "M11 2H13V12L17 8L18.5 9.5L12 16L5.5 9.5L7 8L11 12Z";
 export const iconHelp = mdiHelpCircleOutline;
 export const iconMapOptions = mdiLayersOutline;
 export const iconOrbit = mdiRotate360;

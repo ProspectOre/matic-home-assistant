@@ -104,6 +104,6 @@ test("a context change from a saved map loads nothing more and starts every spac
     run.effects.sync({ ...run.projection, userKey: "another-user" });
   });
   await expect.poll(() => savedMap(page)).toMatchObject({ workflow: "none", dataMode: "live",
-    places: { home: "none", plans: "plans", activity: "runs" }, robotReturn: "home" });
+    places: { home: "none", plans: "plans", photos: "photos", activity: "runs" }, robotReturn: "home" });
   expect((await savedMap(page)).liveReloads).toEqual([]);
 });

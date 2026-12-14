@@ -44,8 +44,14 @@ async function mount(page, initialPlanCatalog = catalog) {
   const panel = page.locator(fixture.panelTag);
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily/ }).click();
+  await panel.locator("[data-plan-preview]").click();
   return panel;
 }
+
+// Exercise the existing immediate-write intent independently of the editor's draft.
+const switchPlan = panel => panel.evaluate(element => element.shadowRoot.querySelector("matic-map-shell-v4")
+  .dispatchEvent(new CustomEvent("matic-workspace-intent", { bubbles: true, composed: true,
+    detail: { type: "set-plan-enabled", enabled: !element.getWorkspaceSnapshot().planDraft.enabled } })));
 
 async function edit(page, panel) {
   await panel.getByRole("button", { name: "Edit Daily", exact: true }).click();
@@ -61,7 +67,7 @@ async function edit(page, panel) {
 for (const operation of ["save", "delete", "reset", "switch"]) {
   test(`acknowledged ${operation} reports a failed refresh and recovers by opening Plans again`, async ({ page }) => {
     const panel = await mount(page);
-    if (operation === "switch") await panel.getByRole("switch", { name: "Plan enabled", exact: true }).click();
+    if (operation === "switch") await switchPlan(panel);
     else if (operation === "save") {
       await edit(page, panel);
       await panel.getByRole("button", { name: "Save", exact: true }).click();
@@ -88,8 +94,8 @@ for (const operation of ["save", "delete", "reset", "switch"]) {
     // the user (Run, Edit or the picker itself).
     const reads = await page.evaluate(() => window.__panelFixture.planReads);
     const backToPlans = panel.getByRole("button", { name: "Back to Plans", exact: true });
-    const editCancel = panel.getByRole("button", { name: "Cancel", exact: true });
-    if (await editCancel.isVisible()) await editCancel.click();
+    const editExit = panel.locator(".action-bar").getByRole("button", { name: /^(Cancel|Done)$/ });
+    if (await editExit.isVisible()) await editExit.click();
     if (await backToPlans.isVisible()) {
       await expect(backToPlans).toContainText("Plans");
       await backToPlans.click();
@@ -195,8 +201,9 @@ test("a switch on a plan deleted elsewhere goes back to Plans and sends nothing"
   const panel = page.locator(fixture.panelTag);
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily/ }).click();
+  await panel.locator("[data-plan-preview]").click();
   await page.evaluate(() => { window.__planGone.armed = true; });
-  await panel.getByRole("switch", { name: "Plan enabled", exact: true }).click();
+  await switchPlan(panel);
   await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
   await expect(panel.getByText("This plan was removed elsewhere, so nothing was changed.", { exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(0);

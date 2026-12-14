@@ -431,7 +431,7 @@ class MaticMapPanelV4 extends LitElement {
       return;
     }
     if (intent.type === "select-plan") {
-      this.#effects?.selectPlan(intent.planId, false, intent.origin);
+      this.#effects?.selectPlan(intent.planId, false, intent.origin, intent.edit);
       return;
     }
     if (intent.type === "set-plan-enabled") {
@@ -476,6 +476,10 @@ class MaticMapPanelV4 extends LitElement {
     }
     if (intent.type === "show-trail") {
       void this.#effects?.showTrail(intent.trail, intent.snapshotId);
+      return;
+    }
+    if (intent.type === "reload-plans") {
+      void this.#effects?.loadPlans();
       return;
     }
     if (intent.type === "reload-home-pins") {

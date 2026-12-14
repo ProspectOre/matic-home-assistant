@@ -1,3 +1,5 @@
+import { canManageSharedRules, sharedRulePlans } from "./shared-room-rules";
+import { smartStopEnding } from "./stop-phase";
 import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
@@ -351,6 +353,7 @@ export const planSelection = (
   planId: string | null,
   preserveNotice: boolean,
   origin: PlanOrigin = "plans",
+  edit = false,
 ): Partial<WorkspaceState> => {
   const plan = state.resources.plans.value?.plans.find((candidate) => candidate.id === planId);
   const reselect = planId !== null && state.workflow === "plan" && state.selection.planId === planId;
@@ -359,18 +362,25 @@ export const planSelection = (
     notice: !preserveNotice && state.notice?.tone === "success" ? null : state.notice,
     selection: { ...state.selection, planId },
     planDraft: plan ? draftForPlan(plan) : initialWorkspaceState().planDraft,
-    planView: reselect ? state.planView : planId === null ? "edit" : "run",
+    planView: edit ? "edit" : reselect ? state.planView : planId === null ? "edit" : "run",
+    directPlanEdit: edit || (reselect && Boolean(state.directPlanEdit)),
     planOrigin: reselect ? state.planOrigin : origin,
     expandedRoom: reselect ? state.expandedRoom : null,
   };
 };
 
-// Discarding a saved plan's edits returns to its Run view; a new plan has
-// none, so it returns to the picker.
+const runView = { planView: "run", directPlanEdit: false, expandedRoom: null } as const;
+
+const closePlanEditor = (state: WorkspaceState): WorkspaceState => ({
+  ...state, ...runView,
+  workflow: state.directPlanEdit ? (parentOf(state) ?? "plans") : "plan",
+});
+
+// Restore saved values before returning to the editor’s launcher.
 const discardPlanDraft = (state: WorkspaceState): WorkspaceState => {
   const saved = state.resources.plans.value?.plans.find((plan) => plan.id === state.planDraft.id);
   return saved
-    ? { ...state, planDraft: draftForPlan(saved), planView: "run", expandedRoom: null, dialog: null, precisionOpen: false }
+    ? { ...closePlanEditor(state), planDraft: draftForPlan(saved), dialog: null, precisionOpen: false }
     : {
       ...state,
       planDraft: initialWorkspaceState().planDraft,
@@ -477,7 +487,7 @@ const reduceIntent = (
       }
       return {
         ...state,
-        workflow: spaceTarget(state, intent),
+        workflow: spaceTarget(state, intent), photoFromActivity: intent.type === "open-space" ? false : Boolean(state.photoFromActivity),
         ...(intent.type === "open-run" ? { selection: { ...state.selection, runId: intent.runId } } : {}),
         notice: state.notice?.tone === "success" ? null : state.notice,
         // The place opens in the panel, which Full map hides. One transition
@@ -488,7 +498,7 @@ const reduceIntent = (
     case "open-workflow":
       return {
         ...state,
-        workflow: intent.workflow,
+        workflow: intent.workflow, photoFromActivity: intent.workflow === "photos" && state.workflow === "runs",
         ...(intent.workflow === "draw" && state.workflow === "none"
           ? {
             areaOrigin: "home" as const,
@@ -508,7 +518,8 @@ const reduceIntent = (
             } : {}),
         ...(intent.workflow === "rooms" && state.workflow !== "rooms" && !state.selection.roomIds.length
           ? { selection: { ...state.selection, ...state.resources.plans.value?.cleaningDefaults } } : {}),
-        notice: state.notice?.tone === "success" ? null : state.notice,
+        notice: state.notice?.tone === "success"
+          && !(state.notice.key === "v4_notice_plan_saved" && parentOf(state) === intent.workflow) ? null : state.notice,
         precisionOpen: false,
       };
     case "enter-full-map":
@@ -702,8 +713,7 @@ const reduceIntent = (
       };
     case "request-schedule-delete": {
       const catalog = state.resources.plans.value;
-      const consumers = catalog?.plans.filter((plan) =>
-        plan.rooms.some((room) => room.roomId === intent.roomId && room.cadence?.scope === "shared")) ?? [];
+      const consumers = sharedRulePlans(catalog, intent.roomId);
       const request = {
         planId: intent.planId, roomId: intent.roomId, expectedToken: intent.expectedToken,
         roomName: catalog?.rooms.find((room) => room.roomId === intent.roomId)?.name ?? "",
@@ -737,7 +747,7 @@ const reduceIntent = (
         selection: { ...state.selection, historyId: intent.historyId },
       };
     case "select-plan":
-      return { ...state, ...planSelection(state, intent.planId, false, intent.origin ?? "plans") };
+      return { ...state, ...planSelection(state, intent.planId, false, intent.origin ?? "plans", intent.edit) };
     case "set-plan-view":
       if (state.workflow !== "plan") return state;
       if (intent.view === "edit") return {
@@ -747,7 +757,7 @@ const reduceIntent = (
       };
       // Run never shows a dirty or unsaved draft: Save or discard first.
       return state.planDraft.id !== null && !state.planDraft.dirty
-        ? { ...state, planView: "run", expandedRoom: null }
+        ? { ...state, ...runView }
         : state;
     case "set-plan-enabled":
       // Reflects the Run switch; the effect owns the request.
@@ -797,10 +807,9 @@ const reduceIntent = (
       if (state.dialog) return { ...state, dialog: null };
       if (state.precisionOpen) return { ...state, precisionOpen: false };
       if (state.fullMap) return { ...state, fullMap: false };
-      // A saved plan's Edit steps back to its Run view; every other workflow
-      // steps back to its parent (spaces.ts), and a space's root stays.
+      // Direct edits return to their launcher. Edits from a preview return there.
       if (state.workflow === "plan" && state.planView === "edit" && state.planDraft.id !== null) {
-        return { ...state, planView: "run", expandedRoom: null };
+        return closePlanEditor(state);
       }
       const parent = parentOf(state);
       return parent === null ? state : { ...state, workflow: parent, precisionOpen: false };
@@ -854,17 +863,17 @@ export const sharedCadenceDeleteRequestIsCurrent = (
   request: NonNullable<WorkspaceState["scheduleDeleteRequest"]>,
 ): boolean => {
   const catalog = state.resources.plans.value;
-  const catalogRoom = catalog?.rooms.find((room) => room.roomId === request.roomId);
-  const savedRoom = catalog?.plans.find((plan) => plan.id === request.planId)?.rooms.some((room) => room.roomId === request.roomId);
+  const matches = (room: { roomId: string }) => room.roomId === request.roomId;
+  const catalogRoom = catalog?.rooms.find(matches);
+  const savedRoom = catalog?.plans.find((plan) => plan.id === request.planId)?.rooms.find(matches);
   return Boolean(
     state.workflow === "plan" && state.planView === "edit"
     && state.selection.planId === request.planId && state.planDraft.id === request.planId
-    && !state.planDraft.dirty && state.dataMode === "live" && state.command === "idle"
-    && !state.managedLock && (state.activity === "idle" || state.activity === "docked")
+    && !state.planDraft.dirty && canStartMotion(state)
     && catalogRoom?.sharedDeleteToken === request.expectedToken && /^[0-9a-f]{64}$/u.test(request.expectedToken)
-    && savedRoom && state.planDraft.rooms.some((room) => room.roomId === request.roomId)
+    && canManageSharedRules(savedRoom, request.planNames.length) && state.planDraft.rooms.some(matches)
     && request.roomName === catalogRoom.name
-    && request.roomName.trim().length
+    && request.roomName.trim()
   );
 };
 
@@ -930,7 +939,7 @@ export class WorkspaceStore {
     const settled = exitedRooms.pendingAction && exitedRooms.command !== "pending" ? { ...exitedRooms, pendingAction: null } : exitedRooms;
     const left = settled.workflow !== "plan"
       && (settled.planView !== "run" || settled.expandedRoom !== null || settled.planOrigin !== "plans")
-      ? { ...settled, planView: "run" as const, planOrigin: "plans" as const, expandedRoom: null }
+      ? { ...settled, ...runView, planOrigin: "plans" as const }
       : settled;
     const noticed = left.notice && left.notice !== this.#state.notice
       ? { ...left, notice: readWorkspaceNotice(left.notice) ?? this.#state.notice }
@@ -1037,7 +1046,7 @@ const canShowPoseFrame = (state: WorkspaceState): boolean =>
   // session, and exact pose. Keep that marker only on a verified live scene;
   // a read-only snapshot must wait for its replacement even if pose arrives
   // first. Coordinate editing and motion require fully current coherence.
-  && (state.coherence === "current" || state.coherence === "degraded")
+  && state.coherence !== "verifying"
   && state.map.floorCoherent
   && state.map.sessionVerified
   && state.host.connected
@@ -1045,28 +1054,28 @@ const canShowPoseFrame = (state: WorkspaceState): boolean =>
 
 export const canShowExactPose = (state: WorkspaceState): boolean => canShowPoseFrame(state) && state.map.exactPose;
 
+const hasLiveFollowFrame = (state: WorkspaceState): boolean =>
+  state.pageActive && !forcesTop(state) && canShowPoseFrame(state) && state.resources.scene.value?.source === "live";
+
 export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): boolean => {
   const pose = state.resources.pose.value;
-  return state.pageActive && !forcesTop(state) && canShowExactPose(state)
-    && state.resources.scene.value?.source === "live" && pose !== null
+  return hasLiveFollowFrame(state) && state.map.exactPose && pose !== null
     && pose.position !== null && pose.floorCoherent && pose.mapSessionKey !== null
     && pose.mapSessionKey === state.resources.entry?.mapSessionKey
-    && (mode !== "ride" || (typeof pose.heading === "number" && Number.isFinite(pose.heading)));
+    && (mode !== "ride" || Number.isFinite(pose.heading));
 };
 
 /** Following pauses, rather than ends, while the same robot's live map waits for its next pose. */
 const followWaitsForPose = (before: WorkspaceState, state: WorkspaceState): boolean => {
   const entry = state.resources.entry;
   return state.followMode !== "off" && state.followMode === before.followMode
-    && state.pageActive && !forcesTop(state) && canShowPoseFrame(state)
-    && state.resources.scene.value?.source === "live" && Boolean(entry?.mapSessionKey && before.resources.entry)
+    && hasLiveFollowFrame(state) && Boolean(entry?.mapSessionKey && before.resources.entry)
     && entryCoherenceIdentity(before.resources.entry!) === entryCoherenceIdentity(entry!);
 };
 
 /** Robot-wide settings do not depend on the selected map or floor. */
 export const canChangeRobotSetting = (state: WorkspaceState): boolean =>
-  state.pageActive && state.host.administrator && state.host.connected
-  && state.host.robotConnected && state.command === "idle"
+  hostCanMove(state) && state.command === "idle"
   && state.deepMop != null && state.deepMop.enabled !== null
   && !state.managedLock && !hasStoppableWork(state);
 
@@ -1114,13 +1123,7 @@ export const hasCoordinateEditAdmission = (
  * motion, which continue to require canEditCoordinates/canStartMotion.
  */
 export const canReadFloorResources = (state: WorkspaceState): boolean =>
-  state.pageActive && canShowLiveMap(state)
-  && state.coherence === "current"
-  && state.map.floorCoherent
-  && state.map.sessionVerified
-  && state.host.connected
-  && state.host.robotConnected
-  && !state.floor.readOnly;
+  state.pageActive && state.coherence === "current" && canShowPoseFrame(state);
 
 export const canStartMotion = (state: WorkspaceState): boolean =>
   canEditCoordinates(state)
@@ -1157,9 +1160,8 @@ const motionFree = (state: WorkspaceState): boolean => state.command === "idle" 
 
 export const canResumeMotion = (state: WorkspaceState): boolean =>
   hostCanMove(state) && motionFree(state)
-  && state.activity === "paused"
-  && state.resources.entry?.stopSettlePending !== true
-  && !pausedRunEnded(state);
+  && state.activity === "paused" && state.resources.entry?.stopSettlePending !== true
+  && !pausedRunEnded(state) && !smartStopEnding(state);
 
 /** Pause holds the clean in place; a Smart Stop already ending it offers Stop now instead. */
 export const canPauseMotion = (state: WorkspaceState): boolean =>
@@ -1243,7 +1245,7 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
     // view renders an anchor and never dispatches it.
     return {
       id: "setup",
-      label: "Open integration",
+      label: "Open Matic settings",
       labelKey: "v4_open_integration",
       kind: "link",
       href: "/config/integrations/integration/matic_robot",

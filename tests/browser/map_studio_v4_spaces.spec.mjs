@@ -106,11 +106,11 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
     "browser Back": (page) => page.evaluate(() => history.back()),
   };
   for (const [path, leave] of Object.entries(leaves)) {
-    test(`${path} shows one Discard changes? and Keep editing returns to the draft`, async ({ page }) => {
+    test(`${path} shows one Unsaved changes and Keep editing returns to the draft`, async ({ page }) => {
       const panel = await dirtyDraw(page);
       await leave(page, panel);
       await expect(panel.locator("dialog.ms-modal")).toHaveCount(1);
-      await expect(panel.getByRole("dialog", { name: "Discard changes?" })).toBeVisible();
+      await expect(panel.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
       await panel.getByRole("button", { name: "Keep editing", exact: true }).click();
       await expect(panel.locator("dialog.ms-modal")).toHaveCount(0);
       await expect(heading(panel, "Draw an area")).toBeVisible();
@@ -148,11 +148,10 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
     } });
     await tab(panel, "Plans").click();
     await panel.getByRole("button", { name: /^Daily/ }).click();
-    await panel.getByRole("button", { name: "Edit Daily", exact: true }).click();
     await expect(heading(panel, "Edit plan")).toBeFocused();
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
     await panel.locator(".robot-name").click();
-    await panel.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Save", exact: true }).click();
+    await panel.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot", dialog: null });
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data.name])))
       .toEqual([["save_plan", "Daily tidy"]]);
@@ -162,6 +161,8 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
 test("Tab into the wide tab list lands on the selected tab", async ({ page }) => {
   const panel = await mountPanel(page);
   await tab(panel, "Plans").click();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(panel, "Photos")).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(tab(panel, "Activity")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
@@ -188,7 +189,7 @@ test("a tab back to a drawing puts the sheet at peek, off the map @mobile", asyn
   await customAreas(gallery);
   await gallery.getByRole("button", { name: "New area" }).click();
   await expect(sheet).toHaveAttribute("data-detent", "peek");
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "half");
   await tab(gallery, "Home").click();
   await expect(sheet).toHaveAttribute("data-detent", "half");
@@ -201,16 +202,16 @@ test("peek shows the Now bar and hides the tabs @mobile", async ({ page }) => {
   const gallery = await stage(page, "steps=cleaning", { width: 390, height: 844 });
   const sheet = gallery.locator(".mobile-sheet");
   await expect(sheet).toHaveAttribute("data-detent", "half");
-  await expect(tabBar(gallery).getByRole("button")).toHaveCount(3);
+  await expect(tabBar(gallery).getByRole("button")).toHaveCount(4);
   await expect(tab(gallery, "Home")).toHaveAttribute("aria-current", "page");
   await expect(tab(gallery, "Plans")).not.toHaveAttribute("aria-current", /.*/);
-  await gallery.getByRole("button", { name: "Collapse panel", exact: true }).click();
+  await gallery.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "peek");
   await expect(nowBar(gallery)).toBeVisible();
   await expect(tabBar(gallery)).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "full");
   await expect(tabBar(gallery)).toBeInViewport();
 });
@@ -218,7 +219,7 @@ test("peek shows the Now bar and hides the tabs @mobile", async ({ page }) => {
 test("a room picked on the map at full sets the sheet to half @mobile", async ({ page }) => {
   const gallery = await stage(page, "steps=rooms", { width: 390, height: 844 });
   const sheet = gallery.locator(".mobile-sheet");
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "full");
   const room = await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.value.rooms[0].roomId);
   // The gesture controller's room tap, as the canvas sends it.
@@ -237,9 +238,9 @@ for (const [name, viewport, mobile] of [
     const stop = nowBar(gallery).getByRole("button", { name: "Stop cleaning", exact: true });
     await expect(stop).toBeInViewport();
     const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
-    while (await sheet.getAttribute("data-detent") !== "full") await expand.click();
+    while (await sheet.getAttribute("data-detent") !== "full") await expand.press("Enter");
     await expect(stop).toBeInViewport();
-    for (const space of ["Home", "Plans", "Activity"]) await expect(tab(gallery, space)).toBeInViewport();
+    for (const space of ["Home", "Plans", "Photos", "Activity"]) await expect(tab(gallery, space)).toBeInViewport();
     await tab(gallery, "Plans").click();
     await expect(stop).toBeInViewport();
     await expect(tab(gallery, "Plans")).toHaveAttribute("aria-current", "page");
@@ -365,15 +366,15 @@ test("map diagnostics has one entry", async ({ page }) => {
   await expect(gallery.getByRole("button", { name: "Copy summary", exact: true })).toBeVisible();
 });
 
-test("Maps and storage opens from administrator robot settings", async ({ page }) => {
+test("Map history opens from administrator robot settings", async ({ page }) => {
   const panel = await mountPanel(page);
   const name = await page.evaluate(() => window.__spacesPanel.getWorkspaceSnapshot().robots[0].label);
   await panel.getByRole("banner").getByRole("button", { name: `Settings ${name}`, exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
-  const row = panel.getByRole("button", { name: /^Maps and storage/ });
+  const row = panel.getByRole("button", { name: /^Map history/ });
   await expect(row).toBeVisible();
   await row.click();
-  await expect(panel.getByRole("heading", { name: "Maps and storage", exact: true })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Map history", exact: true })).toBeVisible();
 });
 
 test("the Activity timeline reaches Photos after its photo-load error and saved maps", async ({ page }) => {
@@ -386,12 +387,12 @@ test("the Activity timeline reaches Photos after its photo-load error and saved 
   await expect(photos).toHaveAttribute("aria-pressed", "true");
   await expect(timeline).toContainText("Home Assistant can't load photos right now. Try again.");
   await expect(timeline.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
-  await timeline.getByRole("button", { name: "Open Photos", exact: true }).click();
+  await expect(timeline.getByRole("button", { name: "Open Photos" })).toHaveCount(0);
+  await tab(panel, "Photos").click();
   await expect(heading(panel, "Photos")).toBeVisible();
-  await panel.getByRole("button", { name: "Back to Activity", exact: true }).click();
+  await tab(panel, "Activity").click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
-  // The selected filter is the stable focus return after the workflow replaces the timeline.
-  await expect(timeline.getByRole("button", { name: "Photos", exact: true })).toBeFocused();
+  await expect(tab(panel, "Activity")).toBeFocused();
   await openSavedMaps(panel);
   await expect(heading(panel, "Map history")).toBeVisible();
   await page.keyboard.press("Escape");

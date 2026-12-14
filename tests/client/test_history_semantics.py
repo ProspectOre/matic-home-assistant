@@ -127,6 +127,13 @@ def test_rejects_unknown_user_start_reason() -> None:
     assert decode_history_semantics(_payload(start_child=7)) is None
 
 
+def test_physical_button_is_distinct_from_app_and_schedule() -> None:
+    decoded = decode_history_semantics(_payload(start_child=3))
+    assert decoded is not None
+    assert decoded.initiator == "button"
+    assert decoded.completion_kind == "completed"
+
+
 def test_schedule_initiator_does_not_retain_schedule_name() -> None:
     decoded = decode_history_semantics(_payload(schedule_name=b"Synthetic schedule"))
     assert decoded is not None

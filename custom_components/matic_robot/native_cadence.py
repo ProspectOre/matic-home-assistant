@@ -80,7 +80,7 @@ def import_native_cadence(
                 changed = _quarantine(schedule) or changed
         return changed
     for record in sorted(bounded_records, key=lambda item: item.session.ended_at or ""):
-        evidence = _session_evidence(record, claims, window.now)
+        evidence = session_evidence(record, claims, window.now)
         if evidence is None:
             continue
         for room_id, schedule in schedules.items():
@@ -129,7 +129,7 @@ def _quarantine(schedule: dict[str, Any]) -> bool:
     return True
 
 
-def _session_evidence(
+def session_evidence(
     record: CleaningSessionRecord, claims: Any, now: float
 ) -> _SessionEvidence | None:
     """Read one record's session, or None when its history key is not one."""
@@ -293,6 +293,7 @@ def _record_admission(
     )
     snapshot.update(
         schedule_active=True,
+        credit_mop=True,
         normal_cleaning_mode="vacuum",
         normal_coverage_setting="standard",
     )

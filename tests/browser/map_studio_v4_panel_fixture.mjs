@@ -336,6 +336,23 @@ export async function installPanelFixture(page, {
         deferredLayerReads -= 1;
         return new Promise((resolve) => pendingLayerReads.push(() => resolve(result)));
       }
+      if (photoGallery && path === "/api/matic_robot/photo_gallery/synthetic-entry/controls") {
+        const controls = window.__photoControls ??= { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
+          rooms: { r1: "Kitchen", r2: "Hall", r3: "Office" }, tasks: { "ai_task.test": "Test task" },
+          allowed: true, blocked: ["r3"], seconds: 900, wait: 0, running: false };
+        if (options.method === "POST") {
+          (window.__questions ??= []).push(JSON.parse(options.body));
+          if (window.__questionStatus) return new Response("{}", {status:window.__questionStatus});
+          if (window.__holdQuestion) await window.__holdQuestion;
+          return json({summary:"The door is closed."});
+        }
+        if (options.method === "PUT" && window.__rejectPrivacy) return new Response("{}", { status: 503 });
+        if (options.method === "PUT" && JSON.parse(options.body).revision !== controls.revision) {
+          return new Response(JSON.stringify({ error: "map_changed" }), { status: 409, headers: { "Content-Type": "application/json" } });
+        }
+        if (options.method === "PUT") Object.assign(controls, JSON.parse(options.body));
+        return json(controls);
+      }
       if (photoGallery && path === "/api/matic_robot/photo_gallery/synthetic-entry") return json(window.__photoGalleryReply ?? photoGallery);
       // A photo's star (photo_star_view.py): recorded, then answered with
       // window.__photoStarReply ({ status, body }) or as the server would.
@@ -598,6 +615,8 @@ export async function installPanelFixture(page, {
           serviceCalls.push({ domain, service, data: structuredClone(data), target: structuredClone(target) });
           const failure = serviceFailures.findIndex((candidate) => candidate.service === service);
           if (failure >= 0) throw serviceFailures.splice(failure, 1)[0].error;
+          if (service === "run_photo_tour") return window.__tourResponse;
+          if (service === "stop" && window.__finishTour) window.__finishTour();
           const apply = () => {
             if (domain === "matic_robot" && service === "save_plan") return applySavedPlan(data);
             if (domain === "matic_robot" && service === "delete_plan") {

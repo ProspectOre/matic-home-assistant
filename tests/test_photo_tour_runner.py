@@ -45,10 +45,19 @@ async def test_unload_during_docking_stops_the_tour_before_the_dock_is_sent() ->
         await docking.wait()
     # The tour is finishing up, which another command would not interrupt.
     assert runner._finishing
+    assert runner.progress == {
+        "phase": "requesting_dock",
+        "saved": 1,
+        "total": 1,
+        "current": None,
+        "next": None,
+        "id": runner.progress["id"],
+    }
 
     await runner.async_shutdown()
 
     assert tour.done()
+    assert runner.progress is None
     with pytest.raises(HomeAssistantError) as stopped:
         await tour
     assert stopped.value.translation_key == "photo_tour_stopped"
@@ -66,3 +75,27 @@ async def test_no_tour_starts_after_unload() -> None:
     assert refused.value.translation_key == "photo_tour_stopped"
     assert _commands(hass) == []
     entry.runtime_data.client.async_get_state.assert_not_awaited()
+
+
+async def test_progress_follows_confirmed_photos_and_clears_on_failure(monkeypatch):
+    from custom_components.matic_robot import photo_tours
+
+    entry = _entry([DOCKED], _Photos())
+    runner = entry.runtime_data.photo_tours
+    seen = []
+
+    async def capture(*args):
+        seen.append(runner.progress)
+        if len(seen) == 2:
+            raise HomeAssistantError("test failure")
+        return _photo(1)
+
+    monkeypatch.setattr(photo_tours, "_async_photograph", capture)
+    with pytest.raises(HomeAssistantError, match="test failure"):
+        await _run_rooms(_hass(), entry, "vacuum.matic", ["Kitchen", "Study"])
+    assert [(p["current"], p["next"], p["saved"], p["total"]) for p in seen] == [
+        ("Kitchen", "Study", 0, 2),
+        ("Study", None, 1, 2),
+    ]
+    assert seen[0]["id"] == seen[1]["id"]
+    assert runner.progress is None

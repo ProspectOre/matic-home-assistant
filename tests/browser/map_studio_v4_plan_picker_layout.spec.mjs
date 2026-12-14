@@ -28,14 +28,14 @@ for (const width of [320, 390, 820, 1280]) {
       await openPlanPicker(gallery);
       await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
       await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(0);
-      await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(2);
+      await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(1);
       await expect(gallery.getByRole("button", { name: "Run plan Evening routine", exact: true }))
-        .toHaveAttribute("aria-disabled", "true");
+        .toHaveCount(0);
       await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true }))
         .not.toHaveAttribute("aria-disabled", "true");
       const create = gallery.getByRole("button", { name: "Create a plan", exact: true });
       const choice = gallery.getByRole("button", { name: /^Evening routine.*Paused/ });
-      const run = gallery.getByRole("button", { name: "Run plan Evening routine", exact: true });
+      const run = gallery.getByRole("button", { name: "Run plan Daily clean", exact: true });
       const appearance = await choice.evaluate((element) => {
         const context = document.createElement("canvas").getContext("2d");
         const luminance = color => {
@@ -66,10 +66,9 @@ for (const width of [320, 390, 820, 1280]) {
       }
       await page.screenshot({ path: testInfo.outputPath(`picker-${width}-${theme}.png`) });
       await choice.click();
-      // A saved plan opens in Run, headed by its name.
-      await expect(gallery.getByRole("heading", { name: "Evening routine", level: 2 })).toBeVisible();
+      await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("Evening routine");
       await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveAttribute("aria-checked", "false");
-      await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
+      await gallery.getByRole("button", { name: "Done", exact: true }).click();
       await create.click();
       await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("");
       const draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
@@ -90,4 +89,48 @@ test("Run from Plans dispatches the selected plan through the shared run action"
   await gallery.getByRole("button", { name: "Run plan Daily clean", exact: true }).click();
   await expect.poll(() => gallery.evaluate((element) => element.__planActions)).toEqual(["run-plan"]);
   await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().selection.planId)).toBe("daily");
+});
+
+test("the gap beside Run opens settings without starting a clean", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/map-studio-v4-audit");
+  const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
+  await openPlanPicker(gallery);
+  await gallery.evaluate((element) => {
+    element.__planActions = [];
+    element.addEventListener("matic-workspace-action", (event) => element.__planActions.push(event.detail.id));
+  });
+  const run = gallery.getByRole("button", { name: "Run plan Daily clean", exact: true });
+  await expect(run).toBeVisible();
+  const box = await run.boundingBox();
+  await page.mouse.click(box.x - 2, box.y + box.height / 2);
+  await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily clean");
+  expect(await gallery.evaluate((element) => element.__planActions)).toEqual([]);
+  await gallery.getByRole("button", { name: "Next run", exact: true }).click();
+  await expect(gallery.getByRole("heading", { name: "Daily clean", exact: true })).toBeVisible();
+});
+
+test("leaving a changed plan from the list protects edits and returns to Plans", async ({ page }) => {
+  await page.goto("/map-studio-v4-audit");
+  const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
+  await openPlanPicker(gallery);
+  await gallery.locator('[data-plan-row="daily"]').click();
+  await expect(gallery.getByRole("heading", { name: "Edit plan" })).toBeFocused();
+  await gallery.getByRole("textbox", { name: "Plan name" }).fill("Draft");
+  await expect(gallery.locator("[data-plan-preview]")).toHaveCount(0);
+  await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+  await gallery.getByRole("dialog").getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(gallery.locator('[data-plan-row="daily"]')).toContainText("Daily clean");
+});
+
+test("touching the outer edge of a plan opens settings and Done restores the row @mobile", async ({ page }) => {
+  await page.goto("/map-studio-v4-audit");
+  const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
+  await openPlanPicker(gallery);
+  const row = gallery.locator(".plan-list-item").filter({ has: page.locator('[data-plan-row="daily"]') });
+  await expect(row).toBeVisible();
+  await row.tap({ position: { x: 4, y: 12 } });
+  await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily clean");
+  await gallery.getByRole("button", { name: "Done", exact: true }).tap();
+  await expect(row).toBeVisible();
 });

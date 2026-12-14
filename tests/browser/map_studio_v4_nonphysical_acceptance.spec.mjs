@@ -125,7 +125,7 @@ test("forced colors and reduced motion preserve visible dialog and keyboard beha
 
   const view = panel.getByRole("button", { name: "Map options", exact: true });
   const collapse = panel.getByRole("button", { name: "Collapse panel", exact: true });
-  if (await collapse.isVisible().catch(() => false)) await collapse.click();
+  if (await collapse.isVisible().catch(() => false)) await collapse.press("Enter");
   await view.click();
   const launcher = panel.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Map controls", exact: true });
   await launcher.click();
@@ -161,7 +161,7 @@ test("keyboard dismissal keeps an edited plan draft and restores its launcher fo
   // Edit leaves through Cancel, which replaces the back chevron.
   const back = panel.getByRole("button", { name: "Cancel", exact: true });
   await back.click();
-  const discard = panel.getByRole("dialog", { name: "Discard changes?" });
+  const discard = panel.getByRole("dialog", { name: "Unsaved changes" });
   await expect(discard).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(discard).toHaveCount(0);

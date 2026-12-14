@@ -7,7 +7,7 @@ Rules for every string a household member can read: Matic Map and its TypeScript
 These decisions are fixed and not open to rewording:
 
 - Stop never asks for confirmation. Its consequence is stated in the status line once Stop is accepted.
-- Room-schedule progress is shared across plans by default ("Across all plans"); the other choice is "In this plan only".
+- Use “cleaning routine”, “shared routine” or “this routine” for room rules. A saved clean is a plan.
 - Developer actions are named with an "Advanced:" prefix.
 - A robot that no longer matches the one Home Assistant was set up with is recovered by a fresh Bluetooth pairing. Copy never offers to skip, accept or relax that check.
 
@@ -36,13 +36,13 @@ One term per concept. Use the "Use" column everywhere, including code comments t
 | Saved list of rooms | plan | task, sequence |
 | One execution / a stage of it | run / part ("Part 2") | job |
 | Cleaning order | Smart Order (longest-waiting rooms first), Saved order; reset with "Reset Smart Order" | Intelligent rotation, Intelligent cleaning, Run all, "Reset room cleaning history" |
-| Finish the room when Stop arrives | Smart Stop, set for each room or custom area in a plan; a room's threshold is a percent of its estimated time; "Stop now and dock" ends it early | intelligent stop, finish current room, stop right away |
+| Finish the room when Stop arrives | Smart Stop, set for each room or custom area in a plan or one-time clean. The percentage uses estimated time. "Stop now and dock" ends it early | intelligent stop, finish current room, stop right away |
 | Run actions | Run plan (saved plan), Clean {count} rooms (one-time clean) | Start default plan, Clean entire plan |
-| How a room is mopped over time | room schedule; progress; "counted" | Smart cleaning, recurrence |
+| How a room is mopped over time | cleaning routine, progress; "counted" | Smart cleaning, recurrence |
 | Schedules the robot keeps itself | Matic app schedules | Robot schedules |
 | Past runs | Cleaning history | run history, cleaning runs, past cleans |
 | Cap on a room's cleans per day | daily clean limit | daily limit, room limit |
-| Where progress counts ("Count cleans") | Across all plans (default), In this plan only | per-plan, global |
+| Where progress counts ("Which cleans count?") | Shared across plans, This plan only | per-plan, global |
 | How the robot cleans | cleaning mode: Vacuum, Mop, Vacuum and mop | mode of operation, "Vacuum + mop", both |
 | Picking rooms to clean now | Choose rooms, which leads to "Clean {count} rooms" | Clean rooms (as a place) |
 | A Home Assistant Area | Home Assistant area | bare "area" |
@@ -63,7 +63,7 @@ One term per concept. Use the "Use" column everywhere, including code comments t
 | profile, section, round-robin | setting or cleaning mode; room; Smart Order |
 | session, managed, managed run | run; drop the word; plan |
 | identity, authoritative | "can't match"; "can't confirm"; for `verif` words, "ready" or "confirmed" |
-| cadence, interval, qualifying, schedule scope | room schedule; progress; counted; "Count cleans" |
+| cadence, interval, qualifying, schedule scope | cleaning routine, progress, counted, "Which cleans count?" |
 | endpoint, payload, fingerprint, SHA-256, wire-shape, Hermes | robot data check; item; checksum (Advanced only) |
 | token, revision, ledger, epoch, goal ID, stable ID | ID or version, with where to find it (Advanced only) |
 | native, OEM | the robot's own stop; drop the word |

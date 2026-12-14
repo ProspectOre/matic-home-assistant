@@ -1,3 +1,4 @@
+import { coverageControl } from "./cleaning-coverage";
 import { html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { canFollowRobot, forcesTop } from "./state";
@@ -70,7 +71,7 @@ function viewGroup({ canvas, state, taskView, t, intent, fit, helpOpen, openHelp
 }
 
 function rideAlong({ state, rideDisabled, taskView, intent, t }: Context) {
-  if (state.dataMode !== "live") return nothing;
+  if (state.dataMode !== "live" || (state.activity === "docked" && rideDisabled)) return nothing;
   const ride = state.followMode === "ride";
   const hint = taskView ? t("v4_ride_task", "Finish this 2D task first.")
     : t("v4_ride_position", "Needs a live position and heading.");
@@ -93,24 +94,24 @@ const wifiLayerNote = (state: WorkspaceState, t: Translate): string => {
   const layer = state.wifiSignal;
   if (layer?.status === "loading") return t("v4_wifi_loading", "Loading Wi-Fi readings…");
   if (layer?.status === "failed") return t("v4_wifi_failed", "Wi-Fi readings couldn't be loaded.");
-  if (layer && !layer.surveying) return t("v4_wifi_survey_off", "Wi-Fi survey is off. Turn on the robot's Wi-Fi survey switch in Home Assistant, then clean a room.");
-  if (layer && !layer.cells.length) return t("v4_wifi_no_samples", "No Wi-Fi readings are available yet. The robot measures Wi-Fi while cleaning.");
-  return t("v4_wifi_layer_hint", "Signal measured while cleaning");
+  if (layer && !layer.surveying) return t("v4_wifi_survey_off", "Turn on Wi-Fi survey in Home Assistant, then clean a room.");
+  if (layer && !layer.cells.length) return t("v4_wifi_no_samples", "No readings yet. Wi-Fi is measured during cleaning.");
+  return t("v4_wifi_layer_hint", "Measured during cleaning");
 };
 
 const floorTypesLayerNote = (state: WorkspaceState, t: Translate): string => {
   const layer = state.floorTypes;
   if (layer?.status === "loading") return t("v4_floor_types_loading", "Loading carpet and vent areas…");
   if (layer?.status === "failed") return t("v4_floor_types_failed", "Carpet and vent areas couldn't be loaded.");
-  if (layer && !layer.carpet.length && !layer.vent.length) return t("v4_floor_types_empty", "No carpet or vent areas are recorded for this floor.");
-  return t("v4_floor_types_legend", "Brown is carpet, blue is a vent");
+  if (layer && !layer.carpet.length && !layer.vent.length) return t("v4_floor_types_empty", "No carpet or vents detected on this floor.");
+  return t("v4_floor_types_legend", "Brown for carpet, blue for vents");
 };
 
 interface Layer {
   readonly key: keyof LayerChoice;
   readonly glyph: string;
   readonly label: string;
-  readonly note?: string;
+  readonly note?: string | undefined;
   readonly failed?: boolean;
   readonly action: WorkspaceIntent;
 }
@@ -125,18 +126,20 @@ function layersGroup({ state, t, intent }: Context) {
   if (state.dataMode === "live" && state.selection.floorId === "current") {
     layers.push({
       key: "zones", glyph: mdiVectorPolygon, label: t("v4_app_zones", "Zones"),
-      note: t("v4_layer_zones_note", "No-go, stairs and pass-through areas"), action: { type: "toggle-zones" },
+      note: shown.zones ? undefined : t("v4_layer_zones_note", "Hidden on the map. Restrictions still apply."), action: { type: "toggle-zones" },
     });
     if (liveFloor) layers.push({ key: "trail", glyph: mdiMapMarkerPath, label: t("v4_robot_trail", "Robot trail"),
+      note: shown.trail && !state.trail?.segments.some((segment) => segment.length > 1)
+        ? t("v4_layer_trail_waiting", "The trail appears as the robot moves.") : undefined,
       action: { type: "show-trail", trail: shown.trail ? null : "live" } });
   }
   if (liveFloor && state.resources.entry?.floorTypesUrl) layers.push({
     key: "floorTypes", glyph: mdiGridLarge, label: t("v4_floor_types", "Carpet and vents"),
-    note: floorTypesLayerNote(state, t), failed: state.floorTypes?.status === "failed", action: { type: "toggle-floor-types" },
+    note: shown.floorTypes ? floorTypesLayerNote(state, t) : undefined, failed: state.floorTypes?.status === "failed", action: { type: "toggle-floor-types" },
   });
   if (liveFloor && state.resources.entry?.wifiHeatmapUrl) layers.push({
     key: "wifi", glyph: mdiWifi, label: t("v4_wifi_signal", "Wi-Fi signal"),
-    note: wifiLayerNote(state, t), failed: state.wifiSignal?.status === "failed", action: { type: "toggle-wifi-signal" },
+    note: shown.wifi ? wifiLayerNote(state, t) : undefined, failed: state.wifiSignal?.status === "failed", action: { type: "toggle-wifi-signal" },
   });
   const changed = layers.filter(({ key }) => shown[key] !== DEFAULT_LAYERS[key]);
   const count = layers.filter(({ key }) => shown[key]).length;
@@ -149,9 +152,10 @@ function layersGroup({ state, t, intent }: Context) {
     </div>
     ${layers.map(({ key, glyph, label, action, note, failed }) => html`
       <button class="ms-row ms-row--menu" type="button" aria-pressed=${String(shown[key])}
+        aria-label=${label} aria-describedby=${note ? "layer-note-" + key : nothing}
         data-layer-control=${key === "floorTypes" ? "floor-types" : key} @click=${() => intent(action)}>
         ${icon(glyph)}
-        <span>${label}${note ? html`<small>${note}</small>` : nothing}</span>
+        <span>${label}${note ? html`<small id=${"layer-note-" + key}>${note}</small>` : nothing}</span>
         ${toggle(shown[key])}
       </button>
       ${failed ? html`<button type="button" class="ms-btn ms-btn--secondary retry-layer"
@@ -219,6 +223,7 @@ export function mapControls(canvas: MaticMapCanvasV4) {
       <div class="map-control-panel ms-surface ms-surface--overlay" data-map-panel ${ref(mounted)}>
         ${viewGroup(context)}
         ${layersGroup(context)}
+        ${coverageControl(state, canvas.dates, actions.t, actions.intent)}
         ${rideAlong(context)}
       </div>`;
   };

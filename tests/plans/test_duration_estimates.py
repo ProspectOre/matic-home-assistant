@@ -150,12 +150,7 @@ async def test_current_room_timing_shares_stop_clock_and_confidence(
             assert timing["expected_seconds"] == (100 if samples == 3 else None)
             assert timing["baseline_samples"] == samples
             assert manager.control.request_stop("serial") == PlanStopDecision(
-                "immediate" if samples == 3 else "after_room",
-                expected,
-                50,
-                target=None
-                if samples == 3
-                else {"kind": "room", "id": room.room_id, "name": room.name},
+                "immediate", expected, 50
             )
         assert manager.repository.store.async_save.await_count == saves
         assert manager.repository.robot("serial")["active_plan"] == active_before
@@ -166,10 +161,12 @@ async def test_current_room_timing_shares_stop_clock_and_confidence(
         ):
             manager.control.prepare_run("serial")
             assert manager.control.request_stop("serial") == PlanStopDecision(
-                "after_room",
+                "after_room" if samples == 3 else "immediate",
                 50 if samples == 3 else None,
                 50,
-                target={"kind": "room", "id": room.room_id, "name": room.name},
+                target={"kind": "room", "id": room.room_id, "name": room.name}
+                if samples == 3
+                else None,
             )
             await manager.ledger.async_mark_suspended("serial", "away", room, "paused")
         with patch(
@@ -579,10 +576,7 @@ async def test_stop_policy_reuses_compatible_history_across_plans(hass) -> None:
         manager.control.prepare_run("serial")
         await manager.ledger.async_mark_started("serial", "target", changed)
         assert manager.control.request_stop("serial") == PlanStopDecision(
-            "after_room",
-            None,
-            50,
-            target={"kind": "room", "id": room.room_id, "name": room.name},
+            "immediate", None, 50
         )
     finally:
         lock.release()

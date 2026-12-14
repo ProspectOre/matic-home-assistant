@@ -15,7 +15,7 @@ const RUNS = {
       { name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: "robot-run" }],
 };
 
-const mount = async (page) => {
+const mount = async (page, history = RUNS) => {
   await page.goto("/");
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", userData: SHORTCUTS });
   await page.evaluate(({ runs, localizedCopy }) => {
@@ -25,7 +25,7 @@ const mount = async (page) => {
       ? localizedCopy : key };
     window.__repeatPanel = panel;
     document.body.append(panel);
-  }, { runs: RUNS, localizedCopy: LOCALIZED_COPY });
+  }, { runs: history, localizedCopy: LOCALIZED_COPY });
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.runs.status)).toBe("ready");
@@ -75,6 +75,7 @@ test("Repeat reopens ready history after the panel is reattached", async ({ page
     document.body.append(element);
   });
   await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  await panel.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(
     (call) => call.data.params?.expected_session_id,
   ))).toEqual([TARGET.id]);
@@ -100,7 +101,8 @@ test("Repeat dispatches only once while its service call is pending", async ({ p
   const panel = await mount(page);
   await page.evaluate(() => window.__panelFixture.deferNextService());
   const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
-  await repeat.dispatchEvent("click");
+  await repeat.click();
+  await panel.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
   await repeat.dispatchEvent("click");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
@@ -115,7 +117,7 @@ test("Repeat names only the native mission and refreshes a stale record without 
   const panel = await mount(page);
   const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
   await expect(repeat).toHaveAccessibleDescription(/^Kitchen · /);
-  await expect(panel.getByRole("button", { name: /Last clean/ })).toContainText("1 of 3 rooms");
+  await expect(panel.locator(".now-bar")).not.toContainText(/Last clean|Cleaning stopped/);
   await page.evaluate(() => {
     window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
     window.__panelFixture.failNextService("send_command", {
@@ -123,6 +125,7 @@ test("Repeat names only the native mission and refreshes a stale record without 
     });
   });
   await repeat.click();
+  await panel.locator("[data-repeat-option]").first().click();
   await expect(panel.getByRole("region", { name: "Notifications" }).getByText(/The last clean changed. Nothing started/)).toBeVisible();
   await expect(repeat).toHaveAccessibleDescription(/^Office · /);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map((call) => call.data.params.expected_session_id))).toEqual([TARGET.id]);
@@ -172,8 +175,7 @@ test("Home refreshes Repeat and Last clean as a new clean finishes", async ({ pa
     window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
   });
   await expect(repeat).toHaveAccessibleDescription(/Office/);
-  await panel.getByRole("button", { name: /Last clean/ }).click();
-  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().selection.runId)).toBe("new-run");
+  await expect(panel.locator(".now-bar")).not.toContainText(/Last clean|Cleaning stopped/);
 });
 
 test("a refused Repeat shows the verified daily-limit reason once and stays on Home", async ({ page }) => {
@@ -182,6 +184,7 @@ test("a refused Repeat shows the verified daily-limit reason once and stays on H
     translation_domain: "matic_robot", translation_key: "daily_room_limit_requires_managed",
   }));
   await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  await panel.locator("[data-repeat-option]").first().click();
   const notice = panel.getByRole("region", { name: "Notifications" }).getByText(LOCALIZED_COPY, { exact: true });
   await expect(notice).toBeVisible();
   await expect(notice).toHaveCount(1);
@@ -233,7 +236,34 @@ test("unrecognized Repeat failures retain the unconfirmed notice", async ({ page
   const panel = await mount(page);
   await page.evaluate(() => window.__panelFixture.failNextService("send_command", new Error("transport lost")));
   await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  await panel.locator("[data-repeat-option]").first().click();
   await expect(panel.getByRole("region", { name: "Notifications" })
     .getByText("Home Assistant can't confirm that command, so check the robot before trying again.", { exact: true })).toBeVisible();
   await expect(panel.getByText(LOCALIZED_COPY, { exact: true })).toHaveCount(0);
+});
+
+test("Repeat opens without motion, dismisses and starts only the chosen recent clean", async ({ page }) => {
+  const recent = Array.from({ length: 6 }, (_, i) => ({ ...TARGET,
+    id: "robot-" + String(i + 1).repeat(20), rooms: ["Room " + (i + 1)] }));
+  const panel = await mount(page, { ...RUNS, repeat_targets: recent });
+  const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
+  await expect(repeat.locator(".ms-icon")).toHaveCount(1);
+  await repeat.click();
+  const choices = panel.getByRole("group", { name: "Recent cleans" }).getByRole("button");
+  await expect(choices).toHaveCount(5);
+  const button = await repeat.boundingBox();
+  const menu = await panel.locator("#recent-cleans").boundingBox();
+  const above = menu.y < button.y;
+  expect(Math.abs(menu.x + menu.width - button.x - button.width)).toBeLessThan(1);
+  expect(Math.abs(above ? menu.y + menu.height - button.y : button.y + button.height - menu.y)).toBeLessThan(2);
+  expect(await repeat.evaluate(el => el.hasAttribute("data-above"))).toBe(above);
+  await expect(repeat.locator(".ms-icon")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(choices).toHaveCount(0);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toHaveLength(0);
+  await repeat.click();
+  await choices.nth(3).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(call => call.data))).toEqual([
+    { command: "redo_recent_clean", params: { expected_session_id: recent[3].id } },
+  ]);
 });

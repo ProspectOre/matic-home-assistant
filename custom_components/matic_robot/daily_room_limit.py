@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any
 
 from .client import is_sha256_hex
-from .plan_schema import DailyLimit, DailyLimitReason
+from .plan_schema import DailyClean, DailyLimit, DailyLimitReason
 
 MAX_DAILY_ROOM_LIMIT = 100
 MAX_RECENT_COMPLETIONS = 1024
@@ -226,6 +226,8 @@ def record_completion(
                 prior["identity"] = identity
             prior["at"] = completed.isoformat()
             prior.pop("unverified", None)
+            prior.pop("app_started_at", None)
+            prior.pop("external_source", None)
             if valid_session is not None:
                 prior["session_hash"] = valid_session
             if proof is not None:
@@ -253,6 +255,60 @@ def record_completion(
     if expiry is not None and expiry <= now:
         row.pop("overflow_until", None)
     return row != before or resolved_unknown
+
+
+# Keep the stored app_started_at key for all external starts so earlier
+# receipts retain their time checks across upgrades.
+def reconcile_external_results(
+    robot: dict[str, Any], observed: dict[str, dict[str, tuple[str, str, str]]]
+) -> bool:
+    """Upgrade only matching native holds. Never overwrite a managed completion."""
+    rows = robot.get("daily_room_completions")
+    if not observed or not isinstance(rows, dict):
+        return False
+    changed = False
+    for row in rows.values():
+        receipts = row.get("receipts") if isinstance(row, dict) else None
+        if not isinstance(receipts, list) or len(receipts) > MAX_RECENT_COMPLETIONS:
+            continue
+        for receipt in receipts:
+            if not isinstance(receipt, dict) or "proof" in receipt:
+                continue
+            key, identity = receipt.get("session_hash"), receipt.get("identity")
+            if (
+                not isinstance(key, str)
+                or key not in observed
+                or not isinstance(identity, str)
+            ):
+                continue
+            times = observed[key].get(identity)
+            if "app_started_at" in receipt:
+                if times is None:
+                    receipt.pop("app_started_at")
+                    receipt.pop("external_source", None)
+                    receipt["unverified"] = True
+                    changed = True
+                elif (
+                    receipt["app_started_at"],
+                    receipt.get("at"),
+                    receipt.get("external_source"),
+                ) != times:
+                    (
+                        receipt["app_started_at"],
+                        receipt["at"],
+                        receipt["external_source"],
+                    ) = times
+                    changed = True
+            elif (
+                times
+                and receipt.get("unverified") is True
+                and receipt.get("at") == times[1]
+            ):
+                receipt.pop("unverified")
+                receipt["app_started_at"] = times[0]
+                receipt["external_source"] = times[2]
+                changed = True
+    return changed
 
 
 @dataclass(frozen=True, slots=True)
@@ -287,6 +343,7 @@ def daily_state(
     *,
     now: datetime,
     timezone: tzinfo | None,
+    details: list[DailyClean] | None = None,
 ) -> DailyLimit:
     """Project a bound policy against verified completions in the local day."""
     policies = robot.get("daily_room_limits")
@@ -305,7 +362,10 @@ def daily_state(
     if row is None or not _evidence_readable(row, now):
         return _closed(limit, "completion_history_unverified")
     day = _LocalDay(now, timezone, now.astimezone(timezone).date())
-    count = _count_receipts(row.get("receipts", []), identity, day)
+    history: list[tuple[datetime, DailyClean]] | None = (
+        [] if details is not None else None
+    )
+    count = _count_receipts(row.get("receipts", []), identity, day, history)
     overflow = parse_time(row.get("overflow_until"))
     if (
         not count.verified
@@ -313,6 +373,9 @@ def daily_state(
         or (overflow is not None and overflow > now)
     ):
         return _closed(limit, "completion_history_unverified", count.completed)
+    if details is not None and history:
+        history.sort(key=lambda item: item[0], reverse=True)
+        details.extend(clean for _, clean in history)
     return {
         "limit": limit,
         "completed_today": count.completed,
@@ -379,7 +442,26 @@ def _evidence_readable(row: Mapping[str, Any], now: datetime) -> bool:
     return isinstance(receipts, list) and len(receipts) <= MAX_RECENT_COMPLETIONS
 
 
-def _count_receipts(receipts: list[Any], identity: str, day: _LocalDay) -> _DayCount:
+def _clean_detail(
+    receipt: Mapping[str, Any], stamp: datetime, day: _LocalDay
+) -> DailyClean:
+    local = stamp.astimezone(day.timezone)
+    detail: DailyClean = {"minute": local.hour * 60 + local.minute, "source": "unknown"}
+    if is_sha256_hex(receipt.get("proof")):
+        detail["source"] = "home_assistant"
+    elif "app_started_at" in receipt and is_sha256_hex(receipt.get("session_hash")):
+        source = receipt.get("external_source")
+        if source in ("app", "schedule", "button"):
+            detail["source"] = source
+    return detail
+
+
+def _count_receipts(
+    receipts: list[Any],
+    identity: str,
+    day: _LocalDay,
+    history: list[tuple[datetime, DailyClean]] | None = None,
+) -> _DayCount:
     """Count the day's verified receipts for the room's current identity."""
     completed = 0
     verified = True
@@ -401,8 +483,17 @@ def _count_receipts(receipts: list[Any], identity: str, day: _LocalDay) -> _DayC
         elif not is_sha256_hex(receipt.get("identity")):
             return _DayCount(completed, False, frozenset(times))
         elif receipt.get("identity") == identity:
+            # Robot history gives a session interval. Only assign a room to a
+            # local day if that whole interval falls within the same day.
+            if "app_started_at" in receipt:
+                start = parse_time(receipt["app_started_at"])
+                if start is None or start >= stamp or day.contains(start) is not True:
+                    verified = False
+                    continue
             if receipt.get("unverified") in (None, False):
                 completed += 1
+                if history is not None:
+                    history.append((stamp, _clean_detail(receipt, stamp, day)))
             else:
                 verified = False
     return _DayCount(completed, verified, frozenset(times))

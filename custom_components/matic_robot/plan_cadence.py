@@ -92,6 +92,7 @@ class PlanCadence:
         room_identity: str | None,
         *,
         now: datetime | None = None,
+        details: list[plan_schema.DailyClean] | None = None,
     ) -> plan_schema.DailyLimit:
         """Read a room's verified local-day allowance without writing state."""
         zone = dt_util.get_time_zone(self.repository.hass.config.time_zone)
@@ -101,6 +102,7 @@ class PlanCadence:
             room_identity,
             now=now or dt_util.utcnow(),
             timezone=zone,
+            details=details,
         )
 
     def has_daily_limit(self, serial_number: str, room_id: str) -> bool:
@@ -114,6 +116,11 @@ class PlanCadence:
         """Fail closed for malformed policy storage when scope is unknown."""
         limits = self.repository.robot(serial_number).get("daily_room_limits")
         return limits is not None and (not isinstance(limits, Mapping) or bool(limits))
+
+    def daily_limit_locked(self, serial_number: str, room_id: str) -> bool:
+        """Use the same room reservation for display and admission."""
+        reservation = self.prepared_runs.get(serial_number)
+        return reservation is not None and room_id in reservation.rooms
 
     async def async_set_daily_limit(
         self,
@@ -142,8 +149,7 @@ class PlanCadence:
             async with self.repository.commit(serial_number, user=True) as robot:
                 if not require_current():
                     raise RoomMapChangedError("room map changed")
-                reservation = self.prepared_runs.get(serial_number)
-                if reservation is not None and room_id in reservation.rooms:
+                if self.daily_limit_locked(serial_number, room_id):
                     raise SharedRoomScheduleLockedError(
                         "room is reserved by a cleaning run"
                     )

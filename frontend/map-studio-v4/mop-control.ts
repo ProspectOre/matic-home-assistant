@@ -1,19 +1,17 @@
 import { html, nothing } from "lit";
-import type { CleaningMode } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
 import type { Translate } from "./plan-copy";
 import { WORKSPACE_ACTION_EVENT } from "./map-canvas";
 import { canChangeRobotSetting, hasStoppableWork } from "./state";
 
-/** One live robot setting, shown only in contexts that can mop. */
-export const mopControl = (t: Translate, state: WorkspaceState, mode: CleaningMode, key: string) => {
-  if (mode === "vacuum") return nothing;
+/** The live switch applies to every mop run on the selected robot. */
+export const mopControl = (t: Translate, state: WorkspaceState) => {
   const setting = state.deepMop;
   const unavailable = !setting || setting.enabled === null;
   const pending = state.pendingAction === "set-deep-mop";
   const disabled = !canChangeRobotSetting(state);
-  const label = `deep-mop-${key}`;
-  return html`<label class="ms-switch-row">
+  const label = "deep-mop";
+  return html`<label class="ms-row ms-switch-row">
     <span class="ms-row__body">
       <span id=${label}>${t("v4_deep_mop", "Double-pass mopping")}</span>
       <small class="ms-meta" id=${`${label}-scope`}>${pending
@@ -21,7 +19,7 @@ export const mopControl = (t: Translate, state: WorkspaceState, mode: CleaningMo
         : unavailable || !state.host.connected || !state.host.robotConnected || !state.host.administrator
           ? t("v4_setting_unavailable", "Unavailable")
           : state.managedLock || hasStoppableWork(state) ? t("v4_setting_busy", "Available when cleaning stops")
-          : t("v4_deep_mop_scope", "Every mopping clean · saves right away")}</small>
+          : t("v4_deep_mop_scope", "Mop each area twice on every run.")}</small>
     </span>
     ${unavailable ? nothing : html`<button class="ms-switch" type="button" role="switch"
       aria-labelledby=${label} aria-describedby=${`${label}-scope`}

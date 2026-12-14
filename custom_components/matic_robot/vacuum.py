@@ -18,7 +18,7 @@ from .const import DOMAIN
 from .entity import MaticEntity
 from .managed_run import validation_error
 from .robot_controls import QUEUE_COMMANDS, RobotControls, queue_options
-from .run_history import last_ended_session, repeat_target
+from .run_history import last_ended_session, recent_repeat_sessions, repeat_target
 from .stop_return import admit_stop, async_send_stop, schedule_dock_after_stop
 from .stores import Store
 from .vacuum_catalog import FloorSegmentCatalog
@@ -284,9 +284,9 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             )
 
     async def async_redo_last_clean(
-        self, *, expected_session_id: str | None = None
+        self, *, expected_session_id: str | None = None, recent: bool = False
     ) -> None:
-        """Clean the most recent finished clean again, as the Matic app does."""
+        """Replay a reviewed session, or the latest clean for existing scripts."""
         serial_number = self.session.info.serial_number
         if self._plans.cadence.has_any_daily_limit(serial_number):
             raise validation_error(
@@ -310,7 +310,21 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             ) from err
         # A record with no end time is a clean still open on the robot.
         latest = last_ended_session(records)
-        if expected_session_id is not None:
+        if recent:
+            latest = next(
+                (
+                    record
+                    for record, target in recent_repeat_sessions(records)
+                    if target["id"] == expected_session_id
+                ),
+                None,
+            )
+            if latest is None:
+                raise validation_error(
+                    "That clean changed. Review recent cleans before trying again.",
+                    "redo_session_changed",
+                )
+        elif expected_session_id is not None:
             target = repeat_target(latest)
             if target is None or target["id"] != expected_session_id:
                 raise validation_error(
@@ -369,6 +383,14 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
     ) -> None:
         """Run one of the documented Matic commands for scripts and dashboards."""
         normalized = command.strip().lower().replace("-", "_").replace(" ", "_")
+        if normalized == "redo_recent_clean":
+            token = (
+                params.get("expected_session_id") if isinstance(params, dict) else None
+            )
+            await self.async_redo_last_clean(
+                expected_session_id=token if isinstance(token, str) else "", recent=True
+            )
+            return
         if normalized == "redo_last_clean":
             if isinstance(params, dict) and "expected_session_id" in params:
                 expected = params["expected_session_id"]
@@ -437,7 +459,8 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             return
         raise validation_error(
             "Unsupported Matic command. Use resume, stay_put, sink_summon, "
-            "go_to_room, redo_last_clean, skip_room, clean_room_next, "
+            "go_to_room, redo_last_clean, redo_recent_clean, skip_room, "
+            "clean_room_next, "
             "clean_room_again or emote",
             "unsupported_command",
         )

@@ -32,12 +32,13 @@ export class MaticMapComparisonV4 extends LitElement {
     .wrap { display: grid; gap: var(--ms-space-3); min-block-size: 0; }
     .toolbar { display: flex; align-items: center; gap: var(--ms-space-2); }
     .toolbar h2 { flex: 1 1 auto; min-inline-size: 0; margin: 0; font: var(--ms-t-head); }
+    .toolbar > .ms-btn { margin-inline-start: auto; }
     .view { flex: none; padding: 2px; }
     .view > .ms-btn { min-inline-size: 3rem; }
     .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-3); min-block-size: 240px; }
     .pane { display: grid; grid-template-rows: auto minmax(220px, 1fr); gap: var(--ms-space-2); min-inline-size: 0; min-block-size: 0; }
     .select { display: grid; gap: var(--ms-space-1); min-inline-size: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
-    .map-preview { display: block; min-block-size: 220px; block-size: 100%; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); overflow: hidden; }
+    .map-preview { --map-sheet-offset: 0px; display: block; min-block-size: 220px; block-size: 100%; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); overflow: hidden; }
     .result { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); }
     .result h3 { margin: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
     .counts { display: flex; flex-wrap: wrap; gap: var(--ms-space-2) var(--ms-space-4); font: var(--ms-t-meta); }
@@ -50,7 +51,14 @@ export class MaticMapComparisonV4 extends LitElement {
     .unchanged::before { background: var(--ms-success); }
     .unknown::before { background: repeating-linear-gradient(45deg, var(--ms-text-quiet) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--ms-text-quiet); }
     @media (forced-colors: active) { .changed::before, .unchanged::before, .unknown::before { forced-color-adjust: none; background: CanvasText; } }
-    @media (max-width: 680px) { .pair { grid-template-columns: 1fr; } .pane { min-block-size: 280px; } }
+    @media (max-width: 680px) {
+      .pair { grid-template-columns: minmax(0, 1fr); }
+      .pane { grid-template-rows: auto clamp(9rem, 23dvh, 16rem); }
+      .map-preview { min-block-size: 0; }
+      .select { display: flex; align-items: center; gap: var(--ms-space-2); }
+      .select span { flex: none; }
+      .select select { flex: 1; min-inline-size: 0; min-block-size: 44px; }
+    }
   `];
 
   backend: Pick<MaticBackend, "scene"> | null = null;
@@ -275,7 +283,7 @@ export class MaticMapComparisonV4 extends LitElement {
           ? { key: "v4_comparison_unknown_coverage", fallback: "Map coverage details are unavailable or incomplete, so differences are unknown." }
           : this.#registered
           ? { key: "v4_comparison_aligned_no_shared", fallback: "These maps don't share enough floor to count changes." }
-          : { key: "v4_comparison_unaligned", fallback: "These maps don't line up, so changes can't be counted." });
+          : { key: "v4_comparison_unaligned", fallback: "The maps may not line up. Compare them visually." });
       this.requestUpdate();
       await this.updateComplete;
       this.#publishPreviews();
@@ -393,7 +401,7 @@ export class MaticMapComparisonV4 extends LitElement {
   #renderSelect(index: 0 | 1, label: string, selected: string, records: readonly ArchiveRecord[]) {
     return html`<label class="select"><span>${label}</span><select class="ms-select" .value=${selected} aria-label=${label}
       @change=${(event: Event) => this.#select(index, (event.currentTarget as HTMLSelectElement).value)}>
-      ${records.map((record) => html`<option value=${record.id}>${record.name || this.#date(record)}</option>`)}
+      ${records.map((record) => html`<option value=${record.id} ?selected=${selected === record.id} ?disabled=${record.id === this.#selected?.[1 - index]}>${record.name || this.#date(record)}</option>`)}
     </select></label>`;
   }
 
@@ -406,7 +414,7 @@ export class MaticMapComparisonV4 extends LitElement {
     })) ?? [this.#t("v4_comparison_map_a", "Map A"), this.#t("v4_comparison_map_b", "Map B")];
     return html`<section class="wrap" aria-label=${this.#t("v4_comparison_aria", "Compare saved maps")}>
       <header class="toolbar">
-        <h2>${this.#t("v4_comparison_title", "Compare saved maps")}</h2>
+        <h2 class=${this.state.comparisonActive ? "ms-sr-only" : ""}>${this.#t("v4_comparison_title", "Compare saved maps")}</h2>
         <div class="view ms-cluster ms-segmented" role="group" aria-label=${this.#t("v4_comparison_view", "Comparison view")}>
           <button class="ms-btn ms-btn--sm" type="button" aria-pressed=${String(this.#view === "top")} @click=${() => this.#setView("top")}>${this.#t("v4_comparison_2d", "2D")}</button>
           <button class="ms-btn ms-btn--sm" type="button" aria-pressed=${String(this.#view === "three")} @click=${() => this.#setView("three")}>${this.#t("v4_comparison_3d", "3D")}</button>

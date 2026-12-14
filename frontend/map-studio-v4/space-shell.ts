@@ -4,17 +4,34 @@ import type { DateFormat, Localize, NoButtonAction, PrimaryAction, Workflow, Wor
 import type { ChunkStatus, ChunkStatusCopy } from "./lazy-chunk";
 import { SPACE_TAGS } from "./element-tags";
 import { spaceOf } from "./spaces";
-import { canEditCoordinates, canStartMotion, heldReasonKey } from "./state";
+import { planLimitState } from "./plan-copy";
+import { selectPrimaryAction as workflowAction } from "./workflow-actions";
+import { noButton, canEditCoordinates, canStartMotion, heldReasonKey } from "./state";
 
 // What every space's chunk hands the shell (shell.ts #views): the open
 // workflow's heading copy, primary action and reason line, the dialogs its
 // controls open, and the workflow, form and list rules the shell adopts with
 // the first space that loads.
-export { actionReason, selectPrimaryAction, workflowCopy } from "./workflow-actions";
+export { actionReason, workflowCopy } from "./workflow-actions";
 export { confirmDialog, dialogCopy, dialogLauncher, dialogReturnTarget } from "./dialog-copy";
 export { shellWorkflowStyles } from "./workflow-styles";
 export { formControls } from "./form-controls";
 export { listStyles } from "./list-styles";
+
+// The Run preview explains shared room holds inline. Keep the reason available to shortcuts.
+export const selectPrimaryAction = (state: WorkspaceState): PrimaryAction | NoButtonAction => {
+  const action = workflowAction(state);
+  // Done uses the editor's local exit, even when the map cannot accept writes.
+  if (state.workflow === "plan" && state.planView === "edit" && state.planDraft.id && !state.planDraft.dirty
+    && (action.id === "save-plan" || action.id === "plans-unavailable")) return noButton("plan-done");
+  if ("label" in action && action.reasonKey === "v4_plan_all_occupied") return noButton("rooms-occupied");
+  if (action.id === "run-plan" && "label" in action && (action.reasonKey === "v4_daily_limit_blocker"
+    || action.reasonKey === "v4_plan_count_unverified")) {
+    const plan = state.resources.plans.value?.plans.find(item => item.id === state.planDraft.id);
+    if (plan && planLimitState(plan)) return noButton("daily-limit-held");
+  }
+  return action;
+};
 
 interface WorkflowHost {
   readonly backend: MaticBackend | null;

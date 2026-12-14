@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
+from datetime import datetime
 from http import HTTPStatus
 
 from aiohttp import web
@@ -11,8 +13,15 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .client import CleaningSessionRecord, MaticError
 from .http import PRIVATE_NO_STORE_HEADERS, RUNS_API_URL, runtime_for_entry
-from .map_schema import RunEntry, RunHistory, RunRecord, RunTrail
-from .run_history import RUN_HISTORY_LIMIT, last_ended_session, repeat_target
+from .map_schema import CoverageMap, RunEntry, RunHistory, RunRecord, RunTrail
+from .run_history import (
+    RUN_HISTORY_LIMIT,
+    last_ended_session,
+    native_run_id,
+    recent_repeat_sessions,
+    repeat_target,
+    run_timestamp,
+)
 from .run_trails import LIVE_TRAIL_ID, RunTrails
 from .slam_view_data import map_session_key
 
@@ -78,9 +87,31 @@ class MaticRunHistoryView(HomeAssistantView):
             "map_session_key": map_key,
             "robot_history": robot_history,
             "repeat_target": repeat_target(last_ended_session(native)),
+            "repeat_targets": [target for _, target in recent_repeat_sessions(native)],
             "runs": runs,
+            "coverage_maps": _coverage_maps(native),
         }
         return self.json(history, headers=PRIVATE_NO_STORE_HEADERS)
+
+
+def _coverage_maps(records: tuple[CleaningSessionRecord, ...]) -> list[CoverageMap]:
+    """Keep native image identities independent of merged plan history."""
+    counts = Counter(record.key for record in records)
+    maps: list[CoverageMap] = []
+    for record in records:
+        start = run_timestamp(record.session.started_at)
+        end = run_timestamp(record.session.ended_at)
+        if (
+            record.key
+            and counts[record.key] == 1
+            and start
+            and end
+            and datetime.fromisoformat(start) < datetime.fromisoformat(end)
+        ):
+            maps.append({"id": native_run_id(record.key), "started_at": start})
+    return sorted(
+        maps, key=lambda item: datetime.fromisoformat(item["started_at"]), reverse=True
+    )[:RUN_HISTORY_LIMIT]
 
 
 def _run_with_trails(

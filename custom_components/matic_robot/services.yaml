@@ -558,6 +558,11 @@ save_plan:
       default: true
       selector:
         boolean:
+    create_only:
+      advanced: true
+      default: false
+      selector:
+        boolean:
     plan_id:
       advanced: true
       selector:

@@ -6,9 +6,9 @@ test.afterEach(async ({ page }) => { await closeArchive(page); });
 
 test("backend-shaped content IDs render storage management, while malformed catalog metadata prompts refresh", async ({ page }) => {
   await expect(page.locator("article.record")).toHaveCount(2);
-  await expect(page.getByRole("heading", { name: "Maps and storage", exact: true })).toBeVisible();
-  await expect(page.getByText(/2 of 12 saved maps/)).toBeVisible();
-  await expect(page.locator("progress")).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Map history", exact: true })).toBeVisible();
+  await expect(page.getByText(/Up to 12 maps/)).toBeVisible();
+  await expect(page.locator("progress")).toHaveCount(0);
   await page.evaluate(() => {
     const backend = window.archiveRun.backend;
     const original = backend.archiveRequest;
@@ -38,8 +38,12 @@ test("@safety revoked archive authorization clears catalog and main-scene resour
 
 test("@safety a destructive acknowledgement invalidates the selected main history even when readback fails", async ({ page }) => {
   await page.evaluate(() => { window.archiveRun.control.failReadback = true; });
-  await page.locator("article.record").first().getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
-  await page.getByRole("region", { name: "Move these saved maps to Recently deleted?" }).getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
+  // Simulate a legacy client mutation without exposing deletion in the panel.
+  await page.locator("article.record").first().evaluate((node) => {
+    const panel = node.getRootNode().host;
+    panel.onAction({ action: "delete", recordIds: [panel.catalog.records[0].id], allowKept: false,
+      expectedGeneration: panel.catalog.generation, requestId: crypto.randomUUID() });
+  });
   await expect.poll(() => page.evaluate(() => window.archiveRun.control.acknowledged)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
   await expect.poll(() => page.evaluate(() => window.archiveRun.mainCanvas.rendererDiagnostics()?.sourcePoints)).toBe(0);
@@ -51,8 +55,12 @@ test("@safety a destructive acknowledgement invalidates the selected main histor
 
 test("@safety an ambiguous destructive response invalidates selected history and reconciles the catalog", async ({ page }) => {
   await page.evaluate(() => { window.archiveRun.control.ambiguousDelete = true; });
-  await page.locator("article.record").first().getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
-  await page.getByRole("region", { name: "Move these saved maps to Recently deleted?" }).getByRole("button", { name: "Move to Recently deleted", exact: true }).click();
+  // Simulate a legacy client mutation without exposing deletion in the panel.
+  await page.locator("article.record").first().evaluate((node) => {
+    const panel = node.getRootNode().host;
+    panel.onAction({ action: "delete", recordIds: [panel.catalog.records[0].id], allowKept: false,
+      expectedGeneration: panel.catalog.generation, requestId: crypto.randomUUID() });
+  });
   await expect.poll(() => page.evaluate(() => window.archiveRun.control.deleteApplied)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.archiveRun.element._catalog?.records.map((row) => row.id))).toEqual([id(2)]);
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
@@ -77,7 +85,7 @@ test("capacity blocked is visible separately from user pause and clears on the n
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   const blocked = "Automatic history will resume when space is available.";
   await expect(page.getByText(blocked, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Pause automatic history", exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Save map history", exact: true })).toBeChecked();
   expect(await page.evaluate(() => ({
     capacityBlocked: window.archiveRun.element._catalog.capacityBlocked,
     capturePaused: window.archiveRun.element._catalog.capturePaused,
@@ -86,7 +94,7 @@ test("capacity blocked is visible separately from user pause and clears on the n
   await page.evaluate(() => { window.archiveRun.control.capacityBlocked = false; });
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByText(blocked, { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pause automatic history", exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Save map history", exact: true })).toBeChecked();
   expect(await page.evaluate(() => ({
     capacityBlocked: window.archiveRun.element._catalog.capacityBlocked,
     capturePaused: window.archiveRun.element._catalog.capturePaused,
@@ -98,8 +106,7 @@ test("capacity blocked is visible separately from user pause and clears on the n
   });
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByText(blocked, { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Automatic history is paused.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Resume automatic history", exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Save map history", exact: true })).not.toBeChecked();
 });
 
 test("history invalidation immediately reads back simultaneous saved-map metadata and capacity changes", async ({ page }) => {
@@ -126,8 +133,9 @@ test("history invalidation immediately reads back simultaneous saved-map metadat
     effects.refreshHistory();
   });
   await expect.poll(() => page.evaluate(() => window.archiveRun.element._catalog?.generation)).toBe(8);
-  await expect(page.getByRole("checkbox", { name: "Renamed map", exact: true })).toBeVisible();
-  await expect(page.locator("article.record").getByRole("button", { name: "Unkeep", exact: true })).toBeVisible();
+  await expect(page.locator("article.record summary").filter({ hasText: "Renamed map" })).toBeVisible();
+  await page.locator("article.record summary").first().click();
+  await expect(page.locator("article.record").getByRole("button", { name: "Allow replacement", exact: true })).toHaveCount(0);
   await expect(page.getByText("Automatic history will resume when space is available.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.archiveRun.element._catalog.records.map((row) => [row.name, row.retention])))
     .toEqual([["Renamed map", "kept"]]);
@@ -166,10 +174,10 @@ test("a pending invalidation readback is cancelled and cannot replace a new owne
   await expect.poll(() => page.evaluate(() => window.archiveRun.control.oldReadStarted())).toBe(true);
   await page.evaluate(() => window.archiveRun.control.changeOwner());
   await expect.poll(() => page.evaluate(() => window.archiveRun.element._catalog?.generation)).toBe(9);
-  await expect(page.getByRole("checkbox", { name: "New owner row", exact: true })).toBeVisible();
+  await expect(page.locator("article.record summary").filter({ hasText: "New owner row" })).toBeVisible();
   await page.evaluate(() => window.archiveRun.control.releaseOldRead());
-  await expect(page.getByRole("checkbox", { name: "New owner row", exact: true })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Stale owner row", exact: true })).toHaveCount(0);
+  await expect(page.locator("article.record summary").filter({ hasText: "New owner row" })).toBeVisible();
+  await expect(page.locator("article.record summary").filter({ hasText: "Stale owner row" })).toHaveCount(0);
   expect(await page.evaluate(() => window.archiveRun.element._catalog.generation)).toBe(9);
 });
 
@@ -211,7 +219,7 @@ test("an external history change superseding the archive's own refresh still get
   await page.evaluate(() => window.archiveRun.effects.refreshHistory());
   await expect.poll(() => page.evaluate(() => window.archiveRun.control.historyCallCount())).toBeGreaterThanOrEqual(2);
   await expect.poll(() => page.evaluate(() => window.archiveRun.element._catalog?.generation)).toBe(10);
-  await expect(page.getByRole("checkbox", { name: "External rename", exact: true })).toBeVisible();
+  await expect(page.locator("article.record summary").filter({ hasText: "External rename" })).toBeVisible();
   await page.evaluate(() => window.archiveRun.control.releaseSupersededHistory());
   await page.waitForTimeout(50);
   expect(await page.evaluate(() => ({
@@ -291,23 +299,16 @@ test("the scheduled automatic catalog refresh preserves the last mutation error"
   expect(await page.evaluate(() => window.archiveRun.element._error)).toBe(error);
 });
 
-test("@safety an export belonging to a retired owner cannot create a download or object URL", async ({ page }) => {
-  await page.locator("article.record").first().getByRole("button", { name: "Export", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => Boolean(window.archiveRun.control.exportGate))).toBe(true);
-  await page.evaluate(async () => {
-    const { store, element, control } = window.archiveRun;
-    store.replace({ ...store.value, owner: { ...store.value.owner, userKey: "owner-b" } });
-    await element.updateComplete;
-    control.exportGate({ format: "matic-map-archive", version: 1, records: [{ source_id: "1".padStart(32, "0"),
-      created_at: "2026-10-31T10:00:00Z", name: null, sha256: "a".repeat(64), scene_zlib_base64: "eA==", frame: null }] });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  expect(await page.evaluate(() => window.archiveRun.control.downloads)).toEqual([]);
-  expect(await page.evaluate(() => window.archiveRun.control.urls)).toEqual([]);
+test("storage has no map file or restore controls", async ({ page }) => {
+  await page.locator("article.record summary").first().click();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.locator('input[type=file], a[download]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /import|export|restore/i })).toHaveCount(0);
 });
 
 test("@safety opening comparison releases the main scene and closing re-admits the selected history", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.archiveRun.mainCanvas.rendererDiagnostics()?.sourcePoints || 0)).toBeGreaterThan(0);
+  await page.locator("article.record").first().evaluate((node) => { node.getRootNode().host.diagnostics = true; });
   await page.getByRole("checkbox", { name: "Saved 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Saved 2", exact: true }).check();
   await page.getByRole("button", { name: "Compare selected", exact: true }).click();
@@ -315,7 +316,7 @@ test("@safety opening comparison releases the main scene and closing re-admits t
   await expect.poll(() => page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
   await expect.poll(() => page.evaluate(() => window.archiveRun.mainCanvas.rendererDiagnostics()?.sourcePoints)).toBe(0);
   await expect(page.getByRole("button", { name: "Close comparison", exact: true })).toBeVisible();
-  await expect(page.getByText("These maps don't line up, so changes can't be counted.", { exact: true })).toBeVisible();
+  await expect(page.getByText("The maps may not line up. Compare them visually.", { exact: true })).toBeVisible();
   const reads = await page.evaluate(() => window.archiveRun.control.sceneReads.length);
   await page.evaluate(async () => { await window.archiveRun.effects.refreshCatalog(true); });
   expect(await page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
@@ -328,10 +329,11 @@ test("@safety opening comparison releases the main scene and closing re-admits t
 });
 
 test("@safety revoked access clears both loaded comparison panes", async ({ page }) => {
+  await page.locator("article.record").first().evaluate((node) => { node.getRootNode().host.diagnostics = true; });
   await page.getByRole("checkbox", { name: "Saved 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Saved 2", exact: true }).check();
   await page.getByRole("button", { name: "Compare selected", exact: true }).click();
-  await expect(page.getByText("These maps don't line up, so changes can't be counted.", { exact: true })).toBeVisible();
+  await expect(page.getByText("The maps may not line up. Compare them visually.", { exact: true })).toBeVisible();
   await page.evaluate(() => {
     const store = window.archiveRun.store;
     store.replace({ ...store.value, host: { ...store.value.host, administrator: false } });
@@ -343,6 +345,22 @@ test("@safety revoked access clears both loaded comparison panes", async ({ page
   expect(await page.evaluate(() => window.archiveRun.store.value.resources.scene.value)).toBeNull();
 });
 
+test("only a server denial offers a retry while map access is available", async ({ page }) => {
+  for (const flag of ["connected", "administrator"]) {
+    await page.evaluate((key) => {
+      const { store } = window.archiveRun;
+      store.replace({ ...store.value, host: { ...store.value.host, [key]: false } });
+    }, flag);
+    await expect(page.locator("article.record")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Retry access" })).toHaveCount(0);
+    await page.evaluate((key) => {
+      const { store } = window.archiveRun;
+      store.replace({ ...store.value, host: { ...store.value.host, [key]: true } });
+    }, flag);
+    await expect(page.locator("article.record")).toHaveCount(2);
+  }
+});
+
 test("retry access performs a new catalog read after a server denial", async ({ page }) => {
   // Keep the wrapper mounted on History to exercise its own denied-key retry;
   // the full host clears its main scene through archive-access-denied above.
@@ -351,7 +369,7 @@ test("retry access performs a new catalog read after a server denial", async ({ 
   await expect(page.getByRole("button", { name: "Retry access", exact: true })).toBeVisible();
   await page.evaluate(() => { window.archiveRun.control.deny = false; });
   await page.getByRole("button", { name: "Retry access", exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "Saved 1", exact: true })).toBeVisible();
+  await expect(page.locator("article.record summary").filter({ hasText: "Saved 1" })).toBeVisible();
 });
 
 
@@ -453,4 +471,33 @@ test("@safety deleting the Live fallback source externally clears it without sub
   expect(result).toEqual({ source: id(2), unrelatedRetained: id(2),
     deleted: { scene: null, problem: "history-source-missing" }, afterNextPoll: null, extraReads: 0, mode: "live" });
   await expect.poll(() => page.evaluate(() => window.archiveRun.mainCanvas.rendererDiagnostics()?.sourcePoints)).toBe(0);
+});
+
+test("automatic map saving follows confirmed settings and keeps existing history @mobile", async ({ page }) => {
+  const toggle = page.getByRole("switch", { name: "Save map history" });
+  await expect(toggle).toBeChecked();
+  await page.getByText("Save map history", { exact: true }).click();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator("article.record")).toHaveCount(2);
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(toggle).toBeChecked();
+  expect(await page.evaluate(() => window.archiveRun.control.calls.flatMap(({ body }) =>
+    body?.action ? [body.action] : []))).toEqual(["pause_capture", "resume_capture"]);
+});
+
+test("map history remembers the confirmed duration across pauses @mobile", async ({ page }) => {
+  const duration = page.getByRole("combobox", { name: "Keep history for" });
+  await expect(duration).toHaveValue("30");
+  for (const days of ["7", "90"]) {
+    await duration.selectOption(days);
+    await expect(duration).toHaveValue(days);
+  }
+  const save = page.getByRole("switch", { name: "Save map history" });
+  await save.click();
+  await expect(duration).toHaveCount(0);
+  await save.click();
+  await expect(duration).toHaveValue("90");
+  expect(await page.evaluate(() => window.archiveRun.control.calls.flatMap(({ body }) =>
+    body?.action === "set_retention" ? [body.retention_days] : []))).toEqual([7, 90]);
 });

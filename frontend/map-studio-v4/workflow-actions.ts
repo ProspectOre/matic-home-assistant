@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceIntent, type WorkspaceState } from "./contracts";
 import { translate } from "./localize";
-import type { Translate } from "./plan-copy";
+import { allRoomsOccupied, type Translate } from "./plan-copy";
 import { robotName } from "./shell-presentation";
 import {
   admittedManualRoomPreview,
@@ -40,10 +40,10 @@ const motionBlockReason = (state: WorkspaceState): Reason => {
       : { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
 };
 
-const PLAN_PAUSED: Reason = { reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused" };
+const PLAN_PAUSED: Reason = { reason: "Open Edit to turn on this plan.", reasonKey: "v4_reason_run_plan_paused" };
 
 const PLAN_PREVIEW: Reason = {
-  reason: "Can't run this plan until Home Assistant checks its next run.",
+  reason: "Couldn’t load plan details",
   reasonKey: "v4_reason_run_plan_preview",
 };
 const PLAN_IDENTITY: Reason = {
@@ -52,6 +52,7 @@ const PLAN_IDENTITY: Reason = {
 };
 /** Run plan's reason for a preview blocker that names no room; others retry the preview. */
 export const PLAN_BLOCKERS: Partial<Record<NextRunPreviewBlocker, Reason>> = {
+  cadence_progress_unverified: { reason: "Reset schedule progress to run this plan.", reasonKey: "v4_plan_progress_reset_needed" },
   area_map_changed: { reason: "Can't run this plan until you review its custom areas on the current map.", reasonKey: "v4_preview_area_changed" },
   cadence_identity_unavailable: PLAN_IDENTITY,
   cadence_identity_changed: PLAN_IDENTITY,
@@ -59,14 +60,24 @@ export const PLAN_BLOCKERS: Partial<Record<NextRunPreviewBlocker, Reason>> = {
   plan_room_limit: { reason: "Can't run this plan until it has 100 rooms or fewer.", reasonKey: "v4_preview_room_limit" },
   invalid_plan: { reason: "Can't run this plan until you open Edit and save it again.", reasonKey: "v4_preview_invalid" },
   room_missing: { reason: "None of this plan's rooms are on the map any more. Open Edit to move them to their new rooms or choose other rooms.", reasonKey: "v4_preview_room_missing" },
-  plan_rooms_held: { reason: "Can't run this plan while every room in it is occupied.", reasonKey: "v4_preview_rooms_held" },
+  daily_limit_reached: { reason: "Daily limits reset at midnight.", reasonKey: "v4_daily_limit_blocker" },
+  plan_rooms_held: { reason: "Check again when a room is free.", reasonKey: "v4_preview_rooms_held" },
+};
+
+export const planBlockReason = (plan: SavedPlan) => {
+  if (allRoomsOccupied(plan)) return { reason: "All rooms are occupied", reasonKey: "v4_plan_all_occupied" };
+  const preview = plan.nextRunPreview;
+  if (preview?.blocker === "daily_limit_reached" && preview.dailyLimitHeldRooms?.some(room => room.reason)) {
+    return { reason: "Today’s clean count is unavailable", reasonKey: "v4_plan_count_unverified" };
+  }
+  return preview?.blocker ? PLAN_BLOCKERS[preview.blocker] : undefined;
 };
 
 /** One room's blocking schedule reason, most specific first, or null when it can run. */
 export const roomBlockReason = (reasons: readonly CadenceReason[], room: string) => {
   const has = (...blocking: CadenceReason[]): boolean => blocking.some((reason) => reasons.includes(reason));
   return has("mop_progress_unverified", "coverage_progress_unverified", "cadence_progress_unverified")
-    ? { reason: "Can't run this plan until you reset {room}'s schedule progress, which Home Assistant can't confirm.", reasonKey: "v4_reason_plan_room_progress", reasonPlaceholders: { room } }
+    ? { reason: "Reset {room}’s schedule progress to run this plan.", reasonKey: "v4_reason_plan_room_progress", reasonPlaceholders: { room } }
     : has("identity_changed")
       ? { reason: "Can't run this plan until you review {room}'s schedule on this map.", reasonKey: "v4_reason_plan_room_map", reasonPlaceholders: { room } }
       : has("room_not_on_current_map")
@@ -122,11 +133,10 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
     };
   }
   if (state.workflow === "rooms") {
-    const count = state.selection.roomIds.length;
-    const admitted = admittedManualRoomPreview(state);
-    const previewCurrent = admitted !== null;
-    const previewAllowed = previewCurrent && !admitted.preview.blocker && admitted.preview.rooms.length > 0;
-    const ready = canStartMotion(state) && count > 0 && previewAllowed;
+    const preview = admittedManualRoomPreview(state)?.preview;
+    const selected = state.selection.roomIds.length;
+    const count = preview?.dailyLimitHeldRooms?.length ? preview.rooms.length : selected;
+    const ready = canStartMotion(state) && selected > 0 && !!preview?.rooms.length && !preview.blocker;
     return {
       id: "clean-rooms",
       ...(count === 0 ? { label: "Clean rooms", labelKey: "v4_action_clean_rooms" }
@@ -134,10 +144,13 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         : { label: "Clean {count} rooms", labelKey: "v4_action_clean_rooms_count", labelPlaceholders: { count } }),
       kind: "primary",
       enabled: ready,
-      ...(ready ? {} : !count ? { reason: "Choose at least one named room to start cleaning.", reasonKey: "v4_reason_clean_rooms_empty" }
+      ...(ready ? {} : !selected ? { reason: "Select a room to start cleaning.", reasonKey: "v4_reason_clean_rooms_empty" }
         : !canStartMotion(state) ? motionBlockReason(state)
           : state.manualRoomPreview.status === "error" ? { reason: "Can't start until Home Assistant checks the room settings.", reasonKey: "v4_reason_room_preview_unavailable" }
-            : previewCurrent && admitted.preview.blocker ? { reason: "Can't start until you change the settings noted above.", reasonKey: "v4_reason_room_preview_blocked" }
+            : preview?.blocker === "daily_limit_reached" ? preview.dailyLimitHeldRooms?.some(room => room.reason)
+              ? { reason: "Couldn’t confirm today’s clean count.", reasonKey: "v4_daily_limit_unverified" }
+              : { reason: "Daily limits reset at midnight.", reasonKey: "v4_daily_limit_blocker" }
+            : preview?.blocker ? { reason: "Can't start until you change the settings noted above.", reasonKey: "v4_reason_room_preview_blocked" }
               : { reason: "Waiting for the room settings check.", reasonKey: "v4_reason_room_preview_loading" }),
     };
   }
@@ -174,7 +187,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
       id: "run-plan", label: "Run plan", labelKey: "v4_action_run_plan", kind: "primary",
       enabled: canStartMotion(state) && state.planDraft.enabled && previewReady,
       ...(!canStartMotion(state) ? motionBlockReason(state) : !state.planDraft.enabled ? PLAN_PAUSED
-        : previewReady ? {} : (plan && blocker && (roomBlocker(state, plan) ?? PLAN_BLOCKERS[blocker])) || PLAN_PREVIEW),
+        : previewReady ? {} : (plan && blocker && (roomBlocker(state, plan) ?? planBlockReason(plan))) || PLAN_PREVIEW),
     };
   }
   if (state.workflow === "areaReview") {
@@ -236,7 +249,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
     case "draw": return { title: t("v4_draw_area", "Draw an area"), description: state.areaOrigin === "home"
       ? t("v4_draw_area_once_detail", "Mark the area on the map, then review it before cleaning.")
       : t("v4_draw_area_detail", "Outline or paint the area, then review it before saving.") };
-    case "plans": return { title: t("v4_space_plans", "Plans"), description: state.resources.plans.value?.plans.length === 0 ? "" : t("v4_choose_plan_detail", "Open a plan to preview the next clean or edit its settings.") };
+    case "plans": return { title: t("v4_space_plans", "Plans"), description: "" };
     case "areas": return { title: t("v4_your_areas", "Your areas"), description: "" };
     case "plan": return { title: state.planView === "run" ? state.planDraft.name : state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"), description: "" };
     case "areaReview": {
@@ -246,7 +259,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
         : t("v4_review_area_detail", "Check its coverage and cleaning settings. Name it only if you want to save it.") };
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
-    case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Each saved map shows one floor at a point in time. You can't edit it or see the robot's live position.") };
+    case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Saved maps don’t show the robot’s current location.") };
     case "robot": return { title: robotName(state) ?? t("v4_robot_settings", "Robot settings"), description: "" };
     case "runs": return { title: t("v4_space_activity", "Activity"), description: "" };
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };
@@ -267,6 +280,13 @@ const named = (t: Translate, key: string, fallback: string, values?: Readonly<Re
  * room it names.
  */
 export const actionReason = (t: Translate, action: PrimaryAction, link: boolean, emit: (intent: WorkspaceIntent) => void) => {
+  if (action.reasonKey === "v4_reason_clean_rooms_empty") {
+    return html`<span class="ms-sr-only">${t(action.reasonKey, action.reason ?? "")}</span>`;
+  }
+  if (link && action.reasonKey === "v4_daily_limit_unverified") {
+    return html`${t(action.reasonKey, action.reason ?? "")} <button type="button" class="ms-btn action-jump"
+      @click=${() => emit({ type: "retry-room-preview" })}>${t("v4_retry", "Try again")}</button>`;
+  }
   const jump = link ? action.jump : undefined;
   return html`${named(t, action.reasonKey ?? "", action.reason ?? "", action.reasonPlaceholders)}${jump ? html` <button
     class="ms-btn action-jump"

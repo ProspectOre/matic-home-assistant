@@ -295,7 +295,7 @@ class MaticSlamHistoryManageView(HomeAssistantView):
             _require_fields(
                 body,
                 {"action", "record_ids", "expected_generation", "request_id"},
-                {"name", "allow_kept"},
+                {"name", "allow_kept", "retention_days"},
             )
             action = body["action"]
             record_ids = body["record_ids"]
@@ -308,6 +308,13 @@ class MaticSlamHistoryManageView(HomeAssistantView):
                 or isinstance(expected_generation, bool)
                 or not isinstance(expected_generation, int)
                 or not isinstance(request_id, str)
+                or (
+                    "retention_days" in body
+                    and (
+                        action != "set_retention"
+                        or type(body["retention_days"]) is not int
+                    )
+                )
                 or ("name" in body and not isinstance(body["name"], str))
                 or ("allow_kept" in body and not isinstance(body["allow_kept"], bool))
             ):
@@ -323,6 +330,7 @@ class MaticSlamHistoryManageView(HomeAssistantView):
                 request_id=request_id,
                 name=body.get("name"),
                 allow_kept=body.get("allow_kept", False),
+                retention_days=body.get("retention_days"),
             )
         except HistoryRequestError as err:
             return _history_error(err)
@@ -494,6 +502,7 @@ def _management_catalog(entry_id: str, history: SlamHistoryStore) -> HistoryMana
     return {
         "generation": history.generation,
         "capture_paused": history.capture_paused,
+        "retention_days": history.retention_days,
         "capacity_blocked": history.capacity_blocked,
         "usage": history.usage(),
         "records": [

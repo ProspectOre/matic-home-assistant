@@ -187,7 +187,7 @@ test.describe("a hash that is no link leaves Back, Escape and Back to plans as t
     await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
     await expect(panel.getByRole("heading", { level: 2, name: "New plan" })).toBeVisible();
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
-    const discard = panel.getByRole("dialog", { name: "Discard changes?" });
+    const discard = panel.getByRole("dialog", { name: "Unsaved changes" });
     for (let press = 0; press < 2; press += 1) {
       await page.evaluate(() => history.back());
       await expect(discard).toBeVisible();
@@ -201,7 +201,7 @@ test.describe("a hash that is no link leaves Back, Escape and Back to plans as t
     expect(await address(page)).toBe("#plans/");
   });
 
-  test("Escape and Back to plans each leave a plan with one press", async ({ page }) => {
+  test("Escape and Done each leave a plan with one press", async ({ page }) => {
     const panel = await mount(page, "#plans/");
     await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
     await openDaily(page, panel);
@@ -210,7 +210,7 @@ test.describe("a hash that is no link leaves Back, Escape and Back to plans as t
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
     await panel.getByRole("button", { name: /^Daily/ }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });
-    await panel.getByRole("button", { name: "Back to Plans" }).click();
+    await panel.getByRole("button", { name: "Done" }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
     await panel.getByRole("button", { name: /^Daily/ }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });
@@ -260,7 +260,7 @@ test.describe("a link that would leave a dirty draft asks once", () => {
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
     return panel;
   };
-  const discard = (panel) => panel.getByRole("dialog", { name: "Discard changes?" });
+  const discard = (panel) => panel.getByRole("dialog", { name: "Unsaved changes" });
 
   test("Keep editing keeps the plan edit and drops the link; Discard follows it", async ({ page }) => {
     const panel = await editDaily(page);

@@ -64,10 +64,10 @@ export interface MapEntry {
   readonly historyFloorCount: number;
   readonly health: MapHealth;
   readonly streamFailures: number;
-  readonly bootstrapState: MapBootstrapState;
-  readonly bootstrapPhotoSeen: boolean;
-  readonly bootstrapStructureSeen: boolean;
-  readonly bootstrapFailures: number;
+  readonly bootstrapState: MapBootstrapState | null;
+  readonly bootstrapPhotoSeen: boolean | null;
+  readonly bootstrapStructureSeen: boolean | null;
+  readonly bootstrapFailures: number | null;
 }
 
 /** One room or custom area left in the running clean. */
@@ -340,6 +340,7 @@ export interface PlanAreaEntry {
 export type SavedPlanEntry = PlanRoomEntry | PlanAreaEntry;
 
 export interface DailyRoomLimit {
+  readonly cleans?: readonly wire.DailyClean[];
   readonly limit: number | null;
   readonly completedToday: number;
   readonly reached: boolean;
@@ -467,7 +468,7 @@ export interface SavedPlan {
   readonly returnToBase: boolean;
   readonly finishCurrentRoom: boolean | undefined;
   readonly finishCurrentRoomThreshold: number;
-  /** Hold occupied rooms: a run leaves out rooms whose occupancy sensor is on. */
+  /** Skip occupied rooms: a run leaves out rooms whose occupancy sensor is on. */
   readonly occupancyAware: boolean;
   /** Room ID to the binary sensor that replaces its area's sensors; kept on save. */
   readonly occupancySensors: Readonly<Record<string, string>>;
@@ -481,6 +482,12 @@ export interface SavedPlan {
 }
 
 export interface PlansCatalog {
+  readonly occupancyChoices?: readonly {
+    readonly entityId: string;
+    readonly name: string;
+    readonly roomIds: readonly string[];
+    readonly available: boolean;
+  }[];
   readonly entryId?: string;
   readonly floorToken?: string;
   readonly cleaningDefaults: {
@@ -492,6 +499,7 @@ export interface PlansCatalog {
     readonly sharedCadenceProgress?: RoomCadenceProgress;
     readonly sharedCadenceReasons?: readonly CadenceReason[];
     readonly sharedDeleteToken?: string;
+    readonly dailyLimitLocked?: boolean;
     readonly dailyLimit?: DailyRoomLimit;
   })[];
   readonly plans: readonly SavedPlan[];
@@ -592,8 +600,8 @@ const blockReason = (value: unknown): MapBlockReason => {
   throw new ContractError("invalid-map-block-reason");
 };
 
-const bootstrapState = (value: unknown): MapBootstrapState => {
-  if (value === undefined) return "not_started";
+const bootstrapState = (value: unknown): MapBootstrapState | null => {
+  if (value === undefined) return null;
   if (
     value === "not_started"
     || value === "running"
@@ -679,13 +687,13 @@ export const parseCatalog = (value: unknown): readonly MapEntry[] => {
       streamFailures: boundedInteger(entry.stream_failures, 0, Number.MAX_SAFE_INTEGER, "invalid-stream-failures"),
       bootstrapState: bootstrapState(entry.bootstrap_state),
       bootstrapPhotoSeen: entry.bootstrap_photo_seen === undefined
-        ? false
+        ? null
         : booleanValue(entry.bootstrap_photo_seen, "invalid-bootstrap-photo"),
       bootstrapStructureSeen: entry.bootstrap_structure_seen === undefined
-        ? false
+        ? null
         : booleanValue(entry.bootstrap_structure_seen, "invalid-bootstrap-structure"),
       bootstrapFailures: entry.bootstrap_failures === undefined
-        ? 0
+        ? null
         : boundedInteger(entry.bootstrap_failures, 0, 2, "invalid-bootstrap-failures"),
     } satisfies MapEntry;
   });

@@ -1,6 +1,5 @@
 import { html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
-import { mopControl } from "./mop-control";
 import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
@@ -126,6 +125,9 @@ export class MaticPlansSpaceV4 extends SpaceView {
     return html`
       <div class="stack">
         ${hint ? html`<p class="ms-meta draw-hint">${hint}</p>` : nothing}
+        ${this.state.resources.areas.status === "error" ? html`<button class="ms-btn ms-btn--secondary" type="button"
+          @click=${(event: Event) => this.state.resources.areas.problem === "area-module-unavailable"
+            ? this.retry(event) : this.emit({ type: "open-workflow", workflow: "draw" })}>${this.t("v4_retry", "Try again")}</button>` : nothing}
         ${this.state.precisionOpen && !this.narrow ? staticHtml`<${precisionControlsTag} .state=${this.state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
       </div>
     `;
@@ -261,9 +263,8 @@ export class MaticPlansSpaceV4 extends SpaceView {
               this.emit({ type: "patch-area-draft", patch: { smartStop: control.checked } });
             }}
           >
-          <span>${this.t("v4_smart_stop_area_hint", "Finish the area first")}</span>
+          <span>${this.t("v4_smart_stop_area_hint", "Finish this area before docking.")}</span>
         </label>` : nothing}
-        ${mopControl(this.tr, this.state, draft.cleaningMode, "area")}
         ${this.#line(draft.id === null ? null : this.#inPlans(draft.id), "p")}
         ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}
         ${draft.id === null ? nothing : homePinSwitch(this.tr, this.state, { kind: "area", id: draft.id }, (intent) => this.emit(intent))}

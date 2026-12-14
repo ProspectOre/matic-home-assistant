@@ -81,7 +81,6 @@ test.describe("list rows", () => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-    await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     await openPlanRooms(gallery);
     const inspector = gallery.locator(".inspector");
     const rows = inspector.getByRole("list", { name: "Rooms", exact: true }).getByRole("listitem");

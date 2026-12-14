@@ -1,19 +1,66 @@
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
+import { AsyncDirective, directive } from "lit/async-directive.js";
 import type { WorkspaceState } from "./contracts";
 import { liveMapFailed } from "./home-map-status";
 export { liveMapFailed } from "./home-map-status";
 
-/** Home's Try again, which reads the map again; a failed live map says what failed. */
+// Do not restart the delay on every pose or catalog update. Only reveal a
+// manual check if automatic verification has not settled for this robot.
+const delayedCheck = directive(class extends AsyncDirective {
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #scope = "";
+  #ready = false;
+  #latest!: TemplateResult;
+
+  render(scope: string, view: TemplateResult) {
+    if (scope !== this.#scope) {
+      this.#reset();
+      this.#scope = scope;
+    }
+    this.#latest = view;
+    if (this.#ready) return view;
+    if (this.isConnected && this.#timer === undefined) {
+      this.#timer = setTimeout(() => {
+        this.#timer = undefined;
+        this.#ready = true;
+        this.setValue(this.#latest);
+      }, 8000);
+    }
+    return nothing;
+  }
+
+  #reset() {
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+    this.#ready = false;
+  }
+
+  protected override disconnected() { this.#reset(); }
+
+  protected override reconnected() {
+    this.setValue(this.render(this.#scope, this.#latest));
+  }
+});
+
+/** Check the current map without issuing a cleaning command. */
 export const homeRetry = (
   state: WorkspaceState,
   t: (key: string, fallback: string) => string,
   recheck: () => void,
+  mode?: "map-unavailable" | "map-limited" | "locating",
 ) => {
+  const label = state.rechecking && (mode === "map-unavailable" || mode === "locating")
+    ? t("v4_locating_rechecking", "Checking again")
+    : mode === "map-limited" || mode === "locating" ? t("v4_check_map_again", "Check map again") : t("v4_retry", "Try again");
   const button = html`
-    <button class="ms-btn ms-btn--secondary" type="button"
+    <button class="ms-btn ms-btn--secondary ms-btn--block" type="button"
       aria-disabled=${state.rechecking ? "true" : nothing}
       @click=${() => { if (!state.rechecking) recheck(); }}
-    >${t("v4_retry", "Try again")}</button>`;
+    >${label}</button>`;
+  if (mode) {
+    const view = html`<div class="home-actions map-recovery">${button}</div>`;
+    return mode === "locating" ? delayedCheck(JSON.stringify([state.owner?.userKey, state.selection.entryId]), view) : view;
+  }
   return liveMapFailed(state)
     ? html`<div class="problem home-actions" role="alert"><p>${t("v4_map_load_failed", "Home Assistant couldn't load the map.")}</p>${button}</div>`
     : html`<div class="home-actions">${button}</div>`;

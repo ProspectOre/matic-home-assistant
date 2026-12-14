@@ -371,6 +371,7 @@ for (const colorScheme of ["light", "dark"]) {
       if (surface === "primary") {
         await openPlanPicker(page.locator("matic-map-studio-gallery-v0-4-0"));
         await page.getByRole("button", { name: /^Daily clean/ }).click();
+        await page.locator("[data-plan-preview]").click();
       }
       else await page.getByRole("button", { name: "transition", exact: true }).click();
       const element = page.locator(surface === "primary" ? ".action-bar .ms-btn--primary" : ".map-message");
@@ -461,7 +462,7 @@ test("an area delete refused by its plans names them and keeps the area", async 
     notice: {
       tone: "error",
       key: "v4_notice_area_in_plans_one",
-      fallback: "Can't delete this area because it's all that {plans} cleans. Edit or delete that plan first.",
+      fallback: "This is the only area in {plans}. Add a room or another area to that plan first.",
       placeholders: { plans: "\"Rug only\"" },
     },
     areaId: true,
@@ -770,8 +771,8 @@ for (const kind of ["plan", "area"]) {
       return { opened, loading, reloaded, failed, removed };
     }, kind);
     const detail = kind === "plan"
-      ? "Automations that run \"Daily clean\" will stop working, and the robot won't move. Weekend refresh becomes your default plan."
-      : "Automations that clean \"Entryway\" will stop working, and the robot won't move. No custom area will be selected.";
+      ? "Automations will no longer be able to run \"Daily clean\". Weekend refresh becomes your default plan."
+      : "Automations will no longer clean \"Entryway\". No custom area will be selected.";
     const dialog = kind === "plan" ? "confirmDeletePlan" : "confirmDeleteArea";
     expect(result.opened, "the dialog opens over its Delete button").toEqual({ dialog, detail, sameButton: true });
     expect(result.loading, "while the catalog reloads, the dialog and its Delete button stay").toEqual({ status: "loading", dialog, detail, sameButton: true });
@@ -1090,29 +1091,18 @@ test("Escape from the plan editor returns to the picker", async ({ page }) => {
   await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
 });
 
-// Discarding a saved plan's edits returns to its Run
-// view; Escape from Run then goes to the picker.
-test("discarding plan edits through Escape returns to the plan, then the picker", async ({ page }) => {
+test("discarding direct edits through Escape returns to the picker", async ({ page }) => {
   await page.goto("/map-studio-v4-audit");
   const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
   await openPlanPicker(gallery);
   await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-  await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   await gallery.getByRole("textbox", { name: "Plan name" }).fill("Unsaved change");
   await page.keyboard.press("Escape");
   // One title for every draft.
-  const dialog = gallery.getByRole("dialog", { name: "Discard changes?" });
+  const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Discard", exact: true }).click();
-  await expect(gallery.getByRole("heading", { name: "Daily clean", level: 2 })).toBeVisible();
-  await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(0);
-  expect(await gallery.evaluate((element) => {
-    const { workflow, planView, planDraft } = element.getWorkspaceSnapshot();
-    return { workflow, planView, dirty: planDraft.dirty };
-  })).toEqual({ workflow: "plan", planView: "run", dirty: false });
-  // Escape is the shell's key: wait for the discard's focus move (a frame
-  // later, and WebKit does not focus a clicked button) to land inside it.
-  await expect.poll(() => page.evaluate(() => document.activeElement?.localName)).toBe("matic-map-studio-gallery-v0-4-0");
-  await page.keyboard.press("Escape");
   await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(0);
+  expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft.dirty)).toBe(false);
 });

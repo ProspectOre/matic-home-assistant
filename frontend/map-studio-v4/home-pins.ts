@@ -41,7 +41,12 @@ interface StoredPins { readonly pins: HomePin[]; readonly excluded: HomePin[]; r
 interface LoadedPins extends StoredPins {}
 
 const readPins = async (connection: WorkspaceConnection, entryId: string): Promise<StoredPins> => {
-  const response = await connection.sendMessagePromise<{ value?: unknown } | null>({ type: "frontend/get_user_data", key: keyFor(entryId) });
+  // A lost websocket reply must not keep Home loading or initialize an empty account.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const response = await Promise.race([
+    connection.sendMessagePromise<{ value?: unknown } | null>({ type: "frontend/get_user_data", key: keyFor(entryId) }),
+    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("shortcut-read-timeout")), 15_000); }),
+  ]).finally(() => clearTimeout(timer));
   const record = response?.value as { version?: unknown; pins?: unknown; excluded?: unknown } | null | undefined;
   if (!record || typeof record !== "object") return { pins: [], excluded: [], mode: "new" };
   if (record.version === FORMAT_VERSION) return { pins: clean(record.pins), excluded: clean(record.excluded), mode: "v2" };
@@ -341,15 +346,15 @@ export class HomePinsPersistence {
     });
   }
 
-  move(pin: HomePin, direction: -1 | 1): void {
+  move(pin: HomePin, direction: number): void {
     const state = this.#store.value;
     if (state.homePins.status !== "ready") return;
     const previous = [...state.homePins.pins];
     const index = previous.findIndex((candidate) => same(candidate, pin));
     const target = index + direction;
-    if (index < 0 || target < 0 || target >= previous.length) return;
+    if (!Number.isInteger(direction) || !direction || index < 0 || target < 0 || target >= previous.length) return;
     const pins = [...previous];
-    [pins[index], pins[target]] = [pins[target]!, pins[index]!];
+    pins.splice(target, 0, pins.splice(index, 1)[0]!);
     this.#mutationRevision += 1;
     this.#store.dispatch({ type: "result", homePins: { ...state.homePins, pins } });
     this.#writePins((confirmed) => {
@@ -357,7 +362,7 @@ export class HomePinsPersistence {
       const currentIndex = next.findIndex((candidate) => same(candidate, pin));
       const nextIndex = currentIndex + direction;
       if (currentIndex >= 0 && nextIndex >= 0 && nextIndex < next.length) {
-        [next[currentIndex], next[nextIndex]] = [next[nextIndex]!, next[currentIndex]!];
+        next.splice(nextIndex, 0, next.splice(currentIndex, 1)[0]!);
       }
       return { pins: next, excluded: [...confirmed.excluded] };
     }, () => this.#store.dispatch({ type: "result", notice: PINS_SAVE_FAILED }));

@@ -5,6 +5,21 @@ import type { RunRecord } from "./run-history-data";
 
 export type ActivityKindFilter = "all" | "cleans" | "photos" | "maps";
 
+// Only compare absolute capture times. A shared time window does not establish
+// that cleaning triggered the camera.
+const instant = (value: string | null) =>
+  value && /T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? Date.parse(value) : NaN;
+
+export function photosInRunWindow(run: RunRecord, library: PhotoGallery | null): GalleryPhoto[] {
+  const start = instant(run.startedAt);
+  const end = instant(run.endedAt);
+  if (!library || !(start < end)) return [];
+  return library.albums.flatMap(album => album.photos).filter(photo => {
+    const captured = instant(photo.capturedAt);
+    return captured >= start && captured < end;
+  }).sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
+}
+
 interface ActivityBase {
   readonly id: string;
   readonly kind: Exclude<ActivityKindFilter, "all">;
@@ -94,7 +109,21 @@ const item = (
   };
 };
 
-const lastPhoto = (album: PhotoAlbum): GalleryPhoto | undefined => album.photos[0];
+// A single album can span many days, including a tour crossing local midnight.
+const byDay = (album: PhotoAlbum, day: ReturnType<typeof calendar>): PhotoActivity[] => {
+  const groups = new Map<string, GalleryPhoto[]>();
+  for (const photo of album.photos) {
+    const key = day(validTime(photo.capturedAt)).dayKey ?? "unknown";
+    const group = groups.get(key);
+    if (group) group.push(photo);
+    else groups.set(key, [photo]);
+  }
+  return [...groups].map(([key, photos]) => ({
+    ...item(`album:${album.id}:${key}`, "photos", photos[0]!.capturedAt, photos.map(photo => photo.area ?? ""), day),
+    kind:"photos",
+    album:{ ...album, photos },
+  }));
+};
 
 /** Merge the real run, camera-photo and saved-map records into a stable timeline. */
 export const activityTimeline = (
@@ -113,15 +142,7 @@ export const activityTimeline = (
       kind: "cleans",
       run,
     })),
-    ...(photos?.albums ?? []).map((album): PhotoActivity => {
-      const newest = lastPhoto(album);
-      return {
-        ...item(`album:${album.id}`, "photos", newest?.capturedAt ?? null,
-          album.photos.map((photo) => photo.area ?? ""), day),
-        kind: "photos",
-        album,
-      };
-    }),
+    ...(photos?.albums ?? []).flatMap(album => byDay(album, day)),
     ...(history?.floors ?? []).flatMap((floor) => floor.snapshots.map((snapshot): MapActivity => ({
       ...item(`map:${floor.id}:${snapshot.id}`, "maps", snapshot.createdAt, [], day),
       kind: "maps",
