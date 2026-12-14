@@ -46,14 +46,14 @@ test.describe("Schedule block appearance", () => {
         const row = getComputedStyle(element.closest(".ms-row--expanded"));
         return getComputedStyle(element.querySelector(".ms-stepper")).borderTopColor === row.color && row.backgroundColor !== "rgba(0, 0, 0, 0)";
       })).toBe(forced);
-      // Forced colours drop the select's gradient chevron, so there the
+      // Forced colours hide the picker’s SVG chevron, so there the
       // browser draws its own arrow.
       expect(await schedule.getByRole("combobox", { name: "Vacuum level for Kitchen", exact: true })
-        .evaluate((select) => [getComputedStyle(select).appearance, getComputedStyle(select).backgroundImage.startsWith("conic-gradient(")]))
+        .evaluate((select) => [getComputedStyle(select).appearance, getComputedStyle(select.nextElementSibling).display !== "none"]))
         .toEqual(forced ? ["auto", false] : ["none", true]);
       const escaped = await schedule.evaluate((element) => {
         const card = element.closest("li").getBoundingClientRect();
-        return [...element.querySelectorAll(".ms-stepper button, .advanced > summary .ms-icon, .room-more > button")]
+        return [...element.querySelectorAll(".sched-picker, .ms-stepper button, .advanced > summary .ms-icon, .room-more > button")]
           .map((control) => control.getBoundingClientRect())
           .filter((box) => box.left < card.left - 1 || box.right > card.right + 1).length;
       });

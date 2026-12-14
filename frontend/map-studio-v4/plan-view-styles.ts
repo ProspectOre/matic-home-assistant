@@ -72,8 +72,14 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .advanced .schedule-note + .schedule-note { margin-block-start: var(--ms-space-2); }
 .sched-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); font: var(--ms-t-meta); }
 .sched-controls .ms-stepper { grid-template-columns: var(--ms-control) max(3rem, var(--ms-control)) var(--ms-control); }
-.sched-work .sched-level { inline-size: min(100%, 10.5rem); padding-inline: 0 1.5rem; border-color: transparent; background-color: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.sched-picker { display: inline-grid; align-items: center; max-inline-size: 100%; }
+.sched-picker > * { grid-area: 1 / 1; }
+.sched-picker > .ms-icon { justify-self: end; pointer-events: none; inline-size: 1.125rem; block-size: 1.125rem; }
+@media (forced-colors: active) { .sched-picker > .ms-icon { display: none; } }
+.sched-picker .sched-level { inline-size: auto; min-inline-size: 0; max-inline-size: 100%; padding-inline: 0 1.25rem; border-color: transparent; background: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .sched-work .ms-meta { margin: 0; margin-inline-start: auto; }
+.sched-work .ms-meta[data-due-next] { color: var(--ms-text); font-weight: var(--ms-w-medium); }
+.sched-work [data-due-next]::before { content: ""; display: inline-block; margin-inline-end: var(--ms-space-1); inline-size: .4rem; block-size: .4rem; border-radius: 50%; vertical-align: middle; background: var(--ms-resolved-indicator, var(--ms-accent)); }
 .sched-work .ms-row__title { cursor: pointer; flex: 1 1 auto; min-block-size: var(--ms-control); display: inline-flex; align-items: center; }
 /* Reasons keep the text colour; the glyph carries the tone. */
 .sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }

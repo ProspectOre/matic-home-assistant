@@ -1147,7 +1147,16 @@ test("turn off one room interval in one tap without changing the other @mobile",
   const mop = schedule.getByRole("spinbutton", { name: /^Mop/ });
   await schedule.evaluate(el => el.scrollIntoView({ block: "start" }));
   await expect(schedule.getByRole("switch", { name: /Mop on the next clean/ })).toHaveCount(0);
+  const due = schedule.locator("[data-due-next]");
+  await expect(due).toHaveText("Due next clean");
+  await expect(due).toHaveId("sched-coverage-status");
   await schedule.screenshot({ scale: "css", path: info.outputPath("room-schedule.png") });
+  await mop.fill("2");
+  await mop.press("Tab");
+  await expect(due).toHaveCount(2);
+  await mop.fill("3");
+  await mop.press("Tab");
+  await expect(due).toHaveId("sched-coverage-status");
   await schedule.locator(".frequency-choice > summary").click();
   const picker = schedule.locator(".frequency-choice");
   await picker.evaluate(el => el.scrollIntoView({ block: "center" }));

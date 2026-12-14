@@ -13,7 +13,7 @@ import { CLEANING_MODES } from "./backend-contracts";
 import type { CadenceResetMode, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { formatNumber, type Translate } from "./plan-copy";
 import { roomBlockReason } from "./workflow-actions";
-import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
+import { icon, iconChevronDown, iconChevronRight, iconNoticeWarning } from "./icons";
 import { iconOverflow } from "./workflow-icons";
 import type { MenuController } from "./menu-controller";
 import { MOP_INTERVAL_MIN, snapInterval, stepper } from "./stepper";
@@ -96,6 +96,7 @@ interface ScheduleRow {
   readonly label: string;
   /** The status line; null shows none. */
   readonly status: string | null;
+  readonly dueNext?: boolean;
   /** A reason that replaces the status line. */
   readonly reason: string | null;
   /** A mode conflict: the stepper is held by `reason`. */
@@ -282,16 +283,16 @@ const modeBlocked = ({ room }: ScheduleInput, f: Facts): { readonly mop: boolean
   coverage: !f.reasons.includes("coverage_progress_unverified") && room.cleaningMode === "mop",
 });
 
-const statusLine = (t: Translate, locale: string, f: Facts, kind: ScheduleKind): string | null => {
+const statusLine = (t: Translate, locale: string, f: Facts, kind: ScheduleKind): Pick<ScheduleRow, "status" | "dueNext"> => {
   const every = f.policy[FIELDS[kind].every];
   const due = nextIn(f, kind);
-  if (every === null) return t("v4_cadence_status_off", "Not scheduled");
-  if (every === 1) return t("v4_cadence_status_every", "Due every clean");
+  if (every === null) return { status: t("v4_cadence_status_off", "Not scheduled") };
+  if (every === 1) return { status: t("v4_cadence_status_every", "Due every clean") };
   // Due next clean (the flag, or the count the save keeps) wins over "Keeps the progress so far".
-  if (f.policy[FIELDS[kind].flag] || due === 1) return t("v4_cadence_status_next", "Due next clean");
-  if (edited(f, kind)) return t("v4_cadence_status_edited", "Keeps the progress so far");
-  if (scopeChanged(f) || due === null) return null;
-  return t("v4_cadence_status_in", "Due in {count} cleans", { count: formatNumber(locale, due) });
+  if (f.policy[FIELDS[kind].flag] || due === 1) return { dueNext: true, status: t("v4_cadence_status_next", "Due next clean") };
+  if (edited(f, kind)) return { status: t("v4_cadence_status_edited", "Keeps the progress so far") };
+  if (scopeChanged(f) || due === null) return { status: null };
+  return { status: t("v4_cadence_status_in", "Due in {count} cleans", { count: formatNumber(locale, due) }) };
 };
 
 const explanation = (t: Translate, f: Facts, name: string): string | null => {
@@ -340,7 +341,7 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
     mop: {
       every: policy.mopEveryN,
       label: mopLabel(t, locale, policy.mopEveryN),
-      status: statusLine(t, locale, f, "mop"),
+      ...statusLine(t, locale, f, "mop"),
       reason: mopUnverified
         ? t("v4_cadence_mop_progress_unverified", "Reset mopping progress to resume this schedule.")
         : mopBlocked ? t("v4_cadence_mop_requires_vacuum", "This mode already mops every clean. Choose Vacuum above for occasional mopping.") : null,
@@ -350,7 +351,7 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
     coverage: {
       every: policy.coverageEveryN,
       label: rotationLabel(t, locale, level, policy.coverageEveryN),
-      status: statusLine(t, locale, f, "coverage"),
+      ...statusLine(t, locale, f, "coverage"),
       reason: coverageUnverified
         ? t("v4_cadence_coverage_progress_unverified", "Reset vacuum rotation progress to resume this schedule.")
         : legacyCoverage
@@ -532,7 +533,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   const ids = (...list: (string | null)[]): string | null => list.filter(Boolean).join(" ") || null;
   const line = (id: string, row: ScheduleRow) => row.reason
     ? reasonLine(id, row.reason)
-    : row.status ? html`<small class=${row.every === null || row.every === 1 ? "ms-sr-only" : "ms-meta"} id=${id}>${row.status}</small>` : nothing;
+    : row.status ? html`<small ?data-due-next=${row.dueNext} class=${row.every === null || row.every === 1 ? "ms-sr-only" : "ms-meta"} id=${id}>${row.status}</small>` : nothing;
   // Reset requires a clean draft, an idle robot and a live map.
   const block = resetBlock(t, state);
   const resetOff = Boolean(held || block);
@@ -671,7 +672,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     </div></div>`;
   };
   const levelHeld = held ?? (model.coverage.blocked ? "sched-coverage-status" : null);
-  const level = model.joinPending ? nothing : html`<select
+  const level = model.joinPending ? nothing : html`<span class="sched-picker"><select
     class="ms-select sched-level"
     aria-label=${t("v4_cadence_level_named", "Vacuum level for {room}", { room: name })}
     aria-disabled=${levelHeld ? "true" : nothing}
@@ -688,7 +689,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
 
       if (next) patch(next);
     }}
-  >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${rotationLabel(t, state.locale, option, null)}</option>`)}</select>`;
+  >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${rotationLabel(t, state.locale, option, null)}</option>`)}</select>${icon(iconChevronDown)}</span>`;
   return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Cleaning routine for {room}", { room: name })}>
     <div class="schedule-head"><details class="frequency-choice" @toggle=${(event: Event) => {
       const picker = event.currentTarget as HTMLDetailsElement;
