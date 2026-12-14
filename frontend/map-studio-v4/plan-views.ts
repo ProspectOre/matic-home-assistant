@@ -20,7 +20,7 @@ import { draftForPlan, initialWorkspaceState } from "./state";
 import { actionReason, planBlockReason, roomBlocker, selectPrimaryAction } from "./workflow-actions";
 import { formatDuration, translate } from "./localize";
 import {
-  draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
+  dailyLimitSummary, draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch, savedPlanAction } from "./home-shortcuts";
@@ -147,10 +147,11 @@ export class MaticPlanViewsV4 extends LitElement {
     const runAction = "label" in action && action.id === "run-plan" ? action : null;
     const runnable = Boolean(runAction?.enabled);
     const previewUnavailable = runAction?.reasonKey === "v4_reason_run_plan_preview";
+    const capped = runAction?.reasonKey === "v4_daily_limit_blocker" ? dailyLimitSummary(this.#t, plan) : null;
     const line2 = previewUnavailable
       ? this.#t("v4_plan_preview_pending", "Next run unavailable")
-      : planRowLine2(this.#t, this.state.locale, plan);
-    const reason = plan.enabled && runAction && !runAction.enabled && runAction.reason
+      : capped ?? planRowLine2(this.#t, this.state.locale, plan);
+    const reason = !capped && plan.enabled && runAction && !runAction.enabled && runAction.reason
       ? actionReason(this.#t, runAction, false, (intent) => this.#intent(intent)) : null;
     const reasonId = `plan-run-reason-${position}`;
     return html`<li class="plan-list-item">

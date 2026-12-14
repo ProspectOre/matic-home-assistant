@@ -7,7 +7,7 @@ import type { SavedArea, SavedPlan } from "./backend-contracts";
 import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { areaSelection, draftForPlan } from "./state";
 import { actionReason, selectPrimaryAction } from "./workflow-actions";
-import { shortcutSummary, type Translate } from "./plan-copy";
+import { dailyLimitSummary, shortcutSummary, type Translate } from "./plan-copy";
 import { settingLabel } from "./plan-cadence";
 
 /**
@@ -52,7 +52,7 @@ const areaShortcutAction = (state: WorkspaceState, area: SavedArea) => selectPri
 // the shortcut says what to do instead.
 const CHECK_AREA = { label: "", kind: "primary", enabled: false, id: "check-area", reason: "Can't clean this area until you check it.", reasonKey: "v4_reason_check_area" } as const;
 
-const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown, action: PrimaryAction | null, run: string, paused: boolean, position: number, total: number) => {
+const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown, action: PrimaryAction | null, run: string, paused: boolean, position: number, total: number, capped: string | null = null) => {
   const { t, held } = host;
   const enabled = !held && action?.id === run && action.enabled;
   const status = host.state.resources.plans.status;
@@ -64,11 +64,11 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
   const check = pin.kind === "plan" && !held && !paused &&
     (action?.reasonKey === "v4_reason_run_plan_preview" || action?.id === "plans-unavailable");
   const checking = check && status === "loading";
-  const reasonAction = review || check || paused || held || enabled ? null : action;
+  const reasonAction = capped || review || check || paused || held || enabled ? null : action;
   const reasonId = `shortcut-reason-${position}`;
   const body = html`<span class="ms-row__body">
     <strong class="card-title"><span class="card-name"><bdi>${name}</bdi></span>${paused ? html`<span class="ms-chip" id=${reasonId}>${t("v4_paused", "Paused")}</span>` : nothing}</strong>
-    ${review ? html`<small id=${reasonId}>${actionReason(t, action, false, host.emit)}</small>`
+    ${capped ? html`<small id=${reasonId}>${capped}</small>` : review ? html`<small id=${reasonId}>${actionReason(t, action, false, host.emit)}</small>`
       : check ? html`<small id=${reasonId} role="status">${checking
       ? t("v4_checking_schedule", "Loading plan…")
       : t("v4_reason_run_plan_preview", "Couldn’t load plan details")}</small>` : lines}
@@ -103,8 +103,8 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
     </span>` : nothing}</div>`;
   }
   return html`<article class="ms-row ms-row--card shortcut">
-    <button class="ms-row shortcut-open" aria-label=${name} aria-describedby=${paused || review || check ? reasonId : nothing} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${open}>${body}</button>
-    ${paused || checking ? nothing : review ? html`<button class="ms-btn ms-btn--secondary" type="button"
+    <button class="ms-row shortcut-open" aria-label=${name} aria-describedby=${paused || capped || review || check ? reasonId : nothing} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${open}>${body}</button>
+    ${paused || capped || checking ? nothing : review ? html`<button class="ms-btn ms-btn--secondary" type="button"
       aria-describedby=${reasonId} @click=${open}>${t("v4_review_shortcut", "Review")}</button>`
       : check ? html`<button class="ms-btn ms-btn--secondary" type="button"
       aria-describedby=${reasonId} @click=${() => host.emit({ type: "reload-plans" })}>${t("v4_retry", "Try again")}</button>`
@@ -119,7 +119,8 @@ const planShortcut = (host: ShortcutHost, pin: HomePin, plan: SavedPlan, positio
   const action = savedPlanAction(state, plan);
   return shortcut(host, pin, plan.name,
     html`<small><bdi dir="auto">${shortcutSummary(t, state.locale, plan)}</bdi></small>`,
-    "label" in action ? action : null, "run-plan", !plan.enabled, position, total);
+    "label" in action ? action : null, "run-plan", !plan.enabled, position, total,
+    "label" in action && action.reasonKey === "v4_daily_limit_blocker" ? dailyLimitSummary(t, plan) : null);
 };
 
 const areaShortcut = (host: ShortcutHost, pin: HomePin, area: SavedArea, position: number, total: number) => {

@@ -1,3 +1,4 @@
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
@@ -819,4 +820,65 @@ test("daily limit in plan room settings uses the shared room control @mobile", a
   await expect(group).toHaveAccessibleDescription("Saves immediately for all plans and one-time cleans.");
   await expect(group.getByText("Custom", { exact: true })).toBeInViewport();
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("plan-limit.png"), scale: "css", animations: "disabled" });
+});
+
+test("@mobile daily limit shared by morning and evening plans updates both run counts", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "home-shortcuts", narrow: true });
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const resource = state.resources.plans;
+    const plans = resource.value.plans.map((plan, i) => {
+      const preview = plan.nextRunPreview;
+      const kitchen = { roomId: "room-a", name: "Kitchen", limit: 1, completedToday: 1, reached: true };
+      return { ...plan, name: i ? "Evening" : "Morning", nextRunEstimateSeconds: null,
+        nextRunPreview: { ...preview, steps: preview.steps.filter(step => step.roomId !== kitchen.roomId),
+          dailyLimitHeldRooms: [kitchen] } };
+    });
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...resource, value: { ...resource.value, plans } } } });
+  });
+  await expect(gallery.locator(".quick-actions .shortcut").filter({ hasText: "Evening" })).toContainText("2 rooms · 1 skipped");
+  await spaceTab(gallery, "Plans").click();
+  await expect(gallery.locator("[data-plan-row] .ms-row__detail")).toHaveText(Array(2).fill("2 rooms · Kitchen reached its daily limit"));
+  await expect(gallery.locator("[data-plan-run]")).toHaveCount(2);
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("evening.png"), scale: "css", animations: "disabled" });
+});
+
+test("@mobile daily limits replace Run only when every room is confirmed at its limit", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "home-shortcuts", narrow: true });
+  const update = uncertain => gallery.evaluate((el, uncertain) => {
+    const state = el.getWorkspaceSnapshot();
+    const resource = state.resources.plans;
+    const plans = resource.value.plans.map((plan, i) => {
+      if (i) return { ...plan, name: "Bedroom", rooms: [{ ...plan.rooms[0], roomId: "room-d" }],
+        nextRunPreview: { ...plan.nextRunPreview,
+          steps: [{ ...plan.nextRunPreview.steps[0], roomId: "room-d", name: "Bedroom" }] } };
+      const dailyLimitHeldRooms = plan.rooms.map(({ roomId }) => ({
+        roomId, name: resource.value.rooms.find(room => room.roomId === roomId).name,
+        limit: 1, completedToday: 1, reached: true,
+        ...(uncertain ? { reason: "completion_history_unverified" } : {}),
+      }));
+      return { ...plan, nextRunEstimateSeconds: null, nextRunPreview: {
+        ...plan.nextRunPreview, blocker: "daily_limit_reached", previewToken: null, steps: [], dailyLimitHeldRooms,
+      } };
+    });
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...resource, value: { ...resource.value, plans } } } });
+  }, uncertain);
+  await update(false);
+  const reset = "Daily limit reached · Resets at midnight";
+  await expect(gallery.locator(".quick-actions .shortcut").filter({ hasText: "Daily clean" })).toContainText(reset);
+  await expect(gallery.locator('[data-launcher="run:plan:daily"]')).toHaveCount(0);
+  await spaceTab(gallery, "Plans").click();
+  const daily = gallery.locator('[data-plan-row="daily"]');
+  await expect(daily).toContainText(reset);
+  await expect(gallery.locator("[data-plan-run]")).toHaveCount(1);
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("all-limited.png"), scale: "css", animations: "disabled" });
+  await update(true);
+  await expect(daily).not.toContainText("midnight");
+  await expect(gallery.getByText("Couldn’t confirm today’s clean count.", { exact: true })).toBeVisible();
+  await daily.click();
+  await expect(gallery.getByRole("heading", { name: "Edit plan", exact: true })).toBeVisible();
 });

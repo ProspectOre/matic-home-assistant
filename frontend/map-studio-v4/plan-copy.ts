@@ -100,6 +100,16 @@ export const dueLines = (t: Translate, locale: string, steps: readonly NextRunPr
   ].filter((line): line is string => Boolean(line));
 };
 
+export const dailyLimitSummary = (t: Translate, plan: SavedPlan): string | null => {
+  const preview = plan.nextRunPreview;
+  const limits = preview?.dailyLimitHeldRooms;
+  if (preview?.blocker !== "daily_limit_reached" || preview.steps.length || !limits?.length
+    || preview.heldRooms?.length || preview.missingRooms?.length || planAreas(plan).length) return null;
+  const reached = new Set(limits.filter(room => room.reached && !room.reason).map(room => room.roomId));
+  return plan.rooms.length && plan.rooms.every(room => reached.has(room.roomId))
+    ? t("v4_plan_all_limited", "Daily limit reached · Resets at midnight") : null;
+};
+
 const reducedRun = (t: Translate, locale: string, plan: SavedPlan, home = false): string | null => {
   const preview = plan.nextRunPreview;
   if (!plan.enabled || !preview || preview.blocker || !preview.steps.length || !/^[0-9a-f]{64}$/u.test(preview.previewToken ?? "")) return null;
