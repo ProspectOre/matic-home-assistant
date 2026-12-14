@@ -350,8 +350,6 @@
     "v4_choosing_rooms": "Choosing rooms",
     "v4_compose_mop_due": "Mop due",
     "v4_compose_schedule_adds_mop": "Also mopping {rooms}.",
-    "v4_set_per_room": "Customize a room",
-    "v4_customize_named_room": "Customize {room}",
     "v4_save_as_plan": "Save as plan",
     "v4_clean_settings": "Cleaning settings",
     "v4_include_due_schedule": "Use room defaults",

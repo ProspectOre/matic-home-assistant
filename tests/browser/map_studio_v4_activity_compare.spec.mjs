@@ -421,12 +421,12 @@ for (const width of [320, 390]) {
     await expect(boxes).toHaveCount(1);
     await expect(boxes.first()).toHaveAccessibleName("Pantry");
     await gallery.getByRole("button", { name: /^Cleaning settings/ }).click();
-    const chooser = gallery.getByRole("combobox", { name: "Customize a room" });
-    await expect(chooser.locator("option")).toHaveText(["Customize a room", "Kitchen", "Guest bedroom"]);
-    await chooser.selectOption({ label: "Guest bedroom" });
-    await expect(search).toHaveValue("");
-    await expect(gallery.getByRole("button", { name: "Settings for Guest bedroom" })).toBeFocused();
+    await gallery.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+    await expect(search).toHaveValue("Pantry");
     await selected.click();
+    const guest = gallery.getByRole("button", { name: "Settings for Guest bedroom" });
+    await guest.click();
+    await expect(guest).toHaveAttribute("aria-expanded", "true");
     // The selected-only list removes the row as soon as it is unchecked.
     await gallery.getByRole("checkbox", { name: "Guest bedroom", exact: true }).click();
     await expect(boxes).toHaveCount(1);
@@ -435,9 +435,10 @@ for (const width of [320, 390]) {
     await expect(gallery.getByRole("button", { name: "Clean rooms" })).toBeDisabled();
     await gallery.getByRole("button", { name: "Select all", exact: true }).click();
     await gallery.getByRole("button", { name: /^Cleaning settings/ }).click();
-    await expect(chooser.locator("option")).toHaveCount(21);
-    await chooser.selectOption({ label: "Guest bedroom" });
-    await expect(gallery.getByRole("button", { name: "Settings for Guest bedroom" })).toBeFocused();
+    await gallery.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+    await search.fill("Guest bedroom");
+    await guest.click();
+    await expect(guest).toHaveAttribute("aria-expanded", "true");
   });
 }
 
@@ -447,20 +448,21 @@ test("cleaning settings target the chosen room without rewriting the others @mob
   const settings = gallery.getByRole("button", { name: /^Cleaning settings/ });
   await settings.click();
   const dialog = gallery.getByRole("dialog", { name: "Cleaning settings" });
-  const target = dialog.getByRole("combobox", { name: "Customize a room" });
-  await expect(target).toBeVisible();
+  await expect(dialog.getByRole("combobox")).toHaveCount(2);
   await expect(dialog).toContainText("Also mopping Kitchen.");
   await page.screenshot({ path: test.info().outputPath("clean-settings.png"), scale: "css", animations: "disabled" });
-  await target.selectOption({ label: "Bedroom" });
-  await expect(gallery.getByRole("button", { name: "Settings for Bedroom" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await gallery.getByRole("button", { name: "Settings for Bedroom" }).click();
   const read = () => gallery.evaluate((el) => el.getWorkspaceSnapshot().selection.roomSettings.map((r) => r.cleaningMode));
   await gallery.getByRole("combobox", { name: "Cleaning mode for Bedroom" }).selectOption("mop");
   await expect.poll(read).toEqual(["vacuum", "vacuum", "vacuum", "mop"]);
   await gallery.getByRole("button", { name: "Clear", exact: true }).click();
   await gallery.getByRole("checkbox", { name: "Office" }).check();
   await settings.click();
-  await dialog.getByRole("button", { name: "Customize Office" }).click();
-  await expect(gallery.getByRole("button", { name: "Settings for Office" })).toBeFocused();
+  await expect(dialog.getByRole("button")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await gallery.getByRole("button", { name: "Settings for Office" }).click();
+  await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Office" })).toBeVisible();
 });
 
 test("one-time Smart Stop uses the room slider and remembers limits @mobile", async ({ page }) => {

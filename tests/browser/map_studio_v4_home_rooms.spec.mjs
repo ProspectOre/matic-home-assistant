@@ -1202,8 +1202,9 @@ test.describe("the Rooms view: RTL and forced colors", () => {
       const { rotate, scale, transform } = getComputedStyle(element);
       return scale === "-1 1" || rotate === "-90deg" || /matrix\(-?0(\.0+)?, -?1, 1, -?0(\.0+)?/.test(transform) ? "mirrored" : `${scale} ${rotate} ${transform}`;
     })).toBe("mirrored");
-    await modal.getByRole("combobox", { name: "Customize a room" }).selectOption({ label: "Kitchen" });
+    await modal.getByRole("button", { name: "Done" }).click();
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
+    await kitchen.click();
     await expect(kitchen).toHaveAttribute("aria-expanded", "true");
     // The row is a bare li with no role of its own: the listitem that holds the button.
     const row = await kitchen.locator("xpath=ancestor::li").boundingBox();

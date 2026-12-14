@@ -793,7 +793,7 @@ def test_rooms_view_ships_in_the_home_chunk() -> None:
     # The tag itself is in element-tags.ts, which startup already holds; the
     # view's copy only ships with the Home space.
     assert "matic-map-rooms-v4" in startup
-    for marker in ("v4_set_per_room", "v4_include_due_schedule"):
+    for marker in ("v4_room_cleaning_system_named", "v4_include_due_schedule"):
         assert marker not in startup
         assert marker in home
         assert marker not in _space_static_source("activity-space")

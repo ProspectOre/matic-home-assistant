@@ -140,10 +140,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
 .menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 12rem; padding: var(--ms-space-1); }
 .menu .ms-row { justify-content: flex-start; }
 .ms-modal[open] { display: grid; gap: var(--ms-space-3); }
-.ms-modal__actions { flex-wrap: wrap; }
-.ms-modal__actions .ms-select { flex: 1 1 11rem; min-inline-size: 0; }
-.ms-modal__actions .ms-btn { white-space: normal; overflow-wrap: anywhere; }
-.ms-modal__actions .ms-btn--secondary { flex: 1 1 11rem; }
+.ms-modal__actions .ms-btn { flex: 1; white-space: normal; overflow-wrap: anywhere; }
+
 .ms-modal__body { display: grid; gap: var(--ms-space-3); }
 /* Check lines: the glyph carries the tone, the text keeps its colour. */
 .check-lines { display: grid; gap: var(--ms-space-2); }
@@ -243,13 +241,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   #close(): void {
     if (this._open === null) return;
     const selector = this._open === "settings" ? '[data-disclosure="settings"]' : `[data-room-disclosure="${CSS.escape(this._open)}"]`;
-    this.#focusAfter(selector, null);
-  }
-
-  // Opens `open` (or closes everything) and moves focus to `selector` once rendered.
-  #focusAfter(selector: string, open: string | null): void {
-    if (open && open !== "settings") this._query = "";
-    this._open = open;
+    this._open = null;
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(selector)?.focus());
   }
 
@@ -319,12 +311,6 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const locked = held !== null;
     const chosen = rooms.filter((room) => state.selection.roomIds.includes(room.roomId));
     const added = chosen.filter((room) => addsMop(state, room, this.#setting(state, room.roomId), previewRoom(room.roomId)));
-    const single = chosen.length === 1 ? chosen[0] : undefined;
-    const customize = t("v4_set_per_room", "Customize a room");
-    const openRoom = (id: string) => {
-      if (!id || !chosen.some((room) => room.roomId === id)) return;
-      this.#focusAfter(`[data-room-disclosure="${CSS.escape(id)}"]`, id);
-    };
     return html`
       <dialog
         class="ms-modal"
@@ -389,14 +375,6 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
           }) : nothing}
         </div>
         <div class="ms-modal__actions">
-          ${chosen.length > 1 ? html`
-            <select class="ms-select" aria-label=${customize} @change=${(event: Event) => openRoom(eventValue(event))}>
-              <option value="" disabled selected>${customize}</option>
-              ${chosen.map((room) => html`<option value=${room.roomId}>${room.name}</option>`)}
-            </select>
-          ` : single ? html`<button class="ms-btn ms-btn--secondary" type="button"
-            @click=${() => openRoom(single.roomId)}
-          >${t("v4_customize_named_room", "Customize {room}", { room: single.name })}</button>` : nothing}
           <button class="ms-btn ms-btn--primary" type="button" @click=${() => this.#close()}>${t("v4_action_done", "Done")}</button>
         </div>
       </dialog>

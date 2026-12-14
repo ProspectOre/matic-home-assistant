@@ -237,13 +237,13 @@ for (const narrow of [false, true]) {
       await dialog.getByRole("combobox", { name: "Cleaning mode", exact: true }).selectOption("vacuum_and_mop");
       await expect.poll(async () => (await snapshot(page)).selection.cleaningMode).toBe("vacuum_and_mop");
       await expect(settingsRow(gallery)).toContainText("Vacuum and mop · Optimal");
-      const perRoom = dialog.getByRole("combobox", { name: "Customize a room", exact: true });
-      await expect(perRoom).toBeVisible();
-      await perRoom.selectOption({ label: "Kitchen" });
+      await expect(dialog.getByRole("combobox")).toHaveCount(2);
+      await dialog.getByRole("button", { name: "Done" }).click();
       await expect(dialog).toHaveCount(0);
       const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
+      await expect(settingsRow(gallery)).toBeFocused();
+      await kitchen.click();
       await expect(kitchen).toHaveAttribute("aria-expanded", "true");
-      await expect(kitchen).toBeFocused();
 
       // A room with its own setting shows it on its row.
       await gallery.getByRole("button", { name: "Settings for Office", exact: true }).click();
