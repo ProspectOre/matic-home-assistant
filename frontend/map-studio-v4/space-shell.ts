@@ -4,17 +4,29 @@ import type { DateFormat, Localize, NoButtonAction, PrimaryAction, Workflow, Wor
 import type { ChunkStatus, ChunkStatusCopy } from "./lazy-chunk";
 import { SPACE_TAGS } from "./element-tags";
 import { spaceOf } from "./spaces";
-import { canEditCoordinates, canStartMotion, heldReasonKey } from "./state";
+import { allRoomsAtLimit } from "./plan-copy";
+import { selectPrimaryAction as workflowAction } from "./workflow-actions";
+import { noButton, canEditCoordinates, canStartMotion, heldReasonKey } from "./state";
 
 // What every space's chunk hands the shell (shell.ts #views): the open
 // workflow's heading copy, primary action and reason line, the dialogs its
 // controls open, and the workflow, form and list rules the shell adopts with
 // the first space that loads.
-export { actionReason, selectPrimaryAction, workflowCopy } from "./workflow-actions";
+export { actionReason, workflowCopy } from "./workflow-actions";
 export { confirmDialog, dialogCopy, dialogLauncher, dialogReturnTarget } from "./dialog-copy";
 export { shellWorkflowStyles } from "./workflow-styles";
 export { formControls } from "./form-controls";
 export { listStyles } from "./list-styles";
+
+// The Run preview explains the reset inline. Keep the reason available to shortcuts.
+export const selectPrimaryAction = (state: WorkspaceState): PrimaryAction | NoButtonAction => {
+  const action = workflowAction(state);
+  if (action.id === "run-plan" && "label" in action && action.reasonKey === "v4_daily_limit_blocker") {
+    const plan = state.resources.plans.value?.plans.find(item => item.id === state.planDraft.id);
+    if (plan && allRoomsAtLimit(plan)) return noButton("daily-limit-reached");
+  }
+  return action;
+};
 
 interface WorkflowHost {
   readonly backend: MaticBackend | null;

@@ -253,3 +253,43 @@ test("Skipped rooms stay separate from the next run and explain a blocked plan @
   await expect(next).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: "Check again", exact: true })).toBeVisible();
 });
+
+test("daily limit reached by every room in the plan @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, "plan-saved-intelligent");
+  await gallery.evaluate(el => {
+    el.narrow = true;
+    const state = el.getWorkspaceSnapshot();
+    el.__eligiblePlanState = state;
+    const resource = state.resources.plans;
+    const plans = resource.value.plans.map(plan => {
+      if (plan.id !== state.planDraft.id) return plan;
+      const dailyLimitHeldRooms = plan.rooms.map(({ roomId }, index) => ({
+        roomId, name: resource.value.rooms.find(room => room.roomId === roomId).name,
+        limit: index + 1, completedToday: index + 1, reached: true,
+      }));
+      return { ...plan, nextRunEstimateSeconds: null, nextRunPreview: { ...plan.nextRunPreview,
+        steps: [], blocker: "daily_limit_reached", previewToken: null, dailyLimitHeldRooms,
+      } };
+    });
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...resource, value: { ...resource.value, plans } } } });
+  });
+  const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
+  if (await expand.isVisible()) await expand.press("Enter");
+  await expect(gallery.locator("[data-daily-limit-held]")).toHaveCount(3);
+  const list = gallery.getByRole("list", { name: "Daily limits reached" });
+  const run = gallery.getByRole("button", { name: /^Run plan/ });
+  await expect(run).toHaveCount(0);
+  await expect(gallery.getByText("Reset at midnight", { exact: true })).toBeVisible();
+  await expect(list.locator(".limit-value")).toHaveText([
+    "1 of 1 completed today", "2 of 2 completed today", "3 of 3 completed today",
+  ]);
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("all-limits-run.png"), scale: "css", animations: "disabled" });
+  await list.locator("summary").first().click();
+  await expect(list.getByRole("button", { name: "1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await gallery.evaluate(el => el.replaceWorkspaceState(el.__eligiblePlanState));
+  await expect(list).toHaveCount(0);
+  await expect(run).toBeEnabled();
+  await expect(gallery.getByRole("list", { name: "Next run" }).getByRole("listitem")).toHaveCount(3);
+});

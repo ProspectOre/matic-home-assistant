@@ -20,7 +20,7 @@ import { draftForPlan, initialWorkspaceState } from "./state";
 import { actionReason, planBlockReason, roomBlocker, selectPrimaryAction } from "./workflow-actions";
 import { formatDuration, translate } from "./localize";
 import {
-  dailyLimitSummary, draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
+  allRoomsAtLimit, dailyLimitSummary, draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch, retryFocus, savedPlanAction } from "./home-shortcuts";
@@ -237,11 +237,14 @@ export class MaticPlanViewsV4 extends LitElement {
     </li>`;
   }
 
-  #skipped(preview: NonNullable<SavedPlan["nextRunPreview"]>, sensors: NonNullable<PlansCatalog["occupancyChoices"]>) {
+  #skipped(preview: NonNullable<SavedPlan["nextRunPreview"]>, sensors: NonNullable<PlansCatalog["occupancyChoices"]>, capped: boolean) {
     const { heldRooms = [], dailyLimitHeldRooms = [], missingRooms = [] } = preview;
     if (!heldRooms.length && !dailyLimitHeldRooms.length && !missingRooms.length) return nothing;
     return html`
-      <div class="run-heading"><h3 id="skipped-heading">${this.#t("v4_plan_skipped", "Skipped for now")}</h3></div>
+      <div class="run-heading">
+        <h3 id="skipped-heading">${capped ? this.#t("v4_plan_limits_reached", "Daily limits reached") : this.#t("v4_plan_skipped", "Skipped for now")}</h3>
+        ${capped ? html`<span class="ms-meta">${this.#t("v4_plan_limits_reset", "Reset at midnight")}</span>` : nothing}
+      </div>
       <ul class="ms-group skipped" role="list" aria-labelledby="skipped-heading">
         ${heldRooms.map(room => {
           const sensor = sensors.find(choice => choice.entityId === room.sensor)?.name;
@@ -249,7 +252,7 @@ export class MaticPlanViewsV4 extends LitElement {
             <span class="ms-meta">${this.#t("v4_plan_occupied", "Occupied")}${sensor ? html` · <bdi>${sensor}</bdi>` : nothing}</span></li>`;
         })}
         ${repeat(dailyLimitHeldRooms, room => room.roomId, room => html`<li data-daily-limit-held>
-          ${this.#limits.row(this.state, this.#t, room.roomId, false, room)}
+          ${this.#limits.row(this.state, this.#t, room.roomId, { held: room, capped })}
         </li>`)}
         ${missingRooms.map(room => {
           const name = room.name ?? this.#t("v4_plan_room_missing_name", "Room not on the map");
@@ -320,7 +323,7 @@ export class MaticPlanViewsV4 extends LitElement {
       }));
     const allSkipped = !paused && (blocker === "plan_rooms_held" || blocker === "daily_limit_reached" || blocker === "room_missing");
     const skipped = !paused && (ready || allSkipped) && preview
-      ? this.#skipped(preview, catalog.occupancyChoices ?? []) : nothing;
+      ? this.#skipped(preview, catalog.occupancyChoices ?? [], allRoomsAtLimit(plan)) : nothing;
     if (allSkipped && skipped !== nothing) return html`
       ${skipped}
       ${blocker === "plan_rooms_held" || preview?.dailyLimitHeldRooms?.some(room => room.reason)
@@ -595,7 +598,7 @@ export class MaticPlanViewsV4 extends LitElement {
         </div>
         ${modeNote ? html`<p class="schedule-note" id="mode-reason" role="status">${modeNote}</p>` : nothing}
         ${roomSmartStop(this.#t, this.state.locale, name, room, held, (patch) => this.#patchRoom(index, patch), "plan")}
-        ${this.#limits.row(this.state, this.#t, roomId, true)}
+        ${this.#limits.row(this.state, this.#t, roomId, { inline: true })}
         ${scheduleBlock({
           t: this.#t,
           state: this.state,
