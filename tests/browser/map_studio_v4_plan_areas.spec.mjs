@@ -159,7 +159,7 @@ test.describe("plan Edit with custom areas", () => {
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
     await kitchen.click();
     const toggle = gallery.getByRole("switch", { name: "Smart Stop for Kitchen" });
-    await expect(toggle).toHaveAccessibleDescription(/When stopped, Matic finishes this room/);
+    await expect(toggle).toHaveAccessibleDescription(/Finish this room if/);
     await expect(gallery.locator(".room-stop #stop-scope")).toHaveCount(0);
     await toggle.locator("xpath=ancestor::div[contains(@class,'room-stop')]").screenshot({
       path: test.info().outputPath("stop-plan.png"), scale: "css", animations: "disabled",
@@ -181,7 +181,7 @@ test.describe("plan Edit with custom areas", () => {
     const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
     const slider = gallery.getByRole("slider", { name: "Finish threshold for Kitchen", exact: true });
     await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
-    await expect(roomSwitch).toHaveAccessibleDescription(/at least 80% done or progress is unknown.*Otherwise, it docks right away/);
+    await expect(roomSwitch).toHaveAccessibleDescription(/at least 80% done.*Otherwise, return to the dock/);
     await expect(slider).toHaveValue("80");
     await slider.focus();
     await slider.press("ArrowRight");

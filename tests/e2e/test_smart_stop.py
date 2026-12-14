@@ -88,10 +88,15 @@ async def _stop(hass: HomeAssistant, **data: object) -> None:
     )
 
 
-async def test_stop_docks_for_an_off_room_even_when_another_plan_finishes_it(
-    plan: PlanRun, robot: SimulatedRobot
+@pytest.mark.parametrize(
+    ("enabled", "threshold"),
+    [(False, 0), (True, 50), (True, 100)],
+    ids=["off", "unknown-progress", "unknown-at-full-threshold"],
+)
+async def test_stop_docks_without_history_even_when_another_plan_always_finishes(
+    plan: PlanRun, robot: SimulatedRobot, enabled: bool, threshold: int
 ) -> None:
-    for plan_id, enabled in (("deep", True), ("arrival", False)):
+    for plan_id, on, percent in (("deep", True, 0), ("arrival", enabled, threshold)):
         await plan.call(
             DOMAIN,
             "save_plan",
@@ -99,7 +104,7 @@ async def test_stop_docks_for_an_off_room_even_when_another_plan_finishes_it(
             name=plan_id,
             run_behavior="ordered",
             rooms=[
-                {"room": "Kitchen", "smart_stop": enabled, "smart_stop_threshold": 0},
+                {"room": "Kitchen", "smart_stop": on, "smart_stop_threshold": percent},
                 {"room": "Study", "smart_stop": True, "smart_stop_threshold": 80},
             ],
         )

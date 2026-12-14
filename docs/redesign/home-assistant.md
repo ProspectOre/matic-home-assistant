@@ -69,7 +69,8 @@ Smart Stop is configured per saved plan entry. Each room or area entry has a
 `smart_stop_threshold` from 0 to 100, default 50. There is no plan-wide
 control. With Smart Stop off, Stop docks immediately and leaves the plan's
 progress unchanged. With it on, a room finishes when its estimated progress is
-unknown or at least its threshold; an area always finishes. Legacy
+at least its threshold. Only 0% finishes a room with unknown progress.
+An enabled area always finishes. Legacy
 `finish_current_room` and `finish_current_room_threshold` plan inputs remain
 accepted but deprecated, and seed only entry settings that were not supplied.
 

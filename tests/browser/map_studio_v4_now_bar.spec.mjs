@@ -348,7 +348,8 @@ test("Stop label follows the server's threshold decision for the current room", 
   const cases = [
     { label: "below threshold", enabled: false, percent: 35, button: "Stop cleaning" },
     { label: "at threshold", enabled: true, percent: 50, button: "Finish after this room" },
-    { label: "unknown estimate", enabled: true, percent: null, button: "Finish after this room" },
+    { label: "unknown estimate at 50%", enabled: false, percent: null, button: "Stop cleaning" },
+    { label: "always finish with unknown estimate", enabled: true, percent: null, button: "Finish after this room" },
     { label: "disabled policy", enabled: false, percent: 100, button: "Stop cleaning" },
   ];
   for (const scenario of cases) {

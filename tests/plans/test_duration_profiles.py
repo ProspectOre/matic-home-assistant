@@ -393,20 +393,14 @@ async def test_stop_policy_learns_room_duration_and_applies_threshold(hass) -> N
         plan["rooms"][0]["smart_stop"] = True
         plan["rooms"][0]["smart_stop_threshold"] = "invalid"
         assert manager.control.request_stop("serial") == PlanStopDecision(
-            "after_room",
-            None,
-            50,
-            target={"kind": "room", "id": room.room_id, "name": room.name},
+            "immediate", None, 50
         )
         plan["rooms"][0]["smart_stop_threshold"] = 50
 
         manager.control.prepare_run("serial")
         await manager.ledger.async_mark_started("serial", "away", room)
         assert manager.control.request_stop("serial") == PlanStopDecision(
-            "after_room",
-            None,
-            50,
-            target={"kind": "room", "id": room.room_id, "name": room.name},
+            "immediate", None, 50
         )
 
         for duration in (100, 105, 1000):

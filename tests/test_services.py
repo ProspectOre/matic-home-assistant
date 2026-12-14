@@ -3362,7 +3362,7 @@ async def test_intelligent_exact_preview_stop_and_reset_actions(hass) -> None:
     plan = manager.catalog.plan("serial", "upstairs")
     plan_id = plan.pop("id")
     plan["rooms"][0]["smart_stop"] = True
-    plan["rooms"][0]["smart_stop_threshold"] = 50
+    plan["rooms"][0]["smart_stop_threshold"] = 0
     await manager.catalog.async_save_plan("serial", plan_id, plan, select=False)
     services.async_call.reset_mock()
     stop = ServiceCall(

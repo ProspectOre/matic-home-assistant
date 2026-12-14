@@ -100,9 +100,9 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
 The integration saves each room’s switch and percent, and each custom area’s
 switch, with that plan. It keeps a copy for the run when the run starts.
 On Stop, off entries dock without reading progress. A room with Smart Stop on
-finishes if its estimate meets the threshold or is unavailable; below the
-threshold it docks at once. An area with it on finishes before docking and
-does not start the next entry. The run keeps the frozen switch and room
+finishes at or above its threshold. Lower or unknown progress sends Matic
+to the dock immediately unless the threshold is 0% (always finish).
+An enabled area finishes before docking. No further entries start. The run keeps the frozen switch and room
 threshold, which labels Stop; status follows the reported phase and dock state,
 not just service success. Editing the plan affects the next run.
 

@@ -59,8 +59,8 @@ Saving replaces the whole list, so include every room and custom area to keep.
   adopts its rules and progress. Preview the plan before running it.
 - **Always use plan settings** uses `cadence: {scope: plan}` with no intervals.
   Omitting `cadence` on replacement can preserve the old policy.
-- **Smart Stop** in this example finishes Kitchen if progress is at least 80%
-  or unknown. Otherwise Matic docks immediately. Omitting Smart Stop fields on
+- **Smart Stop** in this example finishes Kitchen if progress is at least 80%.
+  Lower or unknown progress sends Matic to the dock immediately. Omitting Smart Stop fields on
   replacement preserves matching entries unless legacy inputs supply them.
 
 For `matic_robot.clean_room_sequence`, `use_room_schedule: true` enables shared

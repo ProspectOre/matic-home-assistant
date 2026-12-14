@@ -508,7 +508,7 @@ test("one-time Smart Stop uses the room slider and remembers limits @mobile", as
   await slider.press("End");
   await expect(readout).toHaveText("100%");
   await expect(slider).toHaveValue("100");
-  await expect(toggle).toHaveAccessibleDescription(/finishes this room if progress is estimated at 100% or unknown.*Otherwise, it docks right away/);
+  await expect(toggle).toHaveAccessibleDescription(/Finish this room if estimated progress reaches 100%.*Otherwise, return to the dock/);
   await slider.press("ArrowLeft");
   await expect(slider).toHaveValue("99");
   await toggle.click();
@@ -517,7 +517,7 @@ test("one-time Smart Stop uses the room slider and remembers limits @mobile", as
   await slider.evaluate((input) => { input.value = "65"; input.dispatchEvent(new Event("input", { bubbles: true })); });
   await expect(slider).toHaveAttribute("aria-valuetext", "65%");
   await expect(readout).toHaveText("65%");
-  await expect(toggle).toHaveAccessibleDescription(/at least 65% done or progress is unknown/);
+  await expect(toggle).toHaveAccessibleDescription(/at least 65% done.*Otherwise, return to the dock/);
   await slider.scrollIntoViewIfNeeded();
   await settleWorkspace(gallery);
   await gallery.locator(".room-stop").screenshot({ path: test.info().outputPath("stop-enabled.png"), scale: "css", animations: "disabled" });

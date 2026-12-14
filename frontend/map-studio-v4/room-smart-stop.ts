@@ -53,7 +53,7 @@ export const roomSmartStop = (
     <p id=${id} class="ms-meta">${value === 0
       ? t("v4_smart_stop_always", "Always finish this room before docking.")
       : value === 100
-        ? t("v4_stop_full_threshold", "When stopped, Matic finishes this room if progress is estimated at 100% or unknown. Otherwise, it docks right away.")
-        : t("v4_stop_threshold_detail", "When stopped, Matic finishes this room if it’s at least {percent}% done or progress is unknown. Otherwise, it docks right away.", { percent })}</p>` : nothing}
+        ? t("v4_stop_full_threshold", "Finish this room if estimated progress reaches 100%. Otherwise, return to the dock.")
+        : t("v4_stop_threshold_detail", "Finish this room if it’s at least {percent}% done. Otherwise, return to the dock.", { percent })}</p>` : nothing}
   </div>`;
 };

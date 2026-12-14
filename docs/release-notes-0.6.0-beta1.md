@@ -25,7 +25,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   keep their original credit.
 - **[Smart Stop](cleaning.md#stopping-a-plan).** Set a separate percentage for
   each room in a plan or one-time clean. If the room’s progress is unknown,
-  Smart Stop finishes that room before docking.
+  Matic docks immediately unless you chose 0% to always finish the room.
 
 - **Choose rooms.** On phones, the floor picker and **Done** sit together above
   the map so you can see the room names as you select them.

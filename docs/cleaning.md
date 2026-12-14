@@ -77,8 +77,9 @@ in automations follow the same rules. The Matic app and robot controls work inde
 
 - **Off** sends the robot to the dock immediately, without checking progress.
 - **On for a room** finishes the room before docking when its estimated
-  progress is unknown or reaches its threshold (50% by default). Below that
-  percent the robot docks immediately. Choose **0%** to always finish.
+  progress reaches its threshold (50% by default). If progress is lower or
+  unknown, Matic docks immediately. Choose **0%** to always finish the room,
+  even when progress is unknown.
 - **On for a custom area** finishes that area before docking.
 
 **Finish after this room** or **Finish after this area** ends the run there.
