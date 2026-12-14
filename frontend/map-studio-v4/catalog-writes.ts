@@ -96,9 +96,9 @@ export const setDailyRoomLimit = async (context: CatalogWriteContext, roomId: st
   const { state, store, signal, backend } = context;
   const catalog = state.resources.plans.value;
   const owner = state.owner;
-  const current = (): boolean => !context.disposed() && !signal.aborted
-    && store.value.owner?.entryKey === owner?.entryKey && store.value.owner?.userKey === owner?.userKey
-    && store.value.resources.plans.value?.floorToken === catalog?.floorToken;
+  const sameOwner = (): boolean => !context.disposed() && !signal.aborted
+    && store.value.owner?.entryKey === owner?.entryKey && store.value.owner?.userKey === owner?.userKey;
+  const current = () => sameOwner() && store.value.resources.plans.value?.floorToken === catalog?.floorToken;
   if (!catalog?.entryId || !catalog.floorToken || !catalog.rooms.some((room) => room.roomId === roomId) || !current()
     || !context.helpers.canEditCoordinates(store.value)) return;
   store.dispatch({ type: "result", command: "pending", notice: context.helpers.notice("info", "v4_notice_saving", "Saving…") });
@@ -106,18 +106,29 @@ export const setDailyRoomLimit = async (context: CatalogWriteContext, roomId: st
   try {
     context.markSent();
     await backend.setDailyRoomLimit(catalog.entryId, catalog.floorToken, roomId, limit, signal);
-    if (!current()) return;
-    store.dispatch({
-      type: "result", ...writeDone(store),
-      ...(store.value.notice === saving ? { notice: null } : {}),
-      manualRoomPreview: { status: "idle", value: null, problem: null },
-    });
-    context.release();
-    await context.effects.loadPlans({ force: true, inPlace: true });
-    context.settled(current());
-  } catch (error) {
-    if (!context.helpers.isAbort(error) && current()) store.dispatch({ type: "result", ...writeDone(store), notice: context.failure });
+  } catch {
+    // A dropped response does not tell us whether the limit was stored.
+    // Read it back once, without repeating the write.
   }
+  const refreshed = current() ? await context.effects.loadPlans({ force: true, inPlace: true }) : null;
+  if (!sameOwner()) return;
+  if (!current()) {
+    store.dispatch({ type: "result", ...writeDone(store), ...(store.value.notice === saving ? { notice: null } : {}) });
+    context.settled(false);
+    return;
+  }
+  const room = refreshed?.rooms.find(candidate => candidate.roomId === roomId);
+  const confirmed = Boolean(room && refreshed?.floorToken === catalog.floorToken
+    && (room.dailyLimit ? room.dailyLimit.limit === limit && (limit !== null || !room.dailyLimit.reason) : limit === null));
+  const notice = confirmed
+    ? context.helpers.notice("success", "v4_daily_limit_saved", "Daily limit saved")
+    : context.failure;
+  store.dispatch({
+    type: "result", ...writeDone(store),
+    ...(store.value.notice === saving ? { notice } : {}),
+    manualRoomPreview: { status: "idle", value: null, problem: null },
+  });
+  context.settled(confirmed);
 };
 
 /** Change the existing robot setting; never store it in a room or plan draft. */

@@ -48,7 +48,6 @@ export const dailyLimitControl = (
   const willSkip = canSave && daily && !daily.reason && !daily.reached && Number(draft) <= daily.completedToday;
   const choose = (next: number | null) => {
     if (locked) return;
-    if (editing) edit(null);
     if (next !== limit) save(next);
   };
   return html`<div class="room-limit" role="group" aria-label=${name} aria-describedby=${description}>
@@ -65,10 +64,10 @@ export const dailyLimitControl = (
       <label class="ms-field">
         <input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" required
           aria-label=${name} aria-describedby=${scope === null ? "limit-hint" : "limit-hint room-limit-scope"}
-          aria-invalid=${invalid ? "true" : nothing} ?disabled=${locked} .value=${draft}
+          aria-invalid=${invalid ? "true" : nothing} ?readonly=${locked} .value=${draft}
           @input=${(event: Event) => edit((event.currentTarget as HTMLInputElement).value)}>
       </label>
-      <button type="button" class="ms-btn ms-btn--secondary" @click=${() => edit(null)}>${t("v4_cancel", "Cancel")}</button>
+      <button type="button" class="ms-btn ms-btn--secondary" ?disabled=${locked} @click=${() => edit(null)}>${t("v4_cancel", "Cancel")}</button>
       <button type="submit" class="ms-btn ms-btn--primary" ?disabled=${!canSave}>${t("v4_save", "Save")}</button>
       <small id="limit-hint" class="ms-meta" role="status">${invalid
         ? t("v4_daily_limit_invalid", "Enter a whole number from 1 to 100.")

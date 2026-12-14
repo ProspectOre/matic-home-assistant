@@ -25,6 +25,21 @@ export const planLimitStyles = [dailyLimitStyles, css`
 export class PlanLimits {
   #active: HTMLDetailsElement | null = null;
   #draft: string | null = null;
+  #submitted: number | null = null;
+
+  sync(state: WorkspaceState, previous: WorkspaceState) {
+    const id = this.#active?.dataset.limitRoom;
+    if (!id) return;
+    if (state.owner?.userKey !== previous.owner?.userKey || state.selection.entryId !== previous.selection.entryId
+      || state.resources.plans.value?.floorToken !== previous.resources.plans.value?.floorToken) {
+      this.#active!.open = false;
+      this.#active = null;
+      this.#submitted = this.#draft = null;
+    } else if (this.#submitted !== null && state.resources.plans.status === "ready"
+      && state.resources.plans.value?.rooms.find(room => room.roomId === id)?.dailyLimit?.limit === this.#submitted) {
+      this.#edit(null);
+    }
+  }
 
   constructor(private host: LitElement, private send: (intent: WorkspaceIntent) => void) {}
 
@@ -58,13 +73,14 @@ export class PlanLimits {
       if (!row.open && this.#active !== row) return;
       if (this.#active && this.#active !== row) this.#active.open = false;
       this.#active = row.open ? row : null;
-      this.#draft = null;
+      this.#submitted = this.#draft = null;
       this.host.requestUpdate();
       if (row.open) void this.host.updateComplete.then(() => row.scrollIntoView({ block: "nearest" }));
     }} @keydown=${(event: KeyboardEvent) => {
       if (event.key !== "Escape" || !active) return;
       event.stopPropagation();
       event.preventDefault();
+      if (this.#submitted !== null && state.command === "pending") return;
       if (this.#draft !== null) this.#edit(null);
       else { this.#active!.open = false; this.#active!.querySelector("summary")?.focus(); }
     }}>
@@ -75,7 +91,10 @@ export class PlanLimits {
       </summary>
       ${active ? dailyLimitControl(t, state.locale, room.name, daily,
         !canEditCoordinates(state) || state.command === "pending", inline ? "room-limit-scope" : nothing, this.#draft,
-        draft => this.#edit(draft), limit => this.send({ type: "set-room-daily-limit", roomId: id, limit }),
+        draft => this.#edit(draft), limit => {
+          this.#submitted = this.#draft === null ? null : limit;
+          this.send({ type: "set-room-daily-limit", roomId: id, limit });
+        },
         inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.")
           : null, daily?.cleans) : nothing}
     </details>`;
@@ -83,6 +102,7 @@ export class PlanLimits {
 
   #edit(value: string | null) {
     const focus = (this.#draft === null) !== (value === null);
+    this.#submitted = null;
     this.#draft = value;
     this.host.requestUpdate();
     if (focus) void this.host.updateComplete.then(() => {

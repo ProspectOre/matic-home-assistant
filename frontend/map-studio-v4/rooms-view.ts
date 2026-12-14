@@ -163,6 +163,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   protected _open: string | null = null;
   #limitOnly = false;
   protected _customLimit: string | null = null;
+  #submittedLimit: number | null = null;
 
   readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders);
 
@@ -174,10 +175,14 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     if (!changed.has("state")) return;
     const previous = changed.get("state");
     const contextChanged = previous?.owner?.userKey !== this.state.owner?.userKey || previous?.selection.entryId !== this.state.selection.entryId || previous?.selection.floorId !== this.state.selection.floorId
+      || previous?.resources.plans.value?.floorToken !== this.state.resources.plans.value?.floorToken
       || previous?.draftFloorOrdinal !== this.state.draftFloorOrdinal;
     if (contextChanged) {
-      this._customLimit = null;
+      this.#submittedLimit = this._customLimit = null;
       this._open = null;
+    } else if (this.#submittedLimit !== null && this.state.resources.plans.status === "ready"
+      && this.state.resources.plans.value?.rooms.find(room => room.roomId === this._open)?.dailyLimit?.limit === this.#submittedLimit) {
+      this.#editLimit(null);
     }
     if (contextChanged || (this.state.resources.plans.value?.rooms.length ?? 0) < 8) {
       this._query = "";
@@ -228,6 +233,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     if (path.some(topLayer)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (this.#submittedLimit !== null && this.state.command === "pending") return;
     if (this._customLimit !== null) this.#editLimit(null);
     else this.#close();
   };
@@ -242,6 +248,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   #editLimit(value: string | null): void {
     const open = value !== null;
     const focusChanged = open !== (this._customLimit !== null);
+    this.#submittedLimit = null;
     this._customLimit = value;
     if (!focusChanged) return;
     void this.updateComplete.then(() => {
@@ -252,7 +259,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   }
 
   #toggle(id: string, limitOnly = false): void {
-    this._customLimit = null;
+    this.#submittedLimit = this._customLimit = null;
     this.#limitOnly = limitOnly;
     this._open = this._open === id ? null : id;
   }
@@ -523,7 +530,10 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             `}
             ${dailyLimitControl(t, state.locale, room.name, dailyLimit, limitLocked,
               this.#describe("room-limit-scope", held), this._customLimit, (edit) => this.#editLimit(edit),
-              (limit) => this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit }), undefined,
+              (limit) => {
+                this.#submittedLimit = this._customLimit === null ? null : limit;
+                this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit });
+              }, undefined,
               !dailyLimit?.reason && dailyLimit?.completedToday === room.dailyLimit?.completedToday
                 ? room.dailyLimit?.cleans : undefined)}
           </div>

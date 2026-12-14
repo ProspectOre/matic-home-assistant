@@ -357,6 +357,7 @@ export class MaticPlanViewsV4 extends LitElement {
     if (changed.has("state") && (this.state.workflow !== "plan" || this.state.planView !== "edit")) this._moved = "";
     // The menu belongs to the open room; it closes with it, and while a save holds Edit.
     const previous = changed.get("state") as WorkspaceState | undefined;
+    if (previous) this.#limits.sync(this.state, previous);
     if (previous && (previous.planDraft.id !== this.state.planDraft.id || previous.workflow !== this.state.workflow
       || this.state.planView !== "edit" || previous.generation !== this.state.generation
       || previous.selection.floorId !== this.state.selection.floorId || (this.state.resources.plans.value?.rooms.length ?? 0) < 8)) this._roomQuery = "";
