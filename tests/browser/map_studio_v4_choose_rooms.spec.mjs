@@ -373,6 +373,15 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await expect(gallery.getByRole("heading", { name: "New plan", exact: true })).toBeVisible();
   await expect(gallery.getByText("Kitchen, Living room, and 2 more", { exact: true })).toBeVisible();
   await panelOf(gallery).screenshot({ path: info.outputPath("new-plan.png"), scale: "css", animations: "disabled" });
+  const orderHeader = gallery.locator('[data-plan-edit-group="cleaning-order"] > summary');
+  await orderHeader.click();
+  const order = gallery.getByRole("radiogroup", { name: "Cleaning order" });
+  await expect(orderHeader).toHaveAccessibleName("Cleaning order");
+  await expect(order).toHaveAccessibleDescription("Each run starts with the rooms that have waited longest.");
+  await expect(order.getByRole("radio", { name: "Smart Order" })).toBeChecked();
+  await panelOf(gallery).screenshot({ path: info.outputPath("smart-order.png"), scale: "css", animations: "disabled" });
+  await orderHeader.click();
+  await expect(orderHeader).toHaveAccessibleName("Cleaning order Smart Order");
   await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
   const editor = gallery.locator('[data-plan-edit-group="rooms"]');
   await expect(editor.getByText("4 rooms · Vacuum · Optimal", { exact: true })).toBeVisible();

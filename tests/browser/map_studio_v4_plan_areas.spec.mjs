@@ -285,13 +285,15 @@ test.describe("plan Edit with custom areas", () => {
   test("Smart Order includes every room and area without promising a fixed order", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-areas-rotation" });
     const list = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
-    await expect(gallery.getByText("Rooms and areas that have waited longest go first. The order can change with each run.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Each run starts with the rooms and areas that have waited longest.", { exact: true })).toBeVisible();
     await expect(list.locator(".ms-chip.ms-num")).toHaveCount(0);
     await expect(list.getByRole("button", { name: /^Move / })).toHaveCount(0);
     await expect(list.getByRole("button", { name: /^Settings for / })).toHaveText([
       /^\s*Kitchen/u, /^\s*Entryway/u, /^\s*Living room/u, /^\s*Office/u, /^\s*Under the dining table/u,
     ]);
     await gallery.getByRole("radio", { name: "Saved order", exact: true }).click();
+    await expect(gallery.getByRole("radiogroup", { name: "Cleaning order" })).toHaveAccessibleDescription(
+      "Follow the list in Rooms and custom areas. Use the arrows to change the order.");
     await expect(gallery.getByText(/Rooms and custom areas rotate together/u)).toHaveCount(0);
     await expect(list.locator(".ms-chip.ms-num")).toHaveCount(5);
   });

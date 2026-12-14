@@ -933,14 +933,14 @@ export class MaticPlanViewsV4 extends LitElement {
     const orderGroup = this.#editGroup("cleaning-order", this.#t("plan_run_behavior", "Cleaning order"), orderSummary, html`
       <div class="order">
         <span class="ms-sr-only" id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
-        <div class="ms-cluster ms-segmented" role="radiogroup" aria-labelledby="order-label">
+        <div class="ms-cluster ms-segmented" role="radiogroup" aria-labelledby="order-label" aria-describedby="order-hint">
           ${order("intelligent", this.#t("plan_intelligent", "Smart Order"))}
           ${order("ordered", this.#t("plan_ordered", "Saved order"))}
         </div>
-        <p class="ms-meta">${ordered
-          ? this.#t("v4_plan_order_ordered_hint", "Follow the saved list from top to bottom.")
-          : areas ? this.#t("v4_plan_areas_rotation_hint", "Rooms and areas that have waited longest go first. The order can change with each run.")
-            : this.#t("v4_plan_order_intelligent_hint", "Rooms that have waited longest go first. The order can change with each run.")}</p>
+        <p class="ms-meta" id="order-hint">${ordered
+          ? this.#t("v4_plan_order_ordered_hint", "Follow the list in {section}. Use the arrows to change the order.", { section: roomsLabel })
+          : areas ? this.#t("v4_plan_areas_rotation_hint", "Each run starts with the rooms and areas that have waited longest.")
+            : this.#t("v4_plan_order_intelligent_hint", "Each run starts with the rooms that have waited longest.")}</p>
       </div>
     `);
     const rulesGroup = this.#editGroup("rules", this.#t("v4_plan_rules_heading", "Rules"), this.#rulesSummary(draft), html`

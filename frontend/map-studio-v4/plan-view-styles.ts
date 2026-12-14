@@ -45,7 +45,11 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 }
 :is(.edit-group, .edit-group__nested) > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
 .edit-group__body { display: grid; gap: var(--ms-space-3); padding-block-start: var(--ms-space-2); }
-.edit-group__body > .order { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
+[data-plan-edit-group="cleaning-order"][open] { background: var(--ms-surface-card); border-radius: var(--ms-radius-md); }
+[data-plan-edit-group="cleaning-order"][open] > summary small { display: none; }
+[data-plan-edit-group="cleaning-order"][open] > summary .ms-icon { grid-row: 1; }
+[data-plan-edit-group="cleaning-order"] > .edit-group__body { padding: 0 var(--ms-space-3) var(--ms-space-3); }
+.edit-group__body > .order { display: grid; gap: var(--ms-space-2); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
 .edit-group__body > .ms-group-title { margin-block: 0; }
 .edit-group__body > .edit-group__nested { padding-block-start: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); }
 .edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
