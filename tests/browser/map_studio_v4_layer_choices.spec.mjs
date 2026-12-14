@@ -453,8 +453,13 @@ test("packaged enlarged Plans rows wrap the full name and summary beside Run",as
     expect(await row.evaluate(el => {
       const box = el.getBoundingClientRect();
       return [...el.querySelectorAll(".ms-row__title bdi,.ms-row__detail,.ms-chip,.plan-run")].every(n => {
-        const rect = n.getBoundingClientRect();
-        return n.scrollWidth <= n.clientWidth+1 && rect.left>=box.left-1 && rect.right<=box.right+1;
+        // Firefox reports zero clientWidth on inline summaries. Measure each
+        // rendered line as well as the control, including overflowing text.
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        return [...n.getClientRects(), ...range.getClientRects()].every(rect =>
+          rect.left >= box.left - 1 && rect.right <= box.right + 1)
+          && (n.clientWidth === 0 || n.scrollWidth <= n.clientWidth + 1);
       }) && box.right<=window.innerWidth;
     })).toBe(true);
   }

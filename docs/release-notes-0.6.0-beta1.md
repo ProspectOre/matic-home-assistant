@@ -27,6 +27,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   each room in a plan or one-time clean. If the room’s progress is unknown,
   Matic docks immediately unless you chose 0% to always finish the room.
 
+- **Interrupted edits.** Reopen the same plan or area editor on the same
+  browser and floor within 24 hours to [restore a local draft](privacy.md#recover-an-interrupted-edit).
+  You choose whether to restore or discard it.
 - **Choose rooms.** On phones, the floor picker and **Done** sit together above
   the map so you can see the room names as you select them.
 - **Plans.** Preview the next clean before you start it. In **Edit**, expand
@@ -250,7 +253,7 @@ and the first use of each logs a warning. Matic 0.7 removes them.
 
 ## Before you update
 
-- **Update from 0.5.4 or 0.5.5.** From anything older, install 0.5.4 first and
+- **Update from 0.5.4 through 0.5.7.** From anything older, install 0.5.4 first and
   restart once, then install 0.6. If 0.6 finds a configuration from 0.4 or
   plans last saved by 0.5.0 or older, it changes nothing, doesn't start and
   shows a Repair asking for 0.5.4. Your current release still runs on that

@@ -9,14 +9,16 @@ analytics, or maintainer cloud service.
 ## Recover an interrupted edit
 
 Open the same editor on the same browser profile and floor. For a new plan,
-choose **Plans → Create a plan**. For an area, return through **Clean an area**
+choose **Plans → Create a plan**. For a new area, return through **Clean an area**
 or **Plans → Custom areas → New area**, whichever you used to start it.
+For a saved area, open it in **Plans → Custom areas**. Restoring a changed
+shape opens the drawing tools so you can check the outline.
 Choose **Restore draft** to review your work or **Discard draft** to remove
 the copy. Restoring never saves a plan or starts cleaning.
 
 Matic Map keeps the latest edits for each item in browser local storage for
 up to 24 hours of recovery. Copies can include names, room choices, cleaning
-settings and drawn geometry. The panel checks the signed-in user, robot and
+settings, occupancy sensor IDs and drawn geometry. The panel checks the signed-in user, robot and
 map before offering a copy. This check does not encrypt browser storage.
 Avoid shared browser profiles for private edits. Saving or discarding clears
 the matching copy. Expired copies are removed when an editor next checks

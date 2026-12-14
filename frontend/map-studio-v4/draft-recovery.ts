@@ -2,7 +2,7 @@ import type { PlanDraft, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { MAX_ROOM_SEQUENCE_SIZE } from "./contracts";
 import { validOutline } from "./area-outline";
 import { MODES, COVERAGES } from "./plan-cadence";
-import { captureCoordinateEdit } from "./state";
+import { captureCoordinateEdit, heldReasonKey, reduceWorkspace } from "./state";
 
 const prefix = "matic:draft:1:";
 const lifetime = 24 * 60 * 60 * 1000;
@@ -145,8 +145,8 @@ function planPatch(s: WorkspaceState, draft: PlanDraft): WorkspaceIntent | null 
 
 export function recovery(s: WorkspaceState) {
   const context = scope(s);
-  if (!context || s.dialog || s.command === "pending" || !s.host.connected
-    || (context.plan ? s.planDraft.dirty || s.planWriteBlock : s.workflow !== "draw" || s.draw.dirty || s.areaDraft.dirty)) return null;
+  if (!context || s.dialog || heldReasonKey(s) || !s.host.connected
+    || (context.plan ? s.planDraft.dirty : (s.workflow === "areaReview" && s.areaDraft.id === null) || s.draw.dirty || s.areaDraft.dirty)) return null;
   const { key } = context;
   try {
     prune();
@@ -166,14 +166,21 @@ export function recovery(s: WorkspaceState) {
       if (!patch) return null;
       intents.push(patch);
     } else {
-      const coordinateEdit = s.draw.tool === "pan" ? null : captureCoordinateEdit(s, s.draw.tool);
       const { name, cleaningMode, coverageSetting, smartStop, circles, outline } = draft;
-      if (!coordinateEdit || !label(name) || !settings(draft) || !flag(smartStop) || !Array.isArray(circles)
+      if (!label(name) || !settings(draft) || !flag(smartStop) || !Array.isArray(circles)
         || circles.length > 512 || circles.some(c => ![c.x, c.y, c.radius].every(Number.isFinite)
           || Math.abs(c.x) > 1e6 || Math.abs(c.y) > 1e6 || c.radius < .05 || c.radius > 2.5)
         || (outline !== null && (!Array.isArray(outline.points) || !flag(outline.closed) || !validOutline(outline)))) return null;
-      intents.push({ type: "set-draft-circles", coordinateEdit, circles, outline },
-        { type: "patch-area-draft", patch: { name, cleaningMode, coverageSetting, smartStop } });
+      // A settings-only edit must not dirty the saved geometry. A changed shape
+      // goes through the same Redraw transition and admission checks as a stroke.
+      if (s.workflow === "draw" || JSON.stringify([circles, outline]) !== JSON.stringify([s.draw.circles, s.draw.outline ?? null])) {
+        if (s.workflow === "areaReview") intents.push({ type: "open-workflow", workflow: "draw" });
+        const drawing = intents.reduce(reduceWorkspace, s);
+        const coordinateEdit = drawing.draw.tool === "pan" ? null : captureCoordinateEdit(drawing, drawing.draw.tool);
+        if (!coordinateEdit) return null;
+        intents.push({ type: "set-draft-circles", coordinateEdit, circles, outline });
+      }
+      intents.push({ type: "patch-area-draft", patch: { name, cleaningMode, coverageSetting, smartStop } });
     }
     return { raw, intents, discard };
   } catch { return null; }

@@ -315,7 +315,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
       case "plan": return html`${recover(this, this.emit, this.tr)}${this.#planViews()}`;
       case "areas": return this.#areas();
       case "draw": return html`${this.narrow ? nothing : recover(this, this.emit, this.tr)}${this.#draw()}`;
-      case "areaReview": return this.#areaReview();
+      case "areaReview": return html`${recover(this, this.emit, this.tr)}${this.#areaReview()}`;
       default: return nothing;
     }
   }
