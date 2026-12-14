@@ -100,11 +100,6 @@ export class MaticPlanViewsV4 extends LitElement {
     </details>`;
   }
 
-  #smartStopSummary(plan: SavedPlan): string | null {
-    return this.#smartStopSummaryFor(plan.rooms.filter((room) => room.smartStop).length,
-      planAreas(plan).filter((area) => area.smartStop).length);
-  }
-
   #smartStopSummaryFor(rooms: number, areas: number): string | null {
     if (!rooms && !areas) return null;
     const parts = [
@@ -133,7 +128,8 @@ export class MaticPlanViewsV4 extends LitElement {
       const room = plan.rooms.find((candidate) => candidate.roomId === step.roomId);
       return room ? this.#roomSmartStop(room) : null;
     }
-    return this.#areaSmartStop(planAreas(plan).find((candidate) => candidate.areaId === step.areaId) ?? { smartStop: false });
+    return planAreas(plan).some(area => area.areaId === step.areaId && area.smartStop)
+      ? this.#t("v4_run_stop_area", "Smart Stop · Finish this area") : null;
   }
 
   /** The tone lines under a row or a summary: the due work with the due glyph. */
@@ -224,8 +220,10 @@ export class MaticPlanViewsV4 extends LitElement {
       ${options.part === undefined ? nothing : html`<span class="ms-sr-only">${this.#t("v4_part_break", "Part {number} starts here; the robot may stop at the dock first", { number: this.#count(options.part) })}</span>`}
       ${position === null ? nothing : html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position)}</span>`}
       <span class="ms-row__body">
-        <span class="ms-row__title"><bdi>${name}</bdi></span>
-        ${setting ? html`<span class="ms-row__detail">${setting}</span>` : nothing}
+        <span class="run-step">
+          <span class="ms-row__title"><bdi>${name}</bdi></span>
+          ${setting ? html`<span class="ms-row__detail">${setting}</span>` : nothing}
+        </span>
         ${options.smartStop ? html`<small data-smart-stop>${options.smartStop}</small>` : nothing}
         ${options.problem ? html`<small class="problem">${options.problem}</small>` : nothing}
         ${options.blocked ? this.#attention() : nothing}
@@ -290,11 +288,9 @@ export class MaticPlanViewsV4 extends LitElement {
         problem: problem && blocker === "area_map_changed" ? this.#areaProblem(area.areaId) : null,
         smartStop: this.#areaSmartStop(area),
       }));
-    const smartStopSummary = this.#smartStopSummary(plan);
     const order = ordered ? this.#t("plan_ordered", "Saved order") : this.#t("plan_intelligent", "Smart Order");
     return html`
       <p class="summary"><bdi dir="auto">${summary}</bdi></p>
-      ${smartStopSummary ? html`<p class="ms-meta" data-smart-stop-summary>${smartStopSummary}</p>` : nothing}
       ${this.#lines(dueLines(this.#t, state.locale, steps))}
       <div class="run-heading"><h3 id="run-heading">${paused
         ? this.#t("v4_plan_rooms_heading", "In this plan")
@@ -315,7 +311,7 @@ export class MaticPlanViewsV4 extends LitElement {
         ))),
         this.#t,
       )}</p>` : nothing}
-      ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "The robot cleans in {count} parts and may stop at the dock between parts.", {
+      ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "{count} parts · Matic may dock between parts", {
         count: this.#count(boundaries.length + 1),
       })}</p>` : nothing}
       ${problem ? html`<p class="problem">${this.#t(problem.reasonKey, problem.reason)}</p>

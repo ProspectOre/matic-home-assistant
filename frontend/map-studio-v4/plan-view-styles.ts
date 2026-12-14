@@ -34,6 +34,9 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .edit-group > summary, .plan-occupancy, .plan-home {
   --ms-local: var(--ms-surface-card); background: var(--ms-local); border-radius: var(--ms-radius-md);
 }
+.run-step { display: flex; align-items: baseline; justify-content: space-between; gap: 0 var(--ms-space-2); flex-wrap: wrap; }
+.run-step .ms-row__title bdi, .run-step .ms-row__detail { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
+.run-step .ms-row__detail { margin-block-start: 0; }
 .run-setting { margin: 0; padding: var(--ms-space-3) var(--ms-space-4); border-radius: var(--ms-radius-md) var(--ms-radius-md) 0 0; background: var(--ms-surface-card); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .run-setting + [aria-describedby="run-setting"] { border-radius: 0 0 var(--ms-radius-md) var(--ms-radius-md); border-block-start: 1px solid var(--ms-line); }
 .run-setting + [aria-describedby="run-setting"] > .ms-row { min-block-size: 44px; }

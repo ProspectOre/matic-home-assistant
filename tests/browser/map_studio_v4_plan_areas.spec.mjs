@@ -231,9 +231,9 @@ test.describe("plan Edit with custom areas", () => {
   test("next run marks only enabled room and area entries at 400% effective viewport", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     const gallery = await loadGallery(page, { scenario: "plan-run-smart-stop", narrow: true });
-    await expect(gallery.getByText("Smart Stop in 1 room and 1 custom area.", { exact: true })).toBeVisible();
+    await expect(gallery.locator("[data-smart-stop-summary]")).toHaveCount(0);
     await expect(runList(gallery).getByText("Smart Stop at 80% or more", { exact: true })).toBeVisible();
-    await expect(runList(gallery).getByText("Smart Stop", { exact: true })).toBeVisible();
+    await expect(runList(gallery).getByText("Smart Stop · Finish this area", { exact: true })).toBeVisible();
     await expect(runList(gallery).locator("[data-smart-stop]")).toHaveCount(2);
     expect(axeFindings((await new AxeBuilder({ page }).include(GALLERY_TAG).analyze()).violations)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -495,7 +495,7 @@ test.describe("Run and home with custom areas", () => {
     await expect(runList(gallery).locator("bdi")).toHaveText(["Kitchen", "Entryway", "Living room", "Office", "Under the dining table"]);
     await expect(runList(gallery).getByRole("listitem").filter({ hasText: "Kitchen" }).locator(".ms-chip.ms-num")).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(partBreaks(gallery)).toHaveCount(3);
-    await expect(gallery.getByText("The robot cleans in 4 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("4 parts · Matic may dock between parts", { exact: true })).toBeVisible();
   });
 
   test("Run explains rooms held by the daily limit", async ({ page }) => {
@@ -529,7 +529,7 @@ test.describe("Run and home with custom areas", () => {
     const gallery = await loadGallery(page, { scenario: "plan-run-areas-only" });
     await expect(gallery.getByText("2 custom areas", { exact: true })).toBeVisible();
     await expect(gallery.getByText("0 rooms", { exact: true })).toHaveCount(0);
-    await expect(gallery.getByText("The robot cleans in 2 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("2 parts · Matic may dock between parts", { exact: true })).toBeVisible();
     await expect(runList(gallery).locator("bdi")).toHaveText(["Entryway", "Under the dining table"]);
   });
 
@@ -743,4 +743,23 @@ test("Smart Stop percentages stay independent for each room @mobile", async ({ p
   const draft = (await snapshot(page)).planDraft;
   expect(draft.rooms.find(r => r.roomId === "room-a")).toMatchObject({ smartStop: true, smartStopThreshold: 81 });
   expect(draft.rooms.find(r => r.roomId === "room-b")).toMatchObject({ smartStop: true, smartStopThreshold: 49 });
+});
+
+test("Mixed preview keeps Smart Stop with the right room and area @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "plan-run-smart-stop", narrow: true });
+  const sheet = gallery.locator(".mobile-sheet");
+  const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
+  if (await expand.isVisible()) await expand.press("Enter");
+  await settleWorkspace(gallery);
+  const list = runList(gallery);
+  await expect(list.locator("[data-smart-stop]")).toHaveCount(2);
+  const rows = list.getByRole("listitem");
+  await expect(rows.filter({ hasText: "Kitchen" }).locator("[data-smart-stop]")).toHaveText("Smart Stop at 80% or more");
+  await expect(rows.filter({ hasText: "Entryway" }).locator("[data-smart-stop]")).toHaveText("Smart Stop · Finish this area");
+  await expect(rows.last().locator(".ms-row__detail")).toHaveText("Mop");
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  expect((await rows.last().boundingBox()).y + (await rows.last().boundingBox()).height)
+    .toBeLessThanOrEqual((await gallery.locator(".action-bar").boundingBox()).y);
+  await sheet.screenshot({ path: info.outputPath("mixed-preview.png"), scale: "css", animations: "disabled" });
 });
