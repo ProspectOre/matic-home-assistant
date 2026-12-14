@@ -903,7 +903,7 @@ test.describe("next clean, Advanced and joining", () => {
     await expect(scheduleControls(schedule)).toHaveCount(0);
     await chooseFrequency(schedule, "Shared across plans");
     await schedule.getByText("Which cleans count?").click();
-    await expect(schedule.getByText(/Confirmed rooms count when App-started cleanings is on/)).toBeVisible();
+    await expect(schedule.getByText(/Completed rooms count if “App-started cleanings” is on/)).toBeVisible();
     await chooseFrequency(schedule, "This plan only");
     await expect(schedule.getByText(/Only this plan counts/)).toBeVisible();
   });
@@ -1141,6 +1141,20 @@ test.describe("Reset through Home Assistant", () => {
   }
 });
 
+test("count help lists only other plans sharing this room", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
+  await patchState(page, `(() => {
+    const plans = s.resources.plans.value.plans;
+    const daily = plans[0];
+    plans.push({ ...daily, id: "weekend", name: "Weekend" },
+      { ...daily, id: "private", name: "Private", rooms: daily.rooms.map(r => ({ ...r, cadence: undefined })) });
+    return { ...s };
+  })()`);
+  const schedule = gallery.getByRole("group", { name: "Cleaning routine for Kitchen" });
+  await schedule.getByText("Which cleans count?").click();
+  await expect(schedule.locator(".advanced strong").first()).toHaveText("Also used by Weekend");
+});
+
 test("turn off one room interval in one tap without changing the other @mobile", async ({ page }, info) => {
   const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow: true });
   const schedule = gallery.getByRole("group", { name: "Cleaning routine for Kitchen" });
@@ -1173,7 +1187,9 @@ test("turn off one room interval in one tap without changing the other @mobile",
   await expect(mop).toHaveValue("3");
   await schedule.getByText("Which cleans count?").click();
   const help = schedule.locator("details.advanced");
-  await help.evaluate(el => el.scrollIntoView({ block: "center" }));
+  await expect(help.getByText("No other plans use this routine yet.")).toBeVisible();
+  await expect(help).toContainText("Open Kitchen in another plan. Under Cleaning routine, choose “Shared across plans” and save.");
+  await expect(help).toBeInViewport({ ratio: 1 });
   await help.screenshot({ scale: "css", path: info.outputPath("schedule-help.png") });
   await mop.fill("100");
   await mop.press("Tab");

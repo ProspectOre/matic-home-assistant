@@ -11,7 +11,7 @@ import type {
 } from "./backend-contracts";
 import { CLEANING_MODES } from "./backend-contracts";
 import type { CadenceResetMode, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { formatNumber, type Translate } from "./plan-copy";
+import { formatNumber, shortRoomList, type Translate } from "./plan-copy";
 import { roomBlockReason } from "./workflow-actions";
 import { icon, iconChevronDown, iconChevronRight, iconNoticeWarning } from "./icons";
 import { iconOverflow } from "./workflow-icons";
@@ -522,8 +522,10 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
   const sharedDeleteToken = /^[0-9a-f]{64}$/u.test(input.catalogRoom?.sharedDeleteToken ?? "")
     ? input.catalogRoom?.sharedDeleteToken ?? null
     : null;
+  const consumers = sharedRulePlans(state.resources.plans.value, room.roomId);
+  const otherPlans = consumers.filter(plan => plan.id !== draft.id).map(plan => plan.name);
   const canDeleteShared = Boolean(sharedDeleteToken && draft.id
-    && canManageSharedRules(input.saved, sharedRulePlans(state.resources.plans.value, room.roomId).length));
+    && canManageSharedRules(input.saved, consumers.length));
   const patch = (cadence: RoomCadencePolicy | null): void => {
     if (!cadence || held) return;
     const rooms = draft.rooms.map((candidate, at) => at === index ? { ...candidate, cadence } : candidate);
@@ -769,13 +771,20 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       ></button>
     </label>` : nothing}
     ${!fixed && model.explanation ? html`<p class="schedule-note" id=${model.joinPending ? "sched-join" : nothing}>${withRoom(model.explanation, name)}</p>` : nothing}
-    ${fixed ? nothing : html`<details class="advanced">
+    ${fixed ? nothing : html`<details class="advanced" @toggle=${(event: Event) => {
+      const help = event.currentTarget as HTMLDetailsElement;
+      if (help.open) help.scrollIntoView({ block: "nearest" });
+    }}>
       <summary>${t("v4_schedule_counts", "Which cleans count?")}${icon(iconChevronRight)}</summary>
       ${choice === "shared" ? html`
+        <p class="schedule-note"><strong>${otherPlans.length
+          ? withRoom(t("v4_count_other_plans", "Also used by {plans}", { plans: ROOM_MARK }), shortRoomList(t, state.locale, otherPlans))
+          : t("v4_count_no_other_plans", "No other plans use this routine yet.")}</strong>
+          ${withRoom(t("v4_count_join_plan", "Open {room} in another plan. Under Cleaning routine, choose “Shared across plans” and save.", { room: ROOM_MARK }), name)}</p>
         <p class="schedule-note"><strong>${t("v4_source_map", "Matic Map")}</strong> ${t("v4_count_map", "Shared plans and one-time room cleans count together.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Confirmed rooms count when App-started cleanings is on.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count when tracking is on. Custom areas never count.")}</p>`
-        : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Other plans, one-time cleans and starts from the Matic app or robot leave this count unchanged.")}</p>`}
+        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Completed rooms count if “App-started cleanings” is on.")}</p>
+        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count if “Use shared room schedule” is on. Custom areas never count.")}</p>`
+        : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Cleaning this room any other way leaves its progress unchanged.")}</p>`}
       <p class="schedule-note">${room.smartStop
         ? html`<strong>${t("v4_smart_stop", "Smart Stop")}</strong> ${t("v4_frequency_stop_count", "Confirmed rooms count. Skipped rooms keep their progress.")}`
         : t("v4_cadence_description", "Skipped work stays due until Matic confirms it.")}</p>

@@ -68,6 +68,7 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .schedule-head h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .sched-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); width: 100%; }
 .sched-work { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ms-space-1); min-width: 0; }
+.advanced .schedule-note:first-of-type { padding-block-end: var(--ms-space-3); border-block-end: 1px solid var(--ms-line); overflow-wrap: anywhere; }
 .advanced .schedule-note strong { display: block; font-weight: var(--ms-w-medium); }
 .advanced .schedule-note + .schedule-note { margin-block-start: var(--ms-space-2); }
 .sched-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); font: var(--ms-t-meta); }

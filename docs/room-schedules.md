@@ -16,8 +16,10 @@ then open **Cleaning routine**.
 | **This plan only** | Matic mops on this plan’s third clean. Cleans in other plans don’t advance its count. |
 
 For the same clean every time, choose **This plan only** and leave both options off.
-To use an existing shared routine, review what’s due and save. Reopen the plan
-to edit the shared routine for all participating plans.
+To share the cleaning routine for Kitchen, open Kitchen in another plan and choose
+**Cleaning routine > Shared across plans**. Review what’s due and save.
+The second plan keeps Kitchen’s current count. Open **Which cleans count?**
+to see other plans using it. Reopen the saved plan to edit the shared routine.
 
 - **Mop every few cleans** adds mopping every 2 to 100 cleans. Choose **Vacuum**
   as the usual mode. To mop every time, use **Vacuum and mop** instead.

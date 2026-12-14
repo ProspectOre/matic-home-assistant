@@ -30,7 +30,7 @@ test.describe("Schedule block appearance", () => {
       // The open chevron points down in either direction, and the room's name is isolated.
       expect(await schedule.locator(".advanced > summary .ms-icon").evaluate((icon) => getComputedStyle(icon).rotate))
         .toBe(label === "right-to-left" ? "-90deg" : "90deg");
-      await expect(schedule.locator(".schedule-note bdi")).toHaveText("Kitchen");
+      await expect(schedule.locator(".advanced .schedule-note bdi")).toHaveText("Kitchen");
       // Under forced colors the platform owns every colour, and axe 4.13 has
       // no forced-colors handling: emulated system colours on Linux WebKit
       // fail its contrast rule, so that rule is not a finding there. The
