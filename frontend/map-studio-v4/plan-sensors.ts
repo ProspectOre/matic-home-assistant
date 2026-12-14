@@ -24,11 +24,18 @@ export function sensorRows(
       const room = nameOf(roomId);
       const selected = Object.hasOwn(draft.occupancySensors, roomId) ? draft.occupancySensors[roomId] : undefined;
       const local = sensors.filter(sensor => sensor.roomIds.includes(roomId));
+      const available = local.filter(sensor => sensor.available).length;
+      const chosen = sensors.find(sensor => sensor.entityId === selected);
       const count = !choices ? unavailable : !local.length ? none
-        : !local.some(sensor => sensor.available) ? unavailable
+        : !available ? unavailable
+        : available < local.length ? t("v4_sensor_partial", "{ready} of {total} available", {
+          ready: formatNumber(locale, available), total: formatNumber(locale, local.length),
+        })
         : local.length === 1 ? t("v4_sensor_one", "1 sensor")
           : t("v4_sensor_count", "{count} sensors", { count: formatNumber(locale, local.length) });
-      const missing = selected && !names.has(selected);
+      const missing = selected && !chosen;
+      const inactive = selected ? chosen && !chosen.available : local.length > 0 && !available;
+      const summary = !selected ? count : chosen?.available ? names.get(selected) : unavailable;
       const change = (event: Event) => {
         if (held) return;
         const value = (event.currentTarget as HTMLSelectElement).value;
@@ -49,15 +56,16 @@ export function sensorRows(
           <span><bdi>${title}</bdi>${detail ? html`<small class="ms-meta">${detail}</small>` : nothing}</span>
         </label>`;
       return html`<details name="plan-sensors">
-        <summary><bdi>${room}</bdi><small>${selected ? names.get(selected) ?? selected : count}</small>${icon(iconChevronDown)}</summary>
+        <summary><bdi>${room}</bdi><small>${summary}</small>${icon(iconChevronDown)}</summary>
         ${local.length || selected ? html`<div role="radiogroup" aria-label=${label}>
           ${option("", automatic, local.length > 1
-            ? t("v4_sensor_any", "Skip if any room sensor detects someone.")
-            : local.length ? t("v4_sensor_follow", "Follow this room’s sensor assignments.") : none)}
+            ? t("v4_sensor_any", "Skip if any sensor in this room detects someone.")
+            : local.length ? t("v4_sensor_follow", "Use the sensors assigned to this room.") : none)}
           ${local.map(sensor => option(sensor.entityId, names.get(sensor.entityId)!))}
-          ${outside && selected ? option(selected, names.get(selected) ?? selected) : nothing}
+          ${outside && selected ? option(selected, names.get(selected) ?? t("v4_sensor_saved", "Saved sensor")) : nothing}
         </div>` : nothing}
-        ${missing ? html`<p class="ms-meta">${t("v4_sensor_unlisted", "This saved sensor isn’t in the list. Choose Automatic to use the room’s sensors.")}</p>`
+        ${missing ? html`<p class="ms-meta">${t("v4_sensor_unlisted", "This saved sensor isn’t listed. Check it in Home Assistant.")}</p>`
+          : inactive ? html`<p class="ms-meta" role="status">${t("v4_sensor_inactive", "Matic may clean this room even if someone’s here.")}</p>`
           : selected || local.length ? nothing
           : html`<p class="ms-meta">${!choices
             ? t("v4_sensor_unknown", "Home Assistant didn’t provide a sensor list.")
