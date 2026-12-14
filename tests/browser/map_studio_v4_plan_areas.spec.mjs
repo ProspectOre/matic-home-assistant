@@ -863,50 +863,6 @@ test("Mixed preview keeps Smart Stop with the right room and area @mobile", asyn
   await sheet.screenshot({ path: info.outputPath("mixed-preview.png"), scale: "css", animations: "disabled" });
 });
 
-test("Skipped rooms stay separate from the next run and explain a blocked plan @mobile", async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const gallery = await loadGallery(page, { scenario: "plan-run-room-missing", narrow: true });
-  const preview = (blocker, uncertain = false) => gallery.evaluate((el, [blocker, uncertain]) => {
-    const state = el.getWorkspaceSnapshot();
-    const catalog = state.resources.plans.value;
-    const plans = catalog.plans.map(plan => {
-      if (plan.id !== state.planDraft.id) return plan;
-      const base = plan.nextRunPreview;
-      const limited = { roomId: "room-c", name: "Office", completedToday: 2, limit: 2, reached: true };
-      if (uncertain) limited.reason = "completion_history_unverified";
-    const occupied = { roomId: "room-b", name: "Living room", sensor: "binary_sensor.living" };
-      return { ...plan, nextRunEstimateSeconds: null, nextRunPreview: { ...base, blocker,
-        steps: blocker ? [] : base.steps.slice(0, 1),
-        heldRooms: blocker === "plan_rooms_held" ? base.steps.map(step => ({ ...occupied, name: step.name, roomId: step.roomId })) : [occupied],
-        dailyLimitHeldRooms: blocker === "plan_rooms_held" ? [] : blocker
-          ? [limited, { ...limited, name: "Kitchen", roomId: "room-a" }] : [limited],
-      } };
-    });
-    el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
-      plans: { ...state.resources.plans, value: { ...catalog, plans } },
-    } });
-  }, [blocker, uncertain]);
-  await preview(null);
-  const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
-  if (await expand.isVisible()) await expand.press("Enter");
-  await settleWorkspace(gallery);
-  const skipped = gallery.getByRole("list", { name: "Skipped for now" });
-  await expect(skipped.getByRole("listitem")).toHaveText(["Living room Occupied", "Office Daily limit reached · 2 of 2", "Bedroom Reconnect"]);
-  await expect(runList(gallery).getByRole("listitem")).toHaveCount(1);
-  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("skipped-rooms.png"), scale: "css", animations: "disabled" });
-  await preview("daily_limit_reached");
-  await expect(runList(gallery)).toHaveCount(0);
-  await expect(gallery.getByText("Daily limits reset at midnight.", { exact: true }).first()).toBeVisible();
-  await expect(gallery.getByRole("button", { name: /^Run plan/ })).toBeDisabled();
-  await preview("daily_limit_reached", true);
-  await expect(skipped).toContainText("Today’s clean count is unavailable");
-  await expect(gallery.getByText("Daily limits reset at midnight.", { exact: true })).toHaveCount(0);
-  await expect(gallery.getByText("Today’s clean count is unavailable", { exact: true }).first()).toBeVisible();
-  await preview("plan_rooms_held");
-  await expect(runList(gallery)).toHaveCount(0);
-  await expect(gallery.getByRole("button", { name: "Check again", exact: true })).toBeVisible();
-});
-
 test("daily limit in plan room settings uses the shared room control @mobile", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });

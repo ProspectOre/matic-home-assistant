@@ -1,3 +1,4 @@
+import type { DailyLimitHeldRoom } from "./backend-contracts";
 import { dailyLimitValue } from "./daily-limit-value";
 import { css, html, nothing, type LitElement } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -32,6 +33,8 @@ export class PlanLimits {
     const id = this.#active?.dataset.limitRoom;
     if (!id) return;
     if (state.owner?.userKey !== previous.owner?.userKey || state.selection.entryId !== previous.selection.entryId
+      || state.workflow !== previous.workflow || state.planView !== previous.planView
+      || (state.workflow === "plan" && state.planDraft.id !== previous.planDraft.id)
       || state.resources.plans.value?.floorToken !== previous.resources.plans.value?.floorToken) {
       this.#active!.open = false;
       this.#active = null;
@@ -61,13 +64,15 @@ export class PlanLimits {
     </details>`;
   }
 
-  row(state: WorkspaceState, t: Translate, id: string, inline = false) {
+  row(state: WorkspaceState, t: Translate, id: string, inline = false, held?: DailyLimitHeldRoom) {
     const room = state.resources.plans.value?.rooms.find(candidate => candidate.roomId === id);
-    if (!room) return nothing;
-    const daily = room.dailyLimit;
+    if (!room) return held ? html`<bdi>${held.name}</bdi>
+      <span class="ms-meta">${dailyLimitStatusCopy(held, t, value => formatNumber(state.locale, value))}</span>` : nothing;
+    const daily = held ?? room.dailyLimit;
     const count = (value: number) => formatNumber(state.locale, value);
     const offline = !state.host.connected || !state.host.robotConnected;
-    const value = offline && daily?.limit && !daily.reason ? t("v4_daily_limit_per_day", "{count} per day", { count: count(daily.limit) })
+    const value = held && !offline ? dailyLimitStatusCopy(held, t, count)
+      : offline && daily?.limit && !daily.reason ? t("v4_daily_limit_per_day", "{count} per day", { count: count(daily.limit) })
       : daily?.reason ? dailyLimitStatusCopy(daily, t, count)
       : daily?.limit ? dailyLimitProgressCopy(daily, t, count) : t("v4_daily_limit_unlimited", "No limit");
     const active = this.#active?.isConnected && this.#active.dataset.limitRoom === id;
@@ -88,18 +93,19 @@ export class PlanLimits {
       else { this.#active!.open = false; this.#active!.querySelector("summary")?.focus(); }
     }}>
       <summary class="ms-row">
-        <span class="ms-row__body"><bdi>${inline ? t("v4_daily_limit_title", "Daily clean limit") : room.name}</bdi></span>
+        <span class="ms-row__body"><bdi>${inline ? t("v4_daily_limit_title", "Daily clean limit") : held?.name ?? room.name}</bdi></span>
         <span class="limit-value">${value}</span>
         <span class="ms-row__trail">${icon(iconChevronDown)}</span>
       </summary>
       ${active ? dailyLimitControl(t, state, room.name, daily,
-        !canEditCoordinates(state) || state.command === "pending", inline ? "room-limit-scope" : nothing, this.#draft,
+        !canEditCoordinates(state) || state.command === "pending", inline || held ? "room-limit-scope" : nothing, this.#draft,
         draft => this.#edit(draft), limit => {
           this.#submitted = this.#draft === null ? null : limit;
           this.send({ type: "set-room-daily-limit", roomId: id, limit });
         },
-        inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.")
-          : null, daily?.cleans, room.dailyLimitLocked) : nothing}
+        held ? t("v4_daily_limit_scope", "Applies to plans and one-time cleans.")
+          : inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.")
+          : null, room.dailyLimit?.cleans, room.dailyLimitLocked) : nothing}
     </details>`;
   }
 

@@ -34,9 +34,11 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .edit-group > summary, .plan-occupancy, .plan-home {
   --ms-local: var(--ms-surface-card); background: var(--ms-local); border-radius: var(--ms-radius-md);
 }
-.skipped > li:not([data-missing-rooms]), .skipped button { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ms-space-2); min-block-size: 44px; padding: 6px var(--ms-space-4); overflow-wrap: anywhere; font: var(--ms-t-body); }
-.skipped button { inline-size: 100%; border: 0; background: transparent; color: inherit; text-align: start; cursor: pointer; }
-.skipped .ms-meta { margin-inline-start: auto; }
+.skipped > li:not([data-missing-rooms]), .skipped [data-missing-rooms] button { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ms-space-2); min-block-size: 44px; padding: 6px var(--ms-space-4); overflow-wrap: anywhere; font: var(--ms-t-body); }
+.skipped [data-missing-rooms] button { inline-size: 100%; border: 0; background: transparent; color: inherit; text-align: start; cursor: pointer; }
+.skipped > li[data-daily-limit-held]:has(.limits) { display: block; padding: 0; }
+.skipped .limits .limit-value { overflow-wrap: anywhere; max-inline-size: 65%; text-align: end; }
+.skipped li > .ms-meta, .skipped [data-missing-rooms] .ms-meta { margin-inline-start: auto; }
 .skipped + button { margin-block-start: var(--ms-space-3); }
 .run-step { display: flex; align-items: baseline; justify-content: space-between; gap: 0 var(--ms-space-2); flex-wrap: wrap; }
 .run-step .ms-row__title bdi, .run-step .ms-row__detail { white-space: normal; overflow-wrap: anywhere; overflow: visible; }

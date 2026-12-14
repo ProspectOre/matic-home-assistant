@@ -24,7 +24,6 @@ import {
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch, retryFocus, savedPlanAction } from "./home-shortcuts";
-import { dailyLimitStatusCopy } from "./daily-limit-copy";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
 
@@ -249,8 +248,9 @@ export class MaticPlanViewsV4 extends LitElement {
           return html`<li data-held-rooms><bdi>${room.name}</bdi>
             <span class="ms-meta">${this.#t("v4_plan_occupied", "Occupied")}${sensor ? html` · <bdi>${sensor}</bdi>` : nothing}</span></li>`;
         })}
-        ${dailyLimitHeldRooms.map(room => html`<li data-daily-limit-held><bdi>${room.name}</bdi>
-          <span class="ms-meta">${dailyLimitStatusCopy(room, this.#t, n => this.#count(n))}</span></li>`)}
+        ${repeat(dailyLimitHeldRooms, room => room.roomId, room => html`<li data-daily-limit-held>
+          ${this.#limits.row(this.state, this.#t, room.roomId, false, room)}
+        </li>`)}
         ${missingRooms.map(room => {
           const name = room.name ?? this.#t("v4_plan_room_missing_name", "Room not on the map");
           return html`<li data-missing-rooms><button type="button"
