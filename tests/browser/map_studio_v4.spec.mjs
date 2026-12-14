@@ -1688,7 +1688,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       return state.resources.plans.value.plans.find((plan) => plan.id === state.planDraft.id).name;
     });
     const planDialog = gallery.getByRole("dialog", { name: "Delete plan?" });
-    await expect(planDialog).toContainText(`Automations that run "${savedPlan}" will stop working, and the robot won't move.`);
+    await expect(planDialog).toContainText(`Automations will no longer be able to run "${savedPlan}".`);
     await expect(planDialog).not.toContainText("Unsaved rename");
     await expect(planDialog.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
 
@@ -1742,7 +1742,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect(dialog, `deleting default ${id} of ${order}`).toContainText(expected);
     }
     await openDelete(gallery, { kind: "plan", id: "weekend", selected: "daily", order: ["daily", "weekend"] });
-    await expect(dialog).toContainText("Automations that run \"Weekend refresh\" will stop working, and the robot won't move.");
+    await expect(dialog).toContainText("Automations will no longer be able to run \"Weekend refresh\".");
     await expect(dialog, "a plan that is not the default changes no default").not.toContainText("default plan");
   });
 
@@ -10097,7 +10097,7 @@ test.describe("plan shell", () => {
     await patch(page, { planDraft: { dirty: true } });
     await more.click();
     await expect(remove).toHaveAttribute("aria-disabled", "true");
-    await expect(remove).toHaveAccessibleDescription("Can't delete this plan until you save or cancel your changes.");
+    await expect(remove).toHaveAccessibleDescription("Save or discard your changes first.");
     await remove.click({ force: true });
     await expect(gallery.getByRole("dialog")).toHaveCount(0);
     // A delete asked for while a command is pending would be refused after

@@ -771,7 +771,7 @@ for (const kind of ["plan", "area"]) {
       return { opened, loading, reloaded, failed, removed };
     }, kind);
     const detail = kind === "plan"
-      ? "Automations that run \"Daily clean\" will stop working, and the robot won't move. Weekend refresh becomes your default plan."
+      ? "Automations will no longer be able to run \"Daily clean\". Weekend refresh becomes your default plan."
       : "Automations that clean \"Entryway\" will stop working, and the robot won't move. No custom area will be selected.";
     const dialog = kind === "plan" ? "confirmDeletePlan" : "confirmDeleteArea";
     expect(result.opened, "the dialog opens over its Delete button").toEqual({ dialog, detail, sameButton: true });

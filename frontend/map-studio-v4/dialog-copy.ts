@@ -46,7 +46,7 @@ export const dialogCopy = (
     case "confirmDeletePlan":
       return subject && {
         title: t("v4_delete_plan", "Delete plan?"),
-        detail: t("v4_delete_plan_detail", "Automations that run \"{name}\" will stop working, and the robot won't move.", { name: subject.name }),
+        detail: t("v4_delete_plan_detail", "Automations will no longer be able to run \"{name}\".", { name: subject.name }),
         ...(subject.successor === undefined ? {} : {
           consequence: subject.successor === null
             ? t("v4_delete_plan_none", "You'll have no default plan.")

@@ -323,6 +323,24 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(panel.getByRole("heading", { level: 2, name: "Notice kept" })).toBeVisible();
   });
 
+  test("@mobile plan deletion checks the catalog after a lost response", async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const weekend = plan("weekend", "Weekend refresh");
+    const { panel } = await setup(page, [plan("daily", "Daily clean"), weekend]);
+    await panel.getByRole("button", { name: "More actions", exact: true }).click();
+    await panel.getByRole("menuitem", { name: "Delete", exact: true }).click();
+    const dialog = panel.getByRole("dialog", { name: "Delete plan?" });
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await dialog.screenshot({ path: info.outputPath("delete-plan.png"), scale: "css", animations: "disabled" });
+    await page.evaluate((remaining) => {
+      window.__panelFixture.setPlanCatalog({ plans: [remaining], selected_plan: remaining.id });
+      window.__panelFixture.failNextService("delete_plan");
+    }, weekend);
+    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
+    await expect(panel.getByText("Plan deleted", { exact: true }).first()).toBeVisible();
+  });
+
   test("Delete lands on the picker, the Plans root", async ({ page }) => {
     const plans = [plan("daily", "Daily"), plan("weekend", "Weekend")];
     const { panel } = await setup(page, plans);

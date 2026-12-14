@@ -63,7 +63,7 @@ class MaticPlanToolsV4 extends LitElement {
   #deleteReason(): string | null {
     const { command, pendingAction, planDraft } = this.state;
     if (pendingAction === "save-plan") return this.#t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.");
-    if (planDraft.dirty) return this.#t("v4_delete_plan_unsaved", "Can't delete this plan until you save or cancel your changes.");
+    if (planDraft.dirty) return this.#t("v4_delete_plan_unsaved", "Save or discard your changes first.");
     return command === "pending" ? this.#t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.") : null;
   }
 

@@ -338,21 +338,36 @@ export const deletePlan = async (context: CatalogWriteContext): Promise<void> =>
   const planId = state.selection.planId;
   const entryId = state.selection.entryId;
   if (!planId) return;
-  const deleted = await serviceMutation(
-    context, "delete_plan", { plan: planId }, context.helpers.notice("success", "v4_notice_plan_deleted", "Plan deleted"),
-  );
-  if (deleted) {
-    const current = store.value;
-    if (current.selection.entryId === entryId && current.planDraft.id === planId) {
-      store.dispatch({
-        type: "transition",
-        selection: { planId: null },
-        planDraft: context.helpers.initialWorkspaceState().planDraft,
-      });
-      if (current.workflow === "plan") store.dispatch({ type: "transition", workflow: "plans", precisionOpen: false });
-    }
-    await refreshPlansAfterWrite(context);
+  const writer = planWriter(context);
+  if (!writer || !context.helpers.canEditCoordinates(state)) return;
+  const pending = context.helpers.notice("info", "v4_notice_deleting_plan", "Deleting plan…");
+  const success = context.helpers.notice("success", "v4_notice_plan_deleted", "Plan deleted");
+  store.dispatch({ type: "result", command: "pending", pendingAction: "save-plan", notice: pending });
+  const deleted = await writer.send("delete_plan", { plan: planId });
+  if (deleted === null) return;
+  if (!deleted) {
+    // A missing acknowledgement can follow a successful delete. Never replay it.
+    const catalog = await context.effects.loadPlans({ force: true, inPlace: true }).catch(() => null);
+    if (!writer.current()) return;
+    const removed = catalog && !catalog.plans.some((plan) => plan.id === planId);
+    const notice = store.value.notice;
+    store.dispatch({
+      type: "result", ...writeDone(store),
+      ...(notice?.key === pending.key || notice?.key === "v4_notice_plan_removed" ? { notice: removed ? success : context.failure } : {}),
+    });
+    return;
   }
+  store.dispatch({ type: "result", ...writeDone(store), notice: success });
+  const current = store.value;
+  if (current.selection.entryId === entryId && current.planDraft.id === planId) {
+    store.dispatch({
+      type: "transition",
+      selection: { planId: null },
+      planDraft: context.helpers.initialWorkspaceState().planDraft,
+    });
+    if (current.workflow === "plan") store.dispatch({ type: "transition", workflow: "plans", precisionOpen: false });
+  }
+  await refreshPlansAfterWrite(context);
 };
 
 export const resetRoomCadence = async (context: CatalogWriteContext, action: ResetCadenceAction): Promise<void> => {
