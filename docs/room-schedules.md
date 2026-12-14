@@ -106,10 +106,11 @@ See [Stopping a plan](cleaning.md#stopping-a-plan) for thresholds and immediate 
 
 ## Daily clean limit
 
-In **Plans**, open **Daily clean limits** and select a room. You can also edit the same limit
-in a plan’s room settings or **Choose rooms**. Tap **1**, **2**, **3** or **No limit** to save
-immediately. For another count, choose **Custom**, enter 1–100 and tap **Save**.
+Open **Plans** and select a room under **Daily clean limits** to see today’s cleans.
+Each row shows the finish time and, when known, how the clean started. For cleans started
+outside Home Assistant, the time is when the whole run ended.
 
+Tap **1**, **2**, **3** or **No limit** to save immediately. For **Custom**, enter 1–100 and tap **Save**.
 **Limits reset at midnight in Home Assistant’s time zone.** Each room counts on the day it
 finishes, even if the result arrives later. With one clean per room, Kitchen finishes at
 11:59 p.m. and Office at midnight. Only Kitchen can run again that morning.
@@ -118,8 +119,7 @@ finishes, even if the result arrives later. With one clean per room, Kitchen fin
 - Rooms at their limit sit out. **Run** returns when a room is eligible. A reset never starts a clean.
 - If a room’s finish time is unclear overnight, its count can be unavailable. Home Assistant
   skips the room and checks again automatically. Tap **Check again** on Home or Plans to refresh sooner.
-- Start rooms with limits from Matic Map or a saved plan. Other Home Assistant starts are
-  refused. Only Home Assistant enforces daily limits.
+- For rooms with limits, use Matic Map or a saved plan. Other Home Assistant starts are refused.
 - Confirmed same-day cleans started from the Matic app, a robot schedule or the robot’s button
   count once per room. **App-started cleanings** controls shared routines only.
 

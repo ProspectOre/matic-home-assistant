@@ -124,3 +124,34 @@ def test_corrected_app_finish_moves_credit_to_the_right_day(app_day):
     )
     assert state(yesterday) == {"limit": 2, "completed_today": 0, "reached": False}
     assert state(record)["completed_today"] == 1
+
+
+def test_daily_details_match_count_and_hide_private_identifiers(app_day):
+    robot, record, state = app_day
+    identity = robot["daily_room_limits"]["room-a"]["identity"]
+    now = dt_util.utcnow()
+    daily_room_limit.record_completion(
+        robot, "room-a", identity, now.isoformat(), now=now, run_id="private-run"
+    )
+    state(record, record)
+
+    def read():
+        details = []
+        limit = daily_room_limit.daily_state(
+            robot,
+            "room-a",
+            identity,
+            now=now,
+            timezone=ZoneInfo("America/Los_Angeles"),
+            details=details,
+        )
+        return limit, details
+
+    limit, details = read()
+    assert limit["completed_today"] == len(details) == 2
+    assert details == [
+        {"minute": 120, "source": "home_assistant"},
+        {"minute": 118, "source": record.session.initiator},
+    ]
+    state(replace(record, session=replace(record.session, stop_reason="stopped")))
+    assert read()[1] == []

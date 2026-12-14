@@ -92,6 +92,7 @@ class PlanCadence:
         room_identity: str | None,
         *,
         now: datetime | None = None,
+        details: list[plan_schema.DailyClean] | None = None,
     ) -> plan_schema.DailyLimit:
         """Read a room's verified local-day allowance without writing state."""
         zone = dt_util.get_time_zone(self.repository.hass.config.time_zone)
@@ -101,6 +102,7 @@ class PlanCadence:
             room_identity,
             now=now or dt_util.utcnow(),
             timezone=zone,
+            details=details,
         )
 
     def has_daily_limit(self, serial_number: str, room_id: str) -> bool:

@@ -66,13 +66,13 @@ def _daily_external_results(
     floor: FloorPlan,
     records: tuple[CleaningSessionRecord, ...],
     now: datetime,
-) -> dict[str, dict[str, tuple[str, str]]]:
+) -> dict[str, dict[str, tuple[str, str, str]]]:
     """Map each observed session to proven room identities and its time range.
 
     An empty result retracts previous external credit. Missing sessions may
     simply have aged out of the robot's history and must remain untouched.
     """
-    observed: dict[str, dict[str, tuple[str, str]]] = {}
+    observed: dict[str, dict[str, tuple[str, str, str]]] = {}
     seen: dict[str, CleaningSessionRecord] = {}
     claims = robot.get("managed_native_sessions", {})
     rooms = {room.protocol_id: room for room in floor.rooms}
@@ -126,7 +126,11 @@ def _daily_external_results(
                     identity = room_cadence_identity(floor, rooms[protocol_id].id)
                 except ValueError:
                     continue
-                observed[key][identity] = (started.isoformat(), ended.isoformat())
+                observed[key][identity] = (
+                    started.isoformat(),
+                    ended.isoformat(),
+                    session.initiator,
+                )
     return observed
 
 

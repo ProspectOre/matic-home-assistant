@@ -920,7 +920,8 @@ test("@mobile daily limits open from Plans without choosing a clean", async ({ p
     const state = el.getWorkspaceSnapshot();
     const { plans } = state.resources;
     const rooms = plans.value.rooms.map((room, i) => i ? room : {
-      ...room, dailyLimit: { limit: 2, completedToday: 1, reached: false },
+      ...room, dailyLimit: { limit: 3, completedToday: 2, reached: false,
+        cleans: [{ source: "app", minute: 855 }, { source: "schedule", minute: 495 }] },
     });
     el.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, rooms } } } });
     el.shadowRoot.querySelector("matic-map-shell-v4").addEventListener("matic-workspace-intent", event => {
@@ -929,18 +930,43 @@ test("@mobile daily limits open from Plans without choosing a clean", async ({ p
   });
   await gallery.getByText("Daily clean limits", { exact: true }).click();
   const row = gallery.locator("[data-limit-room]").first();
-  await expect(row).toContainText("1 of 2 completed today");
+  await expect(row).toContainText("2 of 3 completed today");
   await row.locator("summary").click();
-  await expect(row.getByRole("group")).toHaveAccessibleDescription("Cleans started in the app, on the robot or by a schedule count too. Only Home Assistant enforces the limit.");
-  await expect(row.getByRole("button", { name: "2", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const history = row.getByRole("list", { name: "Cleans counted today" });
+  await expect(history.locator("li span")).toHaveText(["Matic app", "Robot schedule"]);
+  await expect(history.locator("time")).toHaveText(["2:15 PM", "8:15 AM"]);
+  await expect(row).not.toContainText("enforces");
+  await expect(row.getByRole("button", { name: "3", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(row.getByText("Custom", { exact: true })).toBeInViewport();
   await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("daily-limits.png"), scale: "css", animations: "disabled" });
   await row.getByText("Custom", { exact: true }).click();
   await expect(row.locator("input")).toBeFocused();
   await row.locator("input").press("Escape");
-  await row.getByRole("button", { name: "3", exact: true }).click();
+  await row.getByRole("button", { name: "2", exact: true }).click();
   expect(await page.evaluate(() => window.__dailyLimitIntent)).toEqual({
-    type: "set-room-daily-limit", roomId: await row.getAttribute("data-limit-room"), limit: 3,
+    type: "set-room-daily-limit", roomId: await row.getAttribute("data-limit-room"), limit: 2,
   });
+});
+
+test("daily limit details use the catalog and ignore incomplete lists", async ({ page }) => {
+  const rooms = [
+    [{ minute: 840, source: "home_assistant" }, { minute: 520, source: "button" }],
+    [{ minute: 840, source: "app" }],
+    [{ minute: 1440, source: "schedule" }, { minute: 540, source: "button" }],
+  ].map((daily_cleans, i) => ({
+    room_id: ["room-a", "room-b", "room-c"][i], name: ["Kitchen", "Office", "Bedroom"][i],
+    daily_limit: { limit: 3, completed_today: 2, reached: false }, daily_cleans,
+  }));
+  const panel = await mountPanel(page, { initialPlanCatalog: { ...PLAN_CATALOG, rooms } });
+  await spaceTab(panel, "Plans").click();
+  await panel.getByText("Daily clean limits", { exact: true }).click();
+  for (const { room_id } of rooms) {
+    const row = panel.locator(`[data-limit-room="${room_id}"]`);
+    await row.locator("summary").click();
+    await expect(row).toContainText("2 of 3 completed today");
+    await expect(row.locator(".limit-options")).toBeVisible();
+    if (room_id === "room-a") await expect(row.locator(".limit-history li span")).toHaveText(["Home Assistant", "Robot button"]);
+    else await expect(row.locator(".limit-history")).toHaveCount(0);
+  }
 });

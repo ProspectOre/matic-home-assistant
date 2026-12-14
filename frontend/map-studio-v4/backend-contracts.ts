@@ -340,6 +340,7 @@ export interface PlanAreaEntry {
 export type SavedPlanEntry = PlanRoomEntry | PlanAreaEntry;
 
 export interface DailyRoomLimit {
+  readonly cleans?: readonly wire.DailyClean[];
   readonly limit: number | null;
   readonly completedToday: number;
   readonly reached: boolean;

@@ -606,11 +606,18 @@ export interface SavedPlan {
   readonly next_run_estimate_seconds: number | null;
 }
 
+/** A counted clean, timed in Home Assistant local minutes since midnight. */
+export interface DailyClean {
+  readonly minute: number;
+  readonly source: "home_assistant" | "app" | "schedule" | "button" | "unknown";
+}
+
 /** A room on the current map, with its shared schedule and daily cap. */
 export interface PlanCatalogRoom {
   readonly room_id: string;
   readonly name: string;
   readonly daily_limit?: DailyLimit;
+  readonly daily_cleans?: readonly DailyClean[];
   readonly shared_cadence_delete_token?: string;
   readonly shared_cadence?: CadencePolicy;
   readonly shared_cadence_progress?: CadenceProgress | null;

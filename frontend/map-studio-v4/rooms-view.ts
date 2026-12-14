@@ -523,7 +523,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             `}
             ${dailyLimitControl(t, state.locale, room.name, dailyLimit?.limit ?? null, limitLocked,
               this.#describe("room-limit-scope", held), this._customLimit, (edit) => this.#editLimit(edit),
-              (limit) => this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit }))}
+              (limit) => this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit }), undefined,
+              !dailyLimit?.reason && dailyLimit?.completedToday === room.dailyLimit?.completedToday
+                ? room.dailyLimit?.cleans : undefined)}
           </div>
         ` : nothing}
       </li>

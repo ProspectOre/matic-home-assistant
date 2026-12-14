@@ -74,10 +74,10 @@ export class PlanLimits {
         <span class="ms-row__trail">${icon(iconChevronDown)}</span>
       </summary>
       ${active ? dailyLimitControl(t, state.locale, room.name, daily?.limit ?? null,
-        !canEditCoordinates(state) || state.command === "pending", "room-limit-scope", this.#draft,
+        !canEditCoordinates(state) || state.command === "pending", inline || this.#draft !== null ? "room-limit-scope" : nothing, this.#draft,
         draft => this.#edit(draft), limit => this.send({ type: "set-room-daily-limit", roomId: id, limit }),
         inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.")
-          : t("v4_daily_limit_app_scope", "Cleans started in the app, on the robot or by a schedule count too. Only Home Assistant enforces the limit.")) : nothing}
+          : null, daily?.cleans) : nothing}
     </details>`;
   }
 

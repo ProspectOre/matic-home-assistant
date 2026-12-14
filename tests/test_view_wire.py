@@ -209,7 +209,9 @@ def _plans_runtime() -> Any:
     runtime.cleaning_plans.cadence = MagicMock(
         cadence_editor_state=MagicMock(side_effect=editor_state),
         daily_limit_state=MagicMock(
-            side_effect=lambda _serial, room_id, _identity: daily_limits[room_id]
+            side_effect=lambda _serial, room_id, _identity, **_kwargs: daily_limits[
+                room_id
+            ]
         ),
         shared_cadence_delete_token=MagicMock(
             side_effect=lambda _serial, room_id: (
@@ -218,6 +220,25 @@ def _plans_runtime() -> Any:
         ),
     )
     return runtime
+
+
+async def test_daily_clean_details_only_appear_in_the_room_catalog() -> None:
+    runtime = _plans_runtime()
+    read = runtime.cleaning_plans.cadence.daily_limit_state
+    original = read.side_effect
+    clean = {"minute": 525, "source": "schedule"}
+
+    def with_history(serial, room_id, identity, *, details=None):
+        if details is not None and room_id == "room-1":
+            details.append(clean)
+        return original(serial, room_id, identity)
+
+    read.side_effect = with_history
+    response = await MaticPlansView().get(_request(_hass(_entry(runtime))), "entry")
+    catalog = json.loads(response.body)
+    room = next(row for row in catalog["rooms"] if row["room_id"] == "room-1")
+    assert room["daily_cleans"] == [clean]
+    assert response.body.count(b'"daily_cleans"') == 1
 
 
 async def test_plans_bytes() -> None:

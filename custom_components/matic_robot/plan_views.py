@@ -50,6 +50,7 @@ from .plan_schema import (
     CadencePolicy,
     CadenceProgress,
     CadenceReason,
+    DailyClean,
     DailyLimit,
     DailyLimitHeldRoom,
     HeldRoom,
@@ -370,14 +371,16 @@ def _cadence_state(
     )
 
 
-def _daily_limit(floor: _Floor, room_id: str) -> DailyLimit | None:
+def _daily_limit(
+    floor: _Floor, room_id: str, details: list[DailyClean] | None = None
+) -> DailyLimit | None:
     """Project a room's global daily cap against the current map, if it has one."""
     try:
         identity = room_cadence_identity(floor.floor_plan, room_id)
     except ValueError:
         identity = None
     daily_limit = floor.manager.cadence.daily_limit_state(
-        floor.serial_number, room_id, identity
+        floor.serial_number, room_id, identity, details=details
     )
     if daily_limit.get("limit") is not None or daily_limit.get("reached") is True:
         return daily_limit
@@ -513,7 +516,10 @@ def _saved_plan(
 def _catalog_room(floor: _Floor, room: Room) -> PlanCatalogRoom:
     """Project a room of the current map with its cap and shared schedule."""
     projection: PlanCatalogRoom = {"room_id": room.id, "name": room.name}
-    daily_limit = _daily_limit(floor, room.id)
+    details: list[DailyClean] = []
+    daily_limit = _daily_limit(floor, room.id, details)
+    if details:
+        projection["daily_cleans"] = details
     if daily_limit is not None:
         projection["daily_limit"] = daily_limit
     token = floor.manager.cadence.shared_cadence_delete_token(

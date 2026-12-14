@@ -1,11 +1,29 @@
 import { css, html, nothing } from "lit";
+import type { DailyRoomLimit } from "./backend-contracts";
 import { formatNumber, type Translate } from "./plan-copy";
+
+const cleanHistory = (t: Translate, locale: string, cleans: DailyRoomLimit["cleans"]) => {
+  if (!cleans?.length) return nothing;
+  const time = new Intl.DateTimeFormat(locale || undefined, { timeStyle: "short", timeZone: "UTC" });
+  const labels = {
+    home_assistant: t("v4_home_assistant", "Home Assistant"),
+    app: t("v4_photos_app_short", "Matic app"),
+    schedule: t("v4_daily_schedule", "Robot schedule"),
+    button: t("v4_daily_button", "Robot button"),
+    unknown: t("v4_daily_completed", "Completed clean"),
+  };
+  return html`<ul class="limit-history" aria-label=${t("v4_daily_history", "Cleans counted today")}
+    tabindex=${cleans.length > 4 ? 0 : nothing}>
+    ${cleans.map(clean => html`<li><span>${labels[clean.source]}</span>
+      <time>${time.format(clean.minute * 60_000)}</time></li>`)}
+  </ul>`;
+};
 
 /** Only the confirmed limit is selected. Typing a custom value never writes it. */
 export const dailyLimitControl = (
   t: Translate, locale: string, room: string, limit: number | null, locked: boolean,
   description: string | typeof nothing, draft: string | null, edit: (value: string | null) => void,
-  save: (value: number | null) => void, scope?: string,
+  save: (value: number | null) => void, scope?: string | null, cleans?: DailyRoomLimit["cleans"],
 ) => {
   const name = t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room });
   const custom = limit !== null && limit > 3;
@@ -21,12 +39,12 @@ export const dailyLimitControl = (
     if (next !== limit) save(next);
   };
   return html`<div class="room-limit" role="group" aria-label=${name} aria-describedby=${description}>
-    <div class="limit-heading">
+    ${scope === null && !editing ? nothing : html`<div class="limit-heading">
       <strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>
       <small class="ms-meta" id="room-limit-scope">${scope ?? (editing
         ? t("v4_daily_limit_current", "Current limit · {limit}", { limit: current })
         : t("v4_daily_limit_scope", "Applies to plans and one-time cleans."))}</small>
-    </div>
+    </div>`}
     ${editing ? html`<form class="limit-entry" @submit=${(event: SubmitEvent) => {
       event.preventDefault();
       if (canSave) choose(Number(draft));
@@ -51,10 +69,14 @@ export const dailyLimitControl = (
         ${custom ? current : t("v4_custom_limit", "Custom")}
       </button>
     </div>`}
+    ${editing ? nothing : cleanHistory(t, locale, cleans)}
   </div>`;
 };
 
 export const dailyLimitStyles = css`
+.limit-history { margin: 0; padding: 0; list-style: none; max-block-size: 9rem; overflow-y: auto; font: var(--ms-t-meta); }
+.limit-history li { display: flex; justify-content: space-between; gap: var(--ms-space-2); padding-block: var(--ms-space-2); align-items: center; }
+.limit-history time { color: var(--ms-text-quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .room-limit { display: grid; min-inline-size: 0; gap: var(--ms-space-2); border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }
 .ms-row:has(.room-limit:only-child) { row-gap: 0; }
 .ms-row--expanded:has(> .room-limit:only-child) { padding-block-start: 0; }

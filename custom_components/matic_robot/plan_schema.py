@@ -202,12 +202,20 @@ class SavedPlan(TypedDict):
     next_run_estimate_seconds: int | None
 
 
+class DailyClean(TypedDict):
+    """A counted clean, timed in Home Assistant local minutes since midnight."""
+
+    minute: int
+    source: Literal["home_assistant", "app", "schedule", "button", "unknown"]
+
+
 class PlanCatalogRoom(TypedDict):
     """A room on the current map, with its shared schedule and daily cap."""
 
     room_id: str
     name: str
     daily_limit: NotRequired[DailyLimit]
+    daily_cleans: NotRequired[list[DailyClean]]
     shared_cadence_delete_token: NotRequired[str]
     shared_cadence: NotRequired[CadencePolicy]
     shared_cadence_progress: NotRequired[CadenceProgress | None]

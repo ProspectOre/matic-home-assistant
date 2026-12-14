@@ -133,6 +133,21 @@ const parseDailyLimit = (value: unknown): DailyRoomLimit | undefined => {
   };
 };
 
+// History is optional. A bad detail must never disable a usable plan or
+// present a partial list as the complete count.
+const catalogLimit = (value: unknown, details: unknown): DailyRoomLimit => {
+  const limit = parseDailyLimit(value)!;
+  if (!limit.limit || limit.reason || !Array.isArray(details) || !details.length
+    || details.length !== limit.completedToday) return limit;
+  const cleans: wire.DailyClean[] = [];
+  for (const clean of details) {
+    if (!clean || !Number.isInteger(clean.minute) || clean.minute < 0 || clean.minute >= 1440) return limit;
+    const source = ["home_assistant", "app", "schedule", "button"].includes(clean.source) ? clean.source : "unknown";
+    cleans.push({ minute: clean.minute, source });
+  }
+  return { ...limit, cleans };
+};
+
 const parseNextRunPreview = (value: unknown): NextRunPreview | undefined => {
   if (value === undefined || value === null) return undefined;
   const preview: Unchecked<wire.NextRunPreview> = objectValue(value, "invalid-plan-preview");
@@ -320,7 +335,7 @@ export const parsePlansCatalog = (value: unknown): PlansCatalog => {
       ...(sharedCadenceProgress === undefined ? {} : { sharedCadenceProgress }),
       ...(sharedCadenceReasons.length ? { sharedCadenceReasons } : {}),
       ...(typeof sharedDeleteToken === "string" ? { sharedDeleteToken } : {}),
-      ...(row.daily_limit === undefined ? {} : { dailyLimit: parseDailyLimit(row.daily_limit)! }),
+      ...(row.daily_limit === undefined ? {} : { dailyLimit: catalogLimit(row.daily_limit, row.daily_cleans) }),
     };
   });
   const choices = payload.occupancy_choices;
