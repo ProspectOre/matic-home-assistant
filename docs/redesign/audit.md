@@ -42,7 +42,7 @@ Paths are relative to `frontend/map-studio-v4/` unless they start with
   mode, vacuum coverage, plan, custom area, order, Go to room, the three queue
   changes, Smart Stop). The rest leak structure: parts, due work, shared and
   joined schedules, held rooms, daily limits, room caps.
-- One-time cleans and plans are two models. Hold occupied rooms, rotation,
+- One-time cleans and plans are two models. Skip occupied rooms, rotation,
   Smart Stop and Return to dock exist only in plans (`plan-views.ts:861-897`),
   so how a clean behaves depends on how it was started.
 - Which setting wins is hidden: a due room schedule silently replaces the

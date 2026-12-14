@@ -107,12 +107,12 @@ export class MaticPlanViewsV4 extends LitElement {
 
   #rulesSummary(draft: WorkspaceState["planDraft"]): string {
     const rules = [
-      ...(draft.occupancyAware ? [this.#t("v4_plan_hold_occupied", "Hold occupied rooms")] : []),
+      ...(draft.rooms.length && draft.occupancyAware ? [this.#t("v4_plan_hold_occupied", "Skip occupied rooms")] : []),
       ...(draft.returnToBase
         ? [this.#whenFinishedSummary(draft)] : []),
     ];
     return rules.length
-      ? formatList(this.state.locale, rules)
+      ? rules.join(" · ")
       : this.#t("v4_plan_rules_none", "No rules set");
   }
 
@@ -946,9 +946,10 @@ export class MaticPlanViewsV4 extends LitElement {
       </div>
     `);
     const rulesGroup = this.#editGroup("rules", this.#t("v4_plan_rules_heading", "Rules"), this.#rulesSummary(draft), html`
-      ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Hold occupied rooms"),
-        this.#t("v4_plan_hold_occupied_hint", "Leave out a room while an occupancy or presence sensor in its Home Assistant area is on. It stays first in line for the next run."),
-        draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
+      ${draft.rooms.length ? this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Skip occupied rooms"),
+        draft.occupancyAware ? this.#t("v4_plan_skip_sensor_hint", "Home Assistant checks once at the start. It skips a room only if a sensor detects someone.")
+          : this.#t("v4_plan_hold_occupied_hint", "Home Assistant checks room sensors once, when the run starts."),
+        draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on })) : nothing}
       <details class="edit-group__nested" data-plan-edit-group="when-finished">
         <summary><span>${this.#t("v4_when_finished", "When finished")}</span><small>${finishedSummary}</small>${icon(iconChevronDown)}</summary>
         <div class="edit-group__body">

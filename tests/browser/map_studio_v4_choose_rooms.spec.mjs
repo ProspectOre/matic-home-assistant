@@ -378,6 +378,20 @@ test("Plan search preserves selected rooms and order on a 20-room floor @mobile"
   ]);
 });
 
+test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  await listHeader(gallery).getByRole("button", { name: "Save as plan" }).click();
+  await gallery.locator('[data-plan-edit-group="rules"] > summary').click();
+  const skip = gallery.getByRole("switch", { name: "Skip occupied rooms" });
+  await skip.click();
+  await expect(skip).toBeChecked();
+  await expect(skip).toHaveAccessibleDescription("Home Assistant checks once at the start. It skips a room only if a sensor detects someone.");
+  await panelOf(gallery).screenshot({ path: info.outputPath("skip-occupied.png"), scale: "css", animations: "disabled" });
+  await skip.click();
+  expect((await snapshot(page)).planDraft.occupancyAware).toBe(false);
+});
+
 test("Saved order on a phone keeps room settings attached after a move @mobile", async ({ page }, info) => {
   const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
   await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");

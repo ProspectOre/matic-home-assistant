@@ -21,7 +21,7 @@ uses this protection for new plans. Editing a saved plan keeps its ID.
 (`intelligent` for Smart Order, the default, or `ordered` for Saved order),
 `return_to_base` (**Return to the dock when finished**, default `true`),
 `occupancy_aware`
-(**Hold occupied rooms**, default `false`), `occupancy_sensors` (room ID to
+(**Skip occupied rooms**, default `false`), `occupancy_sensors` (room ID to
 `binary_sensor` overrides; see [occupied rooms](cleaning.md#occupied-rooms))
 and `select` (make it the default plan, default `true`). Room items use the
 robot's configured cleaning mode and coverage when omitted. Each saved room or

@@ -652,8 +652,9 @@
     "v4_preview_rooms_held": "Can't run this plan while every room in it is occupied.",
     "v4_plan_held_room": "{room} ({sensor})",
     "v4_plan_held_rooms": "Held while occupied: {rooms}. They stay first in line for the next run.",
-    "v4_plan_hold_occupied": "Hold occupied rooms",
-    "v4_plan_hold_occupied_hint": "Leave out a room while an occupancy or presence sensor in its Home Assistant area is on. It stays first in line for the next run.",
+    "v4_plan_hold_occupied": "Skip occupied rooms",
+    "v4_plan_skip_sensor_hint": "Home Assistant checks once at the start. It skips a room only if a sensor detects someone.",
+    "v4_plan_hold_occupied_hint": "Home Assistant checks room sensors once, when the run starts.",
     "v4_room_preview_loading": "Checking settings…",
     "v4_room_preview_unavailable": "Home Assistant couldn't confirm the cleaning settings for these rooms.",
     "v4_room_preview_schedule_override": "Turn off \"Use shared routines\" to use this cleaning mode.",
@@ -2987,7 +2988,7 @@
           "description": "Deprecated. Used when a room omits its Smart Stop threshold."
         },
         "occupancy_aware": {
-          "name": "Hold occupied rooms",
+          "name": "Skip occupied rooms",
           "description": "Leave a room out of the run while its occupancy or presence sensor is on. It stays first in line for the next run."
         },
         "occupancy_sensors": {

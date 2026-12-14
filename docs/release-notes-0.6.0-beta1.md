@@ -6,7 +6,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 - **Past cleans and the robot trail.** Matic Map's **Activity** tab lists recent
   cleans, how each one ended and the path the robot took.
-- **Hold occupied rooms.** A plan can skip rooms whose occupancy or presence
+- **Skip occupied rooms.** A plan can skip rooms whose occupancy or presence
   sensor is on when the run starts.
 - **Sink refill and Go to room.** Send the robot to its sink location or to any
   room without cleaning it.
@@ -82,11 +82,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Plans
 
-- **Hold occupied rooms.** With **Hold occupied rooms** on, a plan leaves out
+- **Skip occupied rooms.** With **Skip occupied rooms** on, a plan leaves out
   rooms whose occupancy or presence sensor in the room's Home Assistant area is
   on when the run starts. A plan can name one sensor for a room instead.
 - **Held rooms keep their place.** A held room isn't cleaned, and under Smart
-  Order it is first in line for the next run. The Run view names the sensor
+  Order its priority carries over to the next run. The Run view names the sensor
   holding each room, and each held room fires **Room held**.
 - **Rooms removed from the map.** If a map edit in the Matic app removes a room
   a plan uses, a Repair links to the affected plans; plan names appear after

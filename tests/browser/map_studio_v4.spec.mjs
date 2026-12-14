@@ -5542,11 +5542,11 @@ test.describe("Map Studio v0.4 foundation", () => {
     expect((await snapshot(page)).planDraft.returnToBase).toBe(false);
   });
 
-  test("Hold occupied rooms is a plan switch kept in the draft", async ({ page }) => {
+  test("Skip occupied rooms is a plan switch kept in the draft", async ({ page }) => {
     const { gallery } = await editDaily(page, { occupancyAware: false });
-    const hold = gallery.getByRole("switch", { name: "Hold occupied rooms" });
+    const hold = gallery.getByRole("switch", { name: "Skip occupied rooms" });
     await expect(hold).toHaveAttribute("aria-checked", "false");
-    await expect(hold).toHaveAccessibleDescription("Leave out a room while an occupancy or presence sensor in its Home Assistant area is on. It stays first in line for the next run.");
+    await expect(hold).toHaveAccessibleDescription("Home Assistant checks room sensors once, when the run starts.");
     await hold.click();
     await expect(hold).toHaveAttribute("aria-checked", "true");
     expect((await snapshot(page)).planDraft.occupancyAware).toBe(true);
