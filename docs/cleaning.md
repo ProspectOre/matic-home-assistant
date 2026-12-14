@@ -76,10 +76,13 @@ For one run, use **Choose rooms**. Matic Map and [Stop cleaning](actions.md#stop
 in automations follow the same rules. The Matic app and robot controls work independently.
 
 - **Off** sends the robot to the dock immediately, without checking progress.
-- **On for a room** finishes the room before docking when its estimated
-  progress reaches its threshold (50% by default). If progress is lower or
-  unknown, Matic docks immediately. Choose **0%** to always finish the room,
-  even when progress is unknown.
+- **On for a room** checks time once when you tap Stop. With the default
+  **50%**, if a room usually takes 10 minutes, Matic finishes it after 5 or
+  more minutes of active cleaning. Before that, it docks immediately.
+  Pauses don’t count. The percentage measures time, not floor coverage.
+  **0%** always finishes the room, even without an estimate. **100%** requires
+  the full estimated time to have elapsed. Without an estimate, any setting
+  above zero sends Matic straight to the dock.
 - **On for a custom area** finishes that area before docking.
 
 **Finish after this room** or **Finish after this area** ends the run there.
