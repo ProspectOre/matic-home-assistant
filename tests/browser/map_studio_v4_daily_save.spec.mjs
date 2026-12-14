@@ -144,3 +144,40 @@ test("daily limit stays editable outside the active clean @mobile", async ({ pag
   await expect(office.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   expect(await page.evaluate(() => window.__limits)).toEqual([]);
 });
+
+for (const target of ["robot", "Home Assistant"]) {
+  test(`daily limit keeps an edit while ${target} is offline @mobile`, async ({ page }, info) => {
+    const { panel, row } = await openLimit(page);
+    await row.locator("[data-custom-limit]").click();
+    const field = row.getByRole("textbox");
+    await field.fill("8");
+    const setOffline = offline => panel.evaluate((element, { target, offline }) => {
+      const hass = element.hass;
+      const id = "vacuum.synthetic";
+      element.hass = target === "robot"
+        ? { ...hass, states: { ...hass.states, [id]: { ...hass.states[id], state: offline ? "unavailable" : "idle" } } }
+        : { ...hass, connected: !offline };
+    }, { target, offline });
+    await setOffline(true);
+    const save = row.getByRole("button", { name: "Save", exact: true });
+    await expect(save).toBeDisabled();
+    await expect(row).toContainText("6 per day");
+    await expect(row).toContainText(target === "robot" ? "Wait for Matic to reconnect." : "Wait for Home Assistant to reconnect.");
+    await field.fill("9");
+    await field.press("Enter");
+    if (target === "robot") await panel.locator(".mobile-sheet").screenshot({ path: info.outputPath("limit-offline.png"), scale: "css", animations: "disabled" });
+    await expect(field).toHaveValue("9");
+    await expect(row.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    await setOffline(false);
+    await expect(save).toBeEnabled({ timeout: 10000 });
+    await expect(field).toHaveValue("9");
+    await setOffline(true);
+    await expect(save).toBeDisabled();
+    await row.getByRole("button", { name: "Cancel" }).click();
+    await expect(row.locator("summary")).toBeFocused();
+    await expect(field).toHaveCount(0);
+    await setOffline(false);
+    await expect(row.locator("[data-custom-limit]")).toBeVisible();
+    expect(await page.evaluate(() => window.__limits)).toEqual([]);
+  });
+}

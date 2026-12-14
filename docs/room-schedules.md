@@ -106,10 +106,10 @@ See [Stopping a plan](cleaning.md#stopping-a-plan) for thresholds and immediate 
 
 ## Daily clean limit
 
-In **Plans → Daily clean limits**, tap a room for today’s finish times and sources.
+In **Plans**, open **Daily clean limits** and tap a room to see when each clean finished and how it started.
 For cleans started outside Home Assistant, the time is when the whole run ended.
 Tap **1**, **2**, **3** or **No limit** to save immediately. For **Custom**, enter 1–100 and tap **Save**.
-Rooms in a clean unlock when it ends. Keep the editor open to save your entry afterward.
+If a clean starts or the connection drops, keep the editor open. Tap **Save** when the clean ends or the connection returns.
 
 **Limits reset at midnight in Home Assistant’s time zone.** Each room counts on the day it
 finishes, even if the result arrives later. With one clean per room, Kitchen finishes at

@@ -252,7 +252,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     this._customLimit = value;
     if (!focusChanged) return;
     void this.updateComplete.then(() => {
-      const target = this.renderRoot.querySelector<HTMLElement>(open ? ".limit-entry input" : "[data-custom-limit]");
+      const target = this.renderRoot.querySelector<HTMLElement>(open ? ".limit-entry input" : "[data-custom-limit]")
+        ?? this.renderRoot.querySelector<HTMLElement>(`[data-room-disclosure="${CSS.escape(this._open ?? "")}"]`);
       target?.focus();
       if (target instanceof HTMLInputElement) target.select();
     });
@@ -528,7 +529,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                 ${!state.selection.useRoomSchedule ? html`<small class="ms-meta">${t("v4_frequency_skip", "Using your settings for this clean.")}</small>` : nothing}
               </div>` : nothing}
             `}
-            ${dailyLimitControl(t, state.locale, room.name, dailyLimit, limitLocked,
+            ${dailyLimitControl(t, state, room.name, dailyLimit, limitLocked,
               this.#describe("room-limit-scope", held), this._customLimit, (edit) => this.#editLimit(edit),
               (limit) => {
                 this.#submittedLimit = this._customLimit === null ? null : limit;

@@ -65,7 +65,9 @@ export class PlanLimits {
     if (!room) return nothing;
     const daily = room.dailyLimit;
     const count = (value: number) => formatNumber(state.locale, value);
-    const value = daily?.reason ? dailyLimitStatusCopy(daily, t, count)
+    const offline = !state.host.connected || !state.host.robotConnected;
+    const value = offline && daily?.limit ? t("v4_daily_limit_per_day", "{count} per day", { count: count(daily.limit) })
+      : daily?.reason ? dailyLimitStatusCopy(daily, t, count)
       : daily?.limit ? dailyLimitProgressCopy(daily, t, count) : t("v4_daily_limit_unlimited", "No limit");
     const active = this.#active?.isConnected && this.#active.dataset.limitRoom === id;
     return html`<details class="limits" data-limit-room=${id} @toggle=${(event: Event) => {
@@ -89,7 +91,7 @@ export class PlanLimits {
         <span class="limit-value">${value}</span>
         <span class="ms-row__trail">${icon(iconChevronDown)}</span>
       </summary>
-      ${active ? dailyLimitControl(t, state.locale, room.name, daily,
+      ${active ? dailyLimitControl(t, state, room.name, daily,
         !canEditCoordinates(state) || state.command === "pending", inline ? "room-limit-scope" : nothing, this.#draft,
         draft => this.#edit(draft), limit => {
           this.#submitted = this.#draft === null ? null : limit;
@@ -106,7 +108,8 @@ export class PlanLimits {
     this.#draft = value;
     this.host.requestUpdate();
     if (focus) void this.host.updateComplete.then(() => {
-      const target = this.#active?.querySelector<HTMLElement>(value === null ? "[data-custom-limit]" : "input");
+      const target = this.#active?.querySelector<HTMLElement>(value === null ? "[data-custom-limit]" : "input")
+        ?? this.#active?.querySelector("summary");
       target?.focus();
       if (target instanceof HTMLInputElement) target.select();
     });

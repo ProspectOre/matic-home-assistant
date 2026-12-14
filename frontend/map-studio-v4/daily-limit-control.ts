@@ -1,6 +1,7 @@
 import { mdiPencilOutline } from "@mdi/js";
 import { css, html, nothing } from "lit";
 import { icon, iconChevronDown } from "./icons";
+import type { WorkspaceState } from "./contracts";
 import type { DailyRoomLimit } from "./backend-contracts";
 import { formatNumber, type Translate } from "./plan-copy";
 
@@ -32,18 +33,24 @@ const cleanHistory = (t: Translate, locale: string, cleans: DailyRoomLimit["clea
 
 /** Only the confirmed limit is selected. Typing a custom value never writes it. */
 export const dailyLimitControl = (
-  t: Translate, locale: string, room: string, daily: DailyRoomLimit | undefined, locked: boolean,
+  t: Translate, state: WorkspaceState, room: string, daily: DailyRoomLimit | undefined, locked: boolean,
   description: string | typeof nothing, draft: string | null, edit: (value: string | null) => void,
   save: (value: number | null) => void, scope?: string | null, cleans?: DailyRoomLimit["cleans"], reserved = false,
 ) => {
+  const { locale, host } = state;
+  const offline = !host.connected || !host.robotConnected;
   const name = t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room });
   const limit = daily?.limit ?? null;
   const custom = limit !== null && limit > 3;
   const editing = draft !== null;
   const current = limit === null ? t("v4_daily_limit_unlimited", "No limit")
     : t("v4_daily_limit_per_day", "{count} per day", { count: formatNumber(locale, limit) });
-  const after = reserved ? t("v4_daily_limit_after_clean", "Edit after this clean ends.") : null;
-  if (reserved && !editing) return html`<div class="room-limit" role="group" aria-label=${name}>
+  const after = !host.connected
+    ? t("v4_daily_limit_ha_offline", "Wait for Home Assistant to reconnect.")
+    : !host.robotConnected
+      ? t("v4_daily_limit_robot_offline", "Wait for Matic to reconnect.")
+      : reserved ? t("v4_daily_limit_after_clean", "Edit after this clean ends.") : null;
+  if (after && !editing) return html`<div class="room-limit" role="group" aria-label=${name}>
     <div class="limit-heading">
       ${scope === null ? nothing : html`<strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>`}
       <small class="ms-meta" role="status">${scope === null && !daily?.reason ? nothing : html`${current} · `}${after}</small>
@@ -52,10 +59,10 @@ export const dailyLimitControl = (
   </div>`;
   const valid = editing && /^[0-9]+$/.test(draft) && Number(draft) >= 1 && Number(draft) <= 100;
   const invalid = editing && draft !== "" && !valid;
-  const canSave = !reserved && !locked && valid && Number(draft) !== limit;
+  const canSave = !after && !locked && valid && Number(draft) !== limit;
   const willSkip = canSave && daily && !daily.reason && !daily.reached && Number(draft) <= daily.completedToday;
   const choose = (next: number | null) => {
-    if (locked) return;
+    if (locked || after) return;
     if (next !== limit) save(next);
   };
   return html`<div class="room-limit" role="group" aria-label=${name} aria-describedby=${description}>
@@ -72,10 +79,10 @@ export const dailyLimitControl = (
       <label class="ms-field">
         <input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" required
           aria-label=${name} aria-describedby=${scope === null ? "limit-hint" : "limit-hint room-limit-scope"}
-          aria-invalid=${invalid ? "true" : nothing} ?readonly=${locked || reserved} .value=${draft}
+          aria-invalid=${invalid ? "true" : nothing} ?readonly=${(locked && !offline) || reserved} .value=${draft}
           @input=${(event: Event) => edit((event.currentTarget as HTMLInputElement).value)}>
       </label>
-      <button type="button" class="ms-btn ms-btn--secondary" ?disabled=${locked && !reserved} @click=${() => edit(null)}>${t("v4_cancel", "Cancel")}</button>
+      <button type="button" class="ms-btn ms-btn--secondary" ?disabled=${state.command === "pending" && !offline} @click=${() => edit(null)}>${t("v4_cancel", "Cancel")}</button>
       <button type="submit" class="ms-btn ms-btn--primary" ?disabled=${!canSave}>${t("v4_save", "Save")}</button>
       <small id="limit-hint" class="ms-meta" role="status">${after ?? (invalid
         ? t("v4_daily_limit_invalid", "Enter a whole number from 1 to 100.")
