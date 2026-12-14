@@ -126,7 +126,8 @@ export class MaticRoomsViewV4 extends LitElement {
 .ms-row:has(.room-limit:only-child) { row-gap: 0; }
 .ms-row--expanded:has(> .room-limit:only-child) { padding-block-start: 0; }
 .room-limit:only-child { border: 0; padding-block-start: 0; }
-.limit-heading, .limit-entry { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); }
+.limit-heading { display: grid; gap: 2px; }
+.limit-entry { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ms-space-2); }
 .limit-heading strong { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .limit-options { display: flex; flex-wrap: wrap; padding: 2px; border-radius: var(--ms-radius-md); background: var(--ms-surface-card); }
 .limit-options .ms-btn { flex: 1 0 44px; min-inline-size: 44px; padding-inline: 2px; font: var(--ms-t-meta); white-space: normal; overflow-wrap: anywhere; }
@@ -135,7 +136,7 @@ export class MaticRoomsViewV4 extends LitElement {
 .limit-entry input { min-inline-size: 0; font-size: 1rem; }
 .limit-entry input[aria-invalid="true"] { border-color: var(--ms-danger); }
 .limit-entry .ms-meta { flex-basis: 100%; margin: 0; }
-.room-filter button, .room-settings.ms-btn--sm { min-block-size: var(--ms-control); }
+.room-filter button, .room-settings { min-block-size: var(--ms-control); }
 ul.ms-group > li.ms-row { padding-block: 0; }
 ul.ms-group .ms-check { min-block-size: 48px; }
 ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
@@ -453,7 +454,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         : addsMop(state, room, settings, previewRoom) ? t("v4_compose_mop_due", "Mop due")
           : differs(effective, state.selection) ? settingLabel(t, effective) : null;
     const open = this._open === room.roomId;
-    const editLimit = !open && !locked && run?.blocker === "daily_limit_reached" && dailyLimit?.reached && !dailyLimit.reason;
+    const atDailyLimit = run?.blocker === "daily_limit_reached" && dailyLimit?.reached && !dailyLimit.reason;
+    const editLimit = !open && !locked && atDailyLimit;
     const limitLocked = locked || state.command === "pending";
     const defaults = open && !problem ? scheduleLine(t, state.locale, room.sharedCadence) : null;
     const bodyId = `room-settings-${index}`;
@@ -474,16 +476,17 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             ${detail ? html`<span class="ms-row__detail">${detail}</span>` : nothing}
             ${checked && !open && settings.smartStop ? html`<small data-smart-stop>${roomStopSummary(t, state.locale, settings.smartStopThreshold ?? 50)}</small>` : nothing}
             ${problem ? html`<small class="problem-line">${icon(iconNoticeWarning)}<span>${problem}</span></small>` : nothing}
-            ${dailyLimit?.reached ? html`<small data-daily-limit-reached>${dailyLimitStatusCopy(
-              dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</small>` : dailyLimit?.limit !== null && dailyLimit?.limit !== undefined ? html`<small data-daily-limit-progress>${dailyLimitProgressCopy(
-              dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</small>` : nothing}
+            ${dailyLimit && (dailyLimit.reached || dailyLimit.limit != null) ? html`
+              <small ?data-daily-limit-reached=${dailyLimit.reached} ?data-daily-limit-progress=${!dailyLimit.reached}>
+                ${(dailyLimit.reached && !atDailyLimit ? dailyLimitStatusCopy : dailyLimitProgressCopy)(
+                  dailyLimit, t, value => formatNumber(state.locale, value),
+                )}
+              </small>` : nothing}
           </span>
         </label>
         ${checked ? html`
           <button
-            class="ms-btn room-settings ${editLimit ? "ms-btn--secondary ms-btn--sm" : "ms-btn--icon"}"
+            class="ms-btn room-settings ms-btn--icon"
             type="button"
             data-room-disclosure=${room.roomId}
             aria-label=${editLimit || (open && this.#limitOnly) ? t("v4_edit_limit_named", "Edit limit for {room}", { room: room.name })
@@ -496,7 +499,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
               await this.updateComplete;
               this.renderRoot.querySelector<HTMLButtonElement>('.limit-options [aria-pressed="true"]')?.focus();
             }}
-          >${editLimit ? t("v4_edit_limit", "Edit limit") : icon(open ? iconChevronUp : iconChevronDown)}</button>
+          >${icon(open ? iconChevronUp : iconChevronDown)}</button>
         ` : nothing}
         ${open ? html`
           <div class="ms-row--expanded" id=${bodyId}>

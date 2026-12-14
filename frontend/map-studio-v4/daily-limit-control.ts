@@ -25,7 +25,7 @@ export const dailyLimitControl = (
       <strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>
       <small class="ms-meta" id="room-limit-scope">${editing
         ? t("v4_daily_limit_current", "Current limit · {limit}", { limit: current })
-        : t("v4_daily_limit_scope", "Saved for this room")}</small>
+        : t("v4_daily_limit_scope", "Applies to plans and one-time cleans.")}</small>
     </div>
     ${editing ? html`<form class="limit-entry" @submit=${(event: SubmitEvent) => {
       event.preventDefault();

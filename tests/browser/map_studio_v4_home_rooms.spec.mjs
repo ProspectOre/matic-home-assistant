@@ -93,7 +93,7 @@ test.describe("room daily limits", () => {
     await gallery.locator('[data-room-disclosure="room-a"]').click();
     const cap = gallery.getByRole("group", { name: "Daily clean limit for Kitchen" });
     await expect(cap.getByRole("button", { pressed: true })).toHaveText("3");
-    await expect(cap).toHaveAccessibleDescription("Saved for this room");
+    await expect(cap).toHaveAccessibleDescription("Applies to plans and one-time cleans.");
     await expect(roomsGroup(gallery).getByText("1 of 3 completed today")).toHaveCount(1);
     await cap.getByRole("button", { name: "2", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__dailyLimitIntent)).toEqual({
@@ -145,6 +145,8 @@ test.describe("room daily limits", () => {
         await expect.poll(async () => (await snapshot(page)).manualRoomPreviewRetry).toBe(before + 1);
       } else {
         await expect(edit).toBeVisible();
+        await expect(roomsGroup(gallery).getByText("2 of 2 completed today")).toHaveCount(4);
+        await expect(roomsGroup(gallery).getByText("Edit limit", { exact: true })).toHaveCount(0);
         expect((await edit.boundingBox()).height).toBeGreaterThanOrEqual(44);
         await panelOf(gallery).screenshot({ path: info.outputPath("daily-blocked.png"), scale: "css", animations: "disabled" });
         await edit.click();
@@ -210,7 +212,7 @@ test.describe("room daily limits", () => {
       element.replaceWorkspaceState(withGalleryRoomPreview(catalogState));
     });
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await expect(roomsGroup(gallery).getByText("Daily limit reached · 2 of 2")).toBeVisible();
+    await expect(roomsGroup(gallery).getByText("2 of 2 completed today")).toBeVisible();
     await expect(primaryReason(gallery)).toHaveText("Daily limits reset at midnight.");
     await expect(gallery.getByRole("button", { name: "Clean rooms", exact: true })).toBeDisabled();
     await expect(checkLines(gallery)).toHaveCount(0);

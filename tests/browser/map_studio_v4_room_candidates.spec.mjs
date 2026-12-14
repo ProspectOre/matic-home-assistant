@@ -403,7 +403,9 @@ test("saved plan preview describes an unverified daily cap without claiming comp
 
   const view = page.locator("matic-map-plan-views-v4");
   const held = view.locator("[data-daily-limit-held]");
-  await expect(held).toContainText("Skipping Kitchen (2 of 2 completed today) and Office (Home Assistant can't confirm this room's completed cleans) this time.");
-  await expect(held).not.toContainText("0 of 1 completed today");
-  await expect(held).not.toContainText("when the limit resets");
+  await expect(held).toHaveText([
+    "Kitchen Daily limit reached · 2 of 2",
+    "Office Home Assistant can't confirm this room's completed cleans.",
+  ]);
+  await expect(view.getByRole("list", { name: "Skipped for now" })).not.toContainText("0 of 1");
 });

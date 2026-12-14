@@ -474,7 +474,7 @@ for (const width of [320, 390]) {
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
     await kitchen.click();
     const row = kitchen.locator("xpath=ancestor::li");
-    await expect(row.getByRole("group", { name: "Daily clean limit for Kitchen" })).toHaveAccessibleDescription("Saved for this room");
+    await expect(row.getByRole("group", { name: "Daily clean limit for Kitchen" })).toHaveAccessibleDescription("Applies to plans and one-time cleans.");
     const choices = row.getByRole("group", { name: "Daily clean limit for Kitchen" });
     await expect(choices.getByRole("button", { pressed: true })).toHaveText("No limit");
     await choices.getByRole("button", { name: "Custom" }).click();
