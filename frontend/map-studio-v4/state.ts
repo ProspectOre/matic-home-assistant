@@ -83,8 +83,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   command: "idle",
   planWriteBlock: null,
   rechecking: false,
-  queuePending: false,
-  queueUncertainToken: null,
+  queuePending: false, queueUncertainToken: null,
   fullMap: false,
   precisionOpen: false,
   dialog: null,
@@ -475,6 +474,7 @@ const reduceIntent = (
     case "archive-access-denied":
     case "set-comparison-active":
       return state;
+    case "toggle-coverage": return { ...state, coverageHidden: !state.coverageHidden, liveCoverage: undefined };
     case "toggle-floor-types":
       return { ...state, floorTypes: state.floorTypes ? null : { status: "loading", carpet: [], vent: [] } };
     case "open-space":
@@ -954,7 +954,7 @@ export class WorkspaceStore {
       : noticed.dialog?.startsWith("confirmDelete") && !deleteSubject(noticed);
     const presented = taskPresentation(this.#state, missingSubject ? { ...noticed, dialog: null, scheduleDeleteRequest: null } : noticed);
     const committed = presented.followMode !== "off" && !canFollowRobot(presented, presented.followMode)
-      && !followWaitsForPose(this.#state, presented) ? { ...presented, followMode: "off" as const } : presented;
+      && !followWaitsForPose(this.#state, presented) ? { ...presented, followMode: "off" as const } : followView(presented);
     const before = this.#state;
     if (before.workflow !== committed.workflow || before.generation !== committed.generation
       || before.selection.entryId !== committed.selection.entryId || before.selection.floorId !== committed.selection.floorId
@@ -1071,6 +1071,7 @@ export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): 
 };
 
 /** Following pauses, rather than ends, while the same robot's live map waits for its next pose. */
+const followView = (s: WorkspaceState): WorkspaceState => s.followMode === "off" || !canFollowRobot(s, "follow") ? s : { ...s, followMode: s.view === "three" && canFollowRobot(s, "ride") ? "ride" : "follow" };
 const followWaitsForPose = (before: WorkspaceState, state: WorkspaceState): boolean => {
   const entry = state.resources.entry;
   return state.followMode !== "off" && state.followMode === before.followMode

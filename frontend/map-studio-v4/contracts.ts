@@ -471,12 +471,15 @@ export interface ReportedState {
   readonly rechecking: boolean;
   /** A queue change Home Assistant is still confirming with the robot. */
   readonly queuePending: boolean;
+  readonly pendingChange?: Pick<QueueChangeAction, "change" | "name"> | undefined;
   /** Opaque token for the active owner's unconfirmed queue change, if any. */
   readonly queueUncertainToken: string | null;
   /** The Wi-Fi signal layer; null while hidden. */
   readonly wifiSignal: WifiSignalLayer | null;
   /** The carpet and vent layer; null while hidden. */
   readonly floorTypes: FloorTypesLayer | null;
+  readonly coverageHidden?: boolean;
+  readonly liveCoverage?: Record<"vacuum" | "mop" | "both", readonly FloorTypeOutline[]> | null | undefined;
   readonly comparisonActive: boolean;
   readonly historyCameras: Readonly<Partial<Record<MapView, CameraPreference>>>;
   readonly managedLock: boolean;
@@ -581,6 +584,7 @@ export type WorkspaceIntent =
   | { readonly type: "toggle-labels" }
   | { readonly type: "toggle-zones" }
   | { readonly type: "toggle-wifi-signal" }
+  | { readonly type: "toggle-coverage" }
   | { readonly type: "toggle-floor-types" }
   | { readonly type: "set-follow-mode"; readonly mode: FollowMode }
   | { readonly type: "show-room-candidates"; readonly roomIds: readonly string[] }
@@ -871,6 +875,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "toggle-labels": true,
   "toggle-zones": true,
   "toggle-wifi-signal": true,
+  "toggle-coverage": true,
   "toggle-floor-types": true,
   "set-follow-mode": true,
   "show-room-candidates": true,

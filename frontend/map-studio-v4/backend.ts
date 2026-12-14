@@ -440,8 +440,8 @@ export class MaticBackend {
   }
 
   /** Cleaning history, or one trail; run-history-data.ts decodes it. */
-  async runs(entryId: string, trail: string | null, signal?: AbortSignal): Promise<unknown> {
-    const query = trail ? `?trail=${encodeURIComponent(trail)}` : "";
+  async runs(entryId: string, trail: string | null, signal?: AbortSignal, coverage = false): Promise<unknown> {
+    const query = coverage ? "?coverage=live" : trail ? `?trail=${encodeURIComponent(trail)}` : "";
     return this.#json("runs", `/api/matic_robot/runs/${encodeURIComponent(entryId)}${query}`, REQUEST_TIMEOUTS.runs, signal);
   }
 

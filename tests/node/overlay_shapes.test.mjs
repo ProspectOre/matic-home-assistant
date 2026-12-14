@@ -260,3 +260,18 @@ test("shapes come in paint order: rooms, floor types, Wi-Fi, zones, travel path"
     ["fill", 0], ["stroke", 0], ["stroke", 0], ["stroke", 0],
   ]);
 });
+
+test("live passes align to the same floor cells in 2D and 3D with distinct outlines", () => {
+  const liveCoverage = { vacuum: [square(1, 2, .1)], mop: [square(2, 2, .1)], both: [square(3, 2, .1)] };
+  for (const view of ["top", "three"]) {
+    const shapes = overlayShapes(scene(), state({ view, liveCoverage, activity: "cleaning" }), PALETTE);
+    const fills = shapes.filter(shape => shape.kind === "fill");
+    assert.equal(new Set(fills.map(shape => shape.colour.join())).size, 3);
+    fills.forEach(({rings}, i) => close(rings[0], [5-i,-5,(49-10*i)/10,-5,(49-10*i)/10,-4.9,5-i,-4.9]));
+    assert.deepEqual(shapes.filter(s => s.kind === "stroke").map(s => [s.width,s.dashed]),
+      [[1.25,false],[1.25,true],[3,false],[1,false]]);
+  }
+  for (const patch of [{activity:"paused"},{dataMode:"history"},{floor:{readOnly:true}},{wifiSignal:{status:"loading"}}]) {
+    assert.deepEqual(overlayShapes(scene(), state({liveCoverage, activity:"cleaning", ...patch}), PALETTE), []);
+  }
+});

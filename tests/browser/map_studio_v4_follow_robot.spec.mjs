@@ -7,7 +7,7 @@ const openFollowing = async (page) => {
   const { panelTag } = await installPanelFixture(page);
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(panelTag);
-  const following = () => panel.evaluate((element) => element.getWorkspaceSnapshot().followMode === "follow");
+  const following = () => panel.evaluate((element) => element.getWorkspaceSnapshot().followMode !== "off");
   const followButton = panel.locator("matic-map-canvas-v4 [data-follow-map]");
   // The on-map button appears only while the robot's verified pose is moving.
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.exactPose)).toBe(true);
@@ -36,6 +36,10 @@ const openFollowing = async (page) => {
   }
   await expect.poll(following).toBe(true);
 
+  expect(await panel.evaluate(el => {
+    const s = el.getWorkspaceSnapshot();
+    return s.followMode === (s.view === "three" && Number.isFinite(s.resources.pose.value.heading) ? "ride" : "follow");
+  })).toBe(true);
   const map = panel.locator("matic-map-shell-v4").locator(".map-root");
   const bounds = await map.boundingBox();
   return { following, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
@@ -84,4 +88,30 @@ test("a gap in the robot's position pauses following until the position returns"
   await page.evaluate(() => window.__panelFixture.pushPose([2, 1]));
   await expect(waiting).toHaveCount(0);
   expect(await following()).toBe(true);
+});
+
+test("packaged Follow survives heading loss and exits without a position at narrow width", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged",
+    initialRobotStates:{"vacuum.synthetic":{state:"cleaning",attributes:{matic_entry_id:"synthetic-entry"}}}});
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const mode = () => panel.evaluate(el => el.getWorkspaceSnapshot().followMode);
+  const follow = panel.locator("[data-follow-map]");
+  const push = heading => page.evaluate(h => window.__panelFixture.pushPose([2,1],{heading:h}),heading);
+  await expect(follow).toBeVisible();
+  await push(1);
+  await follow.click();
+  await expect.poll(mode).toBe("ride");
+  await push(null);
+  await expect.poll(mode).toBe("follow");
+  await push(0);
+  await expect.poll(mode).toBe("ride");
+  await page.evaluate(() => window.__panelFixture.pushPose(null));
+  await expect(panel.getByText("Waiting for the robot's position…")).toBeVisible();
+  await follow.click();
+  await expect.poll(mode).toBe("off");
+  await push(1);
+  expect(await mode()).toBe("off");
 });

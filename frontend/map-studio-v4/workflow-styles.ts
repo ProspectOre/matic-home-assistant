@@ -6,6 +6,31 @@ import { css } from "lit";
 // a Draw draft can be dirty while this chunk failed. The shell adopts them with its
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
+    .ms-btn--primary[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
+    .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
+    .compact .sheet-grip .action-bar { display: contents; }
+    .compact .sheet-grip .ms-btn--block { inline-size: auto; min-block-size: var(--ms-control); }
+
+    .workflow > .action-bar { flex: none; }
+    .action-bar { display: grid; gap: var(--ms-space-2); margin-block-start: auto; padding-block-start: var(--ms-space-4); }
+    .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
+
+    .panel-heading { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
+    .panel-heading h2 { flex: 1; margin: 0; min-inline-size: 0; font: var(--ms-t-title); }
+    .panel-heading h2:focus { outline: none; }
+    .panel-heading h2:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 4px; border-radius: var(--ms-radius-xs); }
+
+
+    .workflow {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-block-size: 0;
+      padding: var(--ms-space-4);
+      overflow: hidden;
+    }
+    .workflow-body { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+
 
     /* Keep room and plan headings intact. Only routine battery status yields space. */
     .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]):not([data-detent="peek"]) .now-bar:has(.battery-ring):not(:has(button)) { display:none; }
@@ -29,6 +54,8 @@ export const shellWorkflowStyles = css`
     .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
     @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
+    .queue-actions { display: flex; gap: var(--ms-space-2); flex-wrap: wrap; }
+    .queue-actions button { flex: 1 1 max-content; white-space: normal; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
 
     .workspace:has([photo-editing]) .panel-heading { display:none; }

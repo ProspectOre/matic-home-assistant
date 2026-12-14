@@ -101,7 +101,7 @@ class MaticQueueView(HomeAssistantView):
         )
         if fallback:
             return _response(
-                entry_id, run_id, "executor", current.id, fallback + later, steps
+                entry_id, run_id, "current_room", current.id, fallback + later, steps
             )
         row: QueueStep = {
             "kind": "room",
@@ -158,13 +158,13 @@ def _robot_rows(
 def _managed_rows(
     items: Sequence[CleaningRoom], rooms: dict[str, Room], current_room_id: str
 ) -> list[QueueStep]:
-    """List the current leg's rooms from the one the robot is in, if all known."""
+    """Use plan settings only for the current room. Travel can cross earlier rooms."""
     current_index = next(
         (index for index, room in enumerate(items) if room.room_id == current_room_id),
         len(items),
     )
     rows: list[QueueStep] = []
-    for item in items[current_index:]:
+    for item in items[current_index : current_index + 1]:
         room = rooms.get(item.room_id)
         mode, coverage = queue_settings(item.cleaning_mode, item.coverage_setting)
         if room is None or mode is None or coverage is None:
@@ -174,8 +174,8 @@ def _managed_rows(
                 "kind": "room",
                 "id": room.id,
                 "name": room.name,
-                "position": "current" if not rows else "waiting",
-                "source": "executor",
+                "position": "current",
+                "source": "current_room",
                 "cleaning_mode": mode.value,
                 "coverage_setting": coverage.value,
             }

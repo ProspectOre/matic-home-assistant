@@ -291,8 +291,8 @@ export class EffectController {
     this.#storeUnsubscribe = store.subscribe((state) => {
       this.#entry.observe(state);
       this.#observePreferences(state);
-      if (state.map.available && state.dataMode === "live" && state.activity === "docked"
-        && !canShowExactPose(state)) void this.#runResources();
+      if (state.map.available && state.dataMode === "live" && (state.activity === "cleaning" && state.optionalUiReady
+        || state.activity === "docked" && !canShowExactPose(state))) void this.#runResources();
       const optionalScope = this.#pinScope(state) + `:${state.selection.floorId}`;
       if (optionalScope !== this.#optionalScope) {
         this.#optionalScope = optionalScope;

@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { MapZoneOverlay, SceneModel } from "./backend-contracts";
 import type { NoticePlaceholders, WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
-import { CARPET, VENT } from "./overlay-shapes";
+import { CARPET, PASSES, VENT } from "./overlay-shapes";
 import { trailVisible, visibleZones } from "./renderer-overlays";
 import { canShowExactPose } from "./state";
 import { TRAIL_COLOURS } from "./trail-colours";
@@ -44,6 +44,9 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
   const pose = state.resources.pose.value;
   const robotDot = replay && live && canShowExactPose(state) && pose?.position && typeof pose.heading !== "number";
   const rows = [
+    ...PASSES.map(([kind, colour]) => live && !state.floor.readOnly && state.activity === "cleaning" && !state.wifiSignal && state.liveCoverage?.[kind].length
+      ? [kind, `background:${rgb(colour,.66)};border:${kind === "both" ? "3px double" : kind === "mop" ? "1.5px dashed" : "1.5px solid"} var(--ms-text)`,
+        kind === "both" ? t("v4_coverage_both", "Both") : kind === "mop" ? t("v4_coverage_mop", "Mopped") : t("v4_coverage_vacuum", "Vacuumed")] : null),
     floorTypes?.carpet.length ? ["carpet", `background:${rgb(CARPET, .35)};border:1.25px solid ${rgb(CARPET)}`, t("v4_key_carpet", "Carpet")] : null,
     floorTypes?.vent.length ? ["vent", `background:${rgb(VENT, .35)};border:1.25px solid ${rgb(VENT)}`, t("v4_key_vent", "Floor vent")] : null,
     ...ZONE_KEYS.map(([kind, key]) => zones?.some((zone) => zone.kind === kind) ? [key, zoneSwatch(kind), zoneLabel(kind, t)] : null),

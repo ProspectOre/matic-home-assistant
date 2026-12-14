@@ -253,6 +253,8 @@ test("an area change sends the area's ID and says what happened or why it was re
         ], steps: [{ kind: "area", id: "area-rug", name: "Hall rug", position: "current", source: "executor",
           cleaningMode: "mop", coverageSetting: "standard" }] },
     } } });
+    const snapshot = h.store.value.resources.queue.value;
+    h.effectsDependencies.queue = async () => ({...snapshot, observedAt:Date.now()/1000});
     const area = { id: "change-queue", kind: "area", targetId: "area-rug", name: "Hall rug" };
     await h.effects.executeAction({ ...area, change: "skip_room", scope: h.queueScope() });
     const skipped = h.store.value.notice;
@@ -284,7 +286,7 @@ test("the panel reads a plan run's areas and sends a change to one", async ({ pa
       plans: [], selected_plan: null },
     initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } } });
   await page.evaluate(() => {
-    window.__queueReply = { entry_id: "synthetic-entry", run_id: null, source: "executor", observed_at: 100,
+    window.__queueReply = { entry_id: "synthetic-entry", run_id: null, source: "executor",
       current_room_id: null,
       steps: [{ kind: "area", id: "area-rug", name: "Hall rug", position: "current", source: "executor",
         cleaning_mode: "mop", coverage_setting: "standard" }],
@@ -308,7 +310,7 @@ test("packaged queue keeps per-room drafts and only sends settings on Apply", as
     initialPlanCatalog:{ rooms, plans:[], selected_plan:null },
     initialRobotStates: { "vacuum.synthetic": { state:"cleaning", attributes:{matic_entry_id:"synthetic-entry"} } } });
   await page.evaluate(rooms => {
-    window.__queueReply = { entry_id:"synthetic-entry",run_id:null,source:"robot",observed_at:100,current_room_id:"room-a",
+    window.__queueReply = { entry_id:"synthetic-entry",run_id:null,source:"robot",current_room_id:"room-a",
       steps:rooms.map(({room_id, name}, i) => ({kind:"room", id:room_id, name, position:i?"waiting":"current",
         source:"robot",cleaning_mode:i?"mop":"vacuum",coverage_setting:"heavy_duty"})), areas:[] };
     document.body.append(window.__panelFixture.createPanel());
@@ -339,28 +341,30 @@ test("packaged queue keeps per-room drafts and only sends settings on Apply", as
   await expect(queue.getByRole("listitem").last()).toContainText("Waiting · Vacuum and mop");
 });
 
-for (const outcome of ["success", "rejected", "lost"]) {
-  test(`packaged mixed queue Clean next — ${outcome}`, async ({page}) => {
+for (const skip of [false, true]) for (const outcome of ["success", "rejected", "lost"]) {
+  test(`packaged mixed queue ${skip ? "Skip" : "Clean next"} — ${outcome}`, async ({page}) => {
     const fixture = await installPanelFixture(page, {moduleSource:"packaged",
-      initialPlanCatalog:{rooms:[{room_id:"office",name:"Office"}],plans:[],selected_plan:null},
+      initialPlanCatalog:{rooms:[{room_id:"office",name:"Hallway"}],plans:[],selected_plan:null},
       initialRobotStates:{"vacuum.synthetic":{state:"cleaning",attributes:{matic_entry_id:"synthetic-entry"}}}});
     await page.clock.install();
     await page.evaluate(() => {
       const step = (id,name,kind,position) => ({id,name,kind,position,source:"executor",cleaning_mode:"vacuum",coverage_setting:"standard"});
-      const steps = [step("entry","Entryway","area","current"),step("office","Office","room","waiting"),step("rug","Hall rug","area","waiting")];
-      window.__queueReply = {entry_id:"synthetic-entry",run_id:null,source:"executor",observed_at:100,current_room_id:null,steps,
+      const steps = [step("entry","Entryway","area","current"),step("office","Hallway","room","waiting"),step("rug","Hall rug","area","waiting")];
+      window.__queueReply = {entry_id:"synthetic-entry",run_id:null,source:"executor",current_room_id:null,steps,
         areas:steps.filter(item => item.kind === "area").map(({id,name,cleaning_mode,coverage_setting}) => ({id,name,cleaning_mode,coverage_setting}))};
       document.body.append(window.__panelFixture.createPanel());
     });
     const panel = page.locator(fixture.panelTag);
     const queue = panel.getByRole("region",{name:"Change this clean"});
-    await queue.getByRole("button",{name:"Change Hall rug"}).click();
+    await queue.getByRole("button",{name:skip ? "Change Hallway" : "Change Hall rug"}).click();
     await page.evaluate(() => window.__panelFixture.deferNextService());
-    const next = queue.getByRole("button",{name:"Clean next"});
+    const next = queue.getByRole("button",{name:skip ? "Skip" : "Clean next"});
     await next.click();
     await expect(queue.getByRole("status")).toContainText("Waiting for the robot");
+    await expect(queue.getByRole("status")).toContainText(skip ? "Hallway · Skip" : "Hall rug · Clean next");
+    await next.click({force:true});
     const sent = () => page.evaluate(() => window.__panelFixture.serviceCalls);
-    expect(await sent()).toMatchObject([{service:"clean_room_next",data:{room:"rug"}}]);
+    expect(await sent()).toMatchObject([{service:skip ? "skip_room" : "clean_room_next",data:{room:skip ? "office" : "rug"}}]);
     const notice = () => panel.evaluate(el => el.getWorkspaceSnapshot().notice?.key);
     if (outcome === "lost") {
       await page.clock.fastForward(51000);
@@ -369,20 +373,61 @@ for (const outcome of ["success", "rejected", "lost"]) {
       await expect(next).toBeDisabled();
     }
     if (outcome === "rejected") {
-      await page.evaluate(() => window.__panelFixture.rejectService(0,{translation_domain:"matic_robot",translation_key:"queue_area_not_queued"}));
-      await expect.poll(notice).toBe("v4_notice_queue_area_not_queued");
+      await page.evaluate(skip => window.__panelFixture.rejectService(0,{translation_domain:"matic_robot",translation_key:skip ? "queue_room_not_queued" : "queue_area_not_queued"}),skip);
+      await expect.poll(notice).toBe(skip ? "v4_notice_queue_not_queued" : "v4_notice_queue_area_not_queued");
       await expect(next).toBeEnabled();
-      await expect(queue.getByRole("listitem").nth(1)).toContainText("Office");
+      await expect(queue.getByRole("listitem").nth(1)).toContainText("Hallway");
     } else {
-      await page.evaluate(() => {
+      await page.evaluate(skip => {
         const steps = window.__queueReply.steps;
-        [steps[1],steps[2]] = [steps[2],steps[1]];
+        if (skip) steps.splice(1,1); else [steps[1],steps[2]] = [steps[2],steps[1]];
         window.__panelFixture.releaseService();
-      });
-      await expect.poll(notice).toBe("v4_notice_queue_next");
+      },skip);
+      await expect.poll(notice).toBe(skip ? "v4_notice_queue_skipped" : "v4_notice_queue_next");
       await expect(queue.getByRole("listitem").nth(1)).toContainText("Hall rug");
       await expect(queue.getByRole("button",{name:"I checked the queue"})).toHaveCount(0);
     }
     expect(await sent()).toHaveLength(1);
   });
 }
+
+test("packaged queue never reconstructs a skipped visit from a stale or partial response", async ({page}) => {
+  const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged",
+    initialPlanCatalog:{rooms:[{room_id:"office",name:"Office"},{room_id:"hall",name:"Hallway"}],plans:[],selected_plan:null},
+    initialRobotStates:{"vacuum.synthetic":{state:"cleaning",attributes:{matic_entry_id:"synthetic-entry"}}}});
+  await page.clock.install();
+  await page.evaluate(() => {
+    const steps = ["Office","Hallway"].map((name,i)=>({id:i?"hall":"office",name,kind:"room",source:"robot",
+      position:i?"waiting":"current",cleaning_mode:"vacuum",coverage_setting:"standard"}));
+    window.__queueReply = {entry_id:"synthetic-entry",run_id:null,source:"robot",current_room_id:"office",areas:[],steps};
+    document.body.append(window.__panelFixture.createPanel());
+  });
+  const panel = page.locator(panelTag);
+  const queue = panel.getByRole("region",{name:"Change this clean"});
+  await queue.getByRole("button",{name:"Change Hallway"}).click();
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await queue.getByRole("button",{name:"Skip",exact:true}).click();
+  await page.evaluate(() => {
+    window.__beforeSkip = structuredClone(window.__queueReply);
+    window.__queueReply.steps.pop();
+    window.__afterSkip = structuredClone(window.__queueReply);
+    window.__panelFixture.releaseService();
+  });
+  await expect(queue.getByRole("listitem")).toHaveCount(1);
+  for (const problem of ["error","partial","stale","unavailable"]) {
+    await page.evaluate(p => {
+      window.__queueReply = p==="error" ? null : p==="stale" ? {...window.__beforeSkip,observed_at:Date.now()/1000-60}
+        : {...window.__afterSkip,source:p==="partial"?"current_room":"unavailable"};
+    },problem);
+    await page.clock.fastForward(2200);
+    await expect(queue).toContainText("Remaining stops are unknown");
+    await expect(queue.getByRole("listitem")).toHaveCount(0);
+    await expect(queue.getByRole("button")).toHaveCount(0);
+    await expect(panel.locator(".now-bar").first()).not.toContainText(/rooms left|100%|rooms done/);
+    await page.evaluate(() => window.__queueReply = window.__afterSkip);
+    await page.clock.fastForward(2200);
+    await expect(queue.getByRole("listitem")).toHaveCount(1);
+    await expect(queue.getByRole("listitem")).toContainText("Office");
+  }
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toHaveLength(1);
+});

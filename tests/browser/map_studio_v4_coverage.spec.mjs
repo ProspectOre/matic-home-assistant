@@ -118,3 +118,28 @@ test("tapping an Activity map opens that clean and recovers from a broken image 
   await dialog.getByRole("combobox").selectOption(id);
   await expect(dialog.getByRole("img")).toBeVisible();
 });
+
+test("packaged live coverage clears on wrong floor, unavailable reads and layer exit", async ({page}) => {
+  const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged",
+    initialRobotStates:{"vacuum.synthetic":{state:"cleaning",attributes:{matic_entry_id:"synthetic-entry"}}}});
+  await page.clock.install();
+  await page.evaluate(() => {
+    const rings = [[[1,1],[2,1],[2,2],[1,2]]];
+    window.__liveCoverage = {map_session_key:"a".repeat(64),layers:{vacuum:rings,mop:[],both:[]}};
+    document.body.append(window.__panelFixture.createPanel());
+  });
+  const panel = page.locator(panelTag);
+  const coverage = () => panel.evaluate(el => el.getWorkspaceSnapshot().liveCoverage?.vacuum.length ?? 0);
+  await expect.poll(coverage).toBe(1);
+  for (const key of ["b","a",null,"a"]) {
+    await page.evaluate(k => window.__liveCoverage.map_session_key = k?.repeat(64),key);
+    await page.clock.fastForward(12500);
+    await expect.poll(coverage).toBe(key === "a" ? 1 : 0);
+  }
+  await panel.getByRole("button",{name:"Map options",exact:true}).click();
+  const toggle = panel.locator('[data-layer-control="coverage"]');
+  await expect(toggle).toHaveAttribute("aria-pressed","true");
+  await toggle.click();
+  await expect.poll(coverage).toBe(0);
+  await expect(toggle).toHaveAttribute("aria-pressed","false");
+});

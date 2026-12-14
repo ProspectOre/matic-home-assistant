@@ -85,11 +85,11 @@ The card's actions match what the robot is doing:
   times. The robot doesn't report its cleaning mode with its position, so the trail can't
   show vacuuming and mopping apart.
 
-- **Follow the robot** keeps the live robot centered; moving the map yourself
-  turns it off. **Ride along in 3D** also turns the view with the robot. Both
-  need a live position, and Ride along needs the robot's heading. If the
-  position drops out, the camera waits and carries on when it returns;
-  switching robots turns both off. Neither shows video from the robot's camera.
+- **Follow** centers on Matic. In 3D it turns with the robot when a heading is
+  available. Without a position it waits. Pan or tap the control again to exit.
+- **Live cleaning coverage** shows new passes observed on this floor since
+  tracking began. Solid outlines mean vacuumed, dashed mean mopped and double
+  mean both. Wi-Fi takes priority when enabled. Saved maps open separately.
 - **Wi-Fi signal** colors the cells the robot surveyed in four bands: strong
   (-55 dBm and up), good (-67 to -56), weak (-80 to -68) and very weak (below
   -80). Cells with few or old readings are fainter. Tap or click a spot to see

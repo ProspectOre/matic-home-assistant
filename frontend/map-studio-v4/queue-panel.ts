@@ -172,6 +172,13 @@ export const queueControls = ({
         : html`<p class="loading" role="status">${t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`;
     return html`<section class="queue" aria-labelledby="queue-heading"><h3 class="ms-section-heading" id="queue-heading">${heading}</h3>${content}</section>`;
   }
+  if ((!queue || queue.source === "current_room" || queue.source === "unavailable" || !steps.length || state.resources.queue.status !== "ready")
+    && !state.queuePending && !state.queueUncertainToken) {
+    return html`<section class="queue" aria-labelledby="queue-heading">
+      <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
+      <p class="ms-meta" role="status">${t("v4_queue_unknown", "Remaining stops are unknown. Checking the queue…")}</p>
+    </section>`;
+  }
   const areas = queueAreas(queue);
   if (rooms.length === 0 && areas.length === 0) return nothing;
   const options: QueueChoice[] = [
@@ -237,7 +244,7 @@ export const queueControls = ({
     const mode = selectedKind === "area" ? cleaningMode : queueMode;
     const coverage = selectedKind === "area" ? coverageSetting : queueSetting;
     const needsSettings = cleanAgain && addingRoom && (!queueMode || !queueSetting);
-    return html`<button class="ms-row" type="button" aria-disabled=${held || needsSettings ? "true" : nothing}
+    return html`<button class=${cleanAgain && (edited || addingRoom) ? "ms-btn ms-btn--primary" : "ms-btn ms-btn--secondary"} type="button" aria-describedby="queue-effect" aria-disabled=${held || needsSettings ? "true" : nothing}
       @click=${() => {
         const latest = currentState();
         const latestCatalog = latest.resources.plans.status === "ready" ? latest.resources.plans.value : null;
@@ -250,7 +257,7 @@ export const queueControls = ({
           ...(cleanAgain && coverage ? { coverageSetting: coverage } : {}),
           scope });
       }}
-    ><span class="ms-row__body">${label}</span></button>`;
+    >${label}</button>`;
   };
   const planFollows = queue !== null && queue.source !== "executor" && steps.some((step) => step.source === "executor");
   const sourceLabel = (source: QueueSnapshot["source"]): string =>
@@ -333,14 +340,19 @@ export const queueControls = ({
       ${queue?.source === "robot" || queue?.source === "executor" ? nothing : html`<p class="ms-meta">${areas.length > 0
         ? t("v4_queue_area_scope", "Skip and Clean next apply only to rooms and areas in the queue.")
         : t("v4_queue_room_scope", "Skip and Clean next apply only to rooms in the queue.")}</p>`}
-      ${keyed(JSON.stringify([selection, matching.length, selectedQueued?.cleaningMode, selectedQueued?.coverageSetting]), html`<div class="ms-group" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: selectedName })}>
+      ${keyed(JSON.stringify([selection, matching.length, selectedQueued?.cleaningMode, selectedQueued?.coverageSetting]), html`<p class="ms-meta" id="queue-effect">${canMove
+        ? t("v4_queue_move_hint", "Clean next moves {room} after the current stop. Skip removes it from this clean.", { room: selectedName })
+        : canSkip ? t("v4_queue_skip_hint", "Skip removes {room} from this clean.", { room: selectedName })
+        : t("v4_queue_end_hint", "Add {room} to the end of this clean.", { room: selectedName })}</p>
+      <div class="queue-actions" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: selectedName })}>
         ${!canSkip ? nothing : button("skip_room", t("v4_queue_skip", "Skip"))}
         ${!canMove ? nothing : button("clean_room_next", t("v4_queue_next", "Clean next"))}
         ${!canRepeat ? nothing : button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : edited
           ? selectedCurrent ? t("v4_queue_restart", "Restart room") : t("v4_queue_apply", "Apply settings")
           : t("v4_queue_again", "Clean again"))}
       </div>`)}`}
-      ${state.queuePending ? html`<p class="ms-meta" role="status">${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
+      ${state.queuePending ? html`<p class="ms-meta" role="status">${state.pendingChange ? html`<strong><bdi>${state.pendingChange.name}</bdi> · ${state.pendingChange.change === "skip_room"
+        ? t("v4_queue_skip", "Skip") : state.pendingChange.change === "clean_room_next" ? t("v4_queue_next", "Clean next") : t("v4_queue_updating", "Updating settings")}</strong><br>` : nothing}${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">
         <p>${t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.")}</p>
         <button class="ms-btn ms-btn--secondary" type="button" @click=${() => dispatch({

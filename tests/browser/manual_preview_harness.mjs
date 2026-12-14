@@ -63,6 +63,8 @@ export async function setupEffects(page, { initialPreview = null, previewProvide
     window.manualPreviewHarness.previewProvider = new Function(`return (${providerSource})`)();
     window.manualPreviewHarness.effectsDependencies = {
       setAccessDeniedHandler: (callback) => { window.manualPreviewHarness.accessDenied = callback; },
+      queue: async () => ({entryId:store.value.selection.entryId, runId:store.value.lastRun?.runId ?? null,
+        source:"robot",observedAt:Date.now()/1000,areas:[],steps:[{kind:"room",id:"room-a",name:"Kitchen",position:"current",source:"robot"}]}),
       catalog: async () => new Promise(() => {}),
       history: async () => state.resources.history.value,
       plans: async () => state.resources.plans.value,

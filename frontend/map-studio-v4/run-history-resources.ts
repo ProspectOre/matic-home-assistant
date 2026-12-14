@@ -1,3 +1,4 @@
+import { watchCoverage } from "./live-coverage";
 import * as runData from "./run-history-data";
 import type { PoseModel } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
@@ -35,6 +36,7 @@ export class RunHistoryResources {
   #seenContext = "";
   #lastSeenKey = "";
   #lastSeenCompletedKey = "";
+  readonly #stopCoverage: () => void;
   readonly #unwatchOwner: () => void;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, requests: ResourceRequests, callbacks: RunHistoryCallbacks) {
@@ -42,6 +44,7 @@ export class RunHistoryResources {
     this.#backend = backend;
     this.#requests = requests;
     this.#callbacks = callbacks;
+    this.#stopCoverage = watchCoverage(store, backend);
     this.#unwatchOwner = store.subscribe((state) => {
       const owner = JSON.stringify([state.owner?.userKey, state.owner?.entryKey,
         state.selection.entryId, state.resources.entry?.entryId, state.resources.entry?.mapSessionKey,
@@ -135,6 +138,7 @@ export class RunHistoryResources {
     this.#requests.cancel("last-seen");
     this.#unwatchRuns?.();
     this.#unwatchRuns = null;
+    this.#stopCoverage();
     this.#unwatchOwner();
     this.#retireThumbnails();
   }

@@ -76,7 +76,7 @@ export const wifiLegend = ({ layer, compact, scene, spot, locale, imperial, t }:
       .wifi-legend > :last-child:not(summary) { padding-block-end: var(--ms-space-2); }
       .wifi-bands { display: grid; grid-template-columns: 1.25rem 1fr auto; align-items: center; gap: 0.125rem var(--ms-space-2); padding: 0; list-style: none; }
       .wifi-bands li { display: contents; }
-      .wifi-swatch { block-size: 0.625rem; border-radius: 0.25rem; background: var(--swatch); }
+      .wifi-swatch { block-size: 0.625rem; border-radius: 0.25rem; background: var(--swatch); inline-size: var(--strength); outline: 1px solid var(--ms-text); }
       .wifi-swatch[data-band=dead] { outline: 1.5px solid var(--ms-text); outline-offset: -1.5px; }
       [data-wifi-spot] { display: flex; flex-wrap: wrap; gap: 0 var(--ms-space-2); }
       [data-wifi-spot] > :first-child { flex-basis: 100%; }
@@ -90,7 +90,7 @@ export const wifiLegend = ({ layer, compact, scene, spot, locale, imperial, t }:
       <summary>${t("v4_wifi_signal", "Wi-Fi signal")}</summary>
       <p class="ms-meta" data-wifi-coverage>${t("v4_wifi_samples_note", "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.")}</p>
       <ul class="wifi-bands">${WIFI_BANDS.map(({ band: name, colour }, index) => html`
-        <li><span class="wifi-swatch" data-band=${name} style=${`--swatch: rgb(${colour.join(" ")})`}></span>
+        <li><span class="wifi-swatch" data-band=${name} style=${`--strength: ${100 - 20 * index}%; --swatch: rgb(${colour.join(" ")})`}></span>
           <span>${bandName(name, t)}</span><small class="ms-meta">${bandRange(index, t)}</small></li>`)}
       </ul>
       <p data-wifi-spot aria-live="polite">${!spot

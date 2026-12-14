@@ -4,14 +4,14 @@ import type { Channel } from "./theme-probe";
 export type WifiBand = "strong" | "good" | "weak" | "dead";
 
 /**
- * Strongest first, each from its lowest whole dBm. Okabe and Ito's colours,
+ * Strongest first, each from its lowest whole dBm. Distinct hues,
  * which stay apart under the common kinds of colour blindness.
  */
 export const WIFI_BANDS: readonly { readonly band: WifiBand; readonly from: number; readonly colour: Channel }[] = [
   { band: "strong", from: -55, colour: [0, 114, 178] },
   { band: "good", from: -67, colour: [0, 158, 115] },
   { band: "weak", from: -80, colour: [230, 159, 0] },
-  { band: "dead", from: -Infinity, colour: [213, 94, 0] },
+  { band: "dead", from: -Infinity, colour: [185, 48, 111] },
 ];
 
 /** The band of a reading as it is shown, in whole dBm. */

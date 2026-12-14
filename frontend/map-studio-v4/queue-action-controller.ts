@@ -46,6 +46,8 @@ interface QueueScope {
   readonly dataMode: WorkspaceState["dataMode"];
   readonly command: WorkspaceState["command"];
   readonly smartStop: boolean;
+  readonly run: string | null;
+  readonly frame: string | null;
   readonly queuePending: boolean;
   readonly queueUncertainToken: string | null;
 }
@@ -359,13 +361,15 @@ export class QueueActionController {
       dataMode: state.dataMode,
       command: state.command,
       smartStop: state.smartStop !== null,
+      run: state.lastRun?.outcome === "running" ? state.lastRun.runId : null,
+      frame: state.resources.entry?.mapSessionKey ?? null,
       queuePending: state.queuePending,
       queueUncertainToken: state.queueUncertainToken,
     };
   }
 
   #sameScope(left: QueueScope, right: QueueScope): boolean {
-    return left.userKey === right.userKey && left.ownerEntryKey === right.ownerEntryKey
+    return left.run === right.run && left.frame === right.frame && left.userKey === right.userKey && left.ownerEntryKey === right.ownerEntryKey
       && left.entryId === right.entryId && left.floorId === right.floorId
       && left.generation === right.generation && left.catalog === right.catalog
       && left.entityId === right.entityId && left.projectionEntryKey === right.projectionEntryKey
@@ -385,7 +389,7 @@ export class QueueActionController {
     const authorityChanged = next.allowed !== this.#scope.allowed || next.hostConnected !== this.#scope.hostConnected
       || next.administrator !== this.#scope.administrator || next.robotConnected !== this.#scope.robotConnected
       || next.pageActive !== this.#scope.pageActive;
-    const locationChanged = next.floorId !== this.#scope.floorId || next.generation !== this.#scope.generation;
+    const locationChanged = next.run !== this.#scope.run || next.frame !== this.#scope.frame || next.floorId !== this.#scope.floorId || next.generation !== this.#scope.generation;
     if (identityChanged || authorityChanged || locationChanged) {
       for (const operation of this.#ledger.operations.values()) {
         if (operation.userKey === this.#scope.userKey && operation.ownerEntryKey === this.#scope.ownerEntryKey
@@ -409,7 +413,8 @@ export class QueueActionController {
     const queueUncertainToken = operation?.status === "uncertain" ? operation.token : null;
     const state = this.#store.value;
     if (state.queuePending !== queuePending || state.queueUncertainToken !== queueUncertainToken) {
-      this.#store.dispatch({ type: "result", queuePending, queueUncertainToken });
+      this.#store.dispatch({ type: "result", queuePending, queueUncertainToken,
+        pendingChange: queuePending && operation ? { change: operation.action.change, name: operation.action.name } : undefined });
     }
   }
 

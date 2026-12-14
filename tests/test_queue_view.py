@@ -79,7 +79,7 @@ def _checkpoint(rooms, **fields):
     )
 
 
-def test_executor_fallback_starts_at_current_unsettled_room_and_keeps_settings():
+def test_executor_fallback_keeps_settings_without_recreating_a_waiting_queue():
     checkpoint = _checkpoint(
         [
             ("old", "Old", "vacuum", "quick"),
@@ -97,10 +97,10 @@ def test_executor_fallback_starts_at_current_unsettled_room_and_keeps_settings()
 
     rows = _managed_rows(steps.rooms, rooms, "room_2")
 
-    assert [row["id"] for row in rows] == ["room_2", "room_3"]
-    assert [row["position"] for row in rows] == ["current", "waiting"]
-    assert [row["cleaning_mode"] for row in rows] == ["mop", "vacuum"]
-    assert {row["source"] for row in rows} == {"executor"}
+    assert [row["id"] for row in rows] == ["room_2"]
+    assert [row["position"] for row in rows] == ["current"]
+    assert [row["cleaning_mode"] for row in rows] == ["mop"]
+    assert {row["source"] for row in rows} == {"current_room"}
 
 
 def test_executor_fallback_does_not_guess_when_current_room_is_not_in_plan():
@@ -283,9 +283,10 @@ async def test_queue_fallback_uses_the_checkpoint_after_the_robot_read(monkeypat
     response = await MaticQueueView().get(_request(), "entry-1")
     body = json.loads(response.body)
 
-    assert body["source"] == "executor"
-    assert [room["id"] for room in body["steps"]] == ["room_1", "room_2"]
-    assert [room["position"] for room in body["steps"]] == ["current", "waiting"]
+    assert body["source"] == "current_room"
+    assert [room["id"] for room in body["steps"]] == ["room_1"]
+    assert body["steps"][0]["cleaning_mode"] == "vacuum"
+    assert [room["position"] for room in body["steps"]] == ["current"]
 
 
 async def test_queue_route_falls_back_to_the_current_room_without_a_managed_run(

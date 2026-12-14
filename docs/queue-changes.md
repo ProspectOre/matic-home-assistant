@@ -39,9 +39,9 @@ While a clean is active, Matic Map's Home lists what is left of it. The read
 is private to the selected robot and is polled only during a live clean.
 
 - The part the robot is on comes from the robot's own queue, in robot order,
-  with each room's known mode and coverage. While that readback is
-  unavailable, a plan run lists the part's remaining rooms from the run, and
-  an app-originated clean shows only the current room.
+  with each room's known mode and coverage. If that readback is unavailable or stale,
+  the remaining stops are unknown. Queue edits wait for fresh data. Crossing
+  a room never puts it back in the waiting list.
 - During a plan run, the parts after it follow in run order: their rooms and
   custom areas, each with its mode and coverage. A custom area the robot is
   cleaning is listed as the current item. Skipped and finished rooms and
@@ -49,8 +49,8 @@ is private to the selected robot and is polled only during a live clean.
 
 The list says where its order comes from, such as **Robot queue, then the
 plan**, and never changes order before Home Assistant confirms a change. While
-a command is pending or the robot is offline, the last confirmed list stays
-visible. A custom area cleaned outside a plan run, for example one started in
+a change is pending, another change cannot be sent. After a timeout, check
+the robot’s queue before making another change. Nothing retries automatically. A custom area cleaned outside a plan run, for example one started in
 the Matic app, is named but can't be changed here.
 
 Under **Change this clean**, the current step says **Cleaning now**. Select the arrow

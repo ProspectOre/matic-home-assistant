@@ -388,9 +388,19 @@ export async function installPanelFixture(page, {
         return json(entryB ? entryBHistory : history);
       }
       // A spec that reads the live queue sets window.__queueReply.
-      if (window.__queueReply && path === "/api/matic_robot/queue/synthetic-entry") return json(window.__queueReply);
+      if (path === "/api/matic_robot/queue/synthetic-entry") {
+        if (window.__queueReply === null) return new Response(null,{status:503});
+        const steps = ["Kitchen","Office"].map((name,i) => ({name,id:i ? "room-b" : "room-a",kind:"room",
+          position:i ? "waiting" : "current",source:"robot",cleaning_mode:null,coverage_setting:null}));
+        return json({observed_at: Date.now()/1000, ...(window.__queueReply ?? {
+          entry_id:"synthetic-entry",run_id:null,source:"robot",current_room_id:"room-a",areas:[],steps})});
+      }
       // A spec that reads Cleaning history sets window.__runHistory; __holdRuns
       // holds each read in window.__heldRuns until the spec releases it.
+      if (path.endsWith("runs/synthetic-entry?coverage=live")) {
+        window.__coverageReads = (window.__coverageReads ?? 0) + 1;
+        return json(window.__liveCoverage ?? {});
+      }
       if (window.__runHistory && path === "/api/matic_robot/runs/synthetic-entry") {
         if (!window.__holdRuns) return json(window.__runHistory);
         return new Promise((resolve) => (window.__heldRuns ??= []).push(() => resolve(json(window.__runHistory))));

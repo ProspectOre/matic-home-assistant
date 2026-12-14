@@ -30,8 +30,12 @@ image. It does not infer coverage from a route or align old floors to a live map
 
 The Android library references `map_combined_coverage`, `CoverageMapTile`
 and `process_coverage_map_tile_message`. The app's `coverage.gdshader` reads
-sweep and mop from the low and high nibbles of a texture. The docked robot
-returned no live tiles, so the wire encoding and tile placement remain unverified.
+sweep and mop from the low and high nibbles of a texture. Two active-clean samples yielded 91 and 119 distinct pages. The 32 × 32 cells
+are column-major at 15 mm. Both mission envelopes and the signed cell origin
+must agree with the page key. Tiles lack a run identifier, so a private session
+key brackets every read. Only count increases over the first read are displayed.
+A partial initial collection may omit a page. The live view cannot reconstruct
+passes before tracking started or prove when an individual cell was cleaned.
 
 ## Cleaning history (`coverage_session_history`)
 

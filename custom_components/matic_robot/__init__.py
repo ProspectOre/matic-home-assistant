@@ -48,6 +48,7 @@ from .frontend import (
     clear_slam_scene_cache,
     track_floor_layers,
 )
+from .live_coverage import LiveCoverage
 from .llm import async_register_matic_llm_api
 from .media_source import existing_photo_attachment_source
 from .migrations import (
@@ -98,6 +99,7 @@ class MaticRuntimeData:
     cleaning_mode: CleaningMode = CleaningMode.BOTH
     coverage_setting: CoverageSetting = CoverageSetting.OPTIMAL
     photo_tours: PhotoTours = field(default_factory=PhotoTours)
+    live_coverage: LiveCoverage = field(default_factory=LiveCoverage)
 
 
 MaticConfigEntry = ConfigEntry[MaticRuntimeData]

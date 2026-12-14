@@ -813,6 +813,7 @@ test("an old owner's late queue reply cannot clear the current owner's operation
       status: "ready", problem: null, value: state.resources.plans.value,
     } } });
     const afterOwnerSwitch = h.store.value.queuePending;
+    h.store.replace({...h.store.value, resources:{...h.store.value.resources,queue:state.resources.queue}});
     const secondAction = { ...firstAction, change: "clean_room_next", scope: h.queueScope() };
     const second = h.effects.executeAction(secondAction);
     for (let i = 0; i < 20 && h.calls.length < 2; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));

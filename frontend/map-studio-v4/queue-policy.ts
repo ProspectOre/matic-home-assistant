@@ -10,6 +10,10 @@ export const canChangeQueue = (state: WorkspaceState): boolean =>
   state.pageActive && state.host.connected && state.host.administrator && state.host.robotConnected
   && state.dataMode === "live" && state.activity === "cleaning" && state.smartStop === null
   && (state.command === "idle" || state.command === "failed" || state.command === "starting")
+  && state.selection.floorId === "current" && !state.floor.readOnly
+  && state.resources.queue.status === "ready" && state.resources.queue.value?.entryId === state.selection.entryId
+  && (state.resources.queue.value.source === "robot" || state.resources.queue.value.source === "executor")
+  && state.resources.queue.value.steps.length > 0
   && !state.queuePending && state.queueUncertainToken === null;
 
 /**

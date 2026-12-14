@@ -1744,7 +1744,7 @@ test.describe("cleaning history", () => {
 
 test.describe("change this clean", () => {
   test("keeps queue actions for normalized room phrases, IDs, and explicit room targets", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "cleaning" });
+    const gallery = await loadGallery(page, { scenario: "cleaning-live-queue" });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
     for (const [currentArea, target] of [
       ["the   Living   room", null],
@@ -1753,7 +1753,11 @@ test.describe("change this clean", () => {
     ]) {
       await gallery.evaluate((element, [reportedArea, activeTarget]) => {
         const state = element.getWorkspaceSnapshot();
-        element.replaceWorkspaceState({ ...state, currentArea: reportedArea, lastRun: {
+        const queue = state.resources.queue.value;
+        element.replaceWorkspaceState({ ...state, currentArea: reportedArea,
+          resources: {...state.resources,queue:{...state.resources.queue,value:{...queue,runId:"run-room",currentRoomId:"room-b",
+            steps:[{...queue.steps.find(step=>step.id==="room-b"),position:"current"},{...queue.steps.find(step=>step.id==="room-a"),position:"waiting"}]}}},
+          lastRun: {
           ...state.lastRun, runId: "run-room", outcome: "running", target: activeTarget,
         } });
       }, [currentArea, target]);
@@ -1849,26 +1853,28 @@ test.describe("change this clean", () => {
   });
 
   test("offers skip, clean next and clean again for the room the robot is in, or one picked", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "cleaning" });
+    const gallery = await loadGallery(page, { scenario: "cleaning-live-queue" });
     await page.evaluate(() => {
       window.__queueActions = [];
       document.addEventListener("matic-workspace-action", (event) => window.__queueActions.push(event.detail));
     });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
-    await expect(queue).toContainText("Skip and Clean next apply only to rooms in the queue.");
+    await expect(queue).toContainText("Skip removes Kitchen from this clean.");
     const room = queue.getByRole("combobox", { name: "Room" });
     await expect(room.locator("option:checked")).toHaveText("Kitchen");
     const actions = queue.getByRole("group", { name: "Change Kitchen" }).getByRole("button");
-    await expect(actions).toHaveText(["Skip", "Clean next", "Clean again"]);
-    // One inset group of rows (A2), not three boxed buttons.
-    expect(await actions.evaluateAll((rows) => rows.map((row) => [getComputedStyle(row.parentElement).borderRadius !== "0px", getComputedStyle(row).borderRadius])))
-      .toEqual([[true, expect.stringMatching(/px 0px 0px$/u)], [true, "0px"], [true, expect.stringMatching(/^0px 0px/u)]]);
+    await expect(actions).toHaveText(["Skip", "Clean again"]);
+    for (const button of await actions.all()) {
+      const box = await button.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
     await actions.nth(0).click();
-    await room.selectOption({ label: "Office" });
-    await queue.getByRole("group", { name: "Change Office" }).getByRole("button", { name: "Clean again" }).click();
+    await room.selectOption({ label: "Living room" });
+    await queue.getByRole("group", { name: "Change Living room" }).getByRole("button", { name: "Clean again" }).click();
     expect(await page.evaluate(() => window.__queueActions.map(({ scope, targetId, ...action }) => action))).toEqual([
       { id: "change-queue", change: "skip_room", kind: "room", name: "Kitchen" },
-      { id: "change-queue", change: "clean_room_again", kind: "room", name: "Office" },
+      { id: "change-queue", change: "clean_room_again", kind: "room", name: "Living room" },
     ]);
 
     // While the robot confirms a change, the buttons hold and say so.
@@ -1895,12 +1901,12 @@ test.describe("change this clean", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, queue: {
         status: "ready", problem: null, value: { entryId: state.selection.entryId, runId: "run-a",
-          source: "current_room", observedAt: 100, currentRoomId: "room-kitchen", areas: [], steps: [
-            { kind: "room", id: "room-kitchen", name: "Kitchen", position: "current", source: "current_room", cleaningMode: null, coverageSetting: null },
+          source: "robot", observedAt: 100, currentRoomId: "room-a", areas: [], steps: [
+            { kind: "room", id: "room-a", name: "Kitchen", position: "current", source: "robot", cleaningMode: null, coverageSetting: null },
           ] },
       } } });
     });
-    const clean = queue.getByRole("button", { name: "Clean again" });
+    const clean = queue.getByRole("button", { name: /Clean again|Restart room/ });
     await expect(queue.getByRole("combobox", { name: "Coverage" }).locator("option:checked")).toHaveText("No change");
     await clean.click();
     await queue.getByRole("combobox", { name: "Cleaning mode" }).selectOption("mop");

@@ -43,7 +43,7 @@ export const trailVisible = (state: WorkspaceState): boolean => {
 export const layersNeeded = (state: WorkspaceState, scene: SceneModel | null): "now" | "soon" | null => {
   const live = state.dataMode === "live" && state.selection.floorId === "current";
   if (state.seen || trailVisible(state) || (state.workflow === "photos" && state.photoMarks)
-    || (live && !state.floor.readOnly && (state.wifiSignal || state.floorTypes))) return "now";
+    || (live && !state.floor.readOnly && (state.wifiSignal || state.floorTypes || state.liveCoverage))) return "now";
   return state.optionalUiReady && state.map.available && (live
     || scene?.metadata.rooms.length
       && (state.labelsVisible || roomColours(state) || selectedRoomNames(state).size)) ? "soon" : null;

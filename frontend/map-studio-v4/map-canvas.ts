@@ -715,8 +715,8 @@ export class MaticMapCanvasV4 extends LitElement {
     // another camera. Without a scene there is nothing to fit, switch or inspect.
     const showCamera = view === "three";
     const showMapChoices = state.workflow !== "areaReview";
-    const followAvailable = canFollowRobot(state, "follow")
-      && Boolean(this.#renderer?.robotMoving);
+    const followAvailable = state.followMode !== "off" || (canFollowRobot(state, "follow")
+      && (state.activity === "cleaning" || Boolean(this.#renderer?.robotMoving)));
     return html`
       <div class="map-rail" data-map-control>
         ${saved ? html`
@@ -750,7 +750,7 @@ export class MaticMapCanvasV4 extends LitElement {
             ${this.#mapOptionsOpen ? this.#renderControlPanel() : nothing}
           </details>` : nothing}
           ${!showMapChoices ? html`<button class="ms-btn ms-btn--icon ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_map_controls_help", "Map controls")} aria-expanded=${String(Boolean(this.help))} aria-controls="navigation-help" @click=${this.#toggleHelp}>${icon(iconHelp)}</button>` : nothing}
-          ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode === "follow" ? "off" : "follow" })}>${state.followMode === "ride" ? this.#t("v4_ride_along_short", "Ride along") : state.followMode === "follow" ? this.#t("v4_following", "Following") : this.#t("v4_follow_map", "Follow")}</button>` : nothing}
+          ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${state.followMode === "ride" ? this.#t("v4_ride_along_short", "Ride along") : state.followMode === "follow" ? this.#t("v4_following", "Following") : this.#t("v4_follow_map", "Follow")}</button>` : nothing}
         </div>
 
         ${this.help ?? nothing}
