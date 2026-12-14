@@ -25,6 +25,7 @@ export const shellWorkflowStyles = css`
     /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
     .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
     .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
+    .clean-bar .ms-btn--secondary { border-color: transparent; }
     .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
     @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
@@ -77,11 +78,16 @@ export const shellWorkflowStyles = css`
     .narrow .home-shortcuts article.shortcut:not(:only-child) { padding: 2px var(--ms-space-2); min-block-size: 3.25rem; }
     .narrow .home-shortcuts article:not(:only-child) .shortcut-open { padding-block: 2px; min-block-size: var(--ms-control); align-items: center; }
     .home-shortcuts article.shortcut { position: relative; isolation: isolate; }
-    .home-shortcuts .shortcut-open::after { content: ""; position: absolute; inset: 0; }
+    .home-shortcuts article:not(.runnable) .shortcut-open::after { content: ""; position: absolute; inset: 0; }
     .home-shortcuts article.shortcut > .ms-btn { position: relative; z-index: 1; }
-    .home-shortcuts article.shortcut > [data-launcher^="run:"] { min-inline-size: 5rem; min-block-size: 3rem; padding-inline: var(--ms-space-3); }
+    .home-shortcuts article.shortcut.runnable { padding: 0; border-color: transparent; min-block-size: 3.25rem; gap: 0; }
+    .runnable .shortcut-run { --ms-local: inherit; min-inline-size: 0; min-block-size: 3rem; align-self: stretch; padding: var(--ms-space-2) var(--ms-space-3); }
+    .shortcut-run .run-label { font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
+    .shortcut-run:not([aria-disabled]) .run-label { color: var(--ms-resolved-indicator, var(--ms-accent)); }
+    .home-shortcuts article.runnable .shortcut-open { align-items: center; color: var(--ms-text-quiet); min-inline-size: 3rem; min-block-size: 3rem; }
+    .home-shortcuts article.runnable .shortcut-open .ms-icon { inline-size: 1.125rem; block-size: 1.125rem; }
     .home-shortcuts .shortcut-open { position: static; --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
-    .shortcut > .ms-btn { border-color: transparent; border-radius: var(--ms-radius-pill); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
+    .shortcut:not(.runnable) > .ms-btn { border-color: transparent; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
     .home-shortcuts .shortcut-edit {
       grid-template: auto / auto minmax(0, 1fr) auto; align-items: center;
       min-block-size: 3.25rem; padding: 2px var(--ms-space-1); gap: var(--ms-space-1);
@@ -98,9 +104,10 @@ export const shellWorkflowStyles = css`
     .quick-actions .card-lines { display: block; margin-block-start: 0.125rem; color: var(--ms-text); font: var(--ms-t-meta); }
     .quick-actions .ms-row[aria-disabled="true"] .card-lines { color: var(--ms-text-disabled); }
     /* A held shortcut's reason is the one thing that says why: readable text. */
-    .quick-actions .ms-row[aria-disabled="true"] .line[data-tone="warning"] { color: var(--ms-text-quiet); }
+    .quick-actions .shortcut-run[aria-disabled="true"], .quick-actions .shortcut-run .line[data-tone="warning"] { color: var(--ms-text); border-color: transparent; }
+    .quick-actions .shortcut-run[aria-disabled="true"] .run-label { color: var(--ms-text-disabled); }
     @media (forced-colors: active) {
-      .home-shortcuts .shortcut, .shortcut > .ms-btn { border-color: ButtonBorder; }
+      .clean-bar .ms-btn--secondary, .home-shortcuts article.shortcut.runnable, .home-shortcuts .shortcut, .shortcut > .ms-btn { border-color: ButtonBorder; }
     }
     .quick-actions .line { display: block; padding-inline-start: 1.25rem; text-indent: -1.25rem; }
     .quick-actions .line .ms-icon { display: inline-block; inline-size: 1rem; block-size: 1rem; margin-inline-end: var(--ms-space-1); vertical-align: -0.1875rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }

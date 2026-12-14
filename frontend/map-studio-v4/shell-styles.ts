@@ -108,6 +108,7 @@ export const shellStyles = [tokens, base, controls, css`
     .inspector > .now-bar, .sheet-grip > .now-bar { --ms-local: var(--ms-surface-card); border-radius: var(--ms-radius-md); background: var(--ms-local); padding: var(--ms-space-2) var(--ms-space-3); }
     /* The spaces: a tab list under the wide Now bar, a tab bar at the foot of the phone sheet. */
     .inspector > .now-bar, .space-tabs { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
+    .space-tabs[role="tablist"] { border: 0; background: transparent; }
     .space-tabs > .ms-btn { padding-inline: 4px; }
     .ms-tabbar { --ms-local: var(--ms-surface-card); background: var(--ms-local); display: flex; flex: none; border-block-start: 1px solid var(--ms-line); }
     .ms-tabbar > .ms-btn { padding-inline: 2px; flex: 1 1 0; flex-direction: column; gap: 0; color: var(--ms-text-quiet); }

@@ -72,8 +72,8 @@ test("Home exposes four clean actions and keeps Run beside each shortcut on a ph
         row.locator(".shortcut-open").boundingBox(),
         row.getByRole("button", { name: /^Run / }).boundingBox(),
       ]);
-      expect(run.x).toBeGreaterThanOrEqual(open.x + open.width);
-      expect(run.x + run.width).toBeLessThanOrEqual(width);
+      expect(open.x).toBeGreaterThanOrEqual(run.x + run.width);
+      expect(open.x + open.width).toBeLessThanOrEqual(width);
       expect(run.y + run.height / 2).toBeGreaterThanOrEqual(open.y);
       expect(run.y + run.height / 2).toBeLessThanOrEqual(open.y + open.height);
       expect(Math.min(open.width, open.height, run.width, run.height)).toBeGreaterThanOrEqual(44);

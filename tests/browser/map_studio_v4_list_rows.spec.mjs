@@ -10,13 +10,13 @@ const roomsGroup = (gallery) => gallery.getByRole("list", { name: "Rooms to clea
 const roomBox = (gallery, name) => roomsGroup(gallery).getByRole("checkbox", { name: new RegExp(`^${name}( |$)`) });
 
 test.describe("list rows", () => {
-  test("a selected saved-map row carries a thick start edge that follows the writing direction", async ({ page }) => {
+  test("a selected saved-map row carries a checkmark in either writing direction", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history" });
-    const row = gallery.getByRole("button", { name: /\d+ of \d+$/ }).first();
+    const row = gallery.locator("button.snapshot[aria-current=true]");
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute("aria-current", "true");
-    // Colour alone does not mark selection (WCAG 1.4.1): a thick start edge does, and it
-    // takes no space, so the text sits where the same row's text sits unselected.
+    // Colour alone does not mark selection (WCAG 1.4.1): a checkmark does, and it
+    // keeps its space, so the text sits where the same row's text sits unselected.
     const probe = (current) => row.evaluate((element, value) => {
       element.setAttribute("aria-current", value);
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -25,19 +25,21 @@ test.describe("list rows", () => {
       const range = document.createRange();
       range.selectNodeContents(node);
       const box = range.getBoundingClientRect();
-      return { shadow: getComputedStyle(element).boxShadow, left: box.left, right: box.right, width: element.getBoundingClientRect().width };
+      const mark = getComputedStyle(element, "::after").visibility;
+      element.setAttribute("aria-current", "true");
+      return { mark, left: box.left, right: box.right, width: element.getBoundingClientRect().width };
     }, current);
     const both = async () => {
       const plain = await probe("false");
       return { plain, selected: await probe("true") };
     };
     const ltr = await both();
-    expect(ltr.plain.shadow).toBe("none");
-    expect(ltr.selected.shadow).toMatch(/ 3px 0px 0px 0px inset$/);
+    expect(ltr.plain.mark).toBe("hidden");
+    expect(ltr.selected.mark).toBe("visible");
     expect(Math.abs(ltr.selected.left - ltr.plain.left)).toBeLessThanOrEqual(0.5);
     expect(ltr.selected.width).toBe(ltr.plain.width);
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });
-    await expect.poll(async () => (await both()).selected.shadow).toMatch(/ -3px 0px 0px 0px inset$/);
+    await expect.poll(async () => (await both()).selected.mark).toBe("visible");
     const rtl = await both();
     expect(Math.abs(rtl.selected.right - rtl.plain.right)).toBeLessThanOrEqual(0.5);
     expect(rtl.selected.width).toBe(rtl.plain.width);

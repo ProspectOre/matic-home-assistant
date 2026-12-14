@@ -269,7 +269,7 @@ test.describe("home by state", () => {
       await expect(cleanBar(gallery).nth(2)).toHaveText("Clean an area");
       await expect(cleanBar(gallery).nth(3)).toHaveAccessibleName("Repeat");
       await expect(shortcutsGroup(gallery).locator(".shortcut")).toHaveCount(1);
-      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Daily clean/);
+      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Settings for Daily clean/);
       await expect(planCard(gallery).getByRole("button", { name: "Run Daily clean" })).toBeVisible();
       expect(await group.evaluate((element, other) => !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), await shortcutsGroup(gallery).elementHandle())).toBe(true);
       for (const name of ["Your plans", "Clean custom area", "Cleaning history", "Map history", "Map details"]) {
@@ -575,8 +575,8 @@ const planRun = (gallery) => planCard(gallery).getByRole("button", { name: "Run 
 test.describe("the plan card", () => {
   test("names the default plan with the picker's lines", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
-    await expect(planCard(gallery).locator(".shortcut-open strong bdi")).toHaveText("Daily clean");
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Settings for Daily clean");
+    await expect(planCard(gallery).locator(".shortcut-run strong bdi")).toHaveText("Daily clean");
     await expect(planCard(gallery).locator(".line")).toHaveCount(0);
   });
 
@@ -618,13 +618,13 @@ test.describe("the plan card", () => {
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "home" });
     await gallery.getByRole("button", { name: "Done" }).click();
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Settings for Daily clean/);
 
     await page.keyboard.press("Enter");
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "home" });
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Settings for Daily clean/);
   });
 
   // The installed panel routes a shortcut's select-plan and Run plan through
@@ -750,7 +750,7 @@ test.describe("the plan card", () => {
   // plan is already gone.
   test("Escape from a Run whose plan is gone returns home with focus on the card or heading", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await planCard(gallery).getByRole("button", { name: "Daily clean", exact: true }).click();
+    await planCard(gallery).getByRole("button", { name: "Settings for Daily clean", exact: true }).click();
     await gallery.locator("[data-plan-preview]").click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Daily clean" })).toBeVisible();
     await gallery.evaluate((element) => {
@@ -773,8 +773,8 @@ test.describe("the plan card", () => {
       const plans = state.resources.plans;
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, plans: plans.value.plans.map((plan) => ({ ...plan, name: longName })) } } } });
     }, name);
-    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(name);
-    await expect(planCard(gallery).locator(".shortcut-open strong bdi")).toHaveText(name);
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(`Settings for ${name}`);
+    await expect(planCard(gallery).locator(".shortcut-run strong bdi")).toHaveText(name);
     const title = planCard(gallery).locator(".card-name");
     const widths = await title.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
     expect(widths.scroll, JSON.stringify(widths)).toBeLessThanOrEqual(widths.client + 1);
@@ -815,7 +815,7 @@ test.describe("the plan card", () => {
     await expect.poll(() => focusedText(page)).toMatch(/^button Custom areas/);
     await openSavedMaps(gallery);
     await gallery.getByRole("button", { name: "Back to Activity", exact: true }).click();
-    await expect.poll(() => focusedText(page)).toMatch(/^button Maps/);
+    await expect.poll(() => focusedText(page)).toMatch(/^select Filter by type/);
     await spaceTab(gallery, "Home").click();
 
     // A workflow opened another way after a card press drops the card.

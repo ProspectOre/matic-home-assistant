@@ -144,6 +144,6 @@ Assistant; automations need only the saved name.
 ## Home shortcuts
 
 New plans and areas appear on **Home** by default. Turn off **Show on Home** to hide one.
-Tap a plan to edit it or **Run** to start. If shortcuts don’t load, tap **Try again** in settings.
+Tap a shortcut to run it. Tap the gear on the right to edit it. If shortcuts don’t load, tap **Try again** in settings.
 Tap the dotted handle beside **Shortcuts**. Drag a row by its handle or use the arrows.
 Each move saves automatically for you and this robot. Tap **Done** to exit.

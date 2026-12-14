@@ -2,7 +2,7 @@ import { AsyncDirective, directive } from "lit/async-directive.js";
 import { dragListRow } from "./list-drag";
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { icon, iconNoticeWarning } from "./icons";
+import { icon, iconSettings, iconNoticeWarning } from "./icons";
 import { iconReorder, iconMoveDown, iconMoveUp } from "./workflow-icons";
 import type { SavedArea, SavedPlan } from "./backend-contracts";
 import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
@@ -125,15 +125,25 @@ const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown
       <button class="ms-btn ms-btn--icon" type="button" data-shortcut-kind=${pin.kind} data-shortcut-id=${pin.id} data-move-direction="down" aria-label=${t("v4_move_shortcut_down", "Move {shortcut} down", { shortcut: name })} aria-disabled=${String(atEnd)} @click=${(event: Event) => { if (!atEnd) move(event, 1); }}>${icon(iconMoveDown)}</button>
     </span>` : nothing}</div>`;
   }
+  if (!paused && !capped && !review && !check) {
+    const settings = t("v4_shortcut_settings", "Settings for {name}", { name });
+    return html`<article class="ms-row shortcut runnable">
+      <button class="ms-row shortcut-run" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
+        aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}
+        aria-describedby=${held ? "home-reason" : reasonAction?.reason ? reasonId : nothing}
+        @click=${() => { if (enabled) host.run(pin); }}>
+        ${body}<span class="run-label">${t("v4_run", "Run")}</span>
+      </button>
+      <button class="ms-btn ms-btn--icon shortcut-open" type="button" title=${settings} aria-label=${settings}
+        data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${open}>${icon(iconSettings)}</button>
+    </article>`;
+  }
   return html`<article class="ms-row ms-row--card shortcut">
     <button class="ms-row shortcut-open" aria-label=${name} aria-describedby=${paused || capped || review || check ? reasonId : nothing} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${open}>${body}</button>
     ${paused || capped || checking ? nothing : review ? html`<button class="ms-btn ms-btn--secondary" type="button"
       aria-describedby=${reasonId} @click=${open}>${t("v4_review_shortcut", "Review")}</button>`
-      : check ? html`<button class="ms-btn ms-btn--secondary" type="button"
-      aria-describedby=${reasonId} @focus=${retryFocus()} @click=${() => host.emit({ type: "reload-plans" })}>${recheck ? t("v4_plan_check_again", "Check again") : t("v4_retry", "Try again")}</button>`
-      : html`<button class="ms-btn ms-btn--secondary" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
-      aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}
-      aria-describedby=${held ? "home-reason" : reasonAction?.reason ? reasonId : nothing} @click=${() => { if (enabled) host.run(pin); }}>${t("v4_run", "Run")}</button>`}
+      : html`<button class="ms-btn ms-btn--secondary" type="button"
+      aria-describedby=${reasonId} @focus=${retryFocus()} @click=${() => host.emit({ type: "reload-plans" })}>${recheck ? t("v4_plan_check_again", "Check again") : t("v4_retry", "Try again")}</button>`}
   </article>`;
 };
 

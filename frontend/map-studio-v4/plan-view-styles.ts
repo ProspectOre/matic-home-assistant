@@ -24,7 +24,7 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .plan-open .ms-row__body { gap: var(--ms-space-1); }
 .plan-open .ms-row__detail { color: var(--ms-text-quiet); }
 .plan-list-row > .plan-open { --ms-local: inherit; flex: 1; min-inline-size: 0; padding-inline: 0; }
-.plan-list-row > .plan-run { border-radius: var(--ms-radius-pill); flex: none; min-inline-size: var(--ms-control); min-block-size: var(--ms-control); padding-inline: var(--ms-space-4); }
+.plan-list-row > .plan-run { flex: none; min-inline-size: var(--ms-control); min-block-size: var(--ms-control); padding-inline: var(--ms-space-4); }
 .plan-run-reason { display: block; margin: 0 var(--ms-space-4) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
 .areas-row { margin-block-start: var(--ms-space-3); }
