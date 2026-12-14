@@ -328,6 +328,35 @@ test("room selection refreshes the gallery preview", async ({ page }) => {
   await expect.poll(previewRooms).toEqual(available.slice(1));
 });
 
+test("Plan search preserves selected rooms and order on a 20-room floor @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  await listHeader(gallery).getByRole("button", { name: "Save as plan" }).click();
+  const before = (await snapshot(page)).planDraft.rooms.map(room => room.roomId);
+  await gallery.evaluate(element => {
+    const state = element.getWorkspaceSnapshot();
+    const { plans } = state.resources;
+    const rooms = [...plans.value.rooms, ...Array.from({ length: 16 }, (_, i) => ({
+      ...plans.value.rooms[0], roomId: "extra-" + i, name: i === 15 ? "Guest bedroom" : "Room " + i,
+    }))];
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...plans, value: { ...plans.value, rooms } },
+    } });
+  });
+  const editor = gallery.locator('[data-plan-edit-group="rooms"]');
+  await editor.locator(":scope > summary").click();
+  const search = editor.getByRole("searchbox", { name: "Find a room" });
+  await search.fill("GUEST");
+  await editor.getByText("Guest bedroom", { exact: true }).click();
+  await expect(editor.getByRole("checkbox", { name: "Include Guest bedroom" })).toBeChecked();
+  await search.fill("zzzz");
+  await expect(editor.getByText("No matching rooms")).toBeVisible();
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(editor.locator('[aria-labelledby="edit-rooms"]').getByRole("checkbox", { name: /^Include / })).toHaveCount(20);
+  expect((await snapshot(page)).planDraft.rooms.map(room => room.roomId)).toEqual([...before, "extra-15"]);
+});
+
 test("Save as plan returns to the original room selection on discard @mobile", async ({ page }, info) => {
   const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
   await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
@@ -339,6 +368,12 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await expect(gallery.getByRole("heading", { name: "New plan", exact: true })).toBeVisible();
   await expect(gallery.getByText("Kitchen, Living room, and 2 more", { exact: true })).toBeVisible();
   await panelOf(gallery).screenshot({ path: info.outputPath("new-plan.png"), scale: "css", animations: "disabled" });
+  await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
+  const editor = gallery.locator('[data-plan-edit-group="rooms"]');
+  await expect(editor.getByText("4 rooms · Vacuum · Optimal", { exact: true })).toBeVisible();
+  await expect(editor.locator("[data-room-disclosure]").getByText("Vacuum · Optimal", { exact: true })).toHaveCount(0);
+  await expect(editor.getByRole("searchbox")).toHaveCount(0);
+  await panelOf(gallery).screenshot({ path: info.outputPath("plan-rooms.png"), scale: "css", animations: "disabled" });
   expect((await snapshot(page)).planDraft.rooms.map(room => room.cleaningMode)).toEqual(["vacuum", "vacuum", "vacuum", "vacuum"]);
   await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
   await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();

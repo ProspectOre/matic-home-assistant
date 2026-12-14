@@ -48,6 +48,9 @@ Kitchen, Living room, Office, then back to the dock
   their cleaning modes, vacuum coverage and Smart Stop settings. It copies the
   chosen settings, not extra work due today. Name the plan and save it, or
   cancel and discard the draft to return to the same room selection.
+- Open **Rooms** to see shared cleaning settings once or compare different settings
+  beside each room. Tap an unselected room to add it. On floors with eight or
+  more rooms, **Find a room** filters the list without changing the cleaning order.
 
 ## Room card
 

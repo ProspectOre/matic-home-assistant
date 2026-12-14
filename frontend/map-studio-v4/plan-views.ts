@@ -59,10 +59,12 @@ export class MaticPlanViewsV4 extends LitElement {
     state: { attribute: false },
     localize: { attribute: false },
     _moved: { state: true },
+    _roomQuery: { state: true },
   };
 
   /** The last move, said once in the polite region. */
   protected _moved = "";
+  protected _roomQuery = "";
   /** The control a move or an area change was made from, focused again once the rows have moved. */
   #refocus: string | null = null;
   /** Restore a toggled interval only within this edit session. */
@@ -89,9 +91,9 @@ export class MaticPlanViewsV4 extends LitElement {
     return formatNumber(this.state.locale, value);
   }
 
-  #editGroup(id: string, title: string, summary: string, body: unknown) {
+  #editGroup(id: string, title: string, summary: string, body: unknown, expanded?: string) {
     return html`<details class="edit-group" data-plan-edit-group=${id}>
-      <summary><span>${title}</span><small><bdi dir="auto">${summary}</bdi></small>${icon(iconChevronDown)}</summary>
+      <summary><span>${title}</span><small><bdi dir="auto">${summary}</bdi>${expanded ? html`<bdi dir="auto">${expanded}</bdi>` : nothing}</small>${icon(iconChevronDown)}</summary>
       <div class="edit-group__body">${body}</div>
     </details>`;
   }
@@ -378,6 +380,9 @@ export class MaticPlanViewsV4 extends LitElement {
     if (changed.has("state") && (this.state.workflow !== "plan" || this.state.planView !== "edit")) this._moved = "";
     // The menu belongs to the open room; it closes with it, and while a save holds Edit.
     const previous = changed.get("state") as WorkspaceState | undefined;
+    if (previous && (previous.planDraft.id !== this.state.planDraft.id || previous.workflow !== this.state.workflow
+      || this.state.planView !== "edit" || previous.generation !== this.state.generation
+      || previous.selection.floorId !== this.state.selection.floorId || (this.state.resources.plans.value?.rooms.length ?? 0) < 8)) this._roomQuery = "";
     if (previous && (previous.expandedRoom !== this.state.expandedRoom || this.state.planView !== "edit" || this.state.dialog || this.#held())) this.#roomMenu.open = false;
     if (previous && (previous.planDraft.id !== this.state.planDraft.id || previous.workflow !== this.state.workflow || this.state.planView !== "edit")) { this.#intervals.clear(); this.#choices.clear(); }
   }
@@ -512,7 +517,7 @@ export class MaticPlanViewsV4 extends LitElement {
    * in the draft's rooms, `position` its place in the run with the plan's
    * custom areas, and `last` the run's last place.
    */
-  #editRow(roomId: string, name: string, room: PlanRoom | null, index: number, position: number, last: number, ordered: boolean, atLimit: boolean, held: string | null) {
+  #editRow(roomId: string, name: string, room: PlanRoom | null, index: number, position: number, last: number, ordered: boolean, atLimit: boolean, held: string | null, common: boolean) {
     const missing = room !== null && !this.state.resources.plans.value?.rooms.some((candidate) => candidate.roomId === roomId);
     // A removed room keeps its saved settings until it moves or leaves the plan.
     const open = room !== null && !missing && this.state.expandedRoom === roomId;
@@ -533,7 +538,7 @@ export class MaticPlanViewsV4 extends LitElement {
         aria-describedby=${held ?? (limited ? "room-limit" : nothing)}
         @click=${(event: Event) => { if (held || limited) event.preventDefault(); }}
         @change=${() => this.#intent({ type: "toggle-room", roomId })}
-      ></label>
+      >${room ? nothing : html`<span class="ms-row__body"><span class="ms-row__title"><bdi>${name}</bdi></span></span>`}</label>
       ${room && missing ? html`<span class="ms-row__body" data-room-missing-row=${roomId}>
           <span class="ms-row__title"><bdi>${name}</bdi></span>
           <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
@@ -552,14 +557,14 @@ export class MaticPlanViewsV4 extends LitElement {
           ${ordered ? html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position + 1)}</span>` : nothing}
           <span class="ms-row__body">
             <span class="ms-row__title"><bdi>${name}</bdi></span>
-            ${open ? nothing : html`<span class="ms-row__detail">${settingLabel(this.#t, room)}</span>`}
+            ${open || common ? nothing : html`<span class="ms-row__detail">${settingLabel(this.#t, room)}</span>`}
             ${!open && smartStop ? html`<small data-smart-stop>${smartStop}</small>` : nothing}
             ${!open && schedule ? html`<small>${schedule} · ${scope}</small>` : nothing}
             ${this.#zoneNotes("room", roomId)}
             ${blocked ? this.#attention() : nothing}
           </span>
-          ${icon(iconChevronRight)}
-        </button>` : html`<span class="ms-row__body"><span class="ms-row__title"><bdi>${name}</bdi></span></span>`}
+          ${icon(iconChevronDown)}
+        </button>` : nothing}
       ${room && ordered ? html`<span class="edit-moves">
         ${this.#arrow(roomId, position, name, -1, position === 0, held)}
         ${this.#arrow(roomId, position, name, 1, position === last, held)}
@@ -729,7 +734,7 @@ export class MaticPlanViewsV4 extends LitElement {
             <small id=${problemId}>${problem}</small>` : nothing}
           ${this.#zoneNotes("area", area.areaId)}
         </span>
-        ${icon(iconChevronRight)}
+        ${icon(iconChevronDown)}
       </button>
       ${ordered ? html`<span class="edit-moves">
         ${this.#arrow(key, position, name, -1, position === 0, held, true)}
@@ -805,11 +810,10 @@ export class MaticPlanViewsV4 extends LitElement {
             aria-describedby=${held ?? (atLimit ? "area-limit" : nothing)}
             @click=${(event: Event) => { if (held || atLimit) event.preventDefault(); }}
             @change=${() => this.#toggleArea(area.id, area)}
-          ></label>
-          <span class="ms-row__body">
+          ><span class="ms-row__body">
             <span class="ms-row__title"><bdi>${area.name}</bdi></span>
             <span class="ms-row__detail">${settingLabel(this.#t, area)}</span>
-          </span>
+          </span></label>
         </li>`)}
       </ul>` : nothing}
     `;
@@ -887,19 +891,36 @@ export class MaticPlanViewsV4 extends LitElement {
       aria-describedby=${gate.described}
       @click=${() => this.#patch({ runBehavior: value })}
     >${label}</button>`;
+    const first = draft.rooms[0];
+    const common = !areas && first !== undefined && draft.rooms.length > 1 && draft.rooms.every(room =>
+      room.cleaningMode === first.cleaningMode && (first.cleaningMode === "mop" || room.coverageSetting === first.coverageSetting));
+    const query = this._roomQuery.trim().toLocaleLowerCase(state.locale);
+    const visible = query ? rows.filter(row => !row.area && nameOf(row.key).toLocaleLowerCase(state.locale).includes(query)) : rows;
+    const search = this.#t("v4_search_rooms", "Find a room");
     const roomsGroup = this.#editGroup("rooms", roomsLabel, roomsSummary, html`
       <h3 class="ms-sr-only" id="edit-rooms">${roomsLabel}</h3>
       ${atLimit ? html`<p class="ms-meta" id="room-limit">${this.#t("v4_plan_room_limit", "Can't add more rooms until you remove one; a plan holds up to {limit}.", {
         limit: this.#count(MAX_ROOM_SEQUENCE_SIZE),
       })}</p>` : nothing}
+      ${catalog.rooms.length < 8 ? nothing : html`<label class="ms-field plan-room-search">
+        <input type="search" aria-label=${search} placeholder=${search} .value=${this._roomQuery}
+          @input=${(event: Event) => { this._roomQuery = (event.currentTarget as HTMLInputElement).value; }}
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key !== "Escape" || !this._roomQuery) return;
+            event.preventDefault();
+            event.stopPropagation();
+            this._roomQuery = "";
+          }}>
+      </label>`}
+      ${query && !visible.length ? html`<span class="ms-meta" role="status">${this.#t("v4_room_search_empty", "No matching rooms")}</span>` : nothing}
       <ul class="ms-group" role="list" aria-labelledby="edit-rooms">
-        ${repeat(rows, (row) => row.key, (row) => row.area
+        ${repeat(visible, (row) => row.key, (row) => row.area
           ? this.#areaRow(row.area, row.position, last, ordered, held)
-          : this.#editRow(row.key, nameOf(row.key), row.room, row.index, row.position, last, ordered, atLimit, held))}
+          : this.#editRow(row.key, nameOf(row.key), row.room, row.index, row.position, last, ordered && !query, atLimit, held, common))}
       </ul>
-      ${this.#areaChoices(held)}
+      ${query ? nothing : this.#areaChoices(held)}
       <span class="ms-sr-only" role="status">${this._moved}</span>
-    `);
+    `, common ? [roomsAndAreas(this.#t, state.locale, draft.rooms.length, 0), settingLabel(this.#t, first)].join(" · ") : undefined);
     const orderGroup = this.#editGroup("cleaning-order", this.#t("plan_run_behavior", "Cleaning order"), orderSummary, html`
       <div class="order">
         <span class="ms-sr-only" id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>

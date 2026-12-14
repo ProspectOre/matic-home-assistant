@@ -51,10 +51,11 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 .edit-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-d1) var(--ms-ease-out); }
-.edit-disclosure[aria-expanded="true"] > .ms-icon { rotate: 90deg; }
-.edit-disclosure:dir(rtl) > .ms-icon { scale: -1 1; }
-/* scale applies before rotate, so the mirrored chevron turns the other way to point down. */
-.edit-disclosure[aria-expanded="true"]:dir(rtl) > .ms-icon { rotate: -90deg; }
+.edit-disclosure[aria-expanded="true"] > .ms-icon { rotate: 180deg; }
+.edit-group:not([open]) > summary bdi + bdi, .edit-group[open] > summary bdi:has(+ bdi) { display: none; }
+[aria-labelledby="edit-rooms"] > .ms-row { padding-block: 0; }
+[aria-labelledby="edit-rooms"] .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
+.plan-room-search input { font-size: 1rem; min-inline-size: 0; }
 .edit-moves { display: flex; }
 .relink { display: grid; flex: 1 0 100%; gap: var(--ms-space-1); padding-block-end: var(--ms-space-3); padding-inline-start: var(--ms-space-4); justify-items: start; }
 .run-end { display: grid; gap: var(--ms-space-2); }
