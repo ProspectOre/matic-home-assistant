@@ -59,11 +59,11 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .relink { display: grid; flex: 1 0 100%; gap: var(--ms-space-1); padding-block-end: var(--ms-space-3); padding-inline-start: var(--ms-space-4); justify-items: start; }
 .run-end { display: grid; gap: var(--ms-space-2); }
 .run-end > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
-/* The Schedule block: the room card is its only border; groups are separated
-   by space and a heading. */
-.schedule { display: grid; gap: var(--ms-space-3); min-inline-size: 0; margin-block-start: var(--ms-space-2); }
+.ms-split.room-mode { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+.room-mode .ms-field { min-inline-size: 0; align-content: end; }
+.schedule { display: grid; gap: var(--ms-space-2); min-inline-size: 0; border-block-start: 1px solid var(--ms-line); }
 .schedule-head { display: flex; align-items: center; gap: var(--ms-space-2); }
-.schedule-head > div:first-child { flex: 1; }
+.schedule-head h3 { flex: 1; }
 .schedule-head h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .sched-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); width: 100%; }
 .sched-summary > div { display: grid; min-width: 0; }

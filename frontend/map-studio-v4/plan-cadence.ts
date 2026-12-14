@@ -678,8 +678,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     }}
   >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === model.level}>${coverageLabel(t, option)}</option>`)}</select>`;
   return html`<section class="schedule" role="group" aria-label=${t("v4_room_cadence_named", "Cleaning frequency for {room}", { room: name })}>
-    <div class="schedule-head"><div><h3>${t("v4_room_schedule", "Cleaning frequency")}</h3>
-    <p class="schedule-note">${t("v4_cadence_smart_intro", "Choose when to mop or change vacuum coverage.")}</p></div>${overflow}</div>
+    <div class="schedule-head"><h3>${t("v4_room_schedule", "Cleaning frequency")}</h3>
+    ${overflow}</div>
     <details class="frequency-choice ms-group">
       <summary class="ms-row"><span>${choices.find(([key]) => key === choice)?.[1]}</span><span>${t("v4_cadence_scope", "How should this plan clean?")}</span>${icon(iconChevronRight)}</summary>
       <fieldset class="scope">

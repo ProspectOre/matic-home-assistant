@@ -1187,3 +1187,21 @@ test("fixed mode leaves shared defaults alone when the cleaning mode changes", a
   await expect(schedule.getByRole("switch", { name: "Vacuum rotation" })).not.toBeChecked();
   await expect(schedule.getByRole("switch", { name: "Occasional mopping" })).not.toBeChecked();
 });
+
+for (const width of [320, 390]) test(`room editor adapts to available width at ${width}px @mobile`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow: true });
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  const heading = gallery.locator(".mobile-sheet .panel-heading");
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  const row = gallery.locator('li:has(> [data-room-disclosure="room-a"])');
+  await gallery.getByRole("switch", { name: "Smart Stop for Kitchen" }).click();
+  await expect(row.getByRole("slider")).toBeVisible();
+  await expect(row.locator(".ms-row__detail")).toHaveCount(0);
+  const fields = row.locator(".room-mode select");
+  const tops = await fields.evaluateAll(items => items.map(item => item.offsetTop));
+  expect(tops[0] === tops[1]).toBe(width === 390);
+  await row.evaluate(el => el.scrollIntoView({ block: "start" }));
+  await page.screenshot({ path: info.outputPath(`editor-${width}.png`), scale: "css", animations: "disabled" });
+  expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});

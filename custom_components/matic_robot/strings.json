@@ -809,7 +809,6 @@
     "v4_count_shared_short": "Shared",
     "v4_count_plan_short": "This plan only",
     "v4_count_once": "Turn off to skip extra work this time. Completed work still counts toward room defaults.",
-    "v4_cadence_smart_intro": "Choose when to mop or change vacuum coverage.",
     "v4_cadence_shared_every_clean_hint": "{room}'s shared setting mops every clean. Choose Use room defaults to apply it.",
     "v4_deep_mop": "Double-pass mopping",
     "v4_deep_mop_scope": "Mop each area twice on every run.",

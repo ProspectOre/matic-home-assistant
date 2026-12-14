@@ -552,9 +552,9 @@ export class MaticPlanViewsV4 extends LitElement {
           ${ordered ? html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position + 1)}</span>` : nothing}
           <span class="ms-row__body">
             <span class="ms-row__title"><bdi>${name}</bdi></span>
-            <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
-            ${smartStop ? html`<small data-smart-stop>${smartStop}</small>` : nothing}
-            ${schedule ? html`<small>${schedule} · ${scope}</small>` : nothing}
+            ${open ? nothing : html`<span class="ms-row__detail">${settingLabel(this.#t, room)}</span>`}
+            ${!open && smartStop ? html`<small data-smart-stop>${smartStop}</small>` : nothing}
+            ${!open && schedule ? html`<small>${schedule} · ${scope}</small>` : nothing}
             ${this.#zoneNotes("room", roomId)}
             ${blocked ? this.#attention() : nothing}
           </span>
@@ -572,7 +572,7 @@ export class MaticPlanViewsV4 extends LitElement {
         <small>${this.#t("v4_plan_room_relink_note", "Keeps its settings and schedule. Schedule progress starts over. If its occupancy sensor comes from an area, map the new room to that area in the vacuum's settings.")}</small>
       </div>` : nothing}
       ${open && room ? html`<div class="ms-row--expanded">
-        <div class="ms-split">
+        <div class="ms-split room-mode">
           <label class="field ms-field">${this.#t("v4_cleaning_system", "Cleaning mode")}
             <select
               class="ms-select"
@@ -736,7 +736,7 @@ export class MaticPlanViewsV4 extends LitElement {
         ${this.#arrow(key, position, name, 1, position === last, held, true)}
       </span>` : nothing}
       ${open ? html`<div class="ms-row--expanded">
-        <div class="ms-split">
+        <div class="ms-split room-mode">
           <label class="field ms-field">${this.#t("v4_cleaning_system", "Cleaning mode")}
             <select
               class="ms-select"
