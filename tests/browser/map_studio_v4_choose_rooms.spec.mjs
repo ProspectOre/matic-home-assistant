@@ -328,7 +328,7 @@ test("room selection refreshes the gallery preview", async ({ page }) => {
   await expect.poll(previewRooms).toEqual(available.slice(1));
 });
 
-test("Plan search preserves selected rooms and order on a 20-room floor @mobile", async ({ page }) => {
+test("Plan search preserves selected rooms and order on a 20-room floor @mobile", async ({ page }, info) => {
   const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
   await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await listHeader(gallery).getByRole("button", { name: "Save as plan" }).click();
@@ -336,8 +336,9 @@ test("Plan search preserves selected rooms and order on a 20-room floor @mobile"
   await gallery.evaluate(element => {
     const state = element.getWorkspaceSnapshot();
     const { plans } = state.resources;
-    const rooms = [...plans.value.rooms, ...Array.from({ length: 16 }, (_, i) => ({
-      ...plans.value.rooms[0], roomId: "extra-" + i, name: i === 15 ? "Guest bedroom" : "Room " + i,
+    const names = [...Array.from({ length: 13 }, (_, i) => "Room " + i), "Guest bath", "Guest suite", "Guest bedroom"];
+    const rooms = [...plans.value.rooms, ...names.map((name, i) => ({
+      ...plans.value.rooms[0], roomId: "extra-" + i, name,
     }))];
     element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
       plans: { ...plans, value: { ...plans.value, rooms } },
@@ -346,9 +347,13 @@ test("Plan search preserves selected rooms and order on a 20-room floor @mobile"
   const editor = gallery.locator('[data-plan-edit-group="rooms"]');
   await editor.locator(":scope > summary").click();
   const search = editor.getByRole("searchbox", { name: "Find a room" });
-  await search.fill("GUEST");
+  await search.fill("guest");
+  await expect(editor.getByText("Selected (4) · Vacuum · Optimal")).toBeVisible();
+  await expect(editor.getByRole("checkbox")).toHaveCount(3);
+  await panelOf(gallery).screenshot({ path: info.outputPath("twenty.png"), scale: "css", animations: "disabled" });
   await editor.getByText("Guest bedroom", { exact: true }).click();
   await expect(editor.getByRole("checkbox", { name: "Include Guest bedroom" })).toBeChecked();
+  await expect(editor.getByText("Selected (5)")).toBeVisible();
   await search.fill("zzzz");
   await expect(editor.getByText("No matching rooms")).toBeVisible();
   await search.press("Escape");

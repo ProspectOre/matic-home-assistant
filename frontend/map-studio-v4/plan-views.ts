@@ -896,6 +896,9 @@ export class MaticPlanViewsV4 extends LitElement {
       room.cleaningMode === first.cleaningMode && (first.cleaningMode === "mop" || room.coverageSetting === first.coverageSetting));
     const query = this._roomQuery.trim().toLocaleLowerCase(state.locale);
     const visible = query ? rows.filter(row => !row.area && nameOf(row.key).toLocaleLowerCase(state.locale).includes(query)) : rows;
+    const selectedSummary = query
+      ? this.#t("v4_selected_rooms_count", "Selected ({count})", { count: this.#count(draft.rooms.length) })
+      : roomsAndAreas(this.#t, state.locale, draft.rooms.length, 0);
     const search = this.#t("v4_search_rooms", "Find a room");
     const roomsGroup = this.#editGroup("rooms", roomsLabel, roomsSummary, html`
       <h3 class="ms-sr-only" id="edit-rooms">${roomsLabel}</h3>
@@ -920,7 +923,7 @@ export class MaticPlanViewsV4 extends LitElement {
       </ul>
       ${query ? nothing : this.#areaChoices(held)}
       <span class="ms-sr-only" role="status">${this._moved}</span>
-    `, common ? [roomsAndAreas(this.#t, state.locale, draft.rooms.length, 0), settingLabel(this.#t, first)].join(" · ") : undefined);
+    `, common ? [selectedSummary, settingLabel(this.#t, first)].join(" · ") : query ? selectedSummary : undefined);
     const orderGroup = this.#editGroup("cleaning-order", this.#t("plan_run_behavior", "Cleaning order"), orderSummary, html`
       <div class="order">
         <span class="ms-sr-only" id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
