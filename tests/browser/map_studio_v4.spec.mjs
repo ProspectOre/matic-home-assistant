@@ -1794,9 +1794,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       return element.getWorkspaceSnapshot().dialog;
     }, { patch });
 
-    await expect(gallery.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "More actions", exact: true })).toBeVisible();
     expect(await unresolved("area-loading"), "a delete dialog for an area the catalog has not loaded").toBeNull();
-    await expect(gallery.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
     await expect(gallery.getByRole("dialog")).toHaveCount(0);
 
     await page.evaluate((tag) => document.querySelector(tag).setScenario("plan-saved-intelligent"), GALLERY_TAG);
@@ -2278,7 +2278,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         return { calls, command: store.value.command };
       } finally { effects.dispose(); }
     });
-    expect(result).toEqual({ calls: [["vacuum", "send_command", { command: "resume" }, "vacuum.synthetic"]], command: "starting" });
+    expect(result).toEqual({ calls: [["vacuum", "send_command", { command: "resume" }, "vacuum.synthetic", { acknowledgementTimeout: "mutation" }]], command: "starting" });
   });
   test("clears a deleted dirty plan identity only after successful deletion", async ({ page }) => {
     await loadEffectHarness(page);
@@ -5106,7 +5106,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       const module = window.__galleryModule;
       const galleryElement = document.querySelector(tag);
       galleryElement.replaceWorkspaceState({
-        ...module.createGalleryState("draw-saved"),
+        ...module.createGalleryState("area-review-rebind"),
         workflow: "areaReview",
       });
     }, GALLERY_TAG);
@@ -5484,7 +5484,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await include.check();
     const kitchen = (await snapshot(page)).planDraft.rooms.find((room) => room.roomId === "room-a");
     expect(kitchen).toMatchObject({ cleaningMode: "vacuum_and_mop" });
-    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toContainText("Vacuum and mop");
+    await expect(rooms.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true })).toHaveValue("vacuum_and_mop");
   });
 
   for (const [cadence, line] of [
@@ -5509,11 +5509,11 @@ test.describe("Map Studio v0.4 foundation", () => {
       expect(rooms).toBe(3);
       await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
       const settings = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
-      await settings.click();
-      await expect(settings.getByText(line, { exact: true })).toBeVisible();
-      // The second room has no schedule of its own: it keeps its mode line and shows no schedule line.
-      const second = gallery.getByRole("button", { name: /^Settings for / }).nth(1);
-      await expect(second.getByText(/^Vacuum · /)).toHaveCount(1);
+      if (await settings.getAttribute("aria-expanded") === "true") await settings.click();
+      await expect(settings).toContainText(line);
+      // The second room has no schedule of its own: the common mode is omitted.
+      const second = gallery.getByRole("button", { name: "Settings for Living room", exact: true });
+      await expect(second).toHaveText("Living room");
       await expect(second.getByText(line, { exact: true })).toHaveCount(0);
     });
   }
@@ -6085,7 +6085,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       "Clean everything", "Choose rooms", "Clean an area", "RepeatBedroom · Oct 27, 2026",
     ]);
     await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026/);
-    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Settings for Daily clean", exact: true })).toBeVisible();
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(0);
@@ -6093,8 +6093,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     // A saved floor opens in History; leaving History returns the live floor.
     await gallery.getByLabel("Choose floor", { exact: true }).selectOption("saved-1");
     await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["history", "saved-1"]);
-    await gallery.getByRole("button", { name: "Back to Activity" }).click();
-    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["runs", "current"]);
+    await gallery.getByRole("button", { name: "Back to Home" }).click();
+    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["none", "current"]);
     await spaceTab(gallery, "Home").click();
     await gallery.getByRole("button", { name: "Choose rooms", exact: true }).click();
     await expect(gallery.getByRole("heading", { name: "Choose rooms" })).toBeVisible();
@@ -6311,7 +6311,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await gallery.evaluate((element) => {
         element.replaceWorkspaceState(window.__contrastGalleryStates.empty);
       });
-      await expectContrast(".action-reason");
+      await expectContrast('button[aria-describedby="primary-reason"]');
       // Your areas' rows: the setting line and the warning line.
       await gallery.evaluate((element) => element.setScenario("areas-list"));
       // The row's lines have no role: select them inside the row's data hook.
@@ -6319,7 +6319,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expectContrast("[data-area-row] .line");
       await gallery.evaluate((element) => element.setScenario("draw"));
       await expectContrast(".draw-hint");
-      await gallery.evaluate((element) => { element.narrow = true; element.setScenario("rooms"); });
+      await gallery.evaluate((element) => { element.narrow = true; element.setScenario("transition"); });
       await expectContrast(".sheet-grip .now-detail");
       await gallery.evaluate((element) => { element.narrow = false; });
     };
@@ -6667,7 +6667,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   for (const translated of [false, true]) {
     for (const [scenario, selector, dialog] of [
-      ["home-shortcuts", '[data-launcher^="open:plan:"] small'],
+      ["home-shortcuts", '[data-launcher^="run:plan:"] small'],
       ["plans", "[data-plan-row] .ms-row__detail"],
       ["plan-saved-intelligent", ".summary"],
       ["plan-edit-ordered", '[data-plan-edit-group="rooms"] > summary small'],

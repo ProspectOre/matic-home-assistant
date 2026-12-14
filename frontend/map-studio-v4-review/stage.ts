@@ -6,7 +6,7 @@
 import "./review";
 import type { DialogKind, Localize, WorkspaceState } from "../map-studio-v4/contracts";
 import type { MaticMapShellV4 } from "../map-studio-v4/shell";
-import { SHELL_TAG } from "../map-studio-v4/element-tags";
+import { ARCHIVE_PANEL_TAG, SHELL_TAG } from "../map-studio-v4/element-tags";
 import type { MaticMapStudioGalleryV4 } from "./gallery";
 import { GALLERY_DIALOGS, GALLERY_SCENARIOS, type GalleryScenario } from "./gallery-scenarios";
 import { HA_THEMES } from "./themes";
@@ -215,6 +215,8 @@ export async function mountStageFrame(doc: Document): Promise<void> {
   if (current.scenario === "history-comparison") {
     let compareButton: HTMLButtonElement | null = null;
     for (let attempt = 0; attempt < 100 && !compareButton; attempt += 1) {
+      const archive = queryDeep<HTMLElement & { diagnostics: boolean }>(doc, ARCHIVE_PANEL_TAG);
+      if (archive) archive.diagnostics = true;
       compareButton = queryDeep<HTMLButtonElement>(doc, 'button[data-map-action="compare-date"]');
       if (!compareButton) await new Promise((resolve) => setTimeout(resolve, 50));
     }

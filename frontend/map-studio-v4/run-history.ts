@@ -123,7 +123,7 @@ export class MaticRunHistoryV4 extends LitElement {
 .entry .guidance { font:var(--ms-t-meta); color:var(--ms-text-quiet); line-height:1.45; }
 .entry .ms-btn { min-block-size:2.75rem; border-radius:.875rem; }
 .trail-scrubber input { inline-size: 100%; min-block-size: 2.75rem; }
-.trail-preview { display: block; inline-size:100%; block-size:clamp(9rem, 26dvh, 17rem); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
+.trail-preview { display: block; inline-size:100%; block-size:clamp(9rem, 23dvh, 17rem); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .trail-preview :is(path, polyline) { fill:none; stroke:var(--ms-text-quiet); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
 .trail-preview path { opacity:.55; }
 .trail-preview polyline { stroke:var(--ms-accent); }

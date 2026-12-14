@@ -1067,8 +1067,7 @@ test.describe("Area review", () => {
     await expect(bar.getByRole("button")).toHaveText(["Redraw", "Clean this area"]);
     const more = panel.getByRole("button", { name: "More actions" });
     await more.click();
-    const remove = panel.getByRole("menuitem", { name: "Delete area" });
-    await remove.click();
+    await panel.getByRole("menuitem", { name: "Delete area" }).click();
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("button")).toHaveText(["Cancel", "Delete"]);

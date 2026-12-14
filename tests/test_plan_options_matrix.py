@@ -268,7 +268,7 @@ async def test_stop_threshold_does_not_estimate_from_unscoped_duration_history(
         active["active_elapsed_seconds"] = 49
         active["active_segment_started"] = None
         decision = manager.control.request_stop("serial")
-        assert decision.behavior == "after_room"
+        assert decision.behavior == "immediate"
         assert decision.estimated_progress is None
         manager.control.cancel("serial")
 

@@ -374,7 +374,7 @@ for (const colorScheme of ["light", "dark"]) {
         await page.locator("[data-plan-preview]").click();
       }
       else await page.getByRole("button", { name: "transition", exact: true }).click();
-      const element = page.locator(surface === "primary" ? ".action-bar .ms-btn--primary" : ".map-message");
+      const element = page.locator(surface === "primary" ? ".action-bar .ms-btn--primary" : ".inspector > .now-bar");
       await expect(element).toBeVisible();
       const ratios = await element.evaluate((element) => {
         const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1;
@@ -722,9 +722,8 @@ for (const kind of ["plan", "area"]) {
       store.subscribe((state) => { shell.state = state; });
       document.body.append(shell);
       const dialogName = plan ? "confirmDeletePlan" : "confirmDeleteArea";
-      // A plan's Delete is in the heading's More actions; an
-      // area's is in the area review.
-      const launcher = () => shell.shadowRoot.querySelector(plan ? PLAN_TOOLS_TAG : PLANS_SPACE_TAG)?.shadowRoot
+      // Both editors put Delete in the heading's More actions.
+      const launcher = () => shell.shadowRoot.querySelector(PLAN_TOOLS_TAG)?.shadowRoot
         ?.querySelector(`[data-dialog-launcher="${dialogName}"]`) ?? null;
       const settle = async () => {
         await shell.updateComplete;

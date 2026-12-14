@@ -191,7 +191,7 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
   });
 
   test("a swipe on the heading scrolls a scrolled pinned top back before it steps the sheet down @mobile", async ({ page }) => {
-    const sheet = await loadNarrowGallery(page, "ready", { portraitHeight: 480, fillStage: true });
+    const sheet = await loadNarrowGallery(page, "rooms", { portraitHeight: 480, fillStage: true });
     await page.evaluate((tag) => {
       const shell = document.querySelector(tag).shadowRoot.querySelector(".stage").firstElementChild;
       shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {

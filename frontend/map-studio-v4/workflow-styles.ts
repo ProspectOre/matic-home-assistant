@@ -75,11 +75,10 @@ export const shellWorkflowStyles = css`
     .narrow .home-shortcuts-heading { margin-block-end: 0; }
     .home-shortcuts-heading h3 { margin: 0; }
     .home-shortcuts .shortcut { --ms-local: var(--ms-surface-card); display: grid; grid-template-rows: 1fr auto; gap: var(--ms-space-2); align-items: stretch; min-inline-size: 0; padding: var(--ms-space-2); }
-    .home-shortcuts article.shortcut { grid-template: auto / minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-1); padding: var(--ms-space-1); }
+    .home-shortcuts article.shortcut { position: relative; isolation: isolate; grid-template: auto / minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-1); padding: var(--ms-space-1); }
     .narrow .home-shortcuts article.shortcut { padding: var(--ms-space-2); }
-    .narrow .home-shortcuts article.shortcut:not(:only-child) { padding: 2px var(--ms-space-2); min-block-size: 3.25rem; }
+    .narrow .home-shortcuts article.shortcut:not(:only-child, .runnable) { padding: 2px var(--ms-space-2); min-block-size: 3.25rem; }
     .narrow .home-shortcuts article:not(:only-child) .shortcut-open { padding-block: 2px; min-block-size: var(--ms-control); align-items: center; }
-    .home-shortcuts article.shortcut { position: relative; isolation: isolate; }
     .home-shortcuts article:not(.runnable) .shortcut-open::after { content: ""; position: absolute; inset: 0; }
     .home-shortcuts article.shortcut > .ms-btn { position: relative; z-index: 1; }
     .home-shortcuts article.shortcut.runnable { padding: 0; border-color: transparent; min-block-size: 3.25rem; gap: 0; }

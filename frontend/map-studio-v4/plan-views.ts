@@ -1,3 +1,4 @@
+import { withDirtyState } from "./plan-draft-edit";
 import { PlanLimits, planLimitStyles } from "./plan-limits";
 import { sensorRows } from "./plan-sensors";
 import { moveAnnouncement, orderPicker } from "./plan-order";
@@ -83,17 +84,7 @@ export class MaticPlanViewsV4 extends LitElement {
     translate(this.localize, key, fallback, placeholders);
 
   #intent(intent: WorkspaceIntent): void {
-    if (intent.type === "patch-plan-draft" && intent.patch.dirty === undefined) {
-      const draft = { ...this.state.planDraft, ...intent.patch };
-      const saved = this.state.resources.plans.value?.plans.find(plan => plan.id === draft.id);
-      const original = saved ? draftForPlan(saved) : draft.id === null ? initialWorkspaceState().planDraft : null;
-      // Parked settings support undo. They never participate in a save.
-      const fields = (value: typeof draft) => JSON.stringify([
-        value.name, value.enabled, value.runBehavior, value.returnToBase, value.occupancyAware,
-        Object.entries(value.occupancySensors).sort(), value.rooms, value.areas,
-      ]);
-      if (original) intent = { ...intent, patch: { ...intent.patch, dirty: fields(draft) !== fields(original) } };
-    }
+    intent = withDirtyState(this.state, intent);
     this.dispatchEvent(new CustomEvent(WORKSPACE_INTENT_EVENT, { detail: intent, bubbles: true, composed: true }));
   }
 

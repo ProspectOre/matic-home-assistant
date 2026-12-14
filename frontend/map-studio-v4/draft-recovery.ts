@@ -46,7 +46,7 @@ function scope(s: WorkspaceState) {
   // A changed saved object must never be silently overwritten by an old edit.
   const baseline = saved && ("rooms" in saved
     ? [saved.name, saved.enabled, saved.runBehavior, saved.returnToBase, saved.occupancyAware,
-      saved.roomOrder, saved.entries, saved.rooms.map(roomFields)]
+      saved.roomOrder, saved.entries, saved.rooms.map(roomFields), ...Object.entries(saved.occupancySensors ?? {}).sort()]
     : [saved.name, saved.cleaningMode, saved.coverageSetting, saved.circles, saved.outline]);
   return { key, plan, baseline: JSON.stringify(baseline ?? null) };
 }
@@ -79,8 +79,9 @@ export function trackDraft(shell: { state: WorkspaceState }) {
     const context = scope(s);
     if (!context || s.command === "pending") return;
     if (previous && (previous.key !== context.key || previous.baseline !== context.baseline)) return;
-    const { name, runBehavior, enabled, returnToBase, occupancyAware, rooms, areas } = s.planDraft;
-    const draft = plan ? { name, runBehavior, enabled, returnToBase, occupancyAware, rooms: rooms.map(roomFields), areas }
+    const { name, runBehavior, enabled, returnToBase, occupancyAware, rooms, areas, occupancySensors, parkedRooms, parkedAreas } = s.planDraft;
+    const draft = plan ? { name, runBehavior, enabled, returnToBase, occupancyAware, occupancySensors,
+      rooms: rooms.map(roomFields), areas, parkedRooms: parkedRooms.map(roomFields), parkedAreas }
       : { name: s.areaDraft.name, cleaningMode: s.areaDraft.cleaningMode, coverageSetting: s.areaDraft.coverageSetting,
         smartStop: s.areaDraft.smartStop, circles: s.draw.circles, outline: s.draw.outline ?? null };
     const data = JSON.stringify({ baseline: context.baseline, draft });
@@ -108,12 +109,21 @@ const settings = (v: PlanDraft["rooms"][number]) => MODES.includes(v.cleaningMod
 function planPatch(s: WorkspaceState, draft: PlanDraft): WorkspaceIntent | null {
   const { name, runBehavior, enabled, returnToBase, occupancyAware, rooms, areas } = draft;
   const catalog = s.resources.plans.value!;
+  const { parkedRooms = [], parkedAreas = [], occupancySensors = s.planDraft.occupancySensors } = draft;
+  if (!Array.isArray(parkedRooms) || !Array.isArray(parkedAreas) || !Array.isArray(rooms) || !Array.isArray(areas)
+    || !occupancySensors || typeof occupancySensors !== "object" || Array.isArray(occupancySensors)) return null;
+  const allRooms = [...rooms, ...parkedRooms];
+  const allAreas = [...areas, ...parkedAreas];
+  for (const [id, entity] of Object.entries(occupancySensors)) {
+    if (!catalog.rooms.some(r => r.roomId === id) || typeof entity !== "string"
+      || !(s.planDraft.occupancySensors[id] === entity || catalog.occupancyChoices?.some(c => c.entityId === entity))) return null;
+  }
   if (!label(name) || !["ordered", "intelligent"].includes(runBehavior)
-    || ![enabled, returnToBase, occupancyAware].every(flag) || !Array.isArray(rooms) || !Array.isArray(areas)
-    || rooms.length + areas.length > MAX_ROOM_SEQUENCE_SIZE
-    || new Set(rooms.map(r => r.roomId)).size !== rooms.length
-    || new Set(areas.map(a => a.areaId)).size !== areas.length) return null;
-  for (const room of rooms) {
+    || ![enabled, returnToBase, occupancyAware].every(flag)
+    || allRooms.length > MAX_ROOM_SEQUENCE_SIZE || allAreas.length > MAX_ROOM_SEQUENCE_SIZE
+    || new Set(allRooms.map(r => r.roomId)).size !== allRooms.length
+    || new Set(allAreas.map(a => a.areaId)).size !== allAreas.length) return null;
+  for (const room of allRooms) {
     const c = room.cadence;
     if (!catalog.rooms.some(r => r.roomId === room.roomId) || !settings(room)
       || (room.smartStopThreshold !== undefined && !integer(room.smartStopThreshold))
@@ -121,12 +131,16 @@ function planPatch(s: WorkspaceState, draft: PlanDraft): WorkspaceIntent | null 
         || ![c.mopEveryN, c.coverageEveryN].every(n => n === null || integer(n, 1))
         || !(c.periodicCoverageSetting === null || COVERAGES.includes(c.periodicCoverageSetting))))) return null;
   }
-  if (areas.some(a => !label(a.name) || !integer(a.slot, 0, rooms.length) || !settings(a) || !flag(a.smartStop)
+  if (allAreas.some(a => !label(a.name) || !integer(a.slot, 0, parkedAreas.includes(a) ? MAX_ROOM_SEQUENCE_SIZE : rooms.length) || !settings(a) || !flag(a.smartStop)
     || !s.resources.areas.value?.areas.some(saved => saved.id === a.areaId))) return null;
-  return { type: "patch-plan-draft", patch: { name, runBehavior, enabled, returnToBase, occupancyAware,
-    rooms: rooms.map(room => ({ ...s.planDraft.rooms.find(r => r.roomId === room.roomId), ...roomFields(room) })),
-    areas: areas.map(({ areaId, name, cleaningMode, coverageSetting, smartStop, slot }) =>
-      ({ areaId, name, cleaningMode, coverageSetting, smartStop, slot })) } };
+  const hydrate = (room: PlanDraft["rooms"][number]) => ({
+    ...s.planDraft.rooms.find(r => r.roomId === room.roomId), ...roomFields(room),
+  });
+  const areaFields = ({ areaId, name, cleaningMode, coverageSetting, smartStop, slot }: PlanDraft["areas"][number]) =>
+    ({ areaId, name, cleaningMode, coverageSetting, smartStop, slot });
+  return { type: "patch-plan-draft", patch: { name, runBehavior, enabled, returnToBase, occupancyAware, occupancySensors,
+    rooms: rooms.map(hydrate), parkedRooms: parkedRooms.map(hydrate),
+    areas: areas.map(areaFields), parkedAreas: parkedAreas.map(areaFields) } };
 }
 
 export function recovery(s: WorkspaceState) {

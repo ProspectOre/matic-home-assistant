@@ -23,7 +23,7 @@ async function stage(page, viewport, hash = "steps=ready") {
   // What the panel would execute: the stage has no backend.
   await page.evaluate(() => {
     window.__actions = [];
-    document.addEventListener("matic-workspace-action", (event) => window.__actions.push(event.detail.id));
+    document.addEventListener("matic-workspace-action", (event) => window.__actions.push(event.detail.id), { capture: true });
   });
   return gallery;
 }
@@ -533,11 +533,11 @@ test("Clean everything is held off the robot's floor", async ({ page }) => {
   }
   await cleanEverything(gallery).dispatchEvent("click");
   expect(await page.evaluate(() => window.__actions)).toEqual([]);
-  // A limited map holds it with that map's one reason.
+  // A limited map replaces the Clean bar with a recovery action.
   await patch(gallery, "state", { dataMode: "live", coherence: "degraded", selection: { floorId: "current" } });
-  await expect(cleanEverything(gallery)).toHaveAttribute("aria-disabled", "true");
-  await expect(cleanEverything(gallery)).toHaveAccessibleDescription(await homeReason(gallery).textContent());
-  await expect(homeReason(gallery)).not.toHaveText(OFF_FLOOR);
+  await expect(bar(gallery)).toBeHidden();
+  await expect(nowBar(gallery)).toContainText("Map is read-only");
+  await expect(gallery.getByRole("button", { name: "Check map again" })).toBeEnabled();
 });
 
 for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400% zoom", { width: 320, height: 256 }]]) {

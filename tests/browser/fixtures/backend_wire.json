@@ -286,7 +286,8 @@
         "next_run_estimate_seconds": null
       }
     ],
-    "selected_plan": "daily"
+    "selected_plan": "daily",
+    "occupancy_choices": []
   },
   "saved_plan": {
     "id": "daily",

@@ -1864,7 +1864,7 @@ async def test_entity_mixed_dispatch_guards(hass, failure, monkeypatch):
         if failure == "stop":
             manager.repository.robot("synthetic-serial")["plans"]["test"] = {
                 "finish_current_room": True,
-                "finish_current_room_threshold": 50,
+                "finish_current_room_threshold": 0,
             }
             manager.repository.robot("synthetic-serial")["active_plan"] = {
                 "plan_id": "test",

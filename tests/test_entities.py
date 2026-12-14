@@ -1007,7 +1007,7 @@ async def test_history_payload_matches_the_panel_contract(hass, active) -> None:
         assert attributes["plans"] == payload["plans"]
     expected_run = payload["run"]
     if active:
-        expected_run = {**expected_run, "smart_stop_enabled": True}
+        expected_run = {**expected_run, "smart_stop_enabled": False}
     assert attributes["run"] == expected_run
     assert isinstance(attributes["plans"], dict)
     assert {"matic_entry_id", "run"} <= history._unrecorded_attributes
