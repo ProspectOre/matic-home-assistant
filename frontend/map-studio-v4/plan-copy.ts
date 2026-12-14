@@ -100,7 +100,24 @@ export const dueLines = (t: Translate, locale: string, steps: readonly NextRunPr
   ].filter((line): line is string => Boolean(line));
 };
 
+const reducedRun = (t: Translate, locale: string, plan: SavedPlan, home = false): string | null => {
+  const preview = plan.nextRunPreview;
+  if (!plan.enabled || !preview || preview.blocker || !preview.steps.length || !/^[0-9a-f]{64}$/u.test(preview.previewToken ?? "")) return null;
+  const limited = preview.dailyLimitHeldRooms ?? [];
+  const skipped = limited.length + (preview.heldRooms?.length ?? 0) + (preview.missingRooms?.length ?? 0);
+  if (!skipped) return null;
+  const rooms = preview.steps.filter(step => "roomId" in step).length;
+  const scope = roomsAndAreas(t, locale, rooms, preview.steps.length - rooms, home ? "home" : "plan");
+  const room = limited[0];
+  const reason = !home && skipped === 1 && room?.reached && !room.reason
+    ? t("v4_plan_limit_reached_named", "{room} reached its daily limit", { room: room.name })
+    : t("v4_plan_skipped_count", "{count} skipped", { count: formatNumber(locale, skipped) });
+  return `${scope} · ${reason}`;
+};
+
 export const shortcutSummary = (t: Translate, locale: string, plan: SavedPlan): string => {
+  const reduced = reducedRun(t, locale, plan, true);
+  if (reduced) return reduced;
   const preview = plan.enabled && plan.nextRunPreview;
   if (preview && !preview.blocker && preview.steps.some(step => step.cadenceReasons.some(reason => reason === "mop_due" || reason === "coverage_due"))) {
     const { steps } = preview;
@@ -118,6 +135,8 @@ export const shortcutSummary = (t: Translate, locale: string, plan: SavedPlan): 
 
 /** A plan row's second line: room count and run order (`v4_plan_row_*`). */
 export const planRowLine2 = (t: Translate, locale: string, plan: SavedPlan): string => {
+  const reduced = reducedRun(t, locale, plan);
+  if (reduced) return reduced;
   const count = plan.rooms.length;
   const ordered = plan.runBehavior === "ordered";
   const areas = planAreas(plan).length;

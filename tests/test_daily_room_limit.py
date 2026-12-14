@@ -741,6 +741,23 @@ async def test_verified_completion_is_persisted_once_and_blocks_preview(hass):
             ],
         },
     )
+    await manager.catalog.async_save_plan(
+        SERIAL,
+        "evening",
+        {
+            "name": "Evening",
+            "rooms": [
+                {
+                    "room_id": ROOM_ID,
+                    "cleaning_mode": "vacuum",
+                    "coverage_setting": "standard",
+                }
+            ],
+        },
+    )
+    assert manager.planning.preview(
+        SERIAL, {ROOM_ID: "Kitchen"}, "evening", floor_plan=floor
+    )["rooms"]
     run = "run-one"
     preview = manager.planning.preview(
         SERIAL, {ROOM_ID: "Kitchen"}, "home", floor_plan=floor
@@ -769,6 +786,11 @@ async def test_verified_completion_is_persisted_once_and_blocks_preview(hass):
     )
     assert preview["rooms"] == []
     assert preview["daily_limit_held_rooms"][0]["completed_today"] == 1
+    evening = manager.planning.preview(
+        SERIAL, {ROOM_ID: "Kitchen"}, "evening", floor_plan=floor
+    )
+    assert evening["rooms"] == []
+    assert evening["daily_limit_held_rooms"] == preview["daily_limit_held_rooms"]
     persisted = manager.repository.data
     restored = CleaningPlanManager(hass)
     restored.repository.store = SimpleNamespace(

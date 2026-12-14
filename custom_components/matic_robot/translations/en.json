@@ -739,6 +739,8 @@
     "v4_plan_area_every_run": "Custom area · Every run",
     "v4_plan_area_missing": "Not found · Remove it from this plan",
     "v4_plan_room_missing": "This room is missing from the current map.",
+    "v4_plan_limit_reached_named": "{room} reached its daily limit",
+    "v4_plan_skipped_count": "{count} skipped",
     "v4_plan_skipped": "Skipped for now",
     "v4_plan_occupied": "Occupied",
     "v4_plan_reconnect": "Reconnect",

@@ -943,3 +943,25 @@ test("@mobile daily limits open from Plans without choosing a clean", async ({ p
     type: "set-room-daily-limit", roomId: await row.getAttribute("data-limit-room"), limit: 3,
   });
 });
+
+test("@mobile daily limit shared by morning and evening plans updates both run counts", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "home-shortcuts", viewport: { width: 390, height: 844 } });
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const resource = state.resources.plans;
+    const plans = resource.value.plans.map((plan, i) => {
+      const preview = plan.nextRunPreview;
+      const kitchen = { roomId: "room-a", name: "Kitchen", limit: 1, completedToday: 1, reached: true };
+      return { ...plan, name: i ? "Evening" : "Morning", nextRunEstimateSeconds: null,
+        nextRunPreview: { ...preview, steps: preview.steps.filter(step => step.roomId !== kitchen.roomId),
+          dailyLimitHeldRooms: [kitchen] } };
+    });
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...resource, value: { ...resource.value, plans } } } });
+  });
+  await expect(shortcutTile(choices(gallery), "Evening")).toContainText("2 rooms · 1 skipped");
+  await spaceTab(gallery, "Plans").click();
+  await expect(gallery.locator("[data-plan-row] .ms-row__detail")).toHaveText(Array(2).fill("2 rooms · Kitchen reached its daily limit"));
+  await expect(gallery.locator("[data-plan-run]")).toHaveCount(2);
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("evening.png"), scale: "css", animations: "disabled" });
+});
