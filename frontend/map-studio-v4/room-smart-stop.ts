@@ -28,12 +28,12 @@ export const roomSmartStop = (
     @click=${() => change(value + delta)}>${delta < 0 ? "−" : "+"}</button>`;
   return html`<div class="room-stop">
     <label class="ms-switch-row">
-      <span class="ms-row__body"><span class="stop-title"><span>${title} <small class="ms-meta" id="stop-scope">${scope === "plan"
-        ? t("v4_stop_plan_scope", "This plan only") : t("v4_stop_once_scope", "This clean only")}</small></span>${enabled ? html`<strong class="ms-num">${percent}%</strong>` : nothing}</span>
+      <span class="ms-row__body"><span class="stop-title">${title} <small class="ms-meta" id="stop-scope">${scope === "plan"
+        ? t("v4_stop_plan_scope", "This plan only") : t("v4_stop_once_scope", "This clean only")}</small></span>
         <small id=${id} class="ms-meta">${enabled
-          ? value === 0 ? t("v4_smart_stop_always", "When you tap Stop, always finish this room.")
-            : t("v4_smart_stop_room_threshold", "From this point on, Stop finishes the room.")
-          : t("v4_smart_stop_room_off", "Stop sends Matic straight to the dock.")}</small>
+          ? value === 0 ? t("v4_smart_stop_always", "When you tap Stop, Matic always finishes this room before docking.")
+            : t("v4_smart_stop_room_threshold", "When you tap Stop")
+          : t("v4_smart_stop_room_off", "When you tap Stop, Matic docks right away.")}</small>
       </span>
       <button type="button" class="ms-switch" role="switch" aria-label=${label}
         aria-checked=${String(enabled)} aria-disabled=${held ? "true" : nothing}
@@ -44,7 +44,7 @@ export const roomSmartStop = (
       ${step(-1, t("v4_stepper_decrease", "Decrease {label}", { label: threshold }))}
       <input class="ms-range" type="range" min="0" max="100" step="1" .value=${String(value)}
         aria-label=${threshold} aria-valuetext=${percent + "%"} aria-disabled=${held ? "true" : nothing}
-        aria-describedby=${held ?? id}
+        aria-describedby=${[id, value > 0 && id + "-detail", held].filter(Boolean).join(" ")}
         @input=${(event: Event) => {
           const input = event.currentTarget as HTMLInputElement;
           if (held) input.value = String(value);
@@ -52,6 +52,12 @@ export const roomSmartStop = (
         }}>
       ${step(1, t("v4_stepper_increase", "Increase {label}", { label: threshold }))}
     </div>
-    ${value ? html`<p id=${id + "-detail"} class="ms-meta">${t("v4_smart_stop_room_on", "Stop earlier to dock right away. If progress is unknown, Matic finishes the room.")}</p>` : nothing}` : nothing}
+    ${value ? html`<div id=${id + "-detail"} class="stop-outcomes ms-meta">
+      <span class="ms-num">${t("v4_stop_below", "Under {percent}% done", { percent })}</span>
+      <span>${t("v4_stop_dock_now", "Dock right away")}</span>
+      <span class="ms-num">${value === 100 ? t("v4_stop_complete", "{percent}% done", { percent }) : t("v4_stop_at", "{percent}% or more", { percent })}</span>
+      <span>${t("v4_stop_finish_first", "Finish the room, then dock")}</span>
+      <span class="stop-unknown">${t("v4_smart_stop_room_on", "If progress is unknown, Matic finishes the room.")}</span>
+    </div>` : nothing}` : nothing}
   </div>`;
 };

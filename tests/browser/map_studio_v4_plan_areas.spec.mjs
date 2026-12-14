@@ -180,7 +180,7 @@ test.describe("plan Edit with custom areas", () => {
     const roomSwitch = gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true });
     const slider = gallery.getByRole("slider", { name: "Finish threshold for Kitchen", exact: true });
     await expect(roomSwitch).toHaveAttribute("aria-checked", "true");
-    await expect(roomSwitch).toHaveAccessibleDescription(/If progress is unknown/);
+    await expect(roomSwitch).toHaveAccessibleDescription(/Under 80% done.*Dock right away.*80% or more.*Finish the room, then dock.*If progress is unknown/);
     await expect(slider).toHaveValue("80");
     await slider.focus();
     await slider.press("ArrowRight");
@@ -190,7 +190,7 @@ test.describe("plan Edit with custom areas", () => {
     const sliderBox = await gallery.getByRole("slider").boundingBox();
     expect(sliderBox.height).toBeGreaterThanOrEqual(44);
     await roomSwitch.click();
-    await expect(roomSwitch).toHaveAccessibleDescription(/straight to the dock/);
+    await expect(roomSwitch).toHaveAccessibleDescription(/Matic docks right away/);
     await expect(gallery.getByRole("slider")).toHaveCount(0);
     let draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
     expect(draft.rooms.find((room) => room.roomId === "room-a")).toMatchObject({ smartStop: false, smartStopThreshold: changedThreshold });
@@ -200,7 +200,7 @@ test.describe("plan Edit with custom areas", () => {
     await rows.getByRole("button", { name: "Settings for Entryway", exact: true }).click();
     const areaSwitch = gallery.getByRole("switch", { name: "Smart Stop for Entryway", exact: true });
     await expect(areaSwitch).toHaveAttribute("aria-checked", "true");
-    await expect(gallery.getByText("When you tap Stop, finish this area before docking.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("When you tap Stop, Matic finishes this area before docking.", { exact: true })).toBeVisible();
     await expect(gallery.getByRole("slider")).toHaveCount(0);
     await areaSwitch.click();
     draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);

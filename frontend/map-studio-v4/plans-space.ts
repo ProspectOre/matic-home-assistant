@@ -263,7 +263,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
               this.emit({ type: "patch-area-draft", patch: { smartStop: control.checked } });
             }}
           >
-          <span>${this.t("v4_smart_stop_area_hint", "When you tap Stop, finish this area before docking.")}</span>
+          <span>${this.t("v4_smart_stop_area_hint", "When you tap Stop, Matic finishes this area before docking.")}</span>
         </label>` : nothing}
         ${this.#line(draft.id === null ? null : this.#inPlans(draft.id), "p")}
         ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}
