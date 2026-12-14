@@ -313,10 +313,10 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
   const kitchen = view.getByRole("checkbox", { name: "Kitchen" });
   await expect(kitchen).toBeChecked();
   await expect(view.getByText("1 of 3 completed today")).toBeVisible();
-  await expect(view.getByText("Daily limit reached · 2 of 2 completed today")).toBeVisible();
-  await expect(view.getByText("Daily limit held · Home Assistant can't confirm this room's completed cleans.")).toBeVisible();
-  await expect(view.getByText("Daily limit reached · 0 of 2 completed today")).toHaveCount(0);
-  await expect(view.locator(".check-lines")).toContainText("Held by daily clean limits: Living room: 2 of 2 completed today and Office: held because Home Assistant can't confirm this room's completed cleans.");
+  await expect(view.getByText("Daily limit reached · 2 of 2")).toBeVisible();
+  await expect(view.getByText("Home Assistant can't confirm this room's completed cleans.")).toBeVisible();
+  await expect(view.getByText("Daily limit reached · 0 of 2")).toHaveCount(0);
+  await expect(view.locator(".check-lines")).toContainText("Skipping Living room and Office this time.");
   await expect(view.locator(".check-lines")).not.toContainText("when the limit resets");
   await view.getByRole("button", { name: "Settings for Kitchen" }).click();
   const cap = view.getByRole("combobox", { name: "Daily clean limit for Kitchen" });
@@ -361,7 +361,7 @@ test("saved plan preview describes an unverified daily cap without claiming comp
 
   const view = page.locator("matic-map-plan-views-v4");
   const held = view.locator("[data-daily-limit-held]");
-  await expect(held).toContainText("Held by daily clean limits: Kitchen: 2 of 2 completed today and Office: held because Home Assistant can't confirm this room's completed cleans.");
+  await expect(held).toContainText("Skipping Kitchen (2 of 2 completed today) and Office (Home Assistant can't confirm this room's completed cleans) this time.");
   await expect(held).not.toContainText("0 of 1 completed today");
   await expect(held).not.toContainText("when the limit resets");
 });

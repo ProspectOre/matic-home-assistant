@@ -35,19 +35,21 @@ export const dailyLimitStatusCopy = (
   t: DailyLimitTranslate,
   count: (value: number) => string,
 ): string => limit.reason
-  ? t("v4_daily_limit_held_reason", "Daily limit held · {reason}", { reason: dailyLimitReasonCopy(limit.reason, t) })
-  : t("v4_daily_limit_reached", "Daily limit reached · {progress}", { progress: dailyLimitProgressCopy(limit, t, count) });
+  ? dailyLimitReasonCopy(limit.reason, t)
+  : t("v4_daily_limit_reached", "Daily limit reached · {completed} of {limit}", {
+    completed: count(limit.completedToday), limit: count(limit.limit ?? limit.completedToday),
+  });
 
 export const dailyLimitHeldRoomCopy = (
   room: DailyLimitHeldRoom,
   t: DailyLimitTranslate,
   count: (value: number) => string,
 ): string => room.reason
-  ? t("v4_daily_limit_room_uncertain", "{room}: held because {reason}", {
+  ? t("v4_daily_limit_room_uncertain", "{room} ({reason})", {
     room: room.name,
-    reason: dailyLimitReasonCopy(room.reason, t),
+    reason: dailyLimitReasonCopy(room.reason, t).replace(/\.$/, ""),
   })
-  : t("v4_daily_limit_room_progress", "{room}: {progress}", {
+  : t("v4_daily_limit_room_progress", "{room} ({progress})", {
     room: room.name,
     progress: dailyLimitProgressCopy(room, t, count),
   });
@@ -57,6 +59,6 @@ export const dailyLimitHeldSummaryCopy = (
   t: DailyLimitTranslate,
 ): string => t(
   "v4_daily_limit_held_rooms",
-  "Held by daily clean limits: {rooms}. Change a room limit or refresh room details. Home Assistant keeps each room on hold until it can match the room on the map and confirm today's clean count.",
+  "Skipping {rooms} this time.",
   { rooms },
 );

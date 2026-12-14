@@ -99,6 +99,27 @@ test.describe("room daily limits", () => {
     await expect.poll(() => page.evaluate(() => window.__dailyLimitIntent)).toEqual({
       type: "set-room-daily-limit", roomId: "room-a", limit: 2,
     });
+    await cap.selectOption("");
+    await expect.poll(() => page.evaluate(() => window.__dailyLimitIntent)).toEqual({
+      type: "set-room-daily-limit", roomId: "room-a", limit: null,
+    });
+  });
+
+  test("daily limits count only rooms that will run @mobile", async ({ page }, info) => {
+    const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+    await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const plans = state.resources.plans;
+      const rooms = plans.value.rooms.map(room => room.roomId === "room-a"
+        ? { ...room, dailyLimit: { limit: 2, completedToday: 2, reached: true } } : room);
+      const resources = { ...state.resources, plans: { ...plans, value: { ...plans.value, rooms } } };
+      element.replaceWorkspaceState(window.__galleryModule.withGalleryRoomPreview({ ...state, resources }, { reasons: {}, effective: {} }));
+    });
+    await expect(checkLines(gallery)).toHaveText(["Skipping Kitchen this time."]);
+    await expect(gallery.getByRole("button", { name: "Clean 3 rooms", exact: true })).toBeEnabled();
+    await expect(roomsGroup(gallery).getByRole("checkbox", { checked: true })).toHaveCount(4);
+    await panelOf(gallery).screenshot({ path: info.outputPath("daily-skip.png"), scale: "css", animations: "disabled" });
   });
 
   test("reports held rooms from the admitted manual preview without losing the selection", async ({ page }) => {
@@ -127,8 +148,10 @@ test.describe("room daily limits", () => {
       element.replaceWorkspaceState(withGalleryRoomPreview(catalogState));
     });
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await expect(roomsGroup(gallery).getByText("Daily limit reached · 2 of 2 completed today")).toBeVisible();
-    await expect(panelOf(gallery).getByText("Held by daily clean limits: Living room: 2 of 2 completed today. Change a room limit or refresh room details. Home Assistant keeps each room on hold until it can match the room on the map and confirm today's clean count.")).toBeVisible();
+    await expect(roomsGroup(gallery).getByText("Daily limit reached · 2 of 2")).toBeVisible();
+    await expect(primaryReason(gallery)).toHaveText("Choose another room or review the daily limits.");
+    await expect(gallery.getByRole("button", { name: "Clean rooms", exact: true })).toBeDisabled();
+    await expect(checkLines(gallery)).toHaveCount(0);
     expect((await snapshot(page)).selection.roomIds).toEqual(["room-b"]);
   });
 });

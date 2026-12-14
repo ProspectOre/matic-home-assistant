@@ -123,11 +123,10 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
     };
   }
   if (state.workflow === "rooms") {
-    const count = state.selection.roomIds.length;
-    const admitted = admittedManualRoomPreview(state);
-    const previewCurrent = admitted !== null;
-    const previewAllowed = previewCurrent && !admitted.preview.blocker && admitted.preview.rooms.length > 0;
-    const ready = canStartMotion(state) && count > 0 && previewAllowed;
+    const preview = admittedManualRoomPreview(state)?.preview;
+    const selected = state.selection.roomIds.length;
+    const count = preview?.dailyLimitHeldRooms?.length ? preview.rooms.length : selected;
+    const ready = canStartMotion(state) && selected > 0 && !!preview?.rooms.length && !preview.blocker;
     return {
       id: "clean-rooms",
       ...(count === 0 ? { label: "Clean rooms", labelKey: "v4_action_clean_rooms" }
@@ -135,10 +134,11 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         : { label: "Clean {count} rooms", labelKey: "v4_action_clean_rooms_count", labelPlaceholders: { count } }),
       kind: "primary",
       enabled: ready,
-      ...(ready ? {} : !count ? { reason: "Select a room to start cleaning.", reasonKey: "v4_reason_clean_rooms_empty" }
+      ...(ready ? {} : !selected ? { reason: "Select a room to start cleaning.", reasonKey: "v4_reason_clean_rooms_empty" }
         : !canStartMotion(state) ? motionBlockReason(state)
           : state.manualRoomPreview.status === "error" ? { reason: "Can't start until Home Assistant checks the room settings.", reasonKey: "v4_reason_room_preview_unavailable" }
-            : previewCurrent && admitted.preview.blocker ? { reason: "Can't start until you change the settings noted above.", reasonKey: "v4_reason_room_preview_blocked" }
+            : preview?.blocker === "daily_limit_reached" ? { reason: "Choose another room or review the daily limits.", reasonKey: "v4_daily_limit_blocker" }
+            : preview?.blocker ? { reason: "Can't start until you change the settings noted above.", reasonKey: "v4_reason_room_preview_blocked" }
               : { reason: "Waiting for the room settings check.", reasonKey: "v4_reason_room_preview_loading" }),
     };
   }

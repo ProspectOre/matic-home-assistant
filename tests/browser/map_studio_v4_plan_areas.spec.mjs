@@ -507,7 +507,7 @@ test.describe("Run and home with custom areas", () => {
       };
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, value: plansValue } } });
     });
-    await expect(gallery.locator("[data-daily-limit-held]")).toHaveText("Held by daily clean limits: Kitchen: 2 of 2 completed today. Change a room limit or refresh room details. Home Assistant keeps each room on hold until it can match the room on the map and confirm today's clean count.");
+    await expect(gallery.locator("[data-daily-limit-held]")).toHaveText("Skipping Kitchen (2 of 2 completed today) this time.");
   });
 
   test("Intelligent Run shows the mixed server order even when areas cross rooms", async ({ page }) => {

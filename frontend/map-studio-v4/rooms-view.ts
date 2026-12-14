@@ -24,7 +24,6 @@ import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, scheduleLin
 import { dueLines, formatNumber, roomsAndAreas, type Translate } from "./plan-copy";
 import { admittedManualRoomPreview, canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
 import {
-  dailyLimitHeldRoomCopy,
   dailyLimitHeldSummaryCopy,
   dailyLimitProgressCopy,
   dailyLimitStatusCopy,
@@ -424,14 +423,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const failed = state.manualRoomPreview.status === "error";
     const due = preview ? dueLines(t, state.locale, preview) : [];
     const dailyHeld = admittedManualRoomPreview(state)?.preview.dailyLimitHeldRooms ?? [];
-    const dailyHeldCopy = dailyHeld.length
-      ? dailyLimitHeldSummaryCopy(formatList(state.locale, dailyHeld.map((room) => dailyLimitHeldRoomCopy(
-        room, t, (value) => formatNumber(state.locale, value),
-      ))), t)
-      : null;
-    const blockedLine = blocker === null ? null
-      : blocker === "daily_limit_reached"
-        ? t("v4_daily_limit_blocker", "Can't run while daily limits hold the selected rooms. Review the reasons, refresh the plan, or change the room limits.")
+    const dailyHeldCopy = dailyHeld.length && blocker !== "daily_limit_reached"
+      ? dailyLimitHeldSummaryCopy(shortRoomList(t, state.locale, dailyHeld.map((room) => room.name)), t) : null;
+    const blockedLine = blocker === null || blocker === "daily_limit_reached" ? null
       : blocker === "invalid_cadence_policy" && state.selection.useRoomSchedule
         && state.selection.roomSettings.some((room) => room.cleaningMode !== "vacuum")
         ? t("v4_room_preview_schedule_override", "Turn off \"Use room defaults\" to use this cleaning mode.")
@@ -490,9 +484,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             ${detail ? html`<span class="ms-row__detail">${detail}</span>` : nothing}
             ${checked && !open && settings.smartStop ? html`<small data-smart-stop>${roomStopSummary(t, state.locale, settings.smartStopThreshold ?? 50)}</small>` : nothing}
             ${problem ? html`<small class="problem-line">${icon(iconNoticeWarning)}<span>${problem}</span></small>` : nothing}
-            ${dailyLimit?.reached ? html`<small class="problem-line" data-daily-limit-reached>${icon(iconNoticeWarning)}<span>${dailyLimitStatusCopy(
+            ${dailyLimit?.reached ? html`<small data-daily-limit-reached>${dailyLimitStatusCopy(
               dailyLimit, t, (value) => formatNumber(state.locale, value),
-            )}</span></small>` : dailyLimit?.limit !== null && dailyLimit?.limit !== undefined ? html`<small data-daily-limit-progress>${dailyLimitProgressCopy(
+            )}</small>` : dailyLimit?.limit !== null && dailyLimit?.limit !== undefined ? html`<small data-daily-limit-progress>${dailyLimitProgressCopy(
               dailyLimit, t, (value) => formatNumber(state.locale, value),
             )}</small>` : nothing}
           </span>

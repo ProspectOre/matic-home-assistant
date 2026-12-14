@@ -53,7 +53,7 @@ export const withGalleryRoomPreview = (state: WorkspaceState, overrides?: Galler
     const room = rooms.find((candidate) => candidate.roomId === roomId);
     const limit = room?.dailyLimit;
     return room && limit?.reached && limit.limit !== null
-      ? [{ roomId, name: room.name, limit: limit.limit, completedToday: limit.completedToday, reached: true }]
+      ? [{ roomId, name: room.name, limit: limit.limit, completedToday: limit.completedToday, reached: true, ...(limit.reason ? { reason: limit.reason } : {}) }]
       : [];
   });
   const heldRoomIds = new Set(dailyLimitHeldRooms.map((room) => room.roomId));
@@ -77,7 +77,7 @@ export const withGalleryRoomPreview = (state: WorkspaceState, overrides?: Galler
     previewToken: overrides ? tokenFor(applied) : carriedToken,
     rooms: previewRooms,
     entries: previewRooms,
-    blocker: applied.blocker ?? null,
+    blocker: applied.blocker ?? (dailyLimitHeldRooms.length && !previewRooms.length ? "daily_limit_reached" : null),
     ...(dailyLimitHeldRooms.length ? { dailyLimitHeldRooms } : {}),
   };
   return {
