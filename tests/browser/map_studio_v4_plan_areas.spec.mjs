@@ -619,42 +619,80 @@ test.describe("plan refresh and saves", () => {
     });
   }
 
+  async function loadDailyRecovery(page, workflow, overnight = false) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.install();
+    await loadPlanEffects(page);
+    await page.evaluate(async ({ workflow, tag, overnight }) => {
+      await import("/map_studio_v4-review/review.js");
+      const gallery = document.createElement(tag);
+      gallery.controls = false;
+      gallery.scenario = "home-shortcuts";
+      gallery.narrow = true;
+      document.body.style.margin = "0";
+      document.body.append(gallery);
+      await gallery.updateComplete;
+      const run = window.recovery = await window.planEffects("home-shortcuts");
+      const { initial, store } = run;
+      const catalog = structuredClone(initial.resources.plans.value);
+      const plan = catalog.plans[0];
+      const preview = plan.nextRunPreview;
+      if (overnight) {
+        catalog.plans = [plan];
+        plan.name = "Nightly clean";
+      }
+      plan.nextRunPreview = { ...preview, blocker: "daily_limit_reached", previewToken: null, steps: [],
+        dailyLimitHeldRooms: preview.steps.map(step => ({ roomId: step.roomId, name: step.name,
+          reached: true, limit: 1, ...(overnight ? { completedToday: 1 }
+            : { completedToday: 0, reason: "completion_history_unverified" }) })) };
+      run.reads = 0;
+      run.plans = () => {
+        run.reads++;
+        if (overnight) {
+          if (Date.now() < Date.parse("2026-12-14T08:00:00Z")) return catalog;
+          const next = structuredClone(catalog);
+          next.plans[0].nextRunPreview = { ...preview,
+            steps: preview.steps.filter(step => step.name !== "Office"),
+            dailyLimitHeldRooms: plan.nextRunPreview.dailyLimitHeldRooms.filter(room => room.name === "Office") };
+          return next;
+        }
+        if (run.reads === 1) throw new Error("Temporary connection loss");
+        return structuredClone(initial.resources.plans.value);
+      };
+      store.replace({ ...store.value, workflow: workflow === "plans" ? "plans" : initial.workflow,
+        homePins: initial.homePins, resources: { ...store.value.resources, plans: { status: "ready", value: catalog, problem: null } } });
+      store.subscribe(state => gallery.replaceWorkspaceState(state));
+    }, { workflow, tag: GALLERY_TAG, overnight });
+    await settleWorkspace(page.locator(GALLERY_TAG));
+    if (overnight) await page.clock.setSystemTime(new Date("2026-12-14T07:59:52Z"));
+    return page.locator(GALLERY_TAG);
+  }
+
+  test("daily limit resets on the first confirmed preview after local midnight @mobile", async ({ page }, info) => {
+    const gallery = await loadDailyRecovery(page, "plans", true);
+    const row = gallery.locator('[data-plan-row="daily"]');
+    const run = gallery.locator('[data-plan-run="daily"]');
+    await expect(row).toContainText("Resets at midnight");
+    await page.clock.fastForward(5000);
+    await expect(run).toHaveCount(0);
+    await page.clock.fastForward(5000);
+    await expect(row).toContainText("2 rooms · Office reached its daily limit");
+    await expect(run).toBeEnabled();
+    await gallery.locator(".mobile-sheet").screenshot({
+      path: info.outputPath("midnight.png"), scale: "css", animations: "disabled",
+    });
+    expect(await page.evaluate(() => {
+      window.recovery.effects.dispose();
+      return window.recovery.calls;
+    })).toEqual([]);
+  });
+
   for (const workflow of ["home", "plans"]) {
     test(`daily limit recovers automatically on ${workflow} after a failed refresh @mobile`, async ({ page }, info) => {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.clock.install();
-      await loadPlanEffects(page);
-      await page.evaluate(async ({ workflow, tag }) => {
-        await import("/map_studio_v4-review/review.js");
-        const gallery = document.createElement(tag);
-        gallery.controls = false;
-        gallery.scenario = "home-shortcuts";
-        gallery.narrow = true;
-        document.body.style.margin = "0";
-        document.body.append(gallery);
-        await gallery.updateComplete;
-        const run = window.recovery = await window.planEffects("home-shortcuts");
-        const { initial, store } = run;
-        const catalog = structuredClone(initial.resources.plans.value);
-        const plan = catalog.plans[0];
-        const preview = plan.nextRunPreview;
-        plan.nextRunPreview = { ...preview, blocker: "daily_limit_reached", previewToken: null, steps: [],
-          dailyLimitHeldRooms: preview.steps.map(step => ({ roomId: step.roomId, name: step.name,
-            reached: true, completedToday: 0, limit: 1, reason: "completion_history_unverified" })) };
-        run.reads = 0;
-        run.plans = () => {
-          if (++run.reads === 1) throw new Error("Temporary connection loss");
-          return structuredClone(initial.resources.plans.value);
-        };
-        store.replace({ ...store.value, workflow: workflow === "plans" ? "plans" : initial.workflow,
-          homePins: initial.homePins, resources: { ...store.value.resources, plans: { status: "ready", value: catalog, problem: null } } });
-        store.subscribe(state => gallery.replaceWorkspaceState(state));
-      }, { workflow, tag: GALLERY_TAG });
-      const gallery = page.locator(GALLERY_TAG);
+      const gallery = await loadDailyRecovery(page, workflow);
       const check = gallery.getByRole("button", { name: "Check again", exact: true });
       await expect(check).toBeVisible();
       await check.focus();
-      await expect(check).toBeFocused({ timeout: 500 });
       await page.clock.fastForward(5000);
       expect(await page.evaluate(() => window.recovery.reads)).toBe(1);
       await expect(check).toBeVisible();

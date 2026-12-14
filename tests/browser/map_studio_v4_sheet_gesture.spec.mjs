@@ -257,6 +257,12 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
     const toast = page.locator(`${GALLERY_TAG} [data-notice-toast]`);
     await expect(toast).toBeVisible();
 
+    // Visibility can precede the sheet ResizeObserver updating the toast offset.
+    // Wait for the resting geometry before measuring the drag frame by frame.
+    await expect.poll(() => toast.evaluate(element => {
+      const sheet = element.getRootNode().querySelector(".mobile-sheet");
+      return Math.floor(sheet.getBoundingClientRect().top - element.getBoundingClientRect().bottom);
+    })).toBe(8);
     const gaps = await page.locator(`${GALLERY_TAG} .sheet-grip`).evaluate(async (grip) => {
       const root = grip.getRootNode();
       const sheetBox = () => root.querySelector(".mobile-sheet").getBoundingClientRect();

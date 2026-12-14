@@ -106,20 +106,20 @@ See [Stopping a plan](cleaning.md#stopping-a-plan) for thresholds and immediate 
 
 ## Daily clean limit
 
-A room can also cap how often it's cleaned in a day. In **Choose rooms**, open
-**Settings for {room}**. Under **Daily clean limit**, tap **1**, **2**, **3** or **No limit** to save immediately.
-For another count, choose **Custom**, enter 1–100 and tap **Save**. The limit applies to future cleans.
+In **Plans**, open **Daily clean limits** and select a room. You can also edit the same limit
+in a plan’s room settings or **Choose rooms**. Tap **1**, **2**, **3** or **No limit** to save
+immediately. For another count, choose **Custom**, enter 1–100 and tap **Save**.
 
-- Each confirmed, completed clean of the room counts once, on the Home
-  Assistant local day it ended. Stopped, partial and skipped cleans don't.
-- A plan or one-time clean leaves out a room at its limit and shows **Daily
-  limit reached**. If all rooms are at their limit, expand a room in **Choose rooms** to change its limit.
-- When Home Assistant can't confirm a room's count for the day, it holds the
-  room and says why. If no rooms can run, **Try again** checks the counts without starting a clean.
-- Start a room that has a limit from Matic Map or a saved plan, so the clean
-  can be counted; other Home Assistant starts are refused. Completed cleans
-  from the Matic app or a robot schedule count too, but the limit never stops
-  them.
+**Limits reset at midnight in Home Assistant’s time zone.** Each room counts on the day it
+finishes, even if the result arrives later. With one clean per room, Kitchen finishes at
+11:59 p.m. and Office at midnight. Only Kitchen can run again that morning.
+
+- Plans and one-time cleans share the limit. Stopped, partial and skipped cleans don’t count.
+- Rooms at their limit sit out. **Run** returns when a room is eligible. A reset never starts a clean.
+- If a count is unavailable, Home Assistant skips that room and checks again automatically.
+  Tap **Check again** on Home or Plans to refresh sooner.
+- Start rooms with limits from Matic Map or a saved plan. Other Home Assistant starts are
+  refused. Matic app and robot schedule cleans count toward limits but can still run.
 
 ## Understand progress and results
 

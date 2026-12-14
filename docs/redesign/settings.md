@@ -9,7 +9,7 @@ Each setting has one home, read by every surface (owner, 2026-12-01).
 | Cleaning mode, vacuum coverage | Robot default; a plan's room; a one-time clean's sheet | The robot default seeds every new plan room, one-time clean, Clean everything and room card Clean, and every action that omits them |
 | Double-pass mopping | Robot settings | Every mop run on the selected robot |
 | Smart Stop | Each room in a plan or one-time clean, or a custom area switch | Each run keeps the rule in effect when it starts |
-| Daily clean limit | The room, edited from a plan's room or the composer | Every plan and one-time clean started from Home Assistant |
+| Daily clean limit | Plans → Daily clean limits, a plan’s room settings or Choose rooms | Every plan and one-time clean started from Home Assistant |
 | Cleaning routine | Plans > Rooms > Cleaning routine | Shared across plans or This plan only |
 | Cleaning order, Skip occupied rooms | The plan | That plan's runs |
 
