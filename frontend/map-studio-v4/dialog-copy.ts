@@ -4,6 +4,7 @@ import { needsDraftConfirmation } from "./draft-navigation";
 import { formatList, translate } from "./localize";
 import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { deleteSubject } from "./state";
+import { sharedRulePlans } from "./shared-room-rules";
 import { plansWithArea } from "./plan-copy";
 
 export interface DialogPresentation {
@@ -94,7 +95,16 @@ export const dialogCopy = (
         action: "delete-schedule",
       };
     }
-    case "confirmResetCadence":
+    case "confirmResetCadence": {
+      const shared = policy?.scope === "shared";
+      const affected = shared && request ? sharedRulePlans(plans, request.roomId) : [];
+      const names = formatList(state.locale, affected.map(plan => `“${plan.name}”`));
+      const scope = shared && names
+        ? t("v4_reset_shared_cadence_detail", "{room}’s shared count returns to zero for {plans}.", { room: resetRoomName, plans: names })
+        : t("v4_reset_private_cadence_detail", "{room}’s count returns to zero in this plan only.", { room: resetRoomName });
+      const preserved = resetMode === "mop"
+        ? t("v4_reset_keep_vacuum", "The vacuum count and cleaning history stay the same.")
+        : t("v4_reset_keep_mop", "The mop count and cleaning history stay the same.");
       return {
         title: resetMode === "both"
           ? t("v4_reset_cadence_title", "Reset schedule progress?")
@@ -102,16 +112,17 @@ export const dialogCopy = (
             ? t("v4_reset_mop_cadence_title", "Reset mop count?")
             : t("v4_reset_coverage_cadence_title", "Reset vacuum count?"),
         detail: resetMode === "both"
-          ? t("v4_reset_shared_cadence_both_detail", "Both counts for {room} will restart at zero across all plans using this routine. Cleaning history stays intact.", { room: resetRoomName })
-          : policy?.scope === "shared"
-            ? t("v4_reset_shared_cadence_detail", "The count for {room} will restart at zero across all plans using this routine. Other counts and cleaning history stay intact.", { room: resetRoomName })
-            : t("v4_reset_private_cadence_detail", "The count for {room} will restart at zero in this plan only. Other counts and cleaning history stay intact.", { room: resetRoomName }),
+          ? names
+            ? t("v4_reset_shared_cadence_both_detail", "Both counts for {room} return to zero in {plans}. Cleaning history stays intact.", { room: resetRoomName, plans: names })
+            : t("v4_reset_both_detail", "Both counts for {room} return to zero. Cleaning history stays intact.", { room: resetRoomName })
+          : [scope, preserved].join(" "),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("v4_reset", "Reset"),
         ...((resetMode !== "coverage" && policy?.doMopNext) || (resetMode !== "mop" && policy?.doCoverageNext)
-          ? { consequence: t("v4_reset_next_request", "This also cancels the request to do this work on the next clean.") } : {}),
+          ? { consequence: t("v4_reset_next_request", "This also cancels the extra work requested for the next clean.") } : {}),
         action: "reset-room-cadence",
       };
+    }
   }
 };
 

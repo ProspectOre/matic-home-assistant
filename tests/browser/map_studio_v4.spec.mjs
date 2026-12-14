@@ -787,8 +787,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     const reset = inspector.getByRole("menuitem", { name: "Reset mop count for Kitchen" });
     await reset.click();
     const dialog = gallery.getByRole("dialog", { name: "Reset mop count?" });
-    await expect(dialog).toContainText("The count for Kitchen will restart at zero across all plans using this routine");
-    await expect(dialog).toContainText("Other counts and cleaning history stay intact.");
+    await expect(dialog).toContainText("Kitchen’s shared count returns to zero for “Daily clean”");
+    await expect(dialog).toContainText("The vacuum count and cleaning history stay the same.");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
     await more.click();
