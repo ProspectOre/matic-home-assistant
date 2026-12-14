@@ -399,7 +399,10 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await panelOf(gallery).screenshot({ path: info.outputPath("frequency.png"), scale: "css", animations: "disabled" });
   await expect(editor.getByRole("radio")).toHaveCount(2);
   await expect(editor.getByRole("radio", { name: "This plan only" })).toBeChecked();
-  await editor.getByRole("switch", { name: "Occasional mopping" }).click();
+  await editor.getByText("Mop every few cleans", { exact: true }).click();
+  await expect(editor.getByRole("spinbutton", { name: "Mop every 2 cleans" })).toBeInViewport({ ratio: 1 });
+  await editor.getByText("Vary vacuum coverage", { exact: true }).click();
+  await expect(editor.getByRole("spinbutton", { name: "Heavy duty vacuum every 2 cleans" })).toBeInViewport({ ratio: 1 });
   expect((await snapshot(page)).planDraft.rooms[3].cadence).toMatchObject({ scope: "plan", mopEveryN: 2 });
   expect((await snapshot(page)).planDraft.rooms.map(room => room.cleaningMode)).toEqual(["vacuum", "vacuum", "vacuum", "vacuum"]);
   await gallery.getByRole("button", { name: "Cancel", exact: true }).click();

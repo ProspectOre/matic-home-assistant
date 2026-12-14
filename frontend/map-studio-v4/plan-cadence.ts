@@ -165,7 +165,7 @@ const NEXT: Record<CoverageSetting, (t: Translate) => string> = {
 
 const mopLabel = (t: Translate, locale: string, every: number | null): string =>
   every === null
-    ? t("v4_cadence_mop_off", "Occasional mopping")
+    ? t("v4_cadence_mop_off", "Mop every few cleans")
     : every === 1
       ? t("v4_cadence_mop_interval_one", "Mop every clean")
       : t("v4_cadence_mop_interval", "Mop every {count} cleans", { count: formatNumber(locale, every) });
@@ -612,26 +612,33 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       </div></div>`;
     }
     const lock = held ?? (data.blocked && !active ? lineId : null);
-    const key = room.roomId + ":" + policy.scope + ":" + kind;
-    const title = kind === "mop" ? t("v4_cadence_mop_off", "Occasional mopping") : t("v4_rotation_title", "Vacuum rotation");
-    const toggle = () => {
+    const key = room.roomId + ":" + choice + ":" + kind;
+    const title = kind === "mop" ? t("v4_cadence_mop_off", "Mop every few cleans") : t("v4_rotation_title", "Vary vacuum coverage");
+    const toggle = (event: Event) => {
       if (lock) return;
       if (data.every !== null) context.intervals.set(key, data.every);
       if (policy.scope === "plan") context.intervals.set(room.roomId + ":custom", 1);
       if (kind === "coverage" && model.legacyCoverage) patch(withoutLegacyCoverage(policy));
       else {
         const target = !room.cadence ? { ...input, room: { ...room, cadence: { ...OFF, scope: "plan" as const } } } : input;
-        patch(withInterval(target, kind, active ? null : context.intervals.get(key) ?? (kind === "mop" ? 2 : 1)));
+        const initial = kind === "coverage" && policy.periodicCoverageSetting != null ? 1 : 2;
+        patch(withInterval(target, kind, active ? null : context.intervals.get(key) ?? initial));
+        if (!active) {
+          const row = (event.currentTarget as HTMLElement).closest(".ms-row");
+          requestAnimationFrame(() => {
+            if (row?.isConnected && row.querySelector(".sched-controls")) row.scrollIntoView({ block: "nearest" });
+          });
+        }
       }
     };
     return html`<div class="ms-row"><div class="ms-row__body sched-body">
       <div class="sched-summary">
         <div class="sched-work">
-          ${active && kind === "coverage" ? level : html`<span class="ms-row__title">${!active ? title
-            : kind === "mop" ? modeLabel(t, "mop") : rotationLabel(t, state.locale, model.level, null)}</span>`}
+          ${active && kind === "coverage" ? level : html`<label class="ms-row__title" for=${id + "-toggle"}>
+            ${active ? modeLabel(t, "mop") : title}</label>`}
           ${line(`${id}-status`, data)}
         </div>
-        <button type="button" role="switch" class="ms-switch" aria-label=${title}
+        <button type="button" role="switch" class="ms-switch" id=${id + "-toggle"} aria-label=${title}
           aria-checked=${String(active)} aria-disabled=${lock ? "true" : nothing}
           aria-describedby=${ids(lock, active && !lock ? lineId : null) ?? nothing}
           @click=${toggle}></button>

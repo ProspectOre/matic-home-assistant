@@ -124,7 +124,7 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
   const shared = "Shared across plans";
   const thisPlan = "This plan only";
   // Each field is named by its row's label line, which says its value.
-  const mopInterval = schedule.getByRole("spinbutton", { name: /^(Mop|Occasional mopping)/ });
+  const mopInterval = schedule.getByRole("spinbutton", { name: /^(Mop|Mop every few cleans)/ });
   const coverageInterval = schedule.getByRole("spinbutton", { name: /vacuum/ });
   const coverageSetting = schedule.getByLabel("Vacuum level for Kitchen");
   // One next-clean switch, named by the work it brings forward.
@@ -215,8 +215,8 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
 
   await expect(coverageSetting).toHaveCount(0);
   await setScope(thisPlan);
-  await schedule.getByRole("switch", { name: "Occasional mopping" }).click();
-  await schedule.getByRole("switch", { name: "Vacuum rotation" }).click();
+  await schedule.getByRole("switch", { name: "Mop every few cleans" }).click();
+  await schedule.getByRole("switch", { name: "Vary vacuum coverage" }).click();
   await expect(coverageSetting).toHaveValue("heavy_duty");
   await coverageSetting.selectOption("standard");
   await mopInterval.fill("4");
@@ -285,7 +285,7 @@ test("mop-only legacy vacuum rules stay visible and can leave shared participati
   await expect(rotation).toHaveAttribute("aria-disabled", "true");
   await expect(schedule.getByLabel("Vacuum level for Kitchen")).toHaveValue("heavy_duty");
   await expect(schedule.getByLabel("Vacuum level for Kitchen")).toHaveAttribute("aria-disabled", "true");
-  const turnOff = schedule.getByRole("switch", { name: "Vacuum rotation", exact: true });
+  const turnOff = schedule.getByRole("switch", { name: "Vary vacuum coverage", exact: true });
   await expect(turnOff).toBeChecked();
   await turnOff.click();
   await expect(schedule.getByRole("radio", { name: "This plan only", exact: true, includeHidden: true })).toBeChecked();

@@ -19,10 +19,11 @@ For the same clean every time, choose **This plan only** and leave both options 
 To use an existing shared routine, review what’s due and save. Reopen the plan
 to edit the shared routine for all participating plans.
 
-- **Occasional mopping** adds mopping every 2 to 100 cleans. Choose **Vacuum**
+- **Mop every few cleans** adds mopping every 2 to 100 cleans. Choose **Vacuum**
   as the usual mode. To mop every time, use **Vacuum and mop** instead.
-- **Vacuum rotation** sets **Quick**, **Optimal** or **Heavy duty** coverage
-  every 1 to 100 cleans. It needs a mode that includes vacuuming.
+- **Vary vacuum coverage** sets **Quick**, **Optimal** or **Heavy duty** coverage
+  every 1 to 100 cleans. New rules start at Heavy duty every second clean.
+  Choose a different level from the room’s usual coverage to alternate between them.
 
 Choosing **Mop** or **Vacuum and mop** replaces occasional mopping for this plan.
 **Mop** also removes vacuum rotation. If a shared rule conflicts, the room

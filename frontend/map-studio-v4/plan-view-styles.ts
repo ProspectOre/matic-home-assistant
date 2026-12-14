@@ -74,7 +74,7 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .sched-controls .ms-stepper { grid-template-columns: var(--ms-control) max(3rem, var(--ms-control)) var(--ms-control); }
 .sched-work .sched-level { inline-size: min(100%, 10.5rem); padding-inline: 0 1.5rem; border-color: transparent; background-color: transparent; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .sched-work .ms-meta { margin: 0; margin-inline-start: auto; }
-.sched-work .ms-row__title { min-block-size: var(--ms-control); display: inline-flex; align-items: center; }
+.sched-work .ms-row__title { cursor: pointer; flex: 1 1 auto; min-block-size: var(--ms-control); display: inline-flex; align-items: center; }
 /* Reasons keep the text colour; the glyph carries the tone. */
 .sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
 .sched-reason .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
