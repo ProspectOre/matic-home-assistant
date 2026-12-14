@@ -55,6 +55,8 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .sensor-rooms details + details { border-block-start: 1px solid var(--ms-line); }
 .sensor-rooms details[open] > summary .ms-icon { rotate: 180deg; }
 .sensor-other { position: relative; display: flex; gap: 6px; align-items: center; padding-inline-start: 36px; min-block-size: 44px; font: var(--ms-t-meta); color: var(--ms-text-quiet); }
+.sensor-rooms summary + p { margin-block: 0; }
+.sensor-rooms summary + p + .sensor-other { padding-inline-start: 0; font: var(--ms-t-body); color: var(--ms-text); }
 .sensor-other select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .sensor-other:focus-within { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); }
 .sensor-rooms p { margin: var(--ms-space-2) 0 var(--ms-space-3); overflow-wrap: anywhere; }

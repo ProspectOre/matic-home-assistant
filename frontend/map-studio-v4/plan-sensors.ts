@@ -38,6 +38,9 @@ export function sensorRows(
       };
       const label = t("v4_sensor_for", "Sensor for {room}", { room });
       const others = sensors.filter(sensor => !sensor.roomIds.includes(roomId));
+      const pickerLabel = local.length || selected
+        ? t("v4_sensor_other", "Choose another sensor")
+        : t("v4_sensor_choose", "Choose a sensor");
       const outside = selected && !local.some(sensor => sensor.entityId === selected);
       const option = (value: string, title: string, detail?: string) => html`
         <label class="sensor-choice">
@@ -56,16 +59,17 @@ export function sensorRows(
         </div>` : nothing}
         ${missing ? html`<p class="ms-meta">${t("v4_sensor_unlisted", "This saved sensor isn’t in the list. Choose Automatic to use the room’s sensors.")}</p>`
           : selected || local.length ? nothing
-          : html`<p class="ms-meta">${choices
-            ? t("v4_sensor_setup", "Assign an occupancy or presence sensor to this room’s Home Assistant area.")
-            : t("v4_sensor_unknown", "Home Assistant didn’t provide a sensor list.")}</p>`}
+          : html`<p class="ms-meta">${!choices
+            ? t("v4_sensor_unknown", "Home Assistant didn’t provide a sensor list.")
+            : others.length ? t("v4_sensor_unassigned", "Without a sensor, Matic may clean this room even when someone’s here.")
+              : t("v4_sensor_setup", "To skip this room when occupied, add an occupancy or presence sensor to its Home Assistant area.")}</p>`}
         ${others.length ? html`<label class="sensor-other">
-          <span>${t("v4_sensor_other", "Choose another sensor")}</span>${icon(iconChevronDown)}
+          <span>${pickerLabel}</span>${icon(iconChevronDown)}
           <select class="ms-select" aria-label=${label} ?disabled=${held} @change=${(event: Event) => {
           change(event);
           (event.currentTarget as HTMLSelectElement).selectedIndex = 0;
         }}>
-          <option disabled selected value="">${t("v4_sensor_other", "Choose another sensor")}</option>
+          <option disabled selected value="">${pickerLabel}</option>
           ${others.map(sensor => html`<option value=${sensor.entityId}>${names.get(sensor.entityId)}</option>`)}
         </select></label>` : nothing}
       </details>`;

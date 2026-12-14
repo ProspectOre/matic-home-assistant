@@ -416,7 +416,25 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
   await auto.click();
   expect((await snapshot(page)).planDraft.occupancySensors).toEqual({});
   await rows.locator("summary").nth(2).click();
-  await expect(rows.getByText(/Assign an occupancy/).first()).toBeVisible();
+  const office = rows.locator("details").nth(2);
+  await expect(office.getByText(/Without a sensor/)).toBeVisible();
+  await expect(office.getByText("Choose a sensor", { exact: true }).first()).toBeVisible();
+  await office.evaluate(el => el.scrollIntoView({ block: "nearest" }));
+  await panelOf(gallery).screenshot({ path: info.outputPath("office-sensor.png"), scale: "css", animations: "disabled" });
+  await office.getByRole("combobox", { name: "Sensor for Office" }).selectOption("binary_sensor.test_1");
+  expect((await snapshot(page)).planDraft.occupancySensors).toEqual({ "room-c": "binary_sensor.test_1" });
+  await office.getByRole("radio", { name: /^Automatic/ }).click();
+  await expect(office.locator("summary small")).toHaveText("No sensor");
+  expect((await snapshot(page)).planDraft.occupancySensors).toEqual({});
+  await gallery.evaluate(element => {
+    const state = element.getWorkspaceSnapshot();
+    const { plans } = state.resources;
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
+      plans: { ...plans, value: { ...plans.value, occupancyChoices: [] } },
+    } });
+  });
+  await expect(office.getByText(/To skip this room when occupied/)).toBeVisible();
+  await expect(office.getByRole("combobox")).toHaveCount(0);
   await skip.click();
   expect((await snapshot(page)).planDraft.occupancyAware).toBe(false);
 });
