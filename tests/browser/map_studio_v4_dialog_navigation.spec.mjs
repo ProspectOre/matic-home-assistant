@@ -522,6 +522,7 @@ for (const result of ["success", "reject", "timeout", "lost reply"]) {
     }
     await expect(panel.getByRole("button", { name: /^Run plan 朝/ })).toBeEnabled();
     await expect(panel.getByRole("list", { name: "Next run" })).toContainText("Kitchen");
+    expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("matic:draft:")))).toEqual([]);
     await panel.getByRole("button", { name: "Back to Plans" }).click();
     const row = panel.getByRole("button", { name: /^朝の掃除/ }).first();
     await expect(row).toBeVisible();
@@ -580,6 +581,7 @@ for (const draft of ["plan","area"]) {
     await back(page);
     await panel.getByRole("button",{name:"Discard",exact:true}).click();
     await expect.poll(cancelled).toBe(false);
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("matic:draft:")))).toEqual([]);
   });
 }
 
@@ -600,4 +602,104 @@ test("packaged occupancy toggle explains missing sensors and undo clears only it
   await expect.poll(dirty).toBe(false);
   await spaceTab(panel,"Home").click();
   await expect(panel.getByRole("dialog")).toHaveCount(0);
+});
+
+for (const kind of ["plan", "area"]) {
+  test(`packaged ${kind} recovers after unprompted close without a service call`, async ({ page, context }) => {
+    const mount = async (tab, token = "f") => {
+      const { panelTag } = await installPanelFixture(tab, {
+        moduleSource: "packaged",
+        scenePoint: { x: 50, y: 40, color: [185, 219, 224] },
+        sceneRooms: [{ id: "kitchen", name: "Kitchen", center: [50, 40], boundary: [[0,0],[100,0],[100,80],[0,80]] }],
+        initialAreasCatalog: { rooms: [], areas: [], selected_area: null,
+          scene_url: "/api/matic_robot/slam_scene/synthetic", floor_token: token.repeat(64) },
+        initialPlanCatalog: { floor_token: token.repeat(64), rooms: [{room_id:"kitchen", name:"Kitchen"}],
+          plans: [], selected_plan: null },
+      });
+      await tab.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+      const panel = tab.locator(panelTag);
+      if (kind === "plan") {
+        await spaceTab(panel, "Plans").click();
+        await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
+        await expect(panel.getByRole("textbox", { name: "Plan name" })).toBeVisible();
+      } else {
+        await spaceTab(panel, "Plans").click();
+        await panel.getByRole("button", { name: "Custom areas", exact: true }).click();
+        await panel.getByRole("button", { name: "New area", exact: true }).click();
+        await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
+        await panel.getByRole("button", { name: "Paint", exact: true }).click();
+      }
+      return panel;
+    };
+    const first = await mount(page);
+    if (kind === "plan") {
+      await first.getByRole("textbox", { name: "Plan name" }).fill("Kitchen 🌙");
+    } else {
+      await first.getByRole("region", { name: "Interactive Matic map" }).press("Enter");
+      await first.getByRole("button", { name: "Name and save" }).click();
+      await first.getByRole("textbox", { name: "Area name" }).fill("Hall rug");
+      await first.getByRole("combobox", { name: "Cleaning mode" }).selectOption("mop");
+    }
+    const stored = tab => tab.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("matic:draft:")).length);
+    await expect.poll(() => stored(page)).toBe(1);
+    await page.close({ runBeforeUnload: false });
+    const elsewhere = await context.newPage();
+    const other = await mount(elsewhere, "b");
+    await expect(other.getByText("Restore draft")).toHaveCount(0);
+    await elsewhere.close();
+    const again = await context.newPage();
+    await again.setViewportSize({ width: 390, height: 844 });
+    const panel = await mount(again);
+    const restore = panel.getByRole("button", { name: "Restore draft" });
+    await restore.click();
+    await expect(restore).toHaveCount(0);
+    await expect.poll(() => panel.evaluate((el, kind) => {
+      const s = el.getWorkspaceSnapshot();
+      return kind === "plan" ? s.planDraft.name === "Kitchen 🌙" && s.planDraft.dirty
+        : s.draw.circles.length > 0 && s.draw.dirty && s.areaDraft.name === "Hall rug" && s.areaDraft.cleaningMode === "mop";
+    }, kind)).toBe(true);
+    expect(await again.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+    await again.close({ runBeforeUnload: false });
+    const last = await context.newPage();
+    const finalPanel = await mount(last);
+    await finalPanel.getByRole("button", { name: "Discard draft" }).click();
+    await expect.poll(() => stored(last)).toBe(0);
+    expect(await last.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
+test("packaged recovery rejects other users, damaged copies and expired edits", async ({ page, context }) => {
+  const mount = async (tab, user) => {
+    const { panelTag } = await installPanelFixture(tab, {
+      moduleSource: "packaged",
+      initialPlanCatalog: { rooms: [{ room_id: "kitchen", name: "Kitchen" }], plans: [], selected_plan: null },
+    });
+    await tab.evaluate(id => {
+      const el = window.__panelFixture.createPanel();
+      el.hass = { ...el.hass, user: { id, is_admin: true } };
+      document.body.append(el);
+    }, user);
+    const panel = tab.locator(panelTag);
+    await spaceTab(panel, "Plans").click();
+    await panel.getByRole("button", { name: "Create a plan", exact: true }).click();
+    const name = panel.getByRole("textbox", { name: "Plan name" });
+    await expect(name).toHaveValue("");
+    await expect(panel.getByText("Restore draft")).toHaveCount(0);
+    return name;
+  };
+  const field = await mount(page, "owner-a");
+  await field.fill("Private draft");
+  const key = await page.waitForFunction(() => Object.keys(localStorage).find(k => k.startsWith("matic:draft:")));
+  const record = await page.evaluate(k => [k, localStorage.getItem(k)], key);
+  await page.close({ runBeforeUnload: false });
+  const other = await context.newPage();
+  await mount(other, "owner-b");
+  expect(await other.evaluate(([k]) => localStorage.getItem(k), record)).toBe(record[1]);
+  await other.evaluate(([k]) => localStorage.setItem(k, "{broken"), record);
+  const damaged = await context.newPage();
+  await mount(damaged, "owner-a");
+  await damaged.evaluate(([k, raw]) => localStorage.setItem(k, JSON.stringify({ ...JSON.parse(raw), expires: Date.now() - 1 })), record);
+  const expired = await context.newPage();
+  await mount(expired, "owner-a");
+  expect(await expired.evaluate(([k]) => localStorage.getItem(k), record)).toBeNull();
 });

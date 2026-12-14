@@ -452,6 +452,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
+    this.#plans.value?.trackDraft(this);
     this.#focusRoomCandidates();
     // The dialog chunk has installed its styles before showModal makes it visible.
     const modal = this.renderRoot.querySelector("dialog");
@@ -1426,6 +1427,7 @@ export class MaticMapShellV4 extends LitElement {
                 ${showDrawTools ? html`
                   <div class="sheet-tools">
                     ${this.#panelTop(state, sheetHint || "")}
+                    ${this.#plans.value?.recover(this, this.#intent, this.#t)}
                     ${chunkStatus(this.#tools("draw"), this.localize, this.#retry, this.#workflowStatusCopy("draw"))}
                     ${precisionOpen ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
                     ${drawReady ? this.#drawTools.value?.renderDrawTools(state, { intent: this.#intent, openBrush: () => this.#intent({ type: "set-precision-open", value: !this.state.precisionOpen }), t: this.#t }, "grid") : nothing}
