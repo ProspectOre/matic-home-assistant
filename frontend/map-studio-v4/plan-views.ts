@@ -949,8 +949,10 @@ export class MaticPlanViewsV4 extends LitElement {
     `);
     const occupancy = draft.rooms.length ? html`<div class="plan-occupancy">
       ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Skip occupied rooms"),
-        draft.occupancyAware ? this.#t("v4_plan_skip_sensor_hint", "Checks for people when the clean starts.")
-          : this.#t("v4_plan_hold_occupied_hint", "Home Assistant checks room sensors once, when the run starts."),
+        !draft.occupancyAware ? this.#t("v4_plan_hold_occupied_hint", "Home Assistant checks room sensors once, when the run starts.")
+          : !catalog.occupancyChoices ? this.#t("v4_sensor_unknown", "Home Assistant didn’t provide a sensor list.")
+          : !catalog.occupancyChoices.length ? this.#t("v4_sensor_setup", "Add an occupancy or presence sensor to a room in Home Assistant.")
+          : this.#t("v4_plan_skip_sensor_hint", "Checks for people when the clean starts."),
         draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
       ${sensorRows(draft, catalog.occupancyChoices, nameOf, this.#t, state.locale, Boolean(held), occupancySensors => this.#patch({ occupancySensors }))}
     </div>` : nothing;

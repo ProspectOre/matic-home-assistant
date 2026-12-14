@@ -441,24 +441,38 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
   expect((await snapshot(page)).planDraft.occupancySensors).toEqual({});
   await rows.locator("summary").nth(2).click();
   const office = rows.locator("details").nth(2);
-  await expect(office.getByText(/Without a sensor/)).toBeVisible();
+  await expect(office.getByRole("combobox", { name: "Sensor for Office" })).toHaveAccessibleDescription("Matic won’t check for people in this room.");
   await expect(office.getByText("Choose a sensor", { exact: true }).first()).toBeVisible();
-  await office.evaluate(el => el.scrollIntoView({ block: "nearest" }));
+  await gallery.locator(".plan-occupancy").evaluate(el => el.scrollIntoView({ block: "start" }));
   await panelOf(gallery).screenshot({ path: info.outputPath("office-sensor.png"), scale: "css", animations: "disabled" });
   await office.getByRole("combobox", { name: "Sensor for Office" }).selectOption("binary_sensor.test_1");
   expect((await snapshot(page)).planDraft.occupancySensors).toEqual({ "room-c": "binary_sensor.test_1" });
   await office.getByRole("radio", { name: /^Automatic/ }).click();
+  await expect(office.locator("summary")).toBeFocused();
   await expect(office.locator("summary small")).toHaveText("No sensor");
   expect((await snapshot(page)).planDraft.occupancySensors).toEqual({});
-  await gallery.evaluate(element => {
+  const setChoices = choices => gallery.evaluate((element, choices) => {
     const state = element.getWorkspaceSnapshot();
     const { plans } = state.resources;
     element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
-      plans: { ...plans, value: { ...plans.value, occupancyChoices: [] } },
+      plans: { ...plans, value: { ...plans.value, occupancyChoices: choices } },
     } });
-  });
-  await expect(office.getByText(/To skip this room when occupied/)).toBeVisible();
-  await expect(office.getByRole("combobox")).toHaveCount(0);
+  }, choices);
+  await office.getByRole("combobox").selectOption("binary_sensor.test_1");
+  await setChoices([]);
+  await expect(rows.locator("summary")).toHaveCount(1);
+  await expect(rows.locator("summary")).toContainText("Office");
+  await expect(rows.getByRole("radio", { name: "Saved sensor" })).toBeChecked();
+  await rows.getByRole("radio", { name: /^Automatic/ }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveAccessibleDescription("Add an occupancy or presence sensor to a room in Home Assistant.");
+  await setChoices(null);
+  await expect(skip).toHaveAccessibleDescription("Home Assistant didn’t provide a sensor list.");
+  await expect(rows).toHaveCount(0);
+  await setChoices([{ name: "Desk", entityId: "binary_sensor.desk", roomIds: ["room-c"], available: true }]);
+  await expect(rows.locator("summary").nth(2)).toContainText("1 sensor");
+  expect((await snapshot(page)).planDraft.occupancySensors).toEqual({});
   await skip.click();
   expect((await snapshot(page)).planDraft.occupancyAware).toBe(false);
 });

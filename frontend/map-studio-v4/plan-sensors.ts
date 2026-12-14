@@ -14,14 +14,19 @@ export function sensorRows(
   const unavailable = t("v4_sensor_unavailable", "Unavailable");
   const automatic = t("v4_sensor_auto", "Automatic");
   const sensors = choices ?? [];
+  // Without choices, only rooms with an existing override have anything to edit.
+  const rooms = sensors.length ? draft.rooms : draft.rooms.filter(room =>
+    Object.hasOwn(draft.occupancySensors, room.roomId) && draft.occupancySensors[room.roomId]);
+  if (!rooms.length) return nothing;
   const counts = new Map<string, number>();
   for (const sensor of sensors) counts.set(sensor.name, (counts.get(sensor.name) ?? 0) + 1);
   const names = new Map(sensors.map(sensor => [sensor.entityId,
     (counts.get(sensor.name)! > 1 ? sensor.name + " (" + sensor.entityId + ")" : sensor.name)
     + (sensor.available ? "" : " · " + unavailable)]));
   return html`<div class="sensor-rooms">
-    ${repeat(draft.rooms, room => room.roomId, ({ roomId }) => {
+    ${repeat(rooms, room => room.roomId, ({ roomId }) => {
       const room = nameOf(roomId);
+      const noteId = "sensor-note-" + encodeURIComponent(roomId);
       const selected = Object.hasOwn(draft.occupancySensors, roomId) ? draft.occupancySensors[roomId] : undefined;
       const local = sensors.filter(sensor => sensor.roomIds.includes(roomId));
       const available = local.filter(sensor => sensor.available).length;
@@ -40,7 +45,16 @@ export function sensorRows(
         if (held) return;
         const value = (event.currentTarget as HTMLSelectElement).value;
         const next = { ...draft.occupancySensors, [roomId]: value };
-        if (!value) delete next[roomId];
+        if (!value) {
+          delete next[roomId];
+          // Automatic removes the radio group when this room has no local sensors.
+          if (!local.length) {
+            const row = (event.currentTarget as HTMLElement).closest("details");
+            const target = sensors.length ? row?.querySelector("summary")
+              : row?.closest(".plan-occupancy")?.querySelector<HTMLElement>('[role="switch"]');
+            target?.focus();
+          }
+        }
         update(next);
       };
       const label = t("v4_sensor_for", "Sensor for {room}", { room });
@@ -67,13 +81,12 @@ export function sensorRows(
         ${missing ? html`<p class="ms-meta">${t("v4_sensor_unlisted", "This saved sensor isn’t listed. Check it in Home Assistant.")}</p>`
           : inactive ? html`<p class="ms-meta" role="status">${t("v4_sensor_inactive", "Matic may clean this room even if someone’s here.")}</p>`
           : selected || local.length ? nothing
-          : html`<p class="ms-meta">${!choices
-            ? t("v4_sensor_unknown", "Home Assistant didn’t provide a sensor list.")
-            : others.length ? t("v4_sensor_unassigned", "Without a sensor, Matic may clean this room even when someone’s here.")
-              : t("v4_sensor_setup", "To skip this room when occupied, add an occupancy or presence sensor to its Home Assistant area.")}</p>`}
+          : html`<p class="ms-meta" id=${noteId}>${t("v4_sensor_unassigned", "Matic won’t check for people in this room.")}</p>`}
         ${others.length ? html`<label class="sensor-other">
           <span>${pickerLabel}</span>${icon(iconChevronDown)}
-          <select class="ms-select" aria-label=${label} ?disabled=${held} @change=${(event: Event) => {
+          <select class="ms-select" aria-label=${label}
+            aria-describedby=${!local.length && !selected ? noteId : nothing}
+            ?disabled=${held} @change=${(event: Event) => {
           change(event);
           (event.currentTarget as HTMLSelectElement).selectedIndex = 0;
         }}>
