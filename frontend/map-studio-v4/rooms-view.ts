@@ -7,8 +7,7 @@ import { listStyles } from "./list-styles";
 import { dailyLimitControl } from "./daily-limit-control";
 import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
-import { iconDue, iconOverflow } from "./workflow-icons";
-import { MenuController } from "./menu-controller";
+import { iconDue } from "./workflow-icons";
 import { base, tokens } from "./tokens";
 import type { CadenceReason, CleaningMode, CoverageSetting, NextRunPreviewRoom, PlanRoom } from "./backend-contracts";
 import {
@@ -100,7 +99,7 @@ const addsMop = (state: WorkspaceState, room: CatalogRoom, setting: Setting, pre
 
 /**
  * The Rooms composer: the description, the header (the count, Clear and the
- * overflow's Save as plan), the whole-clean setting row that opens the
+ * Save as plan), the whole-clean setting row that opens the
  * Cleaning settings modal, the check lines and the room rows in catalog
  * order. One layer is open at a time (`_open`: "settings" for the modal or a
  * room id for its disclosure). While the selection is locked, every control
@@ -149,10 +148,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   ul.ms-group > li { scroll-margin-block-start: 4rem; }
 }
 @media (any-pointer: coarse) { .selection-action { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
-/* The overflow: one menu under its button (plan-heading.ts). */
-.more { position: relative; }
-.menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 12rem; padding: var(--ms-space-1); }
-.menu .ms-row { justify-content: flex-start; }
+.save-plan { color: var(--ms-text); min-block-size: var(--ms-control); white-space: normal; }
 .ms-modal[open] { display: grid; gap: var(--ms-space-3); }
 .ms-modal__actions .ms-btn { flex: 1; white-space: normal; overflow-wrap: anywhere; }
 
@@ -185,7 +181,6 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   protected _customLimit: string | null = null;
 
   readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders);
-  readonly #menu = new MenuController(this, ".more", "> button");
 
   #intent(intent: WorkspaceIntent): void {
     this.dispatchEvent(new CustomEvent(WORKSPACE_INTENT_EVENT, { detail: intent, bubbles: true, composed: true }));
@@ -205,12 +200,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
       this._selectedOnly = false;
     }
 
-    // A deselected room's disclosure closes with it, and the overflow with the last room.
+    // A deselected room's disclosure closes with it.
     if (this._open && this._open !== "settings" && !this.state.selection.roomIds.includes(this._open)) this._open = null;
-    if (!this.state.selection.roomIds.length) {
-      this._selectedOnly = false;
-      this.#menu.open = false;
-    }
+    if (!this.state.selection.roomIds.length) this._selectedOnly = false;
   }
 
   override connectedCallback(): void {
@@ -232,12 +224,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     if ((changed as Map<string, unknown>).has("_open") && this._open !== null) this.renderRoot.querySelector(".ms-row--expanded")?.scrollIntoView({ block: "nearest" });
   }
 
-  // Escape closes the settings modal or the open disclosure and returns to
-  // its button before the shell sees it, from anywhere in the shell
-  // (the action bar, the closed Map options button after Escape 1 closed the
-  // menu; Review Focus 4) unless the overflow menu (its own Escape) or an open
-  // top layer outside this view (a menu, a dialog, an expanded launcher) is on
-  // the path. A native select keeps Escape.
+  // Escape returns focus to the launcher unless a native select or another
+  // open layer owns the key.
   readonly #keydown = (event: KeyboardEvent): void => {
     if (event.key === "Escape" && this._query && event.composedPath()[0] === this.renderRoot.querySelector('input[type="search"]')) {
       event.preventDefault();
@@ -245,7 +233,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
       this._query = "";
       return;
     }
-    if (event.key !== "Escape" || this._open === null || this.#menu.open || isNativeSelectControl(event)) return;
+    if (event.key !== "Escape" || this._open === null || isNativeSelectControl(event)) return;
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const path = event.composedPath();
     const panel = (this.getRootNode() as ShadowRoot).host;
@@ -286,7 +274,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   }
 
   // Save as plan: New plan in Plans with the chosen rooms and their settings.
-  // The three intents are handled before the next render detaches this view.
+  // Both intents are handled before the next render detaches this view.
   #saveAsPlan(): void {
     const { roomIds, roomSettings, cleaningMode, coverageSetting } = this.state.selection;
     const rooms = roomIds.map((roomId): PlanRoom => {
@@ -299,9 +287,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         ...(own?.smartStopThreshold === undefined ? {} : { smartStopThreshold: own.smartStopThreshold }),
       };
     });
-    this.#menu.close(false);
-    this.#intent({ type: "select-plan", planId: null });
-    this.#intent({ type: "set-plan-view", view: "edit" });
+    this.#intent({ type: "select-plan", planId: null, origin: "rooms" });
     this.#intent({ type: "patch-plan-draft", patch: { rooms } });
   }
 
@@ -421,35 +407,6 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   #setting(state: WorkspaceState, roomId: string): PlanRoom {
     return state.selection.roomSettings.find((candidate) => candidate.roomId === roomId)
       ?? { roomId, cleaningMode: state.selection.cleaningMode, coverageSetting: state.selection.coverageSetting };
-  }
-
-  // The header's overflow: Save as plan.
-  #more() {
-    const t = this.#t;
-    const label = t("v4_more_actions", "More actions");
-    return html`
-      <div class="more" @keydown=${this.#menu.keydown} @focusout=${this.#menu.focusout}>
-        <button
-          class="ms-btn ms-btn--icon"
-          type="button"
-          aria-label=${label}
-          aria-haspopup="menu"
-          aria-expanded=${String(this.#menu.open)}
-          @click=${() => this.#menu.toggle()}
-        >${icon(iconOverflow)}</button>
-        ${this.#menu.open ? html`
-          <div class="menu ms-surface ms-surface--overlay" @mousedown=${(event: Event) => event.preventDefault()}>
-            <div role="menu" aria-label=${label}><button
-              class="ms-row ms-row--menu"
-              type="button"
-              role="menuitem"
-              tabindex="-1"
-              @click=${() => this.#saveAsPlan()}
-            >${t("v4_save_as_plan", "Save as plan")}</button></div>
-          </div>
-        ` : nothing}
-      </div>
-    `;
   }
 
   #checkLines(state: WorkspaceState, preview: readonly NextRunPreviewRoom[] | null, blocker: string | null) {
@@ -638,7 +595,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             ${this.#settingsRow(state)}
             ${!query && !this._selectedOnly && canAddAll ? this.#selectionAction("select-all-rooms", locked, held) : nothing}
             ${!query && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
-            ${count ? this.#more() : nothing}
+            ${count ? html`<button type="button" class="ms-btn ms-btn--sm ms-btn--secondary save-plan"
+              @click=${() => this.#saveAsPlan()}>${t("v4_save_as_plan", "Save as plan")}</button>` : nothing}
           </div>
           ${atLimit ? html`<p class="ms-meta" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
           ${this.#checkLines(state, preview, admitted?.blocker ?? null)}

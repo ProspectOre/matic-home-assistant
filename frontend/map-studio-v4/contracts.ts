@@ -553,7 +553,7 @@ export interface ViewState {
   readonly areaDraft: AreaDraft;
   readonly areaDraftFloorToken: string | null;
   /** Where a new custom area was opened, so Cancel and Back return there. */
-  readonly areaOrigin: PlanOrigin;
+  readonly areaOrigin: "home" | "plans";
 }
 
 export interface WorkspaceState extends ReportedState, ViewState {}
@@ -647,7 +647,7 @@ export type WorkspaceIntent =
   | { readonly type: "invalidate-history"; readonly historyIds: readonly string[] }
   | { readonly type: "archive-access-denied" }
   | { readonly type: "set-comparison-active"; readonly value: boolean }
-  | { readonly type: "select-plan"; readonly planId: string | null; readonly origin?: "home"; readonly edit?: boolean }
+  | { readonly type: "select-plan"; readonly planId: string | null; readonly origin?: "home" | "rooms"; readonly edit?: boolean }
   | { readonly type: "select-area"; readonly areaId: string | null; readonly workflow?: "areaReview" }
   | { readonly type: "set-plan-view"; readonly view: PlanView; readonly roomId?: string | null }
   | { readonly type: "set-plan-enabled"; readonly enabled: boolean }
@@ -686,7 +686,7 @@ interface HomePins {
 
 type PrimaryActionKind = "primary" | "neutral" | "link";
 
-export type PlanOrigin = "home" | "plans";
+export type PlanOrigin = "home" | "plans" | "rooms";
 
 export interface PrimaryAction {
   readonly id: string;

@@ -1,7 +1,6 @@
 // Choosing rooms (docs/redesign/cleaning.md): the map says "Choosing rooms"
 // with Done, so the changed meaning of a tap is visible, and the composer
-// leads with the count, one settings row and the rooms, with Save as plan in
-// its overflow.
+// leads with the count, one settings row and the rooms, with a direct Save as plan button.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -329,6 +328,21 @@ test("room selection refreshes the gallery preview", async ({ page }) => {
   await expect.poll(previewRooms).toEqual(available.slice(1));
 });
 
+test("Save as plan returns to the original room selection on discard @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  const save = listHeader(gallery).getByRole("button", { name: "Save as plan" });
+  const before = (await snapshot(page)).selection;
+  await panelOf(gallery).screenshot({ path: info.outputPath("save-as-plan.png"), scale: "css", animations: "disabled" });
+  await save.click();
+  await expect(gallery.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+  expect((await snapshot(page)).planDraft.rooms.map(room => room.cleaningMode)).toEqual(["vacuum", "vacuum", "vacuum", "vacuum"]);
+  await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+  await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(save).toBeVisible();
+  expect((await snapshot(page)).selection).toMatchObject({ roomIds: before.roomIds, roomSettings: before.roomSettings });
+});
+
 test("Save as plan carries room settings including Smart Stop into a new plan", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "rooms", viewport: { width: 1024, height: 768 } });
   await withSelection(page, gallery, {
@@ -339,19 +353,14 @@ test("Save as plan carries room settings including Smart Stop into a new plan", 
     window.__intents = [];
     document.addEventListener("matic-workspace-intent", (event) => window.__intents.push(event.detail), true);
   });
-  const more = listHeader(gallery).getByRole("button", { name: "More actions", exact: true });
-  await more.click();
-  const menu = gallery.getByRole("menu", { name: "More actions" });
-  await expect(menu.getByRole("menuitem")).toHaveText(["Save as plan"]);
-  await menu.getByRole("menuitem", { name: "Save as plan" }).click();
+  await listHeader(gallery).getByRole("button", { name: "Save as plan", exact: true }).click();
   const rooms = [
     { roomId: "room-c", cleaningMode: "mop", coverageSetting: "standard", smartStop: true, smartStopThreshold: 72 },
     { roomId: "room-a", cleaningMode: "vacuum", coverageSetting: "standard" },
   ];
   // The map's own camera reports aside.
   expect(await page.evaluate(() => window.__intents.filter((intent) => intent.type !== "set-camera"))).toEqual([
-    { type: "select-plan", planId: null },
-    { type: "set-plan-view", view: "edit" },
+    { type: "select-plan", planId: null, origin: "rooms" },
     { type: "patch-plan-draft", patch: { rooms } },
   ]);
   const state = await snapshot(page);
@@ -381,7 +390,7 @@ for (const [name, viewport, mobile] of [
     for (let step = 0; step < 2 && !(await listHeader(gallery).isVisible()); step += 1) await expand.press("Enter");
     await listHeader(gallery).scrollIntoViewIfNeeded();
     await fits(listHeader(gallery));
-    await fits(listHeader(gallery).getByRole("button", { name: "More actions", exact: true }));
+    await fits(listHeader(gallery).getByRole("button", { name: "Save as plan", exact: true }));
     // Neither the page nor the panel's scroller scrolls sideways.
     for (const body of await panelOf(gallery).locator(".sheet-body, .workflow-body").all()) {
       expect(await body.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);

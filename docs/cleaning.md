@@ -99,13 +99,12 @@ For a spill, choose **Home** > **Clean an area**, draw on the current floor, rev
 
 On **Home**, **Clean everything** uses the robot's defaults, shared frequency rules and daily limits for every room on its floor.
 Tap **Repeat** to pick from the last five cleans. Tap outside to cancel.
-**Choose rooms** selects rooms from the map or list.
-**Cleaning settings** starts from robot defaults; set mode and coverage for the whole clean.
-**Set per room** changes one room and its [daily clean limit](room-schedules.md#daily-clean-limit).
-Coverage is **Quick**, **Optimal** or **Heavy duty** and doesn't change mopping;
-the robot's **Double-pass mopping** setting adds a mop pass. When a room's
-schedule has work due, **Use room defaults** includes it; turn it off to use
-only your settings ([cleaning frequency rules](room-schedules.md#one-time-room-cleans)).
+In **Choose rooms**, select rooms on the map or list. **Cleaning settings** sets the mode and coverage.
+Expand a room to change its settings or [daily clean limit](room-schedules.md#daily-clean-limit).
+Coverage affects vacuuming. **Double-pass mopping** adds a mop pass across the robot’s cleans.
+**Use room defaults** includes [work due today](room-schedules.md#one-time-room-cleans).
+**Save as plan** copies your chosen settings and Smart Stop thresholds into a draft.
+Extra work due today stays separate. Discard the draft to return to your selection.
 The line above the button lists the rooms in order, then "back to the dock",
 and says when the clean needs more than one part. Pause, Resume and Stop are in
 the [Now bar](map.md#now-bar).

@@ -44,14 +44,10 @@ Kitchen, Living room, Office, then back to the dock
   mode and vacuum coverage for the whole clean. To change just one room, expand its row in the selected rooms list. Each override appears on its room row.
 - **What wins** is shown, not implied: when a room schedule makes a room mop
   this time, its row says "Mop due" and the setting sheet says "Also mopping Kitchen."
-- **Save as plan** sits in the composer's overflow. One-time cleans and plans
-  share the same model, so anything a plan can do (Smart Order, Return to
-  the dock, Hold occupied rooms, and Smart Stop for each room) can be set for
-  one clean under "Options". This removes the difference in how a clean ends
-  depending on how it started. **backend**: `matic_robot.clean` takes only
-  rooms, cleaning mode, vacuum coverage and `ordered`, so the options need a
-  run of an unsaved plan through the plan executor. Until then "Options"
-  offers only "Save as plan".
+- **Save as plan** opens a new draft with the selected rooms in order, including
+  their cleaning modes, vacuum coverage and Smart Stop settings. It copies the
+  chosen settings, not extra work due today. Name the plan and save it, or
+  cancel and discard the draft to return to the same room selection.
 
 ## Room card
 
