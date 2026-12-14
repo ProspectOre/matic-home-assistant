@@ -245,6 +245,7 @@ class QueueSnapshot(TypedDict):
     entry_id: str
     run_id: str | None
     source: QueueSource
+    queue_revision: NotRequired[str]
     observed_at: float | None
     current_room_id: str | None
     steps: list[QueueStep]

@@ -65,13 +65,15 @@ export class LiveQueuePanel {
     const { state } = options;
     const clean = JSON.stringify([state.owner, state.selection.entryId, state.selection.floorId,
       state.lastRun?.outcome === "running" ? state.lastRun.runId : null]);
-    const steps = state.resources.queue.value?.steps ?? [];
+    const snapshot = state.resources.queue.value;
+    const verified = snapshot?.source === "robot" || snapshot?.source === "executor";
+    const steps = snapshot?.steps ?? [];
     const fingerprint = (key: string) => {
       const step = steps.find((item) => stepKey(item) === key);
       return step ? JSON.stringify([key, step.cleaningMode, step.coverageSetting,
         steps.filter((item) => item.kind === step.kind && item.id === step.id).length]) : "";
     };
-    if (this.#choice.startsWith("[") && this.#pass !== fingerprint(this.#choice)) this.#choice = "removed";
+    if (verified && this.#choice.startsWith("[") && this.#pass !== fingerprint(this.#choice)) this.#choice = "removed";
     if (clean !== this.#clean) {
       this.#drafts.clear();
       this.#clean = clean;
@@ -80,9 +82,9 @@ export class LiveQueuePanel {
       this.#setting = null;
     }
     for (const [key, draft] of this.#drafts) {
-      if (draft.pass !== fingerprint(key)) this.#drafts.delete(key);
+      if (verified && draft.pass !== fingerprint(key)) this.#drafts.delete(key);
     }
-    if (this.#settingsFor !== fingerprint(this.#choice)) {
+    if (verified && this.#settingsFor !== fingerprint(this.#choice)) {
       this.#mode = null;
       this.#setting = null;
     }
@@ -172,8 +174,8 @@ export const queueControls = ({
         : html`<p class="loading" role="status">${t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`;
     return html`<section class="queue" aria-labelledby="queue-heading"><h3 class="ms-section-heading" id="queue-heading">${heading}</h3>${content}</section>`;
   }
-  if ((!queue || queue.source === "current_room" || queue.source === "unavailable" || !steps.length || state.resources.queue.status !== "ready")
-    && !state.queuePending && !state.queueUncertainToken) {
+  const unknown = !queue || queue.source === "current_room" || queue.source === "unavailable" || !steps.length || state.resources.queue.status !== "ready";
+  if (unknown && !state.queuePending && !state.queueUncertainToken) {
     return html`<section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
       <p class="ms-meta" role="status">${t("v4_queue_unknown", "Remaining stops are unknown. Checking the queue…")}</p>
@@ -248,7 +250,7 @@ export const queueControls = ({
       @click=${() => {
         const latest = currentState();
         const latestCatalog = latest.resources.plans.status === "ready" ? latest.resources.plans.value : null;
-        if (needsSettings || !canChangeQueue(latest) || latest.generation !== scope.generation
+        if (latest.resources.queue.value?.revision !== queue?.revision || needsSettings || !canChangeQueue(latest) || latest.generation !== scope.generation
           || (latest.owner?.userKey ?? null) !== scope.ownerUserKey || (latest.owner?.entryKey ?? null) !== scope.ownerEntryKey
           || latest.selection.entryId !== scope.entryId || latest.selection.floorId !== scope.floorId
           || latestCatalog !== catalog || queueTargetName(latest, selectedKind, selectedId) !== selectedName) return;
@@ -292,7 +294,8 @@ export const queueControls = ({
   return html`
     <section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
-      ${queue && steps.length > 0 ? html`
+      ${unknown ? html`<p class="ms-meta">${t("v4_queue_unknown", "Remaining stops are unknown. Checking the queue…")}</p>` : nothing}
+      ${!unknown && queue && steps.length > 0 ? html`
         <p class="ms-meta">${sourceLabel(queue.source)}${queue.observedAt === null
           ? ""
           : ` · ${t("v4_queue_updated", "Updated {time}", { time: formatDateTime(new Date(queue.observedAt * 1000).toISOString(), dates) })}`}</p>

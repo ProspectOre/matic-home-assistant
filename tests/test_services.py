@@ -462,6 +462,12 @@ async def test_go_to_room_action_sends_the_room() -> None:
     ("service", "data", "args", "options"),
     [
         ("skip_room", {}, (QueueAction.SKIP, "Study"), {}),
+        (
+            "skip_room",
+            {"queue_revision": "r" * 65},
+            (QueueAction.SKIP, "Study"),
+            {"revision": "r" * 65},
+        ),
         ("clean_room_next", {}, (QueueAction.CLEAN_NEXT, "Study"), {}),
         (
             "clean_room_again",

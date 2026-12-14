@@ -48,7 +48,8 @@ async function setup(page, trailResponse) {
       history: async () => { stats.historyReads += 1; return initial.resources.history.value; },
       plans: async () => initial.resources.plans.value,
       areas: async () => initial.resources.areas.value,
-      runs: async (_entryId, trail) => {
+      runs: async (_entryId, trail, _signal, coverage) => {
+        if (coverage) return {};
         stats.runTrail.push(trail);
         if (trail === "live" && response.deferLive) {
           trailStarted();

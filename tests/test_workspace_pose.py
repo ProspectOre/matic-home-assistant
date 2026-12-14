@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from http import HTTPStatus
 from types import SimpleNamespace
 
@@ -161,3 +162,24 @@ def test_a_new_map_authority_republishes_the_pose() -> None:
     entry.runtime_data.slam_map.live_session_verified = False
     manager._async_scene_changed("entry-a")
     assert len(_poses(connection)) == 2
+
+
+def test_pose_feed_expires_without_inventing_a_heading_or_crossing_floors(monkeypatch):
+    runtime = _runtime()
+    native = _fresh_pose(0.3, 0.4, 0.0)
+    monkeypatch.setattr(
+        "custom_components.matic_robot.slam_view_data.time", lambda: 100
+    )
+    for age, mission, yaw, placed in [
+        (0, 1, 0.0, True),
+        (1, 1, None, True),
+        (5.01, 1, 1.0, False),
+        (0, 2, 1.0, False),
+        (0, 1, -1.0, True),
+    ]:
+        sample = replace(native, mission_id=mission, observed_at=100 - age, heading=yaw)
+        runtime.session.pose_on = lambda _, pose=sample: pose
+        wire = pose_projection("entry", runtime)
+        assert wire["position"] == ([0.3, 0.4] if placed else None)
+        assert wire["heading"] == (yaw if placed else None)
+        assert wire["pose_age_seconds"] == pytest.approx(age)

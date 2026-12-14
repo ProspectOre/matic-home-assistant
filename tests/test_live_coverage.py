@@ -99,6 +99,14 @@ async def test_private_coverage_discards_run_and_floor_changes():
     assert not any((await read())["layers"].values())
     client.async_get_collection_entries.return_value = (_page(bytes([1]) * 1024),)
     assert (await read())["layers"]["vacuum"]
+    # A page missed by the initial response cannot prove new activity.
+    runtime.live_coverage._baseline.clear()
+    assert not any((await read())["layers"].values())
+    assert not any((await read())["layers"].values())
+    runtime.live_coverage._baseline = dict.fromkeys(
+        ((i, 0) for i in range(4096)), bytes(1024)
+    )
+    assert await read() == {}
     client.async_get_cleaning_session_identity.return_value = b"second"
     assert not any((await read())["layers"].values())
     client.async_get_cleaning_session_identity.side_effect = [

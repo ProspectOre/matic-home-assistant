@@ -80,7 +80,12 @@ from .models import (
     ZoneKind,
 )
 from .observations import MAX_OBSERVATIONS
-from .queue_snapshot import QueueRoom, QueueSnapshot, decode_queue_snapshot
+from .queue_snapshot import (
+    QueueRoom,
+    QueueSnapshot,
+    decode_queue_snapshot,
+    queue_session_tag,
+)
 from .slam_tiles import (
     MAX_SLAM_TILES,
     MAX_TILE_ENTRY_BYTES,
@@ -182,6 +187,7 @@ __all__ = [
     "pose_observation_age_seconds",
     "pose_observation_is_current",
     "pose_vector_paths",
+    "queue_session_tag",
     "receipt_from_storage",
     "resolve_current_queue_room",
     "resolve_robot_map_position",

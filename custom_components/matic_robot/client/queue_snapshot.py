@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from hashlib import blake2s
+from secrets import token_bytes
 
 from google.protobuf.message import DecodeError
 
@@ -33,6 +35,15 @@ class QueueSnapshot:
 
     current_region_id: str
     rooms: tuple[QueueRoom, ...]
+    session_tag: str = field(default="", compare=False, repr=False)
+
+
+_SALT = token_bytes(32)
+
+
+def queue_session_tag(identity: bytes) -> str:
+    """Bind a read to a native clean without passing its private key to the UI."""
+    return blake2s(identity, key=_SALT).hexdigest()
 
 
 def decode_queue_snapshot(payload: bytes, *, current_region_id: str) -> QueueSnapshot:

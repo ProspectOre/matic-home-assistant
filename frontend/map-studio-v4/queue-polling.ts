@@ -15,6 +15,7 @@ export class QueuePollingController {
   readonly #accessDenied: () => boolean;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #scope: string | null = null;
+  #expiry: ReturnType<typeof setTimeout> | undefined;
   #ack: WorkspaceState["notice"] = null;
 
   constructor(options: {
@@ -38,7 +39,7 @@ export class QueuePollingController {
     const scope = `${state.generation}:${entry.entryId}:${state.owner?.userKey ?? ""}:${entry.mapSessionKey}:${state.selection.floorId}:${runId}:${state.currentArea ?? ""}`;
     // Throw away any read started before an acknowledgement.
     const settled = state.notice !== this.#ack && state.notice?.tone === "success"
-      && state.notice.key.startsWith("v4_notice_queue_");
+      && state.notice.key.includes("_notice_queue_");
     this.#ack = state.notice;
     if (scope !== this.#scope || settled) {
       this.#stop();
@@ -66,6 +67,7 @@ export class QueuePollingController {
   }
 
   #stop(): void {
+    clearTimeout(this.#expiry);
     if (this.#timer !== null) clearTimeout(this.#timer);
     this.#timer = null;
     this.#scope = null;
@@ -88,6 +90,12 @@ export class QueuePollingController {
         || state.lastRun?.outcome === "running" && snapshot.runId !== state.lastRun.runId) {
         throw new Error("queue-outdated");
       }
+      clearTimeout(this.#expiry);
+      this.#expiry = setTimeout(() => {
+        if (this.#store.value.resources.queue.value === snapshot) {
+          this.#store.dispatch({type:"result", resources:{queue:resource("error", null, "queue-outdated")}});
+        }
+      }, 1000 * (15 - Math.max(0, age)));
       this.#store.dispatch({ type: "result", resources: { queue: resource("ready", snapshot) } });
     } catch (error) {
       if (!this.#current(controller.signal.aborted, generation, entryId, scope)) return;

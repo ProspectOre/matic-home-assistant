@@ -52,7 +52,7 @@ from .models import (
 from .operational_state import decode_operational_state, decode_pose_observation_time
 from .proto.hermes_bot_info_grpc import HermesDiscoveryRPCStub
 from .proto.hermes_bot_info_pb2 import Unit as DiscoveryUnit
-from .queue_snapshot import QueueSnapshot, decode_queue_snapshot
+from .queue_snapshot import QueueSnapshot, decode_queue_snapshot, queue_session_tag
 from .telemetry import (
     TELEMETRY_PROPERTIES,
     decode_bag_pass,
@@ -279,7 +279,7 @@ class HermesReads(HermesCollections):
             return None
         if await self.async_get_cleaning_session_identity() != identity:
             return None
-        return snapshot
+        return replace(snapshot, session_tag=queue_session_tag(identity))
 
     async def async_subscribe_poses(self) -> AsyncGenerator[RobotPose]:
         """Yield each mission's latest pose as the robot publishes it.

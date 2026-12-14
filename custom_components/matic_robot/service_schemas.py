@@ -140,8 +140,16 @@ DELETE_PHOTO_VIEWPOINT_SERVICE_SCHEMA = cv.make_entity_service_schema(
     {probatio.Required("viewpoint"): _NAME}
 )
 
+_REVISION = probatio.All(cv.string, probatio.Length(min=65, max=65))
+QUEUE_SERVICE_SCHEMA = cv.make_entity_service_schema(
+    {
+        probatio.Required("room"): _NAME,
+        probatio.Optional("queue_revision"): _REVISION,
+    }
+)
 CLEAN_ROOM_AGAIN_SERVICE_SCHEMA = cv.make_entity_service_schema(
     {
+        probatio.Optional("queue_revision"): _REVISION,
         probatio.Required("room"): probatio.All(
             cv.string, probatio.Length(min=1, max=128)
         ),

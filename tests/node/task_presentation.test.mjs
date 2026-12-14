@@ -93,7 +93,7 @@ test("following pauses through a missing pose and ends when the robot or its map
   store.replace({ ...store.value, resources: { ...store.value.resources, entry: { ...entry } } });
   assert.equal(store.value.followMode, "ride");
   store.replace({ ...store.value, ...posed({ ...pose, heading: null }) });
-  assert.equal(store.value.followMode, "ride");
+  assert.equal(store.value.followMode, "follow");
   store.replace({ ...store.value, ...posed(pose) });
   assert.equal(store.value.followMode, "ride");
   // Switching to another mode still needs the pose it follows.
@@ -101,7 +101,7 @@ test("following pauses through a missing pose and ends when the robot or its map
   store.dispatch({ type: "set-follow-mode", mode: "follow" });
   assert.equal(store.value.followMode, "ride");
   store.replace({ ...store.value, ...posed(pose) });
-  store.dispatch({ type: "set-follow-mode", mode: "follow" });
+  store.dispatch({ type: "set-view", view: "top" });
   assert.equal(store.value.followMode, "follow");
   store.replace({ ...store.value, ...posed(null), resources: { ...store.value.resources,
     pose: { status: "idle", value: null, problem: null }, entry: { ...entry, mapSceneEpoch: "epoch-b" } } });

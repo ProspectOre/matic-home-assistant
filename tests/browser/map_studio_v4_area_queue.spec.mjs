@@ -299,7 +299,7 @@ test("the panel reads a plan run's areas and sends a change to one", async ({ pa
   await queue.getByRole("listitem").getByRole("button", { name: "Change Hall rug" }).click();
   await queue.getByRole("group", { name: "Change Hall rug" }).getByRole("button", { name: "Skip" }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls
-    .filter(({ service }) => service === "skip_room").map(({ data }) => data))).toEqual([{ room: "area-rug" }]);
+    .filter(({ service }) => service === "skip_room").map(({ data }) => data))).toEqual([{ room: "area-rug", queue_revision:"r"+"a".repeat(64) }]);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().notice?.key))
     .toBe("v4_notice_queue_skipped");
 });
@@ -364,7 +364,7 @@ for (const skip of [false, true]) for (const outcome of ["success", "rejected", 
     await expect(queue.getByRole("status")).toContainText(skip ? "Hallway · Skip" : "Hall rug · Clean next");
     await next.click({force:true});
     const sent = () => page.evaluate(() => window.__panelFixture.serviceCalls);
-    expect(await sent()).toMatchObject([{service:skip ? "skip_room" : "clean_room_next",data:{room:skip ? "office" : "rug"}}]);
+    expect(await sent()).toMatchObject([{service:skip ? "skip_room" : "clean_room_next",data:{room:skip ? "office" : "rug",queue_revision:"r"+"a".repeat(64)}}]);
     const notice = () => panel.evaluate(el => el.getWorkspaceSnapshot().notice?.key);
     if (outcome === "lost") {
       await page.clock.fastForward(51000);
@@ -429,5 +429,35 @@ test("packaged queue never reconstructs a skipped visit from a stale or partial 
     await expect(queue.getByRole("listitem")).toHaveCount(1);
     await expect(queue.getByRole("listitem")).toContainText("Office");
   }
+  await page.evaluate(() => { window.__holdQueue = true; });
+  await page.clock.fastForward(2200);
+  await expect.poll(() => page.evaluate(() => Boolean(window.__releaseQueue))).toBe(true);
+  await page.clock.fastForward(13000);
+  await expect(queue).toContainText("Remaining stops are unknown");
+  await expect(queue.getByRole("button")).toHaveCount(0);
+  await page.evaluate(() => { window.__holdQueue = false; window.__releaseQueue(); });
+  await expect(queue.getByRole("listitem")).toHaveCount(1);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toHaveLength(1);
+});
+
+test("a late Skip from another run cannot change the current run's notice or repeat the request", async ({page}) => {
+  await setupEffects(page);
+  const result = await page.evaluate(async () => {
+    const h = window.manualPreviewHarness;
+    const run = runId => ({runId, outcome:"running",roomCount:2,completedRoomCount:0});
+    h.store.replace({...h.store.value,activity:"cleaning",lastRun:run("before")});
+    await h.waitQueueController();
+    h.holdService = true;
+    const action = {id:"change-queue",change:"skip_room",kind:"room",targetId:"room-a",name:"Kitchen",scope:h.queueScope()};
+    const first = h.effects.executeAction(action);
+    for(let i=0;i<30 && !h.releaseService;i++) await new Promise(resolve => setTimeout(resolve,1));
+    h.store.replace({...h.store.value,lastRun:run("after")});
+    await h.effects.executeAction(action);
+    h.releaseService();
+    await first;
+    const {queuePending,notice,resources} = h.store.value;
+    h.effects.dispose();
+    return [h.calls.length,queuePending,notice?.key ?? null,resources.queue.value?.runId];
+  });
+  expect(result).toEqual([1,false,null,"after"]);
 });

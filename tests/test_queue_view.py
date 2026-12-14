@@ -120,7 +120,12 @@ def test_queue_omits_a_checkpoint_with_unrecognized_settings(mode, coverage):
 
 
 def _active_runtime(*, run_id=None, queue=None):
-    floor = SimpleNamespace(rooms=[_room(CURRENT, "Room A", "room_1")])
+    floor = SimpleNamespace(
+        mission_id=1,
+        partition_id_wire=b"floor",
+        partition_protocol_id="floor",
+        rooms=[_room(CURRENT, "Room A", "room_1")],
+    )
     operational = SimpleNamespace(
         cleaning=True,
         current_area="Room A",

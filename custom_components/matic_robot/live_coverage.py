@@ -99,7 +99,13 @@ class LiveCoverage:
                 pages = await hass.async_add_executor_job(
                     decode_coverage_tiles, tuple(entries), mission.mission_id
                 )
-                baseline = self._baseline if self._scope == (run, key) else pages
+                # A bounded collection can be partial. A page first seen
+                # later also needs a baseline before it proves a new pass.
+                baseline = (
+                    pages | self._baseline if self._scope == (run, key) else pages
+                )
+                if len(baseline) > 4096:
+                    return {}
                 layers = await hass.async_add_executor_job(_layers, pages, baseline)
                 if (
                     await client.async_get_cleaning_session_identity() != run

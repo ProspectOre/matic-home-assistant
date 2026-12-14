@@ -5,7 +5,7 @@ import type { WorkspaceStore } from "./state";
 
 const scope = (s: WorkspaceState) => {
   const e = s.resources.entry;
-  return s.host.connected && s.host.administrator && s.pageActive && s.activity === "cleaning"
+  return s.host.connected && s.host.robotConnected && s.host.administrator && s.pageActive && s.activity === "cleaning"
     && s.coherence === "current" && s.dataMode === "live" && s.selection.floorId === "current"
     && !s.floor.readOnly && !s.coverageHidden && !s.wifiSignal && !s.comparisonActive
     && e?.entryId === s.selection.entryId && e?.mapSessionKey && e.mapSessionVerified && e.mapFloorCoherent

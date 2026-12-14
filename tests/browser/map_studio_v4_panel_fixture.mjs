@@ -389,10 +389,11 @@ export async function installPanelFixture(page, {
       }
       // A spec that reads the live queue sets window.__queueReply.
       if (path === "/api/matic_robot/queue/synthetic-entry") {
+        if (window.__holdQueue) await new Promise(resolve => { window.__releaseQueue = resolve; });
         if (window.__queueReply === null) return new Response(null,{status:503});
         const steps = ["Kitchen","Office"].map((name,i) => ({name,id:i ? "room-b" : "room-a",kind:"room",
           position:i ? "waiting" : "current",source:"robot",cleaning_mode:null,coverage_setting:null}));
-        return json({observed_at: Date.now()/1000, ...(window.__queueReply ?? {
+        return json({queue_revision:"r"+"a".repeat(64),observed_at: Date.now()/1000, ...(window.__queueReply ?? {
           entry_id:"synthetic-entry",run_id:null,source:"robot",current_room_id:"room-a",areas:[],steps})});
       }
       // A spec that reads Cleaning history sets window.__runHistory; __holdRuns

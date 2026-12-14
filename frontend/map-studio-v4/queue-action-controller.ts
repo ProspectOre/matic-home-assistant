@@ -19,6 +19,7 @@ interface QueueOperation extends QueueIdentity {
   readonly key: string;
   readonly token: string;
   readonly action: QueueChangeAction;
+  readonly revision: string | undefined;
   readonly store: WeakRef<WorkspaceStore>;
   status: QueueStatus;
   timer: ReturnType<typeof setTimeout> | null;
@@ -119,7 +120,8 @@ const settleQueueOperation = (
   if (ledger.operations.get(operation.key) !== operation) return;
   const store = operation.store.deref();
   const current = store?.value;
-  const shouldNotice = !operation.stale && ledger.activeOwner !== null && ledger.activeKey === operation.key && current?.host.connected
+  const latestRevision = current?.resources.queue.value?.revision;
+  const shouldNotice = (!latestRevision || latestRevision === operation.revision) && !operation.stale && ledger.activeOwner !== null && ledger.activeKey === operation.key && current?.host.connected
     && current.host.administrator && current.host.robotConnected && current.pageActive;
   // A refresh retains its last verified catalog while the new read is in
   // flight. Acknowledging the command must not disappear during that read.
@@ -244,6 +246,7 @@ export class QueueActionController {
     let complete!: () => void;
     const completion = new Promise<void>((resolve) => { complete = resolve; });
     const operation: QueueOperation = {
+      revision: state.resources.queue.value?.revision,
       ...identity, key, token: `queue-${++nextQueueToken}`, action, store: new WeakRef(this.#store), status: "waiting", timer: null,
       completion, complete, stale: false,
     };
@@ -254,6 +257,7 @@ export class QueueActionController {
     notifyLedger(ledger);
     const request = this.#backend.service("matic_robot", action.change, {
       room: action.targetId,
+      ...(state.resources.queue.value?.revision ? {queue_revision: state.resources.queue.value.revision} : {}),
       ...(action.change === "clean_room_again" && action.cleaningMode
         ? { cleaning_mode: action.cleaningMode } : {}),
       ...(action.change === "clean_room_again" && action.coverageSetting

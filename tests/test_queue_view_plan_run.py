@@ -74,11 +74,14 @@ def _floor_room(protocol_id, name, room_id):
 
 def _runtime(checkpoint, *, current_area="Rug", queue=None):
     floor = SimpleNamespace(
+        mission_id=1,
+        partition_id_wire=b"floor",
+        partition_protocol_id="floor",
         rooms=[
             _floor_room(KITCHEN_ID, "Kitchen", "room-kitchen"),
             _floor_room(STUDY_ID, "Study", "room-study"),
             _floor_room(HALL_ID, "Hall", "room-hall"),
-        ]
+        ],
     )
     operational = SimpleNamespace(
         cleaning=True,
@@ -202,7 +205,7 @@ async def test_the_robot_queue_leads_and_later_parts_follow(monkeypatch):
     assert [area["id"] for area in body["areas"]] == ["area-rug"]
 
 
-async def test_the_plan_lists_the_current_part_when_the_robot_read_fails(
+async def test_only_the_current_room_and_later_legs_are_known_when_the_robot_read_fails(
     monkeypatch,
 ):
     checkpoint = _checkpoint(
@@ -214,9 +217,9 @@ async def test_the_plan_lists_the_current_part_when_the_robot_read_fails(
 
     body = await _read(monkeypatch, runtime)
 
-    assert body["source"] == "executor"
+    assert body["source"] == "current_room"
     assert _rows(body) == [
-        ("room", "room-kitchen", "current", "executor"),
+        ("room", "room-kitchen", "current", "current_room"),
         ("area", "area-mat", "waiting", "executor"),
         ("room", "room-study", "waiting", "executor"),
     ]

@@ -213,6 +213,7 @@ export interface QueueSnapshot {
   readonly entry_id: string;
   readonly run_id: string | null;
   readonly source: QueueSource;
+  readonly queue_revision?: string;
   readonly observed_at: number | null;
   readonly current_room_id: string | null;
   readonly steps: readonly QueueStep[];

@@ -38,7 +38,12 @@ export const parseQueueSnapshot = (value: unknown): QueueSnapshot => {
   if (source !== "robot" && source !== "executor" && source !== "current_room" && source !== "unavailable") {
     throw new ContractError("invalid-queue-source");
   }
+  const revision = root.queue_revision;
+  if ((source === "robot" || source === "executor") && (typeof revision !== "string" || !/^[rp][a-f0-9]{64}$/u.test(revision))) {
+    throw new ContractError("invalid-queue-revision");
+  }
   return {
+    ...(typeof revision === "string" ? {revision} : {}),
     entryId: boundedString(root.entry_id, 128, "invalid-queue-entry"),
     runId: root.run_id === null ? null : boundedString(root.run_id, 128, "invalid-queue-run"),
     source,

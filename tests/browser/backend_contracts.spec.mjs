@@ -49,7 +49,7 @@ test("queue parser preserves settings and validates the source", async ({ page }
   const result = await page.evaluate(async () => {
     const { parseQueueSnapshot } = await import("/backend-contracts.js");
     const queue = parseQueueSnapshot({
-      entry_id: "entry-a", run_id: "run-a", source: "executor", observed_at: 100, current_room_id: null,
+      queue_revision:"p"+"b".repeat(64), entry_id: "entry-a", run_id: "run-a", source: "executor", observed_at: 100, current_room_id: null,
       steps: [
         { kind: "area", id: "area-rug", name: "Rug", position: "current", source: "executor",
           cleaning_mode: "mop", coverage_setting: "standard" },
@@ -58,7 +58,7 @@ test("queue parser preserves settings and validates the source", async ({ page }
       ],
       areas: [{ id: "area-rug", name: "Rug", cleaning_mode: "mop", coverage_setting: "standard" }],
     });
-    const valid = { entry_id: "entry-a", run_id: null, source: "robot", observed_at: null,
+    const valid = { queue_revision:"r"+"c".repeat(64), entry_id: "entry-a", run_id: null, source: "robot", observed_at: null,
       current_room_id: null, steps: [], areas: [] };
     const step = { kind: "room", id: "room-a", name: "Kitchen", position: "current", source: "robot",
       cleaning_mode: null, coverage_setting: null };
@@ -104,7 +104,7 @@ test("queue step names use the native UTF-8 byte limit", async ({ page }) => {
     return ["a".repeat(129), "é".repeat(128), "é".repeat(129)].map((name) => {
       try {
         return parseQueueSnapshot({
-          entry_id: "entry-a", run_id: "run-a", source: "robot", observed_at: 100,
+          queue_revision:"r"+"c".repeat(64), entry_id: "entry-a", run_id: "run-a", source: "robot", observed_at: 100,
           current_room_id: "room-a", areas: [], steps: [{ kind: "room", id: "room-a", name, position: "current",
             source: "robot", cleaning_mode: null, coverage_setting: null }],
         }).steps[0].name;
