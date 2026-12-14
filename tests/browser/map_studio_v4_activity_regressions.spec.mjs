@@ -355,5 +355,14 @@ for (const move of [false, true]) {
       await expect(map).toBeVisible();
       await expect(move ? history : map).toBeFocused();
     }
+    // Revalidation may also begin after focus is already back on the row.
+    for (const pending of [true, false]) {
+      await gallery.evaluate((el, pending) => {
+        const state = el.getWorkspaceSnapshot();
+        const history = pending ? { status: "loading", value: null, problem: null } : window.originalResources.history;
+        el.replaceWorkspaceState({ ...state, resources: { ...state.resources, history } });
+      }, pending);
+      await expect(move ? history : pending ? filter : map).toBeFocused();
+    }
   });
 }

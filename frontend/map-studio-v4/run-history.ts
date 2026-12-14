@@ -151,6 +151,7 @@ export class MaticRunHistoryV4 extends LitElement {
   _shown = 50;
   #openedMap: string | null = null;
   #waitingForMap = false;
+  #focusedMap: HTMLElement | null = null;
   get filters() {
     return { kind: this._kind, room: this._room, day: this._day, shown: this._shown, mapId: this.#openedMap };
   }
@@ -165,6 +166,10 @@ export class MaticRunHistoryV4 extends LitElement {
     this.#waitingForMap = !!id && !target && ["idle", "loading"].includes(this.state.resources.history.status);
     if (!target?.isConnected || target.offsetParent === null) return false;
     target.focus();
+    // Safari can clear focus as the browser completes the Escape traversal.
+    requestAnimationFrame(() => {
+      if (target.isConnected && document.activeElement === document.body && document.hasFocus()) target.focus();
+    });
     return true;
   }
 
@@ -197,6 +202,9 @@ export class MaticRunHistoryV4 extends LitElement {
       this._day = day;
       this._shown = shown;
     }
+    const active = this.shadowRoot?.activeElement;
+    this.#focusedMap = active instanceof HTMLElement && active.dataset.mapId
+      && active.dataset.mapId === this.initialFilters?.mapId ? active : null;
     if (changed.has("state") || changed.has("backend")) {
       const state = this.state;
       const entryId = state.resources.entry?.entryId;
@@ -313,6 +321,12 @@ export class MaticRunHistoryV4 extends LitElement {
     }
     const history = this.#history();
     this.#focusLinkedRun(history);
+    // A second refresh can remove the row after the first render succeeded.
+    if (this.#focusedMap && !this.#focusedMap.isConnected && !this.shadowRoot?.activeElement
+      && document.activeElement === document.body && this.initialFilters?.mapId === this.#focusedMap.dataset.mapId) {
+      if (!this.restoreMapFocus()) this.renderRoot.querySelector<HTMLElement>('[data-launcher="type"]')?.focus();
+    }
+    this.#focusedMap = null;
     if (this.#waitingForMap) {
       // Never move focus away from a control the user has since chosen.
       if (this.shadowRoot?.activeElement?.matches('[data-launcher="type"]')) this.restoreMapFocus();
