@@ -918,7 +918,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       const review = createGalleryState("area-review-saved");
       return {
         ...withAreas(withPlans(review, catalogWith([savedDailyPlan(), only]))),
-        notice: notice("error", "v4_notice_area_in_plans_one", "Can't delete this area because it's all that {plans} cleans. Edit or delete that plan first.", {
+        notice: notice("error", "v4_notice_area_in_plans_one", "This is the only area in {plans}. Add a room or another area to that plan first.", {
           plans: "\"Entryway only\"",
         }),
       };

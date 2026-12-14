@@ -265,8 +265,8 @@ export const deleteArea = async (context: CatalogWriteContext): Promise<void> =>
         type: "result",
         ...writeDone(store),
         notice: plans.length === 1
-          ? notice("error", "v4_notice_area_in_plans_one", "Can't delete this area because it's all that {plans} cleans. Edit or delete that plan first.", { plans: names })
-          : notice("error", "v4_notice_area_in_plans", "Can't delete this area because it's all that {plans} clean. Edit or delete those plans first.", { plans: names }),
+          ? notice("error", "v4_notice_area_in_plans_one", "This is the only area in {plans}. Add a room or another area to that plan first.", { plans: names })
+          : notice("error", "v4_notice_area_in_plans", "This is the only area in {plans}. Add a room or another area to each plan first.", { plans: names }),
       });
       return;
     }

@@ -1703,7 +1703,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       return state.resources.areas.value.areas.find((area) => area.id === state.areaDraft.id).name;
     });
     const areaDialog = gallery.getByRole("dialog", { name: "Delete area?" });
-    await expect(areaDialog).toContainText(`Automations that clean "${savedArea}" will stop working, and the robot won't move.`);
+    await expect(areaDialog).toContainText(`Automations will no longer clean "${savedArea}".`);
     await expect(areaDialog).not.toContainText("Unsaved area name");
     await expect(areaDialog.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
   });
@@ -1750,15 +1750,15 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "area-review-rebind" });
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
     for (const [id, order, expected] of [
-      ["entryway", ["porch", "entryway", "desk"], "Porch becomes the selected custom area."],
-      ["porch", ["entryway", "desk", "porch"], "Entryway becomes the selected custom area."],
+      ["entryway", ["porch", "entryway", "desk"], "“Porch” will be selected."],
+      ["porch", ["entryway", "desk", "porch"], "“Entryway” will be selected."],
       ["entryway", ["entryway"], "No custom area will be selected."],
     ]) {
       await openDelete(gallery, { kind: "area", id, selected: id, order });
       await expect(dialog, `deleting selected ${id} of ${order}`).toContainText(expected);
     }
     await openDelete(gallery, { kind: "area", id: "entryway", selected: "porch", order: ["porch", "entryway"] });
-    await expect(dialog).toContainText("Automations that clean \"Entryway\" will stop working, and the robot won't move.");
+    await expect(dialog).toContainText("Automations will no longer clean \"Entryway\".");
     await expect(dialog, "an area that is not selected changes no selection").not.toContainText("custom area");
   });
 

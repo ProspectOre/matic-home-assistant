@@ -14,7 +14,7 @@ export interface DialogPresentation {
   readonly consequence?: string;
   readonly cancelLabel: string;
   readonly confirmLabel: string;
-  readonly action: "discard" | "delete-plan" | "delete-area" | "delete-schedule" | "reset-room-cadence";
+  readonly action: "close" | "discard" | "delete-plan" | "delete-area" | "delete-schedule" | "reset-room-cadence";
 }
 
 /**
@@ -57,21 +57,32 @@ export const dialogCopy = (
         action: "delete-plan",
       };
     case "confirmDeleteArea": {
-      // Home Assistant takes the area out of every plan that cleans it; a
-      // plan it is all of refuses the delete, which says so (catalog-writes.ts).
+      const blockers = plansWithArea(plans?.plans.filter((plan) => plan.entries?.length === 1), state.areaDraft.id ?? "");
+      if (subject && blockers.length) {
+        const names = formatList(state.locale, blockers);
+        return {
+          title: t("v4_area_needed", "Can’t delete “{name}”", { name: subject.name }),
+          detail: blockers.length === 1
+            ? t("v4_notice_area_in_plans_one", "This is the only area in {plans}. Add a room or another area to that plan first.", { plans: names })
+            : t("v4_notice_area_in_plans", "This is the only area in {plans}. Add a room or another area to each plan first.", { plans: names }),
+          cancelLabel: t("v4_close", "Close"),
+          confirmLabel: "",
+          action: "close",
+        };
+      }
       const inPlans = plansWithArea(plans?.plans.filter((plan) => Array.isArray(plan.entries) && plan.entries.length > 1), state.areaDraft.id ?? "");
       return subject && {
         title: t("v4_delete_area", "Delete area?"),
         detail: inPlans.length
-          ? t("v4_delete_area_detail_plans", "Automations that clean \"{name}\" will stop working, and {plans} won't clean it anymore. The robot won't move.", {
+          ? t("v4_delete_area_detail_plans", "This removes \"{name}\" from {plans}. Automations can no longer clean this area.", {
             name: subject.name,
             plans: formatList(state.locale, inPlans),
           })
-          : t("v4_delete_area_detail", "Automations that clean \"{name}\" will stop working, and the robot won't move.", { name: subject.name }),
+          : t("v4_delete_area_detail", "Automations will no longer clean \"{name}\".", { name: subject.name }),
         ...(subject.successor === undefined ? {} : {
           consequence: subject.successor === null
             ? t("v4_delete_area_none", "No custom area will be selected.")
-            : t("v4_delete_area_selected", "{area} becomes the selected custom area.", { area: subject.successor }),
+            : t("v4_delete_area_selected", "“{area}” will be selected.", { area: subject.successor }),
         }),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("area_delete", "Delete"),
@@ -174,7 +185,7 @@ export const confirmDialog = (
     roomId: sharedDelete.roomId,
     expectedToken: sharedDelete.expectedToken,
   });
-  else dispatch(action);
+  else if (action !== "close") dispatch(action);
 };
 
 /**

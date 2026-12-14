@@ -542,7 +542,8 @@ test.describe("Run and home with custom areas", () => {
 });
 
 test.describe("Your areas with plans", () => {
-  test("each area names the plans that clean it", async ({ page }) => {
+  test("each area names the plans that clean it", async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     const gallery = await loadGallery(page, { scenario: "areas-in-plans" });
     const row = (id) => gallery.locator(`[data-area-row="${id}"]`);
     await expect(row("entryway")).toContainText("In 2 plans: \"Daily clean\" and \"Spots\"");
@@ -555,17 +556,36 @@ test.describe("Your areas with plans", () => {
     // Delete says which plans stop cleaning it.
     await gallery.locator("[data-dialog-launcher=confirmDeleteArea]").click();
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
-    await expect(dialog).toContainText("Automations that clean \"Entryway\" will stop working, and \"Daily clean\" and \"Spots\" won't clean it anymore. The robot won't move.");
+    await dialog.screenshot({ path: info.outputPath("shared-area.png"), scale: "css" });
+    await expect(dialog).toContainText("This removes \"Entryway\" from \"Daily clean\" and \"Spots\". Automations can no longer clean this area.");
+    // A refresh can turn a shared area into the only target of several plans.
+    await gallery.evaluate((element) => {
+      const state = structuredClone(element.getWorkspaceSnapshot());
+      for (const plan of state.resources.plans.value.plans) {
+        if (plan.entries?.some((entry) => entry.areaId === "entryway")) {
+          plan.entries = plan.entries.filter((entry) => entry.areaId === "entryway");
+          plan.rooms = [];
+        }
+      }
+      element.replaceWorkspaceState(state);
+    });
+    const blocked = gallery.getByRole("dialog", { name: "Can’t delete “Entryway”" });
+    await expect(blocked).toContainText('This is the only area in "Daily clean" and "Spots".');
+    await expect(blocked.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    await expect(blocked.getByRole("button", { name: "Close" })).toBeFocused();
   });
 
   test("one plan reads in the singular, and a plan the area is all of isn't promised to change", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-delete-refused" });
     await expect(gallery.getByText("In 1 plan: \"Entryway only\"", { exact: true })).toBeVisible();
     // The refused delete's notice names the plan to change first.
-    await expect(gallery.getByText("Can't delete this area because it's all that \"Entryway only\" cleans. Edit or delete that plan first.").first()).toBeVisible();
+    await expect(gallery.getByText("This is the only area in \"Entryway only\". Add a room or another area to that plan first.").first()).toBeVisible();
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), notice: null, dialog: "confirmDeleteArea" }));
-    const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
-    await expect(dialog).toContainText("Automations that clean \"Entryway\" will stop working, and the robot won't move.");
+    const dialog = gallery.getByRole("dialog", { name: "Can’t delete “Entryway”" });
+    await expect(dialog).toContainText('This is the only area in "Entryway only".');
+    await expect(dialog.getByRole("button")).toHaveCount(1);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
   });
 
   for (const scenario of ["areas-in-plans", "area-delete-refused"]) {

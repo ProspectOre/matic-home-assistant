@@ -79,13 +79,13 @@ export const renderDialog = (
           host.dispatchAction(save, (saved) => host.saveSettled(token, saved));
         }}
       >${host.t("v4_save", "Save")}</button>` : nothing}
-      <button
+      ${dialog.confirmLabel ? html`<button
         class=${discard ? "ms-btn ms-btn--danger" : "ms-btn ms-btn--primary ms-btn--danger"}
         type="button"
         aria-disabled=${busy ? "true" : nothing}
         aria-describedby=${busy ? "dialog-saving" : nothing}
         @click=${() => { if (!busy) host.confirm(dialog); }}
-      >${dialog.confirmLabel}</button>
+      >${dialog.confirmLabel}</button>` : nothing}
     </div>
   </dialog>
 `;

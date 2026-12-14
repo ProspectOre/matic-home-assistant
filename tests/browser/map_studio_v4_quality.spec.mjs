@@ -462,7 +462,7 @@ test("an area delete refused by its plans names them and keeps the area", async 
     notice: {
       tone: "error",
       key: "v4_notice_area_in_plans_one",
-      fallback: "Can't delete this area because it's all that {plans} cleans. Edit or delete that plan first.",
+      fallback: "This is the only area in {plans}. Add a room or another area to that plan first.",
       placeholders: { plans: "\"Rug only\"" },
     },
     areaId: true,
@@ -772,7 +772,7 @@ for (const kind of ["plan", "area"]) {
     }, kind);
     const detail = kind === "plan"
       ? "Automations will no longer be able to run \"Daily clean\". Weekend refresh becomes your default plan."
-      : "Automations that clean \"Entryway\" will stop working, and the robot won't move. No custom area will be selected.";
+      : "Automations will no longer clean \"Entryway\". No custom area will be selected.";
     const dialog = kind === "plan" ? "confirmDeletePlan" : "confirmDeleteArea";
     expect(result.opened, "the dialog opens over its Delete button").toEqual({ dialog, detail, sameButton: true });
     expect(result.loading, "while the catalog reloads, the dialog and its Delete button stay").toEqual({ status: "loading", dialog, detail, sameButton: true });
