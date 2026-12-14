@@ -701,7 +701,7 @@
     "v4_cadence_next_quick": "Quick vacuum on the next clean",
     "v4_cadence_next_optimal": "Optimal vacuum on the next clean",
     "v4_cadence_next_heavy": "Heavy duty vacuum on the next clean",
-    "v4_cadence_shared_edit_effect": "Changes affect every plan using {room}’s shared routine.",
+    "v4_cadence_shared_edit_effect": "Changes also apply to {plans}.",
     "v4_cadence_shared_mode_reason": "Can't count across all plans until this room's cleaning mode works with its shared schedule.",
     "v4_cadence_shared_broken_reason": "Can't count across all plans until you fix this room's shared schedule in a plan that uses it.",
     "v4_cadence_next_hint": "Your usual schedule resumes afterward.",

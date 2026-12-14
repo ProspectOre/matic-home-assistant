@@ -18,8 +18,9 @@ then open **Cleaning routine**.
 For the same clean every time, choose **This plan only** and leave both options off.
 To share the cleaning routine for Kitchen, open Kitchen in another plan and choose
 **Cleaning routine > Shared across plans**. Review what’s due and save.
-The second plan keeps Kitchen’s current count. Open **Which cleans count?**
-to see other plans using it. Reopen the saved plan to edit the shared routine.
+The second plan keeps Kitchen’s current count. Reopen the plan to edit the
+shared routine. The editor names other affected plans below the controls.
+Open **Which cleans count?** for the full list.
 
 - **Mop every few cleans** adds mopping every 2 to 100 cleans. Choose **Vacuum**
   as the usual mode. To mop every time, use **Vacuum and mop** instead.

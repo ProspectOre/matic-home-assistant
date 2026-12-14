@@ -11,6 +11,7 @@ import type {
 } from "./backend-contracts";
 import { CLEANING_MODES } from "./backend-contracts";
 import type { CadenceResetMode, WorkspaceIntent, WorkspaceState } from "./contracts";
+import { formatList } from "./localize";
 import { formatNumber, shortRoomList, type Translate } from "./plan-copy";
 import { roomBlockReason } from "./workflow-actions";
 import { icon, iconChevronDown, iconChevronRight, iconNoticeWarning } from "./icons";
@@ -295,7 +296,7 @@ const statusLine = (t: Translate, locale: string, f: Facts, kind: ScheduleKind):
   return { status: t("v4_cadence_status_in", "Due in {count} cleans", { count: formatNumber(locale, due) }) };
 };
 
-const explanation = (t: Translate, f: Facts, name: string): string | null => {
+const explanation = (t: Translate, f: Facts): string | null => {
   const { policy, participating } = f;
   const scheduled = hasSchedule(policy);
   if (f.joinPending) {
@@ -307,7 +308,7 @@ const explanation = (t: Translate, f: Facts, name: string): string | null => {
   if (!participating && policy.scope === "shared" && scheduled) {
     return t("v4_cadence_new_shared_effect", "Plans that share this schedule count cleans together, starting at zero.");
   }
-  if (participating) return t("v4_cadence_shared_edit_effect", "Changes affect every plan using {room}’s shared routine.", { room: name });
+  if (participating) return null;
   // A paused private schedule keeps its counters, so a row turned back on
   // resumes them (cadence.py:93-99); only a row with none starts from zero.
   const resumes = (["mop", "coverage"] as const).some((kind) =>
@@ -370,7 +371,7 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
     next: policy.doCoverageNext || named(f, "coverage")
       ? { label: NEXT[level](t), on: policy.doCoverageNext, blocked: coverageBlocked ? "coverage" : null }
       : null,
-    explanation: explanation(t, f, name),
+    explanation: explanation(t, f),
     scope: !hasSchedule(policy) && f.shared?.mopEveryN === 1 && !f.joinPending && !f.participating
       ? "plan" : policy.scope,
     resettable: {
@@ -770,6 +771,9 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         @click=${() => { if (!next.blocked) patch(withNextClean(input, !next.on)); }}
       ></button>
     </label>` : nothing}
+    ${choice === "shared" && model.participating && otherPlans.length ? html`<p class="schedule-note" data-shared-impact>
+      ${withRoom(t("v4_cadence_shared_edit_effect", "Changes also apply to {plans}.", { plans: ROOM_MARK }), shortRoomList(t, state.locale, otherPlans))}
+    </p>` : nothing}
     ${!fixed && model.explanation ? html`<p class="schedule-note" id=${model.joinPending ? "sched-join" : nothing}>${withRoom(model.explanation, name)}</p>` : nothing}
     ${fixed ? nothing : html`<details class="advanced" @toggle=${(event: Event) => {
       const help = event.currentTarget as HTMLDetailsElement;
@@ -778,7 +782,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       <summary>${t("v4_schedule_counts", "Which cleans count?")}${icon(iconChevronRight)}</summary>
       ${choice === "shared" ? html`
         <p class="schedule-note"><strong>${otherPlans.length
-          ? withRoom(t("v4_count_other_plans", "Also used by {plans}", { plans: ROOM_MARK }), shortRoomList(t, state.locale, otherPlans))
+          ? withRoom(t("v4_count_other_plans", "Also used by {plans}", { plans: ROOM_MARK }), formatList(state.locale, otherPlans))
           : t("v4_count_no_other_plans", "No other plans use this routine yet.")}</strong>
           ${withRoom(t("v4_count_join_plan", "Open {room} in another plan. Under Cleaning routine, choose “Shared across plans” and save.", { room: ROOM_MARK }), name)}</p>
         <p class="schedule-note"><strong>${t("v4_source_map", "Matic Map")}</strong> ${t("v4_count_map", "Shared plans and one-time room cleans count together.")}</p>

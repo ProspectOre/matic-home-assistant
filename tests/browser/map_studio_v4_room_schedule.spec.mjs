@@ -168,7 +168,7 @@ test.describe("room schedule model", () => {
       const left = m.scheduleModel(t, "en", input({ ...shared, scope: "plan" }, room(shared), g({ nextMopIn: 2 }), catalogRoom));
       return [model.sharedHint, model.joinPending, model.participating, model.explanation,
         m.withInterval(input(shared, room(shared), undefined, catalogRoom), "mop", 4)?.mopEveryN, left.explanation, left.mop.status];`);
-    expect(result).toEqual([false, false, true, "Changes affect every plan using Kitchen’s shared routine.", 4,
+    expect(result).toEqual([false, false, true, null, 4,
       "This plan starts counting from zero. Other plans keep their progress.", null]);
   });
 
@@ -527,7 +527,7 @@ test.describe("Schedule block", () => {
     await schedule.getByRole("button", { name: "Increase Mop every 3 cleans" }).click();
     await expect(mop).toHaveValue("4");
     await expect(mop).toHaveAccessibleName("Mop every 4 cleans");
-    await expect(schedule.getByText("Changes affect every plan using Kitchen’s shared routine.", { exact: true })).toBeVisible();
+    await expect(schedule.locator("[data-shared-impact]")).toHaveCount(0);
     await expect(mop).toHaveAccessibleDescription("Keeps the progress so far");
     expect((await snapshot(page)).planDraft.rooms[0].cadence.mopEveryN).toBe(4);
 
@@ -1141,8 +1141,8 @@ test.describe("Reset through Home Assistant", () => {
   }
 });
 
-test("count help lists only other plans sharing this room", async ({ page }) => {
-  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
+test("count help lists only other plans sharing this room @mobile", async ({ page }, info) => {
+  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow: true });
   await patchState(page, `(() => {
     const plans = s.resources.plans.value.plans;
     const daily = plans[0];
@@ -1151,8 +1151,25 @@ test("count help lists only other plans sharing this room", async ({ page }) => 
     return { ...s };
   })()`);
   const schedule = gallery.getByRole("group", { name: "Cleaning routine for Kitchen" });
+  const impact = schedule.locator("[data-shared-impact]");
+  await expect(impact).toHaveText("Changes also apply to Weekend.");
+  await schedule.evaluate(el => el.scrollIntoView({ block: "start" }));
+  await schedule.screenshot({ scale: "css", path: info.outputPath("shared-plans.png") });
   await schedule.getByText("Which cleans count?").click();
   await expect(schedule.locator(".advanced strong").first()).toHaveText("Also used by Weekend");
+  await chooseFrequency(schedule, "This plan only");
+  await expect(impact).toHaveCount(0);
+  await expect(schedule.getByText("Also used by Weekend")).toHaveCount(0);
+  await chooseFrequency(schedule, "Shared across plans");
+  await expect(impact).toHaveText("Changes also apply to Weekend.");
+  await patchState(page, `(() => {
+    const plans = s.resources.plans.value.plans;
+    for (const name of ["Breakfast", "Evening", "After school"]) plans.push({ ...plans[0], id: name, name });
+    return { ...s };
+  })()`);
+  await expect(impact).toContainText("2 more");
+  await expect(schedule.locator(".advanced strong").first()).toContainText("After school");
+  await expect(schedule.locator(".advanced strong").first()).not.toContainText("Private");
 });
 
 test("turn off one room interval in one tap without changing the other @mobile", async ({ page }, info) => {
