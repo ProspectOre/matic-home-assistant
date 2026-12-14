@@ -1456,7 +1456,7 @@ test.describe("cleaning history", () => {
   test("shows runs in the Activity timeline with type and room filters", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
     const timeline = gallery.getByRole("region", { name: "Activity timeline" });
-    await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
+    await timeline.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
     await expect(timeline.locator(".entry")).toHaveCount(3);
     await expect(timeline.locator(".day")).toHaveCount(3);
     await expect(timeline.locator('[data-run="run-3"]').locator("xpath=ancestor::article")).toContainText("Stopped early · Low battery");
@@ -1564,7 +1564,7 @@ test.describe("cleaning history", () => {
   test("an empty history, a failed read and a robot whose history can't be read each say so", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
     const timeline = gallery.getByRole("region", { name: "Activity timeline" });
-    await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
+    await timeline.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
     const state = await snapshot(page);
     const runs = state.resources.runs;
     await patchState(gallery, { resources: { ...state.resources, runs: { ...runs, value: {

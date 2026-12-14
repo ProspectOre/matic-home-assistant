@@ -256,6 +256,9 @@ test("shortcut tiles separate navigation from their named Run action", async ({ 
   const panel = page.locator(fixture.panelTag);
   const tile = panel.locator("article.shortcut").filter({ hasText: "Daily clean" });
   await expect(tile.getByRole("button", { name: "Run Daily clean", exact: true })).toBeVisible();
+  const runBox = await tile.getByRole("button", { name: "Run Daily clean", exact: true }).boundingBox();
+  expect(runBox.width).toBeGreaterThanOrEqual(80);
+  expect(runBox.height).toBeGreaterThanOrEqual(48);
   const openPlan = tile.getByRole("button", { name: "Daily clean", exact: true });
   await openPlan.click();
   const snapshot = () => panel.evaluate((element) => {

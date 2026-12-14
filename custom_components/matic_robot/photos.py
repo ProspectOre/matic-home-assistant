@@ -33,11 +33,30 @@ class MaticRobotPhotoView(HomeAssistantView):
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
+        if request.query.get("thumbnail") == "1":
+            try:
+                image = await request.app[KEY_HASS].async_add_executor_job(
+                    _gallery_thumbnail, image
+                )
+            except OSError, ValueError, Image.DecompressionBombError:
+                return web.Response(
+                    status=HTTPStatus.UNPROCESSABLE_ENTITY,
+                    headers=PRIVATE_NO_STORE_HEADERS,
+                )
         return web.Response(
             body=image,
             content_type="image/webp",
             headers=PRIVATE_NO_STORE_HEADERS,
         )
+
+
+def _gallery_thumbnail(image_bytes: bytes) -> bytes:
+    """Resize the authenticated original without changing notification previews."""
+    with Image.open(BytesIO(image_bytes)) as source:
+        source.thumbnail((480, 480), Image.Resampling.LANCZOS)
+        output = BytesIO()
+        source.save(output, format="WEBP", quality=85, method=1)
+        return output.getvalue()
 
 
 class MaticRobotPhotoPreviewView(HomeAssistantView):

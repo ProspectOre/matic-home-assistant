@@ -5,12 +5,13 @@
 Home Assistant administrators can open **Matic Map** in the sidebar.
 For a shared dashboard, add `camera.matic_map` to a Picture Entity card.
 
-## Home, Plans and Activity
+## Home, Plans, Photos and Activity
 
 Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the phone panel.
 
 - **Home** lets you clean everything, choose rooms or draw a one-time area. **Repeat** shows which clean you can run again. **Last clean** shows how the most recent clean ended.
 - **Plans** holds reusable cleaning settings and **Custom areas**. Open a plan to preview it or choose **Run plan** to start it.
+- **Photos** lets you browse photos and plan a photo tour.
 - **Activity** groups [cleans, photos, and saved maps](#activity) by day.
 
 The gear opens **Robot settings**. Change **Map display**, manage **Maps and storage** or copy **Map details** for support.
@@ -20,7 +21,7 @@ If the **Matic Map** title has a chevron, tap it to open the Home Assistant side
 ## Move around
 
 The layers icon opens **Map options**. Choose **3D**, **2D photo** or **2D rooms** for color-coded rooms.
-Your preferred view returns after tasks that require 2D.
+Switching tabs keeps your map view. Your preferred view returns after tasks that require 2D.
 
 | Input | Move | Zoom | Turn or tilt |
 | --- | --- | --- | --- |
@@ -104,7 +105,7 @@ colours. A room or area that overlaps one says what the robot skips there.
 
 ## Activity
 
-**Activity** groups cleans, photo tours and map updates by day, newest first. Choose
+**Activity** groups cleans, photo tours and map updates by day, newest first. Open **All types** and choose
 **Cleans**, **Photos** or **Maps** to narrow the list. Filter by room or day, or use
 **Clear filters** to see everything again.
 

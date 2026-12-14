@@ -1,7 +1,7 @@
 import type { Workflow, WorkspaceState } from "./contracts";
 
 export const isMapTask = (workflow: Workflow): boolean =>
-  workflow === "rooms" || workflow === "plans" || workflow === "plan"
+  workflow === "rooms"
   || workflow === "areas" || workflow === "draw" || workflow === "areaReview";
 
 export const taskPresentation = (previous: WorkspaceState, next: WorkspaceState): WorkspaceState => {

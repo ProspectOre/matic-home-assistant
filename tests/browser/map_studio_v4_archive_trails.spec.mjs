@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 import { loadGallery } from "./map_studio_v4_gallery_fixture.mjs";
 
@@ -143,7 +144,7 @@ test("opening an interrupted clean keeps the room breakdown and timing readable 
     el.replaceWorkspaceState({...state,trail:null});
     return state.trail;
   });
-  await gallery.getByRole("button", {name:"Cleans",exact:true}).click();
+  await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
   const row = gallery.locator('[data-run="run-3"]');
   await row.click();
   const detail = row.locator("xpath=ancestor::article");
@@ -179,7 +180,7 @@ test("opening an interrupted clean keeps the room breakdown and timing readable 
   await expect(row).toBeFocused();
   await expect(row).toHaveAttribute("aria-expanded","true");
   await expect(detail.getByRole("button",{name:"Show trail on map"})).toBeInViewport();
-  await expect(gallery.getByRole("button",{name:"Cleans",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(gallery.getByRole("combobox", { name: "Filter by type" })).toHaveValue("cleans");
 });
 
 test("trail replay shows elapsed recording time only with ordered timestamps @mobile", async ({ page }) => {
@@ -234,7 +235,7 @@ test("a saved map opens directly and an unmatched trail still has a preview @mob
       history: { ...history, value: { ...history.value, floors: [{ ...floor, snapshots: [snapshot] }] } },
     } });
   });
-  await gallery.getByRole("button", {name:"Cleans",exact:true}).click();
+  await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
   await gallery.locator('[data-run="run-3"]').click();
   const actions = gallery.getByRole("group",{name:"Trails from this clean"});
   const saved = actions.getByRole("button",{name:"Show trail on saved map"});
@@ -260,7 +261,8 @@ test("a saved map opens directly and an unmatched trail still has a preview @mob
   await expect(preview).toBeInViewport({ratio:1});
   await expect(slider).toBeInViewport({ratio:1});
   await expect(actions.getByRole("button",{name:"Hide preview"})).toBeInViewport({ratio:1});
-  await expect(gallery.getByRole("button",{name:"Cleans",exact:true})).toBeInViewport();
+  await expect(gallery.getByRole("combobox", { name: "Filter by type" })).toHaveValue("cleans");
+  await expect(spaceTab(gallery, "Activity")).toBeInViewport();
   await page.screenshot({path:test.info().outputPath("inline-trail.png"), scale:"css"});
   await slider.fill("1020000");
   await expect(preview.locator("polyline")).toHaveCount(2);

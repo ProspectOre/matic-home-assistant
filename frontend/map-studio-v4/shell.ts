@@ -1,4 +1,4 @@
-import { SheetController, fullFeed } from "./sheet-controller";
+import { SheetController } from "./sheet-controller";
 import { LitElement, adoptStyles, nothing } from "lit";
 import { shellStyles } from "./shell-styles";
 import { html, unsafeStatic } from "lit/static-html.js";
@@ -1349,7 +1349,7 @@ export class MaticMapShellV4 extends LitElement {
             ` : nothing}
           </header>
 
-          <main class=${`workspace ${fullFeed(state) ? state.activity === "docked" || state.activity === "idle" ? "gallery quiet" : "gallery" : ""} ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
+          <main class=${`workspace ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
             <div class="canvas">
               <${mapCanvasTag}
                 class="map-canvas"

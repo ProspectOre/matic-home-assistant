@@ -54,7 +54,7 @@ test("task camera preferences stay separate from Home and survive task-to-task n
   store.dispatch({ type: "set-camera", view: "top", camera: taskTop });
   assert.deepEqual(cameraPreferences(store.value).top, taskTop);
   store.replace({ ...store.value, workflow: "plan" });
-  assert.deepEqual(cameraPreferences(store.value).top, taskTop);
+  assert.deepEqual(cameraPreferences(store.value), { top: homeTop, three: homeThree });
 
   store.replace({ ...store.value, workflow: "none" });
   assert.equal(store.value.view, "three");

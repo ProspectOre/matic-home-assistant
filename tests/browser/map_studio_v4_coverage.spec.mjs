@@ -103,7 +103,7 @@ test("tapping an Activity map opens that clean and recovers from a broken image 
       resources: { ...s.resources, runs: { ...resource, value: { ...history, runs: [run] } } } });
     return older.id;
   });
-  await gallery.getByRole("button", { name: "Cleans", exact: true }).click();
+  await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
   const row = gallery.locator(`[data-run="${id}"]`);
   if (await row.getAttribute("aria-expanded") !== "true") await row.click();
   const preview = gallery.locator("matic-cleaning-coverage-v4 img.thumbnail");

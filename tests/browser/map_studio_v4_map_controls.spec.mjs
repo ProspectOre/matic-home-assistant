@@ -304,3 +304,26 @@ test("Escape closes Map options before open room settings", async ({ page }) => 
   await page.keyboard.press("Escape");
   await expect(room).toHaveAttribute("aria-expanded", "false");
 });
+
+test("Plans keeps the selected camera and applies every view immediately", async ({ page }) => {
+  const panel = await mount(page);
+  const map = canvas(panel);
+  const choose = async name => {
+    await map.getByRole("button", { name: "Map options", exact: true }).click();
+    await map.getByRole("button", { name, exact: true }).click();
+  };
+  const camera = () => map.evaluate(element => element.rendererController.camera.orthographic);
+  await setWorkflow(panel, "plans");
+  await expect.poll(camera).toBe(false);
+  await choose("2D photo");
+  await expect.poll(camera).toBe(true);
+  expect((await state(panel)).appearance).toBe("photo");
+  await choose("2D rooms");
+  await expect.poll(async () => (await state(panel)).appearance).toBe("rooms");
+  await choose("3D");
+  await expect.poll(camera).toBe(false);
+  await setWorkflow(panel, "none");
+  await setWorkflow(panel, "plans");
+  await expect.poll(camera).toBe(false);
+  expect((await state(panel)).homePresentation).toBeNull();
+});

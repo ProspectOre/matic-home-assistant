@@ -46,7 +46,7 @@ test("both saved maps render above the tabs and close back to details @mobile", 
 test("Map history stays reachable when Activity has no saved maps @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "activity-empty", narrow: true });
   await settleWorkspace(gallery);
-  await gallery.getByRole("button", { name: "Maps", exact: true }).click();
+  await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("maps");
   await gallery.getByRole("button", { name: "Map history", exact: true }).click();
   await expect(gallery.getByRole("heading", { name: "Map history", exact: true })).toBeVisible();
   await expect(gallery.getByRole("switch", { name: "Save map history" })).toHaveCount(0);

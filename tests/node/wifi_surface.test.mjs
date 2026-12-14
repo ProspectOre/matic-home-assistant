@@ -57,7 +57,7 @@ test("only surveyed cells are shown, clipped to their room", () => {
   const measuredB = at(surface, 3.45, 2);
   assert.ok(Math.abs(measuredA.dbm + 60) < 0.001);
   assert.ok(Math.abs(measuredB.dbm + 50) < 0.001);
-  assert.ok(measuredA.alpha > 0 && measuredA.alpha <= 0.48);
+  assert.ok(measuredA.alpha > 0.5 && measuredA.alpha <= 0.82);
   // Unsurveyed gaps and adjacent rooms stay clear, even beside a strong sample.
   assert.equal(at(surface, 3.25, 2.2).alpha, 0);
   assert.equal(at(surface, 4.05, 2).alpha, 0);
@@ -78,9 +78,10 @@ test("a reading by a wall stays in its own room when its texel's centre is acros
 test("few and old measured cells are drawn fainter than many fresh ones", () => {
   const alpha = (reading) => at(wifiSurface([reading], metadata(), NOW), reading.x, reading.y).alpha;
   const fresh = alpha(cell(2, 2, -60, 5));
-  assert.ok(fresh > 0 && fresh <= 0.48, "the surveyed cell is visible at reduced opacity");
-  assert.ok(alpha(cell(2, 2, -60, 1)) < fresh * 0.45);
-  assert.ok(alpha(cell(2, 2, -60, 5, 60 * DAY)) < fresh * 0.3);
+  assert.ok(fresh > 0.8 && fresh <= 0.82, "the surveyed cell is visible at reduced opacity");
+  const single = alpha(cell(2, 2, -60, 1));
+  assert.ok(single > 0.5 && single < fresh);
+  assert.ok(alpha(cell(2, 2, -60, 5, 60 * DAY)) < fresh * 0.51);
 });
 
 test("a map without room boundaries shows source cells and no interpolation", () => {

@@ -42,7 +42,7 @@ export const readPhotoPreview = (backend: MaticBackend, path: string, signal?: A
     const pending: PreviewRead = {
       controller, promise: null, blob: null, expiresAt: 0, subscribers: 0,
     };
-    pending.promise = backend.photo(path, controller.signal).then((blob) => {
+    pending.promise = backend.photo(`${path}?thumbnail=1`, controller.signal).then((blob) => {
       if (cache!.reads.get(path) === pending) {
         pending.blob = blob;
         pending.promise = null;

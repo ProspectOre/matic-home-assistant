@@ -293,7 +293,7 @@ test("each space opens to its root", async ({ page }) => {
   await tab(panel, "Activity").click();
   await expect(heading(panel, "Activity")).toBeVisible();
   const activity = panel.getByRole("region", { name: "Activity timeline" });
-  await expect(activity.getByRole("button", { name: "Maps", exact: true })).toBeVisible();
+  await expect(activity.getByRole("combobox", { name: "Filter by type" })).toBeVisible();
   await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
 });
 
@@ -382,9 +382,9 @@ test("the Activity timeline reaches Photos after its photo-load error and saved 
   await tab(panel, "Activity").click();
   await expect(heading(panel, "Activity")).toBeVisible();
   const timeline = panel.getByRole("region", { name: "Activity timeline" });
-  const photos = timeline.getByRole("button", { name: "Photos", exact: true });
-  await photos.click();
-  await expect(photos).toHaveAttribute("aria-pressed", "true");
+  const photos = timeline.getByRole("combobox", { name: "Filter by type" });
+  await photos.selectOption("photos");
+  await expect(photos).toHaveValue("photos");
   await expect(timeline).toContainText("Home Assistant can't load photos right now. Try again.");
   await expect(timeline.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   await expect(timeline.getByRole("button", { name: "Open Photos" })).toHaveCount(0);
@@ -398,5 +398,5 @@ test("the Activity timeline reaches Photos after its photo-load error and saved 
   await page.keyboard.press("Escape");
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
   await expect(heading(panel, "Activity")).toBeVisible();
-  await expect(panel.getByRole("region", { name: "Activity timeline" }).getByRole("button", { name: "Maps", exact: true })).toBeFocused();
+  await expect(panel.getByRole("region", { name: "Activity timeline" }).getByRole("combobox", { name: "Filter by type" })).toBeFocused();
 });

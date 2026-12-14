@@ -30,13 +30,7 @@ export const shellWorkflowStyles = css`
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
 
-    .gallery:not(.full-map) > .canvas { visibility: hidden; grid-area: 1 / 1; }
-    .gallery .sheet-handle, .gallery .sheet-grip > .skip-link { display: none; }
-    .gallery > .inspector, .narrow .gallery > .mobile-sheet[data-detent] {
-      grid-area: 1 / 1 / 2 / -1; position: relative; inset: auto; transform: none; border: 0;
-      block-size: 100%; max-block-size: 100%; border-radius: 0; box-shadow: none;
-    }
-    .gallery:has([photo-editing]) .panel-heading { display:none; }
+    .workspace:has([photo-editing]) .panel-heading { display:none; }
     /* Settle the map and the scrollable trail controls in the same layout pass. */
     .narrow .mobile-sheet[data-workflow="runs"][data-detent="half"] { transition:none; }
     .narrow .mobile-sheet:has([trail-review]) .panel-heading { display:none; }
@@ -45,10 +39,6 @@ export const shellWorkflowStyles = css`
     .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-panel { flex:0 1 auto; }
     .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-body { flex:0 1 auto; }
     .workspace:has([trail-review]) .sheet-scrim { display:none; }
-    .gallery .workflow { inline-size: min(100%, 72rem); margin-inline: auto; }
-    .gallery.quiet .sheet-grip:not(:has(.now-actions, .action-bar)), .gallery.quiet .now-bar:not(:has(button)) { display:none; }
-    .gallery .sheet-grip { pointer-events: none; }
-    .gallery .sheet-grip button { pointer-events: auto; }
     .workspace.comparison { grid-template-columns: minmax(0, 1fr); }
     .workspace.comparison > .canvas { display: none; }
     .comparison .panel-heading, .comparison .panel-description, .comparison .sheet-handle,
@@ -89,6 +79,7 @@ export const shellWorkflowStyles = css`
     .home-shortcuts article.shortcut { position: relative; isolation: isolate; }
     .home-shortcuts .shortcut-open::after { content: ""; position: absolute; inset: 0; }
     .home-shortcuts article.shortcut > .ms-btn { position: relative; z-index: 1; }
+    .home-shortcuts article.shortcut > [data-launcher^="run:"] { min-inline-size: 5rem; min-block-size: 3rem; padding-inline: var(--ms-space-3); }
     .home-shortcuts .shortcut-open { position: static; --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
     .shortcut > .ms-btn { border-color: transparent; border-radius: var(--ms-radius-pill); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
     .home-shortcuts .shortcut-edit {

@@ -23,7 +23,7 @@ export const focusActivityTarget = (
   root: ParentNode,
   visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
 ): boolean => {
-  const launcher = previous.workflow === "history" ? "maps" : previous.workflow;
+  const launcher = previous.workflow === "history" || previous.workflow === "photos" ? "type" : previous.workflow;
   const space = root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot;
   const row = state.workflow === "runs"
     ? space?.querySelector("matic-run-history-v4")?.shadowRoot?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(launcher)}"]`)

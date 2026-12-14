@@ -53,11 +53,9 @@ class MaticRunHistoryV4 extends LitElement {
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .feed { display: grid; gap: var(--ms-space-4); }
-.filters { flex-wrap: wrap; }
-.filters > .ms-btn { flex: 1 1 auto; white-space: normal; }
-.scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--ms-space-2); }
-.filters > [aria-pressed="true"] { --ms-local: var(--ms-surface-card); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
-.scope-filters select { border-radius:.875rem; }
+.scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); }
+.scope-filters select { width:100%; min-width:0; border-radius:.75rem; padding-inline: .375rem 1.125rem; background-position: right .375rem center; background-size:.5rem .5rem; }
+.scope-filters select:dir(rtl) { background-position: left .375rem center; }
 .scope-filters label { display: grid; gap: var(--ms-space-1); min-inline-size: 0; }
 .day { display: grid; gap: var(--ms-space-2); }
 .day h3 { margin:0; font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text); }
@@ -76,7 +74,6 @@ class MaticRunHistoryV4 extends LitElement {
 .trail-actions .ms-btn--secondary { flex:1 1 11rem; }
 .trail-actions .ms-meta { flex-basis:100%; }
 .entry > .stack { padding: var(--ms-space-3); }
-@media (forced-colors: active) { .filters > [aria-pressed="true"] { color: HighlightText; background: Highlight; } }
 .entry .ms-row__body { flex: 1 1 8rem; }
 .photo-entry { display:flex; align-items:center; flex-wrap:wrap; }
 .photo-entry > .ms-row { flex:1 1 9rem; }
@@ -219,7 +216,7 @@ class MaticRunHistoryV4 extends LitElement {
       this.#queued = new Set(queue.map(photo => photo.id));
       const read = async (): Promise<void> => {
         for (let photo = queue.shift(); photo && !controller.signal.aborted; photo = queue.shift()) {
-          const blob = await readPhotoPreview(backend, photo.previewUrl, controller.signal).catch(() => null);
+          const blob = await readPhotoPreview(backend, photo.url, controller.signal).catch(() => null);
           if (!blob || controller.signal.aborted || this.#galleryKey !== entryId) continue;
           this._previews = { ...this._previews, [photo.id]: URL.createObjectURL(blob) };
           this.requestUpdate();
@@ -236,7 +233,7 @@ class MaticRunHistoryV4 extends LitElement {
 
   // A clean can include photos outside the timeline's initial preview batch.
   #runPreviews(photos: readonly GalleryPhoto[]) {
-    const key = JSON.stringify(photos.map(photo => photo.previewUrl));
+    const key = JSON.stringify(photos.map(photo => photo.url));
     if (key === this.#extraIds) return;
     this.#extraIds = key;
     this.#extraRead?.abort();
@@ -245,7 +242,7 @@ class MaticRunHistoryV4 extends LitElement {
     if (!photos.length || !this.backend) return;
     const controller = this.#extraRead = new AbortController();
     for (const photo of photos) {
-      void readPhotoPreview(this.backend, photo.previewUrl, controller.signal).then(blob => {
+      void readPhotoPreview(this.backend, photo.url, controller.signal).then(blob => {
         if (controller.signal.aborted || !blob) return;
         this.#extraUrls.set(photo.id, URL.createObjectURL(blob));
         this.requestUpdate();
@@ -279,6 +276,9 @@ class MaticRunHistoryV4 extends LitElement {
         row?.focus({preventScroll:true});
         row?.closest("article")?.scrollIntoView({block:"nearest"});
       }
+    }
+    if (changed.has("_open") && this._open) {
+      this.renderRoot.querySelector(".trail-actions button")?.scrollIntoView({ block: "center" });
     }
     const controls = this.renderRoot.querySelector<HTMLElement>(".playback");
     if (!controls) this.#pause();
@@ -705,19 +705,20 @@ class MaticRunHistoryV4 extends LitElement {
     const grouped = groupActivityDays(filtered.slice(0, this._shown));
     return html`
       <section class="feed" aria-label=${this.#t("v4_activity_timeline", "Activity timeline")}>
-        <div class="filters ms-cluster ms-segmented" role="group" aria-label=${this.#t("v4_activity_filter_kind", "Filter by type")}>
-          ${([
-            ["all", this.#t("v4_activity_all", "All")],
-            ["cleans", this.#t("v4_activity_cleans", "Cleans")],
-            ["photos", this.#t("v4_activity_photos", "Photos")],
-            ["maps", this.#t("v4_activity_maps", "Maps")],
-          ] as const).map(([kind, label]) => {
-            return html`<button class="ms-btn" type="button" aria-pressed=${String(this._kind === kind)}
-              data-launcher=${kind}
-              @click=${() => { this._kind = kind; if (kind === "maps") this._room = null; this._shown = 50; }}>${label}</button>`;
-          })}
-        </div>
-        ${rooms.length || showDay || historyAccess ? html`<div class="scope-filters">
+        <div class="scope-filters">
+          <select class="ms-select" data-launcher="type" aria-label=${this.#t("v4_activity_filter_kind", "Filter by type")}
+            @change=${(event: Event) => {
+              this._kind = (event.currentTarget as HTMLSelectElement).value as ActivityKindFilter;
+              if (this._kind === "maps") this._room = null;
+              this._shown = 50;
+            }}>
+            ${([
+              ["all", this.#t("v4_activity_all", "All types")],
+              ["cleans", this.#t("v4_activity_cleans", "Cleans")],
+              ["photos", this.#t("v4_activity_photos", "Photos")],
+              ["maps", this.#t("v4_activity_maps", "Maps")],
+            ] as const).map(([kind, label]) => html`<option value=${kind} .selected=${this._kind === kind}>${label}</option>`)}
+          </select>
           ${rooms.length ? html`<label class="room-filter ms-meta">
             <select aria-label=${this.#t("v4_activity_filter_room", "Room")} class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._room}>${this.#t("v4_activity_all_rooms", "All rooms")}</option>
@@ -732,11 +733,11 @@ class MaticRunHistoryV4 extends LitElement {
           </label>` : nothing}
           ${historyAccess ? html`<button class="ms-btn ms-btn--secondary" type="button"
             @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
-        </div>` : nothing}
+        </div>
         ${this._room || this._day ? html`
           <button type="button" class="clear-filters ms-btn ms-btn--secondary" @click=${() => {
             this.#clearFilters();
-            this.renderRoot.querySelector<HTMLButtonElement>('[data-launcher="all"]')?.focus();
+            this.renderRoot.querySelector<HTMLSelectElement>('[data-launcher="type"]')?.focus();
           }}>${this.#t("v4_activity_clear", "Clear filters")}</button>` : nothing}
         ${grouped.length ? grouped.map((day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
           <h3 class="ms-meta" id=${`activity-${day.id}`}>${day.heading}</h3>

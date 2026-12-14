@@ -338,7 +338,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const queue = photos.filter((photo) => !Object.hasOwn(this._previews, photo.id) || this._previews[photo.id] === null);
     const reader = async (): Promise<void> => {
       for (let photo = queue.shift(); photo && !signal.aborted; photo = queue.shift()) {
-        const blob = await readPhotoPreview(backend, photo.previewUrl, signal).catch(() => null);
+        const blob = await readPhotoPreview(backend, photo.url, signal).catch(() => null);
         if (!signal.aborted && (!Object.hasOwn(this._previews, photo.id) || !this._previews[photo.id])) {
           this._previews = { ...this._previews, [photo.id]: blob ? URL.createObjectURL(blob) : null };
         }

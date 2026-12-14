@@ -55,9 +55,9 @@ test("Activity keeps the last good list, labels it stale and recovers in place",
   await expect(stale).toBeVisible();
   await page.evaluate(() => { window.failActivity = false; });
   const timeline = panel.getByRole("region", { name: "Activity timeline" });
-  await timeline.getByRole("button", { name: "Photos", exact: true }).click();
+  await timeline.getByRole("combobox", { name: "Filter by type" }).selectOption("photos");
   await expect(stale).toHaveCount(0);
-  await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
+  await timeline.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
   await expect(panel.getByRole("button", { name: "Try again" })).toHaveCount(1);
   await panel.getByRole("button", { name: "Try again" }).click();
   await expect.poll(async () => (await snapshot(panel)).resources.runs.status).toBe("ready");
