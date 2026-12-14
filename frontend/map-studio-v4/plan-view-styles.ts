@@ -101,7 +101,8 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .schedule-head:has(.room-more) summary { margin-inline-end: calc(var(--ms-control) + var(--ms-space-1)); }
 .frequency-choice > summary .ms-icon { flex: none; }
 .scope { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
-.scope legend { padding: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
+.scope.ms-group > label.ms-row { cursor: pointer; flex-wrap: nowrap; }
+.frequency-choice[open] h3 small { display: none; }
 .schedule-note { margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 /* A selected row is Highlight in forced colors; its open settings return to
    the system's own colours so their text stays readable. */

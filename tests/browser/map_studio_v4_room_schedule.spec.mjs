@@ -151,7 +151,7 @@ test.describe("room schedule model", () => {
     expect(result).toEqual({
       hint: true, scope: "shared", joined: shared,
       joinPending: true, statuses: ["Due in 2 cleans", "Due next clean"],
-      explanation: "Save to join the shared schedule. This plan will use the existing count for this room.",
+      explanation: "Save to use the room’s current count. To edit the shared rules, reopen the plan after saving.",
       hintWhileJoining: false,
       duringJoin: null, level: null, next: null,
       leave: { ...shared, scope: "plan" }, rejoin: shared,
@@ -169,7 +169,7 @@ test.describe("room schedule model", () => {
       return [model.sharedHint, model.joinPending, model.participating, model.explanation,
         m.withInterval(input(shared, room(shared), undefined, catalogRoom), "mop", 4)?.mopEveryN, left.explanation, left.mop.status];`);
     expect(result).toEqual([false, false, true, "Changes apply to every plan using Kitchen’s defaults.", 4,
-      "Save to start at zero in this plan. Other plans keep the shared schedule.", null]);
+      "This plan starts counting from zero. Other plans keep their progress.", null]);
   });
 
   test("a new rotation starts at Heavy duty and a stored level survives toggling", async ({ page }) => {
@@ -527,6 +527,7 @@ test.describe("Schedule block", () => {
     await schedule.getByRole("button", { name: "Increase Mop every 3 cleans" }).click();
     await expect(mop).toHaveValue("4");
     await expect(mop).toHaveAccessibleName("Mop every 4 cleans");
+    await expect(schedule.getByText("Changes apply to every plan using Kitchen’s defaults.", { exact: true })).toBeVisible();
     await expect(mop).toHaveAccessibleDescription("Keeps the progress so far");
     expect((await snapshot(page)).planDraft.rooms[0].cadence.mopEveryN).toBe(4);
 
@@ -790,12 +791,12 @@ test.describe("next clean, Advanced and joining", () => {
     await expect(schedule.getByRole("combobox")).toHaveCount(0);
     await expect(mop).toHaveAccessibleDescription("Due in 2 cleans");
     await expect(rotation).toHaveAccessibleDescription("Due next clean");
-    await expect(schedule.getByText("Uses Office's shared schedule; change it after you save, or choose \"Customize for this plan\" in Cleaning frequency.", { exact: true })).toBeVisible();
-    await expect(schedule.getByText("Save to join the shared schedule. This plan will use the existing count for this room.", { exact: true })).toBeVisible();
+    await expect(schedule.getByText("Save to use the room’s current count. To edit the shared rules, reopen the plan after saving.", { exact: true })).toBeVisible();
     await expect(schedule.getByText(/has a shared schedule/)).toHaveCount(0);
     expect(await officeCadence(page)).toEqual(shared);
     const next = schedule.getByRole("switch", { name: "Occasional mopping" });
     await expect(next).toHaveAttribute("aria-disabled", "true");
+    await expect(next).toHaveAccessibleDescription(/Save to use the room’s current count/);
     await next.click({ force: true });
     expect(await officeCadence(page)).toEqual(shared);
 
@@ -924,7 +925,7 @@ test.describe("next clean, Advanced and joining", () => {
     // The rotation is due on the shared count; the plan's fresh count can bring it forward.
     await expect(schedule.getByRole("switch", { name: /next clean/ })).toHaveCount(0);
     await chooseFrequency(schedule, "Customize for this plan");
-    await expect(schedule.getByText("Save to start at zero in this plan. Other plans keep the shared schedule.", { exact: true })).toBeVisible();
+    await expect(schedule.getByText("This plan starts counting from zero. Other plans keep their progress.", { exact: true })).toBeVisible();
     const next = schedule.getByRole("switch", { name: /next clean/ });
     await expect(next).toHaveAccessibleName("Heavy duty vacuum on the next clean");
     await next.click();
@@ -1161,7 +1162,7 @@ test("turn off one room interval in one tap without changing the other @mobile",
   await schedule.locator(".frequency-choice > summary").click();
   const picker = schedule.locator(".frequency-choice");
   await picker.evaluate(el => el.scrollIntoView({ block: "center" }));
-  await expect(picker.getByRole("radio", { name: "Customize for this plan" })).toHaveAccessibleDescription(/track progress separately/);
+  await expect(picker.getByRole("radio", { name: "Customize for this plan" })).toHaveAccessibleDescription("Keep rules and counts in this plan only.");
   await picker.screenshot({ scale: "css", path: info.outputPath("frequency-choices.png") });
   await chooseFrequency(schedule, "Use room defaults");
   await expect(picker.locator("summary")).toBeFocused();

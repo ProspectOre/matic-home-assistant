@@ -297,14 +297,15 @@ const explanation = (t: Translate, f: Facts, name: string): string | null => {
   const { policy, participating } = f;
   const scheduled = hasSchedule(policy);
   if (f.joinPending) {
-    return t("v4_cadence_shared_join_effect", "Save to join the shared schedule. This plan will use the existing count for this room.");
+    return t("v4_cadence_shared_join_effect", "Save to use the room’s current count. To edit the shared rules, reopen the plan after saving.");
   }
   if (participating && policy.scope === "plan") {
-    return t("v4_cadence_shared_leave_effect", "Save to start at zero in this plan. Other plans keep the shared schedule.");
+    return t("v4_cadence_shared_leave_effect", "This plan starts counting from zero. Other plans keep their progress.");
   }
   if (!participating && policy.scope === "shared" && scheduled) {
     return t("v4_cadence_new_shared_effect", "Plans that share this schedule count cleans together, starting at zero.");
   }
+  if (participating) return t("v4_cadence_shared_edit_effect", "Changes apply to every plan using {room}’s defaults.", { room: name });
   // A paused private schedule keeps its counters, so a row turned back on
   // resumes them (cadence.py:93-99); only a row with none starts from zero.
   const resumes = (["mop", "coverage"] as const).some((kind) =>
@@ -315,9 +316,7 @@ const explanation = (t: Translate, f: Facts, name: string): string | null => {
   if (f.savedPolicy && (policy.mopEveryN !== f.savedPolicy.mopEveryN || policy.coverageEveryN !== f.savedPolicy.coverageEveryN)) {
     return t("v4_cadence_existing_effect", "Changing the frequency keeps your progress. Turning the schedule off pauses the count.");
   }
-  return participating
-    ? t("v4_cadence_shared_edit_effect", "Changes apply to every plan using {room}’s defaults.", { room: name })
-    : null;
+  return null;
 };
 
 export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput): ScheduleModel => {
@@ -682,16 +681,16 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     <div class="schedule-head"><details class="frequency-choice">
       <summary><h3>${t("v4_room_schedule", "Cleaning frequency")} <small>${selectedScope}</small></h3>${icon(iconChevronRight)}
       </summary>
-      <fieldset class="scope">
+      <fieldset class="scope ms-group">
         <legend class="ms-sr-only">${t("v4_cadence_scope", "How should this plan clean?")}</legend>
         ${choices.map(([scope, label]) => {
           const prior = context.choices.get(room.roomId + ":" + scope);
           const incompatible = prior && ((prior.mopEveryN !== null && room.cleaningMode !== "vacuum")
             || (prior.coverageEveryN !== null && room.cleaningMode === "mop"));
           const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
-          const hint = scope === "shared" ? t("v4_frequency_shared_hint", "Share rules and progress with other plans using these defaults.")
-            : scope === "plan" ? t("v4_frequency_private_hint", "Set how often to clean and track progress separately.")
-              : t("v4_frequency_static_hint", "Use the same mode and coverage every time.");
+          const hint = scope === "shared" ? t("v4_frequency_shared_hint", "Share rules and counts across plans.")
+            : scope === "plan" ? t("v4_frequency_private_hint", "Keep rules and counts in this plan only.")
+              : t("v4_frequency_static_hint", "Same mode and coverage every clean.");
           return html`<label class="ms-row ms-switch-row"><span class="ms-row__body">${label}
             <small class="ms-meta" id=${"scope-" + scope}>${hint}</small></span><input
             aria-label=${label}
@@ -758,8 +757,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       ></button>
     </label>` : nothing}
     `}
-    ${model.joinPending ? html`<p class="schedule-note" id="sched-join">${withRoom(t("v4_cadence_join_pending", "Uses {room}'s shared schedule; change it after you save, or choose \"Customize for this plan\" in Cleaning frequency.", { room: ROOM_MARK }), name)}</p>` : nothing}
-    ${!fixed && model.explanation ? html`<p class="schedule-note">${withRoom(model.explanation, name)}</p>` : nothing}
+    ${!fixed && model.explanation ? html`<p class="schedule-note" id=${model.joinPending ? "sched-join" : nothing}>${withRoom(model.explanation, name)}</p>` : nothing}
     <details class="advanced">
       <summary>${t("v4_schedule_counts", "Which cleans count?")}${icon(iconChevronRight)}</summary>
       ${choice === "fixed" ? html`<p class="schedule-note">${t("v4_frequency_no_count", "Cleans in this plan leave shared counts unchanged.")}</p>` : choice === "shared" ? html`
