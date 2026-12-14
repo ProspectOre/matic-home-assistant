@@ -81,15 +81,16 @@ export const dialogCopy = (
     case "confirmDeleteSchedule": {
       const request = state.scheduleDeleteRequest;
       if (!request) return undefined;
-      const plans = formatList(state.locale, request.planNames.map((name) => `"${name}"`));
+      const names = formatList(state.locale, request.planNames.map(name => `“${name}”`));
+      const shared = plans?.rooms.find(room => room.roomId === request.roomId)?.sharedCadence;
       return {
-        title: t("v4_delete_shared_schedule_title", "Delete shared routine?"),
-        detail: request.planNames.length
-          ? t("v4_delete_shared_schedule_detail", "{plans} will use their usual settings for {room}. This clears shared counts and any requests for the next clean. Private rules and cleaning history stay intact.", {
-            room: request.roomName,
-            plans,
-          })
-          : t("v4_delete_shared_schedule_orphan_detail", "No saved plans use these rules for {room}. One-time cleans will stop using them. Shared counts and pending requests will be cleared. Cleaning history stays intact.", { room: request.roomName }),
+        title: t("v4_delete_shared_schedule_title", "Delete the shared routine for {room}?", { room: request.roomName }),
+        detail: names
+          ? t("v4_delete_shared_schedule_detail", "{plans} will use their usual settings. One-time cleans will stop using this routine.", { plans: names })
+          : t("v4_delete_shared_schedule_orphan_detail", "No saved plans use this routine. One-time cleans will stop using it."),
+        consequence: !shared || shared.doMopNext || shared.doCoverageNext
+          ? t("v4_delete_shared_schedule_pending", "This clears shared counts and any requests for the next clean. Cleaning history stays intact.")
+          : t("v4_delete_shared_schedule_counts", "This clears shared counts. Cleaning history stays intact."),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("v4_delete_shared_schedule", "Delete shared routine"),
         action: "delete-schedule",
