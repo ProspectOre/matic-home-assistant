@@ -379,6 +379,16 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await expect(editor.locator("[data-room-disclosure]").getByText("Vacuum · Optimal", { exact: true })).toHaveCount(0);
   await expect(editor.getByRole("searchbox")).toHaveCount(0);
   await panelOf(gallery).screenshot({ path: info.outputPath("plan-rooms.png"), scale: "css", animations: "disabled" });
+  const kitchen = editor.getByRole("button", { name: "Settings for Kitchen" });
+  await kitchen.click();
+  const frequency = editor.locator(".frequency-choice > summary");
+  await expect(frequency).toBeInViewport({ ratio: 1 });
+  await expect(editor.getByText("Which cleans count?")).toHaveCount(0);
+  await panelOf(gallery).screenshot({ path: info.outputPath("kitchen.png"), scale: "css", animations: "disabled" });
+  await editor.getByRole("button", { name: "Settings for Bedroom" }).click();
+  await expect(frequency).toBeInViewport({ ratio: 1 });
+  await frequency.click();
+  await expect(editor.getByRole("radio", { name: "Always use plan settings" })).toHaveAccessibleDescription(/leave shared counts unchanged/);
   expect((await snapshot(page)).planDraft.rooms.map(room => room.cleaningMode)).toEqual(["vacuum", "vacuum", "vacuum", "vacuum"]);
   await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
   await gallery.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard", exact: true }).click();

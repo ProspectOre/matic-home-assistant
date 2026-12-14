@@ -687,7 +687,8 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           const off = held ?? (scope === "shared" && model.sharedReason ? "sched-scope-reason" : null);
           const hint = scope === "shared" ? t("v4_frequency_shared_hint", "Share rules and counts across plans.")
             : scope === "plan" ? t("v4_frequency_private_hint", "Keep rules and counts in this plan only.")
-              : t("v4_frequency_static_hint", "Same mode and coverage every clean.");
+              : [t("v4_frequency_static_hint", "Same mode and coverage every clean."),
+                t("v4_frequency_no_count", "Cleans in this plan leave shared counts unchanged.")].join(" ");
           return html`<label class="ms-row ms-switch-row"><span class="ms-row__body">${label}
             <small class="ms-meta" id=${"scope-" + scope}>${hint}</small></span><input
             aria-label=${label}
@@ -732,7 +733,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     ${fixed && model.sharedHint ? html`<p class="schedule-note">${withRoom(input.catalogRoom?.sharedCadence?.mopEveryN === 1
       ? t("v4_cadence_shared_every_clean_hint", "{room}'s shared setting mops every clean. Choose Use room defaults to apply it.", { room: ROOM_MARK })
       : t("v4_cadence_shared_available", "{room} has room defaults. Choose Use room defaults to apply them.", { room: ROOM_MARK }), name)}</p>` : nothing}
-    ${fixed ? html`<p class="schedule-note">${t("v4_frequency_fixed_help", "Every run uses the mode and coverage above. Room defaults stay unchanged.")}</p>` : html`
+    ${fixed ? html`<p class="ms-sr-only">${t("v4_frequency_fixed_help", "Every run uses the mode and coverage above. Room defaults stay unchanged.")}</p>` : html`
     <div class="ms-group">
       ${row("mop", model.mop, nothing)}
       ${row("coverage", model.coverage, level)}
@@ -755,17 +756,17 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     </label>` : nothing}
     `}
     ${!fixed && model.explanation ? html`<p class="schedule-note" id=${model.joinPending ? "sched-join" : nothing}>${withRoom(model.explanation, name)}</p>` : nothing}
-    <details class="advanced">
+    ${fixed ? nothing : html`<details class="advanced">
       <summary>${t("v4_schedule_counts", "Which cleans count?")}${icon(iconChevronRight)}</summary>
-      ${choice === "fixed" ? html`<p class="schedule-note">${t("v4_frequency_no_count", "Cleans in this plan leave shared counts unchanged.")}</p>` : choice === "shared" ? html`
+      ${choice === "shared" ? html`
         <p class="schedule-note"><strong>${t("v4_source_map", "Matic Map")}</strong> ${t("v4_count_map", "Shared plans and one-time room cleans count together.")}</p>
         <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Confirmed rooms count when App-started cleanings is on.")}</p>
         <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count when tracking is on. Custom areas never count.")}</p>`
         : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Other plans, one-time cleans and starts from the Matic app or robot leave this count unchanged.")}</p>`}
-      ${!fixed ? html`<p class="schedule-note">${room.smartStop
+      <p class="schedule-note">${room.smartStop
         ? html`<strong>${t("v4_smart_stop", "Smart Stop")}</strong> ${t("v4_frequency_stop_count", "Confirmed rooms count. Skipped rooms keep their progress.")}`
-        : t("v4_cadence_description", "Skipped work stays due until Matic confirms it.")}</p>` : nothing}
-    </details>
+        : t("v4_cadence_description", "Skipped work stays due until Matic confirms it.")}</p>
+    </details>`}
   </section>`;
 };
 /**

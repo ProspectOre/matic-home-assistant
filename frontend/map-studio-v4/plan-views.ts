@@ -398,6 +398,7 @@ export class MaticPlanViewsV4 extends LitElement {
       && (previous?.planView !== "edit" || previous.expandedRoom !== this.state.expandedRoom)) {
       const rooms = this.renderRoot.querySelector<HTMLDetailsElement>('[data-plan-edit-group="rooms"]');
       if (rooms) rooms.open = true;
+      rooms?.querySelector(".edit-disclosure[aria-expanded=true]")?.closest(".ms-row")?.scrollIntoView({ block: "nearest" });
     }
     if (this.#refocus) {
       (this.renderRoot.querySelector<HTMLElement>(this.#refocus)

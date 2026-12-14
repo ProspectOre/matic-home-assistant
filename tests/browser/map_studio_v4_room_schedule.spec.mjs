@@ -894,10 +894,10 @@ test.describe("next clean, Advanced and joining", () => {
     await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
     const schedule = gallery.getByRole("group", { name: "Cleaning frequency for Living room" });
     const summary = schedule.locator("details.advanced > summary");
+    await chooseFrequency(schedule, "Use room defaults");
     await expect(summary).toHaveText("Which cleans count?");
     expect(await schedule.locator("details.advanced").evaluate((details) => details.open)).toBe(false);
     expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
-    await chooseFrequency(schedule, "Use room defaults");
     await schedule.getByRole("switch", { name: "Occasional mopping", exact: true }).click();
     expect((await snapshot(page)).planDraft.rooms[1].cadence.scope).toBe("shared");
     await expect(schedule.getByText("Plans that share this schedule count cleans together, starting at zero.", { exact: true })).toBeVisible();
