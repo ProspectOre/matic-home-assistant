@@ -65,7 +65,14 @@ export const retryFocus = directive(class extends AsyncDirective {
   protected override disconnected() {
     const button = this.#button;
     if (button?.matches(":focus")) {
-      button.parentElement?.querySelector<HTMLElement>(".shortcut-open, .plan-open")?.focus({ preventScroll: true });
+      const root = button.getRootNode() as ShadowRoot;
+      const target = button.parentElement?.querySelector<HTMLElement>(".shortcut-open, .plan-open");
+      const key = target?.dataset.launcher;
+      // Home replaces the entire row when Run becomes available.
+      if (key) void Promise.resolve().then(() => {
+        if (!root.activeElement || root.activeElement.id === "workspace-title") root.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+      });
+      else target?.focus({ preventScroll: true });
     }
     this.#button = null;
   }

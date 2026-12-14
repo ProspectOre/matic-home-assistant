@@ -112,7 +112,7 @@ test.describe("plan Edit with custom areas", () => {
       });
     });
     const summary = gallery.getByRole("region", { name: "Area summary" });
-    await expect(summary).toContainText("Coverage the robot can clean");
+    await expect(summary).not.toContainText("circles");
     await expect(summary).toContainText("Approximate size");
     await expect(summary).toContainText("0.8 m²");
     await expect(summary).toContainText("Rooms covered");
@@ -255,7 +255,7 @@ test.describe("plan Edit with custom areas", () => {
     await expect(chip).toHaveText("1");
     await expect(chip).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(gallery.getByRole("heading", { name: "Custom areas", level: 3, exact: true })).toBeVisible();
-    await expect(gallery.getByText("No other custom areas are ready to add. Draw or redraw one in Your areas.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("No other custom areas are ready to add. Draw or redraw one in Custom areas.", { exact: true })).toBeVisible();
     // The note that areas couldn't be edited here is gone.
     await expect(gallery.getByText(/Saving keeps each custom area/u)).toHaveCount(0);
     const first = list.getByRole("button", { name: "Move Entryway earlier", exact: true });
@@ -541,7 +541,7 @@ test.describe("Run and home with custom areas", () => {
   });
 });
 
-test.describe("Your areas with plans", () => {
+test.describe("Custom areas with plans", () => {
   test("each area names the plans that clean it", async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const gallery = await loadGallery(page, { scenario: "areas-in-plans" });
@@ -554,7 +554,8 @@ test.describe("Your areas with plans", () => {
     await settleWorkspace(gallery);
     await expect(gallery.getByText("In 2 plans: \"Daily clean\" and \"Spots\"", { exact: true })).toBeVisible();
     // Delete says which plans stop cleaning it.
-    await gallery.locator("[data-dialog-launcher=confirmDeleteArea]").click();
+    await gallery.getByRole("button", { name: "More actions" }).click();
+    await gallery.getByRole("menuitem", { name: "Delete area" }).click();
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
     await dialog.screenshot({ path: info.outputPath("shared-area.png"), scale: "css" });
     await expect(dialog).toContainText("This removes \"Entryway\" from \"Daily clean\" and \"Spots\". Automations can no longer clean this area.");

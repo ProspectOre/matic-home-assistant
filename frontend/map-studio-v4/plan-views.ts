@@ -360,7 +360,7 @@ export class MaticPlanViewsV4 extends LitElement {
       })}</p>` : nothing}
       ${problem ? html`<p class="problem">${this.#t(problem.reasonKey, problem.reason)}</p>
         ${blocker === "area_map_changed"
-          ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "areas" })}>${this.#t("v4_your_areas", "Your areas")}</button>`
+          ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "areas" })}>${this.#t("v4_custom_areas", "Custom areas")}</button>`
           : blocker === "room_missing"
             ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: null })}>${this.#t("v4_edit", "Edit")}</button>`
             : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
@@ -803,7 +803,7 @@ export class MaticPlanViewsV4 extends LitElement {
       <h3 class="ms-group-title" id="edit-areas">${this.#t("v4_plan_areas_heading", "Custom areas")}</h3>
       <p class="ms-meta">${choices.length
         ? this.#t("v4_plan_areas_add_hint", "Choose a custom area to clean it every time this plan runs.")
-        : this.#t("v4_plan_areas_none", "No other custom areas are ready to add. Draw or redraw one in Your areas.")}</p>
+        : this.#t("v4_plan_areas_none", "No other custom areas are ready to add. Draw or redraw one in Custom areas.")}</p>
       ${atLimit ? html`<p class="ms-meta" id="area-limit">${this.#t("v4_plan_area_limit", "Can't add more custom areas until you remove one; a plan holds up to {limit}.", {
         limit: this.#count(MAX_PLAN_AREAS),
       })}</p>` : nothing}

@@ -1053,7 +1053,7 @@ test.describe("Area review", () => {
     await expect(panel.locator(".workflow-body").getByRole("button", { name: "Redraw", exact: true })).toHaveCount(0);
   });
 
-  test("a saved area is titled by its name, cleans from the bar and deletes from the last body row", async ({ page }) => {
+  test("a saved area is titled by its name, cleans from the bar and offers deletion in More actions", async ({ page }) => {
     // A saved area opens from its row in Your areas.
     const gallery = await loadGallery(page, { scenario: "areas-list" });
     const panel = panelOf(gallery);
@@ -1065,16 +1065,16 @@ test.describe("Area review", () => {
     await expect(panel.getByText("Name the area and choose cleaning settings.")).toHaveCount(0);
     const bar = gallery.locator(".action-bar");
     await expect(bar.getByRole("button")).toHaveText(["Redraw", "Clean this area"]);
-    const remove = panel.getByRole("button", { name: "Delete", exact: true });
-    await expect(remove).toHaveClass(/ms-row--danger/);
-    expect(await remove.evaluate((button) => [...button.parentElement.querySelectorAll("button")].at(-1) === button)).toBe(true);
+    const more = panel.getByRole("button", { name: "More actions" });
+    await more.click();
+    const remove = panel.getByRole("menuitem", { name: "Delete area" });
     await remove.click();
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("button")).toHaveText(["Cancel", "Delete"]);
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(remove).toBeFocused();
+    await expect(more).toBeFocused();
   });
 
   test("a changed map asks for explicit current-map confirmation before rebinding", async ({ page }) => {
@@ -1205,7 +1205,7 @@ test.describe("Area review", () => {
       await gallery.locator(".action-bar").getByRole("button", { name: "Name and save", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
       await expect.poll(cameraZoom).toBeGreaterThan(before + 0.5);
-      await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
+      await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
       await gallery.getByRole("dialog", { name: "Unsaved changes" })
         .getByRole("button", { name: "Discard", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
@@ -1245,10 +1245,11 @@ test.describe("Area review", () => {
       const panel = narrow ? gallery.locator(".mobile-sheet") : panelOf(gallery);
       const name = panel.getByRole("textbox", { name: "Area name" });
       const mode = panel.getByRole("combobox", { name: "Cleaning mode" });
-      const remove = panel.getByRole("button", { name: "Delete", exact: true });
+      const remove = panel.getByRole("menuitem", { name: "Delete area" });
       const redraw = gallery.locator(".action-bar").getByRole("button", { name: "Redraw", exact: true });
       await expect(name).toBeEditable();
       await patchState(gallery, { command: "pending" });
+      await panel.getByRole("button", { name: "More actions" }).click();
       for (const [control, label] of [[name, "name"], [mode, "mode"], [remove, "Delete"], [redraw, "Redraw"]]) {
         await expect(control, label).toHaveAttribute("aria-disabled", "true");
         await expect(control, label).toHaveAccessibleDescription("Waiting for the current change to finish.");
@@ -1258,6 +1259,7 @@ test.describe("Area review", () => {
       await expect(gallery.getByRole("dialog")).toHaveCount(0);
       expect((await snapshot(page)).dialog).toBeNull();
       await redraw.click({ force: true });
+      if (!await remove.isVisible()) await panel.getByRole("button", { name: "More actions" }).click();
       expect((await snapshot(page)).workflow).toBe("areaReview");
       await expect(panel.locator("fieldset")).toHaveCount(0);
       await patchState(gallery, { command: "starting" });

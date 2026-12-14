@@ -932,7 +932,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   #dialogLauncherFor(dialog: NonNullable<WorkspaceState["dialog"]>): HTMLElement | null {
-    if (dialog === "confirmDeletePlan") {
+    if (dialog === "confirmDeletePlan" || dialog === "confirmDeleteArea") {
       const tools = this.renderRoot.querySelector<HTMLElement>(PLAN_TOOLS_TAG);
       const launcher = tools?.shadowRoot?.querySelector<HTMLElement>(`[data-dialog-launcher="${dialog}"]`);
       if (launcher) return launcher;
@@ -1215,7 +1215,7 @@ export class MaticMapShellV4 extends LitElement {
         <div class="panel-heading">
           ${drawHint !== undefined && this.#sheet.detent === "peek" ? nothing : this.#back(state)}
           <h2 id="workspace-title" class=${state.workflow === "none" ? "ms-sr-only" : nothing} tabindex="-1">${(plan && this.#plans.value?.planTitle(state, title, this.#t)) || (state.workflow === "areaReview" && state.areaDraft.id !== null ? html`<bdi>${title}</bdi>` : title)}</h2>
-          ${plan ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
+          ${plan || state.workflow === "areaReview" ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
           ${drawHint ? html`<p class="ms-meta draw-hint">${drawHint}</p>` : nothing}
         </div>
         ${state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
@@ -1248,7 +1248,7 @@ export class MaticMapShellV4 extends LitElement {
       : state.workflow === "rooms" ? this.#t("v4_choose_rooms", "Choose rooms")
         : state.workflow === "draw" ? this.#t("v4_draw_area", "Draw an area")
           : state.workflow === "plans" ? this.#t("v4_space_plans", "Plans")
-            : state.workflow === "areas" ? this.#t("v4_your_areas", "Your areas")
+            : state.workflow === "areas" ? this.#t("v4_custom_areas", "Custom areas")
               : state.workflow === "areaReview" ? this.#t("v4_name_this_area", "Name this area")
                 : state.workflow === "history" ? this.#t("v4_map_history", "Map history")
                   : state.workflow === "robot" ? robotName(state) ?? this.#t("v4_robot_settings", "Robot settings")

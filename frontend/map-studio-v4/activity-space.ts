@@ -26,12 +26,11 @@ export const focusActivityTarget = (
 ): boolean => {
   const launcher = previous.workflow === "history" || previous.workflow === "photos" ? "type" : previous.workflow;
   const space = root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot;
-  const timeline = state.workflow === "runs" ? space?.querySelector("matic-run-history-v4")?.shadowRoot : null;
-  const saved = previous.workflow === "history" && previous.selection.historyId
-    ? timeline?.querySelector<HTMLElement>(`[data-map-id="${CSS.escape(previous.selection.historyId)}"]`) : null;
-  const row = saved ?? timeline?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(launcher)}"]`);
+  const timeline = state.workflow === "runs" ? space?.querySelector<MaticRunHistoryV4>("matic-run-history-v4") : null;
+  if (previous.workflow === "history" && timeline?.restoreMapFocus()) return true;
+  const row = timeline?.shadowRoot?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(launcher)}"]`);
   if (!visible(row)) return false;
-  row.focus({ preventScroll: !saved });
+  row.focus({ preventScroll: true });
   return true;
 };
 

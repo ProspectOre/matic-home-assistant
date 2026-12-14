@@ -173,7 +173,7 @@ test("saved-area confirmation writes the same ID, reads it back as current, and 
 
   // A subsequent real workflow open makes one plans GET. The fake backend
   // supplies a fresh next_run_preview response for the UI to validate and parse.
-  await clickPanelButton(panel, "Back to Your areas");
+  await clickPanelButton(panel, "Back to Custom areas");
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
   await spaceTab(panel, "Home").click();
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");

@@ -38,7 +38,7 @@ test("Back from Map history shows the loaded Activity timeline, not a loading li
   await expect(panel.getByText(LOADING, { exact: true })).toHaveCount(0);
 });
 
-test("Back from Your areas shows Plans loaded", async ({ page }) => {
+test("Back from Custom areas shows Plans loaded", async ({ page }) => {
   // Without home shortcuts, nothing reads the plans before Plans opens.
   const panel = await mount(page, { userData: null });
   await emit(panel, { type: "open-workflow", workflow: "areas" });
@@ -49,7 +49,7 @@ test("Back from Your areas shows Plans loaded", async ({ page }) => {
   await expect(panel.getByText("Loading…", { exact: true })).toHaveCount(0);
 });
 
-test("open-space loads Activity at its root and restores Plans at Your areas with its areas", async ({ page }) => {
+test("open-space loads Activity at its root and restores Plans at Custom areas with its areas", async ({ page }) => {
   const panel = await mount(page);
   await openCustomAreas(panel);
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "areas", runs: "ready" });
@@ -59,7 +59,7 @@ test("open-space loads Activity at its root and restores Plans at Your areas wit
   await expect(panel.getByText(LOADING, { exact: true })).toHaveCount(0);
   await emit(panel, { type: "open-space", space: "plans" });
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "areas", areas: "ready" });
-  await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
+  await expect(panel.getByRole("heading", { level: 2, name: "Custom areas" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "New area" })).toBeVisible();
 });
 

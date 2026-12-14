@@ -149,10 +149,24 @@ export class MaticRunHistoryV4 extends LitElement {
   _room: string | null = null;
   _day: string | null = null;
   _shown = 50;
+  #openedMap: string | null = null;
+  #waitingForMap = false;
   get filters() {
-    return { kind: this._kind, room: this._room, day: this._day, shown: this._shown };
+    return { kind: this._kind, room: this._room, day: this._day, shown: this._shown, mapId: this.#openedMap };
   }
   initialFilters?: MaticRunHistoryV4["filters"] | null;
+
+  // A saved map can change while its timeline is open. Return to the original
+  // Activity row even when the live floor has already replaced the selection.
+  restoreMapFocus(): boolean {
+    const id = this.initialFilters?.mapId;
+    const target = id ? this.renderRoot.querySelector<HTMLElement>(`[data-map-id="${CSS.escape(id)}"]`)
+      : this.renderRoot.querySelector<HTMLElement>("[data-map-history]");
+    this.#waitingForMap = !!id && !target && this.state.resources.history.status === "loading";
+    if (!target?.isConnected || target.offsetParent === null) return false;
+    target.focus();
+    return true;
+  }
 
   _trailPosition: number | null = null;
   _gallery: PhotoGallery | null = null;
@@ -299,6 +313,11 @@ export class MaticRunHistoryV4 extends LitElement {
     }
     const history = this.#history();
     this.#focusLinkedRun(history);
+    if (this.#waitingForMap) {
+      // Never move focus away from a control the user has since chosen.
+      if (this.shadowRoot?.activeElement?.matches('[data-launcher="type"]')) this.restoreMapFocus();
+      else this.#waitingForMap = false;
+    }
     if (this._viewer && !this._viewer.opener.isConnected) this._viewer = null;
     const runs = history?.runs ?? [];
     const expanded = runs.find(candidate => candidate.id === this._open);
@@ -683,6 +702,8 @@ export class MaticRunHistoryV4 extends LitElement {
   }
 
   #clearFilters() {
+    this.#openedMap = null;
+    this.#waitingForMap = false;
     this._kind = "all";
     this._room = null;
     this._day = null;
@@ -743,7 +764,7 @@ export class MaticRunHistoryV4 extends LitElement {
               ${[...days].map(([key, heading]) => html`<option value=${key} .selected=${key === this._day}>${heading}</option>`)}
             </select>
           </label>` : nothing}
-          ${historyAccess ? html`<button class="ms-btn ms-btn--secondary" type="button"
+          ${historyAccess ? html`<button data-map-history class="ms-btn ms-btn--secondary" type="button"
             @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
         </div>
         ${this._room || this._day ? html`
@@ -751,7 +772,7 @@ export class MaticRunHistoryV4 extends LitElement {
             this.#clearFilters();
             this.renderRoot.querySelector<HTMLSelectElement>('[data-launcher="type"]')?.focus();
           }}>${this.#t("v4_activity_clear", "Clear filters")}</button>` : nothing}
-        ${grouped.length ? grouped.map((day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
+        ${grouped.length ? repeat(grouped, (day) => day.id, (day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
           <h3 class="ms-meta" id=${`activity-${day.id}`}>${day.heading}</h3>
           <div class="entries">${repeat(day.items, (entry) => entry.id, (entry) => {
             if (entry.kind === "cleans") {
@@ -790,7 +811,10 @@ export class MaticRunHistoryV4 extends LitElement {
               : this.#t("v4_saved_floor", "Saved floor {number}", { number: entry.floor.ordinal ?? (maps?.floors.indexOf(entry.floor) ?? 0) + 1 }));
             const time = formatDateTime(entry.snapshot.createdAt, this.dates, { timeStyle: "short" });
             return html`<article class="entry map-entry">
-              <button class="ms-row" type="button" data-map-id=${entry.snapshot.id} @click=${() => this.emit({ type: "set-history", historyId: entry.snapshot.id })}>
+              <button class="ms-row" type="button" data-map-id=${entry.snapshot.id} @click=${() => {
+                this.#openedMap = entry.snapshot.id;
+                this.emit({ type: "set-history", historyId: entry.snapshot.id });
+              }}>
                 <span class="ms-row__body">
                   <strong><bdi>${mapsOnly ? name || floor : this.#t("v4_activity_map_updated", "Map updated")}</bdi></strong>
                   ${!mapsOnly || name && name !== floor ? html`<small><bdi>${floor}</bdi></small>` : nothing}

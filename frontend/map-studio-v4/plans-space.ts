@@ -3,7 +3,6 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
-import { deleteSubject } from "./state";
 import { formatList } from "./localize";
 import { COVERAGES, MODES, coverageLabel, modeLabel, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
@@ -78,7 +77,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
       ? new Intl.ListFormat(this.state.locale, { type: "conjunction" }).formatToParts(covered.map((room) => room.name))
       : [];
     return html`<section class="stack" data-area-review-summary aria-label=${this.t("v4_area_review_summary", "Area summary")}>
-      <p class="ms-meta">${this.t("v4_area_review_coverage", "Coverage the robot can clean, based on the circles shown on the map.")}</p>
       <p class="ms-meta"><strong>${this.t("v4_area_review_size", "Approximate size")}</strong>
         <span>${this.t("v4_inspect_square_metres", "{area} m²", { area })}</span></p>
       <div class="ms-meta">
@@ -215,7 +213,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
     const held = this.heldReason();
     const heldBy = held ? "review-held-reason" : nothing;
     const disabled = held ? "true" : nothing;
-    const canDelete = deleteSubject(this.state, "confirmDeleteArea") !== undefined;
     return html`
       <div class="stack">
         ${needsReview ? html`<div class="notice" data-tone="warning" role="status">${reviewHasOutline
@@ -268,16 +265,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
         ${this.#line(draft.id === null ? null : this.#inPlans(draft.id), "p")}
         ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}
         ${draft.id === null ? nothing : homePinSwitch(this.tr, this.state, { kind: "area", id: draft.id }, (intent) => this.emit(intent))}
-        ${canDelete ? html`
-          <button
-            class="list-button ms-row ms-row--danger"
-            type="button"
-            data-dialog-launcher="confirmDeleteArea"
-            aria-disabled=${disabled}
-            aria-describedby=${heldBy}
-            @click=${() => { if (!held) this.emit({ type: "open-dialog", dialog: "confirmDeleteArea" }); }}
-          >${this.t("area_delete", "Delete")}</button>
-        ` : nothing}
       </div>
     `;
   }

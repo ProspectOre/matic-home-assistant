@@ -1623,7 +1623,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }
   });
 
-  test("an area-blocked Run explains the affected area and opens Your areas", async ({ page }) => {
+  test("an area-blocked Run explains the affected area and opens Custom areas", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-run-areas" });
     await settleWorkspace(gallery);
     await gallery.evaluate((element) => {
@@ -1657,7 +1657,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }
     await gallery.evaluate((element, state) => element.replaceWorkspaceState(state), blockedState);
     await expect(affected).toContainText("Map changed · Check it before cleaning");
-    await gallery.getByRole("button", { name: "Your areas", exact: true }).click();
+    await gallery.getByRole("button", { name: "Custom areas", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
   });
 
@@ -1764,7 +1764,8 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("area review holds its controls while a command runs, so Delete can't seem to run", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-rebind" });
-    const remove = gallery.getByRole("button", { name: "Delete", exact: true });
+    await gallery.getByRole("button", { name: "More actions" }).click();
+    const remove = gallery.getByRole("menuitem", { name: "Delete area", exact: true });
     const name = gallery.getByRole("textbox", { name: "Area name" });
     await expect(remove).toBeEnabled();
     await expect(name).toBeEditable();
@@ -5109,10 +5110,11 @@ test.describe("Map Studio v0.4 foundation", () => {
         workflow: "areaReview",
       });
     }, GALLERY_TAG);
-    const deleteArea = gallery.getByRole("button", { name: "Delete", exact: true });
+    await gallery.getByRole("button", { name: "More actions" }).click();
+    const deleteArea = gallery.getByRole("menuitem", { name: "Delete area", exact: true });
     await deleteArea.click();
     await gallery.getByRole("button", { name: "Cancel" }).click();
-    await expect(deleteArea).toBeFocused();
+    await expect(gallery.getByRole("button", { name: "More actions" })).toBeFocused();
   });
 
   test("restores focus after a cancelled dialog on a phone", async ({ page }) => {
@@ -10208,11 +10210,11 @@ test.describe("plan shell", () => {
     await expect(dialog).toHaveAccessibleDescription("Discarding removes this new plan.");
     await expect(dialog.getByRole("button"), "a plan with no rooms can't be saved").toHaveText(["Keep editing", "Discard"]);
     await scenario(gallery, "area-review-new");
-    await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
     await expect(dialog).toHaveAccessibleDescription("Discarding removes this new area.");
     await scenario(gallery, "area-review-rebind");
     await patch(page, { areaDraft: { dirty: true } });
-    await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
     await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Entryway” unchanged.");
   });
 
@@ -10639,7 +10641,7 @@ test.describe("Map Studio resolved theme colours", () => {
     const feedback = gallery.locator(".zone-feedback");
     const ring = async () => {
       // Draw's Back goes to Your areas.
-      const button = gallery.getByRole("button", { name: "Back to Your areas", exact: true });
+      const button = gallery.getByRole("button", { name: "Back to Custom areas", exact: true });
       // A Tab first, so the focus is keyboard focus (:focus-visible).
       await page.keyboard.press("Tab");
       await button.focus();
@@ -10662,7 +10664,8 @@ test.describe("Map Studio resolved theme colours", () => {
 
   test("Delete area text keeps contrast at rest, hover and press in both themes", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-saved" });
-    const button = gallery.getByRole("button", { name: "Delete", exact: true });
+    await gallery.getByRole("button", { name: "More actions" }).click();
+    const button = gallery.getByRole("menuitem", { name: "Delete area", exact: true });
     for (const vars of [HA_LIGHT, HA_DARK]) {
       await theme(page, vars);
       const check = async () => expect.poll(async () => ratio(await paint(button, "color"), await paint(button, "backgroundColor"))).toBeGreaterThanOrEqual(4.5);

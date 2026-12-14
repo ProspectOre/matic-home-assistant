@@ -123,9 +123,8 @@ In **Plans**, **Custom areas** opens the areas saved on this floor. Choose **New
    map as it was.
 2. Choose **Name and save**, give the area a name, cleaning mode and coverage,
    and choose **Save area**.
-3. Choose the area in **Your areas** to clean it, change its settings, redraw
-   it, or delete it with **Delete** at the end of its details. **Show on
-   home** adds it to **Home** as a shortcut.
+3. Open a saved area to clean it, change its settings or redraw it. **Show on Home** adds a shortcut.
+   To remove an area, choose **More actions**, then **Delete area**. Review the affected plans before confirming.
 
 Areas may cross room boundaries. Add one to a plan under **Custom areas** in
 the plan's **Edit** view (a plan holds up to 100), pick it from the robot's

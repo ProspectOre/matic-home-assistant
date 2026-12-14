@@ -519,15 +519,15 @@ for (const change of ["user", "robot", "access", "removed"]) {
 }
 
 // Area review steps back to Your areas, and Your areas to the chooser.
-test("Back returns from area review to Your areas, then to the task chooser", async ({ page }) => {
+test("Back returns from area review to Custom areas, then to the task chooser", async ({ page }) => {
   await page.goto("/map-studio-v4-audit");
   const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
   await gallery.evaluate(async (element) => {
     const module = await import("/map_studio_v4-review/review.js");
     element.replaceWorkspaceState({ ...module.createGalleryState("ready"), workflow: "areaReview" });
   });
-  await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
-  await expect(gallery.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
+  await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
+  await expect(gallery.getByRole("heading", { level: 2, name: "Custom areas" })).toBeVisible();
   await spaceTab(gallery, "Home").click();
   await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
 });

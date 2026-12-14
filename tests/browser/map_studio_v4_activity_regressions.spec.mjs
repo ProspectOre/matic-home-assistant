@@ -314,6 +314,11 @@ test("Maps shows the saved name, floor and time and opens the selected version @
   await expect(timeline.locator(".map-entry")).toHaveCount(2);
   await latest.tap();
   expect(await page.evaluate(() => window.selectedMap)).toBe("current-new");
+  // The live floor can replace the selected version before Back.
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({...state, selection: {...state.selection, historyId: null}});
+  });
   await gallery.getByRole("button", { name: "Back to Activity" }).tap();
   await expect(timeline.getByRole("combobox", { name: "Filter by type" })).toHaveValue("maps");
   await expect(timeline.getByRole("combobox", { name: "Day", exact: true })).toHaveValue("2026-08-29");
