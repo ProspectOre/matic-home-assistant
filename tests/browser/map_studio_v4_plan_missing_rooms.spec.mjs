@@ -27,12 +27,8 @@ async function loadGallery(page, scenario) {
 test("a re-created plan room is skipped in Run and moved in Edit", async ({ page }) => {
   const gallery = await loadGallery(page, "plan-run-room-missing");
   await expect(gallery.getByRole("list", { name: /^(Next run|In this plan|After this run)$/ }).getByRole("listitem")).toHaveCount(3);
-  await expect(gallery.locator("[data-missing-rooms]")).toHaveText(
-    "Not on the map, so this run skips: Bedroom. Edit the plan to update them.",
-  );
-
-  await gallery.getByRole("button", { name: /^Edit / }).click();
-  await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
+  await expect(gallery.locator("[data-missing-rooms]")).toHaveText("Bedroom Not on map");
+  await gallery.getByRole("button", { name: "Bedroom Not on map" }).click();
   const list = gallery.getByRole("list", { name: "Rooms", exact: true });
   const stale = list.locator("li", { has: page.locator("[data-room-missing]") });
   await expect(stale).toContainText("Bedroom");

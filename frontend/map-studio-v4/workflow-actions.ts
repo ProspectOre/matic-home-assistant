@@ -60,7 +60,16 @@ export const PLAN_BLOCKERS: Partial<Record<NextRunPreviewBlocker, Reason>> = {
   plan_room_limit: { reason: "Can't run this plan until it has 100 rooms or fewer.", reasonKey: "v4_preview_room_limit" },
   invalid_plan: { reason: "Can't run this plan until you open Edit and save it again.", reasonKey: "v4_preview_invalid" },
   room_missing: { reason: "None of this plan's rooms are on the map any more. Open Edit to move them to their new rooms or choose other rooms.", reasonKey: "v4_preview_room_missing" },
-  plan_rooms_held: { reason: "Can't run this plan while every room in it is occupied.", reasonKey: "v4_preview_rooms_held" },
+  daily_limit_reached: { reason: "Daily limits reset at midnight.", reasonKey: "v4_daily_limit_blocker" },
+  plan_rooms_held: { reason: "Check again when a room is free.", reasonKey: "v4_preview_rooms_held" },
+};
+
+export const planBlockReason = (plan: SavedPlan) => {
+  const preview = plan.nextRunPreview;
+  if (preview?.blocker === "daily_limit_reached" && preview.dailyLimitHeldRooms?.some(room => room.reason)) {
+    return { reason: "Couldn’t confirm today’s clean count.", reasonKey: "v4_plan_count_unverified" };
+  }
+  return preview?.blocker ? PLAN_BLOCKERS[preview.blocker] : undefined;
 };
 
 /** One room's blocking schedule reason, most specific first, or null when it can run. */
@@ -177,7 +186,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
       id: "run-plan", label: "Run plan", labelKey: "v4_action_run_plan", kind: "primary",
       enabled: canStartMotion(state) && state.planDraft.enabled && previewReady,
       ...(!canStartMotion(state) ? motionBlockReason(state) : !state.planDraft.enabled ? PLAN_PAUSED
-        : previewReady ? {} : (plan && blocker && (roomBlocker(state, plan) ?? PLAN_BLOCKERS[blocker])) || PLAN_PREVIEW),
+        : previewReady ? {} : (plan && blocker && (roomBlocker(state, plan) ?? planBlockReason(plan))) || PLAN_PREVIEW),
     };
   }
   if (state.workflow === "areaReview") {

@@ -1358,7 +1358,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       const plans = catalog.plans.map((plan) => ({ ...plan, nextRunPreview: { ...plan.nextRunPreview, heldRooms } }));
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...catalog, plans, occupancyChoices: [{ entityId: "binary_sensor.nursery", name: "Crib sensor" }] } } } });
     });
-    await expect(gallery.getByText("Skipped if still occupied at the start: Nursery (Crib sensor) and Study (binary_sensor.study).", { exact: true })).toBeVisible();
+    await expect(gallery.locator("[data-held-rooms]")).toHaveText(["Nursery Occupied · Crib sensor", "Study Occupied"]);
     await expect(gallery.getByText("3 rooms · about 33 min", { exact: true })).toBeVisible();
   });
 

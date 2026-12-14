@@ -62,8 +62,8 @@ Choose one sensor to use it alone for this room in this plan (`occupancy_sensors
 Choose **Automatic** to clear the override. Save the plan. Custom areas are unaffected.
 
 A held room is not cleaned, gets no result and keeps its place, so under Smart
-Order its priority carries over to the next run. The Run view lists held rooms and
-the sensor holding each one, and each held room fires **Room held**. A sensor
+Order its priority carries over to the next run. **Skipped for now** shows why a room is skipped.
+Tap a missing room to update it. Each occupied room held back fires **Room held**. A sensor
 that is off, unknown or unavailable never holds a room. Occupancy is read once
 when the run starts; a room that becomes occupied later is still cleaned. If
 every room is held and the plan has no custom areas, the run does not start.

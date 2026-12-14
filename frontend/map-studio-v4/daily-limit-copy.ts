@@ -1,4 +1,4 @@
-import type { DailyLimitHeldRoom, DailyRoomLimit } from "./backend-contracts";
+import type { DailyRoomLimit } from "./backend-contracts";
 
 type DailyLimitTranslate = (
   key: string,
@@ -38,20 +38,6 @@ export const dailyLimitStatusCopy = (
   ? dailyLimitReasonCopy(limit.reason, t)
   : t("v4_daily_limit_reached", "Daily limit reached · {completed} of {limit}", {
     completed: count(limit.completedToday), limit: count(limit.limit ?? limit.completedToday),
-  });
-
-export const dailyLimitHeldRoomCopy = (
-  room: DailyLimitHeldRoom,
-  t: DailyLimitTranslate,
-  count: (value: number) => string,
-): string => room.reason
-  ? t("v4_daily_limit_room_uncertain", "{room} ({reason})", {
-    room: room.name,
-    reason: dailyLimitReasonCopy(room.reason, t).replace(/\.$/, ""),
-  })
-  : t("v4_daily_limit_room_progress", "{room} ({progress})", {
-    room: room.name,
-    progress: dailyLimitProgressCopy(room, t, count),
   });
 
 export const dailyLimitHeldSummaryCopy = (

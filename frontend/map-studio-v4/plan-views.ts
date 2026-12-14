@@ -9,21 +9,21 @@ import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
 import { icon, iconChevronDown, iconChevronRight, iconNewArea, iconNoticeWarning } from "./icons";
 import { iconDue, iconMoveDown, iconMoveUp, iconPlus } from "./workflow-icons";
 import { shelfRow } from "./shelf-row";
-import type { CadenceReason, CleaningMode, CoverageSetting, RoomCadencePolicy, PlanRoom, SavedArea, SavedPlan } from "./backend-contracts";
+import type { PlansCatalog, CadenceReason, CleaningMode, CoverageSetting, RoomCadencePolicy, PlanRoom, SavedArea, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type PlanDraftArea, type WorkspaceIntent, type WorkspaceState } from "./contracts";
 import { COVERAGES, MODES, coverageLabel, modeLabel, scheduleBlock } from "./plan-cadence";
 import { PLAN_VIEWS_TAG } from "./element-tags";
 import { MenuController } from "./menu-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { draftForPlan, initialWorkspaceState } from "./state";
-import { actionReason, PLAN_BLOCKERS, roomBlocker, selectPrimaryAction } from "./workflow-actions";
-import { formatDuration, formatList, translate } from "./localize";
+import { actionReason, planBlockReason, roomBlocker, selectPrimaryAction } from "./workflow-actions";
+import { formatDuration, translate } from "./localize";
 import {
   draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch, savedPlanAction } from "./home-shortcuts";
-import { dailyLimitHeldRoomCopy, dailyLimitHeldSummaryCopy } from "./daily-limit-copy";
+import { dailyLimitStatusCopy } from "./daily-limit-copy";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
 
@@ -231,6 +231,29 @@ export class MaticPlanViewsV4 extends LitElement {
     </li>`;
   }
 
+  #skipped(preview: NonNullable<SavedPlan["nextRunPreview"]>, sensors: NonNullable<PlansCatalog["occupancyChoices"]>) {
+    const { heldRooms = [], dailyLimitHeldRooms = [], missingRooms = [] } = preview;
+    if (!heldRooms.length && !dailyLimitHeldRooms.length && !missingRooms.length) return nothing;
+    return html`
+      <div class="run-heading"><h3 id="skipped-heading">${this.#t("v4_plan_skipped", "Skipped for now")}</h3></div>
+      <ul class="ms-group skipped" role="list" aria-labelledby="skipped-heading">
+        ${heldRooms.map(room => {
+          const sensor = sensors.find(choice => choice.entityId === room.sensor)?.name;
+          return html`<li data-held-rooms><bdi>${room.name}</bdi>
+            <span class="ms-meta">${this.#t("v4_plan_occupied", "Occupied")}${sensor ? html` · <bdi>${sensor}</bdi>` : nothing}</span></li>`;
+        })}
+        ${dailyLimitHeldRooms.map(room => html`<li data-daily-limit-held><bdi>${room.name}</bdi>
+          <span class="ms-meta">${dailyLimitStatusCopy(room, this.#t, n => this.#count(n))}</span></li>`)}
+        ${missingRooms.map(room => {
+          const name = room.name ?? this.#t("v4_plan_room_missing_name", "Room not on the map");
+          return html`<li data-missing-rooms><button type="button"
+            @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: room.roomId })}>
+            <bdi>${name}</bdi> <span class="ms-meta">${room.name ? this.#t("v4_plan_off_map", "Not on map") : this.#t("v4_edit", "Edit")}</span>
+            ${icon(iconChevronRight, { directional: true })}</button></li>`;
+        })}
+      </ul>`;
+  }
+
   /** The Run view. */
   #run() {
     const state = this.state;
@@ -250,7 +273,7 @@ export class MaticPlanViewsV4 extends LitElement {
     // While a save is pending the preview is about to be read again, so it has no problem yet.
     const problem = paused || ready || blockedRoom || state.pendingAction === "save-plan"
       ? null
-      : (blocker && PLAN_BLOCKERS[blocker]) || PREVIEW_FAILED;
+      : planBlockReason(plan) || PREVIEW_FAILED;
     const count = ready ? steps.length - areas : plan.rooms.length;
     const seconds = ready ? plan.nextRunEstimateSeconds : null;
     const duration = seconds === null ? "" : formatDuration(state.locale, seconds);
@@ -288,6 +311,15 @@ export class MaticPlanViewsV4 extends LitElement {
         problem: problem && blocker === "area_map_changed" ? this.#areaProblem(area.areaId) : null,
         smartStop: this.#areaSmartStop(area),
       }));
+    const allSkipped = !paused && (blocker === "plan_rooms_held" || blocker === "daily_limit_reached" || blocker === "room_missing");
+    const skipped = !paused && (ready || allSkipped) && preview
+      ? this.#skipped(preview, catalog.occupancyChoices ?? []) : nothing;
+    if (allSkipped && skipped !== nothing) return html`
+      ${skipped}
+      ${blocker === "plan_rooms_held" || preview?.dailyLimitHeldRooms?.some(room => room.reason)
+        ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_plan_check_again", "Check again")}</button>`
+        : nothing}
+    `;
     const order = ordered ? this.#t("plan_ordered", "Saved order") : this.#t("plan_intelligent", "Smart Order");
     return html`
       <p class="summary"><bdi dir="auto">${summary}</bdi></p>
@@ -299,18 +331,6 @@ export class MaticPlanViewsV4 extends LitElement {
           : this.#t("v4_next_run_preview", "Next run")}</h3>
         ${ready ? html`<span class="ms-meta" data-preview-order>${order}</span>` : nothing}
       </div>
-      ${!paused && preview?.heldRooms?.length ? html`<p class="ms-meta" data-held-rooms>${this.#t("v4_plan_held_rooms", "Skipped if still occupied at the start: {rooms}.", {
-        rooms: formatList(state.locale, preview.heldRooms.map((room) => this.#t("v4_plan_held_room", "{room} ({sensor})", { room: room.name, sensor: catalog.occupancyChoices?.find(choice => choice.entityId === room.sensor)?.name ?? room.sensor }))),
-      })}</p>` : nothing}
-      ${!paused && ready && preview?.missingRooms?.length ? html`<p class="ms-meta" data-missing-rooms>${this.#t("v4_plan_missing_rooms", "Not on the map, so this run skips: {rooms}. Edit the plan to update them.", {
-        rooms: formatList(state.locale, preview.missingRooms.map((room) => room.name ?? this.#t("v4_plan_room_missing_name", "Room not on the map"))),
-      })}</p>` : nothing}
-      ${!paused && preview?.dailyLimitHeldRooms?.length ? html`<p class="ms-meta" data-daily-limit-held>${dailyLimitHeldSummaryCopy(
-        formatList(state.locale, preview.dailyLimitHeldRooms.map((room) => dailyLimitHeldRoomCopy(
-          room, this.#t, (value) => this.#count(value),
-        ))),
-        this.#t,
-      )}</p>` : nothing}
       ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "{count} parts · Matic may dock between parts", {
         count: this.#count(boundaries.length + 1),
       })}</p>` : nothing}
@@ -322,6 +342,7 @@ export class MaticPlanViewsV4 extends LitElement {
             : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
       ${common ? html`<p class="run-setting" id="run-setting">${common}</p>` : nothing}
       ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ul>`}
+      ${skipped}
     `;
   }
 
@@ -346,7 +367,8 @@ export class MaticPlanViewsV4 extends LitElement {
       && (previous?.planView !== "edit" || previous.expandedRoom !== this.state.expandedRoom)) {
       const rooms = this.renderRoot.querySelector<HTMLDetailsElement>('[data-plan-edit-group="rooms"]');
       if (rooms) rooms.open = true;
-      rooms?.querySelector(".edit-disclosure[aria-expanded=true]")?.closest(".ms-row")?.scrollIntoView({ block: "nearest" });
+      const missing = rooms?.querySelector(`[data-room-missing-row="${CSS.escape(this.state.expandedRoom)}"]`);
+      (missing ?? rooms?.querySelector(".edit-disclosure[aria-expanded=true]"))?.closest(".ms-row")?.scrollIntoView({ block: "nearest" });
     }
     if (this.state.planView === "edit" && previous?.expandedRoom === this.state.expandedRoom
       && this.state.expandedRoom && this.state.planDraft.rooms.some(room => room.roomId === this.state.expandedRoom && room.smartStop)
