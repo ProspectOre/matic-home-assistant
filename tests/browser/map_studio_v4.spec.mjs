@@ -5529,7 +5529,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const { gallery } = await editDaily(page, { occupancyAware: false });
     const hold = gallery.getByRole("switch", { name: "Skip occupied rooms" });
     await expect(hold).toHaveAttribute("aria-checked", "false");
-    await expect(hold).toHaveAccessibleDescription("Home Assistant checks room sensors once, when the run starts.");
+    await expect(hold).toHaveAccessibleDescription("");
     await hold.click();
     await expect(hold).toHaveAttribute("aria-checked", "true");
     expect((await snapshot(page)).planDraft.occupancyAware).toBe(true);

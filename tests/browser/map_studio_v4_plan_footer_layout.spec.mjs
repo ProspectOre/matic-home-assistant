@@ -38,3 +38,21 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   const view = await gallery.getByRole("button", { name: "Map options", exact: true }).boundingBox();
   expect(body.y).toBeGreaterThan(view.y + view.height);
 });
+
+test("plan settings overview on a phone @mobile", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { narrow: true });
+  await gallery.locator(".stage").evaluate(stage => { stage.style.blockSize = "100dvh"; });
+  await openPlanPicker(gallery);
+  await gallery.getByRole("button", { name: /^Daily clean/ }).click();
+  await settleSheet(gallery);
+  const options = gallery.locator(".plan-options");
+  await expect(options.getByRole("switch")).toHaveCount(2);
+  const footer = await gallery.locator(".action-bar").boundingBox();
+  for (const row of await gallery.locator(".plan-options > *, .edit-group > summary, .plan-occupancy").all()) {
+    const box = await row.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height).toBeLessThanOrEqual(footer.y);
+  }
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("plan-overview.png"), scale: "css", animations: "disabled" });
+});

@@ -29,9 +29,9 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
 .areas-row { margin-block-start: var(--ms-space-3); }
 /* Edit. */
-.edit { display: grid; gap: var(--ms-space-3); }
+.edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
 .edit-group { min-inline-size: 0; }
-.edit-group > summary, .plan-occupancy, .plan-home {
+.edit-group > summary, .plan-occupancy {
   --ms-local: var(--ms-surface-card); background: var(--ms-local); border-radius: var(--ms-radius-md);
 }
 .skipped > li:not([data-missing-rooms]), .skipped [data-missing-rooms] button { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ms-space-2); min-block-size: 44px; padding: 6px var(--ms-space-4); overflow-wrap: anywhere; font: var(--ms-t-body); }
@@ -56,6 +56,11 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.125rem var(--ms-space-2);
   min-block-size: var(--ms-control); padding: var(--ms-space-3); overflow-wrap: anywhere; cursor: pointer;
 }
+.edit-group[data-compact]:not([open]) > summary {
+  grid-template-columns: minmax(0, 1fr) fit-content(56%) auto; padding-block: var(--ms-space-2);
+}
+.edit-group[data-compact]:not([open]) > summary > small { grid-column: 2; text-align: end; }
+.edit-group[data-compact]:not([open]) > summary > .ms-icon { grid-column: 3; grid-row: 1; }
 .edit-group > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
 .edit-group__body { display: grid; gap: var(--ms-space-3); padding-block-start: var(--ms-space-2); }
 [data-plan-edit-group="cleaning-order"][open] { background: var(--ms-surface-card); border-radius: var(--ms-radius-md); }
@@ -90,7 +95,10 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .order-step[data-dragging] .order-grip { cursor: grabbing; }
 .edit-group__body > .order { display: grid; gap: var(--ms-space-2); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
 .edit-group__body > .ms-group-title { margin-block: 0; }
-.plan-occupancy, .plan-home { min-inline-size: 0; padding: var(--ms-space-3); }
+.plan-options > :is(.ms-switch-row, .plan-home, [data-plan-preview]) { padding-inline: var(--ms-space-3); }
+.plan-options > [data-plan-preview] { background: transparent; font: var(--ms-t-body); }
+.plan-options > [data-plan-preview] > .ms-icon { color: var(--ms-text-quiet); }
+.plan-occupancy { min-inline-size: 0; padding: var(--ms-space-2) var(--ms-space-3); }
 .plan-occupancy .sensor-rooms { margin-block-start: var(--ms-space-2); }
 .edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }

@@ -94,8 +94,8 @@ export class MaticPlanViewsV4 extends LitElement {
     return formatNumber(this.state.locale, value);
   }
 
-  #editGroup(id: string, title: string, summary: string, body: unknown, expanded?: string) {
-    return html`<details class="edit-group" data-plan-edit-group=${id}>
+  #editGroup(id: string, title: string, summary: string, body: unknown, expanded?: string, compact = true) {
+    return html`<details class="edit-group" data-plan-edit-group=${id} ?data-compact=${compact}>
       <summary><span>${title}</span><small><bdi dir="auto">${summary}</bdi>${expanded ? html`<bdi dir="auto">${expanded}</bdi>` : nothing}</small>${icon(iconChevronDown)}</summary>
       <div class="edit-group__body">${body}</div>
     </details>`;
@@ -929,7 +929,8 @@ export class MaticPlanViewsV4 extends LitElement {
           : this.#editRow(row.key, nameOf(row.key), row.room, row.index, row.position, last, ordered && !query, atLimit, held, common))}
       </ul>
       ${query ? nothing : this.#areaChoices(held)}
-    `, common ? [selectedSummary, settingLabel(this.#t, first)].join(" · ") : query ? selectedSummary : undefined);
+    `, common ? [selectedSummary, settingLabel(this.#t, first)].join(" · ") : query ? selectedSummary : undefined,
+      Boolean(draft.rooms.length && !areas && roomsSummary === roomSummary && (draft.id || state.planOrigin !== "rooms")));
     const orderGroup = this.#editGroup("cleaning-order", this.#t("plan_run_behavior", "Cleaning order"), orderSummary, html`
       <div class="order">
         <span class="ms-sr-only" id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
@@ -949,7 +950,7 @@ export class MaticPlanViewsV4 extends LitElement {
     `);
     const occupancy = draft.rooms.length ? html`<div class="plan-occupancy">
       ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Skip occupied rooms"),
-        !draft.occupancyAware ? this.#t("v4_plan_hold_occupied_hint", "Home Assistant checks room sensors once, when the run starts.")
+        !draft.occupancyAware ? null
           : !catalog.occupancyChoices ? this.#t("v4_sensor_unknown", "Home Assistant didn’t provide a sensor list.")
           : !catalog.occupancyChoices.length ? this.#t("v4_sensor_setup", "Add an occupancy or presence sensor to a room in Home Assistant.")
           : this.#t("v4_plan_skip_sensor_hint", "Checks for people when the clean starts."),
@@ -975,15 +976,15 @@ export class MaticPlanViewsV4 extends LitElement {
           @input=${(event: Event) => this.#patch({ name: (event.currentTarget as HTMLInputElement).value })}
         >
       </label>
-      ${draft.id !== null ? html`
+      ${draft.id !== null ? html`<div class="ms-group plan-options">
         ${this.#endSwitch("edit-enabled", this.#t("v4_plan_can_run", "Plan enabled"), null,
           draft.enabled, held, (enabled) => this.#patch({ enabled }))}
+        ${homeGroup}
         ${state.directPlanEdit ? this.#editorPreview() : nothing}
-      ` : nothing}
+      </div>` : nothing}
       ${roomsGroup}
       ${orderGroup}
       ${occupancy}
-      ${homeGroup}
     </div>`;
   }
 
