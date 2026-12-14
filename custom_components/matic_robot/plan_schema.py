@@ -215,6 +215,7 @@ class PlanCatalogRoom(TypedDict):
     room_id: str
     name: str
     daily_limit: NotRequired[DailyLimit]
+    daily_limit_locked: NotRequired[bool]
     daily_cleans: NotRequired[list[DailyClean]]
     shared_cadence_delete_token: NotRequired[str]
     shared_cadence: NotRequired[CadencePolicy]

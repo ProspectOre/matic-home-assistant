@@ -34,7 +34,7 @@ const cleanHistory = (t: Translate, locale: string, cleans: DailyRoomLimit["clea
 export const dailyLimitControl = (
   t: Translate, locale: string, room: string, daily: DailyRoomLimit | undefined, locked: boolean,
   description: string | typeof nothing, draft: string | null, edit: (value: string | null) => void,
-  save: (value: number | null) => void, scope?: string | null, cleans?: DailyRoomLimit["cleans"],
+  save: (value: number | null) => void, scope?: string | null, cleans?: DailyRoomLimit["cleans"], reserved = false,
 ) => {
   const name = t("v4_daily_limit_room_named", "Daily clean limit for {room}", { room });
   const limit = daily?.limit ?? null;
@@ -42,9 +42,17 @@ export const dailyLimitControl = (
   const editing = draft !== null;
   const current = limit === null ? t("v4_daily_limit_unlimited", "No limit")
     : t("v4_daily_limit_per_day", "{count} per day", { count: formatNumber(locale, limit) });
+  const after = reserved ? t("v4_daily_limit_after_clean", "Edit after this clean ends.") : null;
+  if (reserved && !editing) return html`<div class="room-limit" role="group" aria-label=${name}>
+    <div class="limit-heading">
+      ${scope === null ? nothing : html`<strong>${t("v4_daily_limit_title", "Daily clean limit")}</strong>`}
+      <small class="ms-meta" role="status">${scope === null && !daily?.reason ? nothing : html`${current} · `}${after}</small>
+    </div>
+    ${cleanHistory(t, locale, cleans)}
+  </div>`;
   const valid = editing && /^[0-9]+$/.test(draft) && Number(draft) >= 1 && Number(draft) <= 100;
   const invalid = editing && draft !== "" && !valid;
-  const canSave = !locked && valid && Number(draft) !== limit;
+  const canSave = !reserved && !locked && valid && Number(draft) !== limit;
   const willSkip = canSave && daily && !daily.reason && !daily.reached && Number(draft) <= daily.completedToday;
   const choose = (next: number | null) => {
     if (locked) return;
@@ -64,15 +72,15 @@ export const dailyLimitControl = (
       <label class="ms-field">
         <input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" required
           aria-label=${name} aria-describedby=${scope === null ? "limit-hint" : "limit-hint room-limit-scope"}
-          aria-invalid=${invalid ? "true" : nothing} ?readonly=${locked} .value=${draft}
+          aria-invalid=${invalid ? "true" : nothing} ?readonly=${locked || reserved} .value=${draft}
           @input=${(event: Event) => edit((event.currentTarget as HTMLInputElement).value)}>
       </label>
-      <button type="button" class="ms-btn ms-btn--secondary" ?disabled=${locked} @click=${() => edit(null)}>${t("v4_cancel", "Cancel")}</button>
+      <button type="button" class="ms-btn ms-btn--secondary" ?disabled=${locked && !reserved} @click=${() => edit(null)}>${t("v4_cancel", "Cancel")}</button>
       <button type="submit" class="ms-btn ms-btn--primary" ?disabled=${!canSave}>${t("v4_save", "Save")}</button>
-      <small id="limit-hint" class="ms-meta" role="status">${invalid
+      <small id="limit-hint" class="ms-meta" role="status">${after ?? (invalid
         ? t("v4_daily_limit_invalid", "Enter a whole number from 1 to 100.")
         : willSkip ? t("v4_daily_limit_skip_today", "Saving will skip this room until midnight.")
-        : t("v4_daily_limit_range", "1–100 cleans per day")}</small>
+        : t("v4_daily_limit_range", "1–100 cleans per day"))}</small>
     </form>` : html`<div class="limit-options">
       ${[null, 1, 2, 3].map(value => html`<button type="button" class="ms-btn"
         aria-pressed=${String(value === limit)} aria-disabled=${locked ? "true" : nothing}

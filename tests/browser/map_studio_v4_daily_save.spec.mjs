@@ -2,22 +2,36 @@ import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
-const openLimit = async page => {
+const openLimit = async (page, active = false) => {
   const catalog = {
     entry_id: "synthetic-entry", floor_token: "f".repeat(64), plans: [], selected_plan: null,
     rooms: [{ room_id: "room-a", name: "Kitchen", daily_limit: { limit: 6, completed_today: 2, reached: false } }],
   };
-  const fixture = await installPanelFixture(page, { initialPlanCatalog: catalog });
+  if (active) {
+    catalog.rooms[0].daily_limit_locked = true;
+    catalog.rooms.push({ room_id: "room-b", name: "Office" });
+  }
+  const fixture = await installPanelFixture(page, { initialPlanCatalog: catalog,
+    initialRobotStates: active ? { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } } : null,
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(catalog => {
     const panel = window.__limitPanel = window.__panelFixture.createPanel();
     const original = panel.hass.fetchWithAuth;
     window.__limits = [];
+    window.__reserve = locked => {
+      catalog.rooms[0].daily_limit_locked = locked;
+      window.__panelFixture.setPlanCatalog(catalog);
+    };
     panel.hass = { ...panel.hass, fetchWithAuth: async (path, options) => {
       if (!path.endsWith("/daily_limit")) return original(path, options);
       const { limit } = JSON.parse(options.body);
       window.__limits.push(limit);
       const result = await new Promise(resolve => { window.__respond = resolve; });
+      if (result === "reserved") {
+        window.__reserve(true);
+        return Response.json({ error: "room_reserved" }, { status: 409 });
+      }
       if (result === "refused") return new Response(null, { status: 503 });
       catalog.rooms[0].daily_limit.limit = limit;
       window.__panelFixture.setPlanCatalog(catalog);
@@ -90,4 +104,43 @@ test("daily limit keeps the draft if verification fails @mobile", async ({ page 
   await expect(field).toHaveValue("9");
   await expect(row.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   expect(await page.evaluate(() => window.__limits)).toEqual([9]);
+});
+
+test("daily limit unlocks after a clean without losing the entry @mobile", async ({ page }, info) => {
+  await page.clock.install();
+  const { panel, row } = await openLimit(page);
+  await row.locator("[data-custom-limit]").click();
+  const field = row.getByRole("textbox");
+  await field.fill("8");
+  const save = row.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect.poll(() => page.evaluate(() => window.__limits)).toEqual([8]);
+  await page.evaluate(() => window.__respond("reserved"));
+  await expect(row.getByText("Edit after this clean ends.")).toBeVisible();
+  await expect(field).toHaveValue("8");
+  await expect(save).toBeDisabled();
+  await panel.locator(".mobile-sheet").screenshot({ path: info.outputPath("limit-active.png"), scale: "css", animations: "disabled" });
+  await page.evaluate(() => window.__reserve(false));
+  await page.clock.runFor(31000);
+  await expect(save).toBeEnabled();
+  await expect(field).toHaveValue("8");
+  expect(await page.evaluate(() => window.__limits)).toEqual([8]);
+  await save.click();
+  await expect.poll(() => page.evaluate(() => window.__limits)).toEqual([8, 8]);
+  await page.evaluate(() => window.__respond("saved"));
+  await expect(row).toContainText("2 of 8 completed today");
+});
+
+test("daily limit stays editable outside the active clean @mobile", async ({ page }, info) => {
+  const { panel, row } = await openLimit(page, true);
+  await expect(row).toContainText("Edit after this clean ends.");
+  await expect(row).not.toContainText("6 per day");
+  await expect(row.getByRole("button")).toHaveCount(0);
+  await panel.locator(".mobile-sheet").screenshot({ path: info.outputPath("limit-current.png"), scale: "css", animations: "disabled" });
+  const office = panel.locator('[data-limit-room="room-b"]');
+  await office.locator("summary").click();
+  await office.locator("[data-custom-limit]").click();
+  await office.getByRole("textbox").fill("4");
+  await expect(office.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => window.__limits)).toEqual([]);
 });

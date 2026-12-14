@@ -335,6 +335,7 @@ export const parsePlansCatalog = (value: unknown): PlansCatalog => {
       ...(sharedCadenceProgress === undefined ? {} : { sharedCadenceProgress }),
       ...(sharedCadenceReasons.length ? { sharedCadenceReasons } : {}),
       ...(typeof sharedDeleteToken === "string" ? { sharedDeleteToken } : {}),
+      ...(row.daily_limit_locked === true ? { dailyLimitLocked: true } : {}),
       ...(row.daily_limit === undefined ? {} : { dailyLimit: catalogLimit(row.daily_limit, row.daily_cleans) }),
     };
   });

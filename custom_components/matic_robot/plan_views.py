@@ -516,6 +516,8 @@ def _saved_plan(
 def _catalog_room(floor: _Floor, room: Room) -> PlanCatalogRoom:
     """Project a room of the current map with its cap and shared schedule."""
     projection: PlanCatalogRoom = {"room_id": room.id, "name": room.name}
+    if floor.manager.cadence.daily_limit_locked(floor.serial_number, room.id) is True:
+        projection["daily_limit_locked"] = True
     details: list[DailyClean] = []
     daily_limit = _daily_limit(floor, room.id, details)
     if details:

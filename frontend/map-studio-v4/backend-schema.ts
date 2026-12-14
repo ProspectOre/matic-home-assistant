@@ -617,6 +617,7 @@ export interface PlanCatalogRoom {
   readonly room_id: string;
   readonly name: string;
   readonly daily_limit?: DailyLimit;
+  readonly daily_limit_locked?: boolean;
   readonly daily_cleans?: readonly DailyClean[];
   readonly shared_cadence_delete_token?: string;
   readonly shared_cadence?: CadencePolicy;

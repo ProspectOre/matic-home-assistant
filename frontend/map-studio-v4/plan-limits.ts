@@ -96,7 +96,7 @@ export class PlanLimits {
           this.send({ type: "set-room-daily-limit", roomId: id, limit });
         },
         inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.")
-          : null, daily?.cleans) : nothing}
+          : null, daily?.cleans, room.dailyLimitLocked) : nothing}
     </details>`;
   }
 

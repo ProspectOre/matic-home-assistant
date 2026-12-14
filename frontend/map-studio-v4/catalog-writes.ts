@@ -122,7 +122,7 @@ export const setDailyRoomLimit = async (context: CatalogWriteContext, roomId: st
     && (room.dailyLimit ? room.dailyLimit.limit === limit && (limit !== null || !room.dailyLimit.reason) : limit === null));
   const notice = confirmed
     ? context.helpers.notice("success", "v4_daily_limit_saved", "Daily limit saved")
-    : context.failure;
+    : room?.dailyLimitLocked ? null : context.failure;
   store.dispatch({
     type: "result", ...writeDone(store),
     ...(store.value.notice === saving ? { notice } : {}),

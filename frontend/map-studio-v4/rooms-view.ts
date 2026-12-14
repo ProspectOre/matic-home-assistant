@@ -535,7 +535,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                 this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit });
               }, undefined,
               !dailyLimit?.reason && dailyLimit?.completedToday === room.dailyLimit?.completedToday
-                ? room.dailyLimit?.cleans : undefined)}
+                ? room.dailyLimit?.cleans : undefined, room.dailyLimitLocked)}
           </div>
         ` : nothing}
       </li>

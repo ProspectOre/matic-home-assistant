@@ -684,7 +684,17 @@ async def test_daily_policy_changes_require_identity_and_respect_reservations(ha
         await setter(
             SERIAL, ROOM_ID, room_identity="bad", limit=1, require_current=lambda: True
         )
+    from custom_components.matic_robot.plan_views import _catalog_room, _current_floor
+
+    runtime = SimpleNamespace(
+        cleaning_plans=manager,
+        session=SimpleNamespace(info=SimpleNamespace(serial_number=SERIAL)),
+    )
+    floor = _current_floor(runtime, _floor())
+    kitchen = floor.floor_plan.rooms[0]
     manager.cadence.prepared_runs[SERIAL] = SimpleNamespace(rooms={ROOM_ID})
+    assert _catalog_room(floor, kitchen)["daily_limit_locked"] is True
+    assert not manager.cadence.daily_limit_locked(SERIAL, "another-room")
     with pytest.raises(SharedRoomScheduleLockedError):
         await setter(
             SERIAL,
@@ -694,6 +704,7 @@ async def test_daily_policy_changes_require_identity_and_respect_reservations(ha
             require_current=lambda: True,
         )
     del manager.cadence.prepared_runs[SERIAL]
+    assert "daily_limit_locked" not in _catalog_room(floor, kitchen)
     robot = manager.repository.robot(SERIAL)
     robot["daily_room_limits"] = []
     assert manager.cadence.has_any_daily_limit(SERIAL)

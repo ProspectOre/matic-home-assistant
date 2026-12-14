@@ -499,6 +499,7 @@ export interface PlansCatalog {
     readonly sharedCadenceProgress?: RoomCadenceProgress;
     readonly sharedCadenceReasons?: readonly CadenceReason[];
     readonly sharedDeleteToken?: string;
+    readonly dailyLimitLocked?: boolean;
     readonly dailyLimit?: DailyRoomLimit;
   })[];
   readonly plans: readonly SavedPlan[];

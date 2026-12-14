@@ -117,6 +117,11 @@ class PlanCadence:
         limits = self.repository.robot(serial_number).get("daily_room_limits")
         return limits is not None and (not isinstance(limits, Mapping) or bool(limits))
 
+    def daily_limit_locked(self, serial_number: str, room_id: str) -> bool:
+        """Use the same room reservation for display and admission."""
+        reservation = self.prepared_runs.get(serial_number)
+        return reservation is not None and room_id in reservation.rooms
+
     async def async_set_daily_limit(
         self,
         serial_number: str,
@@ -144,8 +149,7 @@ class PlanCadence:
             async with self.repository.commit(serial_number, user=True) as robot:
                 if not require_current():
                     raise RoomMapChangedError("room map changed")
-                reservation = self.prepared_runs.get(serial_number)
-                if reservation is not None and room_id in reservation.rooms:
+                if self.daily_limit_locked(serial_number, room_id):
                     raise SharedRoomScheduleLockedError(
                         "room is reserved by a cleaning run"
                     )

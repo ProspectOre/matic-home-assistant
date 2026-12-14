@@ -1231,6 +1231,7 @@
     "v4_daily_limit_unverified": "Couldn’t confirm today’s clean count.",
     "v4_daily_limit_blocker": "Daily limits reset at midnight.",
     "v4_daily_limit_room_named": "Daily clean limit for {room}",
+    "v4_daily_limit_after_clean": "Edit after this clean ends.",
     "v4_daily_limit_saved": "Daily limit saved",
     "v4_daily_limit_save_failed": "Couldn’t confirm the daily limit. Try again.",
     "v4_ride_along": "Ride along in 3D",
