@@ -487,6 +487,28 @@ test.describe("room schedule model", () => {
   });
 });
 
+test("Smart Stop explains room credit without changing shared frequency @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gallery = await loadGallery(page, { scenario: "plan-cadence-shared", narrow: true });
+  const schedule = gallery.getByRole("group", { name: "Cleaning frequency for Kitchen" });
+  const toggle = gallery.getByRole("switch", { name: "Smart Stop for Kitchen" });
+  const before = (await snapshot(page)).planDraft.rooms[0].cadence;
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  const details = schedule.locator("details.advanced");
+  await details.locator("summary").click();
+  await expect(details).toContainText("Skipped rooms keep their progress.");
+  await details.screenshot({ path: test.info().outputPath("frequency-stop.png"), scale: "css", animations: "disabled" });
+  await chooseFrequency(schedule, "Customize for this plan");
+  await expect(toggle).toBeChecked();
+  await expect(details).toContainText("Only this plan counts.");
+  await chooseFrequency(schedule, "Use room defaults");
+  await toggle.click();
+  await expect(details).toContainText("Skipped work stays due");
+  await expect(details).not.toContainText("Smart Stop");
+  expect((await snapshot(page)).planDraft.rooms[0].cadence).toEqual(before);
+});
+
 test.describe("Schedule block", () => {
   test("rows step, snap, turn Off and keep the rotation level", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
@@ -574,7 +596,7 @@ test.describe("Schedule block", () => {
     await expect(mop).toHaveValue("1");
     await expect(mop).toHaveAccessibleDescription(/This saved setting mops every clean/);
     await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }))
-      .toHaveAccessibleDescription("Turn the mopping schedule off to change the cleaning mode.");
+      .toHaveAccessibleDescription("Turn off Occasional mopping to change the cleaning mode.");
     const before = (await snapshot(page)).planDraft;
     await mop.focus();
     await mop.press("Tab");
@@ -650,7 +672,7 @@ test.describe("Schedule block", () => {
 
     const shared = await loadGallery(page, { scenario: "plan-cadence-shared" });
     await expect(shared.getByRole("combobox", { name: "Cleaning mode for Kitchen" }))
-      .toHaveAccessibleDescription("Turn the mopping schedule off to change the cleaning mode.");
+      .toHaveAccessibleDescription("Turn off Occasional mopping to change the cleaning mode.");
   });
 
   test("a save in flight holds every schedule control", async ({ page }) => {
@@ -884,7 +906,7 @@ test.describe("next clean, Advanced and joining", () => {
     await expect(scheduleControls(schedule)).toHaveCount(0);
     await chooseFrequency(schedule, "Use room defaults");
     await schedule.getByText("Which cleans count?").click();
-    await expect(schedule.getByText(/These runs keep their own settings/)).toBeVisible();
+    await expect(schedule.getByText(/Confirmed rooms count when App-started cleanings is on/)).toBeVisible();
     await chooseFrequency(schedule, "Customize for this plan");
     await expect(schedule.getByText(/Only this plan counts/)).toBeVisible();
   });

@@ -764,17 +764,17 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       <summary>${t("v4_schedule_counts", "Which cleans count?")}${icon(iconChevronRight)}</summary>
       ${choice === "fixed" ? html`<p class="schedule-note">${t("v4_frequency_no_count", "Cleans in this plan leave shared counts unchanged.")}</p>` : choice === "shared" ? html`
         <p class="schedule-note"><strong>${t("v4_source_map", "Matic Map")}</strong> ${t("v4_count_map", "Shared plans and one-time room cleans count together.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "These runs keep their own settings. Confirmed room cleans count if App-started cleanings is on.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count when they use room defaults. Custom areas never count.")}</p>`
+        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Confirmed rooms count when App-started cleanings is on.")}</p>
+        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count when tracking is on. Custom areas never count.")}</p>`
         : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Other plans, one-time cleans and starts from the Matic app or robot leave this count unchanged.")}</p>`}
-      <p class="schedule-note">${t("v4_cadence_description", "Skipped work stays due until Matic confirms it.")}</p>
+      ${!fixed ? html`<p class="schedule-note">${room.smartStop
+        ? html`<strong>${t("v4_smart_stop", "Smart Stop")}</strong> ${t("v4_frequency_stop_count", "Confirmed rooms count. Skipped rooms keep their progress.")}`
+        : t("v4_cadence_description", "Skipped work stays due until Matic confirms it.")}</p>` : nothing}
     </details>
   </section>`;
 };
-
 /**
- * A room's cleaning mode and vacuum coverage as one whole string
- * (`v4_room_setting_*`); mop alone has no coverage.
+ * Mop alone has no vacuum coverage.
  */
 export const settingLabel = (t: Translate, room: Pick<PlanRoom, "cleaningMode" | "coverageSetting">): string => {
   if (room.cleaningMode === "mop") return t("v4_room_setting_mop", "Mop");

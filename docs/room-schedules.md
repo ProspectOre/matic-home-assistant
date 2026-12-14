@@ -90,7 +90,9 @@ Matic Map asks you to review it again.
 ## Smart Stop and room defaults
 
 **Smart Stop** controls what happens when you stop a clean. Sharing cleaning
-frequency never shares Smart Stop thresholds.
+frequency never shares Smart Stop thresholds. If Smart Stop finishes the
+Kitchen and skips the Office, the confirmed Kitchen clean counts under its
+frequency rules. The Office keeps its progress and any work already due.
 
 - **Saved plan** — Starting the plan yourself or through a Home Assistant
   automation uses each room’s setting at the start of the run. Edits apply
