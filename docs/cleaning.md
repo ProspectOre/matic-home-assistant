@@ -56,10 +56,10 @@ as listed, every time.
 ### Occupied rooms
 
 Turn on **Skip occupied rooms** and tap a room to see its sensors.
-**Automatic** checks all enabled occupancy and presence sensors in the room’s
-Home Assistant area (the mapping used by **Clean area**). Any one can skip the room.
+**Automatic** skips the room if any enabled occupancy or presence sensor in its Home Assistant area detects someone.
 Choose one sensor to use it alone for this room in this plan (`occupancy_sensors`).
-Choose **Automatic** to clear the override. Save the plan. Custom areas are unaffected.
+For example, choosing Kitchen’s sensor for Office skips Office when Kitchen is occupied.
+Kitchen’s settings stay the same. Choose **Automatic** to clear the override and save the plan. Custom areas are unaffected.
 
 A held room is not cleaned, gets no result and keeps its place, so under Smart
 Order its priority carries over to the next run. **Skipped for now** shows why a room is skipped.

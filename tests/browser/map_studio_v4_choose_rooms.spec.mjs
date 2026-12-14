@@ -435,7 +435,9 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
   await rows.getByRole("radio", { name: "Kitchen table" }).click();
   expect((await snapshot(page)).planDraft.occupancySensors).toEqual({ "room-a": "binary_sensor.test_1" });
   const picker = rows.getByRole("combobox", { name: "Sensor for Kitchen" });
+  await expect(picker.locator('option[value="binary_sensor.test_2"]')).toHaveText("Living room");
   await picker.selectOption("binary_sensor.test_2");
+  await expect(kitchen.getByText("Skip Kitchen if this sensor detects someone.")).toBeVisible();
   expect((await snapshot(page)).planDraft.occupancySensors).toEqual({ "room-a": "binary_sensor.test_2" });
   await auto.click();
   expect((await snapshot(page)).planDraft.occupancySensors).toEqual({});
@@ -445,8 +447,21 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
   await expect(office.getByText("Choose a sensor", { exact: true }).first()).toBeVisible();
   await gallery.locator(".plan-occupancy").evaluate(el => el.scrollIntoView({ block: "start" }));
   await panelOf(gallery).screenshot({ path: info.outputPath("office-sensor.png"), scale: "css", animations: "disabled" });
+  await gallery.evaluate(element => {
+    const state = element.getWorkspaceSnapshot();
+    const plans = structuredClone(state.resources.plans);
+    for (const choice of plans.value.occupancyChoices) choice.name = "Presence";
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans } });
+  });
+  await expect(office.locator("select option")).toHaveText([
+    "Choose a sensor", "Kitchen · Presence", "Living room · Presence", "Bedroom · Presence",
+  ]);
   await office.getByRole("combobox", { name: "Sensor for Office" }).selectOption("binary_sensor.test_1");
   expect((await snapshot(page)).planDraft.occupancySensors).toEqual({ "room-c": "binary_sensor.test_1" });
+  await expect(office.getByRole("radio", { name: /Kitchen · Presence/ })).toBeChecked();
+  await expect(office.getByText("Skip Office if this sensor detects someone.")).toBeVisible();
+  await office.evaluate(el => el.scrollIntoView({ block: "nearest" }));
+  await panelOf(gallery).screenshot({ path: info.outputPath("other-room-sensor.png"), scale: "css", animations: "disabled" });
   await office.getByRole("radio", { name: /^Automatic/ }).click();
   await expect(office.locator("summary")).toBeFocused();
   await expect(office.locator("summary small")).toHaveText("No sensor");

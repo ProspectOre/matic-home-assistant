@@ -649,6 +649,7 @@
     "v4_sensor_auto": "Automatic",
     "v4_sensor_one": "1 sensor",
     "v4_sensor_count": "{count} sensors",
+    "v4_sensor_skip_target": "Skip {room} if this sensor detects someone.",
     "v4_sensor_for": "Sensor for {room}",
     "v4_sensor_any": "Skip if any sensor in this room detects someone.",
     "v4_sensor_follow": "Use the sensors assigned to this room.",

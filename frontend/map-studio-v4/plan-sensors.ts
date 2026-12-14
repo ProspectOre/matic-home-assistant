@@ -3,7 +3,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { icon, iconChevronDown } from "./icons";
 import type { PlanDraft } from "./contracts";
 import type { PlansCatalog } from "./backend-contracts";
-import { formatNumber, type Translate } from "./plan-copy";
+import { formatNumber, shortRoomList, type Translate } from "./plan-copy";
 
 export function sensorRows(
   draft: PlanDraft, choices: PlansCatalog["occupancyChoices"], nameOf: (id: string) => string,
@@ -18,11 +18,23 @@ export function sensorRows(
   const rooms = sensors.length ? draft.rooms : draft.rooms.filter(room =>
     Object.hasOwn(draft.occupancySensors, room.roomId) && draft.occupancySensors[room.roomId]);
   if (!rooms.length) return nothing;
+  // Qualify sensors by their mapped rooms, including rooms outside this plan.
+  const labels = sensors.map(sensor => {
+    const rooms = sensor.roomIds.map(nameOf);
+    const location = rooms.length > 1 ? shortRoomList(t, locale, rooms) : rooms[0];
+    const name = sensor.name.toLowerCase();
+    const prefix = location?.toLowerCase();
+    const title = location && name !== prefix && !name.startsWith(prefix + " ") ? location + " · " + sensor.name : sensor.name;
+    return { sensor, title };
+  });
   const counts = new Map<string, number>();
-  for (const sensor of sensors) counts.set(sensor.name, (counts.get(sensor.name) ?? 0) + 1);
-  const names = new Map(sensors.map(sensor => [sensor.entityId,
-    (counts.get(sensor.name)! > 1 ? sensor.name + " (" + sensor.entityId + ")" : sensor.name)
-    + (sensor.available ? "" : " · " + unavailable)]));
+  for (const { title } of labels) counts.set(title, (counts.get(title) ?? 0) + 1);
+  const names = new Map(labels.map(({ sensor, title }) => {
+    const suffix = (counts.get(title)! > 1 ? " (" + sensor.entityId + ")" : "")
+      + (sensor.available ? "" : " · " + unavailable);
+    const local = sensor.roomIds.length > 1 ? title : sensor.name;
+    return [sensor.entityId, { local: local + suffix, full: title + suffix }];
+  }));
   return html`<div class="sensor-rooms">
     ${repeat(rooms, room => room.roomId, ({ roomId }) => {
       const room = nameOf(roomId);
@@ -40,7 +52,9 @@ export function sensorRows(
           : t("v4_sensor_count", "{count} sensors", { count: formatNumber(locale, local.length) });
       const missing = selected && !chosen;
       const inactive = selected ? chosen && !chosen.available : local.length > 0 && !available;
-      const summary = !selected ? count : chosen?.available ? names.get(selected) : unavailable;
+      const outside = selected && !local.some(sensor => sensor.entityId === selected);
+      const summary = !selected ? count : !chosen?.available ? unavailable
+        : outside ? names.get(selected)?.full : names.get(selected)?.local;
       const change = (event: Event) => {
         if (held) return;
         const value = (event.currentTarget as HTMLSelectElement).value;
@@ -62,7 +76,6 @@ export function sensorRows(
       const pickerLabel = local.length || selected
         ? t("v4_sensor_other", "Choose another sensor")
         : t("v4_sensor_choose", "Choose a sensor");
-      const outside = selected && !local.some(sensor => sensor.entityId === selected);
       const option = (value: string, title: string, detail?: string) => html`
         <label class="sensor-choice">
           <input type="radio" name=${"occupancy-" + roomId} value=${value} .checked=${(selected ?? "") === value}
@@ -75,8 +88,9 @@ export function sensorRows(
           ${option("", automatic, local.length > 1
             ? t("v4_sensor_any", "Skip if any sensor in this room detects someone.")
             : local.length ? t("v4_sensor_follow", "Use the sensors assigned to this room.") : none)}
-          ${local.map(sensor => option(sensor.entityId, names.get(sensor.entityId)!))}
-          ${outside && selected ? option(selected, names.get(selected) ?? t("v4_sensor_saved", "Saved sensor")) : nothing}
+          ${local.map(sensor => option(sensor.entityId, names.get(sensor.entityId)!.local))}
+          ${outside && selected ? option(selected, names.get(selected)?.full ?? t("v4_sensor_saved", "Saved sensor"),
+            chosen?.available ? t("v4_sensor_skip_target", "Skip {room} if this sensor detects someone.", { room }) : undefined) : nothing}
         </div>` : nothing}
         ${missing ? html`<p class="ms-meta">${t("v4_sensor_unlisted", "This saved sensor isn’t listed. Check it in Home Assistant.")}</p>`
           : inactive ? html`<p class="ms-meta" role="status">${t("v4_sensor_inactive", "Matic may clean this room even if someone’s here.")}</p>`
@@ -91,7 +105,7 @@ export function sensorRows(
           (event.currentTarget as HTMLSelectElement).selectedIndex = 0;
         }}>
           <option disabled selected value="">${pickerLabel}</option>
-          ${others.map(sensor => html`<option value=${sensor.entityId}>${names.get(sensor.entityId)}</option>`)}
+          ${others.map(sensor => html`<option value=${sensor.entityId}>${names.get(sensor.entityId)?.full}</option>`)}
         </select></label>` : nothing}
       </details>`;
     })}
