@@ -166,6 +166,27 @@ for (const width of [320, 390]) {
     await earlier.press("Space");
     await expect(earlier).toBeFocused();
     await expect(room.getByRole("listitem")).toHaveCount(2);
+    const custom = room.locator("[data-custom-limit]");
+    await custom.click();
+    const field = room.getByRole("textbox");
+    await expect(field).toHaveValue("6");
+    await expect(field).toBeFocused();
+    await expect(room.getByText(/Current limit/)).toHaveCount(0);
+    const save = room.getByRole("button", { name: "Save" });
+    await expect(save).toBeDisabled();
+    await field.press("4");
+    await expect(field).toHaveValue("4");
+    await expect(field).toHaveAccessibleDescription("Saving will skip this room until midnight.");
+    await expect(save).toBeEnabled();
+    expect(await save.evaluate(el => el.getBoundingClientRect().top === el.parentElement.querySelector("input").getBoundingClientRect().top)).toBe(true);
+    if (width === 390) await gallery.locator(".mobile-sheet").screenshot({
+      path: info.outputPath("custom-entry.png"), scale: "css", animations: "disabled",
+    });
+    await field.fill("101");
+    await expect(save).toBeDisabled();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await field.press("Escape");
+    await expect(custom).toBeFocused();
     await rooms.last().locator("summary").click();
     await expect(rooms.last().locator(".limit-options")).toBeVisible();
     await expect(rooms.last().locator(".limit-history")).toHaveCount(0);

@@ -73,8 +73,8 @@ export class PlanLimits {
         <span class="limit-value">${value}</span>
         <span class="ms-row__trail">${icon(iconChevronDown)}</span>
       </summary>
-      ${active ? dailyLimitControl(t, state.locale, room.name, daily?.limit ?? null,
-        !canEditCoordinates(state) || state.command === "pending", inline || this.#draft !== null ? "room-limit-scope" : nothing, this.#draft,
+      ${active ? dailyLimitControl(t, state.locale, room.name, daily,
+        !canEditCoordinates(state) || state.command === "pending", inline ? "room-limit-scope" : nothing, this.#draft,
         draft => this.#edit(draft), limit => this.send({ type: "set-room-daily-limit", roomId: id, limit }),
         inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.")
           : null, daily?.cleans) : nothing}
@@ -85,7 +85,10 @@ export class PlanLimits {
     const focus = (this.#draft === null) !== (value === null);
     this.#draft = value;
     this.host.requestUpdate();
-    if (focus) void this.host.updateComplete.then(() =>
-      this.#active?.querySelector<HTMLElement>(value === null ? "[data-custom-limit]" : "input")?.focus());
+    if (focus) void this.host.updateComplete.then(() => {
+      const target = this.#active?.querySelector<HTMLElement>(value === null ? "[data-custom-limit]" : "input");
+      target?.focus();
+      if (target instanceof HTMLInputElement) target.select();
+    });
   }
 }

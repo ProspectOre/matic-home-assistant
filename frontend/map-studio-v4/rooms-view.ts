@@ -521,7 +521,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                 ${!state.selection.useRoomSchedule ? html`<small class="ms-meta">${t("v4_frequency_skip", "Using your settings for this clean.")}</small>` : nothing}
               </div>` : nothing}
             `}
-            ${dailyLimitControl(t, state.locale, room.name, dailyLimit?.limit ?? null, limitLocked,
+            ${dailyLimitControl(t, state.locale, room.name, dailyLimit, limitLocked,
               this.#describe("room-limit-scope", held), this._customLimit, (edit) => this.#editLimit(edit),
               (limit) => this.#intent({ type: "set-room-daily-limit", roomId: room.roomId, limit }), undefined,
               !dailyLimit?.reason && dailyLimit?.completedToday === room.dailyLimit?.completedToday
