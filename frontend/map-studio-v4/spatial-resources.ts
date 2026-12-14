@@ -719,28 +719,33 @@ export class SpatialResources {
     await this.#loadFloorTypes();
   }
 
-  #startFloorTypes(): boolean {
+  #startFloorTypes(delay = 60_000): boolean {
     if (this.#floorTypesTimer !== null) return false;
-    this.#floorTypesTimer = window.setInterval(() => {
-      if (this.#callbacks.pageActive()) void this.#loadFloorTypes();
-    }, 60_000);
+    this.#floorTypesTimer = window.setTimeout(() => {
+      this.#floorTypesTimer = null;
+      if (!this.#store.value.floorTypes || this.#callbacks.disposed()) return;
+      this.#startFloorTypes();
+      if (this.#callbacks.pageActive()) void this.#loadFloorTypes(false);
+    }, delay);
     return true;
   }
 
   #reloadFloorTypesForNewFloor(): void {
     const floorTypes = this.#store.value.floorTypes;
     if (!floorTypes) return;
+    this.#stopFloorTypes();
+    this.#startFloorTypes();
     this.#store.dispatch({ type: "result", floorTypes: { status: "loading", carpet: [], vent: [] } });
     void this.#loadFloorTypes();
   }
 
   #stopFloorTypes(): void {
     this.#requests.current("floor-types")?.abort();
-    if (this.#floorTypesTimer !== null) window.clearInterval(this.#floorTypesTimer);
+    if (this.#floorTypesTimer !== null) window.clearTimeout(this.#floorTypesTimer);
     this.#floorTypesTimer = null;
   }
 
-  async #loadFloorTypes(): Promise<void> {
+  async #loadFloorTypes(initial = true): Promise<void> {
     const entry = this.#store.value.resources.entry;
     if (!this.#store.value.floorTypes || !entry?.floorTypesUrl) {
       this.#stopFloorTypes();
@@ -755,6 +760,12 @@ export class SpatialResources {
     } catch (error) {
       const shown = this.#store.value.floorTypes;
       if (!isAbort(error) && current() && shown?.status === "loading") {
+        // The integration allows another cold read after FLOOR_LAYERS_RETRY_SECONDS.
+        if (initial && error instanceof Error && "status" in error && error.status === 503) {
+          this.#stopFloorTypes();
+          this.#startFloorTypes(30_000);
+          return;
+        }
         this.#store.dispatch({ type: "result", floorTypes: { ...shown, status: "failed" } });
       }
     } finally {

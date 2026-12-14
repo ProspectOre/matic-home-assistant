@@ -219,6 +219,9 @@ test("Activity separates manual photos across local dates and opens the filtered
   await expect(timeline.locator(".photo-entry")).toHaveCount(2);
   await gallery.evaluate(el => { el.dates = {language:"en-US", timeZone:"Asia/Tokyo"}; });
   await expect(timeline.locator(".photo-entry")).toHaveCount(3);
+  const singles = timeline.locator(".photo-entry").filter({ has: page.getByText("Photo", { exact: true }) });
+  await expect(singles).toHaveCount(2);
+  await expect(singles.first().locator("small")).not.toContainText("1 photo");
   await timeline.getByRole("combobox", {name:"Room", exact:true}).selectOption("Office");
   const tour = timeline.getByRole("button", {name:/^Photo tour/});
   await expect(tour.locator("small")).toHaveText(/^1 photo · /);
@@ -311,4 +314,8 @@ test("Maps shows the saved name, floor and time and opens the selected version @
   await expect(timeline.locator(".map-entry")).toHaveCount(2);
   await latest.tap();
   expect(await page.evaluate(() => window.selectedMap)).toBe("current-new");
+  await gallery.getByRole("button", { name: "Back to Activity" }).tap();
+  await expect(timeline.getByRole("combobox", { name: "Filter by type" })).toHaveValue("maps");
+  await expect(timeline.getByRole("combobox", { name: "Day", exact: true })).toHaveValue("2026-08-29");
+  await expect(latest).toBeFocused();
 });

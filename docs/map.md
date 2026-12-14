@@ -51,7 +51,7 @@ Select **Exit full map** to bring back the panel.
 - **Layers** counts the switches that are on, even when a layer has no data yet.
   Each browser remembers your choices per robot.
   **Room names** and **Zones** start on. Hiding zones leaves the robot’s restrictions in place.
-  **Robot trail**, **Carpet and vents** and **Wi-Fi signal** start off. A trail
+  **Robot trail**, **Carpet** and **Wi-Fi signal** start off. A trail
   appears as the robot moves. If a layer fails to load, choose **Try again**
   beneath it. **Reset** restores defaults for the layers listed.
 - **Map key** identifies carpet, vent, zone and trail outlines.
@@ -67,7 +67,7 @@ The card's actions match what the robot is doing:
 - **Robot**: its status and **Follow the robot**. Pause, Resume and Stop are
   in the Now bar.
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
-  while **Carpet and vents** is on. Choose **Clean** to clean the room or
+  while **Carpet** is on. Choose **Clean** to clean the room or
   **Go to room** to send the robot there.
 - **Zone**: its kind, what the robot does there, size and rooms.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
@@ -97,8 +97,8 @@ The card's actions match what the robot is doing:
   robot scans again 5 seconds after each scan ends, as the Matic app does. The colors are the signal the robot's own
   radio reports near the floor, not a phone or laptop reading.
   **Clear Wi-Fi survey** starts over, for example after you move your router.
-- **Carpet and vents** outlines the rugs and floor vents the robot has found,
-  carpet in brown and vents in blue.
+- **Carpet** outlines rugs and carpet in brown. If the robot also finds floor vents,
+  the layer becomes **Carpet and vents** and shows vents in blue.
 
 No-go, stair and pass-through zones from the Matic app show read only, in its
 colours. A room or area that overlaps one says what the robot skips there.

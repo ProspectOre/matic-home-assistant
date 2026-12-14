@@ -42,7 +42,7 @@ test("each layer is available in Layers and comes back after a reload", async ({
   let panel = await mount(page);
   await openLayers(panel);
   await expect(quick(panel, "wifi")).toHaveAttribute("aria-pressed", "false");
-  await expect(quick(panel, "floor-types")).toContainText("Carpet and vents");
+  await expect(quick(panel, "floor-types")).toContainText("Carpet");
   expect(await saved(page) ?? {}).toEqual({});
 
   await quick(panel, "floor-types").click();

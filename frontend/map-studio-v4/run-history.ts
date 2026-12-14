@@ -29,7 +29,7 @@ const RUN_HISTORY_TAG = "matic-run-history-v4";
  * "not reported" rather than guessing; nothing here starts a clean or marks a
  * room cleaned.
  */
-class MaticRunHistoryV4 extends LitElement {
+export class MaticRunHistoryV4 extends LitElement {
   static override properties = {
     state: { attribute: false },
     backend: { attribute: false },
@@ -149,6 +149,11 @@ class MaticRunHistoryV4 extends LitElement {
   _room: string | null = null;
   _day: string | null = null;
   _shown = 50;
+  get filters() {
+    return { kind: this._kind, room: this._room, day: this._day, shown: this._shown };
+  }
+  initialFilters?: MaticRunHistoryV4["filters"] | null;
+
   _trailPosition: number | null = null;
   _gallery: PhotoGallery | null = null;
   _galleryStatus: "idle" | "loading" | "ready" | "error" = "idle";
@@ -171,6 +176,13 @@ class MaticRunHistoryV4 extends LitElement {
   // A link to a run (space-link.ts) opens its row and focuses it once drawn;
   // one that is gone, or the last run, which is always open, opens none.
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.hasUpdated && this.initialFilters) {
+      const { kind, room, day, shown } = this.initialFilters;
+      this._kind = kind;
+      this._room = room;
+      this._day = day;
+      this._shown = shown;
+    }
     if (changed.has("state") || changed.has("backend")) {
       const state = this.state;
       const entryId = state.resources.entry?.entryId;
@@ -179,7 +191,7 @@ class MaticRunHistoryV4 extends LitElement {
         this.#pause();
         this._trailPosition = null;
       }
-      if (previous && (previous.resources.entry?.entryId !== entryId
+      if (previous && (previous.owner?.userKey !== state.owner?.userKey || previous.resources.entry?.entryId !== entryId
         || (previous.host.administrator && !state.host.administrator))) this.#clearFilters();
       const key = state.host.administrator && state.host.connected && entryId ? entryId : "";
       if (key !== this.#galleryKey || this.backend !== this.#galleryBackend || previous?.owner?.userKey !== state.owner?.userKey) {
@@ -757,11 +769,14 @@ class MaticRunHistoryV4 extends LitElement {
             if (entry.kind === "photos") {
               const matches = selectedRoom ? entry.album.photos.filter(photo => photo.area?.toLocaleLowerCase() === selectedRoom) : entry.album.photos;
               const photos = matches.slice(0, 3);
+              const single = entry.album.id === "manual" && matches.length === 1;
+              const title = single ? this.#t("v4_photo_alt", "Photo") : entry.album.id === "manual"
+                ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo tour");
+              const detail = single ? photos[0]?.area : this.#photoCount(matches.length);
               return html`<article class="entry photo-entry">
                 <button class="ms-row" type="button" @click=${() => this.#openPhoto(photos[0])}>
-                  <span class="ms-row__body"><strong>${entry.album.id === "manual"
-                    ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo tour")}</strong>
-                    <small>${this.#photoCount(matches.length)} · ${photos[0] ? formatDateTime(photos[0].capturedAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
+                  <span class="ms-row__body"><strong>${title}</strong>
+                    <small>${detail ? html`<bdi>${detail}</bdi> · ` : nothing}${photos[0] ? formatDateTime(photos[0].capturedAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
                 </button>
                 <span class="thumbs">${photos.map(photo => this._previews[photo.id]
                   ? html`<button type="button" @click=${() => this.#openPhoto(photo)}>
@@ -775,7 +790,7 @@ class MaticRunHistoryV4 extends LitElement {
               : this.#t("v4_saved_floor", "Saved floor {number}", { number: entry.floor.ordinal ?? (maps?.floors.indexOf(entry.floor) ?? 0) + 1 }));
             const time = formatDateTime(entry.snapshot.createdAt, this.dates, { timeStyle: "short" });
             return html`<article class="entry map-entry">
-              <button class="ms-row" type="button" @click=${() => this.emit({ type: "set-history", historyId: entry.snapshot.id })}>
+              <button class="ms-row" type="button" data-map-id=${entry.snapshot.id} @click=${() => this.emit({ type: "set-history", historyId: entry.snapshot.id })}>
                 <span class="ms-row__body">
                   <strong><bdi>${mapsOnly ? name || floor : this.#t("v4_activity_map_updated", "Map updated")}</bdi></strong>
                   ${!mapsOnly || name && name !== floor ? html`<small><bdi>${floor}</bdi></small>` : nothing}

@@ -99,15 +99,17 @@ const wifiLayerNote = (state: WorkspaceState, t: Translate): string => {
   return t("v4_wifi_layer_hint", "Measured during cleaning");
 };
 
-const floorTypesLayerNote = (state: WorkspaceState, t: Translate): string => {
-  const layer = state.floorTypes;
-  if (layer?.status === "loading") return t("v4_floor_types_loading", "Loading carpet and vent areas…");
-  if (layer?.status === "failed") return t("v4_floor_types_failed", "Carpet and vent areas couldn't be loaded.");
-  if (layer && !layer.carpet.length && !layer.vent.length) return t("v4_floor_types_empty", "No carpet or vents detected on this floor.");
-  if (layer && !layer.vent.length) return t("v4_floor_types_carpet_only", "Carpet in brown. No vents reported.");
-  if (layer && !layer.carpet.length) return t("v4_floor_types_vents_only", "Vents in blue. No carpet reported.");
-  return t("v4_floor_types_legend", "Brown for carpet, blue for vents");
-};
+function floorTypesCopy(layer: WorkspaceState["floorTypes"], t: Translate) {
+  const carpet = t("v4_key_carpet", "Carpet");
+  if (!layer) return { label: carpet };
+  if (layer.status === "loading") return { label: carpet, note: t("v4_floor_types_loading", "Loading floor details…") };
+  if (layer.status === "failed") return { label: carpet, note: t("v4_floor_types_failed", "Couldn’t load floor details.") };
+  if (!layer.vent.length) return layer.carpet.length
+    ? { label: carpet }
+    : { label: carpet, note: t("v4_floor_types_empty", "No carpet detected on this floor.") };
+  if (!layer.carpet.length) return { label: t("v4_floor_types_vents_only", "Floor vents") };
+  return { label: t("v4_floor_types", "Carpet and vents"), note: t("v4_floor_types_legend", "Brown for carpet, blue for vents") };
+}
 
 interface Layer {
   readonly key: keyof LayerChoice;
@@ -136,8 +138,8 @@ function layersGroup({ state, t, intent }: Context) {
       action: { type: "show-trail", trail: shown.trail ? null : "live" } });
   }
   if (liveFloor && state.resources.entry?.floorTypesUrl) layers.push({
-    key: "floorTypes", glyph: mdiGridLarge, label: t("v4_floor_types", "Carpet and vents"),
-    note: shown.floorTypes ? floorTypesLayerNote(state, t) : undefined, failed: state.floorTypes?.status === "failed", action: { type: "toggle-floor-types" },
+    key: "floorTypes", glyph: mdiGridLarge, ...floorTypesCopy(state.floorTypes, t),
+    failed: state.floorTypes?.status === "failed", action: { type: "toggle-floor-types" },
   });
   if (liveFloor && state.resources.entry?.wifiHeatmapUrl) layers.push({
     key: "wifi", glyph: mdiWifi, label: t("v4_wifi_signal", "Wi-Fi signal"),
