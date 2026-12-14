@@ -5417,7 +5417,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(cadenceSettings).toHaveCount(1);
     await expect(cadenceSettings.getByRole("heading", { level: 3, name: "Cleaning frequency" })).toBeVisible();
     await expect(cadenceSettings.getByRole("spinbutton")).toHaveCount(0);
-    await expect(cadenceSettings.locator(".frequency-choice > summary")).toHaveAccessibleName("Always use plan settings");
+    await expect(cadenceSettings.locator(".frequency-choice > summary")).toHaveAccessibleName("Cleaning frequency Always use plan settings");
     await expect(cadenceSettings.getByRole("switch")).toHaveCount(0);
     const second = list.getByRole("button", { name: /^Settings for / }).nth(1);
     await second.click();

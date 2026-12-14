@@ -62,8 +62,8 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .ms-split.room-mode { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
 .room-mode .ms-field { min-inline-size: 0; align-content: end; }
 .schedule { display: grid; gap: var(--ms-space-2); min-inline-size: 0; border-block-start: 1px solid var(--ms-line); }
-.schedule-head { display: flex; align-items: center; gap: var(--ms-space-2); }
-.schedule-head h3 { flex: 1; }
+.schedule-head { position: relative; padding-block-start: var(--ms-space-1); }
+.schedule-head h3 small { display: block; font: var(--ms-t-meta); color: var(--ms-text-quiet); }
 .schedule-head h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .sched-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); width: 100%; }
 .sched-summary > div { display: grid; min-width: 0; }
@@ -80,7 +80,7 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .sched-reason .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
 
 /* "More for {room}": the plan tools' menu, anchored to the heading's end. */
-.room-more { position: relative; }
+.room-more { position: absolute; inset-inline-end: 0; inset-block-start: var(--ms-space-1); }
 .room-more .menu { position: absolute; z-index: 18; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 14rem; padding: var(--ms-space-1); }
 .room-more .menu .ms-row { justify-content: flex-start; inline-size: 100%; }
 .room-more__reason { padding: var(--ms-space-1) var(--ms-space-3); }
@@ -96,11 +96,11 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .advanced > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; border-radius: var(--ms-radius-xs); }
 .frequency-choice > summary .ms-icon { width: 1.25rem; height: 1.25rem; rotate: 90deg; }
 .frequency-choice[open] > summary .ms-icon { rotate: -90deg; }
-.frequency-choice > summary { justify-content: space-between; display: flex; align-items: center; list-style: none; cursor: pointer; height: auto; min-height: var(--ms-control); }
+.frequency-choice > summary { gap: var(--ms-space-2); justify-content: space-between; display: flex; align-items: center; list-style: none; cursor: pointer; height: auto; min-height: var(--ms-control); }
 .frequency-choice > summary::-webkit-details-marker { display: none; }
 .frequency-choice > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); }
-.frequency-choice[open] > summary { font-weight: var(--ms-w-medium); }
-.frequency-choice:not([open]) > summary > span:nth-child(2), .frequency-choice[open] > summary > span:first-child { display: none; }
+.schedule-head:has(.room-more) summary { margin-inline-end: calc(var(--ms-control) + var(--ms-space-1)); }
+.frequency-choice > summary .ms-icon { flex: none; }
 .scope { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
 .scope legend { padding: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
 .schedule-note { margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }

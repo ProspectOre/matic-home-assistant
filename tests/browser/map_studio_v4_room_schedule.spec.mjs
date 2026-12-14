@@ -25,7 +25,7 @@ async function chooseFrequency(schedule, name) {
   const radio = schedule.getByRole("radio", { name, exact: true });
   if (!await radio.isVisible()) await schedule.locator(".frequency-choice > summary").click();
   await radio.click();
-  await expect(schedule.locator(".frequency-choice > summary")).toHaveAccessibleName(name);
+  await expect(schedule.locator(".frequency-choice > summary")).toHaveAccessibleName(`Cleaning frequency ${name}`);
 }
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
@@ -1198,6 +1198,12 @@ for (const width of [320, 390]) test(`room editor adapts to available width at $
   await gallery.getByRole("switch", { name: "Smart Stop for Kitchen" }).click();
   await expect(row.getByRole("slider")).toBeVisible();
   await expect(row.locator(".ms-row__detail")).toHaveCount(0);
+  const frequency = row.locator(".frequency-choice > summary");
+  await expect(frequency).toHaveAccessibleName("Cleaning frequency Use room defaults");
+  const picker = await frequency.boundingBox();
+  const menu = await row.getByRole("button", { name: "More for Kitchen" }).boundingBox();
+  expect(picker.height).toBeGreaterThanOrEqual(44);
+  expect(picker.x + picker.width).toBeLessThanOrEqual(menu.x);
   const fields = row.locator(".room-mode select");
   const tops = await fields.evaluateAll(items => items.map(item => item.offsetTop));
   expect(tops[0] === tops[1]).toBe(width === 390);
