@@ -201,7 +201,7 @@ test.describe("a hash that is no link leaves Back, Escape and Back to plans as t
     expect(await address(page)).toBe("#plans/");
   });
 
-  test("Escape and Cancel each leave a plan with one press", async ({ page }) => {
+  test("Escape and Done each leave a plan with one press", async ({ page }) => {
     const panel = await mount(page, "#plans/");
     await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
     await openDaily(page, panel);
@@ -210,7 +210,7 @@ test.describe("a hash that is no link leaves Back, Escape and Back to plans as t
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
     await panel.getByRole("button", { name: /^Daily/ }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });
-    await panel.getByRole("button", { name: "Cancel" }).click();
+    await panel.getByRole("button", { name: "Done" }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans" });
     await panel.getByRole("button", { name: /^Daily/ }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan" });

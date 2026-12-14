@@ -119,6 +119,7 @@ export const shellWorkflowStyles = css`
     .paired { grid-template-columns: 1fr 1fr; align-items: center; }
     .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }
     .compact .sheet-grip .action-reason { flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .paired > .ms-btn[data-dialog-launcher="discardDraft"]:only-of-type { grid-column: 1 / -1; }
     .paired .action-reason { grid-column: 1 / -1; order: 1; }
     .compact .action-summary { display: none; }
     .action-summary { margin: 0; overflow: hidden; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

@@ -21,6 +21,9 @@ export { listStyles } from "./list-styles";
 // The Run preview explains shared room holds inline. Keep the reason available to shortcuts.
 export const selectPrimaryAction = (state: WorkspaceState): PrimaryAction | NoButtonAction => {
   const action = workflowAction(state);
+  // Done uses the editor's local exit, even when the map cannot accept writes.
+  if (state.workflow === "plan" && state.planView === "edit" && state.planDraft.id && !state.planDraft.dirty
+    && (action.id === "save-plan" || action.id === "plans-unavailable")) return noButton("plan-done");
   if ("label" in action && action.reasonKey === "v4_plan_all_occupied") return noButton("rooms-occupied");
   if (action.id === "run-plan" && "label" in action && (action.reasonKey === "v4_daily_limit_blocker"
     || action.reasonKey === "v4_plan_count_unverified")) {

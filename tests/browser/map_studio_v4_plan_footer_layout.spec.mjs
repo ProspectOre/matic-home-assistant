@@ -54,5 +54,29 @@ test("plan settings overview on a phone @mobile", async ({ page }, info) => {
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.y + box.height).toBeLessThanOrEqual(footer.y);
   }
+  const actions = gallery.locator(".action-bar");
+  await expect(actions.getByRole("button")).toHaveText(["Done"]);
+  const done = actions.getByRole("button", { name: "Done" });
+  expect((await done.boundingBox()).width).toBeGreaterThan(340);
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("plan-overview.png"), scale: "css", animations: "disabled" });
+  await gallery.getByRole("textbox", { name: "Plan name" }).fill("New name");
+  await expect(actions.getByRole("button")).toHaveText(["Cancel", "Save"]);
+  await actions.getByRole("button", { name: "Cancel" }).click();
+  await gallery.getByRole("button", { name: "Keep editing" }).click();
+  await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("New name");
+});
+
+test("Done leaves unchanged plan settings while the robot is offline @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { narrow: true });
+  await openPlanPicker(gallery);
+  await gallery.getByRole("button", { name: /^Daily clean/ }).click();
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({ ...state, coherence: "verifying", host: { ...state.host, robotConnected: false } });
+  });
+  const footer = gallery.locator(".action-bar");
+  await expect(footer.getByRole("button")).toHaveText(["Done"]);
+  await footer.getByRole("button", { name: "Done" }).click();
+  await expect(gallery.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("dialog")).toHaveCount(0);
 });

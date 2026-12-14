@@ -179,7 +179,7 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
   await expect(mopInterval).toHaveValue("7");
   await expect(coverageInterval).toHaveValue("5");
 
-  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await panel.getByRole("button", { name: "Done", exact: true }).click();
   await panel.getByRole("button", { name: "Back to Plans" }).click();
   await expect(panel.getByRole("button", { name: /^Daily clean/ })).toBeVisible();
   await panel.getByRole("button", { name: /^Daily clean/ }).click();

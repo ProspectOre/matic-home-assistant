@@ -264,7 +264,7 @@ test.describe("home shortcuts", () => {
     await openPlan(gallery, "Daily clean");
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "plans" });
     await expect(gallery.getByRole("switch", { name: "Show on Home" })).toHaveAttribute("aria-checked", "true");
-    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: "Done", exact: true }).click();
     await openCustomAreas(gallery);
     await gallery.getByRole("button", { name: /^Entryway/ }).click();
     await expect(heading(gallery, "Entryway")).toBeVisible();

@@ -148,7 +148,7 @@ export const planTools = (state: WorkspaceState, localize: Localize | undefined,
 ></${planToolsTag}>`;
 
 /**
- * Edit's Cancel: back to Run, or to the picker for a new
+ * Done or Cancel returns to Run, or to the picker for a new
  * plan, asking first when there are edits. Only a save in flight holds it,
  * and then Save's own reason line, when shown, is Cancel's too.
  */
@@ -159,10 +159,11 @@ export const planCancel = (
   leave: (intent: WorkspaceIntent, launcher: EventTarget | null) => void,
 ) => {
   const busy = state.pendingAction === "save-plan";
+  const done = state.planDraft.id !== null && !state.planDraft.dirty;
   const reasonId = primary?.id === "save-plan" ? "primary-reason" : "cancel-reason";
   return html`
     <button
-      class="ms-btn ms-btn--block ms-btn--lg ms-btn--secondary"
+      class=${done ? "ms-btn ms-btn--block ms-btn--lg ms-btn--primary" : "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary"}
       type="button"
       data-dialog-launcher="discardDraft"
       aria-disabled=${busy ? "true" : nothing}
@@ -170,7 +171,7 @@ export const planCancel = (
       @click=${(event: Event) => {
         if (!busy) leave(leavePlanEditor(state), event.currentTarget);
       }}
-    >${t("v4_cancel", "Cancel")}</button>
+    >${done ? t("v4_action_done", "Done") : t("v4_cancel", "Cancel")}</button>
     ${busy && reasonId === "cancel-reason" ? html`<p class="action-reason" id=${reasonId}>${t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.")}</p>` : nothing}
   `;
 };

@@ -612,11 +612,11 @@ test.describe("the plan card", () => {
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit" });
   });
 
-  test("a plan shortcut opens settings and returns by Cancel or Escape", async ({ page }) => {
+  test("a plan shortcut opens settings and returns by Done or Escape", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await planCard(gallery).locator(".shortcut-open").click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "home" });
-    await gallery.getByRole("button", { name: "Cancel" }).click();
+    await gallery.getByRole("button", { name: "Done" }).click();
     expect((await snapshot(page)).workflow).toBe("none");
     await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
 
@@ -695,7 +695,7 @@ test.describe("the plan card", () => {
       // A plan opened from the picker still returns to the picker, and the picker to home.
       await gallery.getByRole("button", { name: /^Daily clean/ }).click();
       expect((await snapshot(page)).planOrigin).toBe("plans");
-      await gallery.getByRole("button", { name: "Cancel" }).click();
+      await gallery.getByRole("button", { name: "Done" }).click();
       await expect(gallery.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
       await spaceTab(gallery, "Home").click();
       expect((await snapshot(page)).workflow).toBe("none");
@@ -726,7 +726,7 @@ test.describe("the plan card", () => {
     await expect(gallery.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     expect((await snapshot(page)).planOrigin).toBe("plans");
-    await gallery.getByRole("button", { name: "Cancel" }).click();
+    await gallery.getByRole("button", { name: "Done" }).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
     await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
   });

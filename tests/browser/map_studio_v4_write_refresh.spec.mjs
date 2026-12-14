@@ -94,8 +94,8 @@ for (const operation of ["save", "delete", "reset", "switch"]) {
     // the user (Run, Edit or the picker itself).
     const reads = await page.evaluate(() => window.__panelFixture.planReads);
     const backToPlans = panel.getByRole("button", { name: "Back to Plans", exact: true });
-    const editCancel = panel.getByRole("button", { name: "Cancel", exact: true });
-    if (await editCancel.isVisible()) await editCancel.click();
+    const editExit = panel.locator(".action-bar").getByRole("button", { name: /^(Cancel|Done)$/ });
+    if (await editExit.isVisible()) await editExit.click();
     if (await backToPlans.isVisible()) {
       await expect(backToPlans).toContainText("Plans");
       await backToPlans.click();

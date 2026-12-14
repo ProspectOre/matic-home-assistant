@@ -68,7 +68,7 @@ for (const width of [320, 390, 820, 1280]) {
       await choice.click();
       await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("Evening routine");
       await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveAttribute("aria-checked", "false");
-      await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+      await gallery.getByRole("button", { name: "Done", exact: true }).click();
       await create.click();
       await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("");
       const draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
@@ -123,7 +123,7 @@ test("leaving a changed plan from the list protects edits and returns to Plans",
   await expect(gallery.locator('[data-plan-row="daily"]')).toContainText("Daily clean");
 });
 
-test("touching the outer edge of a plan opens settings and Cancel restores the row @mobile", async ({ page }) => {
+test("touching the outer edge of a plan opens settings and Done restores the row @mobile", async ({ page }) => {
   await page.goto("/map-studio-v4-audit");
   const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
   await openPlanPicker(gallery);
@@ -131,6 +131,6 @@ test("touching the outer edge of a plan opens settings and Cancel restores the r
   await expect(row).toBeVisible();
   await row.tap({ position: { x: 4, y: 12 } });
   await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily clean");
-  await gallery.getByRole("button", { name: "Cancel", exact: true }).tap();
+  await gallery.getByRole("button", { name: "Done", exact: true }).tap();
   await expect(row).toBeVisible();
 });

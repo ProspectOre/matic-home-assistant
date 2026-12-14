@@ -90,8 +90,8 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
   parent's name ("Plans", "Activity"). There's one rule for Back, Esc and
   browser Back: return to the parent; if a draft has unsaved changes, ask
   once ("Discard changes?" with Discard and Keep editing).
-- Forms (Edit plan, Draw area) are full-height on phones with Cancel and
-  Save in the header, so the sticky action bar is never doubled.
+- The full-height plan editor has one footer on phones. An unchanged saved
+  plan shows **Done**. New or edited plans show **Cancel** and **Save**.
 - A saved map is a detail of Activity. Leaving it always returns the map to
   live; there's no separate global "saved map mode".
 - Deep links: `#home`, `#plans/{id}`, `#activity/{run id}`, `#room/{id}`.

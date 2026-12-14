@@ -1334,14 +1334,14 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   // A row opens Run and focuses its heading;
   // Back returns to the picker with focus on that row (MS-KEY-01).
-  test("a picker row opens settings, and Cancel returns focus to that row", async ({ page }) => {
+  test("a picker row opens settings, and Done returns focus to that row", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plans" });
     await gallery.getByRole("button", { name: /^Weekend refresh/ }).click();
     expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot())).toMatchObject({
       workflow: "plan", planView: "edit", selection: { planId: "weekend" },
     });
     await expect(gallery.getByRole("heading", { level: 2, name: "Edit plan" })).toBeFocused();
-    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: "Done", exact: true }).click();
     await expect(gallery.getByRole("button", { name: /^Weekend refresh/ })).toBeFocused();
   });
 
@@ -1485,7 +1485,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // Edit lists the area in its place among the rooms, and leaves out the one it can't read.
     await expect(gallery.getByRole("list", { name: "Rooms and custom areas", exact: true }).getByRole("button", { name: /^Settings for / }))
       .toHaveText([/^\s*Kitchen/u, /^\s*Rug/u, /^\s*Living room/u, /^\s*Office/u]);
-    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: "Done", exact: true }).click();
     await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
     await expect(gallery.getByRole("button", { name: /^Daily clean/ })).toContainText("3 rooms · 1 custom area · ");
   });
@@ -10060,7 +10060,7 @@ test.describe("plan shell", () => {
     await edit.click();
     expect((await snapshot(page)).planView).toBe("edit");
     await expect(gallery.getByRole("heading", { level: 2 })).toBeFocused();
-    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: "Done", exact: true }).click();
     await expect(edit).toBeFocused();
     for (const [pendingAction, reason] of [
       ["save-plan", "Waiting for Home Assistant to save the plan."],
@@ -10122,8 +10122,8 @@ test.describe("plan shell", () => {
     await intent(page, { type: "set-plan-view", view: "edit" });
     const bar = gallery.locator(".workflow > .action-bar");
     const cancel = bar.getByRole("button", { name: "Cancel", exact: true });
-    await expect(bar.getByRole("button")).toHaveText(["Cancel", "Done"]);
-    await cancel.click();
+    await expect(bar.getByRole("button")).toHaveText(["Done"]);
+    await bar.getByRole("button", { name: "Done" }).click();
     expect((await snapshot(page)).planView).toBe("run");
     await scenario(gallery, "plan-new");
     await cancel.click();
