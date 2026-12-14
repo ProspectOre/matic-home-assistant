@@ -65,15 +65,16 @@ export class PlanLimits {
   }
 
   row(state: WorkspaceState, t: Translate, id: string, {
-    inline = false, held, capped = false,
-  }: { inline?: boolean; held?: DailyLimitHeldRoom; capped?: boolean } = {}) {
+    inline = false, held, capped = false, unknown = false,
+  }: { inline?: boolean; held?: DailyLimitHeldRoom; capped?: boolean; unknown?: boolean } = {}) {
     const room = state.resources.plans.value?.rooms.find(candidate => candidate.roomId === id);
     if (!room) return held ? html`<bdi>${held.name}</bdi>
       <span class="ms-meta">${dailyLimitStatusCopy(held, t, value => formatNumber(state.locale, value))}</span>` : nothing;
     const daily = held ?? room.dailyLimit;
     const count = (value: number) => formatNumber(state.locale, value);
     const offline = !state.host.connected || !state.host.robotConnected;
-    const value = capped && held && !offline ? dailyLimitProgressCopy(held, t, count)
+    const value = unknown && held?.limit ? t("v4_daily_limit_per_day", "{count} per day", { count: count(held.limit) })
+      : capped && held && !offline ? dailyLimitProgressCopy(held, t, count)
       : held && !offline ? dailyLimitStatusCopy(held, t, count)
       : offline && daily?.limit && !daily.reason ? t("v4_daily_limit_per_day", "{count} per day", { count: count(daily.limit) })
       : daily?.reason ? dailyLimitStatusCopy(daily, t, count)

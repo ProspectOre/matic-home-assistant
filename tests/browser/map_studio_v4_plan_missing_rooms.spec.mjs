@@ -118,6 +118,7 @@ test("daily limit with unconfirmed app history skips only the affected room @mob
   await expect(gallery.locator("[data-daily-limit-held]")).toHaveText("Kitchen Today’s clean count is unavailable");
   await expect(gallery.getByText(/Daily limit reached|Resets at midnight/)).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: /^Run plan/ })).toBeEnabled();
+  await expect(gallery.getByRole("button", { name: "Check again" })).toBeEnabled();
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("app-clean.png"), scale: "css", animations: "disabled" });
 });
 
@@ -288,8 +289,33 @@ test("daily limit reached by every room in the plan @mobile", async ({ page }, i
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("all-limits-run.png"), scale: "css", animations: "disabled" });
   await list.locator("summary").first().click();
   await expect(list.getByRole("button", { name: "1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await list.locator("summary").first().click();
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const resource = structuredClone(state.resources.plans);
+    const plan = resource.value.plans.find(item => item.id === state.planDraft.id);
+    for (const room of plan.nextRunPreview.dailyLimitHeldRooms) {
+      room.reason = "completion_history_unverified";
+      room.completedToday = 0;
+    }
+    el.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: resource } });
+    window.__checks = [];
+    el.shadowRoot.querySelector("matic-map-shell-v4").addEventListener("matic-workspace-intent", event => {
+      if (event.detail.type !== "set-camera") window.__checks.push(event.detail.type);
+    }, { capture: true });
+  });
+  const unknown = gallery.getByRole("list", { name: "Today’s clean count is unavailable" });
+  await expect(unknown.locator(".limit-value")).toHaveText(["1 per day", "2 per day", "3 per day"]);
+  await expect(gallery.getByText(/midnight|0 of|Daily limit reached/i)).toHaveCount(0);
+  await expect(run).toHaveCount(0);
+  const check = gallery.getByRole("button", { name: "Check again" });
+  await expect(check).toHaveAccessibleDescription("Today’s clean count is unavailable");
+  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("unknown-count.png"), scale: "css", animations: "disabled" });
+  await check.press("Enter");
+  expect(await page.evaluate(() => window.__checks)).toEqual(["reload-plans"]);
   await gallery.evaluate(el => el.replaceWorkspaceState(el.__eligiblePlanState));
-  await expect(list).toHaveCount(0);
+  await expect(unknown).toHaveCount(0);
+  await expect(gallery.locator("#run-heading")).toBeFocused();
   await expect(run).toBeEnabled();
   await expect(gallery.getByRole("list", { name: "Next run" }).getByRole("listitem")).toHaveCount(3);
 });

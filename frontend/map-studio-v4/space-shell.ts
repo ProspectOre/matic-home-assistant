@@ -4,7 +4,7 @@ import type { DateFormat, Localize, NoButtonAction, PrimaryAction, Workflow, Wor
 import type { ChunkStatus, ChunkStatusCopy } from "./lazy-chunk";
 import { SPACE_TAGS } from "./element-tags";
 import { spaceOf } from "./spaces";
-import { allRoomsAtLimit } from "./plan-copy";
+import { planLimitState } from "./plan-copy";
 import { selectPrimaryAction as workflowAction } from "./workflow-actions";
 import { noButton, canEditCoordinates, canStartMotion, heldReasonKey } from "./state";
 
@@ -18,12 +18,13 @@ export { shellWorkflowStyles } from "./workflow-styles";
 export { formControls } from "./form-controls";
 export { listStyles } from "./list-styles";
 
-// The Run preview explains the reset inline. Keep the reason available to shortcuts.
+// The Run preview explains shared room holds inline. Keep the reason available to shortcuts.
 export const selectPrimaryAction = (state: WorkspaceState): PrimaryAction | NoButtonAction => {
   const action = workflowAction(state);
-  if (action.id === "run-plan" && "label" in action && action.reasonKey === "v4_daily_limit_blocker") {
+  if (action.id === "run-plan" && "label" in action && (action.reasonKey === "v4_daily_limit_blocker"
+    || action.reasonKey === "v4_plan_count_unverified")) {
     const plan = state.resources.plans.value?.plans.find(item => item.id === state.planDraft.id);
-    if (plan && allRoomsAtLimit(plan)) return noButton("daily-limit-reached");
+    if (plan && planLimitState(plan)) return noButton("daily-limit-held");
   }
   return action;
 };

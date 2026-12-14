@@ -100,18 +100,20 @@ export const dueLines = (t: Translate, locale: string, steps: readonly NextRunPr
   ].filter((line): line is string => Boolean(line));
 };
 
-export const allRoomsAtLimit = (plan: SavedPlan): boolean => {
+export const planLimitState = (plan: SavedPlan): "reached" | "unknown" | null => {
   const preview = plan.nextRunPreview;
   const limits = preview?.dailyLimitHeldRooms;
   if (preview?.blocker !== "daily_limit_reached" || preview.steps.length || !limits?.length
     || preview.heldRooms?.length || preview.missingRooms?.length || planAreas(plan).length
-    || limits.some(room => !room.reached || room.reason || room.limit == null)) return false;
-  const reached = new Set(limits.map(room => room.roomId));
-  return plan.rooms.length > 0 && plan.rooms.every(room => reached.has(room.roomId));
+    || limits.some(room => !room.reached || room.limit == null)) return null;
+  const held = new Set(limits.map(room => room.roomId));
+  if (!plan.rooms.length || !plan.rooms.every(room => held.has(room.roomId))) return null;
+  if (limits.every(room => !room.reason)) return "reached";
+  return limits.every(room => room.reason === "completion_history_unverified") ? "unknown" : null;
 };
 
 export const dailyLimitSummary = (t: Translate, plan: SavedPlan): string | null =>
-  allRoomsAtLimit(plan) ? t("v4_plan_all_limited", "Daily limit reached · Resets at midnight") : null;
+  planLimitState(plan) === "reached" ? t("v4_plan_all_limited", "Daily limit reached · Resets at midnight") : null;
 
 const reducedRun = (t: Translate, locale: string, plan: SavedPlan, home = false): string | null => {
   const preview = plan.nextRunPreview;
