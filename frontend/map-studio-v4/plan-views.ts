@@ -100,17 +100,10 @@ export class MaticPlanViewsV4 extends LitElement {
     </details>`;
   }
 
-  #whenFinishedSummary(draft: WorkspaceState["planDraft"]): string {
-    return draft.returnToBase
-      ? this.#t("v4_return_dock_summary", "Back to the dock")
-      : this.#t("v4_no_finish_rules", "No finish rules");
-  }
-
   #rulesSummary(draft: WorkspaceState["planDraft"]): string {
     const rules = [
+      ...(draft.returnToBase ? [this.#t("v4_plan_return_to_dock", "Return to dock")] : []),
       ...(draft.rooms.length && draft.occupancyAware ? [this.#t("v4_plan_hold_occupied", "Skip occupied rooms")] : []),
-      ...(draft.returnToBase
-        ? [this.#whenFinishedSummary(draft)] : []),
     ];
     return rules.length
       ? rules.join(" · ")
@@ -883,7 +876,6 @@ export class MaticPlanViewsV4 extends LitElement {
     const orderSummary = ordered
       ? this.#t("plan_ordered", "Saved order")
       : this.#t("plan_intelligent", "Smart Order");
-    const finishedSummary = this.#whenFinishedSummary(draft);
     const roomsLabel = areas
       ? this.#t("v4_plan_steps_heading", "Rooms and custom areas")
       : this.#t("v4_rooms_heading", "Rooms");
@@ -946,18 +938,13 @@ export class MaticPlanViewsV4 extends LitElement {
       </div>
     `);
     const rulesGroup = this.#editGroup("rules", this.#t("v4_plan_rules_heading", "Rules"), this.#rulesSummary(draft), html`
+      ${this.#endSwitch("return-dock", this.#t("v4_plan_return_to_dock", "Return to dock"), null,
+        draft.returnToBase, held, (on) => this.#patch({ returnToBase: on }))}
       ${draft.rooms.length ? this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Skip occupied rooms"),
         draft.occupancyAware ? this.#t("v4_plan_skip_sensor_hint", "Home Assistant checks once at the start. It skips a room only if a sensor detects someone.")
           : this.#t("v4_plan_hold_occupied_hint", "Home Assistant checks room sensors once, when the run starts."),
         draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on })) : nothing}
       ${sensorRows(draft, catalog.occupancyChoices, nameOf, this.#t, state.locale, Boolean(held), occupancySensors => this.#patch({ occupancySensors }))}
-      <details class="edit-group__nested" data-plan-edit-group="when-finished">
-        <summary><span>${this.#t("v4_when_finished", "When finished")}</span><small>${finishedSummary}</small>${icon(iconChevronDown)}</summary>
-        <div class="edit-group__body">
-          ${this.#endSwitch("return-dock", this.#t("v4_plan_return_to_dock", "Return to the dock when finished"), null, draft.returnToBase, held,
-            (on) => this.#patch({ returnToBase: on }))}
-        </div>
-      </details>
     `);
     const homeGroup = draft.id !== null && state.homePins.status !== "unavailable"
       ? this.#editGroup("on-home", this.#t("v4_plan_on_home_heading", "On Home"), homePinSummary(this.#t, state.homePins, draft.id),

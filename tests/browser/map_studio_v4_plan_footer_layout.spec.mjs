@@ -29,7 +29,7 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   await gallery.locator("details[data-plan-edit-group]").evaluateAll((groups) => {
     for (const group of groups) group.open = true;
   });
-  const runEnd = gallery.getByRole("switch", { name: "Return to the dock when finished" });
+  const runEnd = gallery.getByRole("switch", { name: "Return to dock" });
   await runEnd.scrollIntoViewIfNeeded();
   await expect(runEnd).toBeInViewport();
   const footer = await gallery.locator(".action-bar").boundingBox();

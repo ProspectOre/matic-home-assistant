@@ -2408,7 +2408,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(rooms).toHaveAttribute("open", "");
     await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toBeVisible();
     await gallery.locator('[data-plan-edit-group="rules"] > summary').click();
-    await gallery.locator('[data-plan-edit-group="when-finished"] > summary').click();
     const save = gallery.getByRole("button", { name: "Save", exact: true });
     await expect(save).toBeInViewport({ ratio: 1 });
     const body = gallery.locator(".workflow-body");
@@ -2419,7 +2418,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }).toBe(true);
     await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
     await expect(save).toBeInViewport({ ratio: 1 });
-    await expect(gallery.getByRole("switch", { name: "Return to the dock when finished" })).toBeInViewport();
+    await expect(gallery.getByRole("switch", { name: "Return to dock" })).toBeInViewport();
   });
 
   test("a limited map while idle offers one map check", async ({ page }) => {
@@ -5426,9 +5425,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(1);
     await second.click();
     await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(0);
-    // When finished follows the room list inside Rules.
     await inspector.locator('[data-plan-edit-group="rules"] > summary').click();
-    await expect(inspector.locator('details[data-plan-edit-group="when-finished"]')).toHaveCount(1);
+    await expect(inspector.locator('[data-plan-edit-group="rules"]').getByRole("switch", { name: "Return to dock" })).toBeVisible();
     const groupLabels = await inspector.locator(".edit > details.edit-group > summary > span").allTextContents();
     expect(groupLabels).toEqual(["Rooms", "Cleaning order", "Rules", "On Home"]);
   });
@@ -5530,13 +5528,12 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
   }
 
-  test("When finished has only the return-to-dock setting; Smart Stop is per entry", async ({ page }) => {
+  test("Return to dock is directly in Rules and Smart Stop is per entry", async ({ page }) => {
     const { gallery } = await editDaily(page);
-    await gallery.getByText("When finished", { exact: true }).click();
-    await expect(gallery.getByRole("switch", { name: "Return to the dock when finished" })).toHaveAttribute("aria-checked", "true");
+    await expect(gallery.getByRole("switch", { name: "Return to dock" })).toHaveAttribute("aria-checked", "true");
     await expect(gallery.getByRole("switch", { name: /^Smart Stop for / })).toHaveCount(0);
     await expect(gallery.getByRole("slider")).toHaveCount(0);
-    const dock = gallery.getByRole("switch", { name: "Return to the dock when finished" });
+    const dock = gallery.getByRole("switch", { name: "Return to dock" });
     await expect(dock).toHaveAttribute("aria-checked", "true");
     await dock.click();
     expect((await snapshot(page)).planDraft.returnToBase).toBe(false);
@@ -5557,7 +5554,6 @@ test.describe("Map Studio v0.4 foundation", () => {
       { command: "pending", pendingAction: "save-plan", expandedRoom: "room-a" });
     const held = "Waiting for Home Assistant to save the plan.";
     await expect(gallery.getByText(held, { exact: true }).first()).toBeVisible();
-    await gallery.getByText("When finished", { exact: true }).click();
     const controls = [
       gallery.getByRole("textbox", { name: "Plan name" }),
       gallery.getByRole("radiogroup", { name: "Cleaning order" }).getByRole("radio", { name: "Smart Order", exact: true }),
@@ -5566,7 +5562,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       rooms.getByRole("button", { name: "Move Kitchen later", exact: true }),
       rooms.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true }),
       rooms.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true }),
-      gallery.getByRole("switch", { name: "Return to the dock when finished" }),
+      gallery.getByRole("switch", { name: "Return to dock" }),
     ];
     for (const control of controls) {
       await expect(control).toHaveAttribute("aria-disabled", "true");
@@ -5575,7 +5571,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const before = await snapshot(page);
     await rooms.getByRole("checkbox", { name: "Include Kitchen", exact: true }).dispatchEvent("click");
     await rooms.getByRole("button", { name: "Move Kitchen later", exact: true }).dispatchEvent("click");
-    await gallery.getByRole("switch", { name: "Return to the dock when finished" }).dispatchEvent("click");
+    await gallery.getByRole("switch", { name: "Return to dock" }).dispatchEvent("click");
     const after = await snapshot(page);
     expect(after.planDraft).toEqual(before.planDraft);
     await expect(rooms.getByRole("checkbox", { name: "Include Kitchen", exact: true })).toBeChecked();
@@ -8256,8 +8252,7 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   await expect(sheet).toHaveAttribute("data-detent", "full");
   // The finish rule can scroll into view above the pinned footer.
   await gallery.locator('[data-plan-edit-group="rules"] > summary').click();
-  await gallery.locator('[data-plan-edit-group="when-finished"] > summary').click();
-  const runEnd = gallery.getByRole("switch", { name: "Return to the dock when finished" });
+  const runEnd = gallery.getByRole("switch", { name: "Return to dock" });
   await runEnd.scrollIntoViewIfNeeded();
   await expect(runEnd).toBeInViewport();
   const footer = await gallery.locator(".action-bar").boundingBox();

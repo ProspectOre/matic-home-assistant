@@ -19,7 +19,7 @@ uses this protection for new plans. Editing a saved plan keeps its ID.
 
 `save_plan` also accepts `enabled` (default `true`), `run_behavior`
 (`intelligent` for Smart Order, the default, or `ordered` for Saved order),
-`return_to_base` (**Return to the dock when finished**, default `true`),
+`return_to_base` (**Return to dock**, default `true`),
 `occupancy_aware`
 (**Skip occupied rooms**, default `false`), `occupancy_sensors` (room ID to
 `binary_sensor` overrides; see [occupied rooms](cleaning.md#occupied-rooms))

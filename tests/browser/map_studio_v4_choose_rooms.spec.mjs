@@ -393,8 +393,17 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
     } });
   });
   await gallery.locator('[data-plan-edit-group="rules"] > summary').click();
+  const dock = gallery.getByRole("switch", { name: "Return to dock", exact: true });
+  await expect(dock).toBeChecked();
+  await dock.scrollIntoViewIfNeeded();
+  await panelOf(gallery).screenshot({ path: info.outputPath("return-dock.png"), scale: "css", animations: "disabled" });
+  await dock.click();
+  expect((await snapshot(page)).planDraft.returnToBase).toBe(false);
   const skip = gallery.getByRole("switch", { name: "Skip occupied rooms" });
   await skip.click();
+  await expect(dock).not.toBeChecked();
+  await dock.click();
+  expect((await snapshot(page)).planDraft.returnToBase).toBe(true);
   await expect(skip).toBeChecked();
   await expect(skip).toHaveAccessibleDescription("Home Assistant checks once at the start. It skips a room only if a sensor detects someone.");
   const rows = gallery.locator(".sensor-rooms");
