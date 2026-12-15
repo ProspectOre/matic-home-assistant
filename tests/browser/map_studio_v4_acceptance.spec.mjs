@@ -409,7 +409,11 @@ for (const [action, activity, service] of [["Pause", true, "pause"], ["Resume", 
     await page.reload();
     const restored = await mount(page, activity);
     await expect(button(restored, action)).toBeDisabled();
-    await expect(button(restored, "Check robot status")).toBeVisible();
+    await expect(button(restored, "Stop cleaning")).toBeEnabled();
+    await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+    await button(restored, "Check robot status").click();
+    await expect(restored.locator("[data-notice-slot]")).toContainText(
+      "No new robot status. Check Matic before sending another command.");
     await expect(button(restored, "Stop cleaning")).toBeEnabled();
     await page.clock.fastForward(25000);
     await expect(button(restored, action)).toBeDisabled();

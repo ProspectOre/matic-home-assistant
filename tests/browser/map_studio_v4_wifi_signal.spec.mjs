@@ -357,3 +357,16 @@ for (const input of ["pointer","keyboard","touch"]) test.describe(input, () => {
   await expect(panel.locator("[data-inspect]")).toHaveCount(0);
 });
 });
+
+test("packaged Wi-Fi selection survives reload before the save timer fires", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mountPanel(page, COVERED, "packaged");
+  await panel.locator("[data-map-menu]").click();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await panel.locator("[data-layer-control=wifi]").evaluate(button => button.click());
+  await page.reload();
+  await page.clock.resume();
+  const restored = await mountPanel(page, COVERED, "packaged");
+  await expect(restored.locator(".wifi-legend")).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});

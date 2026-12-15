@@ -475,6 +475,7 @@ export class EffectController {
   }
 
   #suspendPage(): void {
+    this.#preferences.flush();
     // Revoke admission before cancellation, including transports that ignore
     // abort. Retained geometry and drafts stay available as read-only context.
     this.#spatialResources.invalidateFence(false, MUTATION_RESOURCES);
@@ -1031,7 +1032,7 @@ export class EffectController {
           && state.host.connected && state.host.robotConnected
           && state.coherence === "current" && state.command === "failed") {
           if (this.#motion.rechecked()) this.#store.dispatch({ type: "result", command: "idle", notice: statusRefreshedNotice });
-          else this.#store.dispatch({ type: "result", notice: notice("warning", "v4_no_new_report", "No new robot status. Check Matic before starting another clean.") });
+          else this.#store.dispatch({ type: "result", notice: notice("warning", "v4_no_new_report", "No new robot status. Check Matic before sending another command.") });
         }
         return;
       }
