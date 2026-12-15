@@ -89,6 +89,10 @@ export function reserveMotion(store: WorkspaceStore, projection: HassProjection,
                 else rollback.delete(robot);
               };
             }
+            // The claim protects dispatch. Mirror only its time so a reload
+            // can disable an unconfirmed toggle before the next interaction.
+            if (decision === true && !done && kind !== "start")
+              localStorage.setItem("matic.toggle." + robot, String(written));
             finish(decision);
           } catch { finish(false); }
           finally { db.close(); }

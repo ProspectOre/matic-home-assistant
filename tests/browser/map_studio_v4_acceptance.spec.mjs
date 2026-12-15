@@ -398,3 +398,27 @@ test("packaged robot replacement retires a waiting Start @safety", async ({page,
   await expect.poll(() => command(panel)).not.toBe("starting");
   expect(await calls(page)).toEqual([]);
 });
+
+for (const [action, activity, service] of [["Pause", true, "pause"], ["Resume", "paused", "send_command"]]) {
+  test("packaged lost " + action + " locks immediately on reload before any retry @safety", async ({page}) => {
+    await page.clock.install();
+    const panel = await mount(page, activity);
+    await page.evaluate(() => window.__panelFixture.deferNextService());
+    await button(panel, action).click();
+    await expect.poll(() => calls(page)).toEqual([service]);
+    await page.reload();
+    const restored = await mount(page, activity);
+    await expect(button(restored, action)).toBeDisabled();
+    await expect(button(restored, "Check robot status")).toBeVisible();
+    await expect(button(restored, "Stop cleaning")).toBeEnabled();
+    await page.clock.fastForward(25000);
+    await expect(button(restored, action)).toBeDisabled();
+    await restored.evaluate(el => {
+      const states = structuredClone(el.hass.states);
+      states["vacuum.synthetic"].last_reported = new Date().toISOString();
+      el.hass = {...el.hass, states};
+    });
+    await expect(button(restored, action)).toBeEnabled();
+    expect(await calls(page)).toEqual([]);
+  });
+}
