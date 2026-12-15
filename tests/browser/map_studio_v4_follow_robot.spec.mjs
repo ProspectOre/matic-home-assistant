@@ -128,6 +128,7 @@ test("packaged Ride along orbits a centered robot with one finger @mobile", asyn
   const camera = () => map.evaluate(el=>el.rendererController.camera);
   await expect(ride).toBeVisible();
   await expect(ride).toBeInViewport({ratio:0.98});
+  expect(await ride.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true);
   await page.evaluate(()=>window.__panelFixture.pushPose([1,1],{heading:0}));
   await ride.click();
   await expect.poll(async () => (await camera()).pitch).toBeCloseTo(1.04);
