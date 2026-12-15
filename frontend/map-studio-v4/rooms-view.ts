@@ -1,3 +1,4 @@
+import { admittedManualRoomPreview } from "./manual-preview-key";
 import { dailyLimitValue } from "./daily-limit-value";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues, TemplateResult } from "lit";
@@ -23,7 +24,7 @@ import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { translate } from "./localize";
 import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
 import { dueLines, formatNumber, roomsAndAreas, shortRoomList, type Translate } from "./plan-copy";
-import { admittedManualRoomPreview, canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
+import { canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
 import {
   dailyLimitHeldSummaryCopy,
   dailyLimitProgressCopy,

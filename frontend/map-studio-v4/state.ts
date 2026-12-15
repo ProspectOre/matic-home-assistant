@@ -28,7 +28,6 @@ import {
 import type { AreaCircle, SavedPlan } from "./backend-contracts";
 import { canFollowRobot, canShowPoseFrame, followView } from "./map-follow-state";
 export { canFollowRobot, canShowExactPose, canShowLiveMap } from "./map-follow-state";
-import { entryFloorKey, entryMissionKey } from "./backend-contracts";
 import { readWorkspaceNotice } from "./contracts";
 import { applyResult, type WorkspaceResult } from "./workspace-result";
 import { relinkPlanRoom, togglePlanRoom } from "./plan-draft-rooms";
@@ -236,47 +235,6 @@ export const historySelectionAllowed = (state: WorkspaceState, snapshotId: strin
   const floor = state.resources.history.value?.floors.find((candidate) =>
     candidate.snapshots.some((snapshot) => snapshot.id === snapshotId));
   return Boolean(floor && floorSelectionAllowed(state, floor.id));
-};
-
-/** Stable input identity; map pixel revisions do not invalidate a room preview. */
-export const manualRoomPreviewKey = (state: WorkspaceState): string | null => {
-  const entry = state.resources.entry;
-  const entryId = state.selection.entryId;
-  if (!entry || !entryId || entry.entryId !== entryId || state.selection.roomIds.length === 0
-    || state.selection.roomIds.length > MAX_ROOM_SEQUENCE_SIZE) return null;
-  const rooms = state.selection.roomIds.map((roomId) => {
-    const settings = state.selection.roomSettings.find((room) => room.roomId === roomId);
-    if (!settings) return null;
-    return [roomId, settings.cleaningMode, settings.coverageSetting, settings.smartStop === true, settings.smartStopThreshold ?? 50];
-  });
-  if (rooms.some((room) => room === null)) return null;
-  return JSON.stringify([
-    entryId,
-    state.dataMode,
-    state.selection.floorId,
-    state.selection.historyId,
-    state.draftFloorOrdinal,
-    state.draftMapSessionKey,
-    entry.selectedFloorOrdinal,
-    entry.mapFloorOrdinal,
-    entry.mapFloorCoherent,
-    entry.mapSessionVerified,
-    entry.mapSessionKey,
-    state.selection.useRoomSchedule,
-    rooms,
-  ]);
-};
-
-/** The single admission check shared by motion, primary-action, and UI paths. */
-export const admittedManualRoomPreview = (state: WorkspaceState): AdmittedManualRoomPreview | null => {
-  const admitted = state.manualRoomPreview.status === "ready" ? state.manualRoomPreview.value : null;
-  const entry = state.resources.entry;
-  if (!admitted || !entry || admitted.key !== manualRoomPreviewKey(state)
-    || admitted.generation !== state.generation
-    || admitted.preview.entryId !== state.selection.entryId
-    || admitted.floorKey !== entryFloorKey(entry)
-    || admitted.missionKey !== entryMissionKey(entry)) return null;
-  return admitted;
 };
 
 const updateDraw = (
@@ -1092,7 +1050,7 @@ export const canReadFloorResources = (state: WorkspaceState): boolean =>
 
 export const canStartMotion = (state: WorkspaceState): boolean =>
   canEditCoordinates(state)
-  && !state.managedLock
+  && !state.unconfirmedStart && !state.managedLock
   && state.command === "idle"
   && (state.activity === "idle" || state.activity === "docked");
 
@@ -1155,7 +1113,7 @@ export const isRefilling = (state: Pick<WorkspaceState, "activity">): boolean =>
   state.activity === "heading_to_sink" || state.activity === "waiting_for_refill";
 
 export const hasStoppableWork = (state: WorkspaceState): boolean =>
-  state.command === "starting"
+  state.command === "starting" || !!state.unconfirmedStart
   || state.smartStop !== null
   || state.activity === "cleaning" || state.activity === "paused"
   || state.activity === "returning" || state.activity === "recharging"

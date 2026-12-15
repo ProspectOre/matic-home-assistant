@@ -1,3 +1,4 @@
+import { admittedManualRoomPreview } from "./manual-preview-key";
 import { html, nothing } from "lit";
 import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceIntent, type WorkspaceState } from "./contracts";
@@ -5,7 +6,6 @@ import { translate } from "./localize";
 import { allRoomsOccupied, type Translate } from "./plan-copy";
 import { robotName } from "./shell-presentation";
 import {
-  admittedManualRoomPreview,
   canEditCoordinates,
   canStartMotion,
   disabledAction,

@@ -43,6 +43,7 @@ export class RobotMotionController {
       if (at) localStorage.setItem(this.#scope, String(at));
       else localStorage.removeItem(this.#scope);
     } catch { /* Storage may be unavailable. Keep the in-memory guard. */ }
+    this.#store.dispatch({ type: "result", unconfirmedStart: !!at });
   }
 
   #fresh(p: HassProjection, delay: number): boolean {
@@ -58,6 +59,8 @@ export class RobotMotionController {
     }
     // A second tab can have sent a start since the last host update.
     try { this.#sent = Number(localStorage.getItem(scope)) || this.#sent; } catch { /* memory only */ }
+    if (!!this.#sent !== !!this.#store.value.unconfirmedStart)
+      this.#store.dispatch({ type: "result", unconfirmedStart: !!this.#sent });
     if (!this.#sent) return;
     const command = this.#store.value.command;
     if ((p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p, 0)) {
@@ -118,6 +121,9 @@ export class RobotMotionController {
     // vacuum state still says docked. A newer Stop owns all subsequent UI
     // updates; a late start response must never replace its outcome.
     const revision = ++this.#revision;
+    if (stopping) {
+      try { localStorage.setItem("matic.stop." + projection.entryKey, String(Date.now())); } catch { /* Never block Stop. */ }
+    }
     const current = (): boolean => !this.#callbacks.disposed()
       && revision === this.#revision && projection.entryKey === this.#callbacks.projection()?.entryKey;
     const toggle = pausing || resuming;
@@ -126,9 +132,20 @@ export class RobotMotionController {
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
       // A lost acknowledgement must not hold the controls forever.
-      const managed = domain === "matic_robot" && (service === "clean_room_sequence" || service === "run_selected_plan");
-      if (managed) this.#remember(Date.now());
-      await this.#backend.service(domain, service, data, entityId, stopping || toggle || managed ? { acknowledgementTimeout: "mutation" } : undefined);
+      const startingClean = !stopping && !toggle && service !== "go_to_room";
+      // Stop never waits on storage. Injected transports without a browser
+      // reservation own their own serialization.
+      if (!stopping && this.#backend.reserveMotion) {
+        const reserved = await this.#backend.reserveMotion(this.#store, projection, toggle ? service : "start");
+        if (!current()) return false;
+        this.observe(this.#callbacks.projection()!);
+        if (!reserved || (!toggle && this.#sent) || this.#store.value.activity !== state.activity) {
+          if (this.#store.value.command === "starting") this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
+          return false;
+        }
+      }
+      if (startingClean) this.#remember(Date.now());
+      await this.#backend.service(domain, service, data, entityId, stopping || toggle || startingClean ? { acknowledgementTimeout: "mutation" } : undefined);
       if (!current()) return false;
       if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
         // The backend has confirmed that this run will finish its current
@@ -136,7 +153,7 @@ export class RobotMotionController {
         this.#store.dispatch({ type: "result", command: "idle" });
         return true;
       }
-      if (managed) {
+      if (startingClean) {
         // Service acceptance can precede the first robot update. Keep Start
         // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
@@ -156,7 +173,7 @@ export class RobotMotionController {
       this.#settleTimer = window.setTimeout(() => {
         this.#settleTimer = null;
         if (!current() || this.#store.value.command !== settlingCommand) return;
-        this.#store.dispatch(managed
+        this.#store.dispatch(this.#sent
           ? { type: "result", command: "failed", notice: unconfirmed }
           : { type: "result", command: "idle" });
       }, 15_000);

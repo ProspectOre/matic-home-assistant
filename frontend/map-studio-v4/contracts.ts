@@ -465,6 +465,7 @@ export interface ReportedState {
   readonly dataMode: DataMode;
   readonly activity: RobotActivity;
   readonly command: CommandState;
+  readonly unconfirmedStart?: boolean;
   /** An unknown plan write stays fenced through its late reply and a fresh read. */
   readonly planWriteBlock: "pending" | "refresh" | null;
   /** True while a recheck the user asked for ("Try again") reads the catalog. */

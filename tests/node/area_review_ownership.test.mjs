@@ -8,7 +8,8 @@ const { outputFiles } = await build({
     contents: `
       import { notice } from "./contracts";
       import { entryFloorKey, entryMissionKey } from "./backend-contracts";
-      import { admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion } from "./state";
+      import { admittedManualRoomPreview, manualRoomPreviewKey } from "./manual-preview-key";
+      import { canStartMotion } from "./state";
       import { resource, isAbort, problemCode } from "./resource-state";
       export { cleanAdmittedSelection } from "./room-clean-admission";
       export const previewHelpers = { notice, entryFloorKey, entryMissionKey, admittedManualRoomPreview, manualRoomPreviewKey, canStartMotion, resource, isAbort, problemCode };

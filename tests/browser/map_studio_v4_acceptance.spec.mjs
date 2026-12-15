@@ -6,7 +6,7 @@ async function mount(page, active = false) {
     moduleSource: "packaged",
     sceneRooms: [{id:"room-a", name:"Kitchen",center:[50,40],boundary:[[0,0],[100,0],[100,80],[0,80]]}],
     initialPlanCatalog:{rooms:[{room_id:"room-a",name:"Kitchen",boundary:[[0,0],[5,0],[5,5]]}],plans:[],selected_plan:null},
-    initialRobotStates:{"vacuum.synthetic":{state:active?"cleaning":"idle",attributes:{matic_entry_id:"synthetic-entry"}}},
+    initialRobotStates:{"vacuum.synthetic":{state:active==="paused"?"paused":active?"cleaning":"idle",attributes:{matic_entry_id:"synthetic-entry"}}},
   });
   await page.evaluate(() => {
     const f = window.__panelFixture, panel = f.createPanel(), h = panel.hass;
@@ -136,4 +136,133 @@ test("packaged unresolved start blocks another tab and survives closing the send
   await expect(restored.getByRole("button", { name: "Check robot status" })).toBeVisible();
   await expect(clean(restored)).toBeDisabled();
   expect(await reopened.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+// Hold real read/write transactions behind one transaction in a separate tab.
+// Both panels must reach admission before either is allowed to dispatch.
+async function barrier(context) {
+  const gate = await context.newPage();
+  await gate.goto("/");
+  await gate.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open("matic.motion", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("claims");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("claims", "readwrite");
+      const keep = () => {
+        if (!window.release) tx.objectStore("claims").get("hold").onsuccess = keep;
+      };
+      keep();
+      resolve();
+    };
+  }));
+  return () => gate.close();
+}
+
+const calls = page => page.evaluate(() => window.__panelFixture.serviceCalls.map(c => c.service));
+const button = (panel, name) => panel.getByRole("button", { name, exact: true });
+const command = panel => panel.evaluate(el => el.getWorkspaceSnapshot().command);
+
+for (const [active, action, service] of [[false, "Clean everything", "clean_room_sequence"], [true, "Pause", "pause"], ["paused", "Resume", "send_command"]]) test("packaged simultaneous tabs send only one " + action + " @safety", async ({page,context}) => {
+  const pages = [page, await context.newPage()];
+  const panels = await Promise.all(pages.map(tab => mount(tab, active)));
+  const release = await barrier(context);
+  await Promise.all(panels.map(panel => button(panel,action).click()));
+  await expect.poll(() => Promise.all(panels.map(command))).toEqual(["starting","starting"]);
+  expect(await Promise.all(pages.map(calls))).toEqual([[],[]]);
+  await release();
+  await expect.poll(async () => (await Promise.all(panels.map(command))).sort()).toEqual(["failed","starting"]);
+  expect((await Promise.all(pages.map(calls))).flat()).toEqual([service]);
+});
+
+test("packaged Stop overtakes an unsent Start while another tab holds admission @safety", async ({page,context}) => {
+  const panel = await mount(page);
+  const release = await barrier(context);
+  await button(panel,"Clean everything").click();
+  await expect.poll(() => command(panel)).toBe("starting");
+  await button(panel,"Stop cleaning").click();
+  await expect.poll(() => calls(page)).toEqual(["stop_intelligent_cleaning"]);
+  await release();
+  await page.evaluate(() => new Promise(resolve => {
+    const open = indexedDB.open("matic.motion");
+    open.onsuccess = () => {
+      const tx = open.result.transaction("claims", "readwrite");
+      tx.objectStore("claims").get("hold");
+      tx.oncomplete = resolve.bind(null,true);
+    };
+  }));
+  expect(await calls(page)).toEqual(["stop_intelligent_cleaning"]);
+  expect(await command(panel)).toBe("settling");
+});
+
+for (const reply of ["late","lost","reload"]) test("packaged Stop after dispatch preserves intent with " + reply + " Start reply @safety", async ({page}) => {
+  await page.clock.install();
+  let panel = await mount(page);
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(panel,"Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  if (reply === "reload") {
+    await page.reload();
+    panel = await mount(page);
+    await expect(button(panel,"Check robot status")).toBeVisible();
+  }
+  await button(panel,"Stop cleaning").click();
+  const expected = reply === "reload" ? ["stop_intelligent_cleaning"] : ["clean_room_sequence","stop_intelligent_cleaning"];
+  await expect.poll(() => calls(page)).toEqual(expected);
+  if (reply === "late") await page.evaluate(() => window.__panelFixture.releaseService());
+  await expect.poll(() => command(panel)).toBe("settling");
+  await page.clock.fastForward(22000);
+  expect(await calls(page)).toEqual(expected);
+  await expect(button(panel,"Clean everything")).toBeDisabled();
+  await page.reload();
+  panel = await mount(page);
+  await expect(button(panel,"Check robot status")).toBeVisible();
+  await expect(button(panel,"Clean everything")).toBeDisabled();
+  expect(await calls(page)).toEqual([]);
+});
+
+test("packaged Stop in another tab cancels a Start waiting for admission @safety", async ({page, context}) => {
+  const panel = await mount(page);
+  const observer = await context.newPage();
+  const active = await mount(observer,true);
+  const release = await barrier(context);
+  await button(panel,"Clean everything").click();
+  await expect.poll(() => command(panel)).toBe("starting");
+  await button(active,"Stop cleaning").click();
+  await expect.poll(() => calls(observer)).toEqual(["stop_intelligent_cleaning"]);
+  await release();
+  await expect.poll(() => command(panel)).toBe("failed");
+  expect(await calls(page)).toEqual([]);
+});
+
+test("packaged admission timeout never sends a queued start when storage recovers @safety", async ({page, context}) => {
+  const panel = await mount(page);
+  const release = await barrier(context);
+  await button(panel,"Clean everything").click();
+  await expect.poll(() => command(panel)).toBe("starting");
+  await expect.poll(() => command(panel), {timeout:7000}).toBe("failed");
+  await release();
+  await button(panel,"Check robot status").click();
+  await expect.poll(() => command(panel)).toBe("idle");
+  expect(await calls(page)).toEqual([]);
+});
+
+test("packaged a floor change cancels a Start during admission @safety", async ({page, context}) => {
+  const panel = await mount(page);
+  const release = await barrier(context);
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => command(panel)).toBe("starting");
+  await panel.evaluate(async el => {
+    const {entries} = await (await el.hass.fetchWithAuth("/api/matic_robot/slam_entries")).json();
+    window.__panelFixture.setCatalogEntries(entries.map(entry => ({
+      ...entry, selected_floor_ordinal: 2, map_floor_ordinal: 2,
+    })));
+    el.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(new CustomEvent("matic-workspace-action", {
+      detail: {id:"recheck-status"}, bubbles:true, composed:true,
+    }));
+  });
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.entry?.mapFloorOrdinal)).toBe(2);
+  await release();
+  await expect.poll(() => command(panel)).not.toBe("starting");
+  expect(await calls(page)).toEqual([]);
 });
