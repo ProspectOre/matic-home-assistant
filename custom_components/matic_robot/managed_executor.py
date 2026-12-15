@@ -41,6 +41,7 @@ from .plans import CleaningPlanManager
 from .queue_edit import queue_editing
 from .robot_port import RobotPort
 from .run_control import ManagedMotionReplacedError
+from .run_floor import async_wait_for_run_floor
 from .run_history import smart_stop_target_snapshot
 from .run_machine import (
     AreaFinished,
@@ -359,6 +360,10 @@ class PlanRun:
         handoff = _Handoff(self.recovered_dispatch)
         self.recovered_dispatch = None
         if index > 0 and handoff.dispatch is None:
+            await async_wait_for_run_floor(
+                self.floor_is_current, self.cancel_event, handoff=self.robot
+            )
+            self.raise_if_cancelled()
             settled_handoff = await self.async_hand_off(index, leg)
             if settled_handoff is None:
                 return False

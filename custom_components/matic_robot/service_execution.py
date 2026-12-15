@@ -36,7 +36,7 @@ from .plan_model import (
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort
 from .room_coherence import current_floor_plan as _current_floor_plan
-from .room_coherence import room_completion_names_are_current
+from .run_floor import RunFloor
 from .run_stop_policy import ManagedStopPolicy
 from .service_context import ServiceRuntime, register_robot_action
 from .service_names import (
@@ -74,19 +74,6 @@ if TYPE_CHECKING:
 
 # The targeted vacuum, its entry, its serial number and its room names by ID.
 type _Target = tuple[str, MaticConfigEntry, str, dict[str, str]]
-
-
-def _floor_is_current(
-    entry: MaticConfigEntry, floor_token: str, rooms: Sequence[CleaningRoom]
-) -> bool:
-    """Keep every native room dispatch bound to the starting map."""
-    floor_plan: FloorPlan | None = entry.runtime_data.session.floor.value
-    return (
-        floor_plan is not None
-        and plan_floor_token(floor_plan) == floor_token
-        and room_completion_names_are_current(floor_plan, rooms)
-        and entry.runtime_data.slam_map.floor_plan_is_current(floor_plan)
-    )
 
 
 def register_execution_services(runtime: ServiceRuntime) -> None:
@@ -287,7 +274,7 @@ async def _async_execute(
             execution_call.context,
         ),
         mapped_room_names=tuple(room_map.values()),
-        floor_is_current=partial(_floor_is_current, entry, floor_token, rooms),
+        floor_is_current=RunFloor(entry, floor_token, rooms),
         floor_token=floor_token,
         on_started=on_started,
         cadence_by_room=cadence_by_room,

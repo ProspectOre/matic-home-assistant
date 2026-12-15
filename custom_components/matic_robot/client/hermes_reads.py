@@ -176,16 +176,9 @@ class HermesReads(HermesCollections):
                 "state_stream_ended", source="push"
             )
 
-    async def async_get_floor_plan(
-        self, *, expected_mission_id: int | None = None
-    ) -> FloorPlan:
-        """Read and decode the active local coverage plan."""
+    async def async_get_displayed_mission(self) -> MissionClientState:
+        """Read the selected floor independently of cached coverage partitions."""
         try:
-            payload = await self.async_get_property("coverage_plan")
-            floor_plans = decode_floor_plans(payload)
-            if len(floor_plans) == 1:
-                return floor_plans[0]
-
             mission_entries = await self.async_get_tracked_collection_entries(
                 "displayed_mission", limit=_DISPLAYED_MISSION_LIMIT
             )
@@ -209,7 +202,21 @@ class HermesReads(HermesCollections):
             # Hermes does not send the next cached or live record until the
             # prior sequence is acknowledged. The last decodable client state
             # therefore represents the currently displayed mission.
-            mission_state = mission_states[-1]
+            return mission_states[-1]
+        except DecodeError as err:
+            raise ProtocolError("Hermes returned a malformed floor plan") from err
+
+    async def async_get_floor_plan(
+        self, *, expected_mission_id: int | None = None
+    ) -> FloorPlan:
+        """Read and decode the active local coverage plan."""
+        try:
+            payload = await self.async_get_property("coverage_plan")
+            floor_plans = decode_floor_plans(payload)
+            if len(floor_plans) == 1:
+                return floor_plans[0]
+
+            mission_state = await self.async_get_displayed_mission()
             # An unfinished inactive map may have no coverage partition. Only
             # the verified selected floor must have exactly one usable plan.
             if expected_mission_id is None:

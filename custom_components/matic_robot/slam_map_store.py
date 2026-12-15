@@ -96,6 +96,7 @@ class SlamMapStore:
         self._mission_id: int | None = None
         self._expected_mission_id: int | None = None
         self._selection_generation = 0
+        self._candidate_epoch = 0
         self._entries: dict[str, HermesCollectionEntry] = {}
         self._structure_entries: dict[str, HermesCollectionEntry] = {}
         self._active_raw_bytes = 0
@@ -218,11 +219,7 @@ class SlamMapStore:
             self._expected_mission_id is not None
             and tile.mission_id != self._expected_mission_id
         ):
-            # The two map subscriptions can advance before the selected-floor
-            # watcher. Retain those already-acknowledged pages in the bounded
-            # candidate cache, but never promote them until floor selection
-            # proves the same mission. A verified active map fails closed while
-            # that possible transition is unresolved.
+            # Keep cross-stream pages, but only selection may promote them.
             self._stage_candidate(
                 entry,
                 tile,
@@ -271,10 +268,7 @@ class SlamMapStore:
         self._active_raw_bytes += entry_bytes(entry) - entry_bytes(previous)
         target[key] = entry
         digests[key] = digest
-        # Once a different mission has been observed, delayed pages from the
-        # active token are evidence only for the cached map.  They cannot
-        # re-establish that it still represents the robot while a replacement
-        # mission is awaiting its independent layer.
+        # Delayed active pages cannot resolve a possible floor switch.
         if self._missions.blocks_active:
             self._invalidate_live_session()
             live_session_confirmed = False
@@ -315,10 +309,16 @@ class SlamMapStore:
         )
         if candidate is None:
             return
-        if candidate.blocks_active:
-            self._cancel_candidate_refresh_retry()
+        self._candidate_epoch += 1
+        if allow_retired and blocks_active and self._collection_client is not None:
+            self._missions.selection_pending = True
         self._invalidate_live_session()
-        if not candidate.blocks_active:
+        if self._missions.selection_pending:
+            if self._candidate_refresh_retry_cancel is None:
+                self._schedule_candidate_refresh()
+        elif candidate.blocks_active:
+            self._cancel_candidate_refresh_retry()
+        else:
             self._schedule_candidate_refresh()
         self._missions.enforce_bounds(
             candidate,
@@ -387,7 +387,7 @@ class SlamMapStore:
         self._expire_incomplete_candidates()
 
     def _schedule_candidate_refresh(self) -> None:
-        """Request fresh independent proof after a candidate expires."""
+        """Coalesce independent proof reads for the current candidate window."""
         client = self._collection_client
         task = self._candidate_refresh_task
         if self._closed or client is None or (task is not None and not task.done()):
@@ -402,7 +402,7 @@ class SlamMapStore:
         return bool(
             not self._closed
             and self._missions.pending
-            and not self._missions.blocks_active
+            and (self._missions.selection_pending or not self._missions.blocks_active)
             and not self.live_session_verified
         )
 
@@ -439,6 +439,30 @@ class SlamMapStore:
     ) -> None:
         """Read one page from each map collection without trusting cache state."""
         generation = self._selection_generation
+        if self._missions.selection_pending:
+            # Coalesce a burst of saved pages from the two subscriptions.
+            await asyncio.sleep(MAP_SNAPSHOT_IDLE_TIMEOUT)
+            epoch = self._candidate_epoch
+            identity = self.mission_identity
+            confirmed = await self._missions.async_confirm_inactive(
+                client, identity, self._async_read_map_layer
+            )
+            if (
+                confirmed
+                and not self._closed
+                and self._collection_client is client
+                and generation == self._selection_generation
+                and epoch == self._candidate_epoch
+                and identity == self.mission_identity
+                and self._missions.selection_pending
+            ):
+                self._missions.selection_pending = False
+                self._missions.relax_before(monotonic())
+                self._cancel_candidate_expiry()
+                self._live_photo_seen = self._live_structure_seen = True
+                self._content_changed()
+            self._schedule_candidate_refresh_retry()
+            return
         try:
             photo_entries, structure_entries = await asyncio.gather(
                 self._async_read_map_layer(client, "map_compressed_rgb", False),
@@ -451,7 +475,7 @@ class SlamMapStore:
             return
         if self._closed:
             return
-        if generation != self._selection_generation:
+        if generation != self._selection_generation or self._missions.selection_pending:
             self._schedule_candidate_refresh_retry()
             return
         if not self._needs_candidate_refresh():
@@ -549,6 +573,7 @@ class SlamMapStore:
         client: MaticHermesClient,
         name: str,
         structural: bool,
+        token: str | None = None,
         *,
         tracked: bool = False,
     ) -> tuple[HermesCollectionEntry, ...]:
@@ -593,20 +618,16 @@ class SlamMapStore:
                     self._record_invalid()
                     self._notify_listeners()
                     continue
-                if tile.mission_id == mission_id:
+                if tile.mission_id == mission_id and (
+                    token is None or tile.mission_token == token
+                ):
                     return (entry,)
         finally:
             await iterator.aclose()
         return ()
 
     async def async_prime(self, client: MaticHermesClient) -> None:
-        """Seed both map layers before relying on long-lived subscriptions.
-
-        Some Hermes servers acknowledge a fresh subscription without replaying
-        the retained first page.  A bounded tracked snapshot makes a new HA
-        install converge without waiting for the robot to publish another map
-        update, while the normal collectors continue to fetch the rest.
-        """
+        """Seed both layers when subscriptions omit the retained first page."""
         if self._closed:
             return
         self._bootstrap_state = "running"
