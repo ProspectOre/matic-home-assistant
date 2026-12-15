@@ -960,12 +960,14 @@ test("blocked and empty room admissions never preflight or dispatch after the mo
 
 
 test("loaded room actions still coalesce duplicates and retire a click on navigation", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const f = await heldRoomController(t);
   const warmup = f.effects.executeAction("clean-rooms");
   f.gate.resolve();
   f.service.resolve();
   await warmup;
   assert.equal(f.store.value.command, "starting");
+  t.mock.timers.tick(1);
   f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
   assert.equal(f.store.value.command, "idle");
   f.effects.sync(f.projection);
@@ -976,6 +978,7 @@ test("loaded room actions still coalesce duplicates and retire a click on naviga
   await Promise.all([first, duplicate]);
   assert.equal(f.calls.length, 1);
   assert.equal(f.store.value.command, "starting");
+  t.mock.timers.tick(1);
   f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
   assert.equal(f.store.value.command, "idle");
   f.effects.sync(f.projection);
