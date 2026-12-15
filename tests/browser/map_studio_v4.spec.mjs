@@ -9482,7 +9482,7 @@ test.describe("plan effects", () => {
       run.finish(); await running;
       const sent = { calls: run.calls.map(([service]) => service), pendingAction: store.value.pendingAction, command: store.value.command };
       // A new, idle run context for the independent failed preflight.
-      store.replace({ ...store.value, command: "idle", notice: null });
+      store.replace({ ...store.value, command: "idle", unconfirmedStart: false, notice: null });
       const before = store.value.resources.plans;
       run.plans = async () => { throw new Error("Unavailable"); };
       await effects.executeAction("run-plan");

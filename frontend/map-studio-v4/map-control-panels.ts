@@ -129,7 +129,7 @@ function layersGroup({ state, t, intent, canvas }: Context) {
   if (liveFloor && state.activity === "cleaning") layers.push({
     key: "coverage", glyph: mdiGridLarge, label: t("v4_live_coverage", "Live cleaning coverage"),
     note: !shown.coverage ? undefined : shown.wifi ? t("v4_coverage_wifi", "Turn off Wi-Fi signal to see coverage.")
-      : state.liveCoverage === null ? t("v4_coverage_unavailable", "Coverage unavailable. Checking again…")
+      : state.liveCoverage === null ? t("v4_coverage_unavailable", "Coverage unavailable.")
       : state.liveCoverage && Object.values(state.liveCoverage).some(rings => rings.length)
         ? t("v4_coverage_since", "Shows new passes since tracking began.") : t("v4_coverage_wait", "Waiting for new passes…"),
     action: { type: "toggle-coverage" },

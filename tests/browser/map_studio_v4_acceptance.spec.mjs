@@ -92,6 +92,8 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   const restored = await mount(page);
   const check = restored.getByRole("button", {name:"Check robot status"});
   await expect(check).toBeVisible();
+  await expect(restored.locator(".now-bar").first()).toContainText("Start unconfirmed");
+  await expect(restored).not.toContainText("You can start a new clean when");
   await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
   await page.clock.fastForward(25000);
   const report = secondsAgo => restored.evaluate((el, seconds) => {
@@ -103,6 +105,8 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await report(120);
   await check.click();
   await expect(check).toBeVisible();
+  await expect(restored.locator(".now-bar").first()).toContainText("Start unconfirmed");
+  await expect(restored).not.toContainText("You can start a new clean when");
   // A delayed activity frame from before the command cannot clear its guard.
   await restored.evaluate(el => {
     const h = el.hass, id = "vacuum.synthetic";
@@ -112,6 +116,8 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   });
   await check.click();
   await expect(check).toBeVisible();
+  await expect(restored.locator(".now-bar").first()).toContainText("Start unconfirmed");
+  await expect(restored).not.toContainText("You can start a new clean when");
   await report(1);
   await check.click();
   await expect(check).toHaveCount(0);
@@ -262,6 +268,121 @@ test("packaged a floor change cancels a Start during admission @safety", async (
     }));
   });
   await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.entry?.mapFloorOrdinal)).toBe(2);
+  await release();
+  await expect.poll(() => command(panel)).not.toBe("starting");
+  expect(await calls(page)).toEqual([]);
+});
+
+test("packaged stale idle in a second tab cannot override a lost Stop after 15 seconds @safety", async ({page,context}) => {
+  const other = await context.newPage();
+  await other.clock.install();
+  const idle = await mount(other);
+  const active = await mount(page,true);
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(active,"Stop cleaning").click();
+  await expect.poll(() => calls(page)).toEqual(["stop_intelligent_cleaning"]);
+  await other.clock.fastForward(25000);
+  await button(idle,"Clean everything").click();
+  await expect(button(idle,"Check robot status")).toBeVisible();
+  await button(idle,"Check robot status").click();
+  await expect(idle.getByText(/No new robot status/).first()).toBeVisible();
+  expect(await calls(other)).toEqual([]);
+  await other.clock.fastForward(22000);
+  await idle.evaluate(el => {
+    const states = structuredClone(el.hass.states);
+    states["vacuum.synthetic"].last_reported = new Date().toISOString();
+    el.hass = {...el.hass,states};
+  });
+  await button(idle,"Check robot status").click();
+  await expect(button(idle,"Clean everything")).toBeEnabled();
+  expect(await calls(other)).toEqual([]);
+});
+
+test("packaged narrow room settings keep their room name visible @mobile", async ({page}) => {
+  const panel = await mount(page);
+  await button(panel,"Choose rooms").tap();
+  await panel.getByRole("checkbox",{name:"Kitchen"}).check();
+  await button(panel,"Settings for Kitchen").tap();
+  const name = panel.locator(".room-identity .ms-row__title").filter({hasText:"Kitchen"}).first();
+  await expect(name).toBeInViewport({ratio:0.95});
+  const mode = panel.getByRole("combobox",{name:"Cleaning mode for Kitchen"});
+  await mode.focus();
+  await expect(name).toBeInViewport({ratio:0.95});
+  await page.screenshot({path:test.info().outputPath("kitchen-open.png")});
+});
+
+for (const [left, right] of [[true,"paused"], [false,true]]) {
+  test("packaged conflicting stale tabs serialize " + (left ? "Pause versus Resume" : "Start versus Pause") + " @safety", async ({page,context}) => {
+    const other = await context.newPage();
+    const a = await mount(page,left), b = await mount(other,right);
+    const release = await barrier(context);
+    await Promise.all([button(a,left ? "Pause" : "Clean everything").click(),button(b,left ? "Resume" : "Pause").click()]);
+    await expect.poll(() => Promise.all([command(a),command(b)])).toEqual(["starting","starting"]);
+    await release();
+    await expect.poll(async () => (await Promise.all([command(a),command(b)])).sort()).toEqual(["failed","starting"]);
+    expect([...(await calls(page)),...(await calls(other))]).toHaveLength(1);
+  });
+}
+
+for (const reply of ["accepted","delayed","lost"]) test("packaged stale Resume after " + reply + " Pause needs a new report even after reload @safety", async ({page,context}) => {
+  const other = await context.newPage();
+  await other.clock.install();
+  const active = await mount(page,true);
+  let paused = await mount(other,"paused");
+  if (reply !== "accepted") await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(active,"Pause").click();
+  await expect.poll(() => calls(page)).toEqual(["pause"]);
+  await other.clock.fastForward(30000);
+  await button(paused,"Resume").click();
+  await expect.poll(() => command(paused)).toBe("failed");
+  expect(await calls(other)).toEqual([]);
+  if (reply === "delayed") await page.evaluate(() => window.__panelFixture.releaseService());
+  await other.reload();
+  paused = await mount(other,"paused");
+  await expect.poll(() => command(paused)).toBe("failed");
+  expect(await calls(other)).toEqual([]);
+  await paused.evaluate(el => {
+    const states = structuredClone(el.hass.states);
+    states["vacuum.synthetic"].last_reported = new Date().toISOString();
+    el.hass = {...el.hass,states};
+  });
+  await expect(button(paused,"Resume")).toBeEnabled();
+  await button(paused,"Resume").click();
+  await expect.poll(() => calls(other)).toEqual(["send_command"]);
+  expect(await calls(page)).toEqual(["pause"]);
+});
+
+test("packaged changed run cancels a waiting Pause without consuming a claim @safety", async ({page,context}) => {
+  await page.clock.install();
+  const panel = await mount(page,true);
+  const run = () => panel.evaluate(el => el.getWorkspaceSnapshot().resources.queue.value?.runId);
+  await expect.poll(run).toBe(null);
+  const release = await barrier(context);
+  await button(panel,"Pause").click();
+  await expect.poll(() => command(panel)).toBe("starting");
+  await page.evaluate(() => {
+    window.__queueReply = { entry_id:"synthetic-entry",run_id:"next-run",source:"robot",current_room_id:"room-a",areas:[],
+      steps:[{name:"Kitchen",id:"room-a",kind:"room",position:"current",source:"robot",cleaning_mode:null,coverage_setting:null}] };
+  });
+  await page.clock.fastForward(2100);
+  await expect.poll(run).toBe("next-run");
+  await release();
+  await expect.poll(() => command(panel)).toBe("failed");
+  expect(await calls(page)).toEqual([]);
+  await button(panel,"Check robot status").click();
+  await button(panel,"Pause").click();
+  await expect.poll(() => calls(page)).toEqual(["pause"]);
+});
+
+test("packaged robot replacement retires a waiting Start @safety", async ({page,context}) => {
+  const panel = await mount(page);
+  const release = await barrier(context);
+  await button(panel,"Clean everything").click();
+  await expect.poll(() => command(panel)).toBe("starting");
+  await panel.evaluate(el => {
+    el.hass = {...el.hass,states:{"vacuum.second":{state:"idle",attributes:{matic_entry_id:"synthetic-entry-b"}}}};
+  });
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().selection.entryId)).not.toBe("synthetic-entry");
   await release();
   await expect.poll(() => command(panel)).not.toBe("starting");
   expect(await calls(page)).toEqual([]);

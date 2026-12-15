@@ -421,6 +421,7 @@ test("packaged queue never reconstructs a skipped visit from a stale or partial 
     },problem);
     await page.clock.fastForward(2200);
     await expect(queue).toContainText("Remaining stops are unknown");
+    await expect(queue).not.toContainText("Checking the queue");
     await expect(queue.getByRole("listitem")).toHaveCount(0);
     await expect(queue.getByRole("button")).toHaveCount(0);
     await expect(panel.locator(".now-bar").first()).not.toContainText(/rooms left|100%|rooms done/);
@@ -434,6 +435,7 @@ test("packaged queue never reconstructs a skipped visit from a stale or partial 
   await expect.poll(() => page.evaluate(() => Boolean(window.__releaseQueue))).toBe(true);
   await page.clock.fastForward(13000);
   await expect(queue).toContainText("Remaining stops are unknown");
+    await expect(queue).not.toContainText("Checking the queue");
   await expect(queue.getByRole("button")).toHaveCount(0);
   await page.evaluate(() => { window.__holdQueue = false; window.__releaseQueue(); });
   await expect(queue.getByRole("listitem")).toHaveCount(1);

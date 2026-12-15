@@ -178,7 +178,7 @@ export const queueControls = ({
   if (unknown && !state.queuePending && !state.queueUncertainToken) {
     return html`<section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
-      <p class="ms-meta" role="status">${t("v4_queue_unknown", "Remaining stops are unknown. Checking the queue…")}</p>
+      <p class="ms-meta" role="status">${t("v4_queue_unknown", "Remaining stops are unknown.")}</p>
     </section>`;
   }
   const areas = queueAreas(queue);
@@ -294,7 +294,7 @@ export const queueControls = ({
   return html`
     <section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
-      ${unknown ? html`<p class="ms-meta">${t("v4_queue_unknown", "Remaining stops are unknown. Checking the queue…")}</p>` : nothing}
+      ${unknown ? html`<p class="ms-meta">${t("v4_queue_unknown", "Remaining stops are unknown.")}</p>` : nothing}
       ${!unknown && queue && steps.length > 0 ? html`
         <p class="ms-meta">${sourceLabel(queue.source)}${queue.observedAt === null
           ? ""

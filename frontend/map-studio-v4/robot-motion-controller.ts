@@ -74,7 +74,7 @@ export class RobotMotionController {
   rechecked(): boolean {
     if (!this.#sent) return true;
     const p = this.#callbacks.projection();
-    if (!p || !["idle", "docked"].includes(p.activity) || !this.#fresh(p, 15_001)) return false;
+    if (!p || !["idle", "docked"].includes(p.activity) || !this.#fresh(p, 20_000)) return false;
     this.#remember(0);
     return true;
   }
@@ -132,20 +132,21 @@ export class RobotMotionController {
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
       // A lost acknowledgement must not hold the controls forever.
-      const startingClean = !stopping && !toggle && service !== "go_to_room";
+      const startingClean = !stopping && !toggle;
       // Stop never waits on storage. Injected transports without a browser
       // reservation own their own serialization.
       if (!stopping && this.#backend.reserveMotion) {
-        const reserved = await this.#backend.reserveMotion(this.#store, projection, toggle ? service : "start");
+        const reserved = await this.#backend.reserveMotion(this.#store, projection, toggle ? service : "start", current);
         if (!current()) return false;
         this.observe(this.#callbacks.projection()!);
-        if (!reserved || (!toggle && this.#sent) || this.#store.value.activity !== state.activity) {
+        if (typeof reserved === "number" && !this.#sent) this.#remember(reserved);
+        if (reserved !== true || (!toggle && this.#sent) || this.#store.value.activity !== state.activity) {
           if (this.#store.value.command === "starting") this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
           return false;
         }
       }
       if (startingClean) this.#remember(Date.now());
-      await this.#backend.service(domain, service, data, entityId, stopping || toggle || startingClean ? { acknowledgementTimeout: "mutation" } : undefined);
+      await this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
       if (!current()) return false;
       if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
         // The backend has confirmed that this run will finish its current

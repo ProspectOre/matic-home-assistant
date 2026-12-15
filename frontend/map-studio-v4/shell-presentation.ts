@@ -126,6 +126,8 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (state.activity === "starting" || (state.command === "starting" && (state.activity === "idle" || state.activity === "docked" || state.activity === "unknown"))) {
     return { title: t("v4_action_starting", "Starting"), detail: t("v4_action_starting_detail", "Waiting for the robot to begin") };
   }
+  if (state.unconfirmedStart && ["idle", "docked", "unknown"].includes(state.activity))
+    return { title: t("v4_start_unconfirmed", "Start unconfirmed"), detail: "" };
   const mapUnavailable = noMapToShow(state);
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
   // Row 11: the room the robot reports, when it is a room on this floor.
@@ -244,7 +246,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
         : heldReasonKey(state) ?? { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
       return t(held.reasonKey, held.reason);
     }
-    case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
+    case "busy": return state.unconfirmedStart ? "" : t("v4_home_busy_detail", "You can start a new clean when it's done.");
     case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");

@@ -588,7 +588,7 @@ export class MaticBackend {
     return this.#request("areaDelete", url, init, REQUEST_TIMEOUTS.mutation, signal, read);
   }
 
-  async reserveMotion(store: import("./state").WorkspaceStore, projection: import("./contracts").HassProjection, kind: string): Promise<boolean> {
+  async reserveMotion(store: import("./state").WorkspaceStore, projection: import("./contracts").HassProjection, kind: string, current: () => boolean): Promise<boolean | number> {
     const at = Date.now(), initial = store.value, revision = store.navigationRevision;
     let timer: number | undefined;
     try {
@@ -596,7 +596,7 @@ export class MaticBackend {
         import("./motion-reservation"),
         new Promise<null>(resolve => { timer = window.setTimeout(() => resolve(null), 3000); }),
       ]);
-      return !!guard && guard.reserveMotion(store, projection, kind, at, initial, revision);
+      return !!guard && guard.reserveMotion(store, projection, kind, at, initial, revision, current);
     } finally { clearTimeout(timer); }
   }
 

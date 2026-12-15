@@ -93,7 +93,7 @@ export const mapLegends = (context: MapLegendsContext) => {
   const { state, scene, spot, t, inspect } = context;
   const key = mapKey(context);
   const wifi = scene && state.wifiSignal && readsWifi(state)
-    ? wifiLegend({ layer: state.wifiSignal, compact: key !== nothing, scene, spot, locale: state.locale, imperial: state.imperial, t }) : nothing;
+    ? wifiLegend({ layer: state.wifiSignal, compact: state.narrowHint || matchMedia("(max-width: 850px), (max-height: 620px)").matches || key !== nothing, scene, spot, locale: state.locale, imperial: state.imperial, t }) : nothing;
   if (key === nothing && wifi === nothing && inspect === nothing) return nothing;
   return html`
     <style>

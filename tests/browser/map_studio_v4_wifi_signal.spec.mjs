@@ -139,6 +139,8 @@ test("@mobile tapping Wi-Fi headings opens the details without selecting a map s
   const wifi = panel.locator(".wifi-legend");
   const title = wifi.locator(":scope > summary");
   const rooms = wifi.locator("details > summary");
+  await expect(wifi).toHaveJSProperty("open", false);
+  await title.tap();
   await expect(rooms).toBeVisible();
   const hint = await wifi.locator("[data-wifi-spot]").innerText();
   for (const heading of [rooms, title]) {
@@ -341,7 +343,8 @@ for (const input of ["pointer","keyboard","touch"]) test.describe(input, () => {
   await panel.locator("[data-layer-control=wifi]").click();
   await page.keyboard.press("Escape");
   const spot = panel.locator("[data-wifi-spot]");
-  await expect(spot).toBeVisible();
+  if (await page.evaluate(() => matchMedia("(max-width: 850px), (max-height: 620px)").matches)) await expect(panel.locator(".wifi-legend")).toHaveJSProperty("open", false);
+  else await expect(spot).toBeVisible();
   if(input==="keyboard") await panel.locator(".map-root").press("Enter");
   else {
     const box = await panel.locator(".scene-canvas").boundingBox();

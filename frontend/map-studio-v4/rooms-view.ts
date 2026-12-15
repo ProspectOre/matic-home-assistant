@@ -126,7 +126,17 @@ export class MaticRoomsViewV4 extends LitElement {
 .room-filter input { min-inline-size: 0; font-size: 1rem; }
 
 .room-filter button, .room-settings { min-block-size: var(--ms-control); }
-ul.ms-group > li.ms-row { padding-block: 0; }
+ul.ms-group > li.ms-row { padding-block: 0; padding-inline-start: 0; }
+.room-identity { display: contents; }
+li:has(.ms-row--expanded) .room-identity {
+  display: flex; flex: 1 0 100%; align-items: center; position: sticky;
+  inset-block-start: 0; z-index: 1; background: var(--ms-surface-card);
+  padding-inline-end: var(--ms-space-4); box-sizing: border-box;
+  margin-inline-end: calc(-1 * var(--ms-space-4));
+}
+.room-identity .ms-check { flex: 1; min-inline-size: 0; }
+.stack:has(.ms-row--expanded) .room-filter { position: static; }
+.ms-row--expanded :is(button, select, input) { scroll-margin-block-start: 4rem; }
 ul.ms-group .ms-check { min-block-size: 48px; }
 ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
 @media (min-height: 640px) {
@@ -212,7 +222,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   protected override updated(changed: PropertyValues<this>): void {
     const modal = this.renderRoot.querySelector("dialog");
     if (modal && !modal.open) modal.showModal();
-    if ((changed as Map<string, unknown>).has("_open") && this._open !== null) this.renderRoot.querySelector(".ms-row--expanded")?.scrollIntoView({ block: "nearest" });
+    if ((changed as Map<string, unknown>).has("_open") && this._open !== null) this.renderRoot.querySelector(".ms-row--expanded")?.parentElement?.scrollIntoView({ block: "nearest" });
   }
 
   // Escape returns focus to the launcher unless a native select or another
@@ -459,6 +469,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const mop = settings.cleaningMode === "mop";
     return html`
       <li class="ms-row" data-selected=${checked ? "true" : nothing}>
+        <div class="room-identity">
         <label class="ms-check">
           <input
             type="checkbox"
@@ -498,6 +509,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             }}
           >${icon(open ? iconChevronUp : iconChevronDown)}</button>
         ` : nothing}
+        </div>
         ${open ? html`
           <div class="ms-row--expanded" id=${bodyId}>
             ${this.#limitOnly ? nothing : html`
@@ -578,14 +590,14 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
       || rooms.some((room) => state.selection.roomIds.includes(room.roomId)
         && (room.sharedCadenceProgress?.mopDue || room.sharedCadenceProgress?.coverageDue
           || (room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? []).some((reason) => DUE.includes(reason))));
-    const description = busy
+    const description = state.unconfirmedStart ? t("v4_start_unconfirmed", "Start unconfirmed") : busy
       ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
       : empty
         ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")
         : t("v4_choose_rooms_detail", "Tap the map or choose from the list.");
     return html`
       <div class="stack">
-        ${busy || empty ? html`<p class="ms-meta" id="rooms-description">${description}</p>` : nothing}
+        ${busy || empty ? html`<p class=${state.unconfirmedStart ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
