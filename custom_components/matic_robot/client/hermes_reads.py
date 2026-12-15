@@ -69,6 +69,7 @@ from .telemetry import (
     decode_water_flow_factor,
 )
 from .telemetry_fields import TELEMETRY_NESTED_MAX_BYTES, decode_text_field
+from .tiptoe_codec import decode_tiptoe
 from .wifi_status import WIFI_STATUS_MAX_BYTES, decode_wifi_status
 from .wire import (
     decode_fields,
@@ -512,6 +513,7 @@ class HermesReads(HermesCollections):
                 if isinstance(session_entries, tuple)
                 else None
             ),
+            tiptoe=decode_tiptoe(values["night_mode_state"]),
             child_lock_enabled=decode_binary_state(values["child_lock_enabled_state"]),
             pet_waste_enabled=decode_binary_state(values["petwaste_enabled_state"]),
             voice_enabled=decode_binary_state(values["voice_enabled_state"]),

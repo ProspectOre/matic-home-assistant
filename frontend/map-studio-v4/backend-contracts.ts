@@ -317,6 +317,7 @@ export interface PlanRoom {
   readonly cleaningMode: CleaningMode;
   readonly coverageSetting: CoverageSetting;
   readonly smartStop?: boolean;
+  readonly tiptoe?: boolean;
   readonly smartStopThreshold?: number;
   readonly cadence?: RoomCadencePolicy;
   readonly cadenceProgress?: RoomCadenceProgress;
@@ -356,6 +357,7 @@ export interface DailyLimitHeldRoom extends DailyRoomLimit {
 export type CadenceReason = wire.CadenceReason;
 
 export interface NextRunPreviewRoom {
+  readonly tiptoe?: boolean;
   readonly roomId: string;
   readonly name: string;
   readonly cleaningMode: CleaningMode;

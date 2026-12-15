@@ -2,6 +2,26 @@
 
 [Action reference](actions.md) · [Cleaning guide](cleaning.md)
 
+## Tiptoe for one room
+
+In **Plans**, open a plan, expand a room, turn on **Tiptoe** and save.
+Matic moves more quietly for that room even outside quiet hours. Leave it
+off to follow Matic’s usual schedule. The same room can use different
+settings in different plans. For `save_plan`, set `tiptoe: true` on the room
+entry. Send `tiptoe: false` to remove an existing override.
+
+The **Tiptoe** switch and **Tiptoe start** and **Tiptoe end** times on the
+Home Assistant device control the daily schedule for the entire robot.
+Times use Matic’s local clock and can span midnight.
+
+If a selected room requests Tiptoe, Home Assistant runs rooms separately.
+Before starting that room, it checks the robot’s time zone and schedule,
+temporarily adjusts quiet hours if needed and waits for Matic to report
+Tiptoe active. If it cannot confirm this, the room does not start.
+On exit it restores the fields it changed, leaving different values
+chosen in the Matic app alone. If communication fails, check quiet hours
+in the Matic app. Recovery resumes when Home Assistant reconnects.
+
 ## Plans
 
 | Action | Fields and behavior |

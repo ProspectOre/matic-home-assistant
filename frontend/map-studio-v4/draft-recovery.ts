@@ -7,6 +7,7 @@ import { captureCoordinateEdit, heldReasonKey, reduceWorkspace } from "./state";
 const prefix = "matic:draft:1:";
 const lifetime = 24 * 60 * 60 * 1000;
 const limit = 96 * 1024;
+const opened = new WeakMap<object, { key: string; raw: string | null }>();
 const active = new WeakMap<object, { key: string; raw: string; data: string; baseline: string }>();
 
 // Sweep only our own records when an editor opens. Expired copies never qualify
@@ -51,9 +52,10 @@ function scope(s: WorkspaceState) {
   return { key, plan, baseline: JSON.stringify(baseline ?? null) };
 }
 
-function roomFields({ roomId, cleaningMode, coverageSetting, smartStop, smartStopThreshold, cadence }: PlanDraft["rooms"][number]) {
+function roomFields({ roomId, cleaningMode, coverageSetting, smartStop, smartStopThreshold, tiptoe, cadence }: PlanDraft["rooms"][number]) {
   return { roomId, cleaningMode, coverageSetting,
     ...(smartStop === undefined ? {} : { smartStop }),
+    ...(tiptoe === undefined ? {} : { tiptoe }),
     ...(smartStopThreshold === undefined ? {} : { smartStopThreshold }),
     ...(cadence === undefined ? {} : { cadence }) };
 }
@@ -74,6 +76,14 @@ export function trackDraft(shell: { state: WorkspaceState }) {
         active.delete(shell);
         if (s.host.connected && s.host.administrator && scopeOwnerMatches(previous.key, s)) remove(previous.key, previous.raw);
       }
+      const clean = scope(s);
+      // A catalog refresh temporarily removes the scope without closing the editor.
+      if (!clean) {
+        if (!(s.workflow === "plan" && s.planView === "edit") && s.workflow !== "draw" && s.workflow !== "areaReview") opened.delete(shell);
+      }
+      else if (previous || opened.get(shell)?.key !== clean.key) {
+        opened.set(shell, { key: clean.key, raw: localStorage.getItem(clean.key) });
+      }
       return;
     }
     const context = scope(s);
@@ -87,7 +97,10 @@ export function trackDraft(shell: { state: WorkspaceState }) {
     const data = JSON.stringify({ baseline: context.baseline, draft });
     if (previous?.key === context.key && previous.data === data) return;
     // A tab editing an older copy must not overwrite a newer checkpoint.
-    if (previous?.key === context.key && localStorage.getItem(context.key) !== previous.raw) return;
+    const initial = opened.get(shell);
+    const expected = previous ?? initial;
+    if (expected && expected.key !== context.key) return;
+    if (localStorage.getItem(context.key) !== (expected?.raw ?? null)) return;
     const raw = JSON.stringify({ expires: Date.now() + lifetime, data });
     if (raw.length > limit) return;
     localStorage.setItem(context.key, raw);
@@ -126,6 +139,7 @@ function planPatch(s: WorkspaceState, draft: PlanDraft): WorkspaceIntent | null 
   for (const room of allRooms) {
     const c = room.cadence;
     if (!catalog.rooms.some(r => r.roomId === room.roomId) || !settings(room)
+      || (room.tiptoe !== undefined && !flag(room.tiptoe))
       || (room.smartStopThreshold !== undefined && !integer(room.smartStopThreshold))
       || (c !== undefined && (!["shared", "plan"].includes(c.scope) || !flag(c.doMopNext) || !flag(c.doCoverageNext)
         || ![c.mopEveryN, c.coverageEveryN].every(n => n === null || integer(n, 1))
@@ -159,7 +173,8 @@ export function recovery(s: WorkspaceState) {
     }
     const { baseline, draft } = JSON.parse(data);
     if (baseline !== context.baseline) return null;
-    const discard = () => { try { remove(key, raw); } catch { /* unavailable */ } };
+    const adopt = (shell: object) => opened.set(shell, { key, raw });
+    const discard = (shell: object) => { try { remove(key, raw); opened.set(shell, { key, raw: null }); } catch { /* unavailable */ } };
     const intents: WorkspaceIntent[] = [];
     if (context.plan) {
       const patch = planPatch(s, draft);
@@ -182,6 +197,6 @@ export function recovery(s: WorkspaceState) {
       }
       intents.push({ type: "patch-area-draft", patch: { name, cleaningMode, coverageSetting, smartStop } });
     }
-    return { raw, intents, discard };
+    return { raw, intents, discard, adopt };
   } catch { return null; }
 }

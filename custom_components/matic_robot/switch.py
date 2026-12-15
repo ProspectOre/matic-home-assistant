@@ -71,6 +71,7 @@ async def async_setup_entry(
         [
             *(MaticSettingSwitch(entry, description) for description in DESCRIPTIONS),
             MaticWifiSurveySwitch(entry),
+            TiptoeSwitch(entry),
         ]
     )
 
@@ -136,6 +137,55 @@ class MaticSettingSwitch(MaticEntity, SwitchEntity):
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="setting_unconfirmed",
+            ) from None
+        await self.session.heartbeat.async_request_full_refresh()
+
+
+class TiptoeSwitch(MaticEntity, SwitchEntity):
+    """Whether the robot follows its quiet hours, independent of current activity."""
+
+    _attr_translation_key = "tiptoe"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, entry: MaticConfigEntry) -> None:
+        super().__init__(entry)
+        self._attr_unique_id = f"{self._matic_serial}_tiptoe"
+
+    def _stores(self) -> Iterable[Store[Any]]:
+        return (self.session.telemetry,)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.is_on is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        state = self.session.telemetry.value.tiptoe
+        return state.enabled if state else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        state = self.session.telemetry.value.tiptoe
+        return {
+            "matic_entry_id": self._config_entry.entry_id,
+            "matic_setting": "tiptoe",
+            "active": state.active if state else None,
+            "restoration_pending": self.session.tiptoe.pending is True
+            and not self.session.tiptoe.lock.locked(),
+        }
+
+    async def async_turn_on(self, **kwargs: object) -> None:
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs: object) -> None:
+        await self._set(False)
+
+    async def _set(self, enabled: bool) -> None:
+        try:
+            await self.session.tiptoe.change("enabled", enabled)
+        except MaticError:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="setting_unconfirmed"
             ) from None
         await self.session.heartbeat.async_request_full_refresh()
 

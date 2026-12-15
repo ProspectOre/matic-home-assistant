@@ -688,9 +688,15 @@ test("packaged recovery rejects other users, damaged copies and expired edits", 
     return name;
   };
   const field = await mount(page, "owner-a");
+  const stale = await context.newPage();
+  const second = await mount(stale, "owner-a");
   await field.fill("Private draft");
   const key = await page.waitForFunction(() => Object.keys(localStorage).find(k => k.startsWith("matic:draft:")));
   const record = await page.evaluate(k => [k, localStorage.getItem(k)], key);
+  await second.fill("Later edit from stale tab");
+  await expect(second).toHaveValue("Later edit from stale tab");
+  expect(await stale.evaluate(([k]) => localStorage.getItem(k), record)).toBe(record[1]);
+  await stale.close({ runBeforeUnload: false });
   await page.close({ runBeforeUnload: false });
   const other = await context.newPage();
   await mount(other, "owner-b");

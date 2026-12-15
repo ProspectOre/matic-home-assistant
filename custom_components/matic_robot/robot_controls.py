@@ -161,7 +161,22 @@ class RobotControls(RobotCommands):
         """
         serial_number = self._session.info.serial_number
         floor_plan = self.current_floor_plan()
+        actor = self._plans.control.actor(serial_number)
+        editor = actor.queue_editor
         expected = None
+        tag = ""
+
+        def revision_current() -> bool:
+            run = self._plans.ledger.active_run_id(serial_number)
+            if actor.queue_editor is not editor or (
+                editor and editor.run.run_id != run
+            ):
+                return False
+            checkpoint = editor.run.progress.checkpoint if editor else None
+            return revision == queue_revision(
+                serial_number, self.current_floor_plan(), run, tag, checkpoint
+            )
+
         if revision is not None:
             if revision.startswith("r"):
                 expected = (
@@ -169,11 +184,9 @@ class RobotControls(RobotCommands):
                 )
                 if not expected:
                     raise _queue_error("no_clean_running", room)
-            run = self._plans.ledger.active_run_id(serial_number)
             tag = queue_session_tag(expected) if expected else ""
-            if revision != queue_revision(serial_number, floor_plan, run, tag):
+            if not revision_current():
                 raise _queue_error("no_clean_running", room)
-        editor = self._plans.control.actor(serial_number).queue_editor
         target = resolve_queue_target(
             room,
             {room.id: room.name for room in floor_plan.rooms},
@@ -206,6 +219,7 @@ class RobotControls(RobotCommands):
                 await editor.async_edit(
                     action,
                     target,
+                    revision_current=revision_current if revision is not None else None,
                     cleaning_mode=cleaning_mode,
                     coverage_setting=coverage_setting,
                 )
@@ -232,6 +246,16 @@ class RobotControls(RobotCommands):
             if not self._session.state.value.operational.cleaning:
                 raise _queue_error("no_clean_running", target.name)
             if action is not QueueAction.SKIP:
+                editor = self._plans.control.actor(serial_number).queue_editor
+                if (
+                    editor is not None
+                    and editor.run.progress.checkpoint is not None
+                    and editor.run.progress.checkpoint.data
+                    and editor.run.progress.checkpoint.data.get("tiptoe_rooms")
+                ):
+                    # Appending a room to this native mission would bypass its
+                    # own Tiptoe boundary. Waiting legs use the editor above.
+                    raise _queue_error("room_not_queued", target.name)
                 self.require_daily_room_dispatch(
                     self.current_floor_plan(plan_floor_token(floor_plan)),
                     [target],

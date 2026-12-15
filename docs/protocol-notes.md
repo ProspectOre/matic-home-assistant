@@ -19,6 +19,16 @@ anything that names a home stay out of this repository.
 | Cleaning settings | Matic app 1.175.1 against firmware v178.8 | Not recorded |
 | Coverage | Matic Android 1.188.3 (build 123), 2026-12-13 | Base APK `8d49ad1cfa3c687282b42020d757698a9a30bbf81cbf7d6bf18501eedf250647`, arm64 split `8bdb8d7bc391b5759f551e51d28b1f06b10a2fedf76019eb3283539ddc475317`, `libmegazord.so` `77675ee9e45a639ad6e3804e1c8986c623c73bdd789adae9dfbcfd758229f755` |
 
+## Tiptoe
+
+Android 1.188.3 (123) arm64 `libmegazord.so` SHA-256 `77675ee9e45a639ad6e3804e1c8986c623c73bdd789adae9dfbcfd758229f755`.
+On v188.10, `night_mode_state` matched both OEM time pickers and enabled and active states.
+Field 1 holds settings (1 enabled, 2 start, 3 end). Field 2 reports activity. Scalars use field 1 wrappers, empty for zero. Times count seconds from local midnight.
+Sender `0xcd6098` uses `night_mode_command`. Encoder `0xe82e20` calls `0xf058b8` for one setting and `0xe631c4` for times. Only simulated writes have been tested.
+
+[Plan overrides](plan-actions.md#tiptoe-for-one-room) borrow the global schedule for at least four local clock hours of coverage at entry. Longer pauses can outlast it.
+A private journal tracks late delivery for two minutes after an ambiguous write. There is no atomic ownership across clients. Identical edits or later writes may be indistinguishable.
+
 ## Saved cleaning coverage
 
 In a read-only sample, all 20 `coverage_session_thumbnails` records matched

@@ -838,6 +838,10 @@
     "v4_once_coverage": "{level} vacuum in {rooms}.",
     "v4_once_off": "Only your choices apply this time. Completed work still counts.",
     "v4_count_once": "Follow each room’s cleaning routine.",
+    "v4_tiptoe": "Tiptoe",
+    "v4_tiptoe_for_room": "Tiptoe for {room}",
+    "v4_tiptoe_room": "Matic moves more quietly here, even outside quiet hours. Your schedule resumes automatically.",
+    "v4_tiptoe_default": "Follow Matic’s quiet hours.",
     "v4_deep_mop": "Double-pass mopping",
     "v4_deep_mop_scope": "Mop each area twice on every run.",
     "v4_deep_mop_failed": "Couldn't confirm double-pass mopping. Try again.",
@@ -1761,6 +1765,7 @@
         "coverage_session_thumbnails": "Cleaning run thumbnails",
         "coverage_time": "Total cleaning time",
         "current_version": "Firmware version",
+        "night_mode_state": "Tiptoe",
         "deep_mop_override_setting_state": "Double-pass mopping",
         "displayed_mission": "Displayed cleaning run",
         "dock_detections": "Dock locations",
@@ -2047,7 +2052,12 @@
         "name": "Bag pass ends"
       }
     },
+    "time": {
+      "tiptoe_start": { "name": "Tiptoe start" },
+      "tiptoe_end": { "name": "Tiptoe end" }
+    },
     "switch": {
+      "tiptoe": { "name": "Tiptoe" },
       "child_lock": {
         "name": "Child lock"
       },
@@ -2201,6 +2211,9 @@
     },
     "llm_nothing_to_stop": {
       "message": "The robot isn't cleaning, so there is nothing to stop."
+    },
+    "tiptoe_unavailable": {
+      "message": "Check Tiptoe and quiet hours in the Matic app. Home Assistant couldn’t confirm the settings."
     },
     "setting_unconfirmed": {
       "message": "The robot did not confirm the setting change. Check the robot's current setting before trying again."

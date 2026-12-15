@@ -104,6 +104,7 @@ class CadenceProgress(CadencePolicy):
 
 
 class PlanRoom(TypedDict):
+    tiptoe: NotRequired[bool]
     room_id: str
     cleaning_mode: str
     coverage_setting: str
@@ -130,6 +131,7 @@ class PlanAreaEntry(TypedDict):
 
 
 class PreviewRoomStep(TypedDict):
+    tiptoe: NotRequired[bool]
     kind: Literal["room"]
     room_id: str
     name: str

@@ -185,6 +185,7 @@ class HermesConnection:
         *,
         command_name: str,
         on_transmitted: Callable[[], None] | None = None,
+        before_send: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         """Send an encoded command through the authenticated user channel."""
         await self._async_send_channel_payload(
@@ -192,6 +193,7 @@ class HermesConnection:
             payload,
             command_name=command_name,
             on_transmitted=on_transmitted,
+            before_send=before_send,
         )
 
     async def _async_send_channel_payload(
@@ -202,6 +204,7 @@ class HermesConnection:
         command_name: str | None = None,
         on_transmitted: Callable[[], None] | None = None,
         channel: PinnedChannel | None = None,
+        before_send: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         """Observe every outgoing channel write, including internal cleanup.
 
@@ -217,6 +220,7 @@ class HermesConnection:
                 payload,
                 command_id,
                 on_transmitted=on_transmitted,
+                before_send=before_send,
             )
         except asyncio.CancelledError:
             self.activity_journal.record(
@@ -244,6 +248,7 @@ class HermesConnection:
         command_id: int,
         *,
         on_transmitted: Callable[[], None] | None = None,
+        before_send: Callable[[], Awaitable[None]] | None = None,
     ) -> str:
         """Send unchanged bytes; record when transport transmission begins."""
         request = ChannelRequest(
@@ -260,6 +265,8 @@ class HermesConnection:
                 async with HermesStub(channel).SendToChannel.open(
                     metadata=metadata
                 ) as stream:
+                    if before_send is not None:
+                        await before_send()
                     self.activity_journal.record(
                         "command_sending", command_id=command_id, channel=channel_name
                     )

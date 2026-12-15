@@ -57,3 +57,14 @@ export const roomSmartStop = (
     </div>` : nothing}
   </div>`;
 };
+
+export const roomTiptoe = (t: Translate, name: string, room: PlanRoom, held: string | null, patch: (value: boolean) => void) => html`<label class="ms-switch-row">
+          <span class="ms-row__body">${t("v4_tiptoe", "Tiptoe")}
+            <small class="ms-meta" id="tiptoe-detail">${room.tiptoe
+              ? t("v4_tiptoe_room", "Matic moves more quietly here, even outside quiet hours. Your schedule resumes automatically.")
+              : t("v4_tiptoe_default", "Follow Matic’s quiet hours.")}</small>
+          </span>
+          <button type="button" class="ms-switch" role="switch" aria-label=${t("v4_tiptoe_for_room", "Tiptoe for {room}", {room:name})}
+            aria-checked=${String(room.tiptoe === true)} aria-disabled=${String(!!held)} aria-describedby="tiptoe-detail"
+            @click=${() => { if (!held) patch(!room.tiptoe); }}></button>
+        </label>`;

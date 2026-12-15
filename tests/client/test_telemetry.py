@@ -248,6 +248,9 @@ async def test_complete_telemetry_snapshot_omits_sensitive_payloads() -> None:
         "current_version": b"\x0a\x04v1.0\x12\x06stable\x18\x19",
         "petwaste_enabled_state": b"\x08\x01",
         "child_lock_enabled_state": b"disabled-setting",
+        "night_mode_state": bytes.fromhex(
+            "0a100a020801120408b096041a0408f0c40112020801"
+        ),
         "update_config": b"\x0a\x06stable",
         "update_state": b"\x0a\x00",
         "voice_enabled_state": b"disabled-setting",

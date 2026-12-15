@@ -35,6 +35,7 @@ from custom_components.matic_robot import (
 from custom_components.matic_robot import calendar as calendar_platform
 from custom_components.matic_robot import event as event_platform
 from custom_components.matic_robot import image as image_platform
+from custom_components.matic_robot import time as time_platform
 from custom_components.matic_robot.client.commands import (
     CleaningMode,
     CoverageSetting,
@@ -395,10 +396,11 @@ async def test_platform_setups_create_the_full_entity_surface(hass) -> None:
     await add_platform("image", image_platform.async_setup_entry)
     await add_platform("number", number.async_setup_entry)
     await add_platform("switch", switch.async_setup_entry)
+    await add_platform("time", time_platform.async_setup_entry)
     await add_platform("update", update.async_setup_entry)
     await add_platform("vacuum", vacuum.async_setup_entry)
 
-    # 54 fixed entities plus two statistics and one Wi-Fi sensor per mapped room.
+    # 57 fixed entities plus two statistics and one Wi-Fi sensor per mapped room.
     assert platform_counts == {
         "binary_sensor": 11,
         "button": 4,
@@ -409,12 +411,13 @@ async def test_platform_setups_create_the_full_entity_surface(hass) -> None:
         "number": 1,
         "select": 4,
         "sensor": 27,
-        "switch": 5,
+        "switch": 6,
+        "time": 2,
         "update": 1,
         "vacuum": 1,
     }
-    assert len(entities) == 60
-    assert len({entity.unique_id for entity in entities}) == 60
+    assert len(entities) == 63
+    assert len({entity.unique_id for entity in entities}) == 63
     assert all(
         entity.device_info["manufacturer"] == "Matic"
         and entity.device_info["model"] == "Robot"

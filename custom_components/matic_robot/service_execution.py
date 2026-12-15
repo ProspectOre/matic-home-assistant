@@ -180,7 +180,7 @@ async def _async_run_selected_plan(
         _async_execute,
         hass,
         manager,
-        _execution_call(hass, call, plan),
+        _execution_call(hass, call, plan, preview["rooms"]),
         target,
         rooms,
         execution_floor_token,
@@ -229,7 +229,10 @@ def _only_daily_limit_holds(preview: Mapping[str, Any]) -> bool:
 
 
 def _execution_call(
-    hass: HomeAssistant, call: ServiceCall, plan: Mapping[str, Any]
+    hass: HomeAssistant,
+    call: ServiceCall,
+    plan: Mapping[str, Any],
+    selected: Sequence[Mapping[str, Any]] = (),
 ) -> ServiceCall:
     """Carry the same run settings and caller context into either kind of clean."""
     data = {
@@ -238,6 +241,13 @@ def _execution_call(
         "completion_timeout": int(plan_setting(plan, "completion_timeout")),
         "return_to_base": bool(plan_setting(plan, "return_to_base")),
     }
+    quiet = [
+        room["room_id"]
+        for room in selected
+        if isinstance(room, Mapping) and room.get("tiptoe") is True
+    ]
+    if quiet:
+        data["tiptoe_rooms"] = quiet
     return ServiceCall(hass, DOMAIN, call.service, data, context=call.context)
 
 

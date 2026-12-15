@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Literal
 
 from .stop_reason import stop_reason_name
+from .tiptoe_codec import Tiptoe
 
 # Labels backed by physical observations and the OEM 1.182.1 decoder replay.
 # Keep raw Hermes codes alongside names; this is not a firmware-wide guarantee.
@@ -315,6 +316,7 @@ class RobotTelemetry:
     local_cleaning_sessions: int | None = None
     latest_session: CleaningSession | None = None
     native_history_revision: str | None = None
+    tiptoe: Tiptoe | None = None
     child_lock_enabled: bool | None = None
     pet_waste_enabled: bool | None = None
     voice_enabled: bool | None = None

@@ -321,7 +321,7 @@ def normalize_saved_room(
             else {}
         ),
     }
-    for field in ("smart_stop", "smart_stop_threshold"):
+    for field in ("smart_stop", "smart_stop_threshold", "tiptoe"):
         if field in raw:
             normalized[field] = raw[field]
         elif stored is not None and field in stored:
@@ -340,7 +340,11 @@ def _same_room_settings(room: Mapping[str, Any], stored: Mapping[str, Any]) -> b
     coverage = str(stored.get("coverage_setting", CoverageSetting.OPTIMAL.value))
     if (room["cleaning_mode"], room["coverage_setting"]) != (mode, coverage):
         return False
-    for field, default in (("smart_stop", False), ("smart_stop_threshold", 50)):
+    for field, default in (
+        ("smart_stop", False),
+        ("smart_stop_threshold", 50),
+        ("tiptoe", False),
+    ):
         if field in room and room[field] != stored.get(field, default):
             return False
     if "cadence" not in room:

@@ -70,7 +70,7 @@ class MaticQueueView(HomeAssistantView):
                 None,
                 rows,
                 steps,
-                queue_revision(serial, floor, run_id, ""),
+                queue_revision(serial, floor, run_id, "", _checkpoint(run)),
             )
         try:
             async with asyncio.timeout(QUEUE_READ_SECONDS):
@@ -107,7 +107,13 @@ class MaticQueueView(HomeAssistantView):
                     current.id,
                     rows + later,
                     steps,
-                    queue_revision(serial, floor, run_id, snapshot.session_tag),
+                    queue_revision(
+                        serial,
+                        floor,
+                        run_id,
+                        snapshot.session_tag,
+                        _checkpoint(current_run),
+                    ),
                 )
         fallback = _managed_rows(
             steps.rooms if steps is not None else (),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import partial
 from time import monotonic
@@ -266,6 +267,15 @@ class Heartbeat:
         finally:
             if self._full_refresh_generation == full_refresh_generation:
                 self._force_full_refresh = False
+        if session.tiptoe.pending and not session.tiptoe.lock.locked():
+            # A partial or cached telemetry snapshot need not mean the dedicated
+            # schedule read is unavailable. Never republish the borrowed hours.
+            await session.tiptoe.recover_if_possible()
+        if session.tiptoe.restored:
+            session.tiptoe.restored = False
+            self._cached_telemetry = replace(telemetry, tiptoe=None)
+            self._slow_refresh_due = 0
+            telemetry = await self._async_optional_telemetry()
         history = await self._async_cleaning_history(floor_plan, telemetry)
         # A cached floor may have completed before another gathered read
         # or later enrichment. Revalidate at publication, including a

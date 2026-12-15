@@ -11,7 +11,7 @@ cleaned is saved the same way; that area's leg then ends its mission
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -121,6 +121,7 @@ class RunQueueEditor:
         *,
         cleaning_mode: CleaningMode | None = None,
         coverage_setting: CoverageSetting | None = None,
+        revision_current: Callable[[], bool] | None = None,
     ) -> None:
         """Change the run's waiting legs, save the change and announce a skip.
 
@@ -135,6 +136,8 @@ class RunQueueEditor:
         run = self.run
         async with run.progress.lock:
             self._require_open(target)
+            if revision_current is not None and not revision_current():
+                raise QueueChangeError("no_clean_running")
             skip = (
                 running_area_skip(
                     run.area_skip, self._queue().legs(), run.progress.run, target.id

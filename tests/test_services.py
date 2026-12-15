@@ -3925,6 +3925,7 @@ async def test_plan_crud_is_complete(hass) -> None:
                 "rooms": [
                     {
                         "room": "room-study",
+                        "tiptoe": True,
                         "cleaning_mode": "vacuum",
                         "coverage_setting": "quick",
                     },
@@ -3950,6 +3951,11 @@ async def test_plan_crud_is_complete(hass) -> None:
     ):
         saved = await _registered_handler(services, "save_plan")(save)
         plans = await _registered_handler(services, "list_plans")(listing)
+        preview = manager.planning.preview("serial", context[3], "away_cleaning")
+        assert [row["room_id"] for row in preview["rooms"] if row.get("tiptoe")] == [
+            "room-study"
+        ]
+        assert saved["plan"]["rooms"][0]["tiptoe"] is True
         deleted = await _registered_handler(services, "delete_plan")(delete)
     assert saved["plan"]["id"] == "away_cleaning"
     assert [room["room_id"] for room in plans["plans"][0]["rooms"]] == [

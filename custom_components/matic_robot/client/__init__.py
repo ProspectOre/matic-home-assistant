@@ -102,6 +102,7 @@ from .slam_tiles import (
 )
 from .snaps import RobotPhoto, decode_instamatic_snap
 from .supervisor import WatchStatus
+from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .tls import PeerIdentity, async_fetch_peer_certificate, validate_certificate
 from .wire import uuid_string, wire_shape
 from .zones import room_at, zone_overlaps_circle, zone_overlaps_polygon
@@ -165,6 +166,8 @@ __all__ = [
     "SlamSemanticTile",
     "SlamStructureTile",
     "SlamTile",
+    "Tiptoe",
+    "TiptoeField",
     "UserCommand",
     "WatchStatus",
     "ZoneKind",
@@ -179,6 +182,7 @@ __all__ = [
     "decode_slam_semantic_tile",
     "decode_slam_structure_tile",
     "decode_slam_tile",
+    "decode_tiptoe",
     "encode_posture",
     "is_sha256_hex",
     "mission_token",

@@ -32,7 +32,7 @@ from custom_components.matic_robot.diagnostics import (
 
 from .plan_run import firmware_snapshot_saved
 
-ENTITY_COUNT = 54
+ENTITY_COUNT = 57
 _VOLATILE_ATTRIBUTES = path_type(
     {
         r".*\.attributes\.(matic_entry_id|last_snapshot_at|firmware_report\.id)": (

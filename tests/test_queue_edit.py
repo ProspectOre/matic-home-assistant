@@ -439,6 +439,7 @@ def _editor(manager, *, waiting: bool = False) -> MagicMock:
     editor.waits_for_room.return_value = waiting
     editor.async_edit = AsyncMock()
     editor.run.run_id = "run-1"
+    editor.run.progress.checkpoint = None
     manager.control.set_queue_editor(SERIAL, editor)
     return editor
 
@@ -458,6 +459,7 @@ async def test_an_area_goes_to_the_running_plan(hass) -> None:
         QueueTarget("area", "area-rug", "Rug"),
         cleaning_mode=CleaningMode.MOP,
         coverage_setting=None,
+        revision_current=None,
     )
     session.client.async_change_queue.assert_not_awaited()
     assert [event.data for event in events] == [
@@ -482,6 +484,7 @@ async def test_a_room_in_a_later_leg_goes_to_the_running_plan(hass) -> None:
         QueueTarget("room", "room-2", "Study"),
         cleaning_mode=None,
         coverage_setting=None,
+        revision_current=None,
     )
     session.client.async_change_queue.assert_not_awaited()
 
@@ -546,3 +549,33 @@ async def test_managed_replace(hass, target):
             revision=queue_revision(SERIAL, floor, "run-2", ""),
         )
         editor.async_edit.assert_awaited_once()
+
+
+async def test_skip_rechecks_displayed_leg_after_waiting_for_lock(hass):
+    from custom_components.matic_robot.queue_revision import queue_revision
+
+    entity, session, manager = _cleaning_entity(hass)
+    _, run, editor = await _running_plan(hass)
+    manager.control.set_queue_editor(SERIAL, editor)
+    controls = entity._commands
+    floor = controls.current_floor_plan()
+    progress = run.progress
+    revision = queue_revision(SERIAL, floor, run.run_id, "", progress.checkpoint)
+    with patch.object(type(manager.ledger), "active_run_id", return_value=run.run_id):
+        async with progress.lock:
+            task = asyncio.create_task(
+                controls.async_change_queue(QueueAction.SKIP, "Rug", revision=revision)
+            )
+            await asyncio.sleep(0)
+            assert not task.done()
+            progress.run = replace(progress.run, leg_index=1)
+            progress.checkpoint = replace(progress.checkpoint, leg_index=1)
+        with pytest.raises(ServiceValidationError):
+            await task
+        with pytest.raises(ServiceValidationError):
+            await controls.async_change_queue(
+                QueueAction.SKIP, "Rug", revision=revision
+            )
+    assert run.area_skip is None
+    assert _names(run.legs) == [["Kitchen"], "Rug", ["Study"], "Mat"]
+    session.client.async_change_queue.assert_not_awaited()

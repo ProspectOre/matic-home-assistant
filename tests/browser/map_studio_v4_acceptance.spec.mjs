@@ -420,6 +420,26 @@ test("packaged robot replacement retires a waiting Start @safety", async ({page,
 });
 
 for (const [action, activity, service] of [["Pause", true, "pause"], ["Resume", "paused", "send_command"]]) {
+  test("packaged failed storage leaves no unsent " + action + " claim @safety", async ({page}) => {
+    const panel = await mount(page, activity);
+    await page.evaluate(() => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key.startsWith("matic.toggle.")) {
+          Storage.prototype.setItem = original;
+          throw new DOMException("Full", "QuotaExceededError");
+        }
+        return original.call(this, key, value);
+      };
+    });
+    await button(panel, action).click();
+    await expect.poll(() => command(panel)).toBe("failed");
+    expect(await calls(page)).toEqual([]);
+    await button(panel, "Check robot status").click();
+    await button(panel, action).click();
+    await expect.poll(() => calls(page)).toEqual([service]);
+  });
+
   test("packaged lost " + action + " locks immediately on reload before any retry @safety", async ({page}) => {
     await page.clock.install();
     const panel = await mount(page, activity);

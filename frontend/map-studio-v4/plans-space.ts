@@ -70,10 +70,10 @@ export function recover(host: {state: WorkspaceState; requestUpdate(): void}, em
     <div class="toolbar">
       <button class="ms-btn ms-btn--secondary" @click=${() => {
         const current = recovery(host.state);
-        if (current?.raw === offer.raw) current.intents.forEach(emit);
+        if (current?.raw === offer.raw) { current.adopt(host); current.intents.forEach(emit); }
         host.requestUpdate();
       }}>${t("v4_restore_draft", "Restore draft")}</button>
-      <button class="ms-btn" @click=${() => { offer.discard(); host.requestUpdate(); }}>
+      <button class="ms-btn" @click=${() => { offer.discard(host); host.requestUpdate(); }}>
         ${t("v4_discard_local", "Discard draft")}</button>
     </div>
   </section>`;
