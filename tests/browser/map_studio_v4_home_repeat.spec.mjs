@@ -81,7 +81,7 @@ test("Repeat reopens ready history after the panel is reattached", async ({ page
   ))).toEqual([TARGET.id]);
   const activity = (state) => panel.evaluate((element, value) => {
     element.hass = { ...element.hass, states: { ...element.hass.states,
-      "vacuum.synthetic": { state: value, attributes: { matic_entry_id: "synthetic-entry" } } } };
+      "vacuum.synthetic": { state: value, last_reported: new Date().toISOString(), attributes: { matic_entry_id: "synthetic-entry" } } } };
   }, state);
   await activity("cleaning");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().activity)).toBe("cleaning");
@@ -238,10 +238,11 @@ test("unrecognized Repeat failures retain the unconfirmed notice", async ({ page
   await panel.getByRole("button", { name: "Repeat", exact: true }).click();
   await panel.locator("[data-repeat-option]").first().click();
   const message = "Command unconfirmed. Check Matic before sending another.";
-  await expect(panel.locator("[data-notice-slot]").getByText(message, { exact: true })).toBeVisible();
+  await expect(panel.locator("[data-notice-slot]")).toHaveText("Check Matic before sending another command.");
   await expect(panel.locator('[role="alert"].ms-sr-only').first()).toContainText(message);
   await expect(panel.locator("[data-notice-toast]")).toBeHidden();
-  await expect(panel.getByRole("button", { name: "Clean everything", exact: true })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Clean everything", exact: true })).toHaveCount(0);
+  expect(await panel.evaluate(el => el.getWorkspaceSnapshot().unconfirmedStart)).toBe(true);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
   await expect(panel.getByText(LOCALIZED_COPY, { exact: true })).toHaveCount(0);
 });

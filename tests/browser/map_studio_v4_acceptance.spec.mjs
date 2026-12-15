@@ -94,7 +94,16 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await expect(check).toBeVisible();
   await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(restored.locator("[data-notice-toast]")).toBeHidden();
-  await expect(restored.locator("[data-notice-slot]")).toBeVisible();
+  const guidance = restored.locator("[data-notice-slot]");
+  await expect(guidance).toBeVisible();
+  await expect(guidance).toHaveText("Check Matic before sending another command.");
+  await expect(guidance.locator("button")).toHaveCount(0);
+  await expect(restored.getByRole("button", {name:/^(Clean everything|Choose rooms|Clean an area|Load cleaning history|Repeat)$/})).toHaveCount(0);
+  await expect(button(restored,"Stop cleaning")).toBeEnabled();
+  await restored.evaluate(el => el.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(
+    new CustomEvent("matic-workspace-action", {detail:{id:"clean-everything"}, bubbles:true, composed:true})));
+  await expect.poll(() => command(restored)).toBe("failed");
+  expect(await calls(page)).toEqual([]);
   await expect(restored.locator('[role="alert"].ms-sr-only').first()).toContainText("Command unconfirmed");
   await expect(restored).not.toContainText("You can start a new clean when");
   await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
@@ -143,7 +152,8 @@ test("packaged unresolved start blocks another tab and survives closing the send
   const reopened = await context.newPage();
   const restored = await mount(reopened);
   await expect(restored.getByRole("button", { name: "Check robot status" })).toBeVisible();
-  await expect(clean(restored)).toBeDisabled();
+  await expect(clean(restored)).toHaveCount(0);
+  expect(await restored.evaluate(el => el.getWorkspaceSnapshot().unconfirmedStart)).toBe(true);
   expect(await reopened.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
@@ -204,7 +214,8 @@ test("packaged Stop overtakes an unsent Start while another tab holds admission 
   expect(await command(panel)).toBe("settling");
   await page.reload();
   const restored = await mount(page);
-  await expect(button(restored,"Clean everything")).toBeDisabled();
+  await expect(button(restored,"Clean everything")).toHaveCount(0);
+  expect(await restored.evaluate(el => el.getWorkspaceSnapshot().unconfirmedStart)).toBe(true);
   await expect(button(restored,"Check robot status")).toBeVisible();
   expect(await calls(page)).toEqual([]);
 });
@@ -227,11 +238,13 @@ for (const reply of ["late","lost","reload"]) test("packaged Stop after dispatch
   await expect.poll(() => command(panel)).toBe("settling");
   await page.clock.fastForward(22000);
   expect(await calls(page)).toEqual(expected);
-  await expect(button(panel,"Clean everything")).toBeDisabled();
+  await expect(button(panel,"Clean everything")).toHaveCount(0);
+  expect(await panel.evaluate(el => el.getWorkspaceSnapshot().unconfirmedStart)).toBe(true);
   await page.reload();
   panel = await mount(page);
   await expect(button(panel,"Check robot status")).toBeVisible();
-  await expect(button(panel,"Clean everything")).toBeDisabled();
+  await expect(button(panel,"Clean everything")).toHaveCount(0);
+  expect(await panel.evaluate(el => el.getWorkspaceSnapshot().unconfirmedStart)).toBe(true);
   expect(await calls(page)).toEqual([]);
 });
 
@@ -436,4 +449,32 @@ test("packaged view preference survives page hide before the camera save timer",
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("matic-map-studio:v4:synthetic-admin")));
   expect(saved).toMatchObject({ view: "top", appearance: "rooms" });
   expect(await calls(page)).toEqual([]);
+});
+
+test("packaged narrow recovery keeps only status and Stop after reload @mobile @safety", async ({page}) => {
+  await page.setViewportSize({width: 390, height: 800});
+  await page.emulateMedia({colorScheme: "dark"});
+  const panel = await mount(page);
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  await page.reload();
+  const restored = await mount(page);
+  const check = button(restored, "Check robot status");
+  const stop = button(restored, "Stop cleaning");
+  await expect(check).toBeEnabled();
+  await expect(stop).toBeEnabled();
+  await expect(check).toBeInViewport({ratio: 0.99});
+  await expect(stop).toBeInViewport({ratio: 0.99});
+  await expect(restored.locator(".clean-bar, [data-notice-slot] button")).toHaveCount(0);
+  await expect(restored.locator("[data-notice-toast]")).toBeHidden();
+  await expect(restored.locator("[data-notice-slot]")).toHaveText("Check Matic before sending another command.");
+  await page.screenshot({path:test.info().outputPath("command-recovery.png")});
+  await check.click();
+  await expect(restored.locator("[data-notice-slot]")).toContainText("No new robot status");
+  await expect(restored.locator(".clean-bar")).toHaveCount(0);
+  await expect(stop).toBeEnabled();
+  expect(await calls(page)).toEqual([]);
+  await stop.click();
+  await expect.poll(() => calls(page)).toEqual(["stop_intelligent_cleaning"]);
 });

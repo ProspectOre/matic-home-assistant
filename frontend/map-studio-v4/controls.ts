@@ -100,9 +100,6 @@ font: var(--ms-t-meta);
 }
 .ms-row:active:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 14%, var(--ms-local)); }
 .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
-/* Reserve the same space on each row so selection never moves the text. */
-.ms-row[aria-current]::after { content: ""; flex: none; width: .375rem; height: .75rem; visibility: hidden; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.ms-row[aria-current="true"]::after { visibility: visible; }
 .ms-meta { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .ms-chip { display: inline-flex; align-items: center; block-size: 1.5rem; padding-inline: var(--ms-space-2); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-pill); background: var(--ms-surface-sunken); color: var(--ms-text); font: var(--ms-t-meta); letter-spacing: normal; vertical-align: middle; }
 .ms-chip--selected { border-color: transparent; color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent)); background: var(--ms-resolved-accent-fill, var(--ms-accent)); }

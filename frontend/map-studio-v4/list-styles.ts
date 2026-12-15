@@ -9,6 +9,10 @@ export const rowContentStyles = css`
 
 // Home shortcuts and workflow lists load with their row styles.
 export const listStyles = css`
+/* Reserve the same space on each row so selection never moves the text. */
+.ms-row[aria-current]::after { content: ""; flex: none; width: .375rem; height: .75rem; visibility: hidden; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ms-row[aria-current="true"]::after { visibility: visible; }
+
 .ms-row--card { min-block-size: var(--ms-control-lg); padding: var(--ms-space-3); border-color: var(--ms-line); }
 .ms-row__lead {
 flex: none;

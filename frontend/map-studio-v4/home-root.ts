@@ -58,6 +58,8 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     return state.optionalUiReady ? html`${host.extras(host, false, true)}` : nothing;
   }
   if (!shown(state)) return nothing;
+  // During recovery keep the live queue, but offer no competing starts.
+  if (state.unconfirmedStart && state.command === "failed" && !state.notice?.key.startsWith("v4_repeat_")) return html`${host.queue()}`;
   const held = kind !== "ready";
   const showRooms = held || readyPlans(state)?.rooms.length !== 0;
   // Clean everything starts motion here, so it also waits for what Rooms' Clean does.

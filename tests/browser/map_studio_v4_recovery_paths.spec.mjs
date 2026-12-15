@@ -127,7 +127,8 @@ for (const setting of [false,true]) for (const outcome of ["confirmed","rejected
       } else {
         await panel.getByRole("button",{name:"Check robot status"}).click();
         await expect(panel.getByText(/No new robot status/).first()).toBeVisible();
-        await expect(control).toBeDisabled();
+        await expect(control).toHaveCount(0);
+        expect((await snapshot(panel)).unconfirmedStart).toBe(true);
         await page.clock.fastForward(20000);
         await panel.evaluate(el => {
           const states = structuredClone(el.hass.states);

@@ -72,6 +72,7 @@ import {
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
 import type { DialogViewHost } from "./dialog-view";
+import { unconfirmed } from "./robot-motion-controller";
 import { queueHasAreas, homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 
@@ -1218,7 +1219,9 @@ export class MaticMapShellV4 extends LitElement {
           ${plan || state.workflow === "areaReview" ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
           ${drawHint ? html`<p class="ms-meta draw-hint">${drawHint}</p>` : nothing}
         </div>
-        ${state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
+        ${state.unconfirmedStart && state.notice?.key === unconfirmed.key
+          ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check Matic before sending another command.")}</p>`
+          : state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
     `;
   }
