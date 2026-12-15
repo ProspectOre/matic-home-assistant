@@ -103,8 +103,37 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await report(120);
   await check.click();
   await expect(check).toBeVisible();
+  // A delayed activity frame from before the command cannot clear its guard.
+  await restored.evaluate(el => {
+    const h = el.hass, id = "vacuum.synthetic";
+    for (const state of ["cleaning", "idle"]) {
+      el.hass = {...h, states: {...h.states, [id]: {...h.states[id], state}}};
+    }
+  });
+  await check.click();
+  await expect(check).toBeVisible();
   await report(1);
   await check.click();
   await expect(check).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("packaged unresolved start blocks another tab and survives closing the sender @safety", async ({page, context}) => {
+  const other = await context.newPage();
+  const second = await mount(other);
+  const first = await mount(page);
+  const clean = panel => panel.getByRole("button", { name: "Clean everything", exact: true });
+  await expect(clean(second)).toBeEnabled();
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await clean(first).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+  await page.close();
+  if (await clean(second).isEnabled()) await clean(second).click();
+  await expect(second.getByRole("button", { name: "Check robot status" })).toBeVisible();
+  expect(await other.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  const reopened = await context.newPage();
+  const restored = await mount(reopened);
+  await expect(restored.getByRole("button", { name: "Check robot status" })).toBeVisible();
+  await expect(clean(restored)).toBeDisabled();
+  expect(await reopened.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

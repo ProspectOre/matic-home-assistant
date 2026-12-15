@@ -2054,7 +2054,7 @@ test.describe("Map Studio v0.4 foundation", () => {
             },
             dispose() {},
           });
-          const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
+          const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "start-" + close + "-" + rejectLate, entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
           effects.sync(projection);
           await effects.refreshCatalog(true);
           const start = effects.executeAction("run-plan");
@@ -2122,7 +2122,7 @@ test.describe("Map Studio v0.4 foundation", () => {
           dispose() {},
         };
         const effects = new EffectController(store, backend);
-        effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+        effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "guard-" + notices.length, entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
         // The preflight reads the plans fresh, which needs a current map.
         await effects.refreshCatalog(true);
         await effects.executeAction("run-plan");
@@ -2192,7 +2192,7 @@ test.describe("Map Studio v0.4 foundation", () => {
           finish();
           await run;
           phases.push(store.value.command);
-          effects.sync({ ...projection, activity: "cleaning" });
+          effects.sync({ ...projection, activity: "cleaning", vacuumReportedAt: Date.now() });
           effects.sync(projection);
           phases.push(store.value.command);
         }
@@ -2232,7 +2232,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       try {
         for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));
         await effects.executeAction("clean-rooms");
-        effects.sync({ ...projection, activity: "cleaning" });
+        effects.sync({ ...projection, activity: "cleaning", vacuumReportedAt: Date.now() });
         effects.sync(projection);
         store.replace({ ...store.value, selection: { ...store.value.selection, useRoomSchedule: false } });
         for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));

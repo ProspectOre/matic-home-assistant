@@ -199,7 +199,7 @@ const runCleanEverything = (page, { blocker = null, plansReady = false, defaults
     service: async (domain, service, data) => { calls.push({ domain, service, data }); },
     dispose() {},
   });
-  effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+  effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "clean-" + plansReady, entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
   try {
     // The room list is read fresh, which needs a current map.
     await effects.refreshCatalog(true);

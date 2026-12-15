@@ -40,9 +40,14 @@ export class RobotMotionController {
   #remember(at: number): void {
     this.#sent = at;
     try {
-      if (at) sessionStorage.setItem(this.#scope, String(at));
-      else sessionStorage.removeItem(this.#scope);
+      if (at) localStorage.setItem(this.#scope, String(at));
+      else localStorage.removeItem(this.#scope);
     } catch { /* Storage may be unavailable. Keep the in-memory guard. */ }
+  }
+
+  #fresh(p: HassProjection, delay: number): boolean {
+    const reported = p.vacuumReportedAt ?? 0, now = Date.now();
+    return reported >= this.#sent + delay && reported <= now && now - reported < 90_000;
   }
 
   observe(p: HassProjection): void {
@@ -50,11 +55,12 @@ export class RobotMotionController {
     if (this.#scope !== scope) {
       this.#scope = scope;
       this.#sent = 0;
-      try { this.#sent = Number(sessionStorage.getItem(scope)); } catch { /* memory only */ }
     }
+    // A second tab can have sent a start since the last host update.
+    try { this.#sent = Number(localStorage.getItem(scope)) || this.#sent; } catch { /* memory only */ }
     if (!this.#sent) return;
     const command = this.#store.value.command;
-    if (p.activity === "cleaning" || p.activity === "paused") {
+    if ((p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p, 0)) {
       this.#remember(0);
       if (command === "failed") this.#store.dispatch({ type: "result", command: "idle", notice: null });
     } else if (command === "idle") {
@@ -65,9 +71,7 @@ export class RobotMotionController {
   rechecked(): boolean {
     if (!this.#sent) return true;
     const p = this.#callbacks.projection();
-    const reported = p?.vacuumReportedAt ?? 0;
-    if (!p || !["idle", "docked"].includes(p.activity) || !(reported > this.#sent + 15_000
-      && reported <= Date.now() && Date.now() - reported < 90_000)) return false;
+    if (!p || !["idle", "docked"].includes(p.activity) || !this.#fresh(p, 15_001)) return false;
     this.#remember(0);
     return true;
   }
@@ -98,8 +102,9 @@ export class RobotMotionController {
   }
 
   async dispatchConfirmed(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<boolean> {
-    const state = this.#store.value;
     const projection = this.#callbacks.projection();
+    if (projection) this.observe(projection);
+    const state = this.#store.value;
     const entityId = projection?.vacuumEntityId;
     const stopping = service === "stop_intelligent_cleaning"
       || (domain === "vacuum" && service === "return_to_base");
@@ -113,9 +118,8 @@ export class RobotMotionController {
     // vacuum state still says docked. A newer Stop owns all subsequent UI
     // updates; a late start response must never replace its outcome.
     const revision = ++this.#revision;
-    const entryKey = projection.entryKey;
     const current = (): boolean => !this.#callbacks.disposed()
-      && revision === this.#revision && entryKey === this.#callbacks.projection()?.entryKey;
+      && revision === this.#revision && projection.entryKey === this.#callbacks.projection()?.entryKey;
     const toggle = pausing || resuming;
     const settlingCommand = stopping ? "settling" : "starting";
     this.#clearSettleTimer();

@@ -965,7 +965,7 @@ test("loaded room actions still coalesce duplicates and retire a click on naviga
   f.service.resolve();
   await warmup;
   assert.equal(f.store.value.command, "starting");
-  f.effects.sync({ ...f.projection, activity: "cleaning" });
+  f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
   assert.equal(f.store.value.command, "idle");
   f.effects.sync(f.projection);
   await waitFor(() => f.store.value.manualRoomPreview.status === "ready");
@@ -975,7 +975,7 @@ test("loaded room actions still coalesce duplicates and retire a click on naviga
   await Promise.all([first, duplicate]);
   assert.equal(f.calls.length, 1);
   assert.equal(f.store.value.command, "starting");
-  f.effects.sync({ ...f.projection, activity: "cleaning" });
+  f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
   assert.equal(f.store.value.command, "idle");
   f.effects.sync(f.projection);
   await waitFor(() => f.store.value.manualRoomPreview.status === "ready");

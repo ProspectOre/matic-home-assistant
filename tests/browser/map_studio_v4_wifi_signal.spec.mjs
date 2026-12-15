@@ -330,7 +330,9 @@ test("the renderer paints the surface on the live floor only, over room colours"
   expect(result.cellsAbove).toBe(true);
 });
 
-for (const input of ["pointer","keyboard","touch"]) test(`packaged Wi-Fi spot takes priority over a room — ${input}${input==="touch"?" @mobile":""}`, async ({page})=>{
+for (const input of ["pointer","keyboard","touch"]) test.describe(input, () => {
+  if (input === "touch") test.use({ hasTouch: true });
+  test(`packaged Wi-Fi spot takes priority over a room — ${input}${input==="touch"?" @mobile":""}`, async ({page})=>{
   const panel = await mountPanel(page,COVERED,"packaged",{
     scenePoint:{x:50,y:40,color:[150,160,170]},
     sceneRooms:[{id:"room-a",name:"Kitchen",center:[50,40],boundary:[[0,0],[100,0],[100,80],[0,80]]}],
@@ -350,4 +352,5 @@ for (const input of ["pointer","keyboard","touch"]) test(`packaged Wi-Fi spot ta
   await expect(spot).toContainText("-62 dBm");
   await expect(spot).toBeInViewport({ratio:0.95});
   await expect(panel.locator("[data-inspect]")).toHaveCount(0);
+});
 });
