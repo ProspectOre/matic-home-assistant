@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -24,20 +24,29 @@ def _settings(state: Tiptoe) -> dict[str, int | bool]:
     return {key: getattr(state, key) for key in _FIELDS}
 
 
-def _window(state: Tiptoe, now: datetime) -> dict[str, int | bool]:
-    """Keep existing hours where they cover at least the next four hours."""
-    at = now.hour * 3600 + now.minute * 60
+def _window(state: Tiptoe, now: datetime, budget: int) -> dict[str, int | bool]:
+    """Cover the room budget in robot-local time, including a clock change."""
+    # Allow five minutes for schedule readback and dispatch, then round up.
+    seconds = budget + 5 * 60
+    finish = (now.astimezone(UTC) + timedelta(seconds=seconds)).astimezone(now.tzinfo)
+    shift = int((finish - now).total_seconds()) - seconds
+    # On a backward jump the clock can revisit times before the current minute.
+    at = now.hour * 3600 + now.minute * 60 + min(shift, 0)
+    span = ((seconds + abs(shift) + now.second + 60) // 60) * 60
+    if span >= 86400:
+        raise MaticError("Room exceeds the Tiptoe schedule window")
+
     target = _settings(state)
     target["enabled"] = True
-    since = (at - state.start) % 86400
+    elapsed = (at - state.start) % 86400
     remaining = (state.end - at) % 86400
-    if since + remaining < 86400 and remaining >= 14400:
+    if elapsed + remaining < 86400 and remaining >= span:
         return target
-    if since > 64800:
-        target["start"] = (at - 3600) % 86400
-        since = 3600
-    if remaining < 14400 or since + remaining >= 86400:
-        target["end"] = (at + min(43200, 82800 - since)) % 86400
+    if elapsed + span >= 86400:
+        target["start"] = at % 86400
+        elapsed = 0
+    if remaining < span or elapsed + remaining >= 86400:
+        target["end"] = (at + span) % 86400
     return target
 
 
@@ -122,6 +131,8 @@ class TiptoeSchedule:
         zone: str | None,
         guard: Callable[[], None],
         verify: Callable[[], Awaitable[None]] | None = None,
+        *,
+        budget: int,
     ) -> AsyncIterator[None]:
         name = known_zone(zone)
         if not name:
@@ -131,7 +142,7 @@ class TiptoeSchedule:
             state = await self.read()
             original = _settings(state)
             expected = original.copy()
-            target = _window(state, dt_util.utcnow().astimezone(ZoneInfo(name)))
+            target = _window(state, dt_util.utcnow().astimezone(ZoneInfo(name)), budget)
             completed = False
             try:
                 for key in _FIELDS:

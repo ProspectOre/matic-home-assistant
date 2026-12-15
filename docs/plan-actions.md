@@ -15,10 +15,12 @@ Home Assistant device control the daily schedule for the entire robot.
 Times use Matic’s local clock and can span midnight.
 
 If a selected room requests Tiptoe, Home Assistant runs rooms separately.
-Before starting that room, it checks the robot’s time zone and schedule,
-temporarily adjusts quiet hours if needed and waits for Matic to report
-Tiptoe active. If it cannot confirm this, the room does not start.
-On exit it restores the fields it changed, leaving different values
+Home Assistant checks Matic’s time zone and quiet hours before each marked
+room. If the schedule already covers setup and the full start and completion
+timeouts, it stays in place. Otherwise, Home Assistant temporarily adjusts
+quiet hours and waits for Matic to confirm Tiptoe is active. Without that
+confirmation, the room does not start.
+On exit Home Assistant restores the fields it changed, leaving different values
 chosen in the Matic app alone. If communication fails, check quiet hours
 in the Matic app. Recovery resumes when Home Assistant reconnects.
 

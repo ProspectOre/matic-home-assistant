@@ -22,7 +22,8 @@ async def test_recovery_only_borrows_hours_for_its_own_room(case):
     events = []
 
     @asynccontextmanager
-    async def quiet(zone, guard, verify):
+    async def quiet(zone, guard, verify, *, budget):
+        assert budget == 43800
         await verify()
         events.append("borrowed")
         try:
@@ -40,6 +41,7 @@ async def test_recovery_only_borrows_hours_for_its_own_room(case):
         time_zone="UTC",
     )
     run = SimpleNamespace(
+        call=SimpleNamespace(data={"start_timeout": 600, "completion_timeout": 43200}),
         robot=port,
         tiptoe_rooms=lambda: frozenset({ROOM.room_id}),
         recovered_dispatch=SimpleNamespace(
@@ -105,7 +107,8 @@ async def test_idle_lost_before_schedule_write_blocks_override(active):
     writes = []
 
     @asynccontextmanager
-    async def quiet(zone, guard, verify):
+    async def quiet(zone, guard, verify, *, budget):
+        assert budget == 43800
         await verify()
         writes.append("borrowed")
         yield
@@ -120,6 +123,7 @@ async def test_idle_lost_before_schedule_write_blocks_override(active):
         time_zone="UTC",
     )
     run = SimpleNamespace(
+        call=SimpleNamespace(data={"start_timeout": 600, "completion_timeout": 43200}),
         robot=port,
         tiptoe_rooms=lambda: {ROOM.room_id},
         recovered_dispatch=None,

@@ -10,6 +10,7 @@ from google.protobuf.message import DecodeError
 from custom_components.matic_robot.client import MaticError, Tiptoe, decode_tiptoe
 from custom_components.matic_robot.client.commands import encode_tiptoe
 from custom_components.matic_robot.client.tiptoe_codec import _messages
+from custom_components.matic_robot.plan_model import PLAN_SETTING_DEFAULTS
 from custom_components.matic_robot.switch import TiptoeSwitch
 from custom_components.matic_robot.time import TiptoeTime
 from custom_components.matic_robot.tiptoe import TiptoeSchedule, _window
@@ -18,6 +19,10 @@ from tests.test_entities import _entry
 
 NIGHT = bytes.fromhex("0a100a020801120408c0b2041a0408e8b60112020801")
 OFF = bytes.fromhex("0a0e0a00120408c0b2041a0408e8b6011200")
+DEFAULT_BUDGET = (
+    PLAN_SETTING_DEFAULTS["start_timeout"] + PLAN_SETTING_DEFAULTS["completion_timeout"]
+)
+NOON_END = 18 * 3600 + 8 * 60  # Six hours, two minutes to start, setup and rounding.
 NOW = datetime(2026, 2, 1, 12, tzinfo=UTC)
 
 
@@ -61,15 +66,23 @@ def test_duplicate_settings_rejected_within_field_budget():
         _messages(NIGHT[:-4] * 2, 2)
 
 
+def test_four_hours_remaining_does_not_cover_default_room():
+    # Already quiet at noon, but a default clean could continue past 18:00.
+    current = Tiptoe(True, 10 * 3600, 16 * 3600, True)
+    target = _window(current, NOW, DEFAULT_BUDGET)
+    assert target["start"] == current.start
+    assert target["end"] > 18 * 3600 + 120
+
+
 def test_window_covers_day_even_across_midnight():
     for start in range(0, 86400, 3600):
         for end in range(0, 86400, 3600):
             for hour in range(24):
                 target = _window(
-                    Tiptoe(False, start, end, False), NOW.replace(hour=hour)
+                    Tiptoe(False, start, end, False), NOW.replace(hour=hour), 43800
                 )
                 elapsed = (hour * 3600 - target["start"]) % 86400
-                assert elapsed + 14400 <= (target["end"] - target["start"]) % 86400
+                assert elapsed + 43800 < (target["end"] - target["start"]) % 86400
 
 
 async def test_one_write_waits_for_readback():
@@ -136,7 +149,7 @@ async def test_restore_owned_hours(hass, event):
     client.async_set_tiptoe = change
     with patch("custom_components.matic_robot.tiptoe.dt_util.utcnow", return_value=NOW):
         try:
-            async with schedule.room("UTC", lambda: None):
+            async with schedule.room("UTC", lambda: None, budget=DEFAULT_BUDGET):
                 assert state.active and event != "inactive"
                 assert await schedule.store.async_load()
                 with pytest.raises(MaticError):
@@ -188,7 +201,8 @@ async def test_only_marked_leg_uses_tiptoe(hass, marked):
     events = []
 
     @asynccontextmanager
-    async def quiet(zone, guard, verify):
+    async def quiet(zone, guard, verify, *, budget):
+        assert budget == DEFAULT_BUDGET
         guard()
         events.append("quiet")
         try:
@@ -253,7 +267,7 @@ async def test_stop_before_send_or_late_delivery(hass, late):
         nonlocal state
         if not late and schedule.pending:
             # Stop before send. Someone else independently chose the target.
-            state = replace(state, end=68400)
+            state = replace(state, end=NOON_END)
             raise InterruptedError
 
     async def change(key, value, *, expected, before_send=None):
@@ -270,16 +284,18 @@ async def test_stop_before_send_or_late_delivery(hass, late):
     client.async_set_tiptoe = change
     with patch("custom_components.matic_robot.tiptoe.dt_util.utcnow", return_value=NOW):
         with pytest.raises(MaticError if late else InterruptedError):
-            async with schedule.room("UTC", lambda: None, verify):
+            async with schedule.room(
+                "UTC", lambda: None, verify, budget=DEFAULT_BUDGET
+            ):
                 pytest.fail("Unconfirmed settings must block the room")
         if late:
-            assert schedule.pending and sent == [("end", 68400)]
-            state = replace(state, end=68400)
+            assert schedule.pending and sent == [("end", NOON_END)]
+            state = replace(state, end=NOON_END)
             await schedule.recover()
-            assert sent == [("end", 68400), ("end", original.end)]
+            assert sent == [("end", NOON_END), ("end", original.end)]
             assert state == original
         else:
-            assert not sent and state.end == 68400
+            assert not sent and state.end == NOON_END
         assert not schedule.pending
         assert not await TiptoeSchedule(hass, "delayed", client).store.async_load()
 
@@ -491,18 +507,18 @@ async def test_in_window_and_unsupported_room_preparation(hass):
     schedule = TiptoeSchedule(hass, "hours", client)
     client.async_get_property.return_value = None
     with pytest.raises(MaticError, match="time zone"):
-        async with schedule.room(None, lambda: None):
+        async with schedule.room(None, lambda: None, budget=DEFAULT_BUDGET):
             pytest.fail("Unknown time zone")
     client.async_get_property.assert_not_awaited()
     with pytest.raises(MaticError, match="unavailable"):
-        async with schedule.room("UTC", lambda: None):
+        async with schedule.room("UTC", lambda: None, budget=DEFAULT_BUDGET):
             pytest.fail("No settings")
     client.async_get_property.return_value = NIGHT
     with patch(
         "custom_components.matic_robot.tiptoe.dt_util.utcnow",
         return_value=NOW.replace(hour=22),
     ):
-        async with schedule.room("UTC", lambda: None):
+        async with schedule.room("UTC", lambda: None, budget=DEFAULT_BUDGET):
             await schedule.recover()
             assert not schedule.pending
             assert not await schedule.store.async_load()
@@ -538,10 +554,10 @@ async def test_concurrent_schedule_change_blocks_the_room(hass, when):
     client.async_set_tiptoe = change
     with patch("custom_components.matic_robot.tiptoe.dt_util.utcnow", return_value=NOW):
         with pytest.raises(MaticError, match="changed"):
-            async with schedule.room("UTC", lambda: None):
+            async with schedule.room("UTC", lambda: None, budget=DEFAULT_BUDGET):
                 pytest.fail("Conflicting settings must prevent dispatch")
     assert not schedule.pending
-    assert sent == ([("end", 68400), ("end", 23400)] if when == "after" else [])
+    assert sent == ([("end", NOON_END), ("end", 23400)] if when == "after" else [])
     assert state == (
-        replace(decode_tiptoe(OFF), end=68400) if when == "no-send" else external
+        replace(decode_tiptoe(OFF), end=NOON_END) if when == "no-send" else external
     )

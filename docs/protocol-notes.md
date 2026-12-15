@@ -26,7 +26,7 @@ On v188.10, `night_mode_state` matched both OEM time pickers and enabled and act
 Field 1 holds settings (1 enabled, 2 start, 3 end). Field 2 reports activity. Scalars use field 1 wrappers, empty for zero. Times count seconds from local midnight.
 Sender `0xcd6098` uses `night_mode_command`. Encoder `0xe82e20` calls `0xf058b8` for one setting and `0xe631c4` for times. Only simulated writes have been tested.
 
-[Plan overrides](plan-actions.md#tiptoe-for-one-room) borrow the global schedule for at least four local clock hours of coverage at entry. Longer pauses can outlast it.
+[Plan overrides](plan-actions.md#tiptoe-for-one-room) borrow the global schedule for the configured start and completion timeouts, plus five minutes for setup, rounded to the next local minute. The window accounts for daylight-saving changes. It is prepared once per dispatch, so an extended interruption beyond the budget can outlast it.
 A private journal tracks late delivery for two minutes after an ambiguous write. There is no atomic ownership across clients. Identical edits or later writes may be indistinguishable.
 
 ## Saved cleaning coverage

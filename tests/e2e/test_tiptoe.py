@@ -8,7 +8,7 @@ from custom_components.matic_robot.const import DOMAIN
 
 
 async def test_plan_restores_tiptoe_before_second_room(plan, robot, floor, monkeypatch):
-    # An overnight schedule, disabled. At noon the override extends its end.
+    # At noon, extend the disabled overnight schedule to 18:08.
     original = bytes.fromhex("0a0e0a00120408c0b2041a0408e8b6011200")
     robot.set_property("night_mode_state", original)
     robot.set_property("time_zone", b"\x0a\x05\x12\x03UTC")
@@ -17,14 +17,14 @@ async def test_plan_restores_tiptoe_before_second_room(plan, robot, floor, monke
     writes = []
     changes = [
         (
-            bytes.fromhex("1a0408b09604"),
-            bytes.fromhex("0a0e0a00120408c0b2041a0408b096041200"),
+            bytes.fromhex("1a040880fe03"),
+            bytes.fromhex("0a0e0a00120408c0b2041a040880fe031200"),
         ),
         (
             bytes.fromhex("0a020801"),
-            bytes.fromhex("0a100a020801120408c0b2041a0408b0960412020801"),
+            bytes.fromhex("0a100a020801120408c0b2041a040880fe0312020801"),
         ),
-        (bytes.fromhex("0a00"), bytes.fromhex("0a0e0a00120408c0b2041a0408b096041200")),
+        (bytes.fromhex("0a00"), bytes.fromhex("0a0e0a00120408c0b2041a040880fe031200")),
         (bytes.fromhex("1a0408e8b601"), original),
     ]
 

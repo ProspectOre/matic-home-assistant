@@ -52,7 +52,13 @@ async def tiptoe_leg(run: PlanRun, leg: PlanLeg) -> AsyncIterator[None]:
             await stack.aclose()
             await verify()
             await stack.enter_async_context(
-                schedule.room(port.time_zone, guard, verify)
+                schedule.room(
+                    port.time_zone,
+                    guard,
+                    verify,
+                    budget=run.call.data["start_timeout"]
+                    + run.call.data["completion_timeout"],
+                )
             )
         except MaticError as err:
             raise validation_error(
